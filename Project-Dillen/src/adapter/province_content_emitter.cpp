@@ -486,6 +486,45 @@ std::vector<std::uint8_t> DownscaleRgba(
     return out;
 }
 
+// Copies one square source tile into one cell of a packed atlas -- nearest-
+// neighbour if the two sizes differ, an exact 1:1 copy when they match
+// (true of every caller today: 128px source tiles into 128px cells of a
+// 512px, 4-per-side atlas).
+void CopyDetailTile(
+    const std::vector<std::uint8_t>& sheet,
+    std::uint32_t sheetWidth,
+    std::uint32_t sourceX,
+    std::uint32_t sourceY,
+    std::uint32_t tileSize,
+    std::vector<std::uint8_t>& atlas,
+    std::uint32_t atlasSide,
+    std::uint32_t cellIndex,
+    std::uint32_t cellsPerSide
+)
+{
+    const std::uint32_t cellSize = atlasSide / cellsPerSide;
+    const std::uint32_t destX = (cellIndex % cellsPerSide) * cellSize;
+    const std::uint32_t destY = (cellIndex / cellsPerSide) * cellSize;
+    for (std::uint32_t y = 0; y < cellSize; ++y)
+    {
+        const std::uint32_t sy = sourceY + (y * tileSize / cellSize);
+        const std::uint32_t dy = destY + y;
+        for (std::uint32_t x = 0; x < cellSize; ++x)
+        {
+            const std::uint32_t sx = sourceX + (x * tileSize / cellSize);
+            const std::uint32_t dx = destX + x;
+            const std::uint8_t* src = sheet.data()
+                + (static_cast<std::size_t>(sy) * sheetWidth + sx) * 4u;
+            std::uint8_t* dst = atlas.data()
+                + (static_cast<std::size_t>(dy) * atlasSide + dx) * 4u;
+            dst[0] = src[0];
+            dst[1] = src[1];
+            dst[2] = src[2];
+            dst[3] = src[3];
+        }
+    }
+}
+
 // Accumulates one Package: its files on disk and the sources its content
 // digest is taken over.
 //
@@ -1357,8 +1396,69 @@ ProvinceContentReport EmitProvinceContent(
                 "terrain detail sheet could not be read");
         }
         const std::uint32_t side = options.detailSheetSize;
-        const std::vector<std::uint8_t> scaled = DownscaleRgba(
-            sheet, sheetWidth, sheetHeight, side, side);
+        // Best-effort mapping of the 11 broad terrain.txt categories (their
+        // order in TerrainDefinitions::categories: ocean, mountain, forest,
+        // woods, marsh, plains, urban, hills, jungle, desert, arctic) to a
+        // real, visually-matched 128x128 region of the real
+        // texturesheet.tga -- not the plain box-downscale of the whole
+        // sheet this replaced, which gave every category the same washed
+        // -out average of the entire sheet regardless of which ground type
+        // it was.
+        //
+        // texturesheet.tga turns out to be a 2 (1024px-wide column) x 16
+        // (128px-tall row) arrangement, confirmed by sampling several x
+        // -offsets within one row and finding identical content throughout
+        // -- not the irregular per-cell grid first assumed from a quick
+        // look. The coordinates below were picked by eye against that grid,
+        // matched to each category's expected character (contour lines for
+        // mountain/hills, a real road network for urban, tree icons for
+        // woods, dense dark green for jungle, ...). This is NOT a reverse
+        // -engineered ground truth for the tool's real convention --
+        // undocumented anywhere in this corpus, and the ~230 numbered sub
+        // -variants within one category (mountain1..8, field1..16, ...) are
+        // not distinguished at all, since content was confirmed uniform
+        // across a whole row's 1024px width. See the
+        // terrain-texture-integration-mandate memory for the fuller story
+        // and the user's explicit sign-off on this scope.
+        std::vector<std::uint8_t> scaled;
+        if (sheetWidth >= 2048 && sheetHeight >= 2048 && side % 4 == 0)
+        {
+            scaled.assign(static_cast<std::size_t>(side) * side * 4u, 0u);
+            struct CategoryTile
+            {
+                std::uint32_t index;
+                std::uint32_t x;
+                std::uint32_t y;
+            };
+            static const CategoryTile kTiles[] = {
+                {0, 0, 512},       // ocean -- unused by the shader (water
+                                   // is coloured by uColormapWater / the
+                                   // ocean grain instead); filled anyway
+                                   // so the cell is not left at zero.
+                {1, 0, 0},         // mountain -- tan contour relief
+                {2, 1024, 256},    // forest -- green ground, tree canopy
+                {3, 0, 896},       // woods -- tree icons, no green wash
+                {4, 1024, 768},    // marsh -- dark ground, dense clusters
+                {5, 0, 1024},      // plains -- pale, light dash/dot marks
+                {6, 1024, 128},    // urban -- a real street-network map
+                {7, 0, 640},       // hills -- paler/softer contour lines
+                {8, 1024, 1152},   // jungle -- dark green, dense tree icons
+                {9, 0, 1152},      // desert -- reddish speckled dirt
+                {10, 1024, 1664},  // arctic -- white ground, contour lines
+            };
+            for (const CategoryTile& tile : kTiles)
+            {
+                CopyDetailTile(sheet, sheetWidth, tile.x, tile.y, 128,
+                    scaled, side, tile.index, 4);
+            }
+        }
+        else
+        {
+            // Source too small for the coordinates above, or the atlas
+            // side is not a multiple of 4 -- fall back to the old uniform
+            // downscale rather than reading out of bounds.
+            scaled = DownscaleRgba(sheet, sheetWidth, sheetHeight, side, side);
+        }
         // The sheet is a 4x4 grid of tiling ground patterns; the runtime picks
         // a cell per terrain kind.
         if (!emitTexture(scaled, side, side,
