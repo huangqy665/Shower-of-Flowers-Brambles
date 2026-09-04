@@ -104,6 +104,10 @@ struct MapInput
     std::int32_t modeSelect = -1;
     // Pressed this frame.
     bool step = false;
+    // Edges, pressed this frame: cycle the terrain layer, toggle rivers. On
+    // their own keys for the reason modeSelect is -- one key, one meaning.
+    bool cycleTerrain = false;
+    bool toggleRivers = false;
     // The window changed size this frame; `viewportWidth` and
     // `viewportHeight` are the new one. A caller has to re-lay out anything
     // it positioned against the old size.
@@ -163,6 +167,29 @@ public:
     // Entity rather than to whichever province the edge row happened to hold.
     // What colour that surface should be is the Package's business.
     void SetPolarFill(float red, float green, float blue, float alpha = 1.0f);
+
+    // The per-pixel terrain layer, composited under the province colour.
+    // `categories` is one byte per pixel -- a position in `colours`, or 255
+    // for a pixel no terrain kind claimed -- in the index raster's row order;
+    // `colours` are 0x00RRGGBB, at most 32. Sets the layer up; SetTerrainMix
+    // decides how much of it shows (0 = province colour, 1 = terrain colour).
+    void SetTerrainRaster(
+        const std::vector<std::uint8_t>& categories,
+        std::uint32_t width,
+        std::uint32_t height,
+        const std::vector<std::uint32_t>& colours
+    );
+    void SetTerrainMix(float mix);
+
+    // The per-pixel river layer, tinted over whatever the base produced.
+    // `rivers` is one byte per pixel, non-zero where a river runs. Loading it
+    // turns rivers on; SetRiversVisible toggles them thereafter.
+    void SetRiverRaster(
+        const std::vector<std::uint8_t>& rivers,
+        std::uint32_t width,
+        std::uint32_t height
+    );
+    void SetRiversVisible(bool visible);
 
     // How far past the raster the grid currently runs, in map v. Zero when the
     // raster already reaches the poles (aspect 1:2) or when the bend is too

@@ -21,6 +21,7 @@
 #include <string>
 #include <vector>
 
+#include "map_byte_raster.hpp"
 #include "map_camera_controller.hpp"
 #include "map_entity_index.hpp"
 #include "map_index_raster.hpp"
@@ -159,6 +160,10 @@ int main(int argc, char** argv)
         FindAsset(session.PresentationAssets(), "map_mode_set");
     const kernel::PresentationAsset* fontAsset =
         FindAsset(session.PresentationAssets(), "font");
+    const kernel::PresentationAsset* terrainAsset =
+        FindAsset(session.PresentationAssets(), "map_terrain_raster");
+    const kernel::PresentationAsset* riverAsset =
+        FindAsset(session.PresentationAssets(), "map_river_raster");
     if (rasterAsset == nullptr || idAsset == nullptr || modeAsset == nullptr)
     {
         std::cerr << "political viewer: the Presentation Packages are "
@@ -286,6 +291,47 @@ int main(int argc, char** argv)
     }
     renderer.SetEntityIndex(&entityIndex);
 
+    // The terrain and river layers, if the map Package carries them. Terrain
+    // starts hidden (mix 0); T cycles it in, R toggles rivers.
+    if (terrainAsset != nullptr)
+    {
+        const presentation::MapByteRaster terrain =
+            presentation::LoadMapByteRaster(*terrainAsset);
+        if (terrain)
+        {
+            std::vector<std::uint32_t> colours;
+            colours.reserve(terrain.categories.size());
+            for (const presentation::MapTerrainCategory& category
+                : terrain.categories)
+            {
+                colours.push_back(category.colour);
+            }
+            renderer.SetTerrainRaster(
+                terrain.values, terrain.width, terrain.height, colours);
+        }
+        else
+        {
+            std::cerr << "political viewer: the terrain raster did not load: "
+                      << terrain.message << '\n';
+        }
+    }
+    if (riverAsset != nullptr)
+    {
+        const presentation::MapByteRaster rivers =
+            presentation::LoadMapByteRaster(*riverAsset);
+        if (rivers)
+        {
+            renderer.SetRiverRaster(
+                rivers.values, rivers.width, rivers.height);
+            renderer.SetRiversVisible(false);
+        }
+        else
+        {
+            std::cerr << "political viewer: the river raster did not load: "
+                      << rivers.message << '\n';
+        }
+    }
+
     // The corpus is a latitude band and never reaches the poles; the renderer
     // fills that gap with a flat colour of its own. Content says what belongs
     // there -- open ocean -- so the cap is not a different blue from the sea
@@ -353,6 +399,7 @@ int main(int argc, char** argv)
               << modes.Absent() << " with no value in this mode.\n";
     std::cout
         << "\n  F1 .. F" << modes.Count() << "   switch map mode\n"
+        << "  t   terrain layer (off / half / full)     r   rivers\n"
         << "  middle-drag turns the globe, the wheel moves in and out.\n"
         << "  Near the equator the wheel unrolls it into a plane.\n"
         << "  hover a province to read its owner        esc  quit\n\n";
@@ -364,6 +411,8 @@ int main(int argc, char** argv)
     presentation::MapCamera lastCamera = client.camera;
     double cameraStillFor = 0.0;
     auto lastFrame = std::chrono::steady_clock::now();
+    int terrainStep = 0;
+    bool riversOn = false;
     while (running)
     {
         const auto thisFrame = std::chrono::steady_clock::now();
@@ -373,6 +422,18 @@ int main(int argc, char** argv)
 
         const presentation::gl::MapInput input = renderer.PollInput();
         running = !input.quit;
+
+        if (input.cycleTerrain)
+        {
+            // off -> half -> full -> off
+            terrainStep = (terrainStep + 1) % 3;
+            renderer.SetTerrainMix(static_cast<float>(terrainStep) * 0.5f);
+        }
+        if (input.toggleRivers)
+        {
+            riversOn = !riversOn;
+            renderer.SetRiversVisible(riversOn);
+        }
 
         // A different mode is a different palette and nothing else. The
         // renderer is not told which mode this is, or that modes exist.

@@ -49,6 +49,9 @@ constexpr GLenum GL_LINK_STATUS = 0x8B82;
 constexpr GLenum GL_TEXTURE_2D = 0x0DE1;
 constexpr GLenum GL_TEXTURE0 = 0x84C0;
 constexpr GLenum GL_TEXTURE1 = 0x84C1;
+constexpr GLenum GL_TEXTURE2 = 0x84C2;
+constexpr GLenum GL_TEXTURE3 = 0x84C3;
+constexpr GLenum GL_TEXTURE4 = 0x84C4;
 constexpr GLenum GL_TEXTURE_MIN_FILTER = 0x2801;
 constexpr GLenum GL_TEXTURE_MAG_FILTER = 0x2800;
 constexpr GLenum GL_TEXTURE_WRAP_S = 0x2802;
@@ -56,6 +59,7 @@ constexpr GLenum GL_TEXTURE_WRAP_T = 0x2803;
 constexpr GLenum GL_NEAREST = 0x2600;
 constexpr GLenum GL_CLAMP_TO_EDGE = 0x812F;
 constexpr GLenum GL_R16UI = 0x8234;
+constexpr GLenum GL_R8UI = 0x8232;
 constexpr GLenum GL_RED_INTEGER = 0x8D94;
 constexpr GLenum GL_RGBA8 = 0x8058;
 constexpr GLenum GL_RGBA = 0x1908;
@@ -220,6 +224,20 @@ uniform sampler2D uPalette;
 uniform vec2 uIndexSize;
 uniform uint uSelected;
 uniform int uPaletteSide;
+// The per-pixel terrain layer, composited under the province colour. The
+// category texture is one byte per pixel -- a position in uTerrainPalette,
+// or 255 for a pixel no terrain tile claimed. uTerrainMix goes 0 (province
+// colour only) to 1 (terrain colour only). uHasTerrain gates it so a map
+// with no terrain raster costs nothing here.
+uniform usampler2D uTerrainTexture;
+uniform sampler2D uTerrainPalette;
+uniform float uTerrainMix;
+uniform int uHasTerrain;
+// The river layer: one byte per pixel, non-zero where a river runs. Tinted
+// over whatever the base produced, never replacing identity.
+uniform usampler2D uRiverTexture;
+uniform vec4 uRiverColour;
+uniform int uRiversVisible;
 // How far the map is turned under the grid.
 //
 // The grid is built centred on the camera, so its own u runs -1/2 .. +1/2 with
@@ -275,6 +293,33 @@ void main()
     // that the content had no way to know about.
     ivec2 slot = ivec2(int(index) % uPaletteSide, int(index) / uPaletteSide);
     vec4 colour = texelFetch(uPalette, slot, 0);
+
+    // The terrain layer. Sampled at the same map point; a category of 255
+    // (nothing claimed the pixel) is left to the province colour.
+    if (uHasTerrain == 1 && uTerrainMix > 0.0)
+    {
+        ivec2 terrainTexel = ivec2(mapPoint * (uIndexSize - vec2(1.0)));
+        uint category = texelFetch(uTerrainTexture, terrainTexel, 0).r;
+        if (category != 255u)
+        {
+            vec3 terrainColour =
+                texelFetch(uTerrainPalette, ivec2(int(category), 0), 0).rgb;
+            colour = vec4(mix(colour.rgb, terrainColour, uTerrainMix),
+                          colour.a);
+        }
+    }
+
+    // The river layer, over whatever the base produced.
+    if (uRiversVisible == 1)
+    {
+        ivec2 riverTexel = ivec2(mapPoint * (uIndexSize - vec2(1.0)));
+        if (texelFetch(uRiverTexture, riverTexel, 0).r != 0u)
+        {
+            colour = vec4(mix(colour.rgb, uRiverColour.rgb, uRiverColour.a),
+                          colour.a);
+        }
+    }
+
     // The selection highlight, decided in the same invocation that wrote
     // oIndex. A separate outline pass would have to reconstruct which pixels
     // belong to the province; here it is the comparison that already happened.
@@ -352,6 +397,21 @@ struct MapRenderer::Impl
     GLint mapOffsetUniform = -1;
     GLint polarFillUniform = -1;
     GLint polarPadUniform = -1;
+    GLuint terrainTexture = 0;
+    GLuint terrainPaletteTexture = 0;
+    GLuint riverTexture = 0;
+    GLint terrainTextureUniform = -1;
+    GLint terrainPaletteUniform = -1;
+    GLint terrainMixUniform = -1;
+    GLint hasTerrainUniform = -1;
+    GLint riverTextureUniform = -1;
+    GLint riverColourUniform = -1;
+    GLint riversVisibleUniform = -1;
+    bool hasTerrain = false;
+    bool hasRiver = false;
+    float terrainMix = 0.0f;
+    bool riversVisible = false;
+    float riverColour[4] = {0.20f, 0.40f, 0.68f, 0.85f};
     // How far past the raster the grid runs at each end, in v. Recomputed with
     // the grid, because it depends on the bend.
     double polarPad = 0.0;
@@ -722,6 +782,20 @@ MapRendererStatus MapRenderer::Open(
         api.GetUniformLocation(impl_->program, "uPolarFill");
     impl_->polarPadUniform =
         api.GetUniformLocation(impl_->program, "uPolarPad");
+    impl_->terrainTextureUniform =
+        api.GetUniformLocation(impl_->program, "uTerrainTexture");
+    impl_->terrainPaletteUniform =
+        api.GetUniformLocation(impl_->program, "uTerrainPalette");
+    impl_->terrainMixUniform =
+        api.GetUniformLocation(impl_->program, "uTerrainMix");
+    impl_->hasTerrainUniform =
+        api.GetUniformLocation(impl_->program, "uHasTerrain");
+    impl_->riverTextureUniform =
+        api.GetUniformLocation(impl_->program, "uRiverTexture");
+    impl_->riverColourUniform =
+        api.GetUniformLocation(impl_->program, "uRiverColour");
+    impl_->riversVisibleUniform =
+        api.GetUniformLocation(impl_->program, "uRiversVisible");
 
     // --- the overlay program ---
     const GLuint overlayVertex =
@@ -853,6 +927,40 @@ MapRendererStatus MapRenderer::Open(
         GL_RGBA,
         GL_UNSIGNED_BYTE,
         blank.data()
+    );
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+
+    // --- terrain and river textures ---
+    //
+    // Created empty, sized to the raster, filled later by SetTerrainRaster /
+    // SetRiverRaster. A map with neither leaves uHasTerrain / uRiversVisible
+    // off and never samples them. R8UI, texelFetch, no filtering -- a
+    // category index is identity data like a province index.
+    const std::vector<std::uint8_t> emptyBytes(
+        static_cast<std::size_t>(raster.width) * raster.height, 255u);
+    for (GLuint* texture : {&impl_->terrainTexture, &impl_->riverTexture})
+    {
+        api.GenTextures(1, texture);
+        api.BindTexture(GL_TEXTURE_2D, *texture);
+        api.TexImage2D(
+            GL_TEXTURE_2D, 0, static_cast<GLint>(GL_R8UI),
+            static_cast<GLsizei>(raster.width),
+            static_cast<GLsizei>(raster.height), 0,
+            GL_RED_INTEGER, GL_UNSIGNED_BYTE, emptyBytes.data()
+        );
+        api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    }
+    // A 32-wide strip of RGBA8, one texel per terrain category.
+    api.GenTextures(1, &impl_->terrainPaletteTexture);
+    api.BindTexture(GL_TEXTURE_2D, impl_->terrainPaletteTexture);
+    const std::vector<std::uint32_t> terrainBlank(32u, 0xFF808080u);
+    api.TexImage2D(
+        GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA8), 32, 1, 0,
+        GL_RGBA, GL_UNSIGNED_BYTE, terrainBlank.data()
     );
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
@@ -1093,13 +1201,16 @@ void MapRenderer::Close()
         }
         if (api.DeleteTextures != nullptr)
         {
-            const GLuint textures[6] = {
+            const GLuint textures[9] = {
                 impl_->indexTexture,
                 impl_->paletteTexture,
                 impl_->colourTarget,
                 impl_->idTarget,
                 impl_->mapPointTarget,
-                impl_->atlasTexture
+                impl_->atlasTexture,
+                impl_->terrainTexture,
+                impl_->terrainPaletteTexture,
+                impl_->riverTexture
             };
             for (const GLuint texture : textures)
             {
@@ -1262,6 +1373,98 @@ void MapRenderer::SetPolarFill(
     impl_->polarFill[1] = green;
     impl_->polarFill[2] = blue;
     impl_->polarFill[3] = alpha;
+}
+
+void MapRenderer::SetTerrainRaster(
+    const std::vector<std::uint8_t>& categories,
+    std::uint32_t width,
+    std::uint32_t height,
+    const std::vector<std::uint32_t>& colours
+)
+{
+    if (impl_ == nullptr
+        || categories.size()
+            != static_cast<std::size_t>(width) * height
+        || width != impl_->rasterWidth
+        || height != impl_->rasterHeight)
+    {
+        return;
+    }
+    Api& api = impl_->api;
+    api.BindTexture(GL_TEXTURE_2D, impl_->terrainTexture);
+    api.TexImage2D(
+        GL_TEXTURE_2D, 0, static_cast<GLint>(GL_R8UI),
+        static_cast<GLsizei>(width), static_cast<GLsizei>(height), 0,
+        GL_RED_INTEGER, GL_UNSIGNED_BYTE, categories.data()
+    );
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
+    // 0x00RRGGBB from content to RGBA8 memory order (R,G,B,A), one texel per
+    // category, up to 32.
+    std::uint32_t texels[32];
+    for (std::size_t at = 0; at < 32; ++at)
+    {
+        const std::uint32_t c = at < colours.size() ? colours[at] : 0u;
+        texels[at] = 0xFF000000u
+            | ((c & 0xFFu) << 16)
+            | (c & 0xFF00u)
+            | ((c >> 16) & 0xFFu);
+    }
+    api.BindTexture(GL_TEXTURE_2D, impl_->terrainPaletteTexture);
+    api.TexImage2D(
+        GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA8), 32, 1, 0,
+        GL_RGBA, GL_UNSIGNED_BYTE, texels
+    );
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    impl_->hasTerrain = true;
+}
+
+void MapRenderer::SetTerrainMix(float mix)
+{
+    if (impl_ != nullptr)
+    {
+        impl_->terrainMix = mix < 0.0f ? 0.0f : (mix > 1.0f ? 1.0f : mix);
+    }
+}
+
+void MapRenderer::SetRiverRaster(
+    const std::vector<std::uint8_t>& rivers,
+    std::uint32_t width,
+    std::uint32_t height
+)
+{
+    if (impl_ == nullptr
+        || rivers.size() != static_cast<std::size_t>(width) * height
+        || width != impl_->rasterWidth
+        || height != impl_->rasterHeight)
+    {
+        return;
+    }
+    Api& api = impl_->api;
+    api.BindTexture(GL_TEXTURE_2D, impl_->riverTexture);
+    api.TexImage2D(
+        GL_TEXTURE_2D, 0, static_cast<GLint>(GL_R8UI),
+        static_cast<GLsizei>(width), static_cast<GLsizei>(height), 0,
+        GL_RED_INTEGER, GL_UNSIGNED_BYTE, rivers.data()
+    );
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    impl_->hasRiver = true;
+    impl_->riversVisible = true;
+}
+
+void MapRenderer::SetRiversVisible(bool visible)
+{
+    if (impl_ != nullptr)
+    {
+        impl_->riversVisible = visible && impl_->hasRiver;
+    }
 }
 
 double MapRenderer::PolarPad() const noexcept
@@ -1440,6 +1643,27 @@ void MapRenderer::Draw(
         impl_->mapOffsetUniform,
         static_cast<float>(offset - std::floor(offset))
     );
+    api.ActiveTexture(GL_TEXTURE2);
+    api.BindTexture(GL_TEXTURE_2D, impl_->terrainTexture);
+    api.Uniform1i(impl_->terrainTextureUniform, 2);
+    api.ActiveTexture(GL_TEXTURE3);
+    api.BindTexture(GL_TEXTURE_2D, impl_->terrainPaletteTexture);
+    api.Uniform1i(impl_->terrainPaletteUniform, 3);
+    api.ActiveTexture(GL_TEXTURE4);
+    api.BindTexture(GL_TEXTURE_2D, impl_->riverTexture);
+    api.Uniform1i(impl_->riverTextureUniform, 4);
+    api.Uniform1f(impl_->terrainMixUniform,
+        static_cast<GLfloat>(impl_->terrainMix));
+    api.Uniform1i(impl_->hasTerrainUniform, impl_->hasTerrain ? 1 : 0);
+    api.Uniform4f(
+        impl_->riverColourUniform,
+        static_cast<GLfloat>(impl_->riverColour[0]),
+        static_cast<GLfloat>(impl_->riverColour[1]),
+        static_cast<GLfloat>(impl_->riverColour[2]),
+        static_cast<GLfloat>(impl_->riverColour[3])
+    );
+    api.Uniform1i(impl_->riversVisibleUniform,
+        impl_->riversVisible ? 1 : 0);
     api.BindVertexArray(impl_->vao);
     api.DrawElements(
         GL_TRIANGLES,
@@ -1960,6 +2184,14 @@ MapInput MapRenderer::PollInput()
             else if (event.key.key == SDLK_SPACE)
             {
                 input.step = true;
+            }
+            else if (event.key.key == SDLK_T)
+            {
+                input.cycleTerrain = true;
+            }
+            else if (event.key.key == SDLK_R)
+            {
+                input.toggleRivers = true;
             }
             else if (event.key.key >= SDLK_F1 && event.key.key <= SDLK_F12)
             {
