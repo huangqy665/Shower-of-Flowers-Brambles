@@ -310,14 +310,16 @@ void main()
         }
     }
 
-    // The inland-water layer, over whatever the base produced.
+    // The inland-water layer, over whatever the base produced. Alpha goes to
+    // 1: a lake that is not a province has a transparent base colour, and
+    // without this the water would blend into nothing and stay black.
     if (uHasWater == 1)
     {
         ivec2 waterTexel = ivec2(mapPoint * (uIndexSize - vec2(1.0)));
         if (texelFetch(uWaterTexture, waterTexel, 0).r != 0u)
         {
             colour = vec4(mix(colour.rgb, uWaterColour.rgb, uWaterColour.a),
-                          colour.a);
+                          1.0);
         }
     }
 

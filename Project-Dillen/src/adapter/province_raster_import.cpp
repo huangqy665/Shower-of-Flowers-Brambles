@@ -735,9 +735,17 @@ ProvinceRasterImport ImportProvinceRaster(
                 {
                     continue;
                 }
+                // Terrain-water that is NOT inside a sea province: a lake, the
+                // water a coast leaves in a land province, or -- the case the
+                // screenshot caught -- a lake HOI3 never made a province at
+                // all, which the renderer would otherwise draw as a black
+                // hole. A sea province is already water in every mode, so it
+                // is the only thing excluded.
                 const std::uint16_t index = result.indexRaster[at];
-                if (index != 0 && index < result.seaByIndex.size()
-                    && result.seaByIndex[index] == 0u)
+                const bool inSeaProvince = index != 0
+                    && index < result.seaByIndex.size()
+                    && result.seaByIndex[index] != 0u;
+                if (!inSeaProvince)
                 {
                     result.waterByPixel[at] = 1u;
                 }
