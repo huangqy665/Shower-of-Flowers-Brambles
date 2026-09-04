@@ -93,14 +93,18 @@ const std::vector<std::string>& EmittedFiles()
         "map/world/packages/world.dpackage",
         "presentation/map_world/assets/world_raster.dasset",
         "presentation/map_world/assets/world_province_ids.dasset",
+        "presentation/map_world/assets/world_terrain.dasset",
+        "presentation/map_world/assets/world_rivers.dasset",
         "presentation/map_world/assets/ui_font.dasset",
         "presentation/map_world/assets/province_panel.dasset",
         "presentation/map_world/packages/presentation.dpackage",
-        // The binary payload. Not an authoring source and not in any Package
-        // content digest -- its integrity rides on asset_digest in the
-        // declaration -- but it is generated, so it is compared like the rest.
+        // The binary payloads. Not authoring sources and not in any Package
+        // content digest -- integrity rides on asset_digest in the
+        // declaration -- but they are generated, so they are compared too.
         "presentation/map_world/assets/rasters/world.dmapindex",
         "presentation/map_world/assets/rasters/world.dprovinceids",
+        "presentation/map_world/assets/rasters/world_terrain.dmapbytes",
+        "presentation/map_world/assets/rasters/world_rivers.dmapbytes",
         "presentation/map_world/assets/fonts/ui.ttf"
     };
     return files;
@@ -117,6 +121,11 @@ int main()
     // it the world knows only that 3547 regions have no owner, and
     // cannot say which of those are ocean.
     importOptions.terrain = kMapSourceRoot / "terrain.bmp";
+    // terrain.txt turns the terrain raster's indices into named categories,
+    // and rivers.bmp is the river bitmap. Both feed extra Presentation
+    // rasters; both are held here byte for byte like everything else.
+    importOptions.terrainDefinitions = kMapSourceRoot / "terrain.txt";
+    importOptions.rivers = kMapSourceRoot / "rivers.bmp";
     // The map in Dillen-Game is already north-up, so no corpus flip. The
     // option stays because HOI3's own bitmaps are not: a corpus imported
     // straight from that game needs it set, and which way round a given

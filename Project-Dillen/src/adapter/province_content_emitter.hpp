@@ -80,6 +80,10 @@ struct ProvinceContentOptions
     std::string relationNamePrefix = "dillen.map.border_";
     std::string presentationPackageName = "dillen.map.world.presentation";
     std::string rasterAssetName = "dillen.map.world_raster";
+    // Emitted only when the import carried the corresponding pixels -- a plain
+    // corpus with no terrain.txt or rivers.bmp produces neither asset.
+    std::string terrainAssetName = "dillen.map.world_terrain";
+    std::string riverAssetName = "dillen.map.world_rivers";
 
     // Absent for a plain map. See DemoProductionSlice.
     std::optional<DemoProductionSlice> slice;
@@ -110,6 +114,14 @@ struct ProvinceContentReport
     std::string rasterDigest;
     std::uint64_t rasterBytes = 0;
     std::uint32_t rasterRuns = 0;
+    // The terrain and river payloads, each verified on its own the same way
+    // the index raster is. Zero when the import carried no such pixels.
+    std::string terrainDigest;
+    std::uint64_t terrainBytes = 0;
+    std::uint32_t terrainRuns = 0;
+    std::string riverDigest;
+    std::uint64_t riverBytes = 0;
+    std::uint32_t riverRuns = 0;
     std::uint32_t spawns = 0;
     std::string fontDigest;
     std::uint64_t fontBytes = 0;

@@ -669,7 +669,7 @@ ProvinceContentReport EmitProvinceContent(
         ++report.files;
     }
 
-    PackageWriter presentation(presentationRoot, 6);
+    PackageWriter presentation(presentationRoot, 8);
     std::string asset;
     asset += "presentation_asset = {\n";
     asset += "    name = " + options.rasterAssetName + "\n";
@@ -690,6 +690,141 @@ ProvinceContentReport EmitProvinceContent(
     {
         return Fail(ProvinceContentStatus::WriteFailed, "raster asset");
     }
+
+    // --- terrain and river rasters, when the import produced them ---------
+    //
+    // Same shape as the index raster: an 8-bit value per pixel, run-length
+    // encoded over the flat raster because terrain is large uniform regions
+    // (ocean) and rivers are mostly the zero that is not a river. A run is
+    // (value : uint8, count : uint16 little-endian), split at 65535.
+    const auto encodeBytes = [](const std::vector<std::uint8_t>& pixels,
+                                std::uint32_t& runs) -> std::string
+    {
+        std::string out;
+        out.reserve(pixels.size() / 8);
+        std::size_t cursor = 0;
+        while (cursor < pixels.size())
+        {
+            const std::uint8_t value = pixels[cursor];
+            std::size_t run = 1;
+            while (cursor + run < pixels.size()
+                && pixels[cursor + run] == value
+                && run < 0xFFFFu)
+            {
+                ++run;
+            }
+            out.push_back(static_cast<char>(value));
+            out.push_back(static_cast<char>(run & 0xFFU));
+            out.push_back(static_cast<char>((run >> 8) & 0xFFU));
+            ++runs;
+            cursor += run;
+        }
+        return out;
+    };
+    const auto emitByteRaster =
+        [&](const std::vector<std::uint8_t>& pixels,
+            const char* payloadRelative,
+            const std::string& assetRelative,
+            const std::string& assetName,
+            const char* kind,
+            const std::string& extraProperties,
+            std::string& digestOut,
+            std::uint64_t& bytesOut,
+            std::uint32_t& runsOut) -> bool
+    {
+        const std::string payload = encodeBytes(pixels, runsOut);
+        digestOut = kernel::ComputeContentDigest(payload);
+        bytesOut = payload.size();
+        {
+            std::ofstream stream(
+                presentationRoot / payloadRelative,
+                std::ios::binary | std::ios::trunc
+            );
+            if (!stream)
+            {
+                return false;
+            }
+            stream.write(payload.data(),
+                static_cast<std::streamsize>(payload.size()));
+            if (!stream)
+            {
+                return false;
+            }
+            report.bytes += payload.size();
+            ++report.files;
+        }
+        std::string declaration;
+        declaration += "presentation_asset = {\n";
+        declaration += "    name = " + assetName + "\n";
+        declaration += "    kind = " + std::string(kind) + "\n";
+        declaration += "    asset = "
+            + std::string(payloadRelative).substr(
+                std::string("assets/").size())
+            + "\n";
+        declaration += "    asset_digest = \"" + digestOut + "\"\n";
+        declaration += "    properties = {\n";
+        declaration += "        format = byte8_rle\n";
+        declaration += "        width = " + std::to_string(imported.width)
+            + "\n";
+        declaration += "        height = " + std::to_string(imported.height)
+            + "\n";
+        declaration += "        runs = " + std::to_string(runsOut) + "\n";
+        declaration += extraProperties;
+        declaration += "    }\n";
+        declaration += "}\n";
+        return presentation.Emit(assetRelative, std::move(declaration), report);
+    };
+
+    if (!imported.terrainByPixel.empty())
+    {
+        // The category table, flattened to scalar properties: a Presentation
+        // asset that carried a `content` block would be taken for a UI view.
+        // Each `terrain_category_<n>` is `name:packedColour:isWater`.
+        std::string categories = "        terrain_category_count = "
+            + std::to_string(imported.terrainCategories.size()) + "\n";
+        for (std::size_t at = 0; at < imported.terrainCategories.size(); ++at)
+        {
+            const TerrainCategory& category = imported.terrainCategories[at];
+            const std::uint32_t packed =
+                (static_cast<std::uint32_t>(category.red) << 16)
+                | (static_cast<std::uint32_t>(category.green) << 8)
+                | static_cast<std::uint32_t>(category.blue);
+            categories += "        terrain_category_" + std::to_string(at)
+                + " = " + category.name + ":" + std::to_string(packed) + ":"
+                + (category.isWater ? "1" : "0") + "\n";
+        }
+        if (!emitByteRaster(
+                imported.terrainByPixel,
+                "assets/rasters/world_terrain.dmapbytes",
+                "assets/world_terrain.dasset",
+                options.terrainAssetName,
+                "map_terrain_raster",
+                categories,
+                report.terrainDigest,
+                report.terrainBytes,
+                report.terrainRuns))
+        {
+            return Fail(ProvinceContentStatus::WriteFailed, "terrain raster");
+        }
+    }
+
+    if (!imported.riverByPixel.empty())
+    {
+        if (!emitByteRaster(
+                imported.riverByPixel,
+                "assets/rasters/world_rivers.dmapbytes",
+                "assets/world_rivers.dasset",
+                options.riverAssetName,
+                "map_river_raster",
+                std::string{},
+                report.riverDigest,
+                report.riverBytes,
+                report.riverRuns))
+        {
+            return Fail(ProvinceContentStatus::WriteFailed, "river raster");
+        }
+    }
+
     // The raster's index -> source_id table.
     //
     // This is what makes a picked pixel name an ENTITY rather than a position
