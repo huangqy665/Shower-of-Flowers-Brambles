@@ -100,6 +100,11 @@ struct ProvinceContentOptions
     // only and leaves the sea to the layers that already colour it. Empty ->
     // no asset.
     std::filesystem::path terrainColormap;
+    std::string colormapWaterAssetName = "dillen.map.world_colormap_water";
+    // map/source/terrain/colormap_water.dds -- full raster resolution,
+    // uncompressed. Downscaled the same way the sheet is; the runtime paints
+    // it where the terrain raster says water, nowhere else. Empty -> no asset.
+    std::filesystem::path terrainColormapWater;
 
     // Absent for a plain map. See DemoProductionSlice.
     std::optional<DemoProductionSlice> slice;
@@ -144,6 +149,8 @@ struct ProvinceContentReport
     std::uint64_t terrainAlphaBytes = 0;
     std::string colormapDigest;
     std::uint64_t colormapBytes = 0;
+    std::string colormapWaterDigest;
+    std::uint64_t colormapWaterBytes = 0;
     std::uint32_t spawns = 0;
     std::string fontDigest;
     std::uint64_t fontBytes = 0;

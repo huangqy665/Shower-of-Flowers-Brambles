@@ -209,6 +209,13 @@ public:
         std::uint32_t width,
         std::uint32_t height
     );
+    // The corresponding water colour, applied only where the terrain raster
+    // names uWaterCategory (SetTerrainWaterCategory).
+    void SetTerrainColormapWater(
+        const std::vector<std::uint8_t>& rgba,
+        std::uint32_t width,
+        std::uint32_t height
+    );
     void SetTerrainWaterCategory(std::uint32_t category);
 
     // The per-pixel inland-water layer -- rivers and lakes -- tinted blue over

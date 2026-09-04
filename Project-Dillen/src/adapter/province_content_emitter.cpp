@@ -225,6 +225,75 @@ bool ReadDxt3Dds(
     return true;
 }
 
+// Reads an uncompressed 32bpp DDS (DDPF_RGB | DDPF_ALPHAPIXELS, the form
+// colormap_water.dds ships in) into RGBA8, top row first. HOI3's tool wrote
+// it with masks R=0x00FF0000 G=0x0000FF00 B=0x000000FF A=0xFF000000, which in
+// little-endian memory is byte order B,G,R,A; this does not re-derive the
+// masks, it assumes that one layout, which is what the corpus's files use.
+bool ReadUncompressedDds32(
+    const std::filesystem::path& path,
+    std::uint32_t& width,
+    std::uint32_t& height,
+    std::vector<std::uint8_t>& rgba
+)
+{
+    std::ifstream stream(path, std::ios::binary);
+    if (!stream)
+    {
+        return false;
+    }
+    const std::vector<std::uint8_t> bytes(
+        (std::istreambuf_iterator<char>(stream)),
+        std::istreambuf_iterator<char>()
+    );
+    if (bytes.size() < 128 || bytes[0] != 'D' || bytes[1] != 'D'
+        || bytes[2] != 'S' || bytes[3] != ' ')
+    {
+        return false;
+    }
+    const auto u32 = [&bytes](std::size_t at)
+    {
+        return static_cast<std::uint32_t>(bytes[at])
+            | (static_cast<std::uint32_t>(bytes[at + 1]) << 8)
+            | (static_cast<std::uint32_t>(bytes[at + 2]) << 16)
+            | (static_cast<std::uint32_t>(bytes[at + 3]) << 24);
+    };
+    height = u32(12);
+    width = u32(16);
+    const std::uint32_t pitch = u32(20);
+    const std::uint32_t mipCount = u32(28);
+    const std::uint32_t pixelFormatFlags = u32(80);
+    const std::uint32_t bitCount = u32(88);
+    if (width == 0 || height == 0 || mipCount > 1
+        || (pixelFormatFlags & 0x4u) != 0     // DDPF_FOURCC -> compressed
+        || bitCount != 32)
+    {
+        return false;
+    }
+    const std::size_t need = static_cast<std::size_t>(pitch) * height;
+    if (bytes.size() < 128u + need)
+    {
+        return false;
+    }
+    rgba.assign(static_cast<std::size_t>(width) * height * 4u, 255u);
+    for (std::uint32_t y = 0; y < height; ++y)
+    {
+        const std::uint8_t* row = bytes.data() + 128u
+            + static_cast<std::size_t>(y) * pitch;
+        std::uint8_t* dst =
+            rgba.data() + static_cast<std::size_t>(y) * width * 4u;
+        for (std::uint32_t x = 0; x < width; ++x)
+        {
+            const std::uint8_t* p = row + static_cast<std::size_t>(x) * 4u;
+            dst[x * 4u + 0] = p[2];  // R
+            dst[x * 4u + 1] = p[1];  // G
+            dst[x * 4u + 2] = p[0];  // B
+            dst[x * 4u + 3] = p[3];  // A
+        }
+    }
+    return true;
+}
+
 // Box-filter downscale of an RGBA8 image. `target` divides both dimensions
 // evenly for the corpus files (2048 -> 512, 256 -> 256); the general case
 // still averages the source block each output texel covers.
@@ -923,7 +992,7 @@ ProvinceContentReport EmitProvinceContent(
         ++report.files;
     }
 
-    PackageWriter presentation(presentationRoot, 11);
+    PackageWriter presentation(presentationRoot, 12);
     std::string asset;
     asset += "presentation_asset = {\n";
     asset += "    name = " + options.rasterAssetName + "\n";
@@ -1211,6 +1280,37 @@ ProvinceContentReport EmitProvinceContent(
         {
             return Fail(ProvinceContentStatus::WriteFailed,
                 "terrain colour map texture");
+        }
+    }
+
+    if (!options.terrainColormapWater.empty())
+    {
+        std::uint32_t sourceWidth = 0;
+        std::uint32_t sourceHeight = 0;
+        std::vector<std::uint8_t> source;
+        if (!ReadUncompressedDds32(options.terrainColormapWater, sourceWidth,
+                sourceHeight, source))
+        {
+            return Fail(ProvinceContentStatus::WriteFailed,
+                "terrain water colour map could not be read");
+        }
+        // Downscaled to the same size as the land colour map -- full raster
+        // resolution is not needed at world-map zoom, and this file is 47 MB
+        // raw.
+        const std::uint32_t scaledWidth = 1872;
+        const std::uint32_t scaledHeight = 720;
+        const std::vector<std::uint8_t> scaled = DownscaleRgba(
+            source, sourceWidth, sourceHeight, scaledWidth, scaledHeight);
+        if (!emitTexture(scaled, scaledWidth, scaledHeight,
+                "assets/rasters/world_colormap_water.dtexture",
+                "assets/world_colormap_water.dasset",
+                options.colormapWaterAssetName,
+                "map_colormap_water",
+                std::string{},
+                report.colormapWaterDigest, report.colormapWaterBytes))
+        {
+            return Fail(ProvinceContentStatus::WriteFailed,
+                "terrain water colour map texture");
         }
     }
 

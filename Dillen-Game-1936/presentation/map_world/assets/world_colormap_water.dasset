@@ -1,0 +1,11 @@
+presentation_asset = {
+    name = dillen.map.world_colormap_water
+    kind = map_colormap_water
+    asset = rasters/world_colormap_water.dtexture
+    asset_digest = "9772d00ffbb8ae862752c7f42fc824e438e1c318501b76aa4be80404fbf06fc5"
+    properties = {
+        format = rgba8
+        width = 1872
+        height = 720
+    }
+}

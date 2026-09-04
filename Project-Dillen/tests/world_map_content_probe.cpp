@@ -98,6 +98,7 @@ const std::vector<std::string>& EmittedFiles()
         "presentation/map_world/assets/world_terrain_detail.dasset",
         "presentation/map_world/assets/world_terrain_alpha.dasset",
         "presentation/map_world/assets/world_colormap.dasset",
+        "presentation/map_world/assets/world_colormap_water.dasset",
         "presentation/map_world/assets/ui_font.dasset",
         "presentation/map_world/assets/province_panel.dasset",
         "presentation/map_world/packages/presentation.dpackage",
@@ -111,6 +112,7 @@ const std::vector<std::string>& EmittedFiles()
         "presentation/map_world/assets/rasters/world_detail.dtexture",
         "presentation/map_world/assets/rasters/world_alpha.dtexture",
         "presentation/map_world/assets/rasters/world_colormap.dtexture",
+        "presentation/map_world/assets/rasters/world_colormap_water.dtexture",
         "presentation/map_world/assets/fonts/ui.ttf"
     };
     return files;
@@ -168,6 +170,8 @@ int main()
     options.terrainAlphaMap = kMapSourceRoot / "terrain" / "terrainalpha.tga";
     options.terrainColormap =
         kMapSourceRoot / "terrain" / "colormap_no_shadow.dds";
+    options.terrainColormapWater =
+        kMapSourceRoot / "terrain" / "colormap_water.dds";
     options.root = rewriting
         ? kGameRoot
         : fs::temp_directory_path() / "dillen_world_map_check";

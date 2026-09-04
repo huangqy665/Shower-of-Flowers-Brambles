@@ -55,6 +55,7 @@ constexpr GLenum GL_TEXTURE4 = 0x84C4;
 constexpr GLenum GL_TEXTURE5 = 0x84C5;
 constexpr GLenum GL_TEXTURE6 = 0x84C6;
 constexpr GLenum GL_TEXTURE7 = 0x84C7;
+constexpr GLenum GL_TEXTURE8 = 0x84C8;
 constexpr GLenum GL_TEXTURE_MIN_FILTER = 0x2801;
 constexpr GLenum GL_TEXTURE_MAG_FILTER = 0x2800;
 constexpr GLenum GL_TEXTURE_WRAP_S = 0x2802;
@@ -259,6 +260,11 @@ uniform int uDetailCells;
 // lake and sea blue regardless of what this sampled.
 uniform sampler2D uColormap;
 uniform int uHasColormap;
+// The same idea, over open water: a second baked texture used only where the
+// category is uWaterCategory, so the ocean is no longer the flat lookup
+// colour either.
+uniform sampler2D uColormapWater;
+uniform int uHasColormapWater;
 uniform uint uWaterCategory;
 // The inland-water layer: one byte per pixel, non-zero where a river or lake
 // is. Tinted over whatever the base produced, in every mode, never replacing
@@ -332,20 +338,27 @@ void main()
         {
             vec3 terrainColour =
                 texelFetch(uTerrainPalette, ivec2(int(category), 0), 0).rgb;
+            bool isWater = category == uWaterCategory;
             bool paintedByColormap = false;
-            if (uHasColormap == 1 && category != uWaterCategory)
+            if (!isWater && uHasColormap == 1)
             {
-                // HOI3's own baked art, land only -- see the uniform's
-                // comment. It already carries real detail, so nothing further
-                // is layered on top of it.
+                // HOI3's own baked land art -- see the uniform's comment.
                 terrainColour = texture(uColormap, mapPoint).rgb;
                 paintedByColormap = true;
             }
-            if (!paintedByColormap && uHasDetail == 1 && uDetailCells > 0)
+            else if (isWater && uHasColormapWater == 1)
             {
-                // The flat category colour's only source of texture: one
-                // cell of the atlas, chosen by category so every kind of
-                // ground tiles ITS OWN pattern rather than the whole sheet.
+                terrainColour = texture(uColormapWater, mapPoint).rgb;
+                paintedByColormap = true;
+            }
+            if (uHasDetail == 1 && uDetailCells > 0)
+            {
+                // Fine grain from the detail sheet, tiled inside ONE cell of
+                // the atlas -- chosen by category, so every kind of ground
+                // tiles ITS OWN pattern rather than the whole sheet at once.
+                // Applied everywhere: it is the only texture the flat lookup
+                // colour has, and a light pass on top of a colormap keeps
+                // that colour from reading as a single flat wash.
                 float cells = float(uDetailCells);
                 float cellIndex = mod(float(category), cells * cells);
                 vec2 cellOrigin =
@@ -360,11 +373,15 @@ void main()
                 vec2 uv = cellOrigin + local / cells;
                 vec3 grain = texture(uDetailTexture, uv).rgb;
                 float lum = dot(grain, vec3(0.299, 0.587, 0.114));
-                // The sheet is a mid-grey pattern (~0.55); read as a gentle
-                // +-15% modulation, not the dominant colour.
+                // The sheet is a mid-grey pattern (~0.55); read as a
+                // modulation, not the dominant colour -- gentler still where
+                // a colormap already supplied real detail.
                 float m = clamp(lum / 0.55, 0.8, 1.2);
                 float wide = texture(uDetailAlpha, mapPoint).a;
-                terrainColour *= mix(1.0, m, 0.4) * (0.94 + 0.10 * wide);
+                float strength = paintedByColormap ? 0.15 : 0.4;
+                float wideStrength = paintedByColormap ? 0.04 : 0.10;
+                terrainColour *= mix(1.0, m, strength)
+                    * (1.0 - wideStrength * 0.5 + wideStrength * wide);
             }
             colour = vec4(mix(colour.rgb, terrainColour, uTerrainMix),
                           colour.a);
@@ -467,10 +484,14 @@ struct MapRenderer::Impl
     GLuint detailTexture = 0;
     GLuint detailAlphaTexture = 0;
     GLuint colormapTexture = 0;
+    GLuint colormapWaterTexture = 0;
     GLint colormapTextureUniform = -1;
+    GLint colormapWaterTextureUniform = -1;
     GLint hasColormapUniform = -1;
+    GLint hasColormapWaterUniform = -1;
     GLint waterCategoryUniform = -1;
     bool hasColormap = false;
+    bool hasColormapWater = false;
     std::uint32_t waterCategory = 255u;
     GLint terrainTextureUniform = -1;
     GLint terrainPaletteUniform = -1;
@@ -880,6 +901,10 @@ MapRendererStatus MapRenderer::Open(
         api.GetUniformLocation(impl_->program, "uColormap");
     impl_->hasColormapUniform =
         api.GetUniformLocation(impl_->program, "uHasColormap");
+    impl_->colormapWaterTextureUniform =
+        api.GetUniformLocation(impl_->program, "uColormapWater");
+    impl_->hasColormapWaterUniform =
+        api.GetUniformLocation(impl_->program, "uHasColormapWater");
     impl_->waterCategoryUniform =
         api.GetUniformLocation(impl_->program, "uWaterCategory");
     impl_->waterTextureUniform =
@@ -1077,18 +1102,23 @@ MapRendererStatus MapRenderer::Open(
         api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     }
 
-    // HOI3's baked land colour. Sampled directly at the map point, not
-    // tiled, so CLAMP like the alpha map; empty until SetTerrainColormap.
-    api.GenTextures(1, &impl_->colormapTexture);
-    api.BindTexture(GL_TEXTURE_2D, impl_->colormapTexture);
-    api.TexImage2D(
-        GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA8), 1, 1, 0,
-        GL_RGBA, GL_UNSIGNED_BYTE, &midGrey
-    );
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    // HOI3's baked land and water colours. Sampled directly at the map
+    // point, not tiled, so CLAMP like the alpha map; empty until
+    // SetTerrainColormap / SetTerrainColormapWater.
+    for (GLuint* texture
+        : {&impl_->colormapTexture, &impl_->colormapWaterTexture})
+    {
+        api.GenTextures(1, texture);
+        api.BindTexture(GL_TEXTURE_2D, *texture);
+        api.TexImage2D(
+            GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA8), 1, 1, 0,
+            GL_RGBA, GL_UNSIGNED_BYTE, &midGrey
+        );
+        api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    }
 
     // --- offscreen targets ---
     //
@@ -1326,7 +1356,7 @@ void MapRenderer::Close()
         }
         if (api.DeleteTextures != nullptr)
         {
-            const GLuint textures[12] = {
+            const GLuint textures[13] = {
                 impl_->indexTexture,
                 impl_->paletteTexture,
                 impl_->colourTarget,
@@ -1338,7 +1368,8 @@ void MapRenderer::Close()
                 impl_->waterTexture,
                 impl_->detailTexture,
                 impl_->detailAlphaTexture,
-                impl_->colormapTexture
+                impl_->colormapTexture,
+                impl_->colormapWaterTexture
             };
             for (const GLuint texture : textures)
             {
@@ -1647,6 +1678,34 @@ void MapRenderer::SetTerrainColormap(
     impl_->hasColormap = true;
 }
 
+void MapRenderer::SetTerrainColormapWater(
+    const std::vector<std::uint8_t>& rgba,
+    std::uint32_t width,
+    std::uint32_t height
+)
+{
+    if (impl_ == nullptr
+        || rgba.size() != static_cast<std::size_t>(width) * height * 4u
+        || width == 0 || height == 0)
+    {
+        return;
+    }
+    Api& api = impl_->api;
+    api.BindTexture(GL_TEXTURE_2D, impl_->colormapWaterTexture);
+    api.TexImage2D(
+        GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA8),
+        static_cast<GLsizei>(width), static_cast<GLsizei>(height), 0,
+        GL_RGBA, GL_UNSIGNED_BYTE, rgba.data()
+    );
+    api.GenerateMipmap(GL_TEXTURE_2D);
+    api.TexParameteri(
+        GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    impl_->hasColormapWater = true;
+}
+
 void MapRenderer::SetTerrainWaterCategory(std::uint32_t category)
 {
     if (impl_ != nullptr)
@@ -1876,12 +1935,17 @@ void MapRenderer::Draw(
     api.ActiveTexture(GL_TEXTURE7);
     api.BindTexture(GL_TEXTURE_2D, impl_->colormapTexture);
     api.Uniform1i(impl_->colormapTextureUniform, 7);
+    api.ActiveTexture(GL_TEXTURE8);
+    api.BindTexture(GL_TEXTURE_2D, impl_->colormapWaterTexture);
+    api.Uniform1i(impl_->colormapWaterTextureUniform, 8);
     api.Uniform1f(impl_->terrainMixUniform,
         static_cast<GLfloat>(impl_->terrainMix));
     api.Uniform1i(impl_->hasTerrainUniform, impl_->hasTerrain ? 1 : 0);
     api.Uniform1i(impl_->hasDetailUniform, impl_->hasDetail ? 1 : 0);
     api.Uniform1i(impl_->detailCellsUniform, impl_->detailCells);
     api.Uniform1i(impl_->hasColormapUniform, impl_->hasColormap ? 1 : 0);
+    api.Uniform1i(impl_->hasColormapWaterUniform,
+        impl_->hasColormapWater ? 1 : 0);
     api.Uniform1ui(impl_->waterCategoryUniform, impl_->waterCategory);
     api.Uniform4f(
         impl_->waterColourUniform,

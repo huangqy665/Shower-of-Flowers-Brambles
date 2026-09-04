@@ -207,6 +207,8 @@ int main(
             / "terrain" / "terrainalpha.tga";
         mapContent.terrainColormap = corpusRoot / "map" / "source"
             / "terrain" / "colormap_no_shadow.dds";
+        mapContent.terrainColormapWater = corpusRoot / "map" / "source"
+            / "terrain" / "colormap_water.dds";
 
         std::cout << "Emitting the map Packages...\n";
         const adapter::ProvinceContentReport mapReport =

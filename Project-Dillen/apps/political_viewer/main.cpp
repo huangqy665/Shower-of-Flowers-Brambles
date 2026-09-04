@@ -170,6 +170,8 @@ int main(int argc, char** argv)
         FindAsset(session.PresentationAssets(), "map_detail_alpha");
     const kernel::PresentationAsset* colormapAsset =
         FindAsset(session.PresentationAssets(), "map_colormap");
+    const kernel::PresentationAsset* colormapWaterAsset =
+        FindAsset(session.PresentationAssets(), "map_colormap_water");
     if (rasterAsset == nullptr || idAsset == nullptr || modeAsset == nullptr)
     {
         std::cerr << "political viewer: the Presentation Packages are "
@@ -357,6 +359,17 @@ int main(int argc, char** argv)
         {
             renderer.SetTerrainColormap(
                 colormap.rgba, colormap.width, colormap.height);
+        }
+    }
+    if (colormapWaterAsset != nullptr)
+    {
+        const presentation::MapTexture colormapWater =
+            presentation::LoadMapTexture(*colormapWaterAsset);
+        if (colormapWater)
+        {
+            renderer.SetTerrainColormapWater(
+                colormapWater.rgba, colormapWater.width,
+                colormapWater.height);
         }
     }
     if (waterAsset != nullptr)
