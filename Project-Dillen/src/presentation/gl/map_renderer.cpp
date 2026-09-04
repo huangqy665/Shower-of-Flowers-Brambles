@@ -228,11 +228,12 @@ void main()
 // interpolating two province indices produces a third index belonging to an
 // unrelated province, and there is no filtering that is meaningful on identity
 // data.
-// Split into two literals -- MSVC caps a single string literal at 65535
-// bytes, and this one grew past it as terrain layers accumulated. Handed to
-// glShaderSource as two source strings (see the `compile` lambda below),
-// which is what that call is for: the GL driver concatenates them itself,
-// so this is not a runtime join, just where the C++ literal has to break.
+// Split into several literals -- MSVC caps a single string literal at 65535
+// bytes, and this one grew past it (twice) as terrain layers accumulated.
+// Handed to glShaderSource as multiple source strings (see the `compile`
+// lambda below), which is what that call is for: the GL driver concatenates
+// them itself, so this is not a runtime join, just where the C++ literal has
+// to break. If a future edit hits C2026 again, split further the same way.
 const char* kFragmentShaderPart1 = R"(#version 330 core
 in vec2 vTexture;
 layout(location = 0) out vec4 oColour;
@@ -303,12 +304,12 @@ uniform int uHasWaterBlur;
 // texture here with no category and no mode of its own.
 uniform sampler2D uBaseTexture;
 uniform int uHasBase;
-const float kBaseTiling = 200.0;
+const float kBaseTiling = 25.0;
 // A second, clean black/white noise, folded into the grain above at a
 // different tiling so its own repeat does not read as a grid either.
 uniform sampler2D uGrainNoiseTexture;
 uniform int uHasGrainNoise;
-const float kGrainNoiseTiling = 340.0;
+const float kGrainNoiseTiling = 30.0;
 // The ocean's fake specular: a tangent-space normal map, tiled over open
 // water, dotted against a fixed "sun" direction since this renderer has no
 // light or camera model to derive one from. Static, not time-scrolled.
@@ -328,6 +329,13 @@ const float kOverlayTiling = 12.0;
 // MapCamera's own range. Drives how much weight the detail grain gets
 // relative to the colormap; see its use next to kTiling below.
 uniform float uCameraDistance;
+// 0 at fully flat, 1 at full globe curvature (MapCamera::bend, MapCameraMode
+// in the camera controller). Drives which detail layers show at which
+// camera shape -- the political relief reads as a globe-view aesthetic
+// (off once flat) and the ocean's wave detail as a flat-view one (off
+// until flat and close), matching how the reference game itself does not
+// draw waves at strategic/globe zoom.
+uniform float uBend;
 // The inland-water layer: one byte per pixel, non-zero where a river or lake
 // is. Tinted over whatever the base produced, in every mode, never replacing
 // identity. Always drawn when the map has one.
@@ -408,18 +416,33 @@ void main()
     // uTerrainMix rises, not the terrain colour itself. Always applied
     // when present, not gated by mode or by uTerrainMix -- see the
     // uniform's own comment for why it is safe to leave unbranched.
-    if (uHasPoliticalRelief == 1)
+    // Globe-view only -- see uBend's comment. Off once the map is flat,
+    // matching flatBelowBend in the camera controller exactly, so it fades
+    // out right where that mode itself calls the map Flat.
+    if (uHasPoliticalRelief == 1 && uBend > 0.02)
     {
         vec3 relief = texture(uPoliticalRelief, mapPoint).rgb;
         float lum = dot(relief, vec3(0.299, 0.587, 0.114));
-        float factor = clamp(lum / 0.34, 0.0, 2.0);
-        float m = mix(1.0, factor, 0.15);
+        // 0.15, then 0.4, both still read as barely-there; 0.9 is strong
+        // enough that the upper end needed pulling in too (2.0 was blowing
+        // out highlights) and the normalisation raised (0.34 -> 0.40) so
+        // the overall result reads darker, not just higher-contrast --
+        // closer to the reference game's own darker rendering.
+        float factor = clamp(lum / 0.40, 0.0, 1.4);
+        float m = mix(1.0, factor, 0.9);
         colour = vec4(colour.rgb * m, colour.a);
     }
 
     // The terrain layer. Sampled at the same map point; a category of 255
     // (nothing claimed the pixel) is left to the province colour.
-    if (uHasTerrain == 1 && uTerrainMix > 0.0)
+    //
+    // No longer gated on uTerrainMix > 0.0: that gate meant colormap_water
+    // -- real ocean art -- was invisible in political mode by default,
+    // since political mode starts with the terrain layer off. The terrain
+    // raster is read whenever it exists now; uTerrainMix still controls the
+    // FULL terrain override below, but the always-on ocean art blend just
+    // under it does not wait for that toggle.
+    if (uHasTerrain == 1)
     {
         ivec2 terrainTexel = ivec2(mapPoint * (uIndexSize - vec2(1.0)));
         uint category = texelFetch(uTerrainTexture, terrainTexel, 0).r;
@@ -456,39 +479,89 @@ void main()
                 terrainColour = texture(uColormapWater, mapPoint).rgb;
                 paintedByColormap = true;
             }
-            if (isWater && uHasOcean == 1)
+            // Ocean baked art, shown under the political sea colour in
+            // EVERY mode -- not gated by uTerrainMix. Land's colormap stays
+            // gated behind that toggle as before (in the final blend
+            // below); this is scoped to water because that is specifically
+            // what was missing.
+            //
+            // colormap_water.dds itself (decoded straight from the file,
+            // outside this renderer entirely, to be sure) is a low-quality
+            // blotchy blue/green/purple noise, not photographic ocean art --
+            // no coastline, no depth gradient, nothing geographic. Shown at
+            // real strength that reads as broken; kept faint instead, a
+            // subtle tint variation on the political sea colour rather than
+            // the dominant source, since "always visible" and "always
+            // dominant" are not the same requirement.
+            if (isWater && paintedByColormap)
+            {
+                colour = vec4(mix(terrainColour, colour.rgb, 0.8), colour.a);
+            }
+            // DISABLED. Three rounds of tiling/weight tuning (and then a
+            // flat+close-zoom gate) did not clear a repeating texture the
+            // user kept seeing over water, and the gate risked hiding
+            // uColormapWater under it again exactly when it fired. Rather
+            // than keep guessing at parameters, water goes back to plain
+            // uColormapWater with none of these three layers multiplied
+            // over it -- the state before any of this session's ocean-grain
+            // work started, and the one already confirmed clean. Re-enable
+            // only after the actual cause is confirmed, not tuned around.
+            bool showWaveDetail = false;
+            if (isWater && uHasOcean == 1 && showWaveDetail)
             {
                 // The ocean's own grain -- texturesheet is a land atlas, one
                 // of its cells is not a wave pattern, so water gets a
                 // dedicated tiling texture rather than an arbitrary cell.
-                const float kOceanTiling = 90.0;
+                const float kOceanTiling = 45.0;
                 vec3 waves = texture(uOceanTexture, mapPoint * kOceanTiling).rgb;
                 float lum = dot(waves, vec3(0.299, 0.587, 0.114));
-                float m = clamp(lum / 0.55, 0.75, 1.3);
-                terrainColour *= mix(1.0, m, 0.5);
+                float m = clamp(lum / 0.55, 0.85, 1.15);
+                terrainColour *= mix(1.0, m, 0.3);
             }
-            if (isWater && uHasWaterBlur == 1)
+            if (isWater && uHasWaterBlur == 1 && showWaveDetail)
             {
                 // A second, softer wave pattern, coarser than the grain
                 // above -- see the uniform's comment.
-                const float kWaterBlurTiling = 20.0;
+                // Tiled much coarser than first tried (6, not 20) and mixed
+                // in much lighter (0.12, not 0.35): a high-pass filter of
+                // the source shows it is not actually flat at full
+                // resolution -- fine leftover structure survived whatever
+                // blur pass made it -- and at 20 repeats plus a third of the
+                // blend weight that structure aliased into visible screen-
+                // wide banding. Coarser tiling means fewer repeats for that
+                // structure to beat against the screen grid, and a lighter
+                // weight keeps whatever aliasing remains far below where it
+                // reads as a pattern.
+                const float kWaterBlurTiling = 6.0;
                 vec3 blur =
                     texture(uWaterBlurTexture, mapPoint * kWaterBlurTiling)
                         .rgb;
                 float lum = dot(blur, vec3(0.299, 0.587, 0.114));
-                float m = clamp(lum / 0.82, 0.85, 1.15);
-                terrainColour *= mix(1.0, m, 0.35);
+                float m = clamp(lum / 0.82, 0.92, 1.08);
+                terrainColour *= mix(1.0, m, 0.12);
             }
-            if (isWater && uHasSeaNormal == 1)
+            if (isWater && uHasSeaNormal == 1 && showWaveDetail)
             {
-                // NOT read as a bump for real specular -- pow()'d against a
-                // fixed light direction, a normal map's own smooth bumps
-                // turn into a hard-edged, densely repeating ridge pattern
-                // (a basket weave), because nothing about a static "sun"
-                // ever varies to break it up. Read as a second, coarser
-                // grain instead, the same recipe as the wave tile just
-                // above: luminance in, a gentle clamped multiply out.
-                const float kSeaNormalTiling = 14.0;
+                // Wrong on two levels, not just the one originally fixed
+                // here, which is why this stays behind showWaveDetail=false
+                // rather than being re-enabled with tiling/weight tuning
+                // alone. (1) pow()'d against a fixed light direction, a
+                // normal map's own smooth bumps turned into a hard-edged,
+                // densely repeating ridge pattern (a basket weave) -- fixed
+                // once already. (2) more fundamentally: sea_normal.dds
+                // stores tangent-space DIRECTION VECTORS in its channels,
+                // not brightness, and this still takes a luminance dot
+                // product of those vectors below as if it were an ordinary
+                // grain texture. A vector field read as colour has no
+                // reason to look smooth -- its BC2 compression blocks and
+                // internal structure show up directly as pattern, which is
+                // the other likely source of the "woven" look this session
+                // kept fighting. There is no lighting/camera model in this
+                // renderer to consume it correctly as a normal map, so it
+                // has no valid use here yet -- re-enabling needs that model
+                // built first, not another round of tiling/weight tuning
+                // on the luminance misreading.
+                const float kSeaNormalTiling = 10.0;
                 vec2 normalUv = mapPoint * kSeaNormalTiling;
                 if (uHasShimmerNoise == 1)
                 {
@@ -501,8 +574,11 @@ void main()
                 vec3 normalSample = texture(uSeaNormalTexture, normalUv).rgb;
                 float lum =
                     dot(normalSample, vec3(0.299, 0.587, 0.114));
-                float m = clamp(lum / 0.6, 0.92, 1.1);
-                terrainColour *= m;
+                float m = clamp(lum / 0.6, 0.94, 1.06);
+                // Weighted, not a direct multiply -- at a close enough zoom
+                // even this gentler grain treatment showed a faint weave,
+                // so it no longer gets full strength either.
+                terrainColour *= mix(1.0, m, 0.5);
             }
             if (!isWater && uHasDetail == 1 && uDetailCells > 0)
             {
@@ -543,7 +619,10 @@ void main()
                           colour.a);
         }
     }
-
+)";
+// A third split -- see kFragmentShaderPart1's comment. The same 65535-byte
+// MSVC literal cap was hit again as this part alone grew past it.
+const char* kFragmentShaderPart3 = R"(
     // The inland-water layer, over whatever the base produced. Alpha goes to
     // 1: a lake that is not a province has a transparent base colour, and
     // without this the water would blend into nothing and stay black.
@@ -557,11 +636,34 @@ void main()
         }
     }
 
-    // A faint universal grain over the whole map -- land, water, every mode
-    // -- ahead of the selection highlight so the highlight itself stays
-    // crisp rather than sharing in the texture. No category, no water/land
-    // branch: it is one tiling material over everything.
-    if (uHasBase == 1)
+    // A faint grain, ocean only -- ahead of the selection highlight so the
+    // highlight itself stays crisp rather than sharing in the texture.
+    //
+    // THE BUG (three parts): (1) this ran completely unconditionally -- no
+    // zoom gate, no land/water branch -- at a tiling of 200 (340 for the
+    // second noise octave), the highest of any layer in this shader; pulled
+    // back on the globe that many repeats compress into a tiny screen area
+    // and aliases into exactly the persistent screen-wide texture that
+    // survived every ocean-specific layer being tuned down or disabled,
+    // because this was never one of the layers being tuned -- it touched
+    // every pixel, land included. (2) GL_REPEAT with no per-zoom frequency
+    // reduction is exactly what turns a repeating tile into a regular
+    // lattice once enough repeats compress into too few screen pixels --
+    // true of any tiled layer, not just this one. (3) it is scoped to OCEAN
+    // only now, not land -- land keeps its own detail-sheet grain, this one
+    // is what water gets instead of the disabled wave-detail layers.
+    // Fixed on all three axes: gated by camera distance, tiling cut
+    // 200->50->25 (340->60->30) after the first cut still read as too
+    // strong against the reference game's own much fainter texture, and
+    // now scoped to water instead of running everywhere.
+    bool baseOnWater = false;
+    if (uHasTerrain == 1)
+    {
+        ivec2 baseTerrainTexel = ivec2(mapPoint * (uIndexSize - vec2(1.0)));
+        uint baseCategory = texelFetch(uTerrainTexture, baseTerrainTexel, 0).r;
+        baseOnWater = baseCategory == uWaterCategory;
+    }
+    if (uHasBase == 1 && uCameraDistance < 0.8 && baseOnWater)
     {
         vec3 grain = texture(uBaseTexture, mapPoint * kBaseTiling).rgb;
         float lum = dot(grain, vec3(0.299, 0.587, 0.114));
@@ -718,6 +820,7 @@ struct MapRenderer::Impl
     GLint hasOverlayTileUniform = -1;
     bool hasOverlayTile = false;
     GLint cameraDistanceUniform = -1;
+    GLint bendUniform = -1;
     GLint terrainTextureUniform = -1;
     GLint terrainPaletteUniform = -1;
     GLint terrainMixUniform = -1;
@@ -1072,7 +1175,8 @@ MapRendererStatus MapRenderer::Open(
         return MapRendererStatus::ShaderFailed;
     }
     const GLuint fragment = compile(
-        GL_FRAGMENT_SHADER, {kFragmentShaderPart1, kFragmentShaderPart2});
+        GL_FRAGMENT_SHADER,
+        {kFragmentShaderPart1, kFragmentShaderPart2, kFragmentShaderPart3});
     if (fragment == 0)
     {
         api.DeleteShader(vertex);
@@ -1175,6 +1279,8 @@ MapRendererStatus MapRenderer::Open(
         api.GetUniformLocation(impl_->program, "uHasOverlayTile");
     impl_->cameraDistanceUniform =
         api.GetUniformLocation(impl_->program, "uCameraDistance");
+    impl_->bendUniform =
+        api.GetUniformLocation(impl_->program, "uBend");
     impl_->waterCategoryUniform =
         api.GetUniformLocation(impl_->program, "uWaterCategory");
     impl_->waterTextureUniform =
@@ -2538,6 +2644,7 @@ void MapRenderer::Draw(
     api.Uniform1f(
         impl_->cameraDistanceUniform, static_cast<GLfloat>(camera.distance)
     );
+    api.Uniform1f(impl_->bendUniform, static_cast<GLfloat>(camera.bend));
     api.ActiveTexture(GL_TEXTURE2);
     api.BindTexture(GL_TEXTURE_2D, impl_->terrainTexture);
     api.Uniform1i(impl_->terrainTextureUniform, 2);
