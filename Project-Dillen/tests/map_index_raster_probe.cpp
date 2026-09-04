@@ -222,9 +222,9 @@ int main()
     Check(raster.indices == imported.indexRaster,
         "the decoded raster differs from the corpus raster");
 
-    // --- the terrain and river byte rasters, same story ---------------
+    // --- the terrain and water byte rasters, same story ---------------
     const kernel::PresentationAsset* terrainAsset = nullptr;
-    const kernel::PresentationAsset* riverAsset = nullptr;
+    const kernel::PresentationAsset* waterAsset = nullptr;
     for (const kernel::PresentationAsset& candidate
         : skinned.PresentationAssets())
     {
@@ -232,13 +232,13 @@ int main()
         {
             terrainAsset = &candidate;
         }
-        if (candidate.kind == "map_river_raster")
+        if (candidate.kind == "map_water_raster")
         {
-            riverAsset = &candidate;
+            waterAsset = &candidate;
         }
     }
     Check(terrainAsset != nullptr, "no map_terrain_raster asset");
-    Check(riverAsset != nullptr, "no map_river_raster asset");
+    Check(waterAsset != nullptr, "no map_water_raster asset");
     if (terrainAsset != nullptr)
     {
         const presentation::MapByteRaster terrainRaster =
@@ -310,16 +310,16 @@ int main()
                 presentation::LoadMapByteRaster(*terrainAsset)),
             "the terrain payload was not restored");
     }
-    if (riverAsset != nullptr)
+    if (waterAsset != nullptr)
     {
-        const presentation::MapByteRaster riverRaster =
-            presentation::LoadMapByteRaster(*riverAsset);
-        Check(static_cast<bool>(riverRaster),
-            "the river raster did not load: " + riverRaster.message);
-        Check(riverRaster.values == imported.riverByPixel,
-            "the decoded river raster differs from the corpus");
-        Check(riverRaster.categories.empty(),
-            "a river raster carries a category table");
+        const presentation::MapByteRaster waterRaster =
+            presentation::LoadMapByteRaster(*waterAsset);
+        Check(static_cast<bool>(waterRaster),
+            "the water raster did not load: " + waterRaster.message);
+        Check(waterRaster.values == imported.waterByPixel,
+            "the decoded water raster differs from the corpus");
+        Check(waterRaster.categories.empty(),
+            "a water raster carries a category table");
     }
 
     // --- the digest check is real ---

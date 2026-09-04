@@ -494,22 +494,34 @@ int main()
         std::cout << std::endl;
     }
 
-    // --- rivers ---------------------------------------------------------
+    // --- inland water: rivers and lakes -------------------------------
     {
-        Check(!imported.riverByPixel.empty(),
-            "no per-pixel river data, so rivers.bmp was not read");
-        Check(imported.riverByPixel.size()
+        Check(!imported.waterByPixel.empty(),
+            "no per-pixel inland water, so neither rivers.bmp nor the terrain "
+            "classification was available");
+        Check(imported.waterByPixel.size()
                 == static_cast<std::size_t>(imported.width) * imported.height,
-            "the river pixel raster is not width * height");
-        // Rivers are thin: present, but a small fraction of the map. The
-        // bounds are loose on purpose -- this catches "read nothing" and
-        // "flagged everything", not a precise count.
-        const std::uint64_t total = imported.riverByPixel.size();
-        Check(imported.riverPixels > total / 5000
-                && imported.riverPixels < total / 50,
-            std::to_string(imported.riverPixels) + " of " + std::to_string(total)
-                + " pixels are river, which is outside the plausible band");
-        std::cout << "  rivers: " << imported.riverPixels << " pixels"
+            "the inland water raster is not width * height");
+        // Rivers are thin and lakes are small: present, but a modest fraction
+        // of the map. Loose bounds on purpose -- this catches "read nothing"
+        // and "flagged everything", not a precise count.
+        const std::uint64_t total = imported.waterByPixel.size();
+        Check(imported.waterPixels > total / 5000
+                && imported.waterPixels < total / 20,
+            std::to_string(imported.waterPixels) + " of " + std::to_string(total)
+                + " pixels are inland water, outside the plausible band");
+        // A known lake -- the Caspian is inland water, not a sea zone this
+        // classifier called land, so it must be flagged.
+        const std::uint32_t cx = static_cast<std::uint32_t>(
+            (51.0 + 180.0) / 360.0 * imported.width);
+        const std::uint32_t cy = static_cast<std::uint32_t>(
+            0.31 * imported.height);
+        Check(imported.waterByPixel[
+                static_cast<std::size_t>(cy) * imported.width + cx] != 0
+            || imported.seaByIndex[imported.indexRaster[
+                static_cast<std::size_t>(cy) * imported.width + cx]] != 0,
+            "the Caspian is neither inland water nor a sea province");
+        std::cout << "  inland water: " << imported.waterPixels << " pixels"
                   << std::endl;
     }
 

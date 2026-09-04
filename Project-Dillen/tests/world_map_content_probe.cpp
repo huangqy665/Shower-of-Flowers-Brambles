@@ -94,7 +94,7 @@ const std::vector<std::string>& EmittedFiles()
         "presentation/map_world/assets/world_raster.dasset",
         "presentation/map_world/assets/world_province_ids.dasset",
         "presentation/map_world/assets/world_terrain.dasset",
-        "presentation/map_world/assets/world_rivers.dasset",
+        "presentation/map_world/assets/world_water.dasset",
         "presentation/map_world/assets/ui_font.dasset",
         "presentation/map_world/assets/province_panel.dasset",
         "presentation/map_world/packages/presentation.dpackage",
@@ -104,7 +104,7 @@ const std::vector<std::string>& EmittedFiles()
         "presentation/map_world/assets/rasters/world.dmapindex",
         "presentation/map_world/assets/rasters/world.dprovinceids",
         "presentation/map_world/assets/rasters/world_terrain.dmapbytes",
-        "presentation/map_world/assets/rasters/world_rivers.dmapbytes",
+        "presentation/map_world/assets/rasters/world_water.dmapbytes",
         "presentation/map_world/assets/fonts/ui.ttf"
     };
     return files;

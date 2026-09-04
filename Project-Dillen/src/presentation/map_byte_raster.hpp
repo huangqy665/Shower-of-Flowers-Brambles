@@ -57,7 +57,7 @@ struct MapByteRaster
     }
 };
 
-// `kind` must be "map_terrain_raster" or "map_river_raster". The category
+// `kind` must be "map_terrain_raster" or "map_water_raster". The category
 // table is read only for the former.
 MapByteRaster LoadMapByteRaster(const kernel::PresentationAsset& asset);
 

@@ -104,10 +104,9 @@ struct MapInput
     std::int32_t modeSelect = -1;
     // Pressed this frame.
     bool step = false;
-    // Edges, pressed this frame: cycle the terrain layer, toggle rivers. On
-    // their own keys for the reason modeSelect is -- one key, one meaning.
+    // Edge, pressed this frame: cycle the terrain layer. On its own key for
+    // the reason modeSelect is -- one key, one meaning.
     bool cycleTerrain = false;
-    bool toggleRivers = false;
     // The window changed size this frame; `viewportWidth` and
     // `viewportHeight` are the new one. A caller has to re-lay out anything
     // it positioned against the old size.
@@ -181,15 +180,16 @@ public:
     );
     void SetTerrainMix(float mix);
 
-    // The per-pixel river layer, tinted over whatever the base produced.
-    // `rivers` is one byte per pixel, non-zero where a river runs. Loading it
-    // turns rivers on; SetRiversVisible toggles them thereafter.
-    void SetRiverRaster(
-        const std::vector<std::uint8_t>& rivers,
+    // The per-pixel inland-water layer -- rivers and lakes -- tinted blue over
+    // whatever the base produced, in every mode. `water` is one byte per
+    // pixel, non-zero where there is water. Drawn whenever it has been set;
+    // there is no toggle, because a lake that vanishes under a political
+    // colour is a map that is lying about the ground.
+    void SetWaterRaster(
+        const std::vector<std::uint8_t>& water,
         std::uint32_t width,
         std::uint32_t height
     );
-    void SetRiversVisible(bool visible);
 
     // How far past the raster the grid currently runs, in map v. Zero when the
     // raster already reaches the poles (aspect 1:2) or when the bend is too

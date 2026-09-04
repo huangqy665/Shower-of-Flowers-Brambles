@@ -83,7 +83,7 @@ struct ProvinceContentOptions
     // Emitted only when the import carried the corresponding pixels -- a plain
     // corpus with no terrain.txt or rivers.bmp produces neither asset.
     std::string terrainAssetName = "dillen.map.world_terrain";
-    std::string riverAssetName = "dillen.map.world_rivers";
+    std::string waterAssetName = "dillen.map.world_water";
 
     // Absent for a plain map. See DemoProductionSlice.
     std::optional<DemoProductionSlice> slice;
@@ -119,9 +119,9 @@ struct ProvinceContentReport
     std::string terrainDigest;
     std::uint64_t terrainBytes = 0;
     std::uint32_t terrainRuns = 0;
-    std::string riverDigest;
-    std::uint64_t riverBytes = 0;
-    std::uint32_t riverRuns = 0;
+    std::string waterDigest;
+    std::uint64_t waterBytes = 0;
+    std::uint32_t waterRuns = 0;
     std::uint32_t spawns = 0;
     std::string fontDigest;
     std::uint64_t fontBytes = 0;

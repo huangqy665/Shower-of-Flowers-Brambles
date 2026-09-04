@@ -808,20 +808,20 @@ ProvinceContentReport EmitProvinceContent(
         }
     }
 
-    if (!imported.riverByPixel.empty())
+    if (!imported.waterByPixel.empty())
     {
         if (!emitByteRaster(
-                imported.riverByPixel,
-                "assets/rasters/world_rivers.dmapbytes",
-                "assets/world_rivers.dasset",
-                options.riverAssetName,
-                "map_river_raster",
+                imported.waterByPixel,
+                "assets/rasters/world_water.dmapbytes",
+                "assets/world_water.dasset",
+                options.waterAssetName,
+                "map_water_raster",
                 std::string{},
-                report.riverDigest,
-                report.riverBytes,
-                report.riverRuns))
+                report.waterDigest,
+                report.waterBytes,
+                report.waterRuns))
         {
-            return Fail(ProvinceContentStatus::WriteFailed, "river raster");
+            return Fail(ProvinceContentStatus::WriteFailed, "water raster");
         }
     }
 

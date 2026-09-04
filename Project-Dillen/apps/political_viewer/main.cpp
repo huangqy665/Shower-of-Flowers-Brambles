@@ -162,8 +162,8 @@ int main(int argc, char** argv)
         FindAsset(session.PresentationAssets(), "font");
     const kernel::PresentationAsset* terrainAsset =
         FindAsset(session.PresentationAssets(), "map_terrain_raster");
-    const kernel::PresentationAsset* riverAsset =
-        FindAsset(session.PresentationAssets(), "map_river_raster");
+    const kernel::PresentationAsset* waterAsset =
+        FindAsset(session.PresentationAssets(), "map_water_raster");
     if (rasterAsset == nullptr || idAsset == nullptr || modeAsset == nullptr)
     {
         std::cerr << "political viewer: the Presentation Packages are "
@@ -291,8 +291,8 @@ int main(int argc, char** argv)
     }
     renderer.SetEntityIndex(&entityIndex);
 
-    // The terrain and river layers, if the map Package carries them. Terrain
-    // starts hidden (mix 0); T cycles it in, R toggles rivers.
+    // The terrain and inland-water layers, if the map Package carries them.
+    // Water is drawn always; terrain starts hidden (mix 0), t cycles it in.
     if (terrainAsset != nullptr)
     {
         const presentation::MapByteRaster terrain =
@@ -315,20 +315,19 @@ int main(int argc, char** argv)
                       << terrain.message << '\n';
         }
     }
-    if (riverAsset != nullptr)
+    if (waterAsset != nullptr)
     {
-        const presentation::MapByteRaster rivers =
-            presentation::LoadMapByteRaster(*riverAsset);
-        if (rivers)
+        const presentation::MapByteRaster water =
+            presentation::LoadMapByteRaster(*waterAsset);
+        if (water)
         {
-            renderer.SetRiverRaster(
-                rivers.values, rivers.width, rivers.height);
-            renderer.SetRiversVisible(false);
+            renderer.SetWaterRaster(
+                water.values, water.width, water.height);
         }
         else
         {
-            std::cerr << "political viewer: the river raster did not load: "
-                      << rivers.message << '\n';
+            std::cerr << "political viewer: the water raster did not load: "
+                      << water.message << '\n';
         }
     }
 
@@ -399,7 +398,8 @@ int main(int argc, char** argv)
               << modes.Absent() << " with no value in this mode.\n";
     std::cout
         << "\n  F1 .. F" << modes.Count() << "   switch map mode\n"
-        << "  t   terrain layer (off / half / full)     r   rivers\n"
+        << "  t   terrain layer (off / half / full)   "
+           "rivers and lakes are always drawn\n"
         << "  middle-drag turns the globe, the wheel moves in and out.\n"
         << "  Near the equator the wheel unrolls it into a plane.\n"
         << "  hover a province to read its owner        esc  quit\n\n";
@@ -412,7 +412,6 @@ int main(int argc, char** argv)
     double cameraStillFor = 0.0;
     auto lastFrame = std::chrono::steady_clock::now();
     int terrainStep = 0;
-    bool riversOn = false;
     while (running)
     {
         const auto thisFrame = std::chrono::steady_clock::now();
@@ -428,11 +427,6 @@ int main(int argc, char** argv)
             // off -> half -> full -> off
             terrainStep = (terrainStep + 1) % 3;
             renderer.SetTerrainMix(static_cast<float>(terrainStep) * 0.5f);
-        }
-        if (input.toggleRivers)
-        {
-            riversOn = !riversOn;
-            renderer.SetRiversVisible(riversOn);
         }
 
         // A different mode is a different palette and nothing else. The

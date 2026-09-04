@@ -1,0 +1,12 @@
+presentation_asset = {
+    name = dillen.map.world_water
+    kind = map_water_raster
+    asset = rasters/world_water.dmapbytes
+    asset_digest = "24c8c9523dff328bc57acf75a4e3997599e9b82a793bcd1f4bb4b1160674c454"
+    properties = {
+        format = byte8_rle
+        width = 5616
+        height = 2160
+        runs = 80040
+    }
+}

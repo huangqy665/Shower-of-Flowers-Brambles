@@ -585,6 +585,7 @@ ProvinceRasterImport ImportProvinceRaster(
     }
 
     // --- land or sea, if the corpus said ----------------------------------
+    std::int16_t waterCategory = -1;
     if (!options.terrain.empty())
     {
         std::vector<std::uint8_t> terrain;
@@ -657,6 +658,7 @@ ProvinceRasterImport ImportProvinceRaster(
                 );
             }
             result.terrainCategories = definitions.categories;
+            waterCategory = definitions.WaterCategory();
             result.terrainByPixel.assign(terrain.size(), 0xFFu);
             for (std::size_t at = 0; at < terrain.size(); ++at)
             {
@@ -673,40 +675,78 @@ ProvinceRasterImport ImportProvinceRaster(
         }
     }
 
-    // --- rivers, if the corpus has a rivers raster -----------------------
+    // --- inland water: rivers, and lakes -------------------------------
     //
-    // The flow direction HOI3's indices carry is dropped here: a map draws
-    // rivers as blue lines, it does not route movement down them, and the one
-    // consumer of the direction -- crossing penalties -- is gameplay, not
-    // presentation.
-    if (!options.rivers.empty())
+    // One raster a map draws over every mode, so a lake does not disappear
+    // under a political colour. Two sources:
+    //
+    //   * rivers.bmp -- every pixel that is neither its land nor its sea
+    //     index. Flow direction is dropped; presentation draws lines, it does
+    //     not route movement down them.
+    //   * the terrain classification -- a water pixel inside a province the
+    //     land/sea vote called land. That is a lake, or the water slivers a
+    //     coastline leaves inside a mostly-land province; both are water and
+    //     both should read as water.
+    const bool haveRivers = !options.rivers.empty();
+    const bool haveLakes = waterCategory >= 0
+        && !result.terrainByPixel.empty()
+        && !result.seaByIndex.empty();
+    if (haveRivers || haveLakes)
     {
-        std::vector<std::uint8_t> rivers;
-        std::string riversMessage;
-        if (!ReadIndexedBitmap(
-                options.rivers,
-                options.northAtImageBottom,
-                result.width,
-                result.height,
-                rivers,
-                riversMessage,
-                "rivers raster"))
+        result.waterByPixel.assign(
+            static_cast<std::size_t>(result.width) * result.height, 0u);
+
+        if (haveRivers)
         {
-            return Fail(
-                ProvinceRasterImportStatus::RasterUnsupported,
-                riversMessage
-            );
-        }
-        result.riverByPixel.assign(rivers.size(), 0u);
-        for (std::size_t at = 0; at < rivers.size(); ++at)
-        {
-            const std::uint8_t value = rivers[at];
-            if (value != options.riversLandIndex
-                && value != options.riversSeaIndex)
+            std::vector<std::uint8_t> rivers;
+            std::string riversMessage;
+            if (!ReadIndexedBitmap(
+                    options.rivers,
+                    options.northAtImageBottom,
+                    result.width,
+                    result.height,
+                    rivers,
+                    riversMessage,
+                    "rivers raster"))
             {
-                result.riverByPixel[at] = 1u;
-                ++result.riverPixels;
+                return Fail(
+                    ProvinceRasterImportStatus::RasterUnsupported,
+                    riversMessage
+                );
             }
+            for (std::size_t at = 0; at < rivers.size(); ++at)
+            {
+                const std::uint8_t value = rivers[at];
+                if (value != options.riversLandIndex
+                    && value != options.riversSeaIndex)
+                {
+                    result.waterByPixel[at] = 1u;
+                }
+            }
+        }
+
+        if (haveLakes)
+        {
+            const std::uint8_t water =
+                static_cast<std::uint8_t>(waterCategory);
+            for (std::size_t at = 0; at < result.terrainByPixel.size(); ++at)
+            {
+                if (result.terrainByPixel[at] != water)
+                {
+                    continue;
+                }
+                const std::uint16_t index = result.indexRaster[at];
+                if (index != 0 && index < result.seaByIndex.size()
+                    && result.seaByIndex[index] == 0u)
+                {
+                    result.waterByPixel[at] = 1u;
+                }
+            }
+        }
+
+        for (const std::uint8_t value : result.waterByPixel)
+        {
+            result.waterPixels += value;
         }
     }
 

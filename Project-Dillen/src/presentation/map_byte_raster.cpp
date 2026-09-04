@@ -87,7 +87,7 @@ bool ParseCategory(const std::string& text, MapTerrainCategory& out)
 MapByteRaster LoadMapByteRaster(const kernel::PresentationAsset& asset)
 {
     const bool terrain = asset.kind == "map_terrain_raster";
-    if (!terrain && asset.kind != "map_river_raster")
+    if (!terrain && asset.kind != "map_water_raster")
     {
         return Fail(
             MapByteRasterStatus::AssetKindMismatch,

@@ -60,7 +60,9 @@ struct ProvinceRasterImportOptions
     std::filesystem::path terrainDefinitions;
     // The corpus's `rivers.bmp`, if it has one. An 8-bit raster like terrain:
     // HOI3's uses 254 for land and 255 for sea, every other index a river
-    // pixel. Optional and independent of the terrain options.
+    // pixel. Optional and independent of the terrain options -- but note that
+    // the water raster below also picks up lakes from the terrain
+    // classification, so it is produced even with no rivers.bmp.
     std::filesystem::path rivers;
     std::uint8_t riversLandIndex = 254;
     std::uint8_t riversSeaIndex = 255;
@@ -168,12 +170,14 @@ struct ProvinceRasterImport
     // terrain.bmp have drifted apart shows up here as a large number.
     std::uint64_t terrainUnclassifiedPixels = 0;
 
-    // Per-pixel river, width * height, same row order. 0 where there is no
-    // river, 1 where there is. The flow-direction detail HOI3's indices carry
-    // is dropped: a map draws rivers as lines, it does not route down them.
-    // Empty unless `rivers` was given.
-    std::vector<std::uint8_t> riverByPixel;
-    std::uint64_t riverPixels = 0;
+    // Per-pixel inland water, width * height, same row order. 1 where a river
+    // runs (from rivers.bmp) OR where the terrain is water inside a province
+    // the classifier called land -- a lake, or the water slivers along a
+    // coast. 0 elsewhere. This is what a map draws as water on top of every
+    // mode, so lakes do not vanish under a political colour. Flow direction is
+    // dropped. Empty unless `rivers` was given or terrain was classified.
+    std::vector<std::uint8_t> waterByPixel;
+    std::uint64_t waterPixels = 0;
 
     // Both sorted by packed colour, so they are reproducible like everything
     // else.
