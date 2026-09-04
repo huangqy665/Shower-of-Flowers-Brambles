@@ -201,6 +201,10 @@ int main(
         adapter::ProvinceContentOptions mapContent;
         mapContent.root = outputRoot;
         mapContent.slice.reset();
+        mapContent.terrainDetailSheet = corpusRoot / "map" / "source"
+            / "terrain" / "texturesheet.tga";
+        mapContent.terrainAlphaMap = corpusRoot / "map" / "source"
+            / "terrain" / "terrainalpha.tga";
 
         std::cout << "Emitting the map Packages...\n";
         const adapter::ProvinceContentReport mapReport =

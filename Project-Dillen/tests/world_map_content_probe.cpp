@@ -95,6 +95,8 @@ const std::vector<std::string>& EmittedFiles()
         "presentation/map_world/assets/world_province_ids.dasset",
         "presentation/map_world/assets/world_terrain.dasset",
         "presentation/map_world/assets/world_water.dasset",
+        "presentation/map_world/assets/world_terrain_detail.dasset",
+        "presentation/map_world/assets/world_terrain_alpha.dasset",
         "presentation/map_world/assets/ui_font.dasset",
         "presentation/map_world/assets/province_panel.dasset",
         "presentation/map_world/packages/presentation.dpackage",
@@ -105,6 +107,8 @@ const std::vector<std::string>& EmittedFiles()
         "presentation/map_world/assets/rasters/world.dprovinceids",
         "presentation/map_world/assets/rasters/world_terrain.dmapbytes",
         "presentation/map_world/assets/rasters/world_water.dmapbytes",
+        "presentation/map_world/assets/rasters/world_detail.dtexture",
+        "presentation/map_world/assets/rasters/world_alpha.dtexture",
         "presentation/map_world/assets/fonts/ui.ttf"
     };
     return files;
@@ -157,6 +161,9 @@ int main()
     slice.fontPath = fs::path("Dillen-Game/presentation/fonts")
         / "RobotoMono-Regular.ttf";
     options.slice = slice;
+    options.terrainDetailSheet =
+        kMapSourceRoot / "terrain" / "texturesheet.tga";
+    options.terrainAlphaMap = kMapSourceRoot / "terrain" / "terrainalpha.tga";
     options.root = rewriting
         ? kGameRoot
         : fs::temp_directory_path() / "dillen_world_map_check";

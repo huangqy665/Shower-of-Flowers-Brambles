@@ -23,6 +23,120 @@ ProvinceContentReport Fail(
     return report;
 }
 
+// Reads an uncompressed true-colour TGA (image type 2, 24 or 32 bpp) into
+// RGBA8, top row first. The corpus's texturesheet.tga and terrainalpha.tga
+// are both this form; RLE and the rest live in the runtime decoder, not here.
+bool ReadUncompressedTga(
+    const std::filesystem::path& path,
+    std::uint32_t& width,
+    std::uint32_t& height,
+    std::vector<std::uint8_t>& rgba
+)
+{
+    std::ifstream stream(path, std::ios::binary);
+    if (!stream)
+    {
+        return false;
+    }
+    const std::vector<std::uint8_t> bytes(
+        (std::istreambuf_iterator<char>(stream)),
+        std::istreambuf_iterator<char>()
+    );
+    if (bytes.size() < 18 || bytes[1] != 0 || bytes[2] != 2)
+    {
+        return false;
+    }
+    width = static_cast<std::uint32_t>(bytes[12])
+        | (static_cast<std::uint32_t>(bytes[13]) << 8);
+    height = static_cast<std::uint32_t>(bytes[14])
+        | (static_cast<std::uint32_t>(bytes[15]) << 8);
+    const std::uint8_t depth = bytes[16];
+    if ((depth != 24 && depth != 32) || width == 0 || height == 0)
+    {
+        return false;
+    }
+    const std::size_t channels = depth / 8u;
+    const std::size_t start = 18u + bytes[0];
+    const std::size_t need =
+        static_cast<std::size_t>(width) * height * channels;
+    if (bytes.size() < start + need)
+    {
+        return false;
+    }
+    const bool topDown = (bytes[17] & 0x20) != 0;
+    rgba.assign(static_cast<std::size_t>(width) * height * 4u, 255u);
+    for (std::uint32_t y = 0; y < height; ++y)
+    {
+        const std::uint32_t sourceRow = topDown ? y : (height - 1 - y);
+        const std::size_t in = start
+            + static_cast<std::size_t>(sourceRow) * width * channels;
+        std::uint8_t* dst =
+            rgba.data() + static_cast<std::size_t>(y) * width * 4u;
+        for (std::uint32_t x = 0; x < width; ++x)
+        {
+            const std::uint8_t* p =
+                bytes.data() + in + static_cast<std::size_t>(x) * channels;
+            dst[x * 4u + 0] = p[2];
+            dst[x * 4u + 1] = p[1];
+            dst[x * 4u + 2] = p[0];
+            dst[x * 4u + 3] = channels == 4 ? p[3] : 255u;
+        }
+    }
+    return true;
+}
+
+// Box-filter downscale of an RGBA8 image. `target` divides both dimensions
+// evenly for the corpus files (2048 -> 512, 256 -> 256); the general case
+// still averages the source block each output texel covers.
+std::vector<std::uint8_t> DownscaleRgba(
+    const std::vector<std::uint8_t>& src,
+    std::uint32_t sourceWidth,
+    std::uint32_t sourceHeight,
+    std::uint32_t targetWidth,
+    std::uint32_t targetHeight
+)
+{
+    if (targetWidth >= sourceWidth && targetHeight >= sourceHeight)
+    {
+        return src;
+    }
+    std::vector<std::uint8_t> out(
+        static_cast<std::size_t>(targetWidth) * targetHeight * 4u);
+    for (std::uint32_t ty = 0; ty < targetHeight; ++ty)
+    {
+        const std::uint32_t y0 = ty * sourceHeight / targetHeight;
+        const std::uint32_t y1 = (ty + 1) * sourceHeight / targetHeight;
+        for (std::uint32_t tx = 0; tx < targetWidth; ++tx)
+        {
+            const std::uint32_t x0 = tx * sourceWidth / targetWidth;
+            const std::uint32_t x1 = (tx + 1) * sourceWidth / targetWidth;
+            std::uint64_t sum[4] = {0, 0, 0, 0};
+            std::uint64_t n = 0;
+            for (std::uint32_t sy = y0; sy < y1; ++sy)
+            {
+                const std::size_t row =
+                    static_cast<std::size_t>(sy) * sourceWidth * 4u;
+                for (std::uint32_t sx = x0; sx < x1; ++sx)
+                {
+                    const std::size_t p = row + static_cast<std::size_t>(sx) * 4u;
+                    sum[0] += src[p];
+                    sum[1] += src[p + 1];
+                    sum[2] += src[p + 2];
+                    sum[3] += src[p + 3];
+                    ++n;
+                }
+            }
+            std::uint8_t* d = out.data()
+                + (static_cast<std::size_t>(ty) * targetWidth + tx) * 4u;
+            for (int c = 0; c < 4; ++c)
+            {
+                d[c] = static_cast<std::uint8_t>(n == 0 ? 0 : sum[c] / n);
+            }
+        }
+    }
+    return out;
+}
+
 // Accumulates one Package: its files on disk and the sources its content
 // digest is taken over.
 //
@@ -669,7 +783,7 @@ ProvinceContentReport EmitProvinceContent(
         ++report.files;
     }
 
-    PackageWriter presentation(presentationRoot, 8);
+    PackageWriter presentation(presentationRoot, 10);
     std::string asset;
     asset += "presentation_asset = {\n";
     asset += "    name = " + options.rasterAssetName + "\n";
@@ -822,6 +936,116 @@ ProvinceContentReport EmitProvinceContent(
                 report.waterRuns))
         {
             return Fail(ProvinceContentStatus::WriteFailed, "water raster");
+        }
+    }
+
+    // --- terrain detail sheet and blend map, if the corpus has them ------
+    //
+    // Raw RGBA8 -- a tiling ground pattern does not run-length encode -- with
+    // its own asset_digest like every other payload the file catalog does not
+    // classify. The sheet is downscaled at emit: a world map samples it at
+    // continent scale, not at HOI3's ground-level detail.
+    const auto emitTexture =
+        [&](const std::vector<std::uint8_t>& rgba,
+            std::uint32_t width,
+            std::uint32_t height,
+            const char* payloadRelative,
+            const std::string& assetRelative,
+            const std::string& assetName,
+            const char* kind,
+            const std::string& extraProperties,
+            std::string& digestOut,
+            std::uint64_t& bytesOut) -> bool
+    {
+        const std::string payload(
+            reinterpret_cast<const char*>(rgba.data()), rgba.size());
+        digestOut = kernel::ComputeContentDigest(payload);
+        bytesOut = payload.size();
+        {
+            std::ofstream stream(
+                presentationRoot / payloadRelative,
+                std::ios::binary | std::ios::trunc);
+            if (!stream)
+            {
+                return false;
+            }
+            stream.write(payload.data(),
+                static_cast<std::streamsize>(payload.size()));
+            if (!stream)
+            {
+                return false;
+            }
+            report.bytes += payload.size();
+            ++report.files;
+        }
+        std::string declaration;
+        declaration += "presentation_asset = {\n";
+        declaration += "    name = " + assetName + "\n";
+        declaration += "    kind = " + std::string(kind) + "\n";
+        declaration += "    asset = "
+            + std::string(payloadRelative).substr(
+                std::string("assets/").size()) + "\n";
+        declaration += "    asset_digest = \"" + digestOut + "\"\n";
+        declaration += "    properties = {\n";
+        declaration += "        format = rgba8\n";
+        declaration += "        width = " + std::to_string(width) + "\n";
+        declaration += "        height = " + std::to_string(height) + "\n";
+        declaration += extraProperties;
+        declaration += "    }\n";
+        declaration += "}\n";
+        return presentation.Emit(assetRelative, std::move(declaration), report);
+    };
+
+    if (!options.terrainDetailSheet.empty())
+    {
+        std::uint32_t sheetWidth = 0;
+        std::uint32_t sheetHeight = 0;
+        std::vector<std::uint8_t> sheet;
+        if (!ReadUncompressedTga(options.terrainDetailSheet, sheetWidth,
+                sheetHeight, sheet))
+        {
+            return Fail(ProvinceContentStatus::WriteFailed,
+                "terrain detail sheet could not be read");
+        }
+        const std::uint32_t side = options.detailSheetSize;
+        const std::vector<std::uint8_t> scaled = DownscaleRgba(
+            sheet, sheetWidth, sheetHeight, side, side);
+        // The sheet is a 4x4 grid of tiling ground patterns; the runtime picks
+        // a cell per terrain kind.
+        if (!emitTexture(scaled, side, side,
+                "assets/rasters/world_detail.dtexture",
+                "assets/world_terrain_detail.dasset",
+                options.detailAssetName,
+                "map_detail_texture",
+                "        cells_per_side = 4\n",
+                report.detailDigest, report.detailBytes))
+        {
+            return Fail(ProvinceContentStatus::WriteFailed,
+                "terrain detail texture");
+        }
+    }
+
+    if (!options.terrainAlphaMap.empty())
+    {
+        std::uint32_t alphaWidth = 0;
+        std::uint32_t alphaHeight = 0;
+        std::vector<std::uint8_t> alpha;
+        if (!ReadUncompressedTga(options.terrainAlphaMap, alphaWidth,
+                alphaHeight, alpha))
+        {
+            return Fail(ProvinceContentStatus::WriteFailed,
+                "terrain alpha map could not be read");
+        }
+        if (!emitTexture(alpha, alphaWidth, alphaHeight,
+                "assets/rasters/world_alpha.dtexture",
+                "assets/world_terrain_alpha.dasset",
+                options.terrainAlphaAssetName,
+                "map_detail_alpha",
+                std::string{},
+                report.terrainAlphaDigest, report.terrainAlphaBytes))
+        {
+            return Fail(ProvinceContentStatus::WriteFailed,
+                "terrain alpha texture");
         }
     }
 

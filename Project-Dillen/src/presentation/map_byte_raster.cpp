@@ -211,4 +211,81 @@ MapByteRaster LoadMapByteRaster(const kernel::PresentationAsset& asset)
     return raster;
 }
 
+MapTexture LoadMapTexture(const kernel::PresentationAsset& asset)
+{
+    MapTexture texture;
+    const auto fail = [&texture](MapByteRasterStatus status, std::string message)
+    {
+        texture.status = status;
+        texture.message = std::move(message);
+        return texture;
+    };
+
+    if (asset.kind != "map_detail_texture" && asset.kind != "map_detail_alpha")
+    {
+        return fail(MapByteRasterStatus::AssetKindMismatch,
+            "asset '" + asset.canonicalName + "' is a " + asset.kind);
+    }
+    const auto format = asset.properties.find("format");
+    if (format == asset.properties.end() || format->second != "rgba8")
+    {
+        return fail(MapByteRasterStatus::PropertyInvalid,
+            "the texture is not rgba8");
+    }
+    std::string message;
+    if (!ReadUnsigned(asset, "width", texture.width, message)
+        || !ReadUnsigned(asset, "height", texture.height, message))
+    {
+        return fail(MapByteRasterStatus::PropertyInvalid, message);
+    }
+    if (texture.width == 0 || texture.height == 0)
+    {
+        return fail(MapByteRasterStatus::PropertyInvalid,
+            "the texture has no area");
+    }
+    const auto cells = asset.properties.find("cells_per_side");
+    if (cells != asset.properties.end())
+    {
+        std::uint32_t value = 0;
+        if (ReadUnsigned(asset, "cells_per_side", value, message))
+        {
+            texture.cellsPerSide = value;
+        }
+    }
+
+    const std::filesystem::path payload =
+        std::filesystem::path(asset.source.physicalDirectory)
+            / asset.assetPath;
+    std::string bytes;
+    {
+        std::ifstream stream(payload, std::ios::binary);
+        if (!stream)
+        {
+            return fail(MapByteRasterStatus::PayloadMissing,
+                "payload " + payload.string() + " could not be opened");
+        }
+        bytes.assign(
+            std::istreambuf_iterator<char>(stream),
+            std::istreambuf_iterator<char>()
+        );
+    }
+    const std::string digest = kernel::ComputeContentDigest(bytes);
+    if (digest != asset.assetDigest)
+    {
+        return fail(MapByteRasterStatus::PayloadDigestMismatch,
+            "payload digest " + digest + " does not match the declared "
+                + asset.assetDigest);
+    }
+    const std::size_t expected =
+        static_cast<std::size_t>(texture.width) * texture.height * 4u;
+    if (bytes.size() != expected)
+    {
+        return fail(MapByteRasterStatus::DimensionMismatch,
+            "the payload is " + std::to_string(bytes.size())
+                + " bytes, expected " + std::to_string(expected));
+    }
+    texture.rgba.assign(bytes.begin(), bytes.end());
+    return texture;
+}
+
 }

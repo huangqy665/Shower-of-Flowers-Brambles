@@ -164,6 +164,10 @@ int main(int argc, char** argv)
         FindAsset(session.PresentationAssets(), "map_terrain_raster");
     const kernel::PresentationAsset* waterAsset =
         FindAsset(session.PresentationAssets(), "map_water_raster");
+    const kernel::PresentationAsset* detailAsset =
+        FindAsset(session.PresentationAssets(), "map_detail_texture");
+    const kernel::PresentationAsset* detailAlphaAsset =
+        FindAsset(session.PresentationAssets(), "map_detail_alpha");
     if (rasterAsset == nullptr || idAsset == nullptr || modeAsset == nullptr)
     {
         std::cerr << "political viewer: the Presentation Packages are "
@@ -313,6 +317,25 @@ int main(int argc, char** argv)
         {
             std::cerr << "political viewer: the terrain raster did not load: "
                       << terrain.message << '\n';
+        }
+    }
+    if (detailAsset != nullptr)
+    {
+        const presentation::MapTexture detail =
+            presentation::LoadMapTexture(*detailAsset);
+        if (detail)
+        {
+            renderer.SetTerrainDetail(
+                detail.rgba, detail.width, detail.height);
+        }
+    }
+    if (detailAlphaAsset != nullptr)
+    {
+        const presentation::MapTexture alpha =
+            presentation::LoadMapTexture(*detailAlphaAsset);
+        if (alpha)
+        {
+            renderer.SetTerrainAlpha(alpha.rgba, alpha.width, alpha.height);
         }
     }
     if (waterAsset != nullptr)

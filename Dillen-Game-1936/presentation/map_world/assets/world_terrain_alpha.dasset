@@ -1,0 +1,11 @@
+presentation_asset = {
+    name = dillen.map.world_terrain_alpha
+    kind = map_detail_alpha
+    asset = rasters/world_alpha.dtexture
+    asset_digest = "c1bec5448edcdbe5f6d1ceda554dbe47f0b1695dd1d9c56c79c5d91ec51642eb"
+    properties = {
+        format = rgba8
+        width = 256
+        height = 256
+    }
+}

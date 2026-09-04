@@ -61,4 +61,26 @@ struct MapByteRaster
 // table is read only for the former.
 MapByteRaster LoadMapByteRaster(const kernel::PresentationAsset& asset);
 
+// A raw RGBA8 image payload -- the terrain detail sheet or its blend map.
+// Same digest-before-decode story; no encoding to unpack, the payload is
+// width * height * 4 bytes exactly.
+struct MapTexture
+{
+    MapByteRasterStatus status = MapByteRasterStatus::Ok;
+    std::string message;
+    std::uint32_t width = 0;
+    std::uint32_t height = 0;
+    // 0 unless the asset declares cells_per_side (the detail sheet does).
+    std::uint32_t cellsPerSide = 0;
+    std::vector<std::uint8_t> rgba;
+
+    explicit operator bool() const noexcept
+    {
+        return status == MapByteRasterStatus::Ok;
+    }
+};
+
+// `kind` must be "map_detail_texture" or "map_detail_alpha".
+MapTexture LoadMapTexture(const kernel::PresentationAsset& asset);
+
 }

@@ -180,6 +180,21 @@ public:
     );
     void SetTerrainMix(float mix);
 
+    // The terrain detail sheet and its blend map, both RGBA8. The sheet is a
+    // tiling ground pattern used as a multiplicative grain on the category
+    // colour; the alpha map's alpha channel adds large-scale variation. Only
+    // consulted while the terrain layer is showing.
+    void SetTerrainDetail(
+        const std::vector<std::uint8_t>& rgba,
+        std::uint32_t width,
+        std::uint32_t height
+    );
+    void SetTerrainAlpha(
+        const std::vector<std::uint8_t>& rgba,
+        std::uint32_t width,
+        std::uint32_t height
+    );
+
     // The per-pixel inland-water layer -- rivers and lakes -- tinted blue over
     // whatever the base produced, in every mode. `water` is one byte per
     // pixel, non-zero where there is water. Drawn whenever it has been set;

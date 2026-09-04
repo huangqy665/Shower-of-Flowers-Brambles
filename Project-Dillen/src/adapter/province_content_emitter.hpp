@@ -84,6 +84,16 @@ struct ProvinceContentOptions
     // corpus with no terrain.txt or rivers.bmp produces neither asset.
     std::string terrainAssetName = "dillen.map.world_terrain";
     std::string waterAssetName = "dillen.map.world_water";
+    std::string detailAssetName = "dillen.map.world_terrain_detail";
+    std::string terrainAlphaAssetName = "dillen.map.world_terrain_alpha";
+    // The corpus's terrain detail sheet and blend map -- HOI3's
+    // map/source/terrain/texturesheet.tga and terrainalpha.tga. The sheet is
+    // box-filtered down to `detailSheetSize` per side before it is emitted: 12
+    // MB of tiling ground pattern is far more than a world map samples. Both
+    // empty -> neither asset.
+    std::filesystem::path terrainDetailSheet;
+    std::filesystem::path terrainAlphaMap;
+    std::uint32_t detailSheetSize = 512;
 
     // Absent for a plain map. See DemoProductionSlice.
     std::optional<DemoProductionSlice> slice;
@@ -122,6 +132,10 @@ struct ProvinceContentReport
     std::string waterDigest;
     std::uint64_t waterBytes = 0;
     std::uint32_t waterRuns = 0;
+    std::string detailDigest;
+    std::uint64_t detailBytes = 0;
+    std::string terrainAlphaDigest;
+    std::uint64_t terrainAlphaBytes = 0;
     std::uint32_t spawns = 0;
     std::string fontDigest;
     std::uint64_t fontBytes = 0;

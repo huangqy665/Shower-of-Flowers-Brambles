@@ -52,12 +52,15 @@ constexpr GLenum GL_TEXTURE1 = 0x84C1;
 constexpr GLenum GL_TEXTURE2 = 0x84C2;
 constexpr GLenum GL_TEXTURE3 = 0x84C3;
 constexpr GLenum GL_TEXTURE4 = 0x84C4;
+constexpr GLenum GL_TEXTURE5 = 0x84C5;
+constexpr GLenum GL_TEXTURE6 = 0x84C6;
 constexpr GLenum GL_TEXTURE_MIN_FILTER = 0x2801;
 constexpr GLenum GL_TEXTURE_MAG_FILTER = 0x2800;
 constexpr GLenum GL_TEXTURE_WRAP_S = 0x2802;
 constexpr GLenum GL_TEXTURE_WRAP_T = 0x2803;
 constexpr GLenum GL_NEAREST = 0x2600;
 constexpr GLenum GL_CLAMP_TO_EDGE = 0x812F;
+constexpr GLenum GL_REPEAT = 0x2901;
 constexpr GLenum GL_R16UI = 0x8234;
 constexpr GLenum GL_R8UI = 0x8232;
 constexpr GLenum GL_RED_INTEGER = 0x8D94;
@@ -233,6 +236,13 @@ uniform usampler2D uTerrainTexture;
 uniform sampler2D uTerrainPalette;
 uniform float uTerrainMix;
 uniform int uHasTerrain;
+// The detail sheet is a tiling greyscale ground pattern (HOI3's is meant to
+// be lit by a colour map this does not have); used here as a multiplicative
+// grain on the flat category colour. uDetailAlpha adds large-scale variation
+// so the tiling does not read as a repeat.
+uniform sampler2D uDetailTexture;
+uniform sampler2D uDetailAlpha;
+uniform int uHasDetail;
 // The inland-water layer: one byte per pixel, non-zero where a river or lake
 // is. Tinted over whatever the base produced, in every mode, never replacing
 // identity. Always drawn when the map has one.
@@ -305,6 +315,15 @@ void main()
         {
             vec3 terrainColour =
                 texelFetch(uTerrainPalette, ivec2(int(category), 0), 0).rgb;
+            if (uHasDetail == 1)
+            {
+                const float kTiling = 120.0;
+                vec3 grain = texture(uDetailTexture, mapPoint * kTiling).rgb;
+                float lum = dot(grain, vec3(0.299, 0.587, 0.114));
+                float m = clamp(lum / 0.5, 0.55, 1.6);
+                float wide = texture(uDetailAlpha, mapPoint).a;
+                terrainColour *= mix(1.0, m, 0.75) * (0.88 + 0.24 * wide);
+            }
             colour = vec4(mix(colour.rgb, terrainColour, uTerrainMix),
                           colour.a);
         }
@@ -403,14 +422,20 @@ struct MapRenderer::Impl
     GLuint terrainTexture = 0;
     GLuint terrainPaletteTexture = 0;
     GLuint waterTexture = 0;
+    GLuint detailTexture = 0;
+    GLuint detailAlphaTexture = 0;
     GLint terrainTextureUniform = -1;
     GLint terrainPaletteUniform = -1;
     GLint terrainMixUniform = -1;
     GLint hasTerrainUniform = -1;
+    GLint detailTextureUniform = -1;
+    GLint detailAlphaUniform = -1;
+    GLint hasDetailUniform = -1;
     GLint waterTextureUniform = -1;
     GLint waterColourUniform = -1;
     GLint hasWaterUniform = -1;
     bool hasTerrain = false;
+    bool hasDetail = false;
     bool hasWater = false;
     float terrainMix = 0.0f;
     float waterColour[4] = {0.20f, 0.40f, 0.68f, 0.85f};
@@ -792,6 +817,12 @@ MapRendererStatus MapRenderer::Open(
         api.GetUniformLocation(impl_->program, "uTerrainMix");
     impl_->hasTerrainUniform =
         api.GetUniformLocation(impl_->program, "uHasTerrain");
+    impl_->detailTextureUniform =
+        api.GetUniformLocation(impl_->program, "uDetailTexture");
+    impl_->detailAlphaUniform =
+        api.GetUniformLocation(impl_->program, "uDetailAlpha");
+    impl_->hasDetailUniform =
+        api.GetUniformLocation(impl_->program, "uHasDetail");
     impl_->waterTextureUniform =
         api.GetUniformLocation(impl_->program, "uWaterTexture");
     impl_->waterColourUniform =
@@ -966,6 +997,24 @@ MapRendererStatus MapRenderer::Open(
     );
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+
+    // The detail sheet and its blend map. Empty 1x1 until SetTerrainDetail /
+    // SetTerrainAlpha; LINEAR + REPEAT because they tile and are sampled with
+    // texture(), not texelFetch().
+    const std::uint32_t midGrey = 0xFF808080u;
+    for (GLuint* texture : {&impl_->detailTexture, &impl_->detailAlphaTexture})
+    {
+        api.GenTextures(1, texture);
+        api.BindTexture(GL_TEXTURE_2D, *texture);
+        api.TexImage2D(
+            GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA8), 1, 1, 0,
+            GL_RGBA, GL_UNSIGNED_BYTE, &midGrey
+        );
+        api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+        api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    }
 
     // --- offscreen targets ---
     //
@@ -1203,7 +1252,7 @@ void MapRenderer::Close()
         }
         if (api.DeleteTextures != nullptr)
         {
-            const GLuint textures[9] = {
+            const GLuint textures[11] = {
                 impl_->indexTexture,
                 impl_->paletteTexture,
                 impl_->colourTarget,
@@ -1212,7 +1261,9 @@ void MapRenderer::Close()
                 impl_->atlasTexture,
                 impl_->terrainTexture,
                 impl_->terrainPaletteTexture,
-                impl_->waterTexture
+                impl_->waterTexture,
+                impl_->detailTexture,
+                impl_->detailAlphaTexture
             };
             for (const GLuint texture : textures)
             {
@@ -1433,6 +1484,57 @@ void MapRenderer::SetTerrainMix(float mix)
     }
 }
 
+void MapRenderer::SetTerrainDetail(
+    const std::vector<std::uint8_t>& rgba,
+    std::uint32_t width,
+    std::uint32_t height
+)
+{
+    if (impl_ == nullptr
+        || rgba.size() != static_cast<std::size_t>(width) * height * 4u
+        || width == 0 || height == 0)
+    {
+        return;
+    }
+    Api& api = impl_->api;
+    api.BindTexture(GL_TEXTURE_2D, impl_->detailTexture);
+    api.TexImage2D(
+        GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA8),
+        static_cast<GLsizei>(width), static_cast<GLsizei>(height), 0,
+        GL_RGBA, GL_UNSIGNED_BYTE, rgba.data()
+    );
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    impl_->hasDetail = true;
+}
+
+void MapRenderer::SetTerrainAlpha(
+    const std::vector<std::uint8_t>& rgba,
+    std::uint32_t width,
+    std::uint32_t height
+)
+{
+    if (impl_ == nullptr
+        || rgba.size() != static_cast<std::size_t>(width) * height * 4u
+        || width == 0 || height == 0)
+    {
+        return;
+    }
+    Api& api = impl_->api;
+    api.BindTexture(GL_TEXTURE_2D, impl_->detailAlphaTexture);
+    api.TexImage2D(
+        GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA8),
+        static_cast<GLsizei>(width), static_cast<GLsizei>(height), 0,
+        GL_RGBA, GL_UNSIGNED_BYTE, rgba.data()
+    );
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+}
+
 void MapRenderer::SetWaterRaster(
     const std::vector<std::uint8_t>& water,
     std::uint32_t width,
@@ -1645,9 +1747,16 @@ void MapRenderer::Draw(
     api.ActiveTexture(GL_TEXTURE4);
     api.BindTexture(GL_TEXTURE_2D, impl_->waterTexture);
     api.Uniform1i(impl_->waterTextureUniform, 4);
+    api.ActiveTexture(GL_TEXTURE5);
+    api.BindTexture(GL_TEXTURE_2D, impl_->detailTexture);
+    api.Uniform1i(impl_->detailTextureUniform, 5);
+    api.ActiveTexture(GL_TEXTURE6);
+    api.BindTexture(GL_TEXTURE_2D, impl_->detailAlphaTexture);
+    api.Uniform1i(impl_->detailAlphaUniform, 6);
     api.Uniform1f(impl_->terrainMixUniform,
         static_cast<GLfloat>(impl_->terrainMix));
     api.Uniform1i(impl_->hasTerrainUniform, impl_->hasTerrain ? 1 : 0);
+    api.Uniform1i(impl_->hasDetailUniform, impl_->hasDetail ? 1 : 0);
     api.Uniform4f(
         impl_->waterColourUniform,
         static_cast<GLfloat>(impl_->waterColour[0]),

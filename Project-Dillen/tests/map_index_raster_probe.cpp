@@ -322,6 +322,77 @@ int main()
             "a water raster carries a category table");
     }
 
+    // --- the terrain detail texture and its blend map ---------------
+    const kernel::PresentationAsset* detailAsset = nullptr;
+    const kernel::PresentationAsset* alphaAsset = nullptr;
+    for (const kernel::PresentationAsset& candidate
+        : skinned.PresentationAssets())
+    {
+        if (candidate.kind == "map_detail_texture")
+        {
+            detailAsset = &candidate;
+        }
+        if (candidate.kind == "map_detail_alpha")
+        {
+            alphaAsset = &candidate;
+        }
+    }
+    Check(detailAsset != nullptr, "no map_detail_texture asset");
+    Check(alphaAsset != nullptr, "no map_detail_alpha asset");
+    if (detailAsset != nullptr)
+    {
+        const presentation::MapTexture detail =
+            presentation::LoadMapTexture(*detailAsset);
+        Check(static_cast<bool>(detail),
+            "the detail texture did not load: " + detail.message);
+        Check(detail.width == 512 && detail.height == 512
+                && detail.cellsPerSide == 4,
+            "the detail texture is the wrong shape");
+        Check(detail.rgba.size()
+                == static_cast<std::size_t>(detail.width) * detail.height * 4u,
+            "the detail texture buffer is not width * height * 4");
+
+        const fs::path detailPayload =
+            fs::path(detailAsset->source.physicalDirectory)
+                / detailAsset->assetPath;
+        std::string detailOriginal;
+        {
+            std::ifstream stream(detailPayload, std::ios::binary);
+            detailOriginal.assign(
+                std::istreambuf_iterator<char>(stream),
+                std::istreambuf_iterator<char>());
+        }
+        {
+            std::string tampered = detailOriginal;
+            tampered[tampered.size() / 2] = static_cast<char>(
+                tampered[tampered.size() / 2] ^ 0x01);
+            std::ofstream stream(
+                detailPayload, std::ios::binary | std::ios::trunc);
+            stream.write(tampered.data(),
+                static_cast<std::streamsize>(tampered.size()));
+        }
+        Check(!presentation::LoadMapTexture(*detailAsset)
+                && presentation::LoadMapTexture(*detailAsset).status
+                    == presentation::MapByteRasterStatus::PayloadDigestMismatch,
+            "a tampered detail payload was accepted");
+        {
+            std::ofstream stream(
+                detailPayload, std::ios::binary | std::ios::trunc);
+            stream.write(detailOriginal.data(),
+                static_cast<std::streamsize>(detailOriginal.size()));
+        }
+        Check(static_cast<bool>(presentation::LoadMapTexture(*detailAsset)),
+            "the detail payload was not restored");
+    }
+    if (alphaAsset != nullptr)
+    {
+        const presentation::MapTexture alpha =
+            presentation::LoadMapTexture(*alphaAsset);
+        Check(static_cast<bool>(alpha) && alpha.width == 256
+                && alpha.height == 256,
+            "the detail alpha map is the wrong shape");
+    }
+
     // --- the digest check is real ---
     //
     // Flip one byte of the payload and the loader must refuse before it
