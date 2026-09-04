@@ -57,6 +57,7 @@ constexpr GLenum GL_TEXTURE6 = 0x84C6;
 constexpr GLenum GL_TEXTURE7 = 0x84C7;
 constexpr GLenum GL_TEXTURE8 = 0x84C8;
 constexpr GLenum GL_TEXTURE9 = 0x84C9;
+constexpr GLenum GL_TEXTURE10 = 0x84CA;
 constexpr GLenum GL_TEXTURE_MIN_FILTER = 0x2801;
 constexpr GLenum GL_TEXTURE_MAG_FILTER = 0x2800;
 constexpr GLenum GL_TEXTURE_WRAP_S = 0x2802;
@@ -273,6 +274,11 @@ uniform uint uWaterCategory;
 // pattern under the sea.
 uniform sampler2D uOceanTexture;
 uniform int uHasOcean;
+// A faint neutral grain over the whole map, land and water alike -- the one
+// texture here with no category and no mode of its own.
+uniform sampler2D uBaseTexture;
+uniform int uHasBase;
+const float kBaseTiling = 200.0;
 // The inland-water layer: one byte per pixel, non-zero where a river or lake
 // is. Tinted over whatever the base produced, in every mode, never replacing
 // identity. Always drawn when the map has one.
@@ -419,6 +425,18 @@ void main()
         }
     }
 
+    // A faint universal grain over the whole map -- land, water, every mode
+    // -- ahead of the selection highlight so the highlight itself stays
+    // crisp rather than sharing in the texture. No category, no water/land
+    // branch: it is one tiling material over everything.
+    if (uHasBase == 1)
+    {
+        vec3 grain = texture(uBaseTexture, mapPoint * kBaseTiling).rgb;
+        float lum = dot(grain, vec3(0.299, 0.587, 0.114));
+        float m = clamp(lum / 0.82, 0.92, 1.08);
+        colour = vec4(colour.rgb * m, colour.a);
+    }
+
     // The selection highlight, decided in the same invocation that wrote
     // oIndex. A separate outline pass would have to reconstruct which pixels
     // belong to the province; here it is the comparison that already happened.
@@ -515,6 +533,10 @@ struct MapRenderer::Impl
     GLint oceanTextureUniform = -1;
     GLint hasOceanUniform = -1;
     bool hasOcean = false;
+    GLuint baseTexture = 0;
+    GLint baseTextureUniform = -1;
+    GLint hasBaseUniform = -1;
+    bool hasBase = false;
     GLint terrainTextureUniform = -1;
     GLint terrainPaletteUniform = -1;
     GLint terrainMixUniform = -1;
@@ -931,6 +953,10 @@ MapRendererStatus MapRenderer::Open(
         api.GetUniformLocation(impl_->program, "uOceanTexture");
     impl_->hasOceanUniform =
         api.GetUniformLocation(impl_->program, "uHasOcean");
+    impl_->baseTextureUniform =
+        api.GetUniformLocation(impl_->program, "uBaseTexture");
+    impl_->hasBaseUniform =
+        api.GetUniformLocation(impl_->program, "uHasBase");
     impl_->waterCategoryUniform =
         api.GetUniformLocation(impl_->program, "uWaterCategory");
     impl_->waterTextureUniform =
@@ -1150,6 +1176,18 @@ MapRendererStatus MapRenderer::Open(
     // pattern, not a grid of cells, so REPEAT is safe and correct here.
     api.GenTextures(1, &impl_->oceanTexture);
     api.BindTexture(GL_TEXTURE_2D, impl_->oceanTexture);
+    api.TexImage2D(
+        GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA8), 1, 1, 0,
+        GL_RGBA, GL_UNSIGNED_BYTE, &midGrey
+    );
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+
+    // The universal grain, another seamless tile, REPEAT for the same reason.
+    api.GenTextures(1, &impl_->baseTexture);
+    api.BindTexture(GL_TEXTURE_2D, impl_->baseTexture);
     api.TexImage2D(
         GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA8), 1, 1, 0,
         GL_RGBA, GL_UNSIGNED_BYTE, &midGrey
@@ -1395,7 +1433,7 @@ void MapRenderer::Close()
         }
         if (api.DeleteTextures != nullptr)
         {
-            const GLuint textures[14] = {
+            const GLuint textures[15] = {
                 impl_->indexTexture,
                 impl_->paletteTexture,
                 impl_->colourTarget,
@@ -1409,7 +1447,8 @@ void MapRenderer::Close()
                 impl_->detailAlphaTexture,
                 impl_->colormapTexture,
                 impl_->colormapWaterTexture,
-                impl_->oceanTexture
+                impl_->oceanTexture,
+                impl_->baseTexture
             };
             for (const GLuint texture : textures)
             {
@@ -1774,6 +1813,34 @@ void MapRenderer::SetOceanTexture(
     impl_->hasOcean = true;
 }
 
+void MapRenderer::SetBaseTexture(
+    const std::vector<std::uint8_t>& rgba,
+    std::uint32_t width,
+    std::uint32_t height
+)
+{
+    if (impl_ == nullptr
+        || rgba.size() != static_cast<std::size_t>(width) * height * 4u
+        || width == 0 || height == 0)
+    {
+        return;
+    }
+    Api& api = impl_->api;
+    api.BindTexture(GL_TEXTURE_2D, impl_->baseTexture);
+    api.TexImage2D(
+        GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA8),
+        static_cast<GLsizei>(width), static_cast<GLsizei>(height), 0,
+        GL_RGBA, GL_UNSIGNED_BYTE, rgba.data()
+    );
+    api.GenerateMipmap(GL_TEXTURE_2D);
+    api.TexParameteri(
+        GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    impl_->hasBase = true;
+}
+
 void MapRenderer::SetTerrainWaterCategory(std::uint32_t category)
 {
     if (impl_ != nullptr)
@@ -2009,6 +2076,9 @@ void MapRenderer::Draw(
     api.ActiveTexture(GL_TEXTURE9);
     api.BindTexture(GL_TEXTURE_2D, impl_->oceanTexture);
     api.Uniform1i(impl_->oceanTextureUniform, 9);
+    api.ActiveTexture(GL_TEXTURE10);
+    api.BindTexture(GL_TEXTURE_2D, impl_->baseTexture);
+    api.Uniform1i(impl_->baseTextureUniform, 10);
     api.Uniform1f(impl_->terrainMixUniform,
         static_cast<GLfloat>(impl_->terrainMix));
     api.Uniform1i(impl_->hasTerrainUniform, impl_->hasTerrain ? 1 : 0);
@@ -2018,6 +2088,7 @@ void MapRenderer::Draw(
     api.Uniform1i(impl_->hasColormapWaterUniform,
         impl_->hasColormapWater ? 1 : 0);
     api.Uniform1i(impl_->hasOceanUniform, impl_->hasOcean ? 1 : 0);
+    api.Uniform1i(impl_->hasBaseUniform, impl_->hasBase ? 1 : 0);
     api.Uniform1ui(impl_->waterCategoryUniform, impl_->waterCategory);
     api.Uniform4f(
         impl_->waterColourUniform,

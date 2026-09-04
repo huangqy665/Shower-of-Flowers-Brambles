@@ -307,6 +307,132 @@ bool ReadUncompressedDds(
     return true;
 }
 
+// Reads a BC1 (DXT1) DDS with no mip chain into RGBA8, opaque -- the corpus's
+// one BC1 file (base.dds) has no meaningful alpha use here, so the
+// punch-through-alpha 3-colour mode (c0 <= c1) is decoded as the same
+// 4-colour interpolation as the other case rather than branched on; a fully
+// transparent pixel from that mode would be invisible anyway on the layer
+// this is used for. See ReadDxt3Dds for the block-decode this shares the
+// shape of; BC1 is that block's second half alone, 8 bytes per 4x4 block
+// instead of 16.
+bool ReadDxt1Dds(
+    const std::filesystem::path& path,
+    std::uint32_t& width,
+    std::uint32_t& height,
+    std::vector<std::uint8_t>& rgba
+)
+{
+    std::ifstream stream(path, std::ios::binary);
+    if (!stream)
+    {
+        return false;
+    }
+    const std::vector<std::uint8_t> bytes(
+        (std::istreambuf_iterator<char>(stream)),
+        std::istreambuf_iterator<char>()
+    );
+    if (bytes.size() < 128 || bytes[0] != 'D' || bytes[1] != 'D'
+        || bytes[2] != 'S' || bytes[3] != ' ')
+    {
+        return false;
+    }
+    const auto u32 = [&bytes](std::size_t at)
+    {
+        return static_cast<std::uint32_t>(bytes[at])
+            | (static_cast<std::uint32_t>(bytes[at + 1]) << 8)
+            | (static_cast<std::uint32_t>(bytes[at + 2]) << 16)
+            | (static_cast<std::uint32_t>(bytes[at + 3]) << 24);
+    };
+    height = u32(12);
+    width = u32(16);
+    const std::uint32_t pixelFormatFlags = u32(80);
+    if (width == 0 || height == 0 || (pixelFormatFlags & 0x4u) == 0
+        || bytes[84] != 'D' || bytes[85] != 'X' || bytes[86] != 'T'
+        || bytes[87] != '1')
+    {
+        return false;
+    }
+    const std::uint32_t blocksWide = (width + 3u) / 4u;
+    const std::uint32_t blocksHigh = (height + 3u) / 4u;
+    const std::size_t need =
+        static_cast<std::size_t>(blocksWide) * blocksHigh * 8u;
+    if (bytes.size() < 128u + need)
+    {
+        return false;
+    }
+    const auto unpack565 = [](std::uint16_t value)
+    {
+        const std::uint8_t r5 = static_cast<std::uint8_t>((value >> 11) & 0x1Fu);
+        const std::uint8_t g6 = static_cast<std::uint8_t>((value >> 5) & 0x3Fu);
+        const std::uint8_t b5 = static_cast<std::uint8_t>(value & 0x1Fu);
+        return std::array<std::uint8_t, 3>{
+            static_cast<std::uint8_t>((r5 << 3) | (r5 >> 2)),
+            static_cast<std::uint8_t>((g6 << 2) | (g6 >> 4)),
+            static_cast<std::uint8_t>((b5 << 3) | (b5 >> 2))
+        };
+    };
+    rgba.assign(static_cast<std::size_t>(width) * height * 4u, 255u);
+    const std::uint8_t* block = bytes.data() + 128u;
+    for (std::uint32_t by = 0; by < blocksHigh; ++by)
+    {
+        for (std::uint32_t bx = 0; bx < blocksWide; ++bx)
+        {
+            const std::uint16_t colour0 = static_cast<std::uint16_t>(
+                block[0] | (static_cast<std::uint16_t>(block[1]) << 8));
+            const std::uint16_t colour1 = static_cast<std::uint16_t>(
+                block[2] | (static_cast<std::uint16_t>(block[3]) << 8));
+            const std::uint32_t indices =
+                static_cast<std::uint32_t>(block[4])
+                | (static_cast<std::uint32_t>(block[5]) << 8)
+                | (static_cast<std::uint32_t>(block[6]) << 16)
+                | (static_cast<std::uint32_t>(block[7]) << 24);
+            const std::array<std::uint8_t, 3> c0 = unpack565(colour0);
+            const std::array<std::uint8_t, 3> c1 = unpack565(colour1);
+            const std::array<std::uint8_t, 3> palette[4] = {
+                c0,
+                c1,
+                {
+                    static_cast<std::uint8_t>((2u * c0[0] + c1[0]) / 3u),
+                    static_cast<std::uint8_t>((2u * c0[1] + c1[1]) / 3u),
+                    static_cast<std::uint8_t>((2u * c0[2] + c1[2]) / 3u)
+                },
+                {
+                    static_cast<std::uint8_t>((c0[0] + 2u * c1[0]) / 3u),
+                    static_cast<std::uint8_t>((c0[1] + 2u * c1[1]) / 3u),
+                    static_cast<std::uint8_t>((c0[2] + 2u * c1[2]) / 3u)
+                }
+            };
+            for (std::uint32_t row = 0; row < 4; ++row)
+            {
+                const std::uint32_t y = by * 4u + row;
+                if (y >= height)
+                {
+                    continue;
+                }
+                for (std::uint32_t col = 0; col < 4; ++col)
+                {
+                    const std::uint32_t x = bx * 4u + col;
+                    if (x >= width)
+                    {
+                        continue;
+                    }
+                    const std::uint32_t pixel = row * 4u + col;
+                    const std::uint8_t index = static_cast<std::uint8_t>(
+                        (indices >> (2u * pixel)) & 0x3u);
+                    std::uint8_t* dst = rgba.data()
+                        + (static_cast<std::size_t>(y) * width + x) * 4u;
+                    dst[0] = palette[index][0];
+                    dst[1] = palette[index][1];
+                    dst[2] = palette[index][2];
+                    dst[3] = 255u;
+                }
+            }
+            block += 8;
+        }
+    }
+    return true;
+}
+
 // Box-filter downscale of an RGBA8 image. `target` divides both dimensions
 // evenly for the corpus files (2048 -> 512, 256 -> 256); the general case
 // still averages the source block each output texel covers.
@@ -1005,7 +1131,7 @@ ProvinceContentReport EmitProvinceContent(
         ++report.files;
     }
 
-    PackageWriter presentation(presentationRoot, 13);
+    PackageWriter presentation(presentationRoot, 14);
     std::string asset;
     asset += "presentation_asset = {\n";
     asset += "    name = " + options.rasterAssetName + "\n";
@@ -1349,6 +1475,30 @@ ProvinceContentReport EmitProvinceContent(
         {
             return Fail(ProvinceContentStatus::WriteFailed,
                 "ocean surface tile texture");
+        }
+    }
+
+    // --- the universal grain, if the corpus has one ----------------------
+    if (!options.terrainBase.empty())
+    {
+        std::uint32_t baseWidth = 0;
+        std::uint32_t baseHeight = 0;
+        std::vector<std::uint8_t> base;
+        if (!ReadDxt1Dds(options.terrainBase, baseWidth, baseHeight, base))
+        {
+            return Fail(ProvinceContentStatus::WriteFailed,
+                "base grain texture could not be read");
+        }
+        if (!emitTexture(base, baseWidth, baseHeight,
+                "assets/rasters/world_base.dtexture",
+                "assets/world_base.dasset",
+                options.baseAssetName,
+                "map_base_texture",
+                std::string{},
+                report.baseDigest, report.baseBytes))
+        {
+            return Fail(ProvinceContentStatus::WriteFailed,
+                "base grain texture");
         }
     }
 

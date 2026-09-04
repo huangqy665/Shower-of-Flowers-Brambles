@@ -110,6 +110,11 @@ struct ProvinceContentOptions
     // over open water the way the detail sheet tiles over land. Emitted at
     // its native size; it is already a single tile, not a sheet to downscale.
     std::filesystem::path terrainOcean;
+    std::string baseAssetName = "dillen.map.world_base";
+    // map/source/terrain/base.dds -- a faint neutral grain with no category
+    // of its own, tiled over the whole map (land and water both) as a
+    // uniform material texture. Empty -> no asset.
+    std::filesystem::path terrainBase;
 
     // Absent for a plain map. See DemoProductionSlice.
     std::optional<DemoProductionSlice> slice;
@@ -158,6 +163,8 @@ struct ProvinceContentReport
     std::uint64_t colormapWaterBytes = 0;
     std::string oceanDigest;
     std::uint64_t oceanBytes = 0;
+    std::string baseDigest;
+    std::uint64_t baseBytes = 0;
     std::uint32_t spawns = 0;
     std::string fontDigest;
     std::uint64_t fontBytes = 0;
