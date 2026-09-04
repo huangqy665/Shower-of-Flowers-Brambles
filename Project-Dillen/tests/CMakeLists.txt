@@ -139,6 +139,7 @@ if(DILLEN_BUILD_STANDALONE_RUNTIME)
         dillen_add_probe(presentation_binding_probe dillen::host)
         dillen_add_probe(map_view_probe dillen::presentation)
         dillen_add_probe(tga_image_probe dillen::presentation)
+        dillen_add_probe(dds_image_probe dillen::presentation)
         dillen_add_probe(
             map_mode_probe
             dillen::host
