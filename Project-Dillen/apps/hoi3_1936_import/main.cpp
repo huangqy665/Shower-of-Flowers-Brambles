@@ -225,6 +225,8 @@ int main(
             / "terrain" / "water_blur_20_pixels_tilable.dds";
         mapContent.terrainGrainNoise = corpusRoot / "map" / "source"
             / "terrain" / "test_noise.dds";
+        mapContent.terrainPoliticalRelief = corpusRoot / "map" / "source"
+            / "terrain" / "colormap_political.dds";
 
         std::cout << "Emitting the map Packages...\n";
         const adapter::ProvinceContentReport mapReport =

@@ -1132,7 +1132,7 @@ ProvinceContentReport EmitProvinceContent(
         ++report.files;
     }
 
-    PackageWriter presentation(presentationRoot, 20);
+    PackageWriter presentation(presentationRoot, 21);
     std::string asset;
     asset += "presentation_asset = {\n";
     asset += "    name = " + options.rasterAssetName + "\n";
@@ -1658,6 +1658,35 @@ ProvinceContentReport EmitProvinceContent(
         {
             return Fail(ProvinceContentStatus::WriteFailed,
                 "grain noise texture");
+        }
+    }
+
+    // --- the political-mode relief shading, if the corpus has one --------
+    if (!options.terrainPoliticalRelief.empty())
+    {
+        std::uint32_t sourceWidth = 0;
+        std::uint32_t sourceHeight = 0;
+        std::vector<std::uint8_t> source;
+        if (!ReadUncompressedDds(options.terrainPoliticalRelief, sourceWidth,
+                sourceHeight, source))
+        {
+            return Fail(ProvinceContentStatus::WriteFailed,
+                "political relief map could not be read");
+        }
+        const std::uint32_t scaledWidth = 1872;
+        const std::uint32_t scaledHeight = 720;
+        const std::vector<std::uint8_t> scaled = DownscaleRgba(
+            source, sourceWidth, sourceHeight, scaledWidth, scaledHeight);
+        if (!emitTexture(scaled, scaledWidth, scaledHeight,
+                "assets/rasters/world_political_relief.dtexture",
+                "assets/world_political_relief.dasset",
+                options.politicalReliefAssetName,
+                "map_political_relief",
+                std::string{},
+                report.politicalReliefDigest, report.politicalReliefBytes))
+        {
+            return Fail(ProvinceContentStatus::WriteFailed,
+                "political relief map texture");
         }
     }
 

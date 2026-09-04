@@ -172,6 +172,8 @@ int main(int argc, char** argv)
         FindAsset(session.PresentationAssets(), "map_colormap");
     const kernel::PresentationAsset* colormapCloseAsset =
         FindAsset(session.PresentationAssets(), "map_colormap_close");
+    const kernel::PresentationAsset* politicalReliefAsset =
+        FindAsset(session.PresentationAssets(), "map_political_relief");
     const kernel::PresentationAsset* colormapWaterAsset =
         FindAsset(session.PresentationAssets(), "map_colormap_water");
     const kernel::PresentationAsset* oceanAsset =
@@ -386,6 +388,17 @@ int main(int argc, char** argv)
             renderer.SetTerrainColormapClose(
                 colormapClose.rgba, colormapClose.width,
                 colormapClose.height);
+        }
+    }
+    if (politicalReliefAsset != nullptr)
+    {
+        const presentation::MapTexture politicalRelief =
+            presentation::LoadMapTexture(*politicalReliefAsset);
+        if (politicalRelief)
+        {
+            renderer.SetPoliticalRelief(
+                politicalRelief.rgba, politicalRelief.width,
+                politicalRelief.height);
         }
     }
     if (colormapWaterAsset != nullptr)

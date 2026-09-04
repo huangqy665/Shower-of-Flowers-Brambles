@@ -217,6 +217,15 @@ public:
         std::uint32_t width,
         std::uint32_t height
     );
+    // A desaturated, same-geometry relief shading of the same baked art,
+    // applied to the flat POLITICAL colour (not the terrain layer) at a
+    // low, capped weight -- always on when set, not gated by mode or by
+    // terrain-layer strength.
+    void SetPoliticalRelief(
+        const std::vector<std::uint8_t>& rgba,
+        std::uint32_t width,
+        std::uint32_t height
+    );
     // The corresponding water colour, applied only where the terrain raster
     // names uWaterCategory (SetTerrainWaterCategory).
     void SetTerrainColormapWater(

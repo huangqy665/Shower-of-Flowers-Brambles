@@ -107,6 +107,7 @@ const std::vector<std::string>& EmittedFiles()
         "presentation/map_world/assets/world_overlay_tile.dasset",
         "presentation/map_world/assets/world_water_blur.dasset",
         "presentation/map_world/assets/world_grain_noise.dasset",
+        "presentation/map_world/assets/world_political_relief.dasset",
         "presentation/map_world/assets/ui_font.dasset",
         "presentation/map_world/assets/province_panel.dasset",
         "presentation/map_world/packages/presentation.dpackage",
@@ -129,6 +130,7 @@ const std::vector<std::string>& EmittedFiles()
         "presentation/map_world/assets/rasters/world_overlay_tile.dtexture",
         "presentation/map_world/assets/rasters/world_water_blur.dtexture",
         "presentation/map_world/assets/rasters/world_grain_noise.dtexture",
+        "presentation/map_world/assets/rasters/world_political_relief.dtexture",
         "presentation/map_world/assets/fonts/ui.ttf"
     };
     return files;
@@ -198,6 +200,8 @@ int main()
     options.terrainWaterBlur =
         kMapSourceRoot / "terrain" / "water_blur_20_pixels_tilable.dds";
     options.terrainGrainNoise = kMapSourceRoot / "terrain" / "test_noise.dds";
+    options.terrainPoliticalRelief =
+        kMapSourceRoot / "terrain" / "colormap_political.dds";
     options.root = rewriting
         ? kGameRoot
         : fs::temp_directory_path() / "dillen_world_map_check";

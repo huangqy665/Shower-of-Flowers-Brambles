@@ -227,7 +227,8 @@ MapTexture LoadMapTexture(const kernel::PresentationAsset& asset)
         && asset.kind != "map_ocean_texture" && asset.kind != "map_base_texture"
         && asset.kind != "map_sea_normal" && asset.kind != "map_shimmer_noise"
         && asset.kind != "map_overlay_tile" && asset.kind != "map_water_blur"
-        && asset.kind != "map_grain_noise")
+        && asset.kind != "map_grain_noise"
+        && asset.kind != "map_political_relief")
     {
         return fail(MapByteRasterStatus::AssetKindMismatch,
             "asset '" + asset.canonicalName + "' is a " + asset.kind);

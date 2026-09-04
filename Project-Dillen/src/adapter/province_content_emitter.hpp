@@ -155,6 +155,19 @@ struct ProvinceContentOptions
     // into base.dds's grain at a different tiling as a second octave, so its
     // own tiling does not read as a grid either. Empty -> no asset.
     std::filesystem::path terrainGrainNoise;
+    std::string politicalReliefAssetName = "dillen.map.world_political_relief";
+    // map/source/terrain/colormap_political.dds -- confirmed by a matching
+    // crop against colormap.dds to be a desaturated, same-geometry relief
+    // shading of the same baked art (mean abs channel diff ~67 on an
+    // otherwise identical crop; colormap.dds itself is coloured, this one is
+    // flat grey with the same ridges and shadows). Meant to shade the flat
+    // political colour, not replace it -- see the renderer's
+    // uPoliticalRelief comment for why it is blended in at a narrow, capped
+    // range rather than a direct multiply. Downscaled to
+    // colormap_no_shadow.dds's own 1872x720: this is a shading multiplier,
+    // not something a viewer reads detail out of, so it does not need
+    // colormap.dds's extra resolution. Empty -> no asset.
+    std::filesystem::path terrainPoliticalRelief;
 
     // Absent for a plain map. See DemoProductionSlice.
     std::optional<DemoProductionSlice> slice;
@@ -217,6 +230,8 @@ struct ProvinceContentReport
     std::uint64_t waterBlurBytes = 0;
     std::string grainNoiseDigest;
     std::uint64_t grainNoiseBytes = 0;
+    std::string politicalReliefDigest;
+    std::uint64_t politicalReliefBytes = 0;
     std::uint32_t spawns = 0;
     std::string fontDigest;
     std::uint64_t fontBytes = 0;

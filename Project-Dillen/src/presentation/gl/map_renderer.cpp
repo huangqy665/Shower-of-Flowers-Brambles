@@ -65,6 +65,7 @@ constexpr GLenum GL_TEXTURE13 = 0x84CD;
 constexpr GLenum GL_TEXTURE14 = 0x84CE;
 constexpr GLenum GL_TEXTURE15 = 0x84CF;
 constexpr GLenum GL_TEXTURE16 = 0x84D0;
+constexpr GLenum GL_TEXTURE17 = 0x84D1;
 constexpr GLenum GL_TEXTURE_MIN_FILTER = 0x2801;
 constexpr GLenum GL_TEXTURE_MAG_FILTER = 0x2800;
 constexpr GLenum GL_TEXTURE_WRAP_S = 0x2802;
@@ -363,6 +364,17 @@ uniform vec4 uPolarFill;
 // implementation of it -- so the map coordinate is recovered here from the
 // pad rather than baked into the attribute.
 uniform float uPolarPad;
+// A desaturated, same-geometry relief shading of colormap.dds -- confirmed
+// by a matching crop (mean abs channel diff ~67 against a coloured,
+// otherwise-identical crop of colormap.dds; same ridges, same shadows,
+// flat grey). Shades the flat political colour rather than colouring
+// anything itself, and rather than needing a water/land branch to stay
+// safe over water (colormap_political.dds has no water data of its own,
+// like colormap.dds), the shading is mixed in at a low, fixed weight with
+// a clamped range -- a black-over-ocean sample can only pull the political
+// colour down to 0.85, never toward black.
+uniform sampler2D uPoliticalRelief;
+uniform int uHasPoliticalRelief;
 )";
 const char* kFragmentShaderPart2 = R"(
 void main()
@@ -390,6 +402,20 @@ void main()
     // that the content had no way to know about.
     ivec2 slot = ivec2(int(index) % uPaletteSide, int(index) / uPaletteSide);
     vec4 colour = texelFetch(uPalette, slot, 0);
+
+    // The political-mode relief shading, ahead of the terrain layer so it
+    // shades the province colour that layer blends away from as
+    // uTerrainMix rises, not the terrain colour itself. Always applied
+    // when present, not gated by mode or by uTerrainMix -- see the
+    // uniform's own comment for why it is safe to leave unbranched.
+    if (uHasPoliticalRelief == 1)
+    {
+        vec3 relief = texture(uPoliticalRelief, mapPoint).rgb;
+        float lum = dot(relief, vec3(0.299, 0.587, 0.114));
+        float factor = clamp(lum / 0.34, 0.0, 2.0);
+        float m = mix(1.0, factor, 0.15);
+        colour = vec4(colour.rgb * m, colour.a);
+    }
 
     // The terrain layer. Sampled at the same map point; a category of 255
     // (nothing claimed the pixel) is left to the province colour.
@@ -655,6 +681,10 @@ struct MapRenderer::Impl
     GLint hasColormapCloseUniform = -1;
     GLint hasColormapWaterUniform = -1;
     bool hasColormapClose = false;
+    GLuint politicalReliefTexture = 0;
+    GLint politicalReliefTextureUniform = -1;
+    GLint hasPoliticalReliefUniform = -1;
+    bool hasPoliticalRelief = false;
     GLint waterCategoryUniform = -1;
     bool hasColormap = false;
     bool hasColormapWater = false;
@@ -1107,6 +1137,10 @@ MapRendererStatus MapRenderer::Open(
         api.GetUniformLocation(impl_->program, "uColormapClose");
     impl_->hasColormapCloseUniform =
         api.GetUniformLocation(impl_->program, "uHasColormapClose");
+    impl_->politicalReliefTextureUniform =
+        api.GetUniformLocation(impl_->program, "uPoliticalRelief");
+    impl_->hasPoliticalReliefUniform =
+        api.GetUniformLocation(impl_->program, "uHasPoliticalRelief");
     impl_->colormapWaterTextureUniform =
         api.GetUniformLocation(impl_->program, "uColormapWater");
     impl_->hasColormapWaterUniform =
@@ -1338,12 +1372,13 @@ MapRendererStatus MapRenderer::Open(
         api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     }
 
-    // HOI3's baked land and water colours. Sampled directly at the map
-    // point, not tiled, so CLAMP like the alpha map; empty until
-    // SetTerrainColormap / SetTerrainColormapClose / SetTerrainColormapWater.
+    // HOI3's baked land and water colours, plus the political relief
+    // shading (also sampled directly at the map point). All CLAMP like the
+    // alpha map; empty until SetTerrainColormap / SetTerrainColormapClose /
+    // SetTerrainColormapWater / SetPoliticalRelief.
     for (GLuint* texture
         : {&impl_->colormapTexture, &impl_->colormapCloseTexture,
-            &impl_->colormapWaterTexture})
+            &impl_->colormapWaterTexture, &impl_->politicalReliefTexture})
     {
         api.GenTextures(1, texture);
         api.BindTexture(GL_TEXTURE_2D, *texture);
@@ -1678,7 +1713,7 @@ void MapRenderer::Close()
         }
         if (api.DeleteTextures != nullptr)
         {
-            const GLuint textures[21] = {
+            const GLuint textures[22] = {
                 impl_->indexTexture,
                 impl_->paletteTexture,
                 impl_->colourTarget,
@@ -1699,7 +1734,8 @@ void MapRenderer::Close()
                 impl_->grainNoiseTexture,
                 impl_->seaNormalTexture,
                 impl_->shimmerNoiseTexture,
-                impl_->overlayTileTexture
+                impl_->overlayTileTexture,
+                impl_->politicalReliefTexture
             };
             for (const GLuint texture : textures)
             {
@@ -2034,6 +2070,34 @@ void MapRenderer::SetTerrainColormapClose(
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     impl_->hasColormapClose = true;
+}
+
+void MapRenderer::SetPoliticalRelief(
+    const std::vector<std::uint8_t>& rgba,
+    std::uint32_t width,
+    std::uint32_t height
+)
+{
+    if (impl_ == nullptr
+        || rgba.size() != static_cast<std::size_t>(width) * height * 4u
+        || width == 0 || height == 0)
+    {
+        return;
+    }
+    Api& api = impl_->api;
+    api.BindTexture(GL_TEXTURE_2D, impl_->politicalReliefTexture);
+    api.TexImage2D(
+        GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA8),
+        static_cast<GLsizei>(width), static_cast<GLsizei>(height), 0,
+        GL_RGBA, GL_UNSIGNED_BYTE, rgba.data()
+    );
+    api.GenerateMipmap(GL_TEXTURE_2D);
+    api.TexParameteri(
+        GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    impl_->hasPoliticalRelief = true;
 }
 
 void MapRenderer::SetTerrainColormapWater(
@@ -2498,6 +2562,9 @@ void MapRenderer::Draw(
     api.ActiveTexture(GL_TEXTURE13);
     api.BindTexture(GL_TEXTURE_2D, impl_->colormapCloseTexture);
     api.Uniform1i(impl_->colormapCloseTextureUniform, 13);
+    api.ActiveTexture(GL_TEXTURE17);
+    api.BindTexture(GL_TEXTURE_2D, impl_->politicalReliefTexture);
+    api.Uniform1i(impl_->politicalReliefTextureUniform, 17);
     api.ActiveTexture(GL_TEXTURE9);
     api.BindTexture(GL_TEXTURE_2D, impl_->oceanTexture);
     api.Uniform1i(impl_->oceanTextureUniform, 9);
@@ -2525,6 +2592,9 @@ void MapRenderer::Draw(
     api.Uniform1i(impl_->hasDetailUniform, impl_->hasDetail ? 1 : 0);
     api.Uniform1i(impl_->detailCellsUniform, impl_->detailCells);
     api.Uniform1i(impl_->hasColormapUniform, impl_->hasColormap ? 1 : 0);
+    api.Uniform1i(
+        impl_->hasPoliticalReliefUniform,
+        impl_->hasPoliticalRelief ? 1 : 0);
     api.Uniform1i(
         impl_->hasColormapCloseUniform, impl_->hasColormapClose ? 1 : 0);
     api.Uniform1i(impl_->hasColormapWaterUniform,
