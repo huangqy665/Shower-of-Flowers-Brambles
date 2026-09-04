@@ -218,6 +218,15 @@ public:
     );
     void SetTerrainWaterCategory(std::uint32_t category);
 
+    // A small seamless wave pattern, tiled over open water -- the ocean's own
+    // grain, since the detail sheet is a land atlas and none of its cells is
+    // a wave pattern.
+    void SetOceanTexture(
+        const std::vector<std::uint8_t>& rgba,
+        std::uint32_t width,
+        std::uint32_t height
+    );
+
     // The per-pixel inland-water layer -- rivers and lakes -- tinted blue over
     // whatever the base produced, in every mode. `water` is one byte per
     // pixel, non-zero where there is water. Drawn whenever it has been set;

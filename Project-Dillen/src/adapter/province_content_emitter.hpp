@@ -105,6 +105,11 @@ struct ProvinceContentOptions
     // uncompressed. Downscaled the same way the sheet is; the runtime paints
     // it where the terrain raster says water, nowhere else. Empty -> no asset.
     std::filesystem::path terrainColormapWater;
+    std::string oceanAssetName = "dillen.map.world_ocean";
+    // map/source/terrain/water.dds -- a small seamless wave pattern, tiled
+    // over open water the way the detail sheet tiles over land. Emitted at
+    // its native size; it is already a single tile, not a sheet to downscale.
+    std::filesystem::path terrainOcean;
 
     // Absent for a plain map. See DemoProductionSlice.
     std::optional<DemoProductionSlice> slice;
@@ -151,6 +156,8 @@ struct ProvinceContentReport
     std::uint64_t colormapBytes = 0;
     std::string colormapWaterDigest;
     std::uint64_t colormapWaterBytes = 0;
+    std::string oceanDigest;
+    std::uint64_t oceanBytes = 0;
     std::uint32_t spawns = 0;
     std::string fontDigest;
     std::uint64_t fontBytes = 0;

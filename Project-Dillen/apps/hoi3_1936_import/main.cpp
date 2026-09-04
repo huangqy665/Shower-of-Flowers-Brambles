@@ -209,6 +209,8 @@ int main(
             / "terrain" / "colormap_no_shadow.dds";
         mapContent.terrainColormapWater = corpusRoot / "map" / "source"
             / "terrain" / "colormap_water.dds";
+        mapContent.terrainOcean = corpusRoot / "map" / "source"
+            / "terrain" / "water.dds";
 
         std::cout << "Emitting the map Packages...\n";
         const adapter::ProvinceContentReport mapReport =

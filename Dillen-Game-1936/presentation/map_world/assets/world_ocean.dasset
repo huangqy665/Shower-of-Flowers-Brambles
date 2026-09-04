@@ -1,0 +1,11 @@
+presentation_asset = {
+    name = dillen.map.world_ocean
+    kind = map_ocean_texture
+    asset = rasters/world_ocean.dtexture
+    asset_digest = "0fe3580eac6675c7b2f5bd563aa2e5f3959d3d8031e072dedbed8096e43f14b3"
+    properties = {
+        format = rgba8
+        width = 512
+        height = 512
+    }
+}

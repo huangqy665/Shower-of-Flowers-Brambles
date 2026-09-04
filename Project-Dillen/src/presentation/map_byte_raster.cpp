@@ -222,7 +222,8 @@ MapTexture LoadMapTexture(const kernel::PresentationAsset& asset)
     };
 
     if (asset.kind != "map_detail_texture" && asset.kind != "map_detail_alpha"
-        && asset.kind != "map_colormap" && asset.kind != "map_colormap_water")
+        && asset.kind != "map_colormap" && asset.kind != "map_colormap_water"
+        && asset.kind != "map_ocean_texture")
     {
         return fail(MapByteRasterStatus::AssetKindMismatch,
             "asset '" + asset.canonicalName + "' is a " + asset.kind);

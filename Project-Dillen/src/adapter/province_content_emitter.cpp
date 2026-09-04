@@ -225,12 +225,21 @@ bool ReadDxt3Dds(
     return true;
 }
 
-// Reads an uncompressed 32bpp DDS (DDPF_RGB | DDPF_ALPHAPIXELS, the form
-// colormap_water.dds ships in) into RGBA8, top row first. HOI3's tool wrote
-// it with masks R=0x00FF0000 G=0x0000FF00 B=0x000000FF A=0xFF000000, which in
-// little-endian memory is byte order B,G,R,A; this does not re-derive the
-// masks, it assumes that one layout, which is what the corpus's files use.
-bool ReadUncompressedDds32(
+// Reads an uncompressed 24 or 32bpp DDS (DDPF_RGB, optionally |
+// DDPF_ALPHAPIXELS) into RGBA8, top row first. HOI3's tool wrote these with
+// masks R=0x00FF0000 G=0x0000FF00 B=0x000000FF (A=0xFF000000 when present),
+// which in little-endian memory is byte order B,G,R[,A]; this does not
+// re-derive the masks, it assumes that one layout, which is what the
+// corpus's files use.
+//
+// The row stride is computed from width * bytesPerPixel, never read from the
+// header's pitch-or-linear-size field: that field is declared as ONE of two
+// different things depending which flag the writing tool set -- a per-row
+// pitch for some of these files, the total image size for others (water.dds
+// is the total size; treating it as a stride reads three-quarters of the
+// image past the end) -- and the uncompressed row layout has no padding
+// beyond the byte, so recomputing it is both simpler and correct either way.
+bool ReadUncompressedDds(
     const std::filesystem::path& path,
     std::uint32_t& width,
     std::uint32_t& height,
@@ -260,17 +269,21 @@ bool ReadUncompressedDds32(
     };
     height = u32(12);
     width = u32(16);
-    const std::uint32_t pitch = u32(20);
-    const std::uint32_t mipCount = u32(28);
     const std::uint32_t pixelFormatFlags = u32(80);
     const std::uint32_t bitCount = u32(88);
-    if (width == 0 || height == 0 || mipCount > 1
+    // A mip chain, if the file has one, follows the base level contiguously;
+    // reading only `need` bytes from right after the header is reading the
+    // base level and simply not looking at the rest, not an assumption that
+    // there is no chain.
+    if (width == 0 || height == 0
         || (pixelFormatFlags & 0x4u) != 0     // DDPF_FOURCC -> compressed
-        || bitCount != 32)
+        || (bitCount != 24 && bitCount != 32))
     {
         return false;
     }
-    const std::size_t need = static_cast<std::size_t>(pitch) * height;
+    const std::uint32_t channels = bitCount / 8u;
+    const std::size_t stride = static_cast<std::size_t>(width) * channels;
+    const std::size_t need = stride * height;
     if (bytes.size() < 128u + need)
     {
         return false;
@@ -279,16 +292,16 @@ bool ReadUncompressedDds32(
     for (std::uint32_t y = 0; y < height; ++y)
     {
         const std::uint8_t* row = bytes.data() + 128u
-            + static_cast<std::size_t>(y) * pitch;
+            + static_cast<std::size_t>(y) * stride;
         std::uint8_t* dst =
             rgba.data() + static_cast<std::size_t>(y) * width * 4u;
         for (std::uint32_t x = 0; x < width; ++x)
         {
-            const std::uint8_t* p = row + static_cast<std::size_t>(x) * 4u;
+            const std::uint8_t* p = row + static_cast<std::size_t>(x) * channels;
             dst[x * 4u + 0] = p[2];  // R
             dst[x * 4u + 1] = p[1];  // G
             dst[x * 4u + 2] = p[0];  // B
-            dst[x * 4u + 3] = p[3];  // A
+            dst[x * 4u + 3] = channels == 4 ? p[3] : 255u;
         }
     }
     return true;
@@ -992,7 +1005,7 @@ ProvinceContentReport EmitProvinceContent(
         ++report.files;
     }
 
-    PackageWriter presentation(presentationRoot, 12);
+    PackageWriter presentation(presentationRoot, 13);
     std::string asset;
     asset += "presentation_asset = {\n";
     asset += "    name = " + options.rasterAssetName + "\n";
@@ -1288,7 +1301,7 @@ ProvinceContentReport EmitProvinceContent(
         std::uint32_t sourceWidth = 0;
         std::uint32_t sourceHeight = 0;
         std::vector<std::uint8_t> source;
-        if (!ReadUncompressedDds32(options.terrainColormapWater, sourceWidth,
+        if (!ReadUncompressedDds(options.terrainColormapWater, sourceWidth,
                 sourceHeight, source))
         {
             return Fail(ProvinceContentStatus::WriteFailed,
@@ -1311,6 +1324,31 @@ ProvinceContentReport EmitProvinceContent(
         {
             return Fail(ProvinceContentStatus::WriteFailed,
                 "terrain water colour map texture");
+        }
+    }
+
+    // --- the ocean surface tile, if the corpus has one -------------------
+    if (!options.terrainOcean.empty())
+    {
+        std::uint32_t oceanWidth = 0;
+        std::uint32_t oceanHeight = 0;
+        std::vector<std::uint8_t> ocean;
+        if (!ReadUncompressedDds(options.terrainOcean, oceanWidth,
+                oceanHeight, ocean))
+        {
+            return Fail(ProvinceContentStatus::WriteFailed,
+                "ocean surface tile could not be read");
+        }
+        if (!emitTexture(ocean, oceanWidth, oceanHeight,
+                "assets/rasters/world_ocean.dtexture",
+                "assets/world_ocean.dasset",
+                options.oceanAssetName,
+                "map_ocean_texture",
+                std::string{},
+                report.oceanDigest, report.oceanBytes))
+        {
+            return Fail(ProvinceContentStatus::WriteFailed,
+                "ocean surface tile texture");
         }
     }
 

@@ -56,6 +56,7 @@ constexpr GLenum GL_TEXTURE5 = 0x84C5;
 constexpr GLenum GL_TEXTURE6 = 0x84C6;
 constexpr GLenum GL_TEXTURE7 = 0x84C7;
 constexpr GLenum GL_TEXTURE8 = 0x84C8;
+constexpr GLenum GL_TEXTURE9 = 0x84C9;
 constexpr GLenum GL_TEXTURE_MIN_FILTER = 0x2801;
 constexpr GLenum GL_TEXTURE_MAG_FILTER = 0x2800;
 constexpr GLenum GL_TEXTURE_WRAP_S = 0x2802;
@@ -266,6 +267,12 @@ uniform int uHasColormap;
 uniform sampler2D uColormapWater;
 uniform int uHasColormapWater;
 uniform uint uWaterCategory;
+// A small seamless wave pattern, tiled over open water the way the detail
+// sheet tiles over land -- its own uniform because texturesheet's cells are a
+// LAND atlas and picking one of them for water would be an arbitrary ground
+// pattern under the sea.
+uniform sampler2D uOceanTexture;
+uniform int uHasOcean;
 // The inland-water layer: one byte per pixel, non-zero where a river or lake
 // is. Tinted over whatever the base produced, in every mode, never replacing
 // identity. Always drawn when the map has one.
@@ -351,14 +358,25 @@ void main()
                 terrainColour = texture(uColormapWater, mapPoint).rgb;
                 paintedByColormap = true;
             }
-            if (uHasDetail == 1 && uDetailCells > 0)
+            if (isWater && uHasOcean == 1)
+            {
+                // The ocean's own grain -- texturesheet is a land atlas, one
+                // of its cells is not a wave pattern, so water gets a
+                // dedicated tiling texture rather than an arbitrary cell.
+                const float kOceanTiling = 90.0;
+                vec3 waves = texture(uOceanTexture, mapPoint * kOceanTiling).rgb;
+                float lum = dot(waves, vec3(0.299, 0.587, 0.114));
+                float m = clamp(lum / 0.55, 0.75, 1.3);
+                terrainColour *= mix(1.0, m, 0.5);
+            }
+            else if (!isWater && uHasDetail == 1 && uDetailCells > 0)
             {
                 // Fine grain from the detail sheet, tiled inside ONE cell of
                 // the atlas -- chosen by category, so every kind of ground
                 // tiles ITS OWN pattern rather than the whole sheet at once.
-                // Applied everywhere: it is the only texture the flat lookup
-                // colour has, and a light pass on top of a colormap keeps
-                // that colour from reading as a single flat wash.
+                // Applied everywhere land shows: it is the only texture the
+                // flat lookup colour has, and a light pass on top of a
+                // colormap keeps that colour from reading as a flat wash.
                 float cells = float(uDetailCells);
                 float cellIndex = mod(float(category), cells * cells);
                 vec2 cellOrigin =
@@ -493,6 +511,10 @@ struct MapRenderer::Impl
     bool hasColormap = false;
     bool hasColormapWater = false;
     std::uint32_t waterCategory = 255u;
+    GLuint oceanTexture = 0;
+    GLint oceanTextureUniform = -1;
+    GLint hasOceanUniform = -1;
+    bool hasOcean = false;
     GLint terrainTextureUniform = -1;
     GLint terrainPaletteUniform = -1;
     GLint terrainMixUniform = -1;
@@ -905,6 +927,10 @@ MapRendererStatus MapRenderer::Open(
         api.GetUniformLocation(impl_->program, "uColormapWater");
     impl_->hasColormapWaterUniform =
         api.GetUniformLocation(impl_->program, "uHasColormapWater");
+    impl_->oceanTextureUniform =
+        api.GetUniformLocation(impl_->program, "uOceanTexture");
+    impl_->hasOceanUniform =
+        api.GetUniformLocation(impl_->program, "uHasOcean");
     impl_->waterCategoryUniform =
         api.GetUniformLocation(impl_->program, "uWaterCategory");
     impl_->waterTextureUniform =
@@ -1119,6 +1145,19 @@ MapRendererStatus MapRenderer::Open(
         api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     }
+
+    // The ocean surface tile. Unlike the detail sheet this is one seamless
+    // pattern, not a grid of cells, so REPEAT is safe and correct here.
+    api.GenTextures(1, &impl_->oceanTexture);
+    api.BindTexture(GL_TEXTURE_2D, impl_->oceanTexture);
+    api.TexImage2D(
+        GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA8), 1, 1, 0,
+        GL_RGBA, GL_UNSIGNED_BYTE, &midGrey
+    );
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
 
     // --- offscreen targets ---
     //
@@ -1356,7 +1395,7 @@ void MapRenderer::Close()
         }
         if (api.DeleteTextures != nullptr)
         {
-            const GLuint textures[13] = {
+            const GLuint textures[14] = {
                 impl_->indexTexture,
                 impl_->paletteTexture,
                 impl_->colourTarget,
@@ -1369,7 +1408,8 @@ void MapRenderer::Close()
                 impl_->detailTexture,
                 impl_->detailAlphaTexture,
                 impl_->colormapTexture,
-                impl_->colormapWaterTexture
+                impl_->colormapWaterTexture,
+                impl_->oceanTexture
             };
             for (const GLuint texture : textures)
             {
@@ -1706,6 +1746,34 @@ void MapRenderer::SetTerrainColormapWater(
     impl_->hasColormapWater = true;
 }
 
+void MapRenderer::SetOceanTexture(
+    const std::vector<std::uint8_t>& rgba,
+    std::uint32_t width,
+    std::uint32_t height
+)
+{
+    if (impl_ == nullptr
+        || rgba.size() != static_cast<std::size_t>(width) * height * 4u
+        || width == 0 || height == 0)
+    {
+        return;
+    }
+    Api& api = impl_->api;
+    api.BindTexture(GL_TEXTURE_2D, impl_->oceanTexture);
+    api.TexImage2D(
+        GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA8),
+        static_cast<GLsizei>(width), static_cast<GLsizei>(height), 0,
+        GL_RGBA, GL_UNSIGNED_BYTE, rgba.data()
+    );
+    api.GenerateMipmap(GL_TEXTURE_2D);
+    api.TexParameteri(
+        GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    impl_->hasOcean = true;
+}
+
 void MapRenderer::SetTerrainWaterCategory(std::uint32_t category)
 {
     if (impl_ != nullptr)
@@ -1938,6 +2006,9 @@ void MapRenderer::Draw(
     api.ActiveTexture(GL_TEXTURE8);
     api.BindTexture(GL_TEXTURE_2D, impl_->colormapWaterTexture);
     api.Uniform1i(impl_->colormapWaterTextureUniform, 8);
+    api.ActiveTexture(GL_TEXTURE9);
+    api.BindTexture(GL_TEXTURE_2D, impl_->oceanTexture);
+    api.Uniform1i(impl_->oceanTextureUniform, 9);
     api.Uniform1f(impl_->terrainMixUniform,
         static_cast<GLfloat>(impl_->terrainMix));
     api.Uniform1i(impl_->hasTerrainUniform, impl_->hasTerrain ? 1 : 0);
@@ -1946,6 +2017,7 @@ void MapRenderer::Draw(
     api.Uniform1i(impl_->hasColormapUniform, impl_->hasColormap ? 1 : 0);
     api.Uniform1i(impl_->hasColormapWaterUniform,
         impl_->hasColormapWater ? 1 : 0);
+    api.Uniform1i(impl_->hasOceanUniform, impl_->hasOcean ? 1 : 0);
     api.Uniform1ui(impl_->waterCategoryUniform, impl_->waterCategory);
     api.Uniform4f(
         impl_->waterColourUniform,
