@@ -19,6 +19,8 @@ dillen_add_component(
         map_index_raster.hpp
         map_byte_raster.cpp
         map_byte_raster.hpp
+        tga_image.cpp
+        tga_image.hpp
         map_view.cpp
         map_view.hpp
         overlay.cpp
