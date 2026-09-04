@@ -6,6 +6,8 @@
 #include <unordered_map>
 #include <unordered_set>
 
+#include "terrain_definitions.hpp"
+
 namespace dillen::adapter {
 
 namespace {
@@ -255,13 +257,14 @@ bool ReadIndexedBitmap(
     std::uint32_t expectedWidth,
     std::uint32_t expectedHeight,
     std::vector<std::uint8_t>& output,
-    std::string& message
+    std::string& message,
+    const char* what = "terrain raster"
 )
 {
     std::ifstream file(path, std::ios::binary);
     if (!file)
     {
-        message = "terrain raster could not be opened";
+        message = std::string(what) + " could not be opened";
         return false;
     }
     unsigned char header[54] = {};
@@ -269,7 +272,7 @@ bool ReadIndexedBitmap(
     if (file.gcount() != static_cast<std::streamsize>(sizeof(header))
         || header[0] != 'B' || header[1] != 'M')
     {
-        message = "terrain raster is not a BMP";
+        message = std::string(what) + " is not a BMP";
         return false;
     }
     const std::uint32_t dataOffset = ReadLittleEndian32(header + 10);
@@ -280,7 +283,7 @@ bool ReadIndexedBitmap(
     const std::uint32_t compression = ReadLittleEndian32(header + 30);
     if (bitsPerPixel != 8 || compression != 0)
     {
-        message = "terrain raster must be an uncompressed 8-bit BMP";
+        message = std::string(what) + " must be an uncompressed 8-bit BMP";
         return false;
     }
     const bool bottomUp = signedHeight > 0;
@@ -293,7 +296,7 @@ bool ReadIndexedBitmap(
     // depends on how far the two disagree.
     if (width != expectedWidth || height != expectedHeight)
     {
-        message = "terrain raster is " + std::to_string(width) + "x"
+        message = std::string(what) + " is " + std::to_string(width) + "x"
             + std::to_string(height) + ", the province raster is "
             + std::to_string(expectedWidth) + "x"
             + std::to_string(expectedHeight);
@@ -310,7 +313,7 @@ bool ReadIndexedBitmap(
             static_cast<std::streamsize>(rowStride));
         if (file.gcount() != static_cast<std::streamsize>(rowStride))
         {
-            message = "terrain raster ends before its declared height";
+            message = std::string(what) + " ends before its declared height";
             return false;
         }
         std::uint32_t y = bottomUp ? (height - 1 - scan) : scan;
@@ -631,7 +634,82 @@ ProvinceRasterImport ImportProvinceRaster(
                 ++result.landProvinces;
             }
         }
+
+        // --- per-pixel terrain category, if terrain.txt was given --------
+        //
+        // The raster's palette index means nothing on its own; terrain.txt
+        // is what turns it into a category with a colour. Kept per pixel
+        // rather than per province because terrain varies WITHIN a province
+        // -- a coastal plain running up into hills -- and a map draws what is
+        // under the cursor, not the province's majority.
+        if (!options.terrainDefinitions.empty())
+        {
+            TerrainDefinitions definitions;
+            std::string definitionsMessage;
+            if (!ParseTerrainDefinitions(
+                    options.terrainDefinitions,
+                    definitions,
+                    definitionsMessage))
+            {
+                return Fail(
+                    ProvinceRasterImportStatus::RasterUnsupported,
+                    definitionsMessage
+                );
+            }
+            result.terrainCategories = definitions.categories;
+            result.terrainByPixel.assign(terrain.size(), 0xFFu);
+            for (std::size_t at = 0; at < terrain.size(); ++at)
+            {
+                const std::int16_t category =
+                    definitions.CategoryAt(terrain[at]);
+                if (category < 0)
+                {
+                    ++result.terrainUnclassifiedPixels;
+                    continue;
+                }
+                result.terrainByPixel[at] =
+                    static_cast<std::uint8_t>(category);
+            }
+        }
     }
+
+    // --- rivers, if the corpus has a rivers raster -----------------------
+    //
+    // The flow direction HOI3's indices carry is dropped here: a map draws
+    // rivers as blue lines, it does not route movement down them, and the one
+    // consumer of the direction -- crossing penalties -- is gameplay, not
+    // presentation.
+    if (!options.rivers.empty())
+    {
+        std::vector<std::uint8_t> rivers;
+        std::string riversMessage;
+        if (!ReadIndexedBitmap(
+                options.rivers,
+                options.northAtImageBottom,
+                result.width,
+                result.height,
+                rivers,
+                riversMessage,
+                "rivers raster"))
+        {
+            return Fail(
+                ProvinceRasterImportStatus::RasterUnsupported,
+                riversMessage
+            );
+        }
+        result.riverByPixel.assign(rivers.size(), 0u);
+        for (std::size_t at = 0; at < rivers.size(); ++at)
+        {
+            const std::uint8_t value = rivers[at];
+            if (value != options.riversLandIndex
+                && value != options.riversSeaIndex)
+            {
+                result.riverByPixel[at] = 1u;
+                ++result.riverPixels;
+            }
+        }
+    }
+
     return result;
 }
 

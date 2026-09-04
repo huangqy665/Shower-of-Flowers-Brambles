@@ -5,6 +5,8 @@
 #include <string>
 #include <vector>
 
+#include "terrain_definitions.hpp"
+
 namespace dillen::adapter {
 
 // Imports a province map held as a colour raster plus a colour/id table.
@@ -51,6 +53,17 @@ struct ProvinceRasterImportOptions
     // The palette index terrain uses for water. HOI3's is 254; a different
     // corpus is free to differ, and nothing here assumes otherwise.
     std::uint8_t terrainSeaIndex = 254;
+    // The corpus's `terrain.txt`, if it has one. Given alongside `terrain`, it
+    // turns the terrain raster's palette indices into named categories and a
+    // per-pixel category raster; without it only the water/land split above is
+    // produced. `is_water` in the file overrides `terrainSeaIndex`.
+    std::filesystem::path terrainDefinitions;
+    // The corpus's `rivers.bmp`, if it has one. An 8-bit raster like terrain:
+    // HOI3's uses 254 for land and 255 for sea, every other index a river
+    // pixel. Optional and independent of the terrain options.
+    std::filesystem::path rivers;
+    std::uint8_t riversLandIndex = 254;
+    std::uint8_t riversSeaIndex = 255;
     // A world map's left and right edges meet. Off by default only because a
     // regional map's do not.
     bool wrapHorizontally = true;
@@ -143,6 +156,24 @@ struct ProvinceRasterImport
     std::uint32_t seaProvinces = 0;
     std::uint32_t landProvinces = 0;
     std::vector<ProvinceAdjacency> adjacency;
+
+    // Per-pixel terrain, width * height, top-down and in the same row order as
+    // indexRaster. Each byte is a position in `terrainCategories`, or 0xFF for
+    // a pixel whose terrain index no tile definition claimed (HOI3's off-map
+    // frame, mostly). Empty unless BOTH `terrain` and `terrainDefinitions`
+    // were given.
+    std::vector<std::uint8_t> terrainByPixel;
+    std::vector<TerrainCategory> terrainCategories;
+    // How many pixels fell to 0xFF -- a corpus whose terrain.txt and
+    // terrain.bmp have drifted apart shows up here as a large number.
+    std::uint64_t terrainUnclassifiedPixels = 0;
+
+    // Per-pixel river, width * height, same row order. 0 where there is no
+    // river, 1 where there is. The flow-direction detail HOI3's indices carry
+    // is dropped: a map draws rivers as lines, it does not route down them.
+    // Empty unless `rivers` was given.
+    std::vector<std::uint8_t> riverByPixel;
+    std::uint64_t riverPixels = 0;
 
     // Both sorted by packed colour, so they are reproducible like everything
     // else.

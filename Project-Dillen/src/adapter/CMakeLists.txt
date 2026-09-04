@@ -9,6 +9,8 @@ dillen_add_component(
         province_content_emitter.hpp
         province_raster_import.cpp
         province_raster_import.hpp
+        terrain_definitions.cpp
+        terrain_definitions.hpp
     PUBLIC_LINKS
         dillen::kernel
     PUBLIC_INCLUDE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}"

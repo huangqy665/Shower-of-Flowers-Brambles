@@ -48,6 +48,8 @@ int main()
     options.raster = kMapRoot / "provinces.bmp";
     options.definitions = kMapRoot / "definition.csv";
     options.terrain = kMapRoot / "terrain.bmp";
+    options.terrainDefinitions = kMapRoot / "terrain.txt";
+    options.rivers = kMapRoot / "rivers.bmp";
     options.wrapHorizontally = true;
     // The map in Dillen-Game is already north-up, so this is off. The option
     // exists for corpora that are not -- HOI3's own bitmaps display with
@@ -409,6 +411,105 @@ int main()
         }
         std::cout << "  land and sea: " << imported.seaProvinces
                   << " sea, " << imported.landProvinces << " land"
+                  << std::endl;
+    }
+
+    // --- terrain categories, again against geography rather than the file ---
+    {
+        Check(!imported.terrainByPixel.empty(),
+            "no per-pixel terrain, so terrain.txt was not read");
+        Check(imported.terrainByPixel.size()
+                == static_cast<std::size_t>(imported.width) * imported.height,
+            "the terrain pixel raster is not width * height");
+        Check(!imported.terrainCategories.empty(),
+            "terrain.txt produced no categories");
+        // Under a hundredth of the map: the frame, and wherever terrain.txt
+        // and terrain.bmp disagree. A larger number means they have drifted.
+        Check(imported.terrainUnclassifiedPixels
+                < imported.terrainByPixel.size() / 100,
+            std::to_string(imported.terrainUnclassifiedPixels)
+                + " pixels have a terrain index no tile definition claims");
+
+        const auto categoryAt = [&](double xFraction, double yFraction)
+            -> std::string
+        {
+            const std::uint32_t x = static_cast<std::uint32_t>(
+                xFraction * imported.width);
+            const std::uint32_t y = static_cast<std::uint32_t>(
+                yFraction * imported.height);
+            const std::uint8_t value = imported.terrainByPixel[
+                static_cast<std::size_t>(y) * imported.width + x];
+            if (value == 0xFFu || value >= imported.terrainCategories.size())
+            {
+                return "<unclassified>";
+            }
+            return imported.terrainCategories[value].name;
+        };
+
+        // The same landmarks the land/sea gate trusts, held to the coarser
+        // claim terrain can make: the open ocean is ocean, and dry land is
+        // not. WHERE is a choice; WHAT is there is not.
+        Check(categoryAt((-150.0 + 180.0) / 360.0, 0.25) == "ocean",
+            "the mid Pacific is not classified as ocean terrain");
+        Check(categoryAt((-30.0 + 180.0) / 360.0, 0.50) == "ocean",
+            "the mid Atlantic is not classified as ocean terrain");
+        Check(categoryAt((100.0 + 180.0) / 360.0, 0.25) != "ocean",
+            "inland Asia is classified as ocean terrain");
+        Check(categoryAt((-100.0 + 180.0) / 360.0, 0.30) != "ocean",
+            "North America is classified as ocean terrain");
+
+        std::map<std::string, std::uint64_t> histogram;
+        for (const std::uint8_t value : imported.terrainByPixel)
+        {
+            if (value != 0xFFu && value < imported.terrainCategories.size())
+            {
+                ++histogram[imported.terrainCategories[value].name];
+            }
+        }
+        // Every category the file declares is actually used, and water is the
+        // plurality -- the two facts a working classification of Earth has.
+        std::string plurality;
+        std::uint64_t most = 0;
+        for (const adapter::TerrainCategory& category
+            : imported.terrainCategories)
+        {
+            const std::uint64_t count = histogram[category.name];
+            Check(count > 0,
+                "terrain category '" + category.name
+                    + "' is declared but never appears");
+            if (count > most)
+            {
+                most = count;
+                plurality = category.name;
+            }
+        }
+        Check(plurality == "ocean",
+            "the most common terrain is '" + plurality + "', not ocean");
+
+        std::cout << "  terrain:";
+        for (const auto& entry : histogram)
+        {
+            std::cout << ' ' << entry.first << '=' << entry.second;
+        }
+        std::cout << std::endl;
+    }
+
+    // --- rivers ---------------------------------------------------------
+    {
+        Check(!imported.riverByPixel.empty(),
+            "no per-pixel river data, so rivers.bmp was not read");
+        Check(imported.riverByPixel.size()
+                == static_cast<std::size_t>(imported.width) * imported.height,
+            "the river pixel raster is not width * height");
+        // Rivers are thin: present, but a small fraction of the map. The
+        // bounds are loose on purpose -- this catches "read nothing" and
+        // "flagged everything", not a precise count.
+        const std::uint64_t total = imported.riverByPixel.size();
+        Check(imported.riverPixels > total / 5000
+                && imported.riverPixels < total / 50,
+            std::to_string(imported.riverPixels) + " of " + std::to_string(total)
+                + " pixels are river, which is outside the plausible band");
+        std::cout << "  rivers: " << imported.riverPixels << " pixels"
                   << std::endl;
     }
 

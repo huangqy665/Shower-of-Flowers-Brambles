@@ -160,6 +160,9 @@ int main(
         corpusRoot / "map" / "source" / "definition.csv";
 
     mapOptions.terrain = corpusRoot / "map" / "source" / "terrain.bmp";
+    mapOptions.terrainDefinitions =
+        corpusRoot / "map" / "source" / "terrain.txt";
+    mapOptions.rivers = corpusRoot / "map" / "source" / "rivers.bmp";
     mapOptions.wrapHorizontally = true;
 
     // The raster committed in Dillen-Game has already been turned the right
