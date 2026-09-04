@@ -1,7 +1,10 @@
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <string>
@@ -44,6 +47,15 @@ using namespace dillen;
 
 const fs::path kRoot = "Dillen-Game-1936";
 
+// The political palette PoliticalMapProjection produced at 8649b6d1, the
+// commit before it was deleted. Captured -- not recomputed -- so this probe
+// diffs the two implementations byte for byte rather than trusting that a
+// shared derivation stays shared. DILLEN_CAPTURE_MAP_MODE_GOLDEN=1 rewrites
+// it; that is the only supported way to change it, and the reason to would be
+// a deliberate change to what the political map shows.
+const fs::path kGolden =
+    "Project-Dillen/tests/golden/political_palette_1936_hoi3.bin";
+
 int failures = 0;
 
 void Check(bool condition, const std::string& what)
@@ -53,6 +65,35 @@ void Check(bool condition, const std::string& what)
         std::cerr << "map mode: " << what << '\n';
         ++failures;
     }
+}
+
+bool EnvironmentFlagIsSet(const char* name)
+{
+#if defined(_MSC_VER)
+    char* value = nullptr;
+    std::size_t length = 0;
+    if (_dupenv_s(&value, &length, name) != 0 || value == nullptr)
+    {
+        return false;
+    }
+    const bool set = std::string(value) == "1";
+    std::free(value);
+    return set;
+#else
+    const char* const value = std::getenv(name);
+    return value != nullptr && std::string(value) == "1";
+#endif
+}
+
+// 0x00RRGGBB, the way content writes it, to the 0xFFBBGGRR the palette texture
+// carries -- the same swizzle map_mode.cpp's PackColour does, kept here so the
+// expected value is built independently of the code under test.
+std::uint32_t Pack(std::uint64_t declared)
+{
+    return 0xFF000000u
+        | ((declared & 0xFFull) << 16)
+        | static_cast<std::uint32_t>(declared & 0xFF00ull)
+        | static_cast<std::uint32_t>((declared >> 16) & 0xFFull);
 }
 
 void Mount(
@@ -258,10 +299,16 @@ int main()
         kernel::StableRelationTypeId("dillen.country.owns_region");
     const kernel::ComponentTypeId geography =
         kernel::StableComponentTypeId("dillen.map.geography");
+    const kernel::ComponentTypeId identity =
+        kernel::StableComponentTypeId("dillen.country.identity");
     const std::optional<kernel::ComponentFieldSlotId> isSea =
         session.Catalog().ResolveComponentFieldSlot(geography, 1, "is_sea");
+    const std::optional<kernel::ComponentFieldSlotId> colourSlot =
+        session.Catalog().ResolveComponentFieldSlot(identity, 1, "colour");
     Check(isSea.has_value(), "the geography component has no is_sea field");
-    if (!isSea)
+    Check(colourSlot.has_value(),
+          "the identity component has no colour field");
+    if (!isSea || !colourSlot)
     {
         std::cerr << "map mode: " << failures << " failure(s)\n";
         return 4;
@@ -347,6 +394,113 @@ int main()
             + std::to_string(seaCount)
             + " are sea -- some land is unclaimed, or some sea is owned"
     );
+
+    // Every owned province is its owner's colour, packed. This is the walk
+    // PoliticalMapProjection did -- province -> owns_region -> the owner's
+    // colour -- done here from the relation index and the identity component
+    // straight, so the mode's palette is checked against the world rather
+    // than against a copy of its own logic.
+    {
+        const std::vector<std::uint32_t>& palette = modes.Palette();
+        std::uint32_t wrongColour = 0;
+        std::uint32_t firstWrong = 0;
+        for (std::uint32_t index = 1; index <= count; ++index)
+        {
+            const kernel::EntityId province = entities.EntityFor(index);
+            if (!province || unowned[index])
+            {
+                continue;
+            }
+            const std::vector<kernel::RelationId>& owners =
+                world.Relations().Incoming(ownership, province);
+            const world::RelationRecord* record =
+                owners.empty() ? nullptr
+                               : world.Relations().Find(owners.front());
+            const kernel::MechanismValue* colour =
+                record == nullptr ? nullptr
+                                  : world.Components().FindField(
+                                        record->source, identity, *colourSlot);
+            const auto* packed =
+                colour == nullptr ? nullptr
+                                  : std::get_if<std::int64_t>(&colour->data);
+            const std::uint32_t want =
+                packed == nullptr
+                    ? 0u
+                    : Pack(static_cast<std::uint64_t>(*packed) & 0xFFFFFFull);
+            if (palette[index] != want)
+            {
+                if (wrongColour == 0)
+                {
+                    firstWrong = index;
+                }
+                ++wrongColour;
+            }
+        }
+        Check(
+            wrongColour == 0,
+            std::to_string(wrongColour) + " owned provinces are not their "
+                "owner's colour in the political mode (first at index "
+                + std::to_string(firstWrong) + ")"
+        );
+    }
+
+    // --- byte-for-byte against the pre-refactor palette -----------------
+    {
+        const std::vector<std::uint32_t>& palette = modes.Palette();
+        const char* bytes = reinterpret_cast<const char*>(palette.data());
+        const std::streamsize span =
+            static_cast<std::streamsize>(palette.size() * sizeof(std::uint32_t));
+        if (EnvironmentFlagIsSet("DILLEN_CAPTURE_MAP_MODE_GOLDEN"))
+        {
+            std::error_code error;
+            fs::create_directories(kGolden.parent_path(), error);
+            std::ofstream out(kGolden, std::ios::binary | std::ios::trunc);
+            out.write(bytes, span);
+            Check(static_cast<bool>(out),
+                  "could not write " + kGolden.string());
+            std::cout << "map mode: captured " << palette.size()
+                      << " palette entries to " << kGolden.string() << '\n';
+        }
+        else
+        {
+            std::ifstream in(kGolden, std::ios::binary);
+            Check(static_cast<bool>(in),
+                  kGolden.string() + " is missing -- capture it with "
+                  "DILLEN_CAPTURE_MAP_MODE_GOLDEN=1");
+            if (in)
+            {
+                const std::string golden(
+                    (std::istreambuf_iterator<char>(in)),
+                    std::istreambuf_iterator<char>());
+                Check(
+                    golden.size() == static_cast<std::size_t>(span),
+                    "the golden palette is " + std::to_string(golden.size())
+                        + " bytes, the political mode produced "
+                        + std::to_string(span)
+                );
+                if (golden.size() == static_cast<std::size_t>(span))
+                {
+                    std::size_t firstDiff = golden.size();
+                    for (std::size_t at = 0; at < golden.size(); ++at)
+                    {
+                        if (golden[at] != bytes[at])
+                        {
+                            firstDiff = at;
+                            break;
+                        }
+                    }
+                    Check(
+                        firstDiff == golden.size(),
+                        "the political palette differs from the pre-refactor "
+                        "golden at byte " + std::to_string(firstDiff)
+                            + " (province index "
+                            + std::to_string(firstDiff / sizeof(std::uint32_t))
+                            + ")"
+                    );
+                }
+            }
+        }
+    }
 
     // --- terrain: the lookup paints land as land and sea as sea ---------
     Check(
