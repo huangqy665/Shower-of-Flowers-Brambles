@@ -138,6 +138,18 @@ struct ProvinceContentOptions
     // normal map, so the glint it drives does not repeat in an obvious grid.
     // Empty -> no asset.
     std::filesystem::path terrainShimmerNoise;
+    std::string overlayTileAssetName = "dillen.map.world_overlay_tile";
+    // map/source/terrain/map_overlay_tile.dds -- a large, soft cloud-shadow
+    // pattern with no category or mode of its own, tiled at a much coarser
+    // scale than base.dds over the whole map as a second, bigger-grained
+    // shading layer. Empty -> no asset.
+    std::filesystem::path terrainOverlayTile;
+    std::string waterBlurAssetName = "dillen.map.world_water_blur";
+    // map/source/terrain/water_blur_20_pixels_tilable.dds -- a second,
+    // softer ocean detail tile, coarser than water.dds, blended in at low
+    // weight to break up the fine wave grain's own repeat at a zoomed-out
+    // view. Empty -> no asset.
+    std::filesystem::path terrainWaterBlur;
 
     // Absent for a plain map. See DemoProductionSlice.
     std::optional<DemoProductionSlice> slice;
@@ -194,6 +206,10 @@ struct ProvinceContentReport
     std::uint64_t seaNormalBytes = 0;
     std::string shimmerNoiseDigest;
     std::uint64_t shimmerNoiseBytes = 0;
+    std::string overlayTileDigest;
+    std::uint64_t overlayTileBytes = 0;
+    std::string waterBlurDigest;
+    std::uint64_t waterBlurBytes = 0;
     std::uint32_t spawns = 0;
     std::string fontDigest;
     std::uint64_t fontBytes = 0;

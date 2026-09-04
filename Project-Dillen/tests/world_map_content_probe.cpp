@@ -104,6 +104,8 @@ const std::vector<std::string>& EmittedFiles()
         "presentation/map_world/assets/world_base.dasset",
         "presentation/map_world/assets/world_sea_normal.dasset",
         "presentation/map_world/assets/world_shimmer_noise.dasset",
+        "presentation/map_world/assets/world_overlay_tile.dasset",
+        "presentation/map_world/assets/world_water_blur.dasset",
         "presentation/map_world/assets/ui_font.dasset",
         "presentation/map_world/assets/province_panel.dasset",
         "presentation/map_world/packages/presentation.dpackage",
@@ -123,6 +125,8 @@ const std::vector<std::string>& EmittedFiles()
         "presentation/map_world/assets/rasters/world_base.dtexture",
         "presentation/map_world/assets/rasters/world_sea_normal.dtexture",
         "presentation/map_world/assets/rasters/world_shimmer_noise.dtexture",
+        "presentation/map_world/assets/rasters/world_overlay_tile.dtexture",
+        "presentation/map_world/assets/rasters/world_water_blur.dtexture",
         "presentation/map_world/assets/fonts/ui.ttf"
     };
     return files;
@@ -187,6 +191,10 @@ int main()
     options.terrainBase = kMapSourceRoot / "terrain" / "base.dds";
     options.terrainSeaNormal = kMapSourceRoot / "terrain" / "sea_normal.dds";
     options.terrainShimmerNoise = kMapSourceRoot / "terrain" / "noise-2d.dds";
+    options.terrainOverlayTile =
+        kMapSourceRoot / "terrain" / "map_overlay_tile.dds";
+    options.terrainWaterBlur =
+        kMapSourceRoot / "terrain" / "water_blur_20_pixels_tilable.dds";
     options.root = rewriting
         ? kGameRoot
         : fs::temp_directory_path() / "dillen_world_map_check";

@@ -61,6 +61,8 @@ constexpr GLenum GL_TEXTURE10 = 0x84CA;
 constexpr GLenum GL_TEXTURE11 = 0x84CB;
 constexpr GLenum GL_TEXTURE12 = 0x84CC;
 constexpr GLenum GL_TEXTURE13 = 0x84CD;
+constexpr GLenum GL_TEXTURE14 = 0x84CE;
+constexpr GLenum GL_TEXTURE15 = 0x84CF;
 constexpr GLenum GL_TEXTURE_MIN_FILTER = 0x2801;
 constexpr GLenum GL_TEXTURE_MAG_FILTER = 0x2800;
 constexpr GLenum GL_TEXTURE_WRAP_S = 0x2802;
@@ -284,6 +286,11 @@ uniform uint uWaterCategory;
 // pattern under the sea.
 uniform sampler2D uOceanTexture;
 uniform int uHasOcean;
+// A second, softer wave tile, coarser than uOceanTexture, blended in at low
+// weight so the fine grain's own repeat does not read as a grid at a
+// zoomed-out view.
+uniform sampler2D uWaterBlurTexture;
+uniform int uHasWaterBlur;
 // A faint neutral grain over the whole map, land and water alike -- the one
 // texture here with no category and no mode of its own.
 uniform sampler2D uBaseTexture;
@@ -298,6 +305,12 @@ uniform int uHasSeaNormal;
 // tiling does not read as a grid once it drives a glint.
 uniform sampler2D uShimmerNoiseTexture;
 uniform int uHasShimmerNoise;
+// A large, soft cloud-shadow pattern, no category or mode of its own --
+// like uBaseTexture, but tiled much coarser, as a second, bigger-grained
+// shading layer over the whole map.
+uniform sampler2D uOverlayTileTexture;
+uniform int uHasOverlayTile;
+const float kOverlayTiling = 12.0;
 // Along the camera's outward normal -- 0.2 (closest) .. 2.0 (farthest),
 // MapCamera's own range. Drives how much weight the detail grain gets
 // relative to the colormap; see its use next to kTiling below.
@@ -414,6 +427,18 @@ void main()
                 float m = clamp(lum / 0.55, 0.75, 1.3);
                 terrainColour *= mix(1.0, m, 0.5);
             }
+            if (isWater && uHasWaterBlur == 1)
+            {
+                // A second, softer wave pattern, coarser than the grain
+                // above -- see the uniform's comment.
+                const float kWaterBlurTiling = 20.0;
+                vec3 blur =
+                    texture(uWaterBlurTexture, mapPoint * kWaterBlurTiling)
+                        .rgb;
+                float lum = dot(blur, vec3(0.299, 0.587, 0.114));
+                float m = clamp(lum / 0.82, 0.85, 1.15);
+                terrainColour *= mix(1.0, m, 0.35);
+            }
             if (isWater && uHasSeaNormal == 1)
             {
                 // NOT read as a bump for real specular -- pow()'d against a
@@ -501,6 +526,19 @@ void main()
         vec3 grain = texture(uBaseTexture, mapPoint * kBaseTiling).rgb;
         float lum = dot(grain, vec3(0.299, 0.587, 0.114));
         float m = clamp(lum / 0.82, 0.92, 1.08);
+        colour = vec4(colour.rgb * m, colour.a);
+    }
+
+    // A second shading layer, much bigger-grained than the one above --
+    // a soft cloud-shadow pattern rather than a material grain, so it only
+    // ever darkens (never brightens past neutral) and never past a subtle
+    // amount.
+    if (uHasOverlayTile == 1)
+    {
+        vec3 shade =
+            texture(uOverlayTileTexture, mapPoint * kOverlayTiling).rgb;
+        float lum = dot(shade, vec3(0.299, 0.587, 0.114));
+        float m = clamp(lum / 0.38, 0.85, 1.0);
         colour = vec4(colour.rgb * m, colour.a);
     }
 
@@ -604,6 +642,10 @@ struct MapRenderer::Impl
     GLint oceanTextureUniform = -1;
     GLint hasOceanUniform = -1;
     bool hasOcean = false;
+    GLuint waterBlurTexture = 0;
+    GLint waterBlurTextureUniform = -1;
+    GLint hasWaterBlurUniform = -1;
+    bool hasWaterBlur = false;
     GLuint baseTexture = 0;
     GLint baseTextureUniform = -1;
     GLint hasBaseUniform = -1;
@@ -616,6 +658,10 @@ struct MapRenderer::Impl
     GLint shimmerNoiseTextureUniform = -1;
     GLint hasShimmerNoiseUniform = -1;
     bool hasShimmerNoise = false;
+    GLuint overlayTileTexture = 0;
+    GLint overlayTileTextureUniform = -1;
+    GLint hasOverlayTileUniform = -1;
+    bool hasOverlayTile = false;
     GLint cameraDistanceUniform = -1;
     GLint terrainTextureUniform = -1;
     GLint terrainPaletteUniform = -1;
@@ -1037,6 +1083,10 @@ MapRendererStatus MapRenderer::Open(
         api.GetUniformLocation(impl_->program, "uOceanTexture");
     impl_->hasOceanUniform =
         api.GetUniformLocation(impl_->program, "uHasOcean");
+    impl_->waterBlurTextureUniform =
+        api.GetUniformLocation(impl_->program, "uWaterBlurTexture");
+    impl_->hasWaterBlurUniform =
+        api.GetUniformLocation(impl_->program, "uHasWaterBlur");
     impl_->baseTextureUniform =
         api.GetUniformLocation(impl_->program, "uBaseTexture");
     impl_->hasBaseUniform =
@@ -1049,6 +1099,10 @@ MapRendererStatus MapRenderer::Open(
         api.GetUniformLocation(impl_->program, "uShimmerNoiseTexture");
     impl_->hasShimmerNoiseUniform =
         api.GetUniformLocation(impl_->program, "uHasShimmerNoise");
+    impl_->overlayTileTextureUniform =
+        api.GetUniformLocation(impl_->program, "uOverlayTileTexture");
+    impl_->hasOverlayTileUniform =
+        api.GetUniformLocation(impl_->program, "uHasOverlayTile");
     impl_->cameraDistanceUniform =
         api.GetUniformLocation(impl_->program, "uCameraDistance");
     impl_->waterCategoryUniform =
@@ -1280,6 +1334,18 @@ MapRendererStatus MapRenderer::Open(
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
 
+    // The second, softer wave tile -- another seamless pattern, REPEAT.
+    api.GenTextures(1, &impl_->waterBlurTexture);
+    api.BindTexture(GL_TEXTURE_2D, impl_->waterBlurTexture);
+    api.TexImage2D(
+        GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA8), 1, 1, 0,
+        GL_RGBA, GL_UNSIGNED_BYTE, &midGrey
+    );
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+
     // The universal grain, another seamless tile, REPEAT for the same reason.
     api.GenTextures(1, &impl_->baseTexture);
     api.BindTexture(GL_TEXTURE_2D, impl_->baseTexture);
@@ -1307,6 +1373,18 @@ MapRendererStatus MapRenderer::Open(
 
     api.GenTextures(1, &impl_->shimmerNoiseTexture);
     api.BindTexture(GL_TEXTURE_2D, impl_->shimmerNoiseTexture);
+    api.TexImage2D(
+        GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA8), 1, 1, 0,
+        GL_RGBA, GL_UNSIGNED_BYTE, &midGrey
+    );
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+
+    // The coarse cloud-shadow overlay, another seamless tile, REPEAT again.
+    api.GenTextures(1, &impl_->overlayTileTexture);
+    api.BindTexture(GL_TEXTURE_2D, impl_->overlayTileTexture);
     api.TexImage2D(
         GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA8), 1, 1, 0,
         GL_RGBA, GL_UNSIGNED_BYTE, &midGrey
@@ -1552,7 +1630,7 @@ void MapRenderer::Close()
         }
         if (api.DeleteTextures != nullptr)
         {
-            const GLuint textures[18] = {
+            const GLuint textures[20] = {
                 impl_->indexTexture,
                 impl_->paletteTexture,
                 impl_->colourTarget,
@@ -1568,9 +1646,11 @@ void MapRenderer::Close()
                 impl_->colormapCloseTexture,
                 impl_->colormapWaterTexture,
                 impl_->oceanTexture,
+                impl_->waterBlurTexture,
                 impl_->baseTexture,
                 impl_->seaNormalTexture,
-                impl_->shimmerNoiseTexture
+                impl_->shimmerNoiseTexture,
+                impl_->overlayTileTexture
             };
             for (const GLuint texture : textures)
             {
@@ -1963,6 +2043,34 @@ void MapRenderer::SetOceanTexture(
     impl_->hasOcean = true;
 }
 
+void MapRenderer::SetWaterBlurTexture(
+    const std::vector<std::uint8_t>& rgba,
+    std::uint32_t width,
+    std::uint32_t height
+)
+{
+    if (impl_ == nullptr
+        || rgba.size() != static_cast<std::size_t>(width) * height * 4u
+        || width == 0 || height == 0)
+    {
+        return;
+    }
+    Api& api = impl_->api;
+    api.BindTexture(GL_TEXTURE_2D, impl_->waterBlurTexture);
+    api.TexImage2D(
+        GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA8),
+        static_cast<GLsizei>(width), static_cast<GLsizei>(height), 0,
+        GL_RGBA, GL_UNSIGNED_BYTE, rgba.data()
+    );
+    api.GenerateMipmap(GL_TEXTURE_2D);
+    api.TexParameteri(
+        GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    impl_->hasWaterBlur = true;
+}
+
 void MapRenderer::SetBaseTexture(
     const std::vector<std::uint8_t>& rgba,
     std::uint32_t width,
@@ -2045,6 +2153,34 @@ void MapRenderer::SetShimmerNoiseTexture(
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
     impl_->hasShimmerNoise = true;
+}
+
+void MapRenderer::SetOverlayTileTexture(
+    const std::vector<std::uint8_t>& rgba,
+    std::uint32_t width,
+    std::uint32_t height
+)
+{
+    if (impl_ == nullptr
+        || rgba.size() != static_cast<std::size_t>(width) * height * 4u
+        || width == 0 || height == 0)
+    {
+        return;
+    }
+    Api& api = impl_->api;
+    api.BindTexture(GL_TEXTURE_2D, impl_->overlayTileTexture);
+    api.TexImage2D(
+        GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA8),
+        static_cast<GLsizei>(width), static_cast<GLsizei>(height), 0,
+        GL_RGBA, GL_UNSIGNED_BYTE, rgba.data()
+    );
+    api.GenerateMipmap(GL_TEXTURE_2D);
+    api.TexParameteri(
+        GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    impl_->hasOverlayTile = true;
 }
 
 void MapRenderer::SetTerrainWaterCategory(std::uint32_t category)
@@ -2288,6 +2424,9 @@ void MapRenderer::Draw(
     api.ActiveTexture(GL_TEXTURE9);
     api.BindTexture(GL_TEXTURE_2D, impl_->oceanTexture);
     api.Uniform1i(impl_->oceanTextureUniform, 9);
+    api.ActiveTexture(GL_TEXTURE15);
+    api.BindTexture(GL_TEXTURE_2D, impl_->waterBlurTexture);
+    api.Uniform1i(impl_->waterBlurTextureUniform, 15);
     api.ActiveTexture(GL_TEXTURE10);
     api.BindTexture(GL_TEXTURE_2D, impl_->baseTexture);
     api.Uniform1i(impl_->baseTextureUniform, 10);
@@ -2297,6 +2436,9 @@ void MapRenderer::Draw(
     api.ActiveTexture(GL_TEXTURE12);
     api.BindTexture(GL_TEXTURE_2D, impl_->shimmerNoiseTexture);
     api.Uniform1i(impl_->shimmerNoiseTextureUniform, 12);
+    api.ActiveTexture(GL_TEXTURE14);
+    api.BindTexture(GL_TEXTURE_2D, impl_->overlayTileTexture);
+    api.Uniform1i(impl_->overlayTileTextureUniform, 14);
     api.Uniform1f(impl_->terrainMixUniform,
         static_cast<GLfloat>(impl_->terrainMix));
     api.Uniform1i(impl_->hasTerrainUniform, impl_->hasTerrain ? 1 : 0);
@@ -2308,10 +2450,13 @@ void MapRenderer::Draw(
     api.Uniform1i(impl_->hasColormapWaterUniform,
         impl_->hasColormapWater ? 1 : 0);
     api.Uniform1i(impl_->hasOceanUniform, impl_->hasOcean ? 1 : 0);
+    api.Uniform1i(impl_->hasWaterBlurUniform, impl_->hasWaterBlur ? 1 : 0);
     api.Uniform1i(impl_->hasBaseUniform, impl_->hasBase ? 1 : 0);
     api.Uniform1i(impl_->hasSeaNormalUniform, impl_->hasSeaNormal ? 1 : 0);
     api.Uniform1i(
         impl_->hasShimmerNoiseUniform, impl_->hasShimmerNoise ? 1 : 0);
+    api.Uniform1i(
+        impl_->hasOverlayTileUniform, impl_->hasOverlayTile ? 1 : 0);
     api.Uniform1ui(impl_->waterCategoryUniform, impl_->waterCategory);
     api.Uniform4f(
         impl_->waterColourUniform,

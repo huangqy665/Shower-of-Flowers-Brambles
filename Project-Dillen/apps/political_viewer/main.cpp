@@ -176,12 +176,16 @@ int main(int argc, char** argv)
         FindAsset(session.PresentationAssets(), "map_colormap_water");
     const kernel::PresentationAsset* oceanAsset =
         FindAsset(session.PresentationAssets(), "map_ocean_texture");
+    const kernel::PresentationAsset* waterBlurAsset =
+        FindAsset(session.PresentationAssets(), "map_water_blur");
     const kernel::PresentationAsset* baseAsset =
         FindAsset(session.PresentationAssets(), "map_base_texture");
     const kernel::PresentationAsset* seaNormalAsset =
         FindAsset(session.PresentationAssets(), "map_sea_normal");
     const kernel::PresentationAsset* shimmerNoiseAsset =
         FindAsset(session.PresentationAssets(), "map_shimmer_noise");
+    const kernel::PresentationAsset* overlayTileAsset =
+        FindAsset(session.PresentationAssets(), "map_overlay_tile");
     if (rasterAsset == nullptr || idAsset == nullptr || modeAsset == nullptr)
     {
         std::cerr << "political viewer: the Presentation Packages are "
@@ -402,6 +406,16 @@ int main(int argc, char** argv)
             renderer.SetOceanTexture(ocean.rgba, ocean.width, ocean.height);
         }
     }
+    if (waterBlurAsset != nullptr)
+    {
+        const presentation::MapTexture waterBlur =
+            presentation::LoadMapTexture(*waterBlurAsset);
+        if (waterBlur)
+        {
+            renderer.SetWaterBlurTexture(
+                waterBlur.rgba, waterBlur.width, waterBlur.height);
+        }
+    }
     if (baseAsset != nullptr)
     {
         const presentation::MapTexture base =
@@ -429,6 +443,16 @@ int main(int argc, char** argv)
         {
             renderer.SetShimmerNoiseTexture(
                 shimmerNoise.rgba, shimmerNoise.width, shimmerNoise.height);
+        }
+    }
+    if (overlayTileAsset != nullptr)
+    {
+        const presentation::MapTexture overlayTile =
+            presentation::LoadMapTexture(*overlayTileAsset);
+        if (overlayTile)
+        {
+            renderer.SetOverlayTileTexture(
+                overlayTile.rgba, overlayTile.width, overlayTile.height);
         }
     }
     if (waterAsset != nullptr)

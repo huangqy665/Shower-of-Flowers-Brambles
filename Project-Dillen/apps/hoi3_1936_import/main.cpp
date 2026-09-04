@@ -219,6 +219,10 @@ int main(
             / "terrain" / "sea_normal.dds";
         mapContent.terrainShimmerNoise = corpusRoot / "map" / "source"
             / "terrain" / "noise-2d.dds";
+        mapContent.terrainOverlayTile = corpusRoot / "map" / "source"
+            / "terrain" / "map_overlay_tile.dds";
+        mapContent.terrainWaterBlur = corpusRoot / "map" / "source"
+            / "terrain" / "water_blur_20_pixels_tilable.dds";
 
         std::cout << "Emitting the map Packages...\n";
         const adapter::ProvinceContentReport mapReport =

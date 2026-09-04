@@ -1132,7 +1132,7 @@ ProvinceContentReport EmitProvinceContent(
         ++report.files;
     }
 
-    PackageWriter presentation(presentationRoot, 17);
+    PackageWriter presentation(presentationRoot, 19);
     std::string asset;
     asset += "presentation_asset = {\n";
     asset += "    name = " + options.rasterAssetName + "\n";
@@ -1583,6 +1583,56 @@ ProvinceContentReport EmitProvinceContent(
         {
             return Fail(ProvinceContentStatus::WriteFailed,
                 "shimmer noise texture");
+        }
+    }
+
+    // --- a second, coarser shading layer, if the corpus has one -----------
+    if (!options.terrainOverlayTile.empty())
+    {
+        std::uint32_t overlayWidth = 0;
+        std::uint32_t overlayHeight = 0;
+        std::vector<std::uint8_t> overlay;
+        if (!ReadUncompressedDds(options.terrainOverlayTile, overlayWidth,
+                overlayHeight, overlay))
+        {
+            return Fail(ProvinceContentStatus::WriteFailed,
+                "overlay shading tile could not be read");
+        }
+        if (!emitTexture(overlay, overlayWidth, overlayHeight,
+                "assets/rasters/world_overlay_tile.dtexture",
+                "assets/world_overlay_tile.dasset",
+                options.overlayTileAssetName,
+                "map_overlay_tile",
+                std::string{},
+                report.overlayTileDigest, report.overlayTileBytes))
+        {
+            return Fail(ProvinceContentStatus::WriteFailed,
+                "overlay shading tile texture");
+        }
+    }
+
+    // --- a second, softer ocean detail tile, if the corpus has one -------
+    if (!options.terrainWaterBlur.empty())
+    {
+        std::uint32_t blurWidth = 0;
+        std::uint32_t blurHeight = 0;
+        std::vector<std::uint8_t> blur;
+        if (!ReadUncompressedDds(options.terrainWaterBlur, blurWidth,
+                blurHeight, blur))
+        {
+            return Fail(ProvinceContentStatus::WriteFailed,
+                "water blur tile could not be read");
+        }
+        if (!emitTexture(blur, blurWidth, blurHeight,
+                "assets/rasters/world_water_blur.dtexture",
+                "assets/world_water_blur.dasset",
+                options.waterBlurAssetName,
+                "map_water_blur",
+                std::string{},
+                report.waterBlurDigest, report.waterBlurBytes))
+        {
+            return Fail(ProvinceContentStatus::WriteFailed,
+                "water blur tile texture");
         }
     }
 

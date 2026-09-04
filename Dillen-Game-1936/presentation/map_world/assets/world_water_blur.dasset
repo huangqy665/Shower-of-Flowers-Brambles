@@ -1,0 +1,11 @@
+presentation_asset = {
+    name = dillen.map.world_water_blur
+    kind = map_water_blur
+    asset = rasters/world_water_blur.dtexture
+    asset_digest = "9282763d208517fbdaa2ae5a9221beb02936ec7f57eb779d2500885872e810c5"
+    properties = {
+        format = rgba8
+        width = 512
+        height = 512
+    }
+}

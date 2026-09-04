@@ -235,10 +235,27 @@ public:
         std::uint32_t height
     );
 
+    // A second, softer wave tile, coarser than SetOceanTexture and blended
+    // in at low weight to break up its repeat at a zoomed-out view.
+    void SetWaterBlurTexture(
+        const std::vector<std::uint8_t>& rgba,
+        std::uint32_t width,
+        std::uint32_t height
+    );
+
     // A faint neutral grain tiled over the entire map -- land, water, every
     // mode alike. No category of its own; it is the one universal material
     // layer, applied ahead of the selection highlight.
     void SetBaseTexture(
+        const std::vector<std::uint8_t>& rgba,
+        std::uint32_t width,
+        std::uint32_t height
+    );
+
+    // A second, coarser-tiled shading layer -- a soft cloud-shadow pattern,
+    // over the whole map like SetBaseTexture but at a much bigger scale and
+    // only ever darkening.
+    void SetOverlayTileTexture(
         const std::vector<std::uint8_t>& rgba,
         std::uint32_t width,
         std::uint32_t height
