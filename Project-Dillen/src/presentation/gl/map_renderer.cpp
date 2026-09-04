@@ -1,5 +1,6 @@
 #include "map_renderer.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <vector>
@@ -391,6 +392,17 @@ struct MapRenderer::Impl
     std::uint32_t rasterHeight = 0;
     double uploadedBend = -1.0;
     std::vector<float> positions;
+
+    // The overview inset: one textured quad at the flat (bend 0) map
+    // rectangle, plus its world bounds for the orthographic matrix. Built on
+    // the first DrawInset because the projection arrives with the call.
+    GLuint insetVao = 0;
+    GLuint insetVertexBuffer = 0;
+    GLuint insetTexBuffer = 0;
+    // The flat map's vertical world extent, kept only to size the box that
+    // marks where the main view is looking.
+    double insetMinY = 0.0;
+    double insetMaxY = 0.0;
 };
 
 MapRenderer::~MapRenderer()
@@ -1099,13 +1111,15 @@ void MapRenderer::Close()
         }
         if (api.DeleteBuffers != nullptr)
         {
-            const GLuint buffers[6] = {
+            const GLuint buffers[8] = {
                 impl_->vertexBuffer,
                 impl_->textureBuffer,
                 impl_->indexBuffer,
                 impl_->overlayBuffer,
                 impl_->pickBuffers[0],
-                impl_->pickBuffers[1]
+                impl_->pickBuffers[1],
+                impl_->insetVertexBuffer,
+                impl_->insetTexBuffer
             };
             for (const GLuint buffer : buffers)
             {
@@ -1117,7 +1131,9 @@ void MapRenderer::Close()
         }
         if (api.DeleteVertexArrays != nullptr)
         {
-            const GLuint arrays[2] = {impl_->vao, impl_->overlayVao};
+            const GLuint arrays[3] = {
+                impl_->vao, impl_->overlayVao, impl_->insetVao
+            };
             for (const GLuint array : arrays)
             {
                 if (array != 0)
@@ -1591,6 +1607,269 @@ void MapRenderer::DrawOverlay(const std::vector<OverlayQuad>& quads)
     );
     api.BindVertexArray(0);
     api.Disable(GL_BLEND);
+}
+
+void MapRenderer::DrawInset(
+    const MapProjection& projection,
+    const MapCamera& camera,
+    std::int32_t x,
+    std::int32_t y,
+    std::int32_t width,
+    std::int32_t height,
+    float boxOpacity
+)
+{
+    if (impl_ == nullptr || width <= 0 || height <= 0)
+    {
+        return;
+    }
+    Api& api = impl_->api;
+
+    // One-time: a screen-filling quad in clip space, textured so raster row 0
+    // -- the top of the index raster, the north edge -- lands at the top of
+    // the viewport. At bend 0 the map surface IS the plane, so there is
+    // nothing to tessellate: the shader samples the index texture per fragment
+    // across two triangles. The map's world extent is measured here too, only
+    // to scale the "you are here" box.
+    if (impl_->insetVao == 0)
+    {
+        const MapPoint north = ProjectMapPoint(projection, 0.0, 0.0, 0.0);
+        const MapPoint south = ProjectMapPoint(projection, 0.0, 1.0, 0.0);
+        impl_->insetMinY = std::min(north.y, south.y);
+        impl_->insetMaxY = std::max(north.y, south.y);
+        // Clip-space xy, then aTexture = ((x+1)/2, (1-y)/2): x runs west to
+        // east, y runs north (clip +1) to south.
+        const float position[18] = {
+            -1.0f, -1.0f, 0.0f,   1.0f, -1.0f, 0.0f,   1.0f,  1.0f, 0.0f,
+            -1.0f, -1.0f, 0.0f,   1.0f,  1.0f, 0.0f,  -1.0f,  1.0f, 0.0f
+        };
+        const float texture[12] = {
+            0.0f, 1.0f,   1.0f, 1.0f,   1.0f, 0.0f,
+            0.0f, 1.0f,   1.0f, 0.0f,   0.0f, 0.0f
+        };
+        api.GenVertexArrays(1, &impl_->insetVao);
+        api.BindVertexArray(impl_->insetVao);
+        api.GenBuffers(1, &impl_->insetVertexBuffer);
+        api.BindBuffer(GL_ARRAY_BUFFER, impl_->insetVertexBuffer);
+        api.BufferData(GL_ARRAY_BUFFER, sizeof(position), position,
+                       GL_STATIC_DRAW);
+        api.VertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 0, nullptr);
+        api.EnableVertexAttribArray(0);
+        api.GenBuffers(1, &impl_->insetTexBuffer);
+        api.BindBuffer(GL_ARRAY_BUFFER, impl_->insetTexBuffer);
+        api.BufferData(GL_ARRAY_BUFFER, sizeof(texture), texture,
+                       GL_STATIC_DRAW);
+        api.VertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 0, nullptr);
+        api.EnableVertexAttribArray(1);
+        api.BindVertexArray(0);
+    }
+
+    // Letterbox the map's aspect into the rect so the overview is not
+    // stretched. Everything below -- the map draw, the frame, the box -- is
+    // laid out in this sub-rectangle, still in top-left window pixels. The
+    // map is equirectangular, so its shape is the raster's.
+    const double mapAspect = impl_->rasterHeight == 0
+        ? 2.0
+        : static_cast<double>(impl_->rasterWidth)
+            / static_cast<double>(impl_->rasterHeight);
+    double fitW = static_cast<double>(width);
+    double fitH = static_cast<double>(height);
+    if (fitW / fitH > mapAspect)
+    {
+        fitW = fitH * mapAspect;
+    }
+    else
+    {
+        fitH = fitW / mapAspect;
+    }
+    const std::int32_t rx =
+        x + static_cast<std::int32_t>((width - fitW) * 0.5);
+    const std::int32_t ry =
+        y + static_cast<std::int32_t>((height - fitH) * 0.5);
+    const std::int32_t rw = static_cast<std::int32_t>(fitW);
+    const std::int32_t rh = static_cast<std::int32_t>(fitH);
+
+    // --- the map, flat, into the sub-rect ------------------------------
+    //
+    // The quad is already in clip space and the viewport does the framing, so
+    // the shader's uViewProjection is identity here.
+    const float identity[16] = {
+        1.0f, 0.0f, 0.0f, 0.0f,
+        0.0f, 1.0f, 0.0f, 0.0f,
+        0.0f, 0.0f, 1.0f, 0.0f,
+        0.0f, 0.0f, 0.0f, 1.0f
+    };
+
+    api.BindFramebuffer(GL_FRAMEBUFFER, 0);
+    api.Disable(GL_DEPTH_TEST);
+    api.Disable(GL_BLEND);
+    // GL's viewport origin is bottom-left; the rect is given top-left.
+    api.Viewport(
+        rx,
+        static_cast<GLint>(impl_->windowHeight) - ry - rh,
+        rw,
+        rh
+    );
+    api.UseProgram(impl_->program);
+    api.UniformMatrix4fv(impl_->viewProjectionUniform, 1, GL_FALSE, identity);
+    api.ActiveTexture(GL_TEXTURE0);
+    api.BindTexture(GL_TEXTURE_2D, impl_->indexTexture);
+    api.Uniform1i(impl_->indexTextureUniform, 0);
+    api.ActiveTexture(GL_TEXTURE1);
+    api.BindTexture(GL_TEXTURE_2D, impl_->paletteTexture);
+    api.Uniform1i(impl_->paletteUniform, 1);
+    api.Uniform2f(
+        impl_->indexSizeUniform,
+        static_cast<float>(impl_->rasterWidth),
+        static_cast<float>(impl_->rasterHeight)
+    );
+    api.Uniform1ui(impl_->selectedUniform,
+                   static_cast<GLuint>(impl_->selected));
+    api.Uniform1i(impl_->paletteSideUniform,
+                  static_cast<GLint>(impl_->paletteSide));
+    api.Uniform1f(impl_->polarPadUniform, 0.0f);
+    api.Uniform4f(
+        impl_->polarFillUniform,
+        impl_->polarFill[0], impl_->polarFill[1],
+        impl_->polarFill[2], impl_->polarFill[3]
+    );
+    api.Uniform1f(impl_->mapOffsetUniform, 0.0f);
+    api.BindVertexArray(impl_->insetVao);
+    api.DrawArrays(GL_TRIANGLES, 0, 6);
+    api.BindVertexArray(0);
+
+    // --- the frame and the "you are here" box, in window pixels --------
+    api.Viewport(
+        0, 0,
+        static_cast<GLsizei>(impl_->windowWidth),
+        static_cast<GLsizei>(impl_->windowHeight)
+    );
+
+    std::vector<float> solids;
+    const auto rect = [&solids](double px, double py, double pw, double ph,
+                                std::uint32_t colour)
+    {
+        if (pw <= 0.0 || ph <= 0.0)
+        {
+            return;
+        }
+        const float red = static_cast<float>(colour & 0xFFu) / 255.0f;
+        const float green =
+            static_cast<float>((colour >> 8) & 0xFFu) / 255.0f;
+        const float blue =
+            static_cast<float>((colour >> 16) & 0xFFu) / 255.0f;
+        const float alpha =
+            static_cast<float>((colour >> 24) & 0xFFu) / 255.0f;
+        const float x0 = static_cast<float>(px);
+        const float y0 = static_cast<float>(py);
+        const float x1 = static_cast<float>(px + pw);
+        const float y1 = static_cast<float>(py + ph);
+        const float corners[6][2] = {
+            {x0, y0}, {x1, y0}, {x1, y1}, {x0, y0}, {x1, y1}, {x0, y1}
+        };
+        for (const float* corner : corners)
+        {
+            solids.push_back(corner[0]);
+            solids.push_back(corner[1]);
+            solids.push_back(0.0f);
+            solids.push_back(0.0f);
+            solids.push_back(red);
+            solids.push_back(green);
+            solids.push_back(blue);
+            solids.push_back(alpha);
+            solids.push_back(0.0f);
+        }
+    };
+
+    // A one-pixel frame, drawn as four edges just outside the map.
+    const std::uint32_t frameColour = 0xC0202024u;
+    rect(rx - 1, ry - 1, rw + 2, 1, frameColour);
+    rect(rx - 1, ry + rh, rw + 2, 1, frameColour);
+    rect(rx - 1, ry - 1, 1, rh + 2, frameColour);
+    rect(rx + rw, ry - 1, 1, rh + 2, frameColour);
+
+    // The box, faded by the caller as the view settles. Its size is the main
+    // view's visible span, approximated from the camera distance and a 45
+    // degree field of view -- exact for a flat view, an over-estimate as the
+    // map curves, but always centred on what the main camera looks at. It is
+    // then clipped to the frame: the part of the view that is off the map is
+    // dropped and what is left is redrawn as a rectangle that fits.
+    if (boxOpacity > 0.0f)
+    {
+        const double look = camera.lookAtU - std::floor(camera.lookAtU);
+        const double lookV = camera.lookAtV < 0.0
+            ? 0.0
+            : (camera.lookAtV > 1.0 ? 1.0 : camera.lookAtV);
+        const double tanHalfFov = std::tan(45.0 * 3.14159265358979 / 360.0);
+        const double worldHeight = impl_->insetMaxY - impl_->insetMinY;
+        const double mainAspect = static_cast<double>(impl_->windowWidth)
+            / static_cast<double>(impl_->windowHeight);
+        double halfV = worldHeight > 1e-9
+            ? camera.distance * tanHalfFov / worldHeight
+            : 0.2;
+        // The map is equirectangular, so its world width is its height times
+        // the raster's aspect; that turns the vertical span into a horizontal
+        // one without needing the width in world units.
+        double halfU = halfV * mainAspect
+            * static_cast<double>(impl_->rasterHeight)
+            / static_cast<double>(impl_->rasterWidth);
+        halfV = halfV < 0.01 ? 0.01 : (halfV > 0.5 ? 0.5 : halfV);
+        halfU = halfU < 0.01 ? 0.01 : (halfU > 0.5 ? 0.5 : halfU);
+        const double cx = rx + look * rw;
+        const double cy = ry + lookV * rh;
+
+        // Clip to the frame, then rebuild the outline from the part that is
+        // left, so the box never draws outside the overview.
+        const double x0 = std::max<double>(cx - halfU * rw, rx);
+        const double y0 = std::max<double>(cy - halfV * rh, ry);
+        const double x1 = std::min<double>(cx + halfU * rw, rx + rw);
+        const double y1 = std::min<double>(cy + halfV * rh, ry + rh);
+        if (x1 > x0 && y1 > y0)
+        {
+            const std::uint32_t a = static_cast<std::uint32_t>(
+                (boxOpacity < 1.0f ? boxOpacity : 1.0f) * 255.0f + 0.5f);
+            const std::uint32_t boxColour = (a << 24) | 0x00F0F0F0u;
+            const double edge = 2.0;
+            const double ew = x1 - x0;
+            const double eh = y1 - y0;
+            rect(x0, y0, ew, edge, boxColour);
+            rect(x0, y1 - edge, ew, edge, boxColour);
+            rect(x0, y0, edge, eh, boxColour);
+            rect(x1 - edge, y0, edge, eh, boxColour);
+        }
+    }
+
+    if (solids.empty())
+    {
+        return;
+    }
+    api.Disable(GL_DEPTH_TEST);
+    api.Enable(GL_BLEND);
+    api.BlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    api.UseProgram(impl_->overlayProgram);
+    api.Uniform2f(
+        impl_->overlayViewportUniform,
+        static_cast<float>(impl_->windowWidth),
+        static_cast<float>(impl_->windowHeight)
+    );
+    api.Uniform2f(impl_->overlayAtlasSizeUniform, 1.0f, 1.0f);
+    api.ActiveTexture(GL_TEXTURE0);
+    api.BindTexture(GL_TEXTURE_2D, impl_->atlasTexture);
+    api.Uniform1i(impl_->overlayAtlasUniform, 0);
+    api.BindVertexArray(impl_->overlayVao);
+    api.BindBuffer(GL_ARRAY_BUFFER, impl_->overlayBuffer);
+    api.BufferData(
+        GL_ARRAY_BUFFER,
+        static_cast<GLsizeiptr>(solids.size() * sizeof(float)),
+        solids.data(),
+        GL_DYNAMIC_DRAW
+    );
+    api.DrawArrays(
+        GL_TRIANGLES, 0, static_cast<GLsizei>(solids.size() / 9)
+    );
+    api.BindVertexArray(0);
+    api.Disable(GL_BLEND);
+    api.Enable(GL_DEPTH_TEST);
 }
 
 std::uint32_t MapRenderer::ColourAt(std::uint32_t x, std::uint32_t y)

@@ -194,6 +194,30 @@ public:
     // the atlas coverage.
     void DrawOverlay(const std::vector<OverlayQuad>& quads);
 
+    // A flat overview of the whole map, drawn into the corner `rect` names
+    // (window pixels, origin top left, the overlay's coordinate space), with
+    // a frame and a box showing where the main view is looking. Always flat,
+    // whatever the main camera's bend -- it is the same textured quad the
+    // shader would draw at bend 0 -- and reads `camera` only to place the box.
+    //
+    // Call after Draw() and before DrawOverlay(): like the overlay it writes
+    // the default framebuffer, and it belongs under the status text.
+    //
+    // `boxOpacity` is the locator box's alpha: 1 while the main view moves, 0
+    // once it has settled, a caller easing between the two so the box marks a
+    // move in progress rather than sitting on a still map. <= 0 draws no box.
+    // The box is clipped to the overview frame -- what shows is the part of
+    // the view that is on the map, redrawn as a rectangle that fits.
+    void DrawInset(
+        const MapProjection& projection,
+        const MapCamera& camera,
+        std::int32_t x,
+        std::int32_t y,
+        std::int32_t width,
+        std::int32_t height,
+        float boxOpacity
+    );
+
     void Present();
 
     // Rebuilds the offscreen attachments at a new drawable size. Called for

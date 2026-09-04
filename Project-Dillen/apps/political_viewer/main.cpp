@@ -13,6 +13,7 @@
 // state, not gameplay -- so it does not tick, and there is no panel.
 
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <iostream>
@@ -323,6 +324,10 @@ int main(int argc, char** argv)
     presentation::MapCameraController controller(
         presentation::MapProjection{raster.width, raster.height}
     );
+    // Let the view come much closer to the surface than the default -- a
+    // 1936 map is read at the scale of a few provinces as often as at the
+    // scale of the world.
+    controller.Limits().nearDistance = 0.02;
     {
         presentation::MapCamera start;
         start.lookAtU = 0.5;
@@ -353,8 +358,19 @@ int main(int argc, char** argv)
         << "  hover a province to read its owner        esc  quit\n\n";
 
     bool running = true;
+    // The minimap's locator box marks a move in progress: it shows while the
+    // camera is changing and for a short grace period after, then clears so a
+    // settled map is just the map.
+    presentation::MapCamera lastCamera = client.camera;
+    double cameraStillFor = 0.0;
+    auto lastFrame = std::chrono::steady_clock::now();
     while (running)
     {
+        const auto thisFrame = std::chrono::steady_clock::now();
+        const double frameSeconds =
+            std::chrono::duration<double>(thisFrame - lastFrame).count();
+        lastFrame = thisFrame;
+
         const presentation::gl::MapInput input = renderer.PollInput();
         running = !input.quit;
 
@@ -408,6 +424,25 @@ int main(int argc, char** argv)
         }
         client.camera = controller.Camera();
 
+        const presentation::MapCamera& now = client.camera;
+        const bool cameraMoved =
+            now.lookAtU != lastCamera.lookAtU
+            || now.lookAtV != lastCamera.lookAtV
+            || now.distance != lastCamera.distance
+            || now.bend != lastCamera.bend;
+        cameraStillFor = cameraMoved ? 0.0 : cameraStillFor + frameSeconds;
+        lastCamera = now;
+        // Full while moving, held for half a second after the view settles,
+        // then eased to nothing over the next fifth of a second.
+        constexpr double kLocatorHold = 0.5;
+        constexpr double kLocatorFade = 0.2;
+        const float locatorOpacity = cameraStillFor <= kLocatorHold
+            ? 1.0f
+            : (cameraStillFor >= kLocatorHold + kLocatorFade
+                ? 0.0f
+                : static_cast<float>(
+                    1.0 - (cameraStillFor - kLocatorHold) / kLocatorFade));
+
         if (input.resized)
         {
             client.viewportWidth = input.viewportWidth;
@@ -425,6 +460,28 @@ int main(int argc, char** argv)
         client.selected = entityIndex.EntityFor(hovered);
 
         renderer.Draw(map, client.camera);
+
+        // A flat overview in the bottom-right corner, with a box on the
+        // parallel and meridian the main camera is looking down. Sized off
+        // the raster's own aspect so the whole world fits without stretch.
+        {
+            const std::int32_t insetW = std::min<std::int32_t>(
+                std::max<std::int32_t>(
+                    static_cast<std::int32_t>(client.viewportWidth) / 4,
+                    200),
+                440);
+            const std::int32_t insetH = static_cast<std::int32_t>(
+                static_cast<double>(insetW) * raster.height / raster.width);
+            renderer.DrawInset(
+                map,
+                client.camera,
+                static_cast<std::int32_t>(client.viewportWidth) - insetW - 14,
+                static_cast<std::int32_t>(client.viewportHeight) - insetH - 14,
+                insetW,
+                insetH,
+                locatorOpacity
+            );
+        }
 
         if (atlas.IsLoaded())
         {
