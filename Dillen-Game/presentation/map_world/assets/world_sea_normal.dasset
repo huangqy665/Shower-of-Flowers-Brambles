@@ -1,0 +1,11 @@
+presentation_asset = {
+    name = dillen.map.world_sea_normal
+    kind = map_sea_normal
+    asset = rasters/world_sea_normal.dtexture
+    asset_digest = "c218c3dda92518b9e06dc300ece70c9252c04ba21bd6cccd081966b73dff6ace"
+    properties = {
+        format = rgba8
+        width = 512
+        height = 512
+    }
+}

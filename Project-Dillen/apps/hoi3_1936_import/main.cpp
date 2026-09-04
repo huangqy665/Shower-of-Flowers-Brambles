@@ -207,12 +207,18 @@ int main(
             / "terrain" / "terrainalpha.tga";
         mapContent.terrainColormap = corpusRoot / "map" / "source"
             / "terrain" / "colormap_no_shadow.dds";
+        mapContent.terrainColormapClose = corpusRoot / "map" / "source"
+            / "terrain" / "colormap.dds";
         mapContent.terrainColormapWater = corpusRoot / "map" / "source"
             / "terrain" / "colormap_water.dds";
         mapContent.terrainOcean = corpusRoot / "map" / "source"
             / "terrain" / "water.dds";
         mapContent.terrainBase = corpusRoot / "map" / "source"
             / "terrain" / "base.dds";
+        mapContent.terrainSeaNormal = corpusRoot / "map" / "source"
+            / "terrain" / "sea_normal.dds";
+        mapContent.terrainShimmerNoise = corpusRoot / "map" / "source"
+            / "terrain" / "noise-2d.dds";
 
         std::cout << "Emitting the map Packages...\n";
         const adapter::ProvinceContentReport mapReport =

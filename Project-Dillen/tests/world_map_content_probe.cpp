@@ -98,9 +98,12 @@ const std::vector<std::string>& EmittedFiles()
         "presentation/map_world/assets/world_terrain_detail.dasset",
         "presentation/map_world/assets/world_terrain_alpha.dasset",
         "presentation/map_world/assets/world_colormap.dasset",
+        "presentation/map_world/assets/world_colormap_close.dasset",
         "presentation/map_world/assets/world_colormap_water.dasset",
         "presentation/map_world/assets/world_ocean.dasset",
         "presentation/map_world/assets/world_base.dasset",
+        "presentation/map_world/assets/world_sea_normal.dasset",
+        "presentation/map_world/assets/world_shimmer_noise.dasset",
         "presentation/map_world/assets/ui_font.dasset",
         "presentation/map_world/assets/province_panel.dasset",
         "presentation/map_world/packages/presentation.dpackage",
@@ -114,9 +117,12 @@ const std::vector<std::string>& EmittedFiles()
         "presentation/map_world/assets/rasters/world_detail.dtexture",
         "presentation/map_world/assets/rasters/world_alpha.dtexture",
         "presentation/map_world/assets/rasters/world_colormap.dtexture",
+        "presentation/map_world/assets/rasters/world_colormap_close.dtexture",
         "presentation/map_world/assets/rasters/world_colormap_water.dtexture",
         "presentation/map_world/assets/rasters/world_ocean.dtexture",
         "presentation/map_world/assets/rasters/world_base.dtexture",
+        "presentation/map_world/assets/rasters/world_sea_normal.dtexture",
+        "presentation/map_world/assets/rasters/world_shimmer_noise.dtexture",
         "presentation/map_world/assets/fonts/ui.ttf"
     };
     return files;
@@ -174,10 +180,13 @@ int main()
     options.terrainAlphaMap = kMapSourceRoot / "terrain" / "terrainalpha.tga";
     options.terrainColormap =
         kMapSourceRoot / "terrain" / "colormap_no_shadow.dds";
+    options.terrainColormapClose = kMapSourceRoot / "terrain" / "colormap.dds";
     options.terrainColormapWater =
         kMapSourceRoot / "terrain" / "colormap_water.dds";
     options.terrainOcean = kMapSourceRoot / "terrain" / "water.dds";
     options.terrainBase = kMapSourceRoot / "terrain" / "base.dds";
+    options.terrainSeaNormal = kMapSourceRoot / "terrain" / "sea_normal.dds";
+    options.terrainShimmerNoise = kMapSourceRoot / "terrain" / "noise-2d.dds";
     options.root = rewriting
         ? kGameRoot
         : fs::temp_directory_path() / "dillen_world_map_check";

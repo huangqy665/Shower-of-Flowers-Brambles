@@ -86,10 +86,12 @@ bool ReadUncompressedTga(
     return true;
 }
 
-// Reads a BC2 (DXT3) DDS with no mip chain into RGBA8, top row first -- the
-// one form the corpus's baked colour map ships in. Anything else (a
-// different FourCC, a mip chain) is refused rather than half-handled; see
-// dds_image.cpp in the presentation layer for the fuller decoder this one
+// Reads a BC2 (DXT3) DDS into RGBA8, top row first -- only the base level:
+// a mip chain past it, if the file has one, sits after the bytes this reads
+// and is left untouched, the same tolerance ReadUncompressedDds applies for
+// the same reason (sea_normal.dds ships ten levels; the baked colour map
+// ships one). A different FourCC is still refused rather than half-handled;
+// see dds_image.cpp in the presentation layer for the fuller decoder this one
 // deliberately does not share a translation unit with -- the emitter cannot
 // link dillen::presentation; the algorithm is inline here instead, on the
 // same corpus file dds_image_probe already holds to real landmarks.
@@ -123,9 +125,8 @@ bool ReadDxt3Dds(
     };
     height = u32(12);
     width = u32(16);
-    const std::uint32_t mipCount = u32(28);
     const std::uint32_t pixelFormatFlags = u32(80);
-    if (width == 0 || height == 0 || mipCount > 1
+    if (width == 0 || height == 0
         || (pixelFormatFlags & 0x4u) == 0
         || bytes[84] != 'D' || bytes[85] != 'X' || bytes[86] != 'T'
         || bytes[87] != '3')
@@ -1131,7 +1132,7 @@ ProvinceContentReport EmitProvinceContent(
         ++report.files;
     }
 
-    PackageWriter presentation(presentationRoot, 14);
+    PackageWriter presentation(presentationRoot, 17);
     std::string asset;
     asset += "presentation_asset = {\n";
     asset += "    name = " + options.rasterAssetName + "\n";
@@ -1422,6 +1423,38 @@ ProvinceContentReport EmitProvinceContent(
         }
     }
 
+    // --- the same baked land art, at up to 2x resolution for close zoom --
+    if (!options.terrainColormapClose.empty())
+    {
+        std::uint32_t sourceWidth = 0;
+        std::uint32_t sourceHeight = 0;
+        std::vector<std::uint8_t> source;
+        if (!ReadUncompressedDds(options.terrainColormapClose, sourceWidth,
+                sourceHeight, source))
+        {
+            return Fail(ProvinceContentStatus::WriteFailed,
+                "close-zoom terrain colour map could not be read");
+        }
+        // 2x terrainColormap's 1872x720, not the source's own 5613x2159 --
+        // enough more resolution to matter up close, far short of the 48 MB
+        // the source ships at.
+        const std::uint32_t scaledWidth = 3744;
+        const std::uint32_t scaledHeight = 1440;
+        const std::vector<std::uint8_t> scaled = DownscaleRgba(
+            source, sourceWidth, sourceHeight, scaledWidth, scaledHeight);
+        if (!emitTexture(scaled, scaledWidth, scaledHeight,
+                "assets/rasters/world_colormap_close.dtexture",
+                "assets/world_colormap_close.dasset",
+                options.colormapCloseAssetName,
+                "map_colormap_close",
+                std::string{},
+                report.colormapCloseDigest, report.colormapCloseBytes))
+        {
+            return Fail(ProvinceContentStatus::WriteFailed,
+                "close-zoom terrain colour map texture");
+        }
+    }
+
     if (!options.terrainColormapWater.empty())
     {
         std::uint32_t sourceWidth = 0;
@@ -1499,6 +1532,57 @@ ProvinceContentReport EmitProvinceContent(
         {
             return Fail(ProvinceContentStatus::WriteFailed,
                 "base grain texture");
+        }
+    }
+
+    // --- the ocean's fake-specular normal map, if the corpus has one -----
+    if (!options.terrainSeaNormal.empty())
+    {
+        std::uint32_t seaNormalWidth = 0;
+        std::uint32_t seaNormalHeight = 0;
+        std::vector<std::uint8_t> seaNormal;
+        if (!ReadDxt3Dds(options.terrainSeaNormal, seaNormalWidth,
+                seaNormalHeight, seaNormal))
+        {
+            return Fail(ProvinceContentStatus::WriteFailed,
+                "sea normal map could not be read");
+        }
+        if (!emitTexture(seaNormal, seaNormalWidth, seaNormalHeight,
+                "assets/rasters/world_sea_normal.dtexture",
+                "assets/world_sea_normal.dasset",
+                options.seaNormalAssetName,
+                "map_sea_normal",
+                std::string{},
+                report.seaNormalDigest, report.seaNormalBytes))
+        {
+            return Fail(ProvinceContentStatus::WriteFailed,
+                "sea normal map texture");
+        }
+    }
+
+    // --- a second noise, to keep the normal map's own tiling from reading
+    // as a grid once it drives a glint --------------------------------------
+    if (!options.terrainShimmerNoise.empty())
+    {
+        std::uint32_t shimmerWidth = 0;
+        std::uint32_t shimmerHeight = 0;
+        std::vector<std::uint8_t> shimmer;
+        if (!ReadDxt3Dds(options.terrainShimmerNoise, shimmerWidth,
+                shimmerHeight, shimmer))
+        {
+            return Fail(ProvinceContentStatus::WriteFailed,
+                "shimmer noise texture could not be read");
+        }
+        if (!emitTexture(shimmer, shimmerWidth, shimmerHeight,
+                "assets/rasters/world_shimmer_noise.dtexture",
+                "assets/world_shimmer_noise.dasset",
+                options.shimmerNoiseAssetName,
+                "map_shimmer_noise",
+                std::string{},
+                report.shimmerNoiseDigest, report.shimmerNoiseBytes))
+        {
+            return Fail(ProvinceContentStatus::WriteFailed,
+                "shimmer noise texture");
         }
     }
 

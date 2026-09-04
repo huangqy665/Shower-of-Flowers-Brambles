@@ -100,6 +100,18 @@ struct ProvinceContentOptions
     // only and leaves the sea to the layers that already colour it. Empty ->
     // no asset.
     std::filesystem::path terrainColormap;
+    std::string colormapCloseAssetName = "dillen.map.world_colormap_close";
+    // map/source/terrain/colormap.dds -- the same baked land art as
+    // terrainColormap, at exactly 3x its linear resolution (5613x2159 against
+    // 1872x720; colormap_no_shadow.dds is this file's own downscale). HOI3
+    // itself keeps both: the low-res one for the pulled-back view, this one
+    // for up close, where the low-res one is not blurred by grain sitting on
+    // top of it so much as it is simply out of resolution to give. Downscaled
+    // here too (48 MB raw is not owed to a world map), but only to 2x
+    // terrainColormap's size rather than folded down to match it -- the
+    // whole point is that it still has more to show up close. Empty -> no
+    // asset, and the runtime falls back to terrainColormap at every zoom.
+    std::filesystem::path terrainColormapClose;
     std::string colormapWaterAssetName = "dillen.map.world_colormap_water";
     // map/source/terrain/colormap_water.dds -- full raster resolution,
     // uncompressed. Downscaled the same way the sheet is; the runtime paints
@@ -115,6 +127,17 @@ struct ProvinceContentOptions
     // of its own, tiled over the whole map (land and water both) as a
     // uniform material texture. Empty -> no asset.
     std::filesystem::path terrainBase;
+    std::string seaNormalAssetName = "dillen.map.world_sea_normal";
+    // map/source/terrain/sea_normal.dds -- a tangent-space normal map, tiled
+    // over open water as a cheap stand-in for real specular lighting: the
+    // renderer has no light or camera model, so a fixed direction is dotted
+    // against this instead. Empty -> no asset.
+    std::filesystem::path terrainSeaNormal;
+    std::string shimmerNoiseAssetName = "dillen.map.world_shimmer_noise";
+    // map/source/terrain/noise-2d.dds -- tiled at a different scale than the
+    // normal map, so the glint it drives does not repeat in an obvious grid.
+    // Empty -> no asset.
+    std::filesystem::path terrainShimmerNoise;
 
     // Absent for a plain map. See DemoProductionSlice.
     std::optional<DemoProductionSlice> slice;
@@ -159,12 +182,18 @@ struct ProvinceContentReport
     std::uint64_t terrainAlphaBytes = 0;
     std::string colormapDigest;
     std::uint64_t colormapBytes = 0;
+    std::string colormapCloseDigest;
+    std::uint64_t colormapCloseBytes = 0;
     std::string colormapWaterDigest;
     std::uint64_t colormapWaterBytes = 0;
     std::string oceanDigest;
     std::uint64_t oceanBytes = 0;
     std::string baseDigest;
     std::uint64_t baseBytes = 0;
+    std::string seaNormalDigest;
+    std::uint64_t seaNormalBytes = 0;
+    std::string shimmerNoiseDigest;
+    std::uint64_t shimmerNoiseBytes = 0;
     std::uint32_t spawns = 0;
     std::string fontDigest;
     std::uint64_t fontBytes = 0;

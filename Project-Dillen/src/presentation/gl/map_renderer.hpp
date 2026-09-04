@@ -209,6 +209,14 @@ public:
         std::uint32_t width,
         std::uint32_t height
     );
+    // The same baked land art at up to 2x resolution, cross-faded in as the
+    // camera comes in close. Optional -- without it the map just stays on
+    // SetTerrainColormap at every zoom.
+    void SetTerrainColormapClose(
+        const std::vector<std::uint8_t>& rgba,
+        std::uint32_t width,
+        std::uint32_t height
+    );
     // The corresponding water colour, applied only where the terrain raster
     // names uWaterCategory (SetTerrainWaterCategory).
     void SetTerrainColormapWater(
@@ -231,6 +239,21 @@ public:
     // mode alike. No category of its own; it is the one universal material
     // layer, applied ahead of the selection highlight.
     void SetBaseTexture(
+        const std::vector<std::uint8_t>& rgba,
+        std::uint32_t width,
+        std::uint32_t height
+    );
+
+    // The ocean's fake-specular normal map and the noise that keeps its
+    // tiling from driving an obviously repeating glint. Both tile, both
+    // water-only; see the shader's uHasSeaNormal comment for why this is
+    // static rather than time-scrolled.
+    void SetSeaNormalTexture(
+        const std::vector<std::uint8_t>& rgba,
+        std::uint32_t width,
+        std::uint32_t height
+    );
+    void SetShimmerNoiseTexture(
         const std::vector<std::uint8_t>& rgba,
         std::uint32_t width,
         std::uint32_t height

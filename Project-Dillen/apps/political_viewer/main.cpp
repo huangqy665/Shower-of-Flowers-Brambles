@@ -170,12 +170,18 @@ int main(int argc, char** argv)
         FindAsset(session.PresentationAssets(), "map_detail_alpha");
     const kernel::PresentationAsset* colormapAsset =
         FindAsset(session.PresentationAssets(), "map_colormap");
+    const kernel::PresentationAsset* colormapCloseAsset =
+        FindAsset(session.PresentationAssets(), "map_colormap_close");
     const kernel::PresentationAsset* colormapWaterAsset =
         FindAsset(session.PresentationAssets(), "map_colormap_water");
     const kernel::PresentationAsset* oceanAsset =
         FindAsset(session.PresentationAssets(), "map_ocean_texture");
     const kernel::PresentationAsset* baseAsset =
         FindAsset(session.PresentationAssets(), "map_base_texture");
+    const kernel::PresentationAsset* seaNormalAsset =
+        FindAsset(session.PresentationAssets(), "map_sea_normal");
+    const kernel::PresentationAsset* shimmerNoiseAsset =
+        FindAsset(session.PresentationAssets(), "map_shimmer_noise");
     if (rasterAsset == nullptr || idAsset == nullptr || modeAsset == nullptr)
     {
         std::cerr << "political viewer: the Presentation Packages are "
@@ -365,6 +371,17 @@ int main(int argc, char** argv)
                 colormap.rgba, colormap.width, colormap.height);
         }
     }
+    if (colormapCloseAsset != nullptr)
+    {
+        const presentation::MapTexture colormapClose =
+            presentation::LoadMapTexture(*colormapCloseAsset);
+        if (colormapClose)
+        {
+            renderer.SetTerrainColormapClose(
+                colormapClose.rgba, colormapClose.width,
+                colormapClose.height);
+        }
+    }
     if (colormapWaterAsset != nullptr)
     {
         const presentation::MapTexture colormapWater =
@@ -392,6 +409,26 @@ int main(int argc, char** argv)
         if (base)
         {
             renderer.SetBaseTexture(base.rgba, base.width, base.height);
+        }
+    }
+    if (seaNormalAsset != nullptr)
+    {
+        const presentation::MapTexture seaNormal =
+            presentation::LoadMapTexture(*seaNormalAsset);
+        if (seaNormal)
+        {
+            renderer.SetSeaNormalTexture(
+                seaNormal.rgba, seaNormal.width, seaNormal.height);
+        }
+    }
+    if (shimmerNoiseAsset != nullptr)
+    {
+        const presentation::MapTexture shimmerNoise =
+            presentation::LoadMapTexture(*shimmerNoiseAsset);
+        if (shimmerNoise)
+        {
+            renderer.SetShimmerNoiseTexture(
+                shimmerNoise.rgba, shimmerNoise.width, shimmerNoise.height);
         }
     }
     if (waterAsset != nullptr)
