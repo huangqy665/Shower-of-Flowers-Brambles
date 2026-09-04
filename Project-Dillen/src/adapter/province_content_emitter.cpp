@@ -1132,7 +1132,7 @@ ProvinceContentReport EmitProvinceContent(
         ++report.files;
     }
 
-    PackageWriter presentation(presentationRoot, 19);
+    PackageWriter presentation(presentationRoot, 20);
     std::string asset;
     asset += "presentation_asset = {\n";
     asset += "    name = " + options.rasterAssetName + "\n";
@@ -1633,6 +1633,31 @@ ProvinceContentReport EmitProvinceContent(
         {
             return Fail(ProvinceContentStatus::WriteFailed,
                 "water blur tile texture");
+        }
+    }
+
+    // --- a second noise octave for the universal grain, if any -----------
+    if (!options.terrainGrainNoise.empty())
+    {
+        std::uint32_t grainWidth = 0;
+        std::uint32_t grainHeight = 0;
+        std::vector<std::uint8_t> grain;
+        if (!ReadUncompressedDds(options.terrainGrainNoise, grainWidth,
+                grainHeight, grain))
+        {
+            return Fail(ProvinceContentStatus::WriteFailed,
+                "grain noise texture could not be read");
+        }
+        if (!emitTexture(grain, grainWidth, grainHeight,
+                "assets/rasters/world_grain_noise.dtexture",
+                "assets/world_grain_noise.dasset",
+                options.grainNoiseAssetName,
+                "map_grain_noise",
+                std::string{},
+                report.grainNoiseDigest, report.grainNoiseBytes))
+        {
+            return Fail(ProvinceContentStatus::WriteFailed,
+                "grain noise texture");
         }
     }
 

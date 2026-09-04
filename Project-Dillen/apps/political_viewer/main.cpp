@@ -180,6 +180,8 @@ int main(int argc, char** argv)
         FindAsset(session.PresentationAssets(), "map_water_blur");
     const kernel::PresentationAsset* baseAsset =
         FindAsset(session.PresentationAssets(), "map_base_texture");
+    const kernel::PresentationAsset* grainNoiseAsset =
+        FindAsset(session.PresentationAssets(), "map_grain_noise");
     const kernel::PresentationAsset* seaNormalAsset =
         FindAsset(session.PresentationAssets(), "map_sea_normal");
     const kernel::PresentationAsset* shimmerNoiseAsset =
@@ -423,6 +425,16 @@ int main(int argc, char** argv)
         if (base)
         {
             renderer.SetBaseTexture(base.rgba, base.width, base.height);
+        }
+    }
+    if (grainNoiseAsset != nullptr)
+    {
+        const presentation::MapTexture grainNoise =
+            presentation::LoadMapTexture(*grainNoiseAsset);
+        if (grainNoise)
+        {
+            renderer.SetGrainNoiseTexture(
+                grainNoise.rgba, grainNoise.width, grainNoise.height);
         }
     }
     if (seaNormalAsset != nullptr)

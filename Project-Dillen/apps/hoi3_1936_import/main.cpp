@@ -223,6 +223,8 @@ int main(
             / "terrain" / "map_overlay_tile.dds";
         mapContent.terrainWaterBlur = corpusRoot / "map" / "source"
             / "terrain" / "water_blur_20_pixels_tilable.dds";
+        mapContent.terrainGrainNoise = corpusRoot / "map" / "source"
+            / "terrain" / "test_noise.dds";
 
         std::cout << "Emitting the map Packages...\n";
         const adapter::ProvinceContentReport mapReport =

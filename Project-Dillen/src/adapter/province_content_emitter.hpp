@@ -150,6 +150,11 @@ struct ProvinceContentOptions
     // weight to break up the fine wave grain's own repeat at a zoomed-out
     // view. Empty -> no asset.
     std::filesystem::path terrainWaterBlur;
+    std::string grainNoiseAssetName = "dillen.map.world_grain_noise";
+    // map/source/terrain/test_noise.dds -- a clean black/white noise, folded
+    // into base.dds's grain at a different tiling as a second octave, so its
+    // own tiling does not read as a grid either. Empty -> no asset.
+    std::filesystem::path terrainGrainNoise;
 
     // Absent for a plain map. See DemoProductionSlice.
     std::optional<DemoProductionSlice> slice;
@@ -210,6 +215,8 @@ struct ProvinceContentReport
     std::uint64_t overlayTileBytes = 0;
     std::string waterBlurDigest;
     std::uint64_t waterBlurBytes = 0;
+    std::string grainNoiseDigest;
+    std::uint64_t grainNoiseBytes = 0;
     std::uint32_t spawns = 0;
     std::string fontDigest;
     std::uint64_t fontBytes = 0;

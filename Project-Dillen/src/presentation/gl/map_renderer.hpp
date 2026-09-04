@@ -252,6 +252,14 @@ public:
         std::uint32_t height
     );
 
+    // A second noise octave folded into the base grain at a different
+    // tiling, so its own repeat does not read as a grid either.
+    void SetGrainNoiseTexture(
+        const std::vector<std::uint8_t>& rgba,
+        std::uint32_t width,
+        std::uint32_t height
+    );
+
     // A second, coarser-tiled shading layer -- a soft cloud-shadow pattern,
     // over the whole map like SetBaseTexture but at a much bigger scale and
     // only ever darkening.

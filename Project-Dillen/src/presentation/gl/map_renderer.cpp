@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <initializer_list>
 #include <vector>
 
 #include <SDL3/SDL.h>
@@ -63,6 +64,7 @@ constexpr GLenum GL_TEXTURE12 = 0x84CC;
 constexpr GLenum GL_TEXTURE13 = 0x84CD;
 constexpr GLenum GL_TEXTURE14 = 0x84CE;
 constexpr GLenum GL_TEXTURE15 = 0x84CF;
+constexpr GLenum GL_TEXTURE16 = 0x84D0;
 constexpr GLenum GL_TEXTURE_MIN_FILTER = 0x2801;
 constexpr GLenum GL_TEXTURE_MAG_FILTER = 0x2800;
 constexpr GLenum GL_TEXTURE_WRAP_S = 0x2802;
@@ -225,7 +227,12 @@ void main()
 // interpolating two province indices produces a third index belonging to an
 // unrelated province, and there is no filtering that is meaningful on identity
 // data.
-const char* kFragmentShader = R"(#version 330 core
+// Split into two literals -- MSVC caps a single string literal at 65535
+// bytes, and this one grew past it as terrain layers accumulated. Handed to
+// glShaderSource as two source strings (see the `compile` lambda below),
+// which is what that call is for: the GL driver concatenates them itself,
+// so this is not a runtime join, just where the C++ literal has to break.
+const char* kFragmentShaderPart1 = R"(#version 330 core
 in vec2 vTexture;
 layout(location = 0) out vec4 oColour;
 layout(location = 1) out uint oIndex;
@@ -296,6 +303,11 @@ uniform int uHasWaterBlur;
 uniform sampler2D uBaseTexture;
 uniform int uHasBase;
 const float kBaseTiling = 200.0;
+// A second, clean black/white noise, folded into the grain above at a
+// different tiling so its own repeat does not read as a grid either.
+uniform sampler2D uGrainNoiseTexture;
+uniform int uHasGrainNoise;
+const float kGrainNoiseTiling = 340.0;
 // The ocean's fake specular: a tangent-space normal map, tiled over open
 // water, dotted against a fixed "sun" direction since this renderer has no
 // light or camera model to derive one from. Static, not time-scrolled.
@@ -351,6 +363,8 @@ uniform vec4 uPolarFill;
 // implementation of it -- so the map coordinate is recovered here from the
 // pad rather than baked into the attribute.
 uniform float uPolarPad;
+)";
+const char* kFragmentShaderPart2 = R"(
 void main()
 {
     float vMap = -uPolarPad + (1.0 + 2.0 * uPolarPad) * vTexture.y;
@@ -526,6 +540,13 @@ void main()
         vec3 grain = texture(uBaseTexture, mapPoint * kBaseTiling).rgb;
         float lum = dot(grain, vec3(0.299, 0.587, 0.114));
         float m = clamp(lum / 0.82, 0.92, 1.08);
+        if (uHasGrainNoise == 1)
+        {
+            vec3 noise =
+                texture(uGrainNoiseTexture, mapPoint * kGrainNoiseTiling).rgb;
+            float noiseLum = dot(noise, vec3(0.299, 0.587, 0.114));
+            m *= clamp(noiseLum / 0.5, 0.95, 1.05);
+        }
         colour = vec4(colour.rgb * m, colour.a);
     }
 
@@ -650,6 +671,10 @@ struct MapRenderer::Impl
     GLint baseTextureUniform = -1;
     GLint hasBaseUniform = -1;
     bool hasBase = false;
+    GLuint grainNoiseTexture = 0;
+    GLint grainNoiseTextureUniform = -1;
+    GLint hasGrainNoiseUniform = -1;
+    bool hasGrainNoise = false;
     GLuint seaNormalTexture = 0;
     GLint seaNormalTextureUniform = -1;
     GLint hasSeaNormalUniform = -1;
@@ -986,11 +1011,17 @@ MapRendererStatus MapRenderer::Open(
     );
 
     // --- shaders ---
-    const auto compile = [&api, &message](GLenum stage, const char* source)
-        -> GLuint
+    // Takes N source strings rather than one: kFragmentShader is split in
+    // two only because a single C++ string literal has a size limit the
+    // shader source itself does not, so this needs to hand GL more than one
+    // string sometimes. GL concatenates them itself before compiling.
+    const auto compile = [&api, &message](
+        GLenum stage, std::initializer_list<const char*> sources) -> GLuint
     {
         const GLuint shader = api.CreateShader(stage);
-        api.ShaderSource(shader, 1, &source, nullptr);
+        api.ShaderSource(
+            shader, static_cast<GLsizei>(sources.size()), sources.begin(),
+            nullptr);
         api.CompileShader(shader);
         GLint status = 0;
         api.GetShaderiv(shader, GL_COMPILE_STATUS, &status);
@@ -1004,13 +1035,14 @@ MapRendererStatus MapRenderer::Open(
         }
         return shader;
     };
-    const GLuint vertex = compile(GL_VERTEX_SHADER, kVertexShader);
+    const GLuint vertex = compile(GL_VERTEX_SHADER, {kVertexShader});
     if (vertex == 0)
     {
         Close();
         return MapRendererStatus::ShaderFailed;
     }
-    const GLuint fragment = compile(GL_FRAGMENT_SHADER, kFragmentShader);
+    const GLuint fragment = compile(
+        GL_FRAGMENT_SHADER, {kFragmentShaderPart1, kFragmentShaderPart2});
     if (fragment == 0)
     {
         api.DeleteShader(vertex);
@@ -1091,6 +1123,10 @@ MapRendererStatus MapRenderer::Open(
         api.GetUniformLocation(impl_->program, "uBaseTexture");
     impl_->hasBaseUniform =
         api.GetUniformLocation(impl_->program, "uHasBase");
+    impl_->grainNoiseTextureUniform =
+        api.GetUniformLocation(impl_->program, "uGrainNoiseTexture");
+    impl_->hasGrainNoiseUniform =
+        api.GetUniformLocation(impl_->program, "uHasGrainNoise");
     impl_->seaNormalTextureUniform =
         api.GetUniformLocation(impl_->program, "uSeaNormalTexture");
     impl_->hasSeaNormalUniform =
@@ -1116,10 +1152,10 @@ MapRendererStatus MapRenderer::Open(
 
     // --- the overlay program ---
     const GLuint overlayVertex =
-        compile(GL_VERTEX_SHADER, kOverlayVertexShader);
+        compile(GL_VERTEX_SHADER, {kOverlayVertexShader});
     const GLuint overlayFragment = overlayVertex == 0
         ? 0
-        : compile(GL_FRAGMENT_SHADER, kOverlayFragmentShader);
+        : compile(GL_FRAGMENT_SHADER, {kOverlayFragmentShader});
     if (overlayVertex == 0 || overlayFragment == 0)
     {
         if (overlayVertex != 0)
@@ -1349,6 +1385,18 @@ MapRendererStatus MapRenderer::Open(
     // The universal grain, another seamless tile, REPEAT for the same reason.
     api.GenTextures(1, &impl_->baseTexture);
     api.BindTexture(GL_TEXTURE_2D, impl_->baseTexture);
+    api.TexImage2D(
+        GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA8), 1, 1, 0,
+        GL_RGBA, GL_UNSIGNED_BYTE, &midGrey
+    );
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+
+    // The grain's second noise octave -- another seamless tile, REPEAT.
+    api.GenTextures(1, &impl_->grainNoiseTexture);
+    api.BindTexture(GL_TEXTURE_2D, impl_->grainNoiseTexture);
     api.TexImage2D(
         GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA8), 1, 1, 0,
         GL_RGBA, GL_UNSIGNED_BYTE, &midGrey
@@ -1630,7 +1678,7 @@ void MapRenderer::Close()
         }
         if (api.DeleteTextures != nullptr)
         {
-            const GLuint textures[20] = {
+            const GLuint textures[21] = {
                 impl_->indexTexture,
                 impl_->paletteTexture,
                 impl_->colourTarget,
@@ -1648,6 +1696,7 @@ void MapRenderer::Close()
                 impl_->oceanTexture,
                 impl_->waterBlurTexture,
                 impl_->baseTexture,
+                impl_->grainNoiseTexture,
                 impl_->seaNormalTexture,
                 impl_->shimmerNoiseTexture,
                 impl_->overlayTileTexture
@@ -2099,6 +2148,34 @@ void MapRenderer::SetBaseTexture(
     impl_->hasBase = true;
 }
 
+void MapRenderer::SetGrainNoiseTexture(
+    const std::vector<std::uint8_t>& rgba,
+    std::uint32_t width,
+    std::uint32_t height
+)
+{
+    if (impl_ == nullptr
+        || rgba.size() != static_cast<std::size_t>(width) * height * 4u
+        || width == 0 || height == 0)
+    {
+        return;
+    }
+    Api& api = impl_->api;
+    api.BindTexture(GL_TEXTURE_2D, impl_->grainNoiseTexture);
+    api.TexImage2D(
+        GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA8),
+        static_cast<GLsizei>(width), static_cast<GLsizei>(height), 0,
+        GL_RGBA, GL_UNSIGNED_BYTE, rgba.data()
+    );
+    api.GenerateMipmap(GL_TEXTURE_2D);
+    api.TexParameteri(
+        GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    impl_->hasGrainNoise = true;
+}
+
 void MapRenderer::SetSeaNormalTexture(
     const std::vector<std::uint8_t>& rgba,
     std::uint32_t width,
@@ -2430,6 +2507,9 @@ void MapRenderer::Draw(
     api.ActiveTexture(GL_TEXTURE10);
     api.BindTexture(GL_TEXTURE_2D, impl_->baseTexture);
     api.Uniform1i(impl_->baseTextureUniform, 10);
+    api.ActiveTexture(GL_TEXTURE16);
+    api.BindTexture(GL_TEXTURE_2D, impl_->grainNoiseTexture);
+    api.Uniform1i(impl_->grainNoiseTextureUniform, 16);
     api.ActiveTexture(GL_TEXTURE11);
     api.BindTexture(GL_TEXTURE_2D, impl_->seaNormalTexture);
     api.Uniform1i(impl_->seaNormalTextureUniform, 11);
@@ -2452,6 +2532,8 @@ void MapRenderer::Draw(
     api.Uniform1i(impl_->hasOceanUniform, impl_->hasOcean ? 1 : 0);
     api.Uniform1i(impl_->hasWaterBlurUniform, impl_->hasWaterBlur ? 1 : 0);
     api.Uniform1i(impl_->hasBaseUniform, impl_->hasBase ? 1 : 0);
+    api.Uniform1i(
+        impl_->hasGrainNoiseUniform, impl_->hasGrainNoise ? 1 : 0);
     api.Uniform1i(impl_->hasSeaNormalUniform, impl_->hasSeaNormal ? 1 : 0);
     api.Uniform1i(
         impl_->hasShimmerNoiseUniform, impl_->hasShimmerNoise ? 1 : 0);
