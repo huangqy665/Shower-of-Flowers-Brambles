@@ -1,0 +1,64 @@
+#pragma once
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "presentation_asset.hpp"
+
+namespace dillen::presentation {
+
+// Loads a one-byte-per-pixel map raster a Presentation Package declares --
+// terrain category or river presence, the same shape and the same integrity
+// story as the province index raster: a text declaration parsed like any
+// source, plus a binary payload the file catalog never classifies, bound to
+// the declaration only by asset_digest, verified here before it is decoded.
+//
+// The payload is run-length encoded as (value : uint8, count : uint16
+// little-endian) over the flat raster, split at 65535.
+
+enum class MapByteRasterStatus
+{
+    Ok,
+    AssetKindMismatch,
+    PropertyMissing,
+    PropertyInvalid,
+    PayloadMissing,
+    PayloadDigestMismatch,
+    PayloadMalformed,
+    DimensionMismatch
+};
+
+// One entry of world_terrain's flattened `terrain_category_<n>` table.
+struct MapTerrainCategory
+{
+    std::string name;
+    // 0x00RRGGBB, as terrain.txt wrote it.
+    std::uint32_t colour = 0;
+    bool isWater = false;
+};
+
+struct MapByteRaster
+{
+    MapByteRasterStatus status = MapByteRasterStatus::Ok;
+    std::string message;
+
+    std::uint32_t width = 0;
+    std::uint32_t height = 0;
+    // width * height, top-down, in the same row order as the index raster.
+    std::vector<std::uint8_t> values;
+    // Populated only for a map_terrain_raster; the byte at each pixel is a
+    // position in this table, or 0xFF for an unclassified pixel.
+    std::vector<MapTerrainCategory> categories;
+
+    explicit operator bool() const noexcept
+    {
+        return status == MapByteRasterStatus::Ok;
+    }
+};
+
+// `kind` must be "map_terrain_raster" or "map_river_raster". The category
+// table is read only for the former.
+MapByteRaster LoadMapByteRaster(const kernel::PresentationAsset& asset);
+
+}

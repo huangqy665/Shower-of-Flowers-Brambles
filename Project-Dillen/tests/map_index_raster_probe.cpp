@@ -5,6 +5,7 @@
 #include <iostream>
 #include <string>
 
+#include "map_byte_raster.hpp"
 #include "map_index_raster.hpp"
 #include "province_raster_import.hpp"
 #include "standalone_session.hpp"
@@ -200,6 +201,9 @@ int main()
     adapter::ProvinceRasterImportOptions importOptions;
     importOptions.raster = kMapSourceRoot / "provinces.bmp";
     importOptions.definitions = kMapSourceRoot / "definition.csv";
+    importOptions.terrain = kMapSourceRoot / "terrain.bmp";
+    importOptions.terrainDefinitions = kMapSourceRoot / "terrain.txt";
+    importOptions.rivers = kMapSourceRoot / "rivers.bmp";
     // The map in Dillen-Game is already north-up, so no corpus flip. The
     // option stays because HOI3's own bitmaps are not: a corpus imported
     // straight from that game needs it set, and which way round a given
@@ -217,6 +221,106 @@ int main()
     }
     Check(raster.indices == imported.indexRaster,
         "the decoded raster differs from the corpus raster");
+
+    // --- the terrain and river byte rasters, same story ---------------
+    const kernel::PresentationAsset* terrainAsset = nullptr;
+    const kernel::PresentationAsset* riverAsset = nullptr;
+    for (const kernel::PresentationAsset& candidate
+        : skinned.PresentationAssets())
+    {
+        if (candidate.kind == "map_terrain_raster")
+        {
+            terrainAsset = &candidate;
+        }
+        if (candidate.kind == "map_river_raster")
+        {
+            riverAsset = &candidate;
+        }
+    }
+    Check(terrainAsset != nullptr, "no map_terrain_raster asset");
+    Check(riverAsset != nullptr, "no map_river_raster asset");
+    if (terrainAsset != nullptr)
+    {
+        const presentation::MapByteRaster terrainRaster =
+            presentation::LoadMapByteRaster(*terrainAsset);
+        Check(static_cast<bool>(terrainRaster),
+            "the terrain raster did not load: " + terrainRaster.message);
+        Check(terrainRaster.width == 5616 && terrainRaster.height == 2160,
+            "the terrain raster is the wrong size");
+        Check(terrainRaster.values == imported.terrainByPixel,
+            "the decoded terrain raster differs from the corpus");
+        Check(terrainRaster.categories.size()
+                == imported.terrainCategories.size(),
+            "the category table is the wrong length");
+        bool categoriesMatch = terrainRaster.categories.size()
+            == imported.terrainCategories.size();
+        for (std::size_t at = 0; at < terrainRaster.categories.size()
+            && at < imported.terrainCategories.size(); ++at)
+        {
+            const adapter::TerrainCategory& source =
+                imported.terrainCategories[at];
+            const std::uint32_t packed =
+                (static_cast<std::uint32_t>(source.red) << 16)
+                | (static_cast<std::uint32_t>(source.green) << 8)
+                | static_cast<std::uint32_t>(source.blue);
+            if (terrainRaster.categories[at].name != source.name
+                || terrainRaster.categories[at].colour != packed
+                || terrainRaster.categories[at].isWater != source.isWater)
+            {
+                categoriesMatch = false;
+            }
+        }
+        Check(categoriesMatch,
+            "a decoded category differs from terrain.txt");
+
+        // The digest check, on this payload too.
+        const fs::path terrainPayload =
+            fs::path(terrainAsset->source.physicalDirectory)
+                / terrainAsset->assetPath;
+        std::string terrainOriginal;
+        {
+            std::ifstream stream(terrainPayload, std::ios::binary);
+            terrainOriginal.assign(
+                std::istreambuf_iterator<char>(stream),
+                std::istreambuf_iterator<char>()
+            );
+        }
+        {
+            std::string tampered = terrainOriginal;
+            tampered[tampered.size() / 2] = static_cast<char>(
+                tampered[tampered.size() / 2] ^ 0x01);
+            std::ofstream stream(
+                terrainPayload, std::ios::binary | std::ios::trunc);
+            stream.write(tampered.data(),
+                static_cast<std::streamsize>(tampered.size()));
+        }
+        const presentation::MapByteRaster terrainTampered =
+            presentation::LoadMapByteRaster(*terrainAsset);
+        Check(!terrainTampered
+                && terrainTampered.status
+                    == presentation::MapByteRasterStatus::PayloadDigestMismatch,
+            "a tampered terrain payload was accepted");
+        {
+            std::ofstream stream(
+                terrainPayload, std::ios::binary | std::ios::trunc);
+            stream.write(terrainOriginal.data(),
+                static_cast<std::streamsize>(terrainOriginal.size()));
+        }
+        Check(static_cast<bool>(
+                presentation::LoadMapByteRaster(*terrainAsset)),
+            "the terrain payload was not restored");
+    }
+    if (riverAsset != nullptr)
+    {
+        const presentation::MapByteRaster riverRaster =
+            presentation::LoadMapByteRaster(*riverAsset);
+        Check(static_cast<bool>(riverRaster),
+            "the river raster did not load: " + riverRaster.message);
+        Check(riverRaster.values == imported.riverByPixel,
+            "the decoded river raster differs from the corpus");
+        Check(riverRaster.categories.empty(),
+            "a river raster carries a category table");
+    }
 
     // --- the digest check is real ---
     //
