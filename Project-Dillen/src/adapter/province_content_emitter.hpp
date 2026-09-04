@@ -94,6 +94,12 @@ struct ProvinceContentOptions
     std::filesystem::path terrainDetailSheet;
     std::filesystem::path terrainAlphaMap;
     std::uint32_t detailSheetSize = 512;
+    std::string colormapAssetName = "dillen.map.world_colormap";
+    // HOI3's own baked land colour -- map/source/terrain/colormap_no_shadow.dds
+    // (BC2). It carries no water of its own; the runtime paints it on land
+    // only and leaves the sea to the layers that already colour it. Empty ->
+    // no asset.
+    std::filesystem::path terrainColormap;
 
     // Absent for a plain map. See DemoProductionSlice.
     std::optional<DemoProductionSlice> slice;
@@ -136,6 +142,8 @@ struct ProvinceContentReport
     std::uint64_t detailBytes = 0;
     std::string terrainAlphaDigest;
     std::uint64_t terrainAlphaBytes = 0;
+    std::string colormapDigest;
+    std::uint64_t colormapBytes = 0;
     std::uint32_t spawns = 0;
     std::string fontDigest;
     std::uint64_t fontBytes = 0;

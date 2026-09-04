@@ -80,7 +80,7 @@ struct MapTexture
     }
 };
 
-// `kind` must be "map_detail_texture" or "map_detail_alpha".
+// `kind` must be "map_detail_texture", "map_detail_alpha" or "map_colormap".
 MapTexture LoadMapTexture(const kernel::PresentationAsset& asset);
 
 }

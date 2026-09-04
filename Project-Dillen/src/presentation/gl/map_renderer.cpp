@@ -54,6 +54,7 @@ constexpr GLenum GL_TEXTURE3 = 0x84C3;
 constexpr GLenum GL_TEXTURE4 = 0x84C4;
 constexpr GLenum GL_TEXTURE5 = 0x84C5;
 constexpr GLenum GL_TEXTURE6 = 0x84C6;
+constexpr GLenum GL_TEXTURE7 = 0x84C7;
 constexpr GLenum GL_TEXTURE_MIN_FILTER = 0x2801;
 constexpr GLenum GL_TEXTURE_MAG_FILTER = 0x2800;
 constexpr GLenum GL_TEXTURE_WRAP_S = 0x2802;
@@ -61,6 +62,7 @@ constexpr GLenum GL_TEXTURE_WRAP_T = 0x2803;
 constexpr GLenum GL_NEAREST = 0x2600;
 constexpr GLenum GL_CLAMP_TO_EDGE = 0x812F;
 constexpr GLenum GL_REPEAT = 0x2901;
+constexpr GLenum GL_LINEAR_MIPMAP_LINEAR = 0x2703;
 constexpr GLenum GL_R16UI = 0x8234;
 constexpr GLenum GL_R8UI = 0x8232;
 constexpr GLenum GL_RED_INTEGER = 0x8D94;
@@ -145,6 +147,7 @@ struct Api
         GLenum, GLint, GLint, GLsizei, GLsizei, GLint, GLenum, GLenum,
         const void*) = nullptr;
     void (*TexParameteri)(GLenum, GLenum, GLint) = nullptr;
+    void (*GenerateMipmap)(GLenum) = nullptr;
     void (*ActiveTexture)(GLenum) = nullptr;
     void (*DeleteTextures)(GLsizei, const GLuint*) = nullptr;
     void (*DrawElements)(GLenum, GLsizei, GLenum, const void*) = nullptr;
@@ -243,6 +246,20 @@ uniform int uHasTerrain;
 uniform sampler2D uDetailTexture;
 uniform sampler2D uDetailAlpha;
 uniform int uHasDetail;
+// The sheet is cellsPerSide x cellsPerSide distinct ground patterns packed
+// into one square; a category tiles ONE cell, never the whole sheet -- doing
+// that produced a visible grid repeat, the whole atlas as a giant brick.
+uniform int uDetailCells;
+// HOI3's own baked land colour, sampled directly at the map point -- it is
+// already at the map's own projection, just at a third of the raster's
+// resolution, so no tiling or cell math applies here. It carries no water of
+// its own (every open-water texel is a flat "nothing painted"), so it is
+// used for every category except uWaterCategory, which keeps the flat colour
+// -- and, on top of that, the water layer below still tints every river,
+// lake and sea blue regardless of what this sampled.
+uniform sampler2D uColormap;
+uniform int uHasColormap;
+uniform uint uWaterCategory;
 // The inland-water layer: one byte per pixel, non-zero where a river or lake
 // is. Tinted over whatever the base produced, in every mode, never replacing
 // identity. Always drawn when the map has one.
@@ -315,14 +332,39 @@ void main()
         {
             vec3 terrainColour =
                 texelFetch(uTerrainPalette, ivec2(int(category), 0), 0).rgb;
-            if (uHasDetail == 1)
+            bool paintedByColormap = false;
+            if (uHasColormap == 1 && category != uWaterCategory)
             {
-                const float kTiling = 120.0;
-                vec3 grain = texture(uDetailTexture, mapPoint * kTiling).rgb;
+                // HOI3's own baked art, land only -- see the uniform's
+                // comment. It already carries real detail, so nothing further
+                // is layered on top of it.
+                terrainColour = texture(uColormap, mapPoint).rgb;
+                paintedByColormap = true;
+            }
+            if (!paintedByColormap && uHasDetail == 1 && uDetailCells > 0)
+            {
+                // The flat category colour's only source of texture: one
+                // cell of the atlas, chosen by category so every kind of
+                // ground tiles ITS OWN pattern rather than the whole sheet.
+                float cells = float(uDetailCells);
+                float cellIndex = mod(float(category), cells * cells);
+                vec2 cellOrigin =
+                    vec2(mod(cellIndex, cells), floor(cellIndex / cells))
+                        / cells;
+                // Tiled inside the cell only, with a small inset so linear
+                // filtering never samples the next cell over.
+                const float kTiling = 36.0;
+                const float kInset = 0.03;
+                vec2 local = fract(mapPoint * kTiling);
+                local = mix(vec2(kInset), vec2(1.0 - kInset), local);
+                vec2 uv = cellOrigin + local / cells;
+                vec3 grain = texture(uDetailTexture, uv).rgb;
                 float lum = dot(grain, vec3(0.299, 0.587, 0.114));
-                float m = clamp(lum / 0.5, 0.55, 1.6);
+                // The sheet is a mid-grey pattern (~0.55); read as a gentle
+                // +-15% modulation, not the dominant colour.
+                float m = clamp(lum / 0.55, 0.8, 1.2);
                 float wide = texture(uDetailAlpha, mapPoint).a;
-                terrainColour *= mix(1.0, m, 0.75) * (0.88 + 0.24 * wide);
+                terrainColour *= mix(1.0, m, 0.4) * (0.94 + 0.10 * wide);
             }
             colour = vec4(mix(colour.rgb, terrainColour, uTerrainMix),
                           colour.a);
@@ -424,6 +466,12 @@ struct MapRenderer::Impl
     GLuint waterTexture = 0;
     GLuint detailTexture = 0;
     GLuint detailAlphaTexture = 0;
+    GLuint colormapTexture = 0;
+    GLint colormapTextureUniform = -1;
+    GLint hasColormapUniform = -1;
+    GLint waterCategoryUniform = -1;
+    bool hasColormap = false;
+    std::uint32_t waterCategory = 255u;
     GLint terrainTextureUniform = -1;
     GLint terrainPaletteUniform = -1;
     GLint terrainMixUniform = -1;
@@ -431,11 +479,13 @@ struct MapRenderer::Impl
     GLint detailTextureUniform = -1;
     GLint detailAlphaUniform = -1;
     GLint hasDetailUniform = -1;
+    GLint detailCellsUniform = -1;
     GLint waterTextureUniform = -1;
     GLint waterColourUniform = -1;
     GLint hasWaterUniform = -1;
     bool hasTerrain = false;
     bool hasDetail = false;
+    std::int32_t detailCells = 0;
     bool hasWater = false;
     float terrainMix = 0.0f;
     float waterColour[4] = {0.20f, 0.40f, 0.68f, 0.85f};
@@ -625,6 +675,7 @@ MapRendererStatus MapRenderer::Open(
         && Load(api.BindTexture, "glBindTexture")
         && Load(api.TexImage2D, "glTexImage2D")
         && Load(api.TexParameteri, "glTexParameteri")
+        && Load(api.GenerateMipmap, "glGenerateMipmap")
         && Load(api.ActiveTexture, "glActiveTexture")
         && Load(api.DeleteTextures, "glDeleteTextures")
         && Load(api.DrawElements, "glDrawElements")
@@ -823,6 +874,14 @@ MapRendererStatus MapRenderer::Open(
         api.GetUniformLocation(impl_->program, "uDetailAlpha");
     impl_->hasDetailUniform =
         api.GetUniformLocation(impl_->program, "uHasDetail");
+    impl_->detailCellsUniform =
+        api.GetUniformLocation(impl_->program, "uDetailCells");
+    impl_->colormapTextureUniform =
+        api.GetUniformLocation(impl_->program, "uColormap");
+    impl_->hasColormapUniform =
+        api.GetUniformLocation(impl_->program, "uHasColormap");
+    impl_->waterCategoryUniform =
+        api.GetUniformLocation(impl_->program, "uWaterCategory");
     impl_->waterTextureUniform =
         api.GetUniformLocation(impl_->program, "uWaterTexture");
     impl_->waterColourUniform =
@@ -999,8 +1058,10 @@ MapRendererStatus MapRenderer::Open(
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
 
     // The detail sheet and its blend map. Empty 1x1 until SetTerrainDetail /
-    // SetTerrainAlpha; LINEAR + REPEAT because they tile and are sampled with
-    // texture(), not texelFetch().
+    // SetTerrainAlpha. CLAMP, not REPEAT: tiling is done in the shader by
+    // choosing a cell and wrapping inside it, so the hardware sampler must
+    // never cross into the next cell -- that is what REPEAT over the whole
+    // sheet did before, and it is the bug this replaces.
     const std::uint32_t midGrey = 0xFF808080u;
     for (GLuint* texture : {&impl_->detailTexture, &impl_->detailAlphaTexture})
     {
@@ -1012,9 +1073,22 @@ MapRendererStatus MapRenderer::Open(
         );
         api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
         api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-        api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
-        api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+        api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     }
+
+    // HOI3's baked land colour. Sampled directly at the map point, not
+    // tiled, so CLAMP like the alpha map; empty until SetTerrainColormap.
+    api.GenTextures(1, &impl_->colormapTexture);
+    api.BindTexture(GL_TEXTURE_2D, impl_->colormapTexture);
+    api.TexImage2D(
+        GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA8), 1, 1, 0,
+        GL_RGBA, GL_UNSIGNED_BYTE, &midGrey
+    );
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 
     // --- offscreen targets ---
     //
@@ -1252,7 +1326,7 @@ void MapRenderer::Close()
         }
         if (api.DeleteTextures != nullptr)
         {
-            const GLuint textures[11] = {
+            const GLuint textures[12] = {
                 impl_->indexTexture,
                 impl_->paletteTexture,
                 impl_->colourTarget,
@@ -1263,7 +1337,8 @@ void MapRenderer::Close()
                 impl_->terrainPaletteTexture,
                 impl_->waterTexture,
                 impl_->detailTexture,
-                impl_->detailAlphaTexture
+                impl_->detailAlphaTexture,
+                impl_->colormapTexture
             };
             for (const GLuint texture : textures)
             {
@@ -1487,12 +1562,13 @@ void MapRenderer::SetTerrainMix(float mix)
 void MapRenderer::SetTerrainDetail(
     const std::vector<std::uint8_t>& rgba,
     std::uint32_t width,
-    std::uint32_t height
+    std::uint32_t height,
+    std::uint32_t cellsPerSide
 )
 {
     if (impl_ == nullptr
         || rgba.size() != static_cast<std::size_t>(width) * height * 4u
-        || width == 0 || height == 0)
+        || width == 0 || height == 0 || cellsPerSide == 0)
     {
         return;
     }
@@ -1503,11 +1579,17 @@ void MapRenderer::SetTerrainDetail(
         static_cast<GLsizei>(width), static_cast<GLsizei>(height), 0,
         GL_RGBA, GL_UNSIGNED_BYTE, rgba.data()
     );
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    // Mipmapped: each cell tiles at a shader-chosen frequency, which is
+    // exactly the case a linear-only minification filter aliases badly at a
+    // pulled-back camera.
+    api.GenerateMipmap(GL_TEXTURE_2D);
+    api.TexParameteri(
+        GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     impl_->hasDetail = true;
+    impl_->detailCells = static_cast<std::int32_t>(cellsPerSide);
 }
 
 void MapRenderer::SetTerrainAlpha(
@@ -1529,10 +1611,48 @@ void MapRenderer::SetTerrainAlpha(
         static_cast<GLsizei>(width), static_cast<GLsizei>(height), 0,
         GL_RGBA, GL_UNSIGNED_BYTE, rgba.data()
     );
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    api.GenerateMipmap(GL_TEXTURE_2D);
+    api.TexParameteri(
+        GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+}
+
+void MapRenderer::SetTerrainColormap(
+    const std::vector<std::uint8_t>& rgba,
+    std::uint32_t width,
+    std::uint32_t height
+)
+{
+    if (impl_ == nullptr
+        || rgba.size() != static_cast<std::size_t>(width) * height * 4u
+        || width == 0 || height == 0)
+    {
+        return;
+    }
+    Api& api = impl_->api;
+    api.BindTexture(GL_TEXTURE_2D, impl_->colormapTexture);
+    api.TexImage2D(
+        GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA8),
+        static_cast<GLsizei>(width), static_cast<GLsizei>(height), 0,
+        GL_RGBA, GL_UNSIGNED_BYTE, rgba.data()
+    );
+    api.GenerateMipmap(GL_TEXTURE_2D);
+    api.TexParameteri(
+        GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    impl_->hasColormap = true;
+}
+
+void MapRenderer::SetTerrainWaterCategory(std::uint32_t category)
+{
+    if (impl_ != nullptr)
+    {
+        impl_->waterCategory = category;
+    }
 }
 
 void MapRenderer::SetWaterRaster(
@@ -1753,10 +1873,16 @@ void MapRenderer::Draw(
     api.ActiveTexture(GL_TEXTURE6);
     api.BindTexture(GL_TEXTURE_2D, impl_->detailAlphaTexture);
     api.Uniform1i(impl_->detailAlphaUniform, 6);
+    api.ActiveTexture(GL_TEXTURE7);
+    api.BindTexture(GL_TEXTURE_2D, impl_->colormapTexture);
+    api.Uniform1i(impl_->colormapTextureUniform, 7);
     api.Uniform1f(impl_->terrainMixUniform,
         static_cast<GLfloat>(impl_->terrainMix));
     api.Uniform1i(impl_->hasTerrainUniform, impl_->hasTerrain ? 1 : 0);
     api.Uniform1i(impl_->hasDetailUniform, impl_->hasDetail ? 1 : 0);
+    api.Uniform1i(impl_->detailCellsUniform, impl_->detailCells);
+    api.Uniform1i(impl_->hasColormapUniform, impl_->hasColormap ? 1 : 0);
+    api.Uniform1ui(impl_->waterCategoryUniform, impl_->waterCategory);
     api.Uniform4f(
         impl_->waterColourUniform,
         static_cast<GLfloat>(impl_->waterColour[0]),

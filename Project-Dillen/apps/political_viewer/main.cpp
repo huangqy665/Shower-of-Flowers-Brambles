@@ -168,6 +168,8 @@ int main(int argc, char** argv)
         FindAsset(session.PresentationAssets(), "map_detail_texture");
     const kernel::PresentationAsset* detailAlphaAsset =
         FindAsset(session.PresentationAssets(), "map_detail_alpha");
+    const kernel::PresentationAsset* colormapAsset =
+        FindAsset(session.PresentationAssets(), "map_colormap");
     if (rasterAsset == nullptr || idAsset == nullptr || modeAsset == nullptr)
     {
         std::cerr << "political viewer: the Presentation Packages are "
@@ -312,6 +314,14 @@ int main(int argc, char** argv)
             }
             renderer.SetTerrainRaster(
                 terrain.values, terrain.width, terrain.height, colours);
+            for (std::uint32_t at = 0; at < terrain.categories.size(); ++at)
+            {
+                if (terrain.categories[at].isWater)
+                {
+                    renderer.SetTerrainWaterCategory(at);
+                    break;
+                }
+            }
         }
         else
         {
@@ -326,7 +336,8 @@ int main(int argc, char** argv)
         if (detail)
         {
             renderer.SetTerrainDetail(
-                detail.rgba, detail.width, detail.height);
+                detail.rgba, detail.width, detail.height,
+                detail.cellsPerSide);
         }
     }
     if (detailAlphaAsset != nullptr)
@@ -336,6 +347,16 @@ int main(int argc, char** argv)
         if (alpha)
         {
             renderer.SetTerrainAlpha(alpha.rgba, alpha.width, alpha.height);
+        }
+    }
+    if (colormapAsset != nullptr)
+    {
+        const presentation::MapTexture colormap =
+            presentation::LoadMapTexture(*colormapAsset);
+        if (colormap)
+        {
+            renderer.SetTerrainColormap(
+                colormap.rgba, colormap.width, colormap.height);
         }
     }
     if (waterAsset != nullptr)

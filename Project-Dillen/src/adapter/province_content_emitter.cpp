@@ -1,5 +1,6 @@
 #include "province_content_emitter.hpp"
 
+#include <array>
 #include <fstream>
 #include <iterator>
 #include <system_error>
@@ -80,6 +81,145 @@ bool ReadUncompressedTga(
             dst[x * 4u + 1] = p[1];
             dst[x * 4u + 2] = p[0];
             dst[x * 4u + 3] = channels == 4 ? p[3] : 255u;
+        }
+    }
+    return true;
+}
+
+// Reads a BC2 (DXT3) DDS with no mip chain into RGBA8, top row first -- the
+// one form the corpus's baked colour map ships in. Anything else (a
+// different FourCC, a mip chain) is refused rather than half-handled; see
+// dds_image.cpp in the presentation layer for the fuller decoder this one
+// deliberately does not share a translation unit with -- the emitter cannot
+// link dillen::presentation; the algorithm is inline here instead, on the
+// same corpus file dds_image_probe already holds to real landmarks.
+bool ReadDxt3Dds(
+    const std::filesystem::path& path,
+    std::uint32_t& width,
+    std::uint32_t& height,
+    std::vector<std::uint8_t>& rgba
+)
+{
+    std::ifstream stream(path, std::ios::binary);
+    if (!stream)
+    {
+        return false;
+    }
+    const std::vector<std::uint8_t> bytes(
+        (std::istreambuf_iterator<char>(stream)),
+        std::istreambuf_iterator<char>()
+    );
+    if (bytes.size() < 128 || bytes[0] != 'D' || bytes[1] != 'D'
+        || bytes[2] != 'S' || bytes[3] != ' ')
+    {
+        return false;
+    }
+    const auto u32 = [&bytes](std::size_t at)
+    {
+        return static_cast<std::uint32_t>(bytes[at])
+            | (static_cast<std::uint32_t>(bytes[at + 1]) << 8)
+            | (static_cast<std::uint32_t>(bytes[at + 2]) << 16)
+            | (static_cast<std::uint32_t>(bytes[at + 3]) << 24);
+    };
+    height = u32(12);
+    width = u32(16);
+    const std::uint32_t mipCount = u32(28);
+    const std::uint32_t pixelFormatFlags = u32(80);
+    if (width == 0 || height == 0 || mipCount > 1
+        || (pixelFormatFlags & 0x4u) == 0
+        || bytes[84] != 'D' || bytes[85] != 'X' || bytes[86] != 'T'
+        || bytes[87] != '3')
+    {
+        return false;
+    }
+    const std::uint32_t blocksWide = (width + 3u) / 4u;
+    const std::uint32_t blocksHigh = (height + 3u) / 4u;
+    const std::size_t need =
+        static_cast<std::size_t>(blocksWide) * blocksHigh * 16u;
+    if (bytes.size() < 128u + need)
+    {
+        return false;
+    }
+
+    const auto unpack565 = [](std::uint16_t value)
+    {
+        const std::uint8_t r5 = static_cast<std::uint8_t>((value >> 11) & 0x1Fu);
+        const std::uint8_t g6 = static_cast<std::uint8_t>((value >> 5) & 0x3Fu);
+        const std::uint8_t b5 = static_cast<std::uint8_t>(value & 0x1Fu);
+        return std::array<std::uint8_t, 3>{
+            static_cast<std::uint8_t>((r5 << 3) | (r5 >> 2)),
+            static_cast<std::uint8_t>((g6 << 2) | (g6 >> 4)),
+            static_cast<std::uint8_t>((b5 << 3) | (b5 >> 2))
+        };
+    };
+
+    rgba.assign(static_cast<std::size_t>(width) * height * 4u, 255u);
+    const std::uint8_t* block = bytes.data() + 128u;
+    for (std::uint32_t by = 0; by < blocksHigh; ++by)
+    {
+        for (std::uint32_t bx = 0; bx < blocksWide; ++bx)
+        {
+            std::uint64_t alphaBits = 0;
+            for (int i = 0; i < 8; ++i)
+            {
+                alphaBits |= static_cast<std::uint64_t>(block[i]) << (8 * i);
+            }
+            const std::uint16_t colour0 = static_cast<std::uint16_t>(
+                block[8] | (static_cast<std::uint16_t>(block[9]) << 8));
+            const std::uint16_t colour1 = static_cast<std::uint16_t>(
+                block[10] | (static_cast<std::uint16_t>(block[11]) << 8));
+            const std::uint32_t indices =
+                static_cast<std::uint32_t>(block[12])
+                | (static_cast<std::uint32_t>(block[13]) << 8)
+                | (static_cast<std::uint32_t>(block[14]) << 16)
+                | (static_cast<std::uint32_t>(block[15]) << 24);
+
+            const std::array<std::uint8_t, 3> c0 = unpack565(colour0);
+            const std::array<std::uint8_t, 3> c1 = unpack565(colour1);
+            const std::array<std::uint8_t, 3> palette[4] = {
+                c0,
+                c1,
+                {
+                    static_cast<std::uint8_t>((2u * c0[0] + c1[0]) / 3u),
+                    static_cast<std::uint8_t>((2u * c0[1] + c1[1]) / 3u),
+                    static_cast<std::uint8_t>((2u * c0[2] + c1[2]) / 3u)
+                },
+                {
+                    static_cast<std::uint8_t>((c0[0] + 2u * c1[0]) / 3u),
+                    static_cast<std::uint8_t>((c0[1] + 2u * c1[1]) / 3u),
+                    static_cast<std::uint8_t>((c0[2] + 2u * c1[2]) / 3u)
+                }
+            };
+
+            for (std::uint32_t row = 0; row < 4; ++row)
+            {
+                const std::uint32_t y = by * 4u + row;
+                if (y >= height)
+                {
+                    continue;
+                }
+                for (std::uint32_t col = 0; col < 4; ++col)
+                {
+                    const std::uint32_t x = bx * 4u + col;
+                    if (x >= width)
+                    {
+                        continue;
+                    }
+                    const std::uint32_t pixel = row * 4u + col;
+                    const std::uint8_t index = static_cast<std::uint8_t>(
+                        (indices >> (2u * pixel)) & 0x3u);
+                    const std::uint8_t alpha4 = static_cast<std::uint8_t>(
+                        (alphaBits >> (4u * pixel)) & 0xFu);
+                    std::uint8_t* dst = rgba.data()
+                        + (static_cast<std::size_t>(y) * width + x) * 4u;
+                    dst[0] = palette[index][0];
+                    dst[1] = palette[index][1];
+                    dst[2] = palette[index][2];
+                    dst[3] = static_cast<std::uint8_t>(
+                        (alpha4 << 4) | alpha4);
+                }
+            }
+            block += 16;
         }
     }
     return true;
@@ -783,7 +923,7 @@ ProvinceContentReport EmitProvinceContent(
         ++report.files;
     }
 
-    PackageWriter presentation(presentationRoot, 10);
+    PackageWriter presentation(presentationRoot, 11);
     std::string asset;
     asset += "presentation_asset = {\n";
     asset += "    name = " + options.rasterAssetName + "\n";
@@ -1046,6 +1186,31 @@ ProvinceContentReport EmitProvinceContent(
         {
             return Fail(ProvinceContentStatus::WriteFailed,
                 "terrain alpha texture");
+        }
+    }
+
+    // --- the baked land colour, if the corpus has one --------------------
+    if (!options.terrainColormap.empty())
+    {
+        std::uint32_t colormapWidth = 0;
+        std::uint32_t colormapHeight = 0;
+        std::vector<std::uint8_t> colormap;
+        if (!ReadDxt3Dds(options.terrainColormap, colormapWidth,
+                colormapHeight, colormap))
+        {
+            return Fail(ProvinceContentStatus::WriteFailed,
+                "terrain colour map could not be read");
+        }
+        if (!emitTexture(colormap, colormapWidth, colormapHeight,
+                "assets/rasters/world_colormap.dtexture",
+                "assets/world_colormap.dasset",
+                options.colormapAssetName,
+                "map_colormap",
+                std::string{},
+                report.colormapDigest, report.colormapBytes))
+        {
+            return Fail(ProvinceContentStatus::WriteFailed,
+                "terrain colour map texture");
         }
     }
 

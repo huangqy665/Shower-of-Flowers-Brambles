@@ -180,20 +180,36 @@ public:
     );
     void SetTerrainMix(float mix);
 
-    // The terrain detail sheet and its blend map, both RGBA8. The sheet is a
-    // tiling ground pattern used as a multiplicative grain on the category
-    // colour; the alpha map's alpha channel adds large-scale variation. Only
-    // consulted while the terrain layer is showing.
+    // The terrain detail sheet and its blend map, both RGBA8. The sheet is
+    // cellsPerSide x cellsPerSide distinct tiling ground patterns packed into
+    // one square; a category tiles the one cell it is assigned (by category
+    // index, mod the cell count), never the whole sheet. Used as a
+    // multiplicative grain on the category colour; the alpha map's alpha
+    // channel adds large-scale variation. Only consulted while the terrain
+    // layer is showing.
     void SetTerrainDetail(
         const std::vector<std::uint8_t>& rgba,
         std::uint32_t width,
-        std::uint32_t height
+        std::uint32_t height,
+        std::uint32_t cellsPerSide
     );
     void SetTerrainAlpha(
         const std::vector<std::uint8_t>& rgba,
         std::uint32_t width,
         std::uint32_t height
     );
+
+    // HOI3's own baked land colour, sampled directly (no tiling -- it is
+    // already at the map's projection) and used in place of the flat
+    // category colour and the detail grain both. It carries no water; call
+    // SetTerrainWaterCategory with the category id the terrain raster's own
+    // table marks is_water so those pixels keep the flat colour instead.
+    void SetTerrainColormap(
+        const std::vector<std::uint8_t>& rgba,
+        std::uint32_t width,
+        std::uint32_t height
+    );
+    void SetTerrainWaterCategory(std::uint32_t category);
 
     // The per-pixel inland-water layer -- rivers and lakes -- tinted blue over
     // whatever the base produced, in every mode. `water` is one byte per
