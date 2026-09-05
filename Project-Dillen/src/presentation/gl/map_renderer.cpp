@@ -48,6 +48,10 @@ constexpr GLenum GL_FRAGMENT_SHADER = 0x8B30;
 constexpr GLenum GL_COMPILE_STATUS = 0x8B81;
 constexpr GLenum GL_LINK_STATUS = 0x8B82;
 constexpr GLenum GL_TEXTURE_2D = 0x0DE1;
+// Core since GL 3.0 -- the Phase 3 tiled/chunked near-field colour tier
+// (map_colormap_near) is one texture array, addressed by layer instead of
+// needing per-tile draw calls or CPU-side visibility culling.
+constexpr GLenum GL_TEXTURE_2D_ARRAY = 0x8C1A;
 constexpr GLenum GL_TEXTURE0 = 0x84C0;
 constexpr GLenum GL_TEXTURE1 = 0x84C1;
 constexpr GLenum GL_TEXTURE2 = 0x84C2;
@@ -66,6 +70,7 @@ constexpr GLenum GL_TEXTURE14 = 0x84CE;
 constexpr GLenum GL_TEXTURE15 = 0x84CF;
 constexpr GLenum GL_TEXTURE16 = 0x84D0;
 constexpr GLenum GL_TEXTURE17 = 0x84D1;
+constexpr GLenum GL_TEXTURE18 = 0x84D2;
 // GL_EXT_texture_filter_anisotropic. Not core GL 3.3, but supported nearly
 // everywhere; see the Open() comment on why this is queried rather than
 // assumed.
@@ -162,6 +167,12 @@ struct Api
     void (*TexImage2D)(
         GLenum, GLint, GLint, GLsizei, GLsizei, GLint, GLenum, GLenum,
         const void*) = nullptr;
+    // Core since GL 1.2 -- the one call GL_TEXTURE_2D_ARRAY needs that
+    // GL_TEXTURE_2D does not: a depth argument (the layer count) alongside
+    // width/height.
+    void (*TexImage3D)(
+        GLenum, GLint, GLint, GLsizei, GLsizei, GLsizei, GLint, GLenum,
+        GLenum, const void*) = nullptr;
     void (*TexParameteri)(GLenum, GLenum, GLint) = nullptr;
     // Anisotropic filtering only -- GL_TEXTURE_MAX_ANISOTROPY_EXT takes a
     // float, so the int-only setter above cannot express it. Both entry
@@ -294,6 +305,19 @@ uniform int uHasColormap;
 // matter how it is filtered or modulated.
 uniform sampler2D uColormapClose;
 uniform int uHasColormapClose;
+// Phase 3: a genuinely tiled/chunked near-field tier -- one layer per
+// gridColumns*gridRows source tile, at the source's own native resolution
+// (no downscale, unlike uColormapClose). Addressed with the TRUE source
+// pixel size (uColormapNearNativeWidth/Height), not gridColumns*tileSize,
+// so a fragment's local UV can never reach into an edge tile's zero
+// -padding -- see the emitter's PackTextureTiles comment.
+uniform sampler2DArray uColormapNear;
+uniform int uHasColormapNear;
+uniform float uColormapNearColumns;
+uniform float uColormapNearRows;
+uniform float uColormapNearTileSize;
+uniform float uColormapNearNativeWidth;
+uniform float uColormapNearNativeHeight;
 // The same idea, over open water: a second baked texture used only where the
 // category is uWaterCategory, so the ocean is no longer the flat lookup
 // colour either.
@@ -515,15 +539,44 @@ void main()
             {
                 // HOI3's own baked land art -- see the uniform's comment.
                 vec3 farColour = texture(uColormap, mapPoint).rgb;
-                if (uHasColormapClose == 1)
+                vec3 closeColour = farColour;
+                if (uHasColormapNear == 1)
                 {
-                    vec3 closeColour = texture(uColormapClose, mapPoint).rgb;
-                    albedo = mix(farColour, closeColour, zoomDetail);
+                    // Phase 3: the tiled array, at the source's native
+                    // resolution, takes uColormapClose's old place in this
+                    // cross-fade -- same zoomDetail, same timing, just a
+                    // sharper "close" sample. uColormapClose's own 3744x1440
+                    // download stays as the fallback below for as long as
+                    // some corpus might have that asset without this one.
+                    //
+                    // Tile boundaries sit at absolute pixel multiples of
+                    // uColormapNearTileSize, not at fractions of
+                    // nativeWidth/columns -- the two only coincide when
+                    // nativeWidth divides evenly, which it generally does
+                    // not (that is exactly why edge tiles are padded in the
+                    // emitter). pixelPos never exceeds nativeWidth/Height
+                    // (mapPoint tops out at 1.0), so an edge tile's local UV
+                    // can never reach into its own padding.
+                    vec2 pixelPos = mapPoint
+                        * vec2(uColormapNearNativeWidth,
+                               uColormapNearNativeHeight);
+                    vec2 tileIndex = floor(pixelPos / uColormapNearTileSize);
+                    tileIndex = clamp(
+                        tileIndex, vec2(0.0),
+                        vec2(uColormapNearColumns - 1.0,
+                             uColormapNearRows - 1.0));
+                    vec2 localUv = (pixelPos - tileIndex * uColormapNearTileSize)
+                        / uColormapNearTileSize;
+                    float layer =
+                        tileIndex.y * uColormapNearColumns + tileIndex.x;
+                    closeColour =
+                        texture(uColormapNear, vec3(localUv, layer)).rgb;
                 }
-                else
+                else if (uHasColormapClose == 1)
                 {
-                    albedo = farColour;
+                    closeColour = texture(uColormapClose, mapPoint).rgb;
                 }
+                albedo = mix(farColour, closeColour, zoomDetail);
                 paintedByColormap = true;
             }
             else if (isWater && uHasColormapWater == 1)
@@ -643,20 +696,27 @@ void main()
                 vec2 uv = cellOrigin + local / cells;
                 vec3 grain = texture(uDetailTexture, uv).rgb;
                 float lum = dot(grain, vec3(0.299, 0.587, 0.114));
-                // Read as a modulation, not the dominant colour -- gentler
-                // still where a colormap already supplied real detail. This
-                // is a surface-roughness accent on top of the cell's own
-                // real colour, not the fix for close-zoom resolution; that
-                // is uColormapClose's job above. (The cell itself is now a
-                // real, category-matched ground tile -- see the emitter's
-                // CopyDetailTile comment -- rather than a shared placeholder
-                // every category drew the same way; the ~230 numbered
-                // terrain.txt sub-variants within one category still are
-                // not distinguished, only the 11 broad categories are.)
+                // Phase 3: strength now RISES with zoomDetail (the same
+                // value already driving the uColormap/uColormapClose
+                // cross-fade above) instead of a fixed constant. uColormapClose
+                // is one baked image -- magnifying it at the closest reachable
+                // camera distance is still magnifying a fixed number of
+                // pixels, which is the blur this was about. Tiled sampling
+                // never runs out of resolution the same way, so leaning on it
+                // more as the camera comes in trades "a bigger blurry image"
+                // (which does not exist) for "a more confidently-sampled
+                // tiled one" -- the actual fix, not a bigger asset. kTiling
+                // itself is unchanged (Phase 2: varying tiling frequency by
+                // zoom makes the pattern slide across the ground; only the
+                // blend WEIGHT moves).
                 float m = clamp(lum / 0.55, 0.8, 1.2);
                 float wide = texture(uDetailAlpha, mapPoint).a;
-                float strength = paintedByColormap ? 0.12 : 0.4;
-                float wideStrength = paintedByColormap ? 0.03 : 0.10;
+                float strength =
+                    paintedByColormap ? mix(0.12, 0.5, zoomDetail)
+                                       : mix(0.4, 0.6, zoomDetail);
+                float wideStrength =
+                    paintedByColormap ? mix(0.03, 0.12, zoomDetail)
+                                       : mix(0.10, 0.16, zoomDetail);
                 albedo *= mix(1.0, m, strength)
                     * (1.0 - wideStrength * 0.5 + wideStrength * wide);
             }
@@ -828,6 +888,20 @@ struct MapRenderer::Impl
     GLint hasColormapCloseUniform = -1;
     GLint hasColormapWaterUniform = -1;
     bool hasColormapClose = false;
+    GLuint colormapNearTexture = 0;
+    GLint colormapNearTextureUniform = -1;
+    GLint hasColormapNearUniform = -1;
+    GLint colormapNearColumnsUniform = -1;
+    GLint colormapNearRowsUniform = -1;
+    GLint colormapNearTileSizeUniform = -1;
+    GLint colormapNearNativeWidthUniform = -1;
+    GLint colormapNearNativeHeightUniform = -1;
+    bool hasColormapNear = false;
+    float colormapNearColumns = 0.0f;
+    float colormapNearRows = 0.0f;
+    float colormapNearTileSize = 0.0f;
+    float colormapNearNativeWidth = 0.0f;
+    float colormapNearNativeHeight = 0.0f;
     GLuint politicalReliefTexture = 0;
     GLint politicalReliefTextureUniform = -1;
     GLint hasPoliticalReliefUniform = -1;
@@ -1072,6 +1146,7 @@ MapRendererStatus MapRenderer::Open(
         && Load(api.GenTextures, "glGenTextures")
         && Load(api.BindTexture, "glBindTexture")
         && Load(api.TexImage2D, "glTexImage2D")
+        && Load(api.TexImage3D, "glTexImage3D")
         && Load(api.TexParameteri, "glTexParameteri")
         && Load(api.GenerateMipmap, "glGenerateMipmap")
         && Load(api.ActiveTexture, "glActiveTexture")
@@ -1311,6 +1386,20 @@ MapRendererStatus MapRenderer::Open(
         api.GetUniformLocation(impl_->program, "uColormapClose");
     impl_->hasColormapCloseUniform =
         api.GetUniformLocation(impl_->program, "uHasColormapClose");
+    impl_->colormapNearTextureUniform =
+        api.GetUniformLocation(impl_->program, "uColormapNear");
+    impl_->hasColormapNearUniform =
+        api.GetUniformLocation(impl_->program, "uHasColormapNear");
+    impl_->colormapNearColumnsUniform =
+        api.GetUniformLocation(impl_->program, "uColormapNearColumns");
+    impl_->colormapNearRowsUniform =
+        api.GetUniformLocation(impl_->program, "uColormapNearRows");
+    impl_->colormapNearTileSizeUniform =
+        api.GetUniformLocation(impl_->program, "uColormapNearTileSize");
+    impl_->colormapNearNativeWidthUniform =
+        api.GetUniformLocation(impl_->program, "uColormapNearNativeWidth");
+    impl_->colormapNearNativeHeightUniform =
+        api.GetUniformLocation(impl_->program, "uColormapNearNativeHeight");
     impl_->politicalReliefTextureUniform =
         api.GetUniformLocation(impl_->program, "uPoliticalRelief");
     impl_->hasPoliticalReliefUniform =
@@ -1567,6 +1656,23 @@ MapRendererStatus MapRenderer::Open(
         api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     }
+
+    // The Phase 3 tiled near-field array -- a different target
+    // (GL_TEXTURE_2D_ARRAY, via TexImage3D for the layer/depth argument
+    // GL_TEXTURE_2D has no room for), so it cannot share the GL_TEXTURE_2D
+    // loop above. A 1x1, single-layer placeholder until SetTerrainColormapNear.
+    api.GenTextures(1, &impl_->colormapNearTexture);
+    api.BindTexture(GL_TEXTURE_2D_ARRAY, impl_->colormapNearTexture);
+    api.TexImage3D(
+        GL_TEXTURE_2D_ARRAY, 0, static_cast<GLint>(GL_RGBA8), 1, 1, 1, 0,
+        GL_RGBA, GL_UNSIGNED_BYTE, &midGrey
+    );
+    api.TexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    api.TexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    api.TexParameteri(
+        GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    api.TexParameteri(
+        GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 
     // The ocean surface tile. Unlike the detail sheet this is one seamless
     // pattern, not a grid of cells, so REPEAT is safe and correct here.
@@ -1889,7 +1995,7 @@ void MapRenderer::Close()
         }
         if (api.DeleteTextures != nullptr)
         {
-            const GLuint textures[22] = {
+            const GLuint textures[23] = {
                 impl_->indexTexture,
                 impl_->paletteTexture,
                 impl_->colourTarget,
@@ -1903,6 +2009,7 @@ void MapRenderer::Close()
                 impl_->detailAlphaTexture,
                 impl_->colormapTexture,
                 impl_->colormapCloseTexture,
+                impl_->colormapNearTexture,
                 impl_->colormapWaterTexture,
                 impl_->oceanTexture,
                 impl_->waterBlurTexture,
@@ -2274,6 +2381,53 @@ void MapRenderer::SetTerrainColormapClose(
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     impl_->hasColormapClose = true;
+}
+
+void MapRenderer::SetTerrainColormapNear(
+    const std::vector<std::uint8_t>& rgba,
+    std::uint32_t tileSize,
+    std::uint32_t columns,
+    std::uint32_t rows,
+    std::uint32_t nativeWidth,
+    std::uint32_t nativeHeight
+)
+{
+    if (impl_ == nullptr || tileSize == 0 || columns == 0 || rows == 0
+        || nativeWidth == 0 || nativeHeight == 0
+        || rgba.size() != static_cast<std::size_t>(tileSize) * tileSize * 4u
+            * columns * rows)
+    {
+        return;
+    }
+    Api& api = impl_->api;
+    api.BindTexture(GL_TEXTURE_2D_ARRAY, impl_->colormapNearTexture);
+    api.TexImage3D(
+        GL_TEXTURE_2D_ARRAY, 0, static_cast<GLint>(GL_RGBA8),
+        static_cast<GLsizei>(tileSize), static_cast<GLsizei>(tileSize),
+        static_cast<GLsizei>(columns * rows), 0,
+        GL_RGBA, GL_UNSIGNED_BYTE, rgba.data()
+    );
+    api.GenerateMipmap(GL_TEXTURE_2D_ARRAY);
+    api.TexParameteri(
+        GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    api.TexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    // 0 when unsupported/unqueried -- see the Open() comment.
+    if (impl_->maxAnisotropy > 0.0f)
+    {
+        api.TexParameterf(
+            GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_ANISOTROPY_EXT,
+            impl_->maxAnisotropy);
+    }
+    api.TexParameteri(
+        GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    api.TexParameteri(
+        GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    impl_->colormapNearColumns = static_cast<float>(columns);
+    impl_->colormapNearRows = static_cast<float>(rows);
+    impl_->colormapNearTileSize = static_cast<float>(tileSize);
+    impl_->colormapNearNativeWidth = static_cast<float>(nativeWidth);
+    impl_->colormapNearNativeHeight = static_cast<float>(nativeHeight);
+    impl_->hasColormapNear = true;
 }
 
 void MapRenderer::SetPoliticalRelief(
@@ -2830,6 +2984,20 @@ void MapRenderer::Draw(
     api.ActiveTexture(GL_TEXTURE13);
     api.BindTexture(GL_TEXTURE_2D, impl_->colormapCloseTexture);
     api.Uniform1i(impl_->colormapCloseTextureUniform, 13);
+    api.ActiveTexture(GL_TEXTURE18);
+    api.BindTexture(GL_TEXTURE_2D_ARRAY, impl_->colormapNearTexture);
+    api.Uniform1i(impl_->colormapNearTextureUniform, 18);
+    api.Uniform1f(
+        impl_->colormapNearColumnsUniform, impl_->colormapNearColumns);
+    api.Uniform1f(impl_->colormapNearRowsUniform, impl_->colormapNearRows);
+    api.Uniform1f(
+        impl_->colormapNearTileSizeUniform, impl_->colormapNearTileSize);
+    api.Uniform1f(
+        impl_->colormapNearNativeWidthUniform,
+        impl_->colormapNearNativeWidth);
+    api.Uniform1f(
+        impl_->colormapNearNativeHeightUniform,
+        impl_->colormapNearNativeHeight);
     api.ActiveTexture(GL_TEXTURE17);
     api.BindTexture(GL_TEXTURE_2D, impl_->politicalReliefTexture);
     api.Uniform1i(impl_->politicalReliefTextureUniform, 17);
@@ -2865,6 +3033,8 @@ void MapRenderer::Draw(
         impl_->hasPoliticalRelief ? 1 : 0);
     api.Uniform1i(
         impl_->hasColormapCloseUniform, impl_->hasColormapClose ? 1 : 0);
+    api.Uniform1i(
+        impl_->hasColormapNearUniform, impl_->hasColormapNear ? 1 : 0);
     api.Uniform1i(impl_->hasColormapWaterUniform,
         impl_->hasColormapWater ? 1 : 0);
     api.Uniform1i(impl_->hasOceanUniform, impl_->hasOcean ? 1 : 0);

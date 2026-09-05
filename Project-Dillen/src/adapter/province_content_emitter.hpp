@@ -112,6 +112,23 @@ struct ProvinceContentOptions
     // whole point is that it still has more to show up close. Empty -> no
     // asset, and the runtime falls back to terrainColormap at every zoom.
     std::filesystem::path terrainColormapClose;
+    std::string colormapNearAssetName = "dillen.map.world_colormap_near";
+    // The SAME source as terrainColormapClose (not re-read from disk twice),
+    // sliced into a grid of colormapNearTileSize square tiles at the
+    // source's own native resolution -- no downscale at all, unlike
+    // terrainColormapClose -- and packed as consecutive layers of one
+    // texture array. Phase 3 of the LOD/material plan: the "near" tier the
+    // user asked for is genuinely tiled/chunked rather than one more
+    // (still finite) baked image, so it does not run into the same
+    // magnify-a-fixed-number-of-pixels blur terrainColormapClose does at
+    // the closest reachable camera distance. Edge tiles that run past the
+    // source's real bounds are zero-padded in the packed buffer; the
+    // shader that samples this array computes its UV from nativeWidth/
+    // nativeHeight (below), so it can never actually reach into that
+    // padding. Only built when terrainColormapClose is also set (its
+    // decode is shared); leave colormapNearAssetName as-is and this still
+    // emits nothing if terrainColormapClose is empty.
+    std::uint32_t colormapNearTileSize = 1024;
     std::string colormapWaterAssetName = "dillen.map.world_colormap_water";
     // map/source/terrain/colormap_water.dds -- full raster resolution,
     // uncompressed. Downscaled the same way the sheet is; the runtime paints
@@ -214,6 +231,8 @@ struct ProvinceContentReport
     std::uint64_t colormapBytes = 0;
     std::string colormapCloseDigest;
     std::uint64_t colormapCloseBytes = 0;
+    std::string colormapNearDigest;
+    std::uint64_t colormapNearBytes = 0;
     std::string colormapWaterDigest;
     std::uint64_t colormapWaterBytes = 0;
     std::string oceanDigest;

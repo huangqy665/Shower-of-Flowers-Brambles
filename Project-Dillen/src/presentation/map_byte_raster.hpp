@@ -68,10 +68,24 @@ struct MapTexture
 {
     MapByteRasterStatus status = MapByteRasterStatus::Ok;
     std::string message;
+    // For a plain texture, the whole image. For a tiled array
+    // (map_colormap_near), ONE layer's dimensions -- every layer is this
+    // same size, padding included; see gridColumns/gridRows.
     std::uint32_t width = 0;
     std::uint32_t height = 0;
     // 0 unless the asset declares cells_per_side (the detail sheet does).
     std::uint32_t cellsPerSide = 0;
+    // 0 unless the asset declares grid_columns/grid_rows (map_colormap_near
+    // does) -- then rgba holds gridColumns * gridRows consecutive
+    // width * height * 4 layers, row-major (layer = row * gridColumns +
+    // column), and nativeWidth/nativeHeight are the TRUE pixel size of the
+    // source the tiles were sliced from (needed to map a UV into a tile
+    // without reaching into an edge tile's zero-padding -- see
+    // PackTextureTiles in the emitter for why).
+    std::uint32_t gridColumns = 0;
+    std::uint32_t gridRows = 0;
+    std::uint32_t nativeWidth = 0;
+    std::uint32_t nativeHeight = 0;
     std::vector<std::uint8_t> rgba;
 
     explicit operator bool() const noexcept
@@ -80,8 +94,9 @@ struct MapTexture
     }
 };
 
-// `kind` must be "map_detail_texture", "map_detail_alpha", "map_colormap" or
-// "map_colormap_water".
+// `kind` must be "map_detail_texture", "map_detail_alpha", "map_colormap",
+// "map_colormap_close", "map_colormap_near" or "map_colormap_water" (plus
+// the other map_* texture kinds the renderer declares -- see the .cpp).
 MapTexture LoadMapTexture(const kernel::PresentationAsset& asset);
 
 }

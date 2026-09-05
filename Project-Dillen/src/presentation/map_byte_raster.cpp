@@ -228,7 +228,8 @@ MapTexture LoadMapTexture(const kernel::PresentationAsset& asset)
         && asset.kind != "map_sea_normal" && asset.kind != "map_shimmer_noise"
         && asset.kind != "map_overlay_tile" && asset.kind != "map_water_blur"
         && asset.kind != "map_grain_noise"
-        && asset.kind != "map_political_relief")
+        && asset.kind != "map_political_relief"
+        && asset.kind != "map_colormap_near")
     {
         return fail(MapByteRasterStatus::AssetKindMismatch,
             "asset '" + asset.canonicalName + "' is a " + asset.kind);
@@ -259,6 +260,29 @@ MapTexture LoadMapTexture(const kernel::PresentationAsset& asset)
             texture.cellsPerSide = value;
         }
     }
+    // A tiled array (map_colormap_near): all four are always declared
+    // together, so finding one is enough to look for the rest.
+    const auto gridColumns = asset.properties.find("grid_columns");
+    if (gridColumns != asset.properties.end())
+    {
+        std::uint32_t value = 0;
+        if (ReadUnsigned(asset, "grid_columns", value, message))
+        {
+            texture.gridColumns = value;
+        }
+        if (ReadUnsigned(asset, "grid_rows", value, message))
+        {
+            texture.gridRows = value;
+        }
+        if (ReadUnsigned(asset, "native_width", value, message))
+        {
+            texture.nativeWidth = value;
+        }
+        if (ReadUnsigned(asset, "native_height", value, message))
+        {
+            texture.nativeHeight = value;
+        }
+    }
 
     const std::filesystem::path payload =
         std::filesystem::path(asset.source.physicalDirectory)
@@ -283,8 +307,12 @@ MapTexture LoadMapTexture(const kernel::PresentationAsset& asset)
             "payload digest " + digest + " does not match the declared "
                 + asset.assetDigest);
     }
+    const std::size_t layers = texture.gridColumns > 0 && texture.gridRows > 0
+        ? static_cast<std::size_t>(texture.gridColumns) * texture.gridRows
+        : 1u;
     const std::size_t expected =
-        static_cast<std::size_t>(texture.width) * texture.height * 4u;
+        static_cast<std::size_t>(texture.width) * texture.height * 4u
+            * layers;
     if (bytes.size() != expected)
     {
         return fail(MapByteRasterStatus::DimensionMismatch,

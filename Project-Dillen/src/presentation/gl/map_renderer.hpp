@@ -217,6 +217,22 @@ public:
         std::uint32_t width,
         std::uint32_t height
     );
+    // Phase 3 of the LOD/material plan: a genuinely tiled/chunked near
+    // -field tier -- `rgba` holds columns * rows layers of tileSize x
+    // tileSize each, row-major, at the source's own native resolution (no
+    // downscale). Takes SetTerrainColormapClose's old place in the zoom
+    // cross-fade when present; that call is still the fallback if this one
+    // is never made. `nativeWidth`/`nativeHeight` are the TRUE source pixel
+    // dimensions (needed so the shader's UV math cannot reach into an edge
+    // tile's zero-padding) -- see the emitter's PackTextureTiles comment.
+    void SetTerrainColormapNear(
+        const std::vector<std::uint8_t>& rgba,
+        std::uint32_t tileSize,
+        std::uint32_t columns,
+        std::uint32_t rows,
+        std::uint32_t nativeWidth,
+        std::uint32_t nativeHeight
+    );
     // A desaturated, same-geometry relief shading of the same baked art,
     // applied to the flat POLITICAL colour (not the terrain layer) at a
     // low, capped weight -- always on when set, not gated by mode or by

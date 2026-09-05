@@ -525,6 +525,65 @@ void CopyDetailTile(
     }
 }
 
+// Slices a source RGBA8 image, at its own native resolution (no
+// downscale), into a grid of tileSize-square tiles, row-major, packed as
+// consecutive layers of one buffer -- the payload of a texture array, for
+// the Phase 3 tiled/chunked near-field material tier.
+//
+// A tile that runs past the source's real width or height (the source's
+// dimensions are essentially never an exact multiple of tileSize) is
+// zero-padded rather than clipped or stretched. That padding is never
+// actually sampled: the shader that reads this array computes its UV from
+// the TRUE source width/height (emitted alongside as native_width /
+// native_height), not from columns*tileSize, so a fragment's tile-local
+// coordinate can never exceed that tile's real content -- it just never
+// asks for the fictional pixels past it.
+std::vector<std::uint8_t> PackTextureTiles(
+    const std::vector<std::uint8_t>& source,
+    std::uint32_t sourceWidth,
+    std::uint32_t sourceHeight,
+    std::uint32_t tileSize,
+    std::uint32_t columns,
+    std::uint32_t rows
+)
+{
+    std::vector<std::uint8_t> out(
+        static_cast<std::size_t>(columns) * rows * tileSize * tileSize * 4u,
+        0u);
+    for (std::uint32_t row = 0; row < rows; ++row)
+    {
+        for (std::uint32_t col = 0; col < columns; ++col)
+        {
+            const std::uint32_t layer = row * columns + col;
+            const std::size_t layerOffset = static_cast<std::size_t>(layer)
+                * tileSize * tileSize * 4u;
+            const std::uint32_t originX = col * tileSize;
+            const std::uint32_t originY = row * tileSize;
+            const std::uint32_t copyWidth = originX < sourceWidth
+                ? (tileSize < sourceWidth - originX
+                    ? tileSize : sourceWidth - originX)
+                : 0u;
+            const std::uint32_t copyHeight = originY < sourceHeight
+                ? (tileSize < sourceHeight - originY
+                    ? tileSize : sourceHeight - originY)
+                : 0u;
+            for (std::uint32_t y = 0; y < copyHeight; ++y)
+            {
+                const std::uint8_t* src = source.data()
+                    + (static_cast<std::size_t>(originY + y) * sourceWidth
+                        + originX) * 4u;
+                std::uint8_t* dst = out.data() + layerOffset
+                    + static_cast<std::size_t>(y) * tileSize * 4u;
+                for (std::uint32_t x = 0; x < copyWidth * 4u; ++x)
+                {
+                    dst[x] = src[x];
+                }
+            }
+        }
+    }
+    return out;
+}
+
 // Accumulates one Package: its files on disk and the sources its content
 // digest is taken over.
 //
@@ -1171,7 +1230,7 @@ ProvinceContentReport EmitProvinceContent(
         ++report.files;
     }
 
-    PackageWriter presentation(presentationRoot, 21);
+    PackageWriter presentation(presentationRoot, 22);
     std::string asset;
     asset += "presentation_asset = {\n";
     asset += "    name = " + options.rasterAssetName + "\n";
@@ -1552,6 +1611,36 @@ ProvinceContentReport EmitProvinceContent(
         {
             return Fail(ProvinceContentStatus::WriteFailed,
                 "close-zoom terrain colour map texture");
+        }
+
+        // --- the same source again, tiled at native resolution ----------
+        const std::uint32_t tileSize = options.colormapNearTileSize;
+        if (tileSize > 0)
+        {
+            const std::uint32_t columns =
+                (sourceWidth + tileSize - 1) / tileSize;
+            const std::uint32_t rows =
+                (sourceHeight + tileSize - 1) / tileSize;
+            const std::vector<std::uint8_t> tiled = PackTextureTiles(
+                source, sourceWidth, sourceHeight, tileSize, columns, rows);
+            const std::string gridProperties =
+                "        grid_columns = " + std::to_string(columns) + "\n"
+                + "        grid_rows = " + std::to_string(rows) + "\n"
+                + "        native_width = " + std::to_string(sourceWidth)
+                + "\n"
+                + "        native_height = " + std::to_string(sourceHeight)
+                + "\n";
+            if (!emitTexture(tiled, tileSize, tileSize,
+                    "assets/rasters/world_colormap_near.dtexture",
+                    "assets/world_colormap_near.dasset",
+                    options.colormapNearAssetName,
+                    "map_colormap_near",
+                    gridProperties,
+                    report.colormapNearDigest, report.colormapNearBytes))
+            {
+                return Fail(ProvinceContentStatus::WriteFailed,
+                    "near-zoom terrain colour tile array");
+            }
         }
     }
 
