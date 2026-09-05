@@ -2,11 +2,11 @@ presentation_asset = {
     name = dillen.map.world_terrain_detail
     kind = map_detail_texture
     asset = rasters/world_detail.dtexture
-    asset_digest = "dca6b53c3961a56ad96fd725455e53a796b17874f688782475a6fc22c7a67890"
+    asset_digest = "d2b17f35c1a98ad0ce2b566dd1814f47f585dac1485c00407a36723a940cdde2"
     properties = {
         format = rgba8
-        width = 512
-        height = 512
-        cells_per_side = 4
+        width = 2048
+        height = 2048
+        cells_per_side = 16
     }
 }

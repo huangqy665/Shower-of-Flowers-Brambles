@@ -180,6 +180,19 @@ public:
     );
     void SetTerrainMix(float mix);
 
+    // terrain.bmp's own raw byte, one per pixel, same row order and
+    // dimensions as SetTerrainRaster's categories -- NOT collapsed through
+    // terrain.txt to a category position. Only the terrain detail sheet's
+    // cell-selection reads this (see uDetailCells' shader comment); every
+    // other use of "what kind of ground is this" stays on SetTerrainRaster's
+    // category. Optional -- without it the detail sheet falls back to
+    // indexing by category, as before this raster existed.
+    void SetTerrainRaw(
+        const std::vector<std::uint8_t>& raw,
+        std::uint32_t width,
+        std::uint32_t height
+    );
+
     // The terrain detail sheet and its blend map, both RGBA8. The sheet is
     // cellsPerSide x cellsPerSide distinct tiling ground patterns packed into
     // one square; a category tiles the one cell it is assigned (by category

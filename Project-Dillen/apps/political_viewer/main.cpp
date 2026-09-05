@@ -162,6 +162,8 @@ int main(int argc, char** argv)
         FindAsset(session.PresentationAssets(), "font");
     const kernel::PresentationAsset* terrainAsset =
         FindAsset(session.PresentationAssets(), "map_terrain_raster");
+    const kernel::PresentationAsset* terrainRawAsset =
+        FindAsset(session.PresentationAssets(), "map_terrain_raw");
     const kernel::PresentationAsset* waterAsset =
         FindAsset(session.PresentationAssets(), "map_water_raster");
     const kernel::PresentationAsset* detailAsset =
@@ -349,6 +351,22 @@ int main(int argc, char** argv)
         {
             std::cerr << "political viewer: the terrain raster did not load: "
                       << terrain.message << '\n';
+        }
+    }
+    if (terrainRawAsset != nullptr)
+    {
+        const presentation::MapByteRaster terrainRaw =
+            presentation::LoadMapByteRaster(*terrainRawAsset);
+        if (terrainRaw)
+        {
+            renderer.SetTerrainRaw(
+                terrainRaw.values, terrainRaw.width, terrainRaw.height);
+        }
+        else
+        {
+            std::cerr
+                << "political viewer: the raw terrain raster did not load: "
+                << terrainRaw.message << '\n';
         }
     }
     if (detailAsset != nullptr)

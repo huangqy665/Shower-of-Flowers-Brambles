@@ -660,6 +660,7 @@ ProvinceRasterImport ImportProvinceRaster(
             result.terrainCategories = definitions.categories;
             waterCategory = definitions.WaterCategory();
             result.terrainByPixel.assign(terrain.size(), 0xFFu);
+            result.terrainRawByPixel = terrain;
             for (std::size_t at = 0; at < terrain.size(); ++at)
             {
                 const std::int16_t category =

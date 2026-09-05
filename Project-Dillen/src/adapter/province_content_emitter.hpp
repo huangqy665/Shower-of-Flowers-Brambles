@@ -83,17 +83,31 @@ struct ProvinceContentOptions
     // Emitted only when the import carried the corresponding pixels -- a plain
     // corpus with no terrain.txt or rivers.bmp produces neither asset.
     std::string terrainAssetName = "dillen.map.world_terrain";
+    // ProvinceRasterImport::terrainRawByPixel -- terrain.bmp's own raw byte,
+    // not collapsed to a terrainCategories position. See that field's own
+    // comment: the real terrain shader indexes texturesheet.tga's atlas by
+    // this raw byte directly (col = byte % 16, row = byte / 16), not by the
+    // broad category, so ground-texture selection needs it kept apart from
+    // terrainAssetName's raster rather than folded into it.
+    std::string terrainRawAssetName = "dillen.map.world_terrain_raw";
     std::string waterAssetName = "dillen.map.world_water";
     std::string detailAssetName = "dillen.map.world_terrain_detail";
     std::string terrainAlphaAssetName = "dillen.map.world_terrain_alpha";
     // The corpus's terrain detail sheet and blend map -- HOI3's
-    // map/source/terrain/texturesheet.tga and terrainalpha.tga. The sheet is
-    // box-filtered down to `detailSheetSize` per side before it is emitted: 12
-    // MB of tiling ground pattern is far more than a world map samples. Both
+    // map/source/terrain/texturesheet.tga and terrainalpha.tga. The sheet's
+    // own real terrain shader (gfx/FX/terrain_2_0.fx, GenerateTiles) reveals
+    // its true layout: a 16x16 grid of 128x128 cells (2048x2048 native),
+    // indexed directly by terrain.bmp's raw byte (col = byte % 16,
+    // row = byte / 16), not by a downsampled/curated handful of cells --
+    // `detailSheetSize` must stay a multiple of 16 for that math to land on
+    // whole pixels. Left at the sheet's own native 2048 by default: 16 MB
+    // for the correct, full-resolution atlas is a small price against the
+    // alternative (blurring cells that are meant to look distinct). Both
     // empty -> neither asset.
     std::filesystem::path terrainDetailSheet;
     std::filesystem::path terrainAlphaMap;
-    std::uint32_t detailSheetSize = 512;
+    std::uint32_t detailSheetSize = 2048;
+    std::uint32_t detailCellsPerSide = 16;
     std::string colormapAssetName = "dillen.map.world_colormap";
     // HOI3's own baked land colour -- map/source/terrain/colormap_no_shadow.dds
     // (BC2). It carries no water of its own; the runtime paints it on land
@@ -220,6 +234,9 @@ struct ProvinceContentReport
     std::string terrainDigest;
     std::uint64_t terrainBytes = 0;
     std::uint32_t terrainRuns = 0;
+    std::string terrainRawDigest;
+    std::uint64_t terrainRawBytes = 0;
+    std::uint32_t terrainRawRuns = 0;
     std::string waterDigest;
     std::uint64_t waterBytes = 0;
     std::uint32_t waterRuns = 0;

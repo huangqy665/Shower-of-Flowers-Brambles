@@ -345,8 +345,12 @@ int main()
             presentation::LoadMapTexture(*detailAsset);
         Check(static_cast<bool>(detail),
             "the detail texture did not load: " + detail.message);
-        Check(detail.width == 512 && detail.height == 512
-                && detail.cellsPerSide == 4,
+        // texturesheet.tga's real, confirmed-via-shader-source layout: a
+        // 16x16 grid at its own native 2048x2048 (see
+        // ProvinceContentOptions::detailSheetSize's comment) -- not the
+        // earlier hand-curated 4x4/512 atlas this replaced.
+        Check(detail.width == 2048 && detail.height == 2048
+                && detail.cellsPerSide == 16,
             "the detail texture is the wrong shape");
         Check(detail.rgba.size()
                 == static_cast<std::size_t>(detail.width) * detail.height * 4u,

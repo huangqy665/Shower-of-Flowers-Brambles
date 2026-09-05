@@ -165,6 +165,20 @@ struct ProvinceRasterImport
     // frame, mostly). Empty unless BOTH `terrain` and `terrainDefinitions`
     // were given.
     std::vector<std::uint8_t> terrainByPixel;
+    // The SAME pixels, but terrain.bmp's own raw byte, not collapsed through
+    // terrain.txt's tile definitions to a `terrainCategories` position.
+    // terrain.txt's fine-grained tile definitions (mountain1..8, field1..16,
+    // ...) each pin one such byte to both a broad category (what
+    // terrainByPixel carries) AND a texturesheet.tga atlas cell -- the
+    // corpus's own real terrain-shader (gfx/FX/terrain_2_0.fx,
+    // GenerateTiles) indexes that atlas directly by this raw byte
+    // (col = byte % 16, row = byte / 16), not by the broad category, so
+    // ground-texture selection needs this array, kept apart from
+    // terrainByPixel rather than replacing it: the broad category is still
+    // what water/gameplay classification and the flat fallback colour read.
+    // Same size and row order as terrainByPixel; empty under the same
+    // condition.
+    std::vector<std::uint8_t> terrainRawByPixel;
     std::vector<TerrainCategory> terrainCategories;
     // How many pixels fell to 0xFF -- a corpus whose terrain.txt and
     // terrain.bmp have drifted apart shows up here as a large number.

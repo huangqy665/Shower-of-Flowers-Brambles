@@ -71,6 +71,7 @@ constexpr GLenum GL_TEXTURE15 = 0x84CF;
 constexpr GLenum GL_TEXTURE16 = 0x84D0;
 constexpr GLenum GL_TEXTURE17 = 0x84D1;
 constexpr GLenum GL_TEXTURE18 = 0x84D2;
+constexpr GLenum GL_TEXTURE19 = 0x84D3;
 // GL_EXT_texture_filter_anisotropic. Not core GL 3.3, but supported nearly
 // everywhere; see the Open() comment on why this is queried rather than
 // assumed.
@@ -278,6 +279,15 @@ uniform usampler2D uTerrainTexture;
 uniform sampler2D uTerrainPalette;
 uniform float uTerrainMix;
 uniform int uHasTerrain;
+// terrain.bmp's own raw byte, same row order and dimensions as uTerrainTexture
+// but NOT collapsed through terrain.txt to a uTerrainPalette position -- the
+// corpus's own terrain shader (gfx/FX/terrain_2_0.fx, GenerateTiles) indexes
+// its detail atlas by this byte directly (col = byte % 16, row = byte / 16),
+// so it is what uDetailCells' cell-selection math below needs, not category.
+// Optional: uHasTerrainRaw gates it, falling back to category (see below) for
+// a corpus/content tree built before this raster existed.
+uniform usampler2D uTerrainRawTexture;
+uniform int uHasTerrainRaw;
 // The detail sheet is a tiling greyscale ground pattern (HOI3's is meant to
 // be lit by a colour map this does not have); used here as a multiplicative
 // grain on the flat category colour. uDetailAlpha adds large-scale variation
@@ -488,6 +498,15 @@ void main()
                 texelFetch(uTerrainPalette, ivec2(int(category), 0), 0).rgb;
         }
     }
+    // The raw byte, alongside category -- same texel, a different raster.
+    // Only the Detail block below reads this; everything else (isWater, the
+    // flat/political colour) stays on the broad category above.
+    uint rawTerrain = 255u;
+    if (uHasTerrainRaw == 1)
+    {
+        ivec2 rawTexel = ivec2(mapPoint * (uIndexSize - vec2(1.0)));
+        rawTerrain = texelFetch(uTerrainRawTexture, rawTexel, 0).r;
+    }
 
     // ---- Political tint ---------------------------------------------------
     // Not a material layer: this shades who OWNS the ground, not what the
@@ -602,6 +621,11 @@ void main()
             {
                 colour = vec4(mix(albedo, colour.rgb, 0.8), colour.a);
             }
+)";
+// A second split within what was already Part2 -- see kFragmentShaderPart1's
+// comment for why this keeps happening: MSVC's 65535-byte string literal cap,
+// hit again as this part alone grew past it with the raw-terrain comments.
+const char* kFragmentShaderPart2b = R"(
             // ---- Normal: real lighting, ocean only ---------------------
             // Still dormant (showWaveDetail stays false) pending Phase 2's
             // dynamic, zoom-aware tiling -- three rounds of tiling/weight
@@ -680,10 +704,19 @@ void main()
             if (!isWater && uHasDetail == 1 && uDetailCells > 0)
             {
                 // Fine grain from the detail sheet, tiled inside ONE cell of
-                // the atlas -- chosen by category, so every kind of ground
-                // tiles ITS OWN pattern rather than the whole sheet at once.
+                // the atlas. Indexed by the raw terrain.bmp byte when that
+                // raster is present -- matching the corpus's own terrain
+                // shader (col = byte % 16, row = byte / 16, i.e. exactly
+                // mod/div by cells once uDetailCells is 16), which keeps
+                // every one of terrain.txt's ~230 fine-grained tiles
+                // (mountain1..8, field1..16, ...) on its own atlas cell
+                // rather than collapsing them to one of 11 broad categories.
+                // Falls back to category for older content with no raw
+                // raster.
                 float cells = float(uDetailCells);
-                float cellIndex = mod(float(category), cells * cells);
+                float cellIndex = uHasTerrainRaw == 1
+                    ? mod(float(rawTerrain), cells * cells)
+                    : mod(float(category), cells * cells);
                 vec2 cellOrigin =
                     vec2(mod(cellIndex, cells), floor(cellIndex / cells))
                         / cells;
@@ -944,6 +977,10 @@ struct MapRenderer::Impl
     GLint terrainPaletteUniform = -1;
     GLint terrainMixUniform = -1;
     GLint hasTerrainUniform = -1;
+    GLuint terrainRawTexture = 0;
+    GLint terrainRawTextureUniform = -1;
+    GLint hasTerrainRawUniform = -1;
+    bool hasTerrainRaw = false;
     GLint detailTextureUniform = -1;
     GLint detailAlphaUniform = -1;
     GLint hasDetailUniform = -1;
@@ -1321,7 +1358,8 @@ MapRendererStatus MapRenderer::Open(
     }
     const GLuint fragment = compile(
         GL_FRAGMENT_SHADER,
-        {kFragmentShaderPart1, kFragmentShaderPart2, kFragmentShaderPart3});
+        {kFragmentShaderPart1, kFragmentShaderPart2, kFragmentShaderPart2b,
+         kFragmentShaderPart3});
     if (fragment == 0)
     {
         api.DeleteShader(vertex);
@@ -1370,6 +1408,10 @@ MapRendererStatus MapRenderer::Open(
         api.GetUniformLocation(impl_->program, "uTerrainMix");
     impl_->hasTerrainUniform =
         api.GetUniformLocation(impl_->program, "uHasTerrain");
+    impl_->terrainRawTextureUniform =
+        api.GetUniformLocation(impl_->program, "uTerrainRawTexture");
+    impl_->hasTerrainRawUniform =
+        api.GetUniformLocation(impl_->program, "uHasTerrainRaw");
     impl_->detailTextureUniform =
         api.GetUniformLocation(impl_->program, "uDetailTexture");
     impl_->detailAlphaUniform =
@@ -1586,12 +1628,15 @@ MapRendererStatus MapRenderer::Open(
     // --- terrain and river textures ---
     //
     // Created empty, sized to the raster, filled later by SetTerrainRaster /
-    // SetRiverRaster. A map with neither leaves uHasTerrain / uRiversVisible
-    // off and never samples them. R8UI, texelFetch, no filtering -- a
-    // category index is identity data like a province index.
+    // SetRiverRaster / SetTerrainRaw. A map with none of these leaves
+    // uHasTerrain / uRiversVisible / uHasTerrainRaw off and never samples
+    // them. R8UI, texelFetch, no filtering -- a category index (or the raw
+    // byte) is identity data like a province index.
     const std::vector<std::uint8_t> emptyBytes(
         static_cast<std::size_t>(raster.width) * raster.height, 255u);
-    for (GLuint* texture : {&impl_->terrainTexture, &impl_->waterTexture})
+    for (GLuint* texture :
+        {&impl_->terrainTexture, &impl_->waterTexture,
+         &impl_->terrainRawTexture})
     {
         api.GenTextures(1, texture);
         api.BindTexture(GL_TEXTURE_2D, *texture);
@@ -1995,7 +2040,7 @@ void MapRenderer::Close()
         }
         if (api.DeleteTextures != nullptr)
         {
-            const GLuint textures[23] = {
+            const GLuint textures[24] = {
                 impl_->indexTexture,
                 impl_->paletteTexture,
                 impl_->colourTarget,
@@ -2004,6 +2049,7 @@ void MapRenderer::Close()
                 impl_->atlasTexture,
                 impl_->terrainTexture,
                 impl_->terrainPaletteTexture,
+                impl_->terrainRawTexture,
                 impl_->waterTexture,
                 impl_->detailTexture,
                 impl_->detailAlphaTexture,
@@ -2237,6 +2283,33 @@ void MapRenderer::SetTerrainMix(float mix)
     {
         impl_->terrainMix = mix < 0.0f ? 0.0f : (mix > 1.0f ? 1.0f : mix);
     }
+}
+
+void MapRenderer::SetTerrainRaw(
+    const std::vector<std::uint8_t>& raw,
+    std::uint32_t width,
+    std::uint32_t height
+)
+{
+    if (impl_ == nullptr
+        || raw.size() != static_cast<std::size_t>(width) * height
+        || width != impl_->rasterWidth
+        || height != impl_->rasterHeight)
+    {
+        return;
+    }
+    Api& api = impl_->api;
+    api.BindTexture(GL_TEXTURE_2D, impl_->terrainRawTexture);
+    api.TexImage2D(
+        GL_TEXTURE_2D, 0, static_cast<GLint>(GL_R8UI),
+        static_cast<GLsizei>(width), static_cast<GLsizei>(height), 0,
+        GL_RED_INTEGER, GL_UNSIGNED_BYTE, raw.data()
+    );
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    impl_->hasTerrainRaw = true;
 }
 
 void MapRenderer::SetTerrainDetail(
@@ -2966,6 +3039,9 @@ void MapRenderer::Draw(
     api.ActiveTexture(GL_TEXTURE3);
     api.BindTexture(GL_TEXTURE_2D, impl_->terrainPaletteTexture);
     api.Uniform1i(impl_->terrainPaletteUniform, 3);
+    api.ActiveTexture(GL_TEXTURE19);
+    api.BindTexture(GL_TEXTURE_2D, impl_->terrainRawTexture);
+    api.Uniform1i(impl_->terrainRawTextureUniform, 19);
     api.ActiveTexture(GL_TEXTURE4);
     api.BindTexture(GL_TEXTURE_2D, impl_->waterTexture);
     api.Uniform1i(impl_->waterTextureUniform, 4);
@@ -3025,6 +3101,8 @@ void MapRenderer::Draw(
     api.Uniform1f(impl_->terrainMixUniform,
         static_cast<GLfloat>(impl_->terrainMix));
     api.Uniform1i(impl_->hasTerrainUniform, impl_->hasTerrain ? 1 : 0);
+    api.Uniform1i(
+        impl_->hasTerrainRawUniform, impl_->hasTerrainRaw ? 1 : 0);
     api.Uniform1i(impl_->hasDetailUniform, impl_->hasDetail ? 1 : 0);
     api.Uniform1i(impl_->detailCellsUniform, impl_->detailCells);
     api.Uniform1i(impl_->hasColormapUniform, impl_->hasColormap ? 1 : 0);
