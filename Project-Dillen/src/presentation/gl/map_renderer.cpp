@@ -66,6 +66,11 @@ constexpr GLenum GL_TEXTURE14 = 0x84CE;
 constexpr GLenum GL_TEXTURE15 = 0x84CF;
 constexpr GLenum GL_TEXTURE16 = 0x84D0;
 constexpr GLenum GL_TEXTURE17 = 0x84D1;
+// GL_EXT_texture_filter_anisotropic. Not core GL 3.3, but supported nearly
+// everywhere; see the Open() comment on why this is queried rather than
+// assumed.
+constexpr GLenum GL_TEXTURE_MAX_ANISOTROPY_EXT = 0x84FE;
+constexpr GLenum GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT = 0x84FF;
 constexpr GLenum GL_TEXTURE_MIN_FILTER = 0x2801;
 constexpr GLenum GL_TEXTURE_MAG_FILTER = 0x2800;
 constexpr GLenum GL_TEXTURE_WRAP_S = 0x2802;
@@ -158,6 +163,12 @@ struct Api
         GLenum, GLint, GLint, GLsizei, GLsizei, GLint, GLenum, GLenum,
         const void*) = nullptr;
     void (*TexParameteri)(GLenum, GLenum, GLint) = nullptr;
+    // Anisotropic filtering only -- GL_TEXTURE_MAX_ANISOTROPY_EXT takes a
+    // float, so the int-only setter above cannot express it. Both entry
+    // points are core (present since GL 1.1 / 1.0), unlike the anisotropy
+    // enum itself, which is the actual (near-universal) extension.
+    void (*TexParameterf)(GLenum, GLenum, GLfloat) = nullptr;
+    void (*GetFloatv)(GLenum, GLfloat*) = nullptr;
     void (*GenerateMipmap)(GLenum) = nullptr;
     void (*ActiveTexture)(GLenum) = nullptr;
     void (*DeleteTextures)(GLsizei, const GLuint*) = nullptr;
@@ -383,6 +394,24 @@ uniform float uPolarPad;
 // colour down to 0.85, never toward black.
 uniform sampler2D uPoliticalRelief;
 uniform int uHasPoliticalRelief;
+
+// Phase 2 of the LOD/material plan: a shared, smooth replacement for the
+// hard on/off distance and bend cutoffs several layers used to have
+// (base.dds's uCameraDistance < 0.8, the political relief's uBend > 0.02,
+// the still-dormant wave-detail layers' own combination of both) -- each
+// produced a visible pop crossing its threshold. Returns 1 when `value` is
+// at or below `nearEdge` (fully "in"), 0 at or above `farEdge` (fully
+// "out"), smoothstep-eased in between. Deliberately does NOT vary a
+// layer's tiling frequency by zoom -- interpolating a tile's own repeat
+// rate makes the pattern visibly slide across the ground as the frequency
+// changes, a worse artifact than the aliasing it would be trying to
+// avoid. Anti-aliasing at any fixed frequency is anisotropic filtering's
+// job (see uHasBase's callers for maxAnisotropy); this function only ever
+// fades a layer's blend weight in or out.
+float zoomWeight(float value, float nearEdge, float farEdge)
+{
+    return 1.0 - smoothstep(nearEdge, farEdge, value);
+}
 )";
 const char* kFragmentShaderPart2 = R"(
 void main()
@@ -445,11 +474,12 @@ void main()
     // stack blends away from as uTerrainMix rises, not the ground colour
     // itself. Always applied when present, not gated by mode or by
     // uTerrainMix -- see the uniform's own comment for why it is safe to
-    // leave unbranched. Globe-view only -- see uBend's comment. Off once
-    // the map is flat, matching flatBelowBend in the camera controller
-    // exactly, so it fades out right where that mode itself calls the map
-    // Flat.
-    if (uHasPoliticalRelief == 1 && uBend > 0.02)
+    // leave unbranched. Globe-view only -- see uBend's comment. Fades out
+    // smoothly as the map approaches Flat (Phase 2: was a hard uBend > 0.02
+    // cutoff, which popped visibly right at flatBelowBend; smoothstep over
+    // the same neighbourhood instead).
+    float politicalWeight = smoothstep(0.02, 0.15, uBend);
+    if (uHasPoliticalRelief == 1 && politicalWeight > 0.001)
     {
         vec3 relief = texture(uPoliticalRelief, mapPoint).rgb;
         float lum = dot(relief, vec3(0.299, 0.587, 0.114));
@@ -459,7 +489,7 @@ void main()
         // the overall result reads darker, not just higher-contrast --
         // closer to the reference game's own darker rendering.
         float factor = clamp(lum / 0.40, 0.0, 1.4);
-        float m = mix(1.0, factor, 0.9);
+        float m = mix(1.0, factor, 0.9 * politicalWeight);
         colour = vec4(colour.rgb * m, colour.a);
     }
 
@@ -671,8 +701,13 @@ const char* kFragmentShaderPart3 = R"(
     // strong against the reference game's own much fainter texture, and
     // now scoped to water (isWater, from the TerrainType/WaterMask read
     // near the top of this shader -- shared now, not a fetch of its own)
-    // instead of running everywhere.
-    if (uHasBase == 1 && uCameraDistance < 0.8 && isWater)
+    // instead of running everywhere. Phase 2: the distance gate was a hard
+    // uCameraDistance < 0.8 cutoff (a visible pop crossing it); zoomWeight
+    // fades the blend smoothly across a neighbourhood of that same
+    // distance instead, per this file's own zoomWeight comment on why the
+    // TILING itself still does not vary with it.
+    float baseWeight = zoomWeight(uCameraDistance, 0.6, 0.9);
+    if (uHasBase == 1 && baseWeight > 0.001 && isWater)
     {
         vec3 grain = texture(uBaseTexture, mapPoint * kBaseTiling).rgb;
         float lum = dot(grain, vec3(0.299, 0.587, 0.114));
@@ -684,7 +719,7 @@ const char* kFragmentShaderPart3 = R"(
             float noiseLum = dot(noise, vec3(0.299, 0.587, 0.114));
             m *= clamp(noiseLum / 0.5, 0.95, 1.05);
         }
-        colour = vec4(colour.rgb * m, colour.a);
+        colour = vec4(colour.rgb * mix(1.0, m, baseWeight), colour.a);
     }
 
     // ---- MacroVariation: map_overlay_tile.dds, both land and water -------
@@ -887,6 +922,10 @@ struct MapRenderer::Impl
     std::uint32_t rasterWidth = 0;
     std::uint32_t rasterHeight = 0;
     double uploadedBend = -1.0;
+    // 0 = unsupported/unqueried, meaning "do not set this parameter" to
+    // every call site that reads it. Otherwise the driver's own maximum,
+    // capped at 8x -- see the Open() comment.
+    GLfloat maxAnisotropy = 0.0f;
     std::vector<float> positions;
 
     // The overview inset: one textured quad at the flat (bend 0) map
@@ -1059,6 +1098,27 @@ MapRendererStatus MapRenderer::Open(
                   "not all available";
         Close();
         return MapRendererStatus::ExtensionMissing;
+    }
+
+    // Anisotropic filtering. Both entry points are core GL, so these loads
+    // essentially never fail on their own; kept out of the required chain
+    // above anyway, because the thing they are for -- the
+    // GL_TEXTURE_MAX_ANISOTROPY_EXT enum queried right after -- IS an
+    // extension, even a near-universal one, and this renderer has no
+    // GL_EXTENSIONS-string check to confirm it before asking. A driver
+    // without it leaves impl_->maxAnisotropy at its initial 0.0, which
+    // every call site below already treats as "do not set this".
+    if (Load(api.TexParameterf, "glTexParameterf")
+        && Load(api.GetFloatv, "glGetFloatv"))
+    {
+        GLfloat maxSupported = 0.0f;
+        api.GetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT, &maxSupported);
+        // Capped well below whatever the hardware allows -- the visible
+        // difference past 8x is negligible and it is not worth the sample
+        // cost of chasing it.
+        impl_->maxAnisotropy = maxSupported > 1.0f
+            ? (maxSupported < 8.0f ? maxSupported : 8.0f)
+            : 0.0f;
     }
 
     // --- geometry ---
@@ -2099,6 +2159,13 @@ void MapRenderer::SetTerrainDetail(
     api.TexParameteri(
         GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    // 0 when unsupported/unqueried -- see the Open() comment.
+    if (impl_->maxAnisotropy > 0.0f)
+    {
+        api.TexParameterf(
+            GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT,
+            impl_->maxAnisotropy);
+    }
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     impl_->hasDetail = true;
@@ -2128,6 +2195,13 @@ void MapRenderer::SetTerrainAlpha(
     api.TexParameteri(
         GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    // 0 when unsupported/unqueried -- see the Open() comment.
+    if (impl_->maxAnisotropy > 0.0f)
+    {
+        api.TexParameterf(
+            GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT,
+            impl_->maxAnisotropy);
+    }
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 }
@@ -2155,6 +2229,13 @@ void MapRenderer::SetTerrainColormap(
     api.TexParameteri(
         GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    // 0 when unsupported/unqueried -- see the Open() comment.
+    if (impl_->maxAnisotropy > 0.0f)
+    {
+        api.TexParameterf(
+            GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT,
+            impl_->maxAnisotropy);
+    }
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     impl_->hasColormap = true;
@@ -2183,6 +2264,13 @@ void MapRenderer::SetTerrainColormapClose(
     api.TexParameteri(
         GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    // 0 when unsupported/unqueried -- see the Open() comment.
+    if (impl_->maxAnisotropy > 0.0f)
+    {
+        api.TexParameterf(
+            GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT,
+            impl_->maxAnisotropy);
+    }
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     impl_->hasColormapClose = true;
@@ -2211,6 +2299,13 @@ void MapRenderer::SetPoliticalRelief(
     api.TexParameteri(
         GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    // 0 when unsupported/unqueried -- see the Open() comment.
+    if (impl_->maxAnisotropy > 0.0f)
+    {
+        api.TexParameterf(
+            GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT,
+            impl_->maxAnisotropy);
+    }
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     impl_->hasPoliticalRelief = true;
@@ -2239,6 +2334,13 @@ void MapRenderer::SetTerrainColormapWater(
     api.TexParameteri(
         GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    // 0 when unsupported/unqueried -- see the Open() comment.
+    if (impl_->maxAnisotropy > 0.0f)
+    {
+        api.TexParameterf(
+            GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT,
+            impl_->maxAnisotropy);
+    }
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     impl_->hasColormapWater = true;
@@ -2267,6 +2369,13 @@ void MapRenderer::SetOceanTexture(
     api.TexParameteri(
         GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    // 0 when unsupported/unqueried -- see the Open() comment.
+    if (impl_->maxAnisotropy > 0.0f)
+    {
+        api.TexParameterf(
+            GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT,
+            impl_->maxAnisotropy);
+    }
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
     impl_->hasOcean = true;
@@ -2295,6 +2404,13 @@ void MapRenderer::SetWaterBlurTexture(
     api.TexParameteri(
         GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    // 0 when unsupported/unqueried -- see the Open() comment.
+    if (impl_->maxAnisotropy > 0.0f)
+    {
+        api.TexParameterf(
+            GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT,
+            impl_->maxAnisotropy);
+    }
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
     impl_->hasWaterBlur = true;
@@ -2323,6 +2439,13 @@ void MapRenderer::SetBaseTexture(
     api.TexParameteri(
         GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    // 0 when unsupported/unqueried -- see the Open() comment.
+    if (impl_->maxAnisotropy > 0.0f)
+    {
+        api.TexParameterf(
+            GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT,
+            impl_->maxAnisotropy);
+    }
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
     impl_->hasBase = true;
@@ -2351,6 +2474,13 @@ void MapRenderer::SetGrainNoiseTexture(
     api.TexParameteri(
         GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    // 0 when unsupported/unqueried -- see the Open() comment.
+    if (impl_->maxAnisotropy > 0.0f)
+    {
+        api.TexParameterf(
+            GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT,
+            impl_->maxAnisotropy);
+    }
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
     impl_->hasGrainNoise = true;
@@ -2379,6 +2509,13 @@ void MapRenderer::SetSeaNormalTexture(
     api.TexParameteri(
         GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    // 0 when unsupported/unqueried -- see the Open() comment.
+    if (impl_->maxAnisotropy > 0.0f)
+    {
+        api.TexParameterf(
+            GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT,
+            impl_->maxAnisotropy);
+    }
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
     impl_->hasSeaNormal = true;
@@ -2407,6 +2544,13 @@ void MapRenderer::SetShimmerNoiseTexture(
     api.TexParameteri(
         GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    // 0 when unsupported/unqueried -- see the Open() comment.
+    if (impl_->maxAnisotropy > 0.0f)
+    {
+        api.TexParameterf(
+            GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT,
+            impl_->maxAnisotropy);
+    }
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
     impl_->hasShimmerNoise = true;
@@ -2435,6 +2579,13 @@ void MapRenderer::SetOverlayTileTexture(
     api.TexParameteri(
         GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    // 0 when unsupported/unqueried -- see the Open() comment.
+    if (impl_->maxAnisotropy > 0.0f)
+    {
+        api.TexParameterf(
+            GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT,
+            impl_->maxAnisotropy);
+    }
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
     impl_->hasOverlayTile = true;
