@@ -411,14 +411,44 @@ void main()
     ivec2 slot = ivec2(int(index) % uPaletteSide, int(index) / uPaletteSide);
     vec4 colour = texelFetch(uPalette, slot, 0);
 
-    // The political-mode relief shading, ahead of the terrain layer so it
-    // shades the province colour that layer blends away from as
-    // uTerrainMix rises, not the terrain colour itself. Always applied
-    // when present, not gated by mode or by uTerrainMix -- see the
-    // uniform's own comment for why it is safe to leave unbranched.
-    // Globe-view only -- see uBend's comment. Off once the map is flat,
-    // matching flatBelowBend in the camera controller exactly, so it fades
-    // out right where that mode itself calls the map Flat.
+    // ---- TerrainType + WaterMask -----------------------------------------
+    // Read once, at outer scope, so every material layer below (and the
+    // MacroVariation layer further down, well after this block closes)
+    // shares one answer to "what kind of ground is this" instead of each
+    // layer re-deriving it -- base.dds's own duplicate fetch, added when it
+    // was scoped to water, folds into this now that isWater is already in
+    // scope everywhere it is needed.
+    uint category = 255u;
+    bool hasCategory = false;
+    bool isWater = false;
+    vec3 flatColour = vec3(0.0);
+    if (uHasTerrain == 1)
+    {
+        ivec2 terrainTexel = ivec2(mapPoint * (uIndexSize - vec2(1.0)));
+        category = texelFetch(uTerrainTexture, terrainTexel, 0).r;
+        // 255 = nothing claimed the pixel; left to the province colour.
+        hasCategory = category != 255u;
+        if (hasCategory)
+        {
+            isWater = category == uWaterCategory;
+            flatColour =
+                texelFetch(uTerrainPalette, ivec2(int(category), 0), 0).rgb;
+        }
+    }
+
+    // ---- Political tint ---------------------------------------------------
+    // Not a material layer: this shades who OWNS the ground, not what the
+    // ground looks like, so it stays a separate concern from Albedo/Normal/
+    // MacroVariation/Detail below even though it also multiplies colour.
+    //
+    // Ahead of the material stack so it shades the province colour that
+    // stack blends away from as uTerrainMix rises, not the ground colour
+    // itself. Always applied when present, not gated by mode or by
+    // uTerrainMix -- see the uniform's own comment for why it is safe to
+    // leave unbranched. Globe-view only -- see uBend's comment. Off once
+    // the map is flat, matching flatBelowBend in the camera controller
+    // exactly, so it fades out right where that mode itself calls the map
+    // Flat.
     if (uHasPoliticalRelief == 1 && uBend > 0.02)
     {
         vec3 relief = texture(uPoliticalRelief, mapPoint).rgb;
@@ -433,24 +463,16 @@ void main()
         colour = vec4(colour.rgb * m, colour.a);
     }
 
-    // The terrain layer. Sampled at the same map point; a category of 255
-    // (nothing claimed the pixel) is left to the province colour.
-    //
     // No longer gated on uTerrainMix > 0.0: that gate meant colormap_water
     // -- real ocean art -- was invisible in political mode by default,
-    // since political mode starts with the terrain layer off. The terrain
-    // raster is read whenever it exists now; uTerrainMix still controls the
-    // FULL terrain override below, but the always-on ocean art blend just
-    // under it does not wait for that toggle.
-    if (uHasTerrain == 1)
+    // since political mode starts with the terrain layer off. TerrainType
+    // above is read whenever the raster exists; uTerrainMix still controls
+    // the FULL terrain override at the end of this block, but the
+    // always-on ocean art blend inside it does not wait for that toggle.
+    if (hasCategory)
     {
-        ivec2 terrainTexel = ivec2(mapPoint * (uIndexSize - vec2(1.0)));
-        uint category = texelFetch(uTerrainTexture, terrainTexel, 0).r;
-        if (category != 255u)
-        {
-            vec3 terrainColour =
-                texelFetch(uTerrainPalette, ivec2(int(category), 0), 0).rgb;
-            bool isWater = category == uWaterCategory;
+        // ---- Albedo: the ground's base colour ------------------------
+        vec3 albedo = flatColour;
             bool paintedByColormap = false;
             // How much weight the close-zoom colormap gets over the
             // pulled-back one -- 0 far out, 1 up close. HOI3 itself keeps
@@ -466,17 +488,17 @@ void main()
                 if (uHasColormapClose == 1)
                 {
                     vec3 closeColour = texture(uColormapClose, mapPoint).rgb;
-                    terrainColour = mix(farColour, closeColour, zoomDetail);
+                    albedo = mix(farColour, closeColour, zoomDetail);
                 }
                 else
                 {
-                    terrainColour = farColour;
+                    albedo = farColour;
                 }
                 paintedByColormap = true;
             }
             else if (isWater && uHasColormapWater == 1)
             {
-                terrainColour = texture(uColormapWater, mapPoint).rgb;
+                albedo = texture(uColormapWater, mapPoint).rgb;
                 paintedByColormap = true;
             }
             // Ocean baked art, shown under the political sea colour in
@@ -495,18 +517,49 @@ void main()
             // dominant" are not the same requirement.
             if (isWater && paintedByColormap)
             {
-                colour = vec4(mix(terrainColour, colour.rgb, 0.8), colour.a);
+                colour = vec4(mix(albedo, colour.rgb, 0.8), colour.a);
             }
-            // DISABLED. Three rounds of tiling/weight tuning (and then a
-            // flat+close-zoom gate) did not clear a repeating texture the
-            // user kept seeing over water, and the gate risked hiding
-            // uColormapWater under it again exactly when it fired. Rather
-            // than keep guessing at parameters, water goes back to plain
-            // uColormapWater with none of these three layers multiplied
-            // over it -- the state before any of this session's ocean-grain
-            // work started, and the one already confirmed clean. Re-enable
-            // only after the actual cause is confirmed, not tuned around.
+            // ---- Normal: real lighting, ocean only ---------------------
+            // Still dormant (showWaveDetail stays false) pending Phase 2's
+            // dynamic, zoom-aware tiling -- three rounds of tiling/weight
+            // tuning, and then a flat+close-zoom gate, did not clear a
+            // repeating texture the user kept seeing over water this
+            // session, because base.dds (an unrelated MacroVariation layer,
+            // not this one) turned out to be the real cause. This block is
+            // fixed on its OWN separate, real bug now regardless: it reads
+            // sea_normal.dds correctly as a tangent-space normal and lights
+            // it with an actual N.L term, rather than taking a luminance
+            // dot product of vector data as if it were an ordinary grain
+            // texture (which has no reason to look smooth, and shows the
+            // normal map's BC2 compression-block structure directly as
+            // pattern -- the other likely contributor to the "woven" look
+            // chased earlier). Left off until Phase 2 lands so its own
+            // tiling is not reintroducing the aliasing risk that work is
+            // meant to remove.
             bool showWaveDetail = false;
+            if (isWater && uHasSeaNormal == 1 && showWaveDetail)
+            {
+                const vec3 kLightDirection = normalize(vec3(0.35, 0.55, 0.77));
+                const float kSeaNormalTiling = 10.0;
+                vec2 normalUv = mapPoint * kSeaNormalTiling;
+                if (uHasShimmerNoise == 1)
+                {
+                    const float kShimmerNoiseTiling = 5.0;
+                    vec2 drift = texture(
+                        uShimmerNoiseTexture, mapPoint * kShimmerNoiseTiling
+                    ).rg;
+                    normalUv += (drift - 0.5) * 0.15;
+                }
+                vec3 normal = normalize(
+                    texture(uSeaNormalTexture, normalUv).rgb * 2.0 - 1.0);
+                float ndotl = max(dot(normal, kLightDirection), 0.0);
+                // A gentle relief-shading range, not a full lighting model
+                // (no ambient/specular split, no shadowing) -- enough to
+                // read as real light on real bumps rather than either a
+                // flat tile or the old vector-as-luminance misreading.
+                albedo *= mix(0.9, 1.15, ndotl);
+            }
+            // ---- Detail: near-field ground texture, ocean's grain -------
             if (isWater && uHasOcean == 1 && showWaveDetail)
             {
                 // The ocean's own grain -- texturesheet is a land atlas, one
@@ -516,7 +569,7 @@ void main()
                 vec3 waves = texture(uOceanTexture, mapPoint * kOceanTiling).rgb;
                 float lum = dot(waves, vec3(0.299, 0.587, 0.114));
                 float m = clamp(lum / 0.55, 0.85, 1.15);
-                terrainColour *= mix(1.0, m, 0.3);
+                albedo *= mix(1.0, m, 0.3);
             }
             if (isWater && uHasWaterBlur == 1 && showWaveDetail)
             {
@@ -538,48 +591,9 @@ void main()
                         .rgb;
                 float lum = dot(blur, vec3(0.299, 0.587, 0.114));
                 float m = clamp(lum / 0.82, 0.92, 1.08);
-                terrainColour *= mix(1.0, m, 0.12);
+                albedo *= mix(1.0, m, 0.12);
             }
-            if (isWater && uHasSeaNormal == 1 && showWaveDetail)
-            {
-                // Wrong on two levels, not just the one originally fixed
-                // here, which is why this stays behind showWaveDetail=false
-                // rather than being re-enabled with tiling/weight tuning
-                // alone. (1) pow()'d against a fixed light direction, a
-                // normal map's own smooth bumps turned into a hard-edged,
-                // densely repeating ridge pattern (a basket weave) -- fixed
-                // once already. (2) more fundamentally: sea_normal.dds
-                // stores tangent-space DIRECTION VECTORS in its channels,
-                // not brightness, and this still takes a luminance dot
-                // product of those vectors below as if it were an ordinary
-                // grain texture. A vector field read as colour has no
-                // reason to look smooth -- its BC2 compression blocks and
-                // internal structure show up directly as pattern, which is
-                // the other likely source of the "woven" look this session
-                // kept fighting. There is no lighting/camera model in this
-                // renderer to consume it correctly as a normal map, so it
-                // has no valid use here yet -- re-enabling needs that model
-                // built first, not another round of tiling/weight tuning
-                // on the luminance misreading.
-                const float kSeaNormalTiling = 10.0;
-                vec2 normalUv = mapPoint * kSeaNormalTiling;
-                if (uHasShimmerNoise == 1)
-                {
-                    const float kShimmerNoiseTiling = 5.0;
-                    vec2 drift = texture(
-                        uShimmerNoiseTexture, mapPoint * kShimmerNoiseTiling
-                    ).rg;
-                    normalUv += (drift - 0.5) * 0.15;
-                }
-                vec3 normalSample = texture(uSeaNormalTexture, normalUv).rgb;
-                float lum =
-                    dot(normalSample, vec3(0.299, 0.587, 0.114));
-                float m = clamp(lum / 0.6, 0.94, 1.06);
-                // Weighted, not a direct multiply -- at a close enough zoom
-                // even this gentler grain treatment showed a faint weave,
-                // so it no longer gets full strength either.
-                terrainColour *= mix(1.0, m, 0.5);
-            }
+            // ---- Detail: near-field ground texture, land's grain --------
             if (!isWater && uHasDetail == 1 && uDetailCells > 0)
             {
                 // Fine grain from the detail sheet, tiled inside ONE cell of
@@ -599,25 +613,24 @@ void main()
                 vec2 uv = cellOrigin + local / cells;
                 vec3 grain = texture(uDetailTexture, uv).rgb;
                 float lum = dot(grain, vec3(0.299, 0.587, 0.114));
-                // The sheet is a mid-grey pattern (~0.55); read as a
-                // modulation, not the dominant colour -- gentler still where
-                // a colormap already supplied real detail. This is a surface
-                // -roughness accent, not the fix for close-zoom resolution;
-                // that is uColormapClose's job above. (The sheet's own
-                // internal atlas layout -- which cell is which ground type --
-                // is not understood well enough here to pick one per
-                // category with any confidence, so every category still
-                // draws the same cell.)
+                // Read as a modulation, not the dominant colour -- gentler
+                // still where a colormap already supplied real detail. This
+                // is a surface-roughness accent on top of the cell's own
+                // real colour, not the fix for close-zoom resolution; that
+                // is uColormapClose's job above. (The cell itself is now a
+                // real, category-matched ground tile -- see the emitter's
+                // CopyDetailTile comment -- rather than a shared placeholder
+                // every category drew the same way; the ~230 numbered
+                // terrain.txt sub-variants within one category still are
+                // not distinguished, only the 11 broad categories are.)
                 float m = clamp(lum / 0.55, 0.8, 1.2);
                 float wide = texture(uDetailAlpha, mapPoint).a;
                 float strength = paintedByColormap ? 0.12 : 0.4;
                 float wideStrength = paintedByColormap ? 0.03 : 0.10;
-                terrainColour *= mix(1.0, m, strength)
+                albedo *= mix(1.0, m, strength)
                     * (1.0 - wideStrength * 0.5 + wideStrength * wide);
             }
-            colour = vec4(mix(colour.rgb, terrainColour, uTerrainMix),
-                          colour.a);
-        }
+            colour = vec4(mix(colour.rgb, albedo, uTerrainMix), colour.a);
     }
 )";
 // A third split -- see kFragmentShaderPart1's comment. The same 65535-byte
@@ -636,8 +649,9 @@ const char* kFragmentShaderPart3 = R"(
         }
     }
 
-    // A faint grain, ocean only -- ahead of the selection highlight so the
-    // highlight itself stays crisp rather than sharing in the texture.
+    // ---- MacroVariation: base.dds, ocean only ----------------------------
+    // A faint grain, ahead of the selection highlight so the highlight
+    // itself stays crisp rather than sharing in the texture.
     //
     // THE BUG (three parts): (1) this ran completely unconditionally -- no
     // zoom gate, no land/water branch -- at a tiling of 200 (340 for the
@@ -655,15 +669,10 @@ const char* kFragmentShaderPart3 = R"(
     // Fixed on all three axes: gated by camera distance, tiling cut
     // 200->50->25 (340->60->30) after the first cut still read as too
     // strong against the reference game's own much fainter texture, and
-    // now scoped to water instead of running everywhere.
-    bool baseOnWater = false;
-    if (uHasTerrain == 1)
-    {
-        ivec2 baseTerrainTexel = ivec2(mapPoint * (uIndexSize - vec2(1.0)));
-        uint baseCategory = texelFetch(uTerrainTexture, baseTerrainTexel, 0).r;
-        baseOnWater = baseCategory == uWaterCategory;
-    }
-    if (uHasBase == 1 && uCameraDistance < 0.8 && baseOnWater)
+    // now scoped to water (isWater, from the TerrainType/WaterMask read
+    // near the top of this shader -- shared now, not a fetch of its own)
+    // instead of running everywhere.
+    if (uHasBase == 1 && uCameraDistance < 0.8 && isWater)
     {
         vec3 grain = texture(uBaseTexture, mapPoint * kBaseTiling).rgb;
         float lum = dot(grain, vec3(0.299, 0.587, 0.114));
@@ -678,6 +687,7 @@ const char* kFragmentShaderPart3 = R"(
         colour = vec4(colour.rgb * m, colour.a);
     }
 
+    // ---- MacroVariation: map_overlay_tile.dds, both land and water -------
     // A second shading layer, much bigger-grained than the one above --
     // a soft cloud-shadow pattern rather than a material grain, so it only
     // ever darkens (never brightens past neutral) and never past a subtle
