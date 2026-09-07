@@ -71,4 +71,7 @@ endif()
 
 if(BUILD_TESTING)
     add_subdirectory(tests)
+    # The map module's own debug probes -- see debug/CMakeLists.txt for why
+    # they are not in tests/.
+    add_subdirectory(debug)
 endif()

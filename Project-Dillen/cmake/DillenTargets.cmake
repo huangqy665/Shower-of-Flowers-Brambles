@@ -65,6 +65,17 @@ function(dillen_configure_target target)
     )
 endfunction()
 
+function(dillen_add_probe target)
+    add_executable(${target} "${target}.cpp")
+    dillen_configure_target(${target})
+    target_link_libraries(${target} PRIVATE ${ARGN})
+    add_test(NAME ${target} COMMAND ${target})
+    set_tests_properties(
+        ${target}
+        PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}/.."
+    )
+endfunction()
+
 function(dillen_add_component target)
     cmake_parse_arguments(
         ARG
