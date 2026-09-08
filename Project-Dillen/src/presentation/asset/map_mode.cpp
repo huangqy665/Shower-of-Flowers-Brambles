@@ -6,6 +6,7 @@
 #include "algorithm_execution_budget.hpp"
 #include "algorithm_execution_policy.hpp"
 #include "fixed_point.hpp"
+#include "parse_unsigned.hpp"
 #include "read_path.hpp"
 #include "runtime_compiler.hpp"
 
@@ -28,33 +29,6 @@ const kernel::PresentationAssetNode* Child(
     return nullptr;
 }
 
-bool ReadUnsigned(
-    const std::string& text,
-    std::uint64_t limit,
-    std::uint64_t& out
-)
-{
-    if (text.empty())
-    {
-        return false;
-    }
-    std::uint64_t value = 0;
-    for (const char character : text)
-    {
-        if (character < '0' || character > '9')
-        {
-            return false;
-        }
-        value = value * 10u + static_cast<std::uint64_t>(character - '0');
-        if (value > limit)
-        {
-            return false;
-        }
-    }
-    out = value;
-    return true;
-}
-
 bool ReadSigned(const std::string& text, std::int64_t& out)
 {
     if (text.empty())
@@ -63,7 +37,7 @@ bool ReadSigned(const std::string& text, std::int64_t& out)
     }
     const bool negative = text[0] == '-';
     std::uint64_t magnitude = 0;
-    if (!ReadUnsigned(
+    if (!ParseUnsignedDecimal(
             negative ? text.substr(1) : text,
             0x7FFFFFFFFFFFFFFFull,
             magnitude))
@@ -99,7 +73,7 @@ bool ReadColour(
         return false;
     }
     std::uint64_t declared = 0;
-    if (!ReadUnsigned(child->value, 0xFFFFFFull, declared))
+    if (!ParseUnsignedDecimal(child->value, 0xFFFFFFull, declared))
     {
         return false;
     }
@@ -159,7 +133,7 @@ MapModeStatus MapModeSet::Bind(
     if (polar != asset.properties.end())
     {
         std::uint64_t declared = 0;
-        if (!ReadUnsigned(polar->second, 0xFFFFFFull, declared))
+        if (!ParseUnsignedDecimal(polar->second, 0xFFFFFFull, declared))
         {
             message = "the map mode set's polar_colour is not a 0x00RRGGBB "
                 "value";
@@ -213,7 +187,7 @@ MapModeStatus MapModeSet::Bind(
         path.component = kernel::StableComponentTypeId(component->value);
         path.componentField = field->value;
         std::uint64_t schemaVersion = 0;
-        if (!ReadUnsigned(version->value, 0xFFFFFFFFull, schemaVersion)
+        if (!ParseUnsignedDecimal(version->value, 0xFFFFFFFFull, schemaVersion)
             || schemaVersion == 0)
         {
             message = "map mode '" + mode.id

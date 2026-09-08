@@ -5,28 +5,8 @@ dillen_add_component(
         client_state.hpp
         control_tree.cpp
         control_tree.hpp
-        map_command.cpp
-        map_command.hpp
         mechanism_panel.cpp
         mechanism_panel.hpp
-        map_camera_controller.cpp
-        map_camera_controller.hpp
-        map_entity_index.cpp
-        map_entity_index.hpp
-        map_mode.cpp
-        map_mode.hpp
-        map_index_raster.cpp
-        map_index_raster.hpp
-        map_byte_raster.cpp
-        map_byte_raster.hpp
-        map_line_mesh.cpp
-        map_line_mesh.hpp
-        tga_image.cpp
-        tga_image.hpp
-        dds_image.cpp
-        dds_image.hpp
-        map_view.cpp
-        map_view.hpp
         overlay.cpp
         overlay.hpp
         frozen_presentation_catalog.cpp
@@ -37,19 +17,56 @@ dillen_add_component(
         presentation_schema.hpp
         presentation_view.cpp
         presentation_view.hpp
-        province_centroids.cpp
-        province_centroids.hpp
-        province_projection.cpp
-        province_projection.hpp
         text_atlas.cpp
         text_atlas.hpp
+        # asset/ -- compiles a Presentation asset (a declared map_* kind) into
+        # a runtime lookup or a decoded texture. Nothing here is map-specific
+        # data itself, only the loading/decoding of it.
+        asset/map_index_raster.cpp
+        asset/map_index_raster.hpp
+        asset/map_byte_raster.cpp
+        asset/map_byte_raster.hpp
+        asset/map_mode.cpp
+        asset/map_mode.hpp
+        asset/parse_unsigned.hpp
+        asset/tga_image.cpp
+        asset/tga_image.hpp
+        asset/dds_image.cpp
+        asset/dds_image.hpp
+        # geometry/ -- map-space math and geometry generation, all of it
+        # headless-testable: no GL, no window, no GPU.
+        geometry/map_view.cpp
+        geometry/map_view.hpp
+        geometry/province_projection.cpp
+        geometry/province_projection.hpp
+        geometry/province_centroids.cpp
+        geometry/province_centroids.hpp
+        geometry/map_line_mesh.cpp
+        geometry/map_line_mesh.hpp
+        # interaction/ -- turns camera gestures and picks into camera state,
+        # commands and identity, ahead of anything the GL backend does with
+        # them.
+        interaction/map_camera_controller.cpp
+        interaction/map_camera_controller.hpp
+        interaction/map_command.cpp
+        interaction/map_command.hpp
+        interaction/map_entity_index.cpp
+        interaction/map_entity_index.hpp
     PUBLIC_LINKS
         dillen::kernel
         dillen::world
         dillen::runtime
     PRIVATE_LINKS
         freetype
-    PUBLIC_INCLUDE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}"
+    # Every subdirectory is on the same public include path as the root, so
+    # an existing #include "map_byte_raster.hpp" (in gl/, apps/, debug/,
+    # adapter/) keeps resolving unchanged -- this split moved files, not
+    # names, and no call site anywhere had to change because of it.
+    PUBLIC_INCLUDE_DIRS
+        "${CMAKE_CURRENT_SOURCE_DIR}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/asset"
+        "${CMAKE_CURRENT_SOURCE_DIR}/geometry"
+        "${CMAKE_CURRENT_SOURCE_DIR}/interaction"
 )
 
 add_library(dillen::presentation ALIAS project_dillen_presentation)
