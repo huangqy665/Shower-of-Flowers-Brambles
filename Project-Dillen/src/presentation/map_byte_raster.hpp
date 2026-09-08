@@ -75,6 +75,10 @@ struct MapTexture
     std::uint32_t height = 0;
     // 0 unless the asset declares cells_per_side (the detail sheet does).
     std::uint32_t cellsPerSide = 0;
+    // Optional rectangular atlas layout. Border style atlases use cells that
+    // are not square, so cells_per_side would lose information.
+    std::uint32_t cellsPerRow = 0;
+    std::uint32_t cellsPerColumn = 0;
     // 0 unless the asset declares grid_columns/grid_rows (map_colormap_near
     // does) -- then rgba holds gridColumns * gridRows consecutive
     // width * height * 4 layers, row-major (layer = row * gridColumns +

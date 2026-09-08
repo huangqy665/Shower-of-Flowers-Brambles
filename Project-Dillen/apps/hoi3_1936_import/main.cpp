@@ -203,6 +203,8 @@ int main(
         mapContent.slice.reset();
         mapContent.terrainDetailSheet = corpusRoot / "map" / "source"
             / "terrain" / "texturesheet.tga";
+        mapContent.borderAtlas = corpusRoot / "map" / "source"
+            / "terrain" / "border.tga";
         mapContent.terrainAlphaMap = corpusRoot / "map" / "source"
             / "terrain" / "terrainalpha.tga";
         mapContent.terrainColormap = corpusRoot / "map" / "source"

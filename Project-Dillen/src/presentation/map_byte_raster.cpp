@@ -230,6 +230,7 @@ MapTexture LoadMapTexture(const kernel::PresentationAsset& asset)
         && asset.kind != "map_overlay_tile" && asset.kind != "map_water_blur"
         && asset.kind != "map_grain_noise"
         && asset.kind != "map_political_relief"
+        && asset.kind != "map_border_atlas"
         && asset.kind != "map_colormap_near")
     {
         return fail(MapByteRasterStatus::AssetKindMismatch,
@@ -259,6 +260,24 @@ MapTexture LoadMapTexture(const kernel::PresentationAsset& asset)
         if (ReadUnsigned(asset, "cells_per_side", value, message))
         {
             texture.cellsPerSide = value;
+        }
+    }
+    const auto cellsPerRow = asset.properties.find("cells_per_row");
+    if (cellsPerRow != asset.properties.end())
+    {
+        std::uint32_t value = 0;
+        if (ReadUnsigned(asset, "cells_per_row", value, message))
+        {
+            texture.cellsPerRow = value;
+        }
+    }
+    const auto cellsPerColumn = asset.properties.find("cells_per_column");
+    if (cellsPerColumn != asset.properties.end())
+    {
+        std::uint32_t value = 0;
+        if (ReadUnsigned(asset, "cells_per_column", value, message))
+        {
+            texture.cellsPerColumn = value;
         }
     }
     // A tiled array (map_colormap_near): all four are always declared

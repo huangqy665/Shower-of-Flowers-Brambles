@@ -721,7 +721,7 @@ ProvinceRasterImport ImportProvinceRaster(
                 if (value != options.riversLandIndex
                     && value != options.riversSeaIndex)
                 {
-                    result.waterByPixel[at] = 1u;
+                    result.waterByPixel[at] |= 0x01u;
                 }
             }
         }
@@ -748,14 +748,14 @@ ProvinceRasterImport ImportProvinceRaster(
                     && result.seaByIndex[index] != 0u;
                 if (!inSeaProvince)
                 {
-                    result.waterByPixel[at] = 1u;
+                    result.waterByPixel[at] |= 0x02u;
                 }
             }
         }
 
         for (const std::uint8_t value : result.waterByPixel)
         {
-            result.waterPixels += value;
+            result.waterPixels += value != 0u ? 1u : 0u;
         }
     }
 

@@ -1,0 +1,13 @@
+presentation_asset = {
+    name = dillen.map.world_border_atlas
+    kind = map_border_atlas
+    asset = rasters/world_border_atlas.dtexture
+    asset_digest = "ead1b9a4f607578689f0ce99b21326ce749cc8cc82772b601c40de818fbd008a"
+    properties = {
+        format = rgba8
+        width = 1024
+        height = 64
+        cells_per_row = 16
+        cells_per_column = 1
+    }
+}

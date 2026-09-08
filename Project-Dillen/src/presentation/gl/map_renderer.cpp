@@ -1,6 +1,10 @@
 #include "map_renderer.hpp"
 
+#include "map_renderer_impl.hpp"
+#include "map_line_mesh.hpp"
+
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 #include <initializer_list>
@@ -11,202 +15,6 @@
 namespace dillen::presentation::gl {
 
 namespace {
-
-// The slice of OpenGL 3.3 core this renderer uses, declared here rather than
-// pulled from a loader library.
-//
-// A generated loader would add a second vendored dependency for about thirty
-// entry points. Declaring them is eighty lines, has no build story, and makes
-// the surface this renderer actually depends on legible in one place.
-using GLenum = unsigned int;
-using GLbitfield = unsigned int;
-using GLuint = unsigned int;
-using GLint = int;
-using GLsizei = int;
-using GLfloat = float;
-using GLchar = char;
-using GLboolean = unsigned char;
-using GLintptr = std::intptr_t;
-using GLsizeiptr = std::intptr_t;
-
-constexpr GLenum GL_COLOR_BUFFER_BIT = 0x00004000;
-constexpr GLenum GL_DEPTH_BUFFER_BIT = 0x00000100;
-constexpr GLenum GL_DEPTH_TEST = 0x0B71;
-constexpr GLenum GL_CULL_FACE = 0x0B44;
-constexpr GLenum GL_TRIANGLES = 0x0004;
-constexpr GLenum GL_UNSIGNED_INT = 0x1405;
-constexpr GLenum GL_UNSIGNED_SHORT = 0x1403;
-constexpr GLenum GL_UNSIGNED_BYTE = 0x1401;
-constexpr GLenum GL_FLOAT = 0x1406;
-constexpr GLenum GL_FALSE = 0;
-constexpr GLenum GL_ARRAY_BUFFER = 0x8892;
-constexpr GLenum GL_ELEMENT_ARRAY_BUFFER = 0x8893;
-constexpr GLenum GL_STATIC_DRAW = 0x88E4;
-constexpr GLenum GL_DYNAMIC_DRAW = 0x88E8;
-constexpr GLenum GL_VERTEX_SHADER = 0x8B31;
-constexpr GLenum GL_FRAGMENT_SHADER = 0x8B30;
-constexpr GLenum GL_COMPILE_STATUS = 0x8B81;
-constexpr GLenum GL_LINK_STATUS = 0x8B82;
-constexpr GLenum GL_TEXTURE_2D = 0x0DE1;
-// Core since GL 3.0 -- the Phase 3 tiled/chunked near-field colour tier
-// (map_colormap_near) is one texture array, addressed by layer instead of
-// needing per-tile draw calls or CPU-side visibility culling.
-constexpr GLenum GL_TEXTURE_2D_ARRAY = 0x8C1A;
-constexpr GLenum GL_TEXTURE0 = 0x84C0;
-constexpr GLenum GL_TEXTURE1 = 0x84C1;
-constexpr GLenum GL_TEXTURE2 = 0x84C2;
-constexpr GLenum GL_TEXTURE3 = 0x84C3;
-constexpr GLenum GL_TEXTURE4 = 0x84C4;
-constexpr GLenum GL_TEXTURE5 = 0x84C5;
-constexpr GLenum GL_TEXTURE6 = 0x84C6;
-constexpr GLenum GL_TEXTURE7 = 0x84C7;
-constexpr GLenum GL_TEXTURE8 = 0x84C8;
-constexpr GLenum GL_TEXTURE9 = 0x84C9;
-constexpr GLenum GL_TEXTURE10 = 0x84CA;
-constexpr GLenum GL_TEXTURE11 = 0x84CB;
-constexpr GLenum GL_TEXTURE12 = 0x84CC;
-constexpr GLenum GL_TEXTURE13 = 0x84CD;
-constexpr GLenum GL_TEXTURE14 = 0x84CE;
-constexpr GLenum GL_TEXTURE15 = 0x84CF;
-constexpr GLenum GL_TEXTURE16 = 0x84D0;
-constexpr GLenum GL_TEXTURE17 = 0x84D1;
-constexpr GLenum GL_TEXTURE18 = 0x84D2;
-constexpr GLenum GL_TEXTURE19 = 0x84D3;
-// GL_EXT_texture_filter_anisotropic. Not core GL 3.3, but supported nearly
-// everywhere; see the Open() comment on why this is queried rather than
-// assumed.
-constexpr GLenum GL_TEXTURE_MAX_ANISOTROPY_EXT = 0x84FE;
-constexpr GLenum GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT = 0x84FF;
-constexpr GLenum GL_TEXTURE_MIN_FILTER = 0x2801;
-constexpr GLenum GL_TEXTURE_MAG_FILTER = 0x2800;
-constexpr GLenum GL_TEXTURE_WRAP_S = 0x2802;
-constexpr GLenum GL_TEXTURE_WRAP_T = 0x2803;
-constexpr GLenum GL_NEAREST = 0x2600;
-constexpr GLenum GL_CLAMP_TO_EDGE = 0x812F;
-constexpr GLenum GL_REPEAT = 0x2901;
-constexpr GLenum GL_LINEAR_MIPMAP_LINEAR = 0x2703;
-constexpr GLenum GL_R16UI = 0x8234;
-constexpr GLenum GL_R8UI = 0x8232;
-constexpr GLenum GL_RED_INTEGER = 0x8D94;
-constexpr GLenum GL_RGBA8 = 0x8058;
-constexpr GLenum GL_RGBA = 0x1908;
-constexpr GLenum GL_FRAMEBUFFER = 0x8D40;
-constexpr GLenum GL_READ_FRAMEBUFFER = 0x8CA8;
-constexpr GLenum GL_DRAW_FRAMEBUFFER = 0x8CA9;
-constexpr GLenum GL_COLOR_ATTACHMENT0 = 0x8CE0;
-constexpr GLenum GL_COLOR_ATTACHMENT1 = 0x8CE1;
-constexpr GLenum GL_COLOR_ATTACHMENT2 = 0x8CE2;
-constexpr GLenum GL_RG16 = 0x822C;
-constexpr GLenum GL_RG = 0x8227;
-constexpr GLenum GL_NONE = 0;
-constexpr GLenum GL_DEPTH_ATTACHMENT = 0x8D00;
-constexpr GLenum GL_RENDERBUFFER = 0x8D41;
-constexpr GLenum GL_DEPTH_COMPONENT24 = 0x81A6;
-constexpr GLenum GL_FRAMEBUFFER_COMPLETE = 0x8CD5;
-constexpr GLenum GL_NEAREST_FILTER_BLIT = 0x2600;
-constexpr GLenum GL_BLEND = 0x0BE2;
-constexpr GLenum GL_BACK = 0x0405;
-constexpr GLenum GL_SRC_ALPHA = 0x0302;
-constexpr GLenum GL_ONE_MINUS_SRC_ALPHA = 0x0303;
-constexpr GLenum GL_RED = 0x1903;
-constexpr GLenum GL_R8 = 0x8229;
-constexpr GLenum GL_LINEAR = 0x2601;
-constexpr GLenum GL_UNPACK_ALIGNMENT = 0x0CF5;
-constexpr GLenum GL_PIXEL_PACK_BUFFER = 0x88EB;
-constexpr GLenum GL_PACK_ALIGNMENT = 0x0D05;
-constexpr GLenum GL_STREAM_READ = 0x88E1;
-constexpr GLenum GL_READ_ONLY = 0x88B8;
-
-struct Api
-{
-    void (*Viewport)(GLint, GLint, GLsizei, GLsizei) = nullptr;
-    void (*ClearColor)(GLfloat, GLfloat, GLfloat, GLfloat) = nullptr;
-    void (*Clear)(GLbitfield) = nullptr;
-    void (*Enable)(GLenum) = nullptr;
-    void (*Disable)(GLenum) = nullptr;
-    void (*GenVertexArrays)(GLsizei, GLuint*) = nullptr;
-    void (*BindVertexArray)(GLuint) = nullptr;
-    void (*DeleteVertexArrays)(GLsizei, const GLuint*) = nullptr;
-    void (*GenBuffers)(GLsizei, GLuint*) = nullptr;
-    void (*BindBuffer)(GLenum, GLuint) = nullptr;
-    void (*BufferData)(GLenum, GLsizeiptr, const void*, GLenum) = nullptr;
-    void (*BufferSubData)(GLenum, GLintptr, GLsizeiptr, const void*) = nullptr;
-    void (*DeleteBuffers)(GLsizei, const GLuint*) = nullptr;
-    void (*VertexAttribPointer)(
-        GLuint, GLint, GLenum, GLboolean, GLsizei, const void*) = nullptr;
-    void (*EnableVertexAttribArray)(GLuint) = nullptr;
-    GLuint (*CreateShader)(GLenum) = nullptr;
-    void (*ShaderSource)(
-        GLuint, GLsizei, const GLchar* const*, const GLint*) = nullptr;
-    void (*CompileShader)(GLuint) = nullptr;
-    void (*GetShaderiv)(GLuint, GLenum, GLint*) = nullptr;
-    void (*GetShaderInfoLog)(GLuint, GLsizei, GLsizei*, GLchar*) = nullptr;
-    GLuint (*CreateProgram)() = nullptr;
-    void (*AttachShader)(GLuint, GLuint) = nullptr;
-    void (*LinkProgram)(GLuint) = nullptr;
-    void (*GetProgramiv)(GLuint, GLenum, GLint*) = nullptr;
-    void (*GetProgramInfoLog)(GLuint, GLsizei, GLsizei*, GLchar*) = nullptr;
-    void (*UseProgram)(GLuint) = nullptr;
-    void (*DeleteShader)(GLuint) = nullptr;
-    void (*DeleteProgram)(GLuint) = nullptr;
-    GLint (*GetUniformLocation)(GLuint, const GLchar*) = nullptr;
-    void (*UniformMatrix4fv)(
-        GLint, GLsizei, GLboolean, const GLfloat*) = nullptr;
-    void (*Uniform1i)(GLint, GLint) = nullptr;
-    void (*Uniform1f)(GLint, GLfloat) = nullptr;
-    void (*Uniform2f)(GLint, GLfloat, GLfloat) = nullptr;
-    void (*Uniform1ui)(GLint, GLuint) = nullptr;
-    void (*Uniform4f)(GLint, GLfloat, GLfloat, GLfloat, GLfloat)
-        = nullptr;
-    void (*BlendFunc)(GLenum, GLenum) = nullptr;
-    void (*PixelStorei)(GLenum, GLint) = nullptr;
-    void (*DrawArrays)(GLenum, GLint, GLsizei) = nullptr;
-    void* (*MapBuffer)(GLenum, GLenum) = nullptr;
-    GLboolean (*UnmapBuffer)(GLenum) = nullptr;
-    void (*GenTextures)(GLsizei, GLuint*) = nullptr;
-    void (*BindTexture)(GLenum, GLuint) = nullptr;
-    void (*TexImage2D)(
-        GLenum, GLint, GLint, GLsizei, GLsizei, GLint, GLenum, GLenum,
-        const void*) = nullptr;
-    // Core since GL 1.2 -- the one call GL_TEXTURE_2D_ARRAY needs that
-    // GL_TEXTURE_2D does not: a depth argument (the layer count) alongside
-    // width/height.
-    void (*TexImage3D)(
-        GLenum, GLint, GLint, GLsizei, GLsizei, GLsizei, GLint, GLenum,
-        GLenum, const void*) = nullptr;
-    void (*TexParameteri)(GLenum, GLenum, GLint) = nullptr;
-    // Anisotropic filtering only -- GL_TEXTURE_MAX_ANISOTROPY_EXT takes a
-    // float, so the int-only setter above cannot express it. Both entry
-    // points are core (present since GL 1.1 / 1.0), unlike the anisotropy
-    // enum itself, which is the actual (near-universal) extension.
-    void (*TexParameterf)(GLenum, GLenum, GLfloat) = nullptr;
-    void (*GetFloatv)(GLenum, GLfloat*) = nullptr;
-    void (*GenerateMipmap)(GLenum) = nullptr;
-    void (*ActiveTexture)(GLenum) = nullptr;
-    void (*DeleteTextures)(GLsizei, const GLuint*) = nullptr;
-    void (*DrawElements)(GLenum, GLsizei, GLenum, const void*) = nullptr;
-    void (*GenFramebuffers)(GLsizei, GLuint*) = nullptr;
-    void (*BindFramebuffer)(GLenum, GLuint) = nullptr;
-    void (*FramebufferTexture2D)(
-        GLenum, GLenum, GLenum, GLuint, GLint) = nullptr;
-    void (*FramebufferRenderbuffer)(
-        GLenum, GLenum, GLenum, GLuint) = nullptr;
-    void (*DeleteFramebuffers)(GLsizei, const GLuint*) = nullptr;
-    GLenum (*CheckFramebufferStatus)(GLenum) = nullptr;
-    void (*GenRenderbuffers)(GLsizei, GLuint*) = nullptr;
-    void (*BindRenderbuffer)(GLenum, GLuint) = nullptr;
-    void (*RenderbufferStorage)(
-        GLenum, GLenum, GLsizei, GLsizei) = nullptr;
-    void (*DeleteRenderbuffers)(GLsizei, const GLuint*) = nullptr;
-    void (*DrawBuffers)(GLsizei, const GLenum*) = nullptr;
-    void (*ReadBuffer)(GLenum) = nullptr;
-    void (*ReadPixels)(
-        GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, void*) = nullptr;
-    void (*BlitFramebuffer)(
-        GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLint,
-        GLbitfield, GLenum) = nullptr;
-    void (*ClearBufferuiv)(GLenum, GLint, const GLuint*) = nullptr;
-};
 
 template <typename T>
 bool Load(T& slot, const char* name)
@@ -245,12 +53,9 @@ void main()
 }
 )";
 
-// Two fetches, no arithmetic over provinces.
-//
-// texelFetch on an integer texture, which cannot filter even by accident:
-// interpolating two province indices produces a third index belonging to an
-// unrelated province, and there is no filtering that is meaningful on identity
-// data.
+// Identity stays integer and exact for picking. Presentation colour is rebuilt
+// from the four neighbouring identities below, so a categorical edge can be
+// anti-aliased without ever interpolating ids into a third, unrelated id.
 // Split into several literals -- MSVC caps a single string literal at 65535
 // bytes, and this one grew past it (twice) as terrain layers accumulated.
 // Handed to glShaderSource as multiple source strings (see the `compile`
@@ -288,16 +93,14 @@ uniform int uHasTerrain;
 // a corpus/content tree built before this raster existed.
 uniform usampler2D uTerrainRawTexture;
 uniform int uHasTerrainRaw;
-// The detail sheet is a tiling greyscale ground pattern (HOI3's is meant to
-// be lit by a colour map this does not have); used here as a multiplicative
-// grain on the flat category colour. uDetailAlpha adds large-scale variation
-// so the tiling does not read as a repeat.
-uniform sampler2D uDetailTexture;
+// The source detail sheet is repacked into one texture-array layer per
+// terrain material before upload. uDetailAlpha adds large-scale variation so
+// the repeated material does not read as a regular grid.
+uniform sampler2DArray uDetailTexture;
 uniform sampler2D uDetailAlpha;
 uniform int uHasDetail;
-// The sheet is cellsPerSide x cellsPerSide distinct ground patterns packed
-// into one square; a category tiles ONE cell, never the whole sheet -- doing
-// that produced a visible grid repeat, the whole atlas as a giant brick.
+// The source sheet has cellsPerSide x cellsPerSide materials; on the GPU the
+// square of this value is the available texture-array layer count.
 uniform int uDetailCells;
 // HOI3's own baked land colour, sampled directly at the map point -- it is
 // already at the map's own projection, just at a third of the raster's
@@ -315,12 +118,9 @@ uniform int uHasColormap;
 // matter how it is filtered or modulated.
 uniform sampler2D uColormapClose;
 uniform int uHasColormapClose;
-// Phase 3: a genuinely tiled/chunked near-field tier -- one layer per
-// gridColumns*gridRows source tile, at the source's own native resolution
-// (no downscale, unlike uColormapClose). Addressed with the TRUE source
-// pixel size (uColormapNearNativeWidth/Height), not gridColumns*tileSize,
-// so a fragment's local UV can never reach into an edge tile's zero
-// -padding -- see the emitter's PackTextureTiles comment.
+// Phase 3: a tiled/chunked near-field tier -- one layer per source tile at
+// native resolution. sampleNearColormap reconstructs filtering in global
+// source-pixel space so adjacent array layers remain visually continuous.
 uniform sampler2DArray uColormapNear;
 uniform int uHasColormapNear;
 uniform float uColormapNearColumns;
@@ -374,6 +174,9 @@ const float kOverlayTiling = 12.0;
 // MapCamera's own range. Drives how much weight the detail grain gets
 // relative to the colormap; see its use next to kTiling below.
 uniform float uCameraDistance;
+// Presentation-only wall time. It never enters authoritative state and is
+// used solely to scroll visual water samples.
+uniform float uPresentationTime;
 // 0 at fully flat, 1 at full globe curvature (MapCamera::bend, MapCameraMode
 // in the camera controller). Drives which detail layers show at which
 // camera shape -- the political relief reads as a globe-view aesthetic
@@ -384,7 +187,7 @@ uniform float uBend;
 // The inland-water layer: one byte per pixel, non-zero where a river or lake
 // is. Tinted over whatever the base produced, in every mode, never replacing
 // identity. Always drawn when the map has one.
-uniform usampler2D uWaterTexture;
+uniform sampler2D uWaterTexture;
 uniform vec4 uWaterColour;
 uniform int uHasWater;
 // How far the map is turned under the grid.
@@ -446,6 +249,93 @@ float zoomWeight(float value, float nearEdge, float farEdge)
 {
     return 1.0 - smoothstep(nearEdge, farEdge, value);
 }
+
+ivec2 sourceTexel(ivec2 pixel, ivec2 size)
+{
+    int wrappedX = ((pixel.x % size.x) + size.x) % size.x;
+    return ivec2(wrappedX, clamp(pixel.y, 0, size.y - 1));
+}
+
+vec4 paletteColour(uint index)
+{
+    ivec2 slot = ivec2(
+        int(index) % uPaletteSide,
+        int(index) / uPaletteSide
+    );
+    return texelFetch(uPalette, slot, 0);
+}
+
+vec2 categoricalBlend(vec2 sourcePoint)
+{
+    vec2 local = fract(sourcePoint - vec2(0.5));
+    vec2 footprint = clamp(
+        fwidth(sourcePoint), vec2(1.0 / 1024.0), vec2(0.5));
+    return smoothstep(
+        vec2(0.5) - footprint,
+        vec2(0.5) + footprint,
+        local
+    );
+}
+
+float terrainWaterAt(ivec2 pixel)
+{
+    uint value = texelFetch(
+        uTerrainTexture, sourceTexel(pixel, ivec2(uIndexSize)), 0).r;
+    return value == uWaterCategory ? 1.0 : 0.0;
+}
+
+vec3 fetchNearColormap(ivec2 pixel)
+{
+    ivec2 sourceSize = ivec2(
+        int(uColormapNearNativeWidth), int(uColormapNearNativeHeight));
+    pixel = sourceTexel(pixel, sourceSize);
+    int tileSize = int(uColormapNearTileSize);
+    ivec2 tile = pixel / tileSize;
+    ivec2 local = pixel - tile * tileSize;
+    int layer = tile.y * int(uColormapNearColumns) + tile.x;
+    return texelFetch(uColormapNear, ivec3(local, layer), 0).rgb;
+}
+
+vec3 sampleNearColormap(vec2 mapPoint)
+{
+    vec2 sourceSize = vec2(
+        uColormapNearNativeWidth, uColormapNearNativeHeight);
+    vec2 pixel = mapPoint * sourceSize - vec2(0.5);
+    ivec2 first = ivec2(floor(pixel));
+    vec2 blend = fract(pixel);
+    vec3 upper = mix(
+        fetchNearColormap(first),
+        fetchNearColormap(first + ivec2(1, 0)),
+        blend.x);
+    vec3 lower = mix(
+        fetchNearColormap(first + ivec2(0, 1)),
+        fetchNearColormap(first + ivec2(1, 1)),
+        blend.x);
+    return mix(upper, lower, blend.y);
+}
+
+uint fetchTerrainRaw(ivec2 pixel)
+{
+    ivec2 size = ivec2(uIndexSize);
+    return texelFetch(uTerrainRawTexture, sourceTexel(pixel, size), 0).r;
+}
+
+vec3 sampleTerrainLayer(
+    uint terrainIndex,
+    vec2 local,
+    vec2 localDx,
+    vec2 localDy
+)
+{
+    uint layerCount = uint(uDetailCells * uDetailCells);
+    uint layer = min(terrainIndex, layerCount - 1u);
+    return textureGrad(
+        uDetailTexture,
+        vec3(local, float(layer)),
+        localDx,
+        localDy
+    ).rgb;
+}
 )";
 const char* kFragmentShaderPart2 = R"(
 void main()
@@ -471,8 +361,29 @@ void main()
     // anywhere. The side is a uniform because it is computed from how many
     // provinces the map has -- a fixed 128 was a rendering ceiling of 16383
     // that the content had no way to know about.
-    ivec2 slot = ivec2(int(index) % uPaletteSide, int(index) / uPaletteSide);
-    vec4 colour = texelFetch(uPalette, slot, 0);
+    vec2 sourcePoint = mapPoint * (uIndexSize - vec2(1.0));
+    ivec2 visualFirst = ivec2(floor(sourcePoint - vec2(0.5)));
+    vec2 visualBlend = categoricalBlend(sourcePoint);
+    uint upperLeft = texelFetch(
+        uIndexTexture, sourceTexel(visualFirst, ivec2(uIndexSize)), 0).r;
+    uint upperRight = texelFetch(
+        uIndexTexture,
+        sourceTexel(visualFirst + ivec2(1, 0), ivec2(uIndexSize)), 0).r;
+    uint lowerLeft = texelFetch(
+        uIndexTexture,
+        sourceTexel(visualFirst + ivec2(0, 1), ivec2(uIndexSize)), 0).r;
+    uint lowerRight = texelFetch(
+        uIndexTexture,
+        sourceTexel(visualFirst + ivec2(1, 1), ivec2(uIndexSize)), 0).r;
+    vec4 upperColour = mix(
+        paletteColour(upperLeft),
+        paletteColour(upperRight),
+        visualBlend.x);
+    vec4 lowerColour = mix(
+        paletteColour(lowerLeft),
+        paletteColour(lowerRight),
+        visualBlend.x);
+    vec4 colour = mix(upperColour, lowerColour, visualBlend.y);
 
     // ---- TerrainType + WaterMask -----------------------------------------
     // Read once, at outer scope, so every material layer below (and the
@@ -484,6 +395,7 @@ void main()
     uint category = 255u;
     bool hasCategory = false;
     bool isWater = false;
+    float seaCoverage = 0.0;
     vec3 flatColour = vec3(0.0);
     if (uHasTerrain == 1)
     {
@@ -493,21 +405,36 @@ void main()
         hasCategory = category != 255u;
         if (hasCategory)
         {
-            isWater = category == uWaterCategory;
+            // Identity interpolation above deliberately stays sharp enough
+            // for picking and province colour. The coastline is visual
+            // coverage, not identity: interpolate it across the whole source
+            // texel so a magnified raster step becomes a marching-squares
+            // contour instead of a many-screen-pixel rectangular block.
+            vec2 coastBlend = fract(sourcePoint - vec2(0.5));
+            float upperWater = mix(
+                terrainWaterAt(visualFirst),
+                terrainWaterAt(visualFirst + ivec2(1, 0)),
+                coastBlend.x);
+            float lowerWater = mix(
+                terrainWaterAt(visualFirst + ivec2(0, 1)),
+                terrainWaterAt(visualFirst + ivec2(1, 1)),
+                coastBlend.x);
+            seaCoverage = smoothstep(
+                0.12,
+                0.88,
+                mix(upperWater, lowerWater, coastBlend.y)
+            );
+            isWater = seaCoverage >= 0.5;
             flatColour =
                 texelFetch(uTerrainPalette, ivec2(int(category), 0), 0).rgb;
+            if (isWater && category != uWaterCategory)
+            {
+                flatColour = texelFetch(
+                    uTerrainPalette,
+                    ivec2(int(uWaterCategory), 0), 0).rgb;
+            }
         }
     }
-    // The raw byte, alongside category -- same texel, a different raster.
-    // Only the Detail block below reads this; everything else (isWater, the
-    // flat/political colour) stays on the broad category above.
-    uint rawTerrain = 255u;
-    if (uHasTerrainRaw == 1)
-    {
-        ivec2 rawTexel = ivec2(mapPoint * (uIndexSize - vec2(1.0)));
-        rawTerrain = texelFetch(uTerrainRawTexture, rawTexel, 0).r;
-    }
-
     // ---- Political tint ---------------------------------------------------
     // Not a material layer: this shades who OWNS the ground, not what the
     // ground looks like, so it stays a separate concern from Albedo/Normal/
@@ -561,35 +488,14 @@ void main()
                 vec3 closeColour = farColour;
                 if (uHasColormapNear == 1)
                 {
-                    // Phase 3: the tiled array, at the source's native
-                    // resolution, takes uColormapClose's old place in this
-                    // cross-fade -- same zoomDetail, same timing, just a
-                    // sharper "close" sample. uColormapClose's own 3744x1440
-                    // download stays as the fallback below for as long as
-                    // some corpus might have that asset without this one.
-                    //
-                    // Tile boundaries sit at absolute pixel multiples of
-                    // uColormapNearTileSize, not at fractions of
-                    // nativeWidth/columns -- the two only coincide when
-                    // nativeWidth divides evenly, which it generally does
-                    // not (that is exactly why edge tiles are padded in the
-                    // emitter). pixelPos never exceeds nativeWidth/Height
-                    // (mapPoint tops out at 1.0), so an edge tile's local UV
-                    // can never reach into its own padding.
-                    vec2 pixelPos = mapPoint
-                        * vec2(uColormapNearNativeWidth,
-                               uColormapNearNativeHeight);
-                    vec2 tileIndex = floor(pixelPos / uColormapNearTileSize);
-                    tileIndex = clamp(
-                        tileIndex, vec2(0.0),
-                        vec2(uColormapNearColumns - 1.0,
-                             uColormapNearRows - 1.0));
-                    vec2 localUv = (pixelPos - tileIndex * uColormapNearTileSize)
-                        / uColormapNearTileSize;
-                    float layer =
-                        tileIndex.y * uColormapNearColumns + tileIndex.x;
-                    closeColour =
-                        texture(uColormapNear, vec3(localUv, layer)).rgb;
+                    // The source is stored as independent array layers, but
+                    // filtering must still cross their boundaries. Sampling
+                    // one layer with a local UV clamps to that layer's edge
+                    // and creates a visible rectangular seam. Reconstruct
+                    // one global bilinear sample from the four source texels
+                    // instead; fetchNearColormap resolves each texel to the
+                    // correct layer, including across a tile boundary.
+                    closeColour = sampleNearColormap(mapPoint);
                 }
                 else if (uHasColormapClose == 1)
                 {
@@ -619,7 +525,11 @@ void main()
             // dominant" are not the same requirement.
             if (isWater && paintedByColormap)
             {
-                colour = vec4(mix(albedo, colour.rgb, 0.8), colour.a);
+                vec3 oceanTint = mix(albedo, colour.rgb, 0.8);
+                colour = vec4(
+                    mix(colour.rgb, oceanTint, seaCoverage),
+                    colour.a
+                );
             }
 )";
 // A second split within what was already Part2 -- see kFragmentShaderPart1's
@@ -627,44 +537,46 @@ void main()
 // hit again as this part alone grew past it with the raw-terrain comments.
 const char* kFragmentShaderPart2b = R"(
             // ---- Normal: real lighting, ocean only ---------------------
-            // Still dormant (showWaveDetail stays false) pending Phase 2's
-            // dynamic, zoom-aware tiling -- three rounds of tiling/weight
-            // tuning, and then a flat+close-zoom gate, did not clear a
-            // repeating texture the user kept seeing over water this
-            // session, because base.dds (an unrelated MacroVariation layer,
-            // not this one) turned out to be the real cause. This block is
-            // fixed on its OWN separate, real bug now regardless: it reads
-            // sea_normal.dds correctly as a tangent-space normal and lights
-            // it with an actual N.L term, rather than taking a luminance
-            // dot product of vector data as if it were an ordinary grain
-            // texture (which has no reason to look smooth, and shows the
-            // normal map's BC2 compression-block structure directly as
-            // pattern -- the other likely contributor to the "woven" look
-            // chased earlier). Left off until Phase 2 lands so its own
-            // tiling is not reintroducing the aliasing risk that work is
-            // meant to remove.
-            bool showWaveDetail = false;
+            // Water detail fades in only while the camera is close and the
+            // map is nearly flat. This keeps fine normal-map frequencies out
+            // of strategic/globe views, where they would alias into a fixed
+            // screen-space pattern.
+            float waveWeight =
+                zoomWeight(uCameraDistance, 0.35, 1.0)
+                * (1.0 - smoothstep(0.10, 0.65, uBend));
+            bool showWaveDetail = waveWeight > 0.001;
             if (isWater && uHasSeaNormal == 1 && showWaveDetail)
             {
                 const vec3 kLightDirection = normalize(vec3(0.35, 0.55, 0.77));
                 const float kSeaNormalTiling = 10.0;
-                vec2 normalUv = mapPoint * kSeaNormalTiling;
+                vec2 normalUv = mapPoint * kSeaNormalTiling
+                    + vec2(uPresentationTime * 0.012,
+                           uPresentationTime * -0.008);
                 if (uHasShimmerNoise == 1)
                 {
                     const float kShimmerNoiseTiling = 5.0;
                     vec2 drift = texture(
-                        uShimmerNoiseTexture, mapPoint * kShimmerNoiseTiling
+                        uShimmerNoiseTexture,
+                        mapPoint * kShimmerNoiseTiling
+                            + vec2(uPresentationTime * -0.004,
+                                   uPresentationTime * 0.006)
                     ).rg;
                     normalUv += (drift - 0.5) * 0.15;
                 }
-                vec3 normal = normalize(
-                    texture(uSeaNormalTexture, normalUv).rgb * 2.0 - 1.0);
+                vec3 normalA =
+                    texture(uSeaNormalTexture, normalUv).rgb * 2.0 - 1.0;
+                vec3 normalB = texture(
+                    uSeaNormalTexture,
+                    mapPoint * (kSeaNormalTiling * 1.7)
+                        + vec2(uPresentationTime * -0.009,
+                               uPresentationTime * -0.013)
+                ).rgb * 2.0 - 1.0;
+                vec3 normal = normalize(mix(normalA, normalB, 0.35));
                 float ndotl = max(dot(normal, kLightDirection), 0.0);
-                // A gentle relief-shading range, not a full lighting model
-                // (no ambient/specular split, no shadowing) -- enough to
-                // read as real light on real bumps rather than either a
-                // flat tile or the old vector-as-luminance misreading.
-                albedo *= mix(0.9, 1.15, ndotl);
+                float specular = pow(max(normal.z, 0.0), 24.0);
+                albedo *= mix(1.0, mix(0.90, 1.15, ndotl), waveWeight);
+                albedo += vec3(0.10, 0.13, 0.16)
+                    * specular * waveWeight;
             }
             // ---- Detail: near-field ground texture, ocean's grain -------
             if (isWater && uHasOcean == 1 && showWaveDetail)
@@ -673,10 +585,15 @@ const char* kFragmentShaderPart2b = R"(
                 // of its cells is not a wave pattern, so water gets a
                 // dedicated tiling texture rather than an arbitrary cell.
                 const float kOceanTiling = 45.0;
-                vec3 waves = texture(uOceanTexture, mapPoint * kOceanTiling).rgb;
+                vec3 waves = texture(
+                    uOceanTexture,
+                    mapPoint * kOceanTiling
+                        + vec2(uPresentationTime * 0.018,
+                               uPresentationTime * 0.006)
+                ).rgb;
                 float lum = dot(waves, vec3(0.299, 0.587, 0.114));
                 float m = clamp(lum / 0.55, 0.85, 1.15);
-                albedo *= mix(1.0, m, 0.3);
+                albedo *= mix(1.0, m, 0.3 * waveWeight);
             }
             if (isWater && uHasWaterBlur == 1 && showWaveDetail)
             {
@@ -693,41 +610,67 @@ const char* kFragmentShaderPart2b = R"(
                 // weight keeps whatever aliasing remains far below where it
                 // reads as a pattern.
                 const float kWaterBlurTiling = 6.0;
-                vec3 blur =
-                    texture(uWaterBlurTexture, mapPoint * kWaterBlurTiling)
-                        .rgb;
+                vec3 blur = texture(
+                    uWaterBlurTexture,
+                    mapPoint * kWaterBlurTiling
+                        + vec2(uPresentationTime * -0.006,
+                               uPresentationTime * 0.004)
+                ).rgb;
                 float lum = dot(blur, vec3(0.299, 0.587, 0.114));
                 float m = clamp(lum / 0.82, 0.92, 1.08);
-                albedo *= mix(1.0, m, 0.12);
+                albedo *= mix(1.0, m, 0.12 * waveWeight);
             }
             // ---- Detail: near-field ground texture, land's grain --------
             if (!isWater && uHasDetail == 1 && uDetailCells > 0)
             {
-                // Fine grain from the detail sheet, tiled inside ONE cell of
-                // the atlas. Indexed by the raw terrain.bmp byte when that
-                // raster is present -- matching the corpus's own terrain
-                // shader (col = byte % 16, row = byte / 16, i.e. exactly
-                // mod/div by cells once uDetailCells is 16), which keeps
-                // every one of terrain.txt's ~230 fine-grained tiles
-                // (mountain1..8, field1..16, ...) on its own atlas cell
-                // rather than collapsing them to one of 11 broad categories.
-                // Falls back to category for older content with no raw
-                // raster.
-                float cells = float(uDetailCells);
-                float cellIndex = uHasTerrainRaw == 1
-                    ? mod(float(rawTerrain), cells * cells)
-                    : mod(float(category), cells * cells);
-                vec2 cellOrigin =
-                    vec2(mod(cellIndex, cells), floor(cellIndex / cells))
-                        / cells;
-                // Tiled inside the cell only, with a small inset so linear
-                // filtering never samples the next cell over.
+                // Each atlas cell is uploaded as an independent texture-array
+                // layer, so its mip chain cannot absorb colours from an
+                // unrelated neighbouring cell. The four raw terrain samples
+                // reproduce the reference renderer's QuadIndexTexture model:
+                // terrain changes blend spatially instead of switching one
+                // complete square at a time.
                 const float kTiling = 36.0;
-                const float kInset = 0.03;
-                vec2 local = fract(mapPoint * kTiling);
-                local = mix(vec2(kInset), vec2(1.0 - kInset), local);
-                vec2 uv = cellOrigin + local / cells;
-                vec3 grain = texture(uDetailTexture, uv).rgb;
+                vec2 tiled = mapPoint * kTiling;
+                vec2 local = fract(tiled);
+                vec2 localDx = dFdx(tiled);
+                vec2 localDy = dFdy(tiled);
+                vec3 grain;
+                if (uHasTerrainRaw == 1)
+                {
+                    vec2 terrainPixel = mapPoint * uIndexSize - vec2(0.5);
+                    ivec2 first = ivec2(floor(terrainPixel));
+                    vec2 terrainBlend = fract(terrainPixel);
+                    if (uHasGrainNoise == 1)
+                    {
+                        vec3 transitionNoise = texture(
+                            uGrainNoiseTexture,
+                            mapPoint * kGrainNoiseTiling).rgb;
+                        terrainBlend = clamp(
+                            terrainBlend + (transitionNoise.rg - vec2(0.5)) * 0.35,
+                            vec2(0.0), vec2(1.0));
+                    }
+                    vec3 upper = mix(
+                        sampleTerrainLayer(
+                            fetchTerrainRaw(first), local, localDx, localDy),
+                        sampleTerrainLayer(
+                            fetchTerrainRaw(first + ivec2(1, 0)),
+                            local, localDx, localDy),
+                        terrainBlend.x);
+                    vec3 lower = mix(
+                        sampleTerrainLayer(
+                            fetchTerrainRaw(first + ivec2(0, 1)),
+                            local, localDx, localDy),
+                        sampleTerrainLayer(
+                            fetchTerrainRaw(first + ivec2(1, 1)),
+                            local, localDx, localDy),
+                        terrainBlend.x);
+                    grain = mix(upper, lower, terrainBlend.y);
+                }
+                else
+                {
+                    grain = sampleTerrainLayer(
+                        category, local, localDx, localDy);
+                }
                 float lum = dot(grain, vec3(0.299, 0.587, 0.114));
                 // Phase 3: strength now RISES with zoomDetail (the same
                 // value already driving the uColormap/uColormapClose
@@ -753,7 +696,10 @@ const char* kFragmentShaderPart2b = R"(
                 albedo *= mix(1.0, m, strength)
                     * (1.0 - wideStrength * 0.5 + wideStrength * wide);
             }
-            colour = vec4(mix(colour.rgb, albedo, uTerrainMix), colour.a);
+            float materialMix = isWater
+                ? max(uTerrainMix, waveWeight * 0.65) * seaCoverage
+                : uTerrainMix * (1.0 - seaCoverage);
+            colour = vec4(mix(colour.rgb, albedo, materialMix), colour.a);
     }
 )";
 // A third split -- see kFragmentShaderPart1's comment. The same 65535-byte
@@ -764,11 +710,22 @@ const char* kFragmentShaderPart3 = R"(
     // without this the water would blend into nothing and stay black.
     if (uHasWater == 1)
     {
-        ivec2 waterTexel = ivec2(mapPoint * (uIndexSize - vec2(1.0)));
-        if (texelFetch(uWaterTexture, waterTexel, 0).r != 0u)
+        float waterCoverage = texture(uWaterTexture, mapPoint).r;
+        float feather = clamp(fwidth(waterCoverage), 1.0 / 255.0, 0.25);
+        waterCoverage = smoothstep(
+            0.5 - feather,
+            0.5 + feather,
+            waterCoverage
+        );
+        if (waterCoverage > 0.0)
         {
-            colour = vec4(mix(colour.rgb, uWaterColour.rgb, uWaterColour.a),
-                          1.0);
+            colour = vec4(
+                mix(
+                    colour.rgb,
+                    uWaterColour.rgb,
+                    uWaterColour.a * waterCoverage),
+                max(colour.a, waterCoverage)
+            );
         }
     }
 
@@ -866,6 +823,275 @@ void main()
 }
 )";
 
+const char* kMapLineVertexShader = R"(#version 330 core
+layout(location = 0) in vec2 aMapPoint;
+out vec2 vMapPoint;
+void main()
+{
+    vMapPoint = aMapPoint;
+    gl_Position = vec4(aMapPoint, 0.0, 1.0);
+}
+)";
+
+const char* kMapLineGeometryShader = R"(#version 330 core
+layout(lines_adjacency) in;
+layout(triangle_strip, max_vertices = 4) out;
+
+in vec2 vMapPoint[];
+out vec2 gLineCoordinate;
+flat out float gLineLength;
+flat out float gEffectiveWidth;
+out vec2 gMapPoint;
+
+uniform mat4 uViewProjection;
+uniform vec2 uViewport;
+uniform vec2 uRasterSize;
+uniform float uMapOffset;
+uniform float uBend;
+uniform float uMapAspect;
+uniform float uLineWidth;
+
+const float kPi = 3.14159265358979323846;
+const float kMapWidth = 2.0 * kPi;
+
+float sinc(float value)
+{
+    return abs(value) < 1e-5
+        ? 1.0 - value * value / 6.0
+        : sin(value) / value;
+}
+
+float versine(float value)
+{
+    float halfValue = sin(value * 0.5);
+    return 2.0 * halfValue * halfValue;
+}
+
+vec3 projectMapPoint(vec2 point)
+{
+    float bend = clamp(uBend, 0.0, 1.0);
+    float a = 2.0 * kPi * bend;
+    float s = point.x - 0.5;
+    float t = (0.5 - point.y) * uMapAspect;
+    float lambda = a * s;
+    float phi = a * t;
+    float cosPhi = cos(phi);
+    float z = 0.0;
+    if (a >= 1e-6)
+    {
+        z = -kMapWidth
+            * (versine(phi) + cosPhi * versine(lambda)) / a;
+    }
+    return vec3(
+        kMapWidth * cosPhi * s * sinc(lambda),
+        kMapWidth * t * sinc(phi),
+        z
+    );
+}
+
+vec2 screenPoint(vec4 clip)
+{
+    vec2 ndc = clip.xy / clip.w;
+    return (ndc * 0.5 + 0.5) * uViewport;
+}
+
+vec4 clipPoint(vec2 screen, vec4 reference)
+{
+    vec2 ndc = screen / uViewport * 2.0 - 1.0;
+    return vec4(
+        ndc * reference.w,
+        reference.z - reference.w * 0.0002,
+        reference.w
+    );
+}
+
+void emitLineVertex(
+    vec2 screen,
+    vec4 reference,
+    float along,
+    float across,
+    float lengthPixels,
+    float effectiveWidth,
+    vec2 mapPoint
+)
+{
+    gLineCoordinate = vec2(along, across);
+    gLineLength = lengthPixels;
+    gEffectiveWidth = effectiveWidth;
+    gMapPoint = vec2(fract(mapPoint.x + uMapOffset), mapPoint.y);
+    gl_Position = clipPoint(screen, reference);
+    EmitVertex();
+}
+
+vec2 perpendicular(vec2 tangent)
+{
+    return vec2(-tangent.y, tangent.x);
+}
+
+vec2 joinedOffset(vec2 firstTangent, vec2 secondTangent, float radius)
+{
+    vec2 firstNormal = perpendicular(firstTangent);
+    vec2 secondNormal = perpendicular(secondTangent);
+    vec2 sum = firstNormal + secondNormal;
+    if (dot(sum, sum) < 1e-5)
+    {
+        return secondNormal * radius;
+    }
+    vec2 joinNormal = normalize(sum);
+    float denominator = max(abs(dot(joinNormal, secondNormal)), 0.35);
+    return joinNormal * min(radius / denominator, radius * 2.0);
+}
+
+void main()
+{
+    vec2 previousMap = vMapPoint[0];
+    vec2 firstMap = vMapPoint[1];
+    vec2 secondMap = vMapPoint[2];
+    vec2 nextMap = vMapPoint[3];
+    float middle = (firstMap.x + secondMap.x) * 0.5;
+    float cycle = floor(0.5 - (middle - uMapOffset) + 0.5);
+    previousMap.x = previousMap.x - uMapOffset + cycle;
+    firstMap.x = firstMap.x - uMapOffset + cycle;
+    secondMap.x = secondMap.x - uMapOffset + cycle;
+    nextMap.x = nextMap.x - uMapOffset + cycle;
+
+    previousMap.x += round(firstMap.x - previousMap.x);
+    nextMap.x += round(secondMap.x - nextMap.x);
+
+    vec4 previousClip = uViewProjection
+        * vec4(projectMapPoint(previousMap), 1.0);
+    vec4 firstClip = uViewProjection
+        * vec4(projectMapPoint(firstMap), 1.0);
+    vec4 secondClip = uViewProjection
+        * vec4(projectMapPoint(secondMap), 1.0);
+    vec4 nextClip = uViewProjection
+        * vec4(projectMapPoint(nextMap), 1.0);
+    if (firstClip.w <= 0.0 || secondClip.w <= 0.0)
+    {
+        return;
+    }
+
+    vec2 previousScreen = previousClip.w > 0.0
+        ? screenPoint(previousClip)
+        : screenPoint(firstClip);
+    vec2 firstScreen = screenPoint(firstClip);
+    vec2 secondScreen = screenPoint(secondClip);
+    vec2 nextScreen = nextClip.w > 0.0
+        ? screenPoint(nextClip)
+        : screenPoint(secondClip);
+    vec2 delta = secondScreen - firstScreen;
+    float lengthPixels = length(delta);
+    if (lengthPixels < 0.001)
+    {
+        return;
+    }
+    vec2 tangent = delta / lengthPixels;
+    float effectiveWidth = uLineWidth;
+    float radius = effectiveWidth * 0.5 + 1.25;
+
+    bool startsHere = length(firstScreen - previousScreen) < 0.001;
+    bool endsHere = length(nextScreen - secondScreen) < 0.001;
+    vec2 previousTangent = startsHere
+        ? tangent
+        : normalize(firstScreen - previousScreen);
+    vec2 nextTangent = endsHere
+        ? tangent
+        : normalize(nextScreen - secondScreen);
+    vec2 firstOffset = joinedOffset(previousTangent, tangent, radius);
+    vec2 secondOffset = joinedOffset(tangent, nextTangent, radius);
+    vec2 firstBase = startsHere
+        ? firstScreen - tangent * radius
+        : firstScreen;
+    vec2 secondBase = endsHere
+        ? secondScreen + tangent * radius
+        : secondScreen;
+    float firstAlong = startsHere ? -radius : 0.0;
+    float secondAlong = endsHere ? lengthPixels + radius : lengthPixels;
+
+    emitLineVertex(firstBase - firstOffset, firstClip,
+                   firstAlong, -radius, lengthPixels,
+                   effectiveWidth, firstMap);
+    emitLineVertex(firstBase + firstOffset, firstClip,
+                   firstAlong, radius, lengthPixels,
+                   effectiveWidth, firstMap);
+    emitLineVertex(secondBase - secondOffset, secondClip,
+                   secondAlong, -radius, lengthPixels,
+                   effectiveWidth, secondMap);
+    emitLineVertex(secondBase + secondOffset, secondClip,
+                   secondAlong, radius, lengthPixels,
+                   effectiveWidth, secondMap);
+    EndPrimitive();
+}
+)";
+
+const char* kMapLineFragmentShader = R"(#version 330 core
+in vec2 gLineCoordinate;
+flat in float gLineLength;
+flat in float gEffectiveWidth;
+in vec2 gMapPoint;
+layout(location = 0) out vec4 oColour;
+uniform vec4 uLineColour;
+uniform float uLineWidth;
+uniform sampler2D uVisibleMapPoint;
+uniform sampler2D uLineTexture;
+uniform vec2 uViewport;
+uniform vec2 uRasterSize;
+uniform vec2 uLineTextureGrid;
+uniform vec2 uLineTextureCell;
+uniform float uLineTextureRepeat;
+uniform float uLineTextureStrength;
+uniform float uLineAntialias;
+
+void main()
+{
+    vec2 source = gl_FragCoord.xy / uViewport;
+    vec2 visibleMapPoint = texture(uVisibleMapPoint, source).rg;
+    vec2 mapDelta = abs(visibleMapPoint - gMapPoint);
+    mapDelta.x = min(mapDelta.x, 1.0 - mapDelta.x);
+    vec2 mapPerScreenPixel = max(
+        abs(dFdx(visibleMapPoint)) + abs(dFdy(visibleMapPoint)),
+        1.0 / max(uRasterSize, vec2(1.0))
+    );
+    vec2 screenDelta = mapDelta / mapPerScreenPixel;
+    float outside = max(
+        max(-gLineCoordinate.x, gLineCoordinate.x - gLineLength),
+        0.0
+    );
+    float distanceToLine = length(vec2(outside, gLineCoordinate.y));
+    float halfWidth = gEffectiveWidth * 0.5;
+    if (max(screenDelta.x, screenDelta.y) > halfWidth + 3.0)
+    {
+        discard;
+    }
+    float coverage = 1.0 - smoothstep(
+        halfWidth,
+        halfWidth + max(uLineAntialias, 0.05),
+        distanceToLine
+    );
+    if (coverage <= 0.0)
+    {
+        discard;
+    }
+    vec3 colour = uLineColour.rgb;
+    if (uLineTextureStrength > 0.0)
+    {
+        float across = clamp(
+            0.5 + gLineCoordinate.y / max(gEffectiveWidth, 1.0) * 0.32,
+            0.0,
+            1.0
+        );
+        float along = fract(
+            gLineCoordinate.x / max(uLineTextureRepeat, 1.0)
+        );
+        vec2 atlasPoint = (uLineTextureCell + vec2(along, across))
+            / max(uLineTextureGrid, vec2(1.0));
+        vec4 brush = texture(uLineTexture, atlasPoint);
+        coverage *= mix(1.0, brush.a, uLineTextureStrength);
+    }
+    oColour = vec4(colour, uLineColour.a * coverage);
+}
+)";
+
 const char* kOverlayFragmentShader = R"(#version 330 core
 in vec2 vAtlas;
 in vec4 vColour;
@@ -880,176 +1106,6 @@ void main()
 )";
 
 }
-
-struct MapRenderer::Impl
-{
-    Api api;
-    GLuint vao = 0;
-    GLuint vertexBuffer = 0;
-    GLuint textureBuffer = 0;
-    GLuint indexBuffer = 0;
-    GLuint program = 0;
-    GLuint indexTexture = 0;
-    GLuint paletteTexture = 0;
-    GLuint framebuffer = 0;
-    GLuint colourTarget = 0;
-    GLuint idTarget = 0;
-    GLuint mapPointTarget = 0;
-    bool mapPointReadback = false;
-    GLuint depthTarget = 0;
-    GLint viewProjectionUniform = -1;
-    GLint indexTextureUniform = -1;
-    GLint paletteUniform = -1;
-    GLint indexSizeUniform = -1;
-    GLint selectedUniform = -1;
-    GLint paletteSideUniform = -1;
-    GLint mapOffsetUniform = -1;
-    GLint polarFillUniform = -1;
-    GLint polarPadUniform = -1;
-    GLuint terrainTexture = 0;
-    GLuint terrainPaletteTexture = 0;
-    GLuint waterTexture = 0;
-    GLuint detailTexture = 0;
-    GLuint detailAlphaTexture = 0;
-    GLuint colormapTexture = 0;
-    GLuint colormapCloseTexture = 0;
-    GLuint colormapWaterTexture = 0;
-    GLint colormapTextureUniform = -1;
-    GLint colormapCloseTextureUniform = -1;
-    GLint colormapWaterTextureUniform = -1;
-    GLint hasColormapUniform = -1;
-    GLint hasColormapCloseUniform = -1;
-    GLint hasColormapWaterUniform = -1;
-    bool hasColormapClose = false;
-    GLuint colormapNearTexture = 0;
-    GLint colormapNearTextureUniform = -1;
-    GLint hasColormapNearUniform = -1;
-    GLint colormapNearColumnsUniform = -1;
-    GLint colormapNearRowsUniform = -1;
-    GLint colormapNearTileSizeUniform = -1;
-    GLint colormapNearNativeWidthUniform = -1;
-    GLint colormapNearNativeHeightUniform = -1;
-    bool hasColormapNear = false;
-    float colormapNearColumns = 0.0f;
-    float colormapNearRows = 0.0f;
-    float colormapNearTileSize = 0.0f;
-    float colormapNearNativeWidth = 0.0f;
-    float colormapNearNativeHeight = 0.0f;
-    GLuint politicalReliefTexture = 0;
-    GLint politicalReliefTextureUniform = -1;
-    GLint hasPoliticalReliefUniform = -1;
-    bool hasPoliticalRelief = false;
-    GLint waterCategoryUniform = -1;
-    bool hasColormap = false;
-    bool hasColormapWater = false;
-    std::uint32_t waterCategory = 255u;
-    GLuint oceanTexture = 0;
-    GLint oceanTextureUniform = -1;
-    GLint hasOceanUniform = -1;
-    bool hasOcean = false;
-    GLuint waterBlurTexture = 0;
-    GLint waterBlurTextureUniform = -1;
-    GLint hasWaterBlurUniform = -1;
-    bool hasWaterBlur = false;
-    GLuint baseTexture = 0;
-    GLint baseTextureUniform = -1;
-    GLint hasBaseUniform = -1;
-    bool hasBase = false;
-    GLuint grainNoiseTexture = 0;
-    GLint grainNoiseTextureUniform = -1;
-    GLint hasGrainNoiseUniform = -1;
-    bool hasGrainNoise = false;
-    GLuint seaNormalTexture = 0;
-    GLint seaNormalTextureUniform = -1;
-    GLint hasSeaNormalUniform = -1;
-    bool hasSeaNormal = false;
-    GLuint shimmerNoiseTexture = 0;
-    GLint shimmerNoiseTextureUniform = -1;
-    GLint hasShimmerNoiseUniform = -1;
-    bool hasShimmerNoise = false;
-    GLuint overlayTileTexture = 0;
-    GLint overlayTileTextureUniform = -1;
-    GLint hasOverlayTileUniform = -1;
-    bool hasOverlayTile = false;
-    GLint cameraDistanceUniform = -1;
-    GLint bendUniform = -1;
-    GLint terrainTextureUniform = -1;
-    GLint terrainPaletteUniform = -1;
-    GLint terrainMixUniform = -1;
-    GLint hasTerrainUniform = -1;
-    GLuint terrainRawTexture = 0;
-    GLint terrainRawTextureUniform = -1;
-    GLint hasTerrainRawUniform = -1;
-    bool hasTerrainRaw = false;
-    GLint detailTextureUniform = -1;
-    GLint detailAlphaUniform = -1;
-    GLint hasDetailUniform = -1;
-    GLint detailCellsUniform = -1;
-    GLint waterTextureUniform = -1;
-    GLint waterColourUniform = -1;
-    GLint hasWaterUniform = -1;
-    bool hasTerrain = false;
-    bool hasDetail = false;
-    std::int32_t detailCells = 0;
-    bool hasWater = false;
-    float terrainMix = 0.0f;
-    float waterColour[4] = {0.20f, 0.40f, 0.68f, 0.85f};
-    // How far past the raster the grid runs at each end, in v. Recomputed with
-    // the grid, because it depends on the bend.
-    double polarPad = 0.0;
-    // Declared by the Package, not chosen here. What colour "there is no map
-    // here" should be is a content decision; a renderer that picked one would
-    // be a renderer with an opinion about the world it draws.
-    float polarFill[4] = {0.86f, 0.90f, 0.94f, 1.0f};
-    // Side of the square palette texture, in texels. Chosen at Open from the
-    // province count rather than fixed, so the map's size decides it and the
-    // renderer imposes no ceiling of its own.
-    std::uint32_t paletteSide = 0;
-    GLuint overlayProgram = 0;
-    GLuint overlayVao = 0;
-    GLuint overlayBuffer = 0;
-    GLuint atlasTexture = 0;
-    GLint overlayViewportUniform = -1;
-    GLint overlayAtlasUniform = -1;
-    GLint overlayAtlasSizeUniform = -1;
-    std::uint32_t atlasWidth = 0;
-    std::uint32_t atlasHeight = 0;
-    std::uint16_t selected = 0;
-    std::vector<float> overlayVertices;
-    // Two pixel pack buffers used in turn: a request is issued into one while
-    // the other, filled at least a frame ago, is mapped and read. One buffer
-    // would be no better than a synchronous read, because mapping it would
-    // wait for the transfer that was just issued into it.
-    GLuint pickBuffers[2] = {0, 0};
-    std::uint32_t pickCursor = 0;
-    bool pickPending[2] = {false, false};
-    std::uint16_t lastPick = 0;
-    const MapEntityIndex* entities = nullptr;
-    GLsizei elementCount = 0;
-    std::uint32_t columns = 0;
-    std::uint32_t rows = 0;
-    std::uint32_t windowWidth = 0;
-    std::uint32_t windowHeight = 0;
-    std::uint32_t rasterWidth = 0;
-    std::uint32_t rasterHeight = 0;
-    double uploadedBend = -1.0;
-    // 0 = unsupported/unqueried, meaning "do not set this parameter" to
-    // every call site that reads it. Otherwise the driver's own maximum,
-    // capped at 8x -- see the Open() comment.
-    GLfloat maxAnisotropy = 0.0f;
-    std::vector<float> positions;
-
-    // The overview inset: one textured quad at the flat (bend 0) map
-    // rectangle, plus its world bounds for the orthographic matrix. Built on
-    // the first DrawInset because the projection arrives with the call.
-    GLuint insetVao = 0;
-    GLuint insetVertexBuffer = 0;
-    GLuint insetTexBuffer = 0;
-    // The flat map's vertical world extent, kept only to size the box that
-    // marks where the main view is looking.
-    double insetMinY = 0.0;
-    double insetMaxY = 0.0;
-};
 
 MapRenderer::~MapRenderer()
 {
@@ -1137,6 +1193,7 @@ MapRendererStatus MapRenderer::Open(
     impl_->mapPointReadback = options.mapPointReadback;
     impl_->rasterWidth = raster.width;
     impl_->rasterHeight = raster.height;
+    impl_->provinceIndices = raster.indices;
 
     Api& api = impl_->api;
     const bool loaded =
@@ -1480,6 +1537,8 @@ MapRendererStatus MapRenderer::Open(
         api.GetUniformLocation(impl_->program, "uHasOverlayTile");
     impl_->cameraDistanceUniform =
         api.GetUniformLocation(impl_->program, "uCameraDistance");
+    impl_->presentationTimeUniform =
+        api.GetUniformLocation(impl_->program, "uPresentationTime");
     impl_->bendUniform =
         api.GetUniformLocation(impl_->program, "uBend");
     impl_->waterCategoryUniform =
@@ -1528,6 +1587,93 @@ MapRendererStatus MapRenderer::Open(
         api.GetUniformLocation(impl_->overlayProgram, "uAtlas");
     impl_->overlayAtlasSizeUniform =
         api.GetUniformLocation(impl_->overlayProgram, "uAtlasSize");
+
+    // --- map line program ---
+    const GLuint mapLineVertex =
+        compile(GL_VERTEX_SHADER, {kMapLineVertexShader});
+    const GLuint mapLineGeometry = mapLineVertex == 0
+        ? 0
+        : compile(GL_GEOMETRY_SHADER, {kMapLineGeometryShader});
+    const GLuint mapLineFragment = mapLineGeometry == 0
+        ? 0
+        : compile(GL_FRAGMENT_SHADER, {kMapLineFragmentShader});
+    if (mapLineVertex == 0 || mapLineGeometry == 0 || mapLineFragment == 0)
+    {
+        if (mapLineVertex != 0)
+        {
+            api.DeleteShader(mapLineVertex);
+        }
+        if (mapLineGeometry != 0)
+        {
+            api.DeleteShader(mapLineGeometry);
+        }
+        if (mapLineFragment != 0)
+        {
+            api.DeleteShader(mapLineFragment);
+        }
+        Close();
+        return MapRendererStatus::ShaderFailed;
+    }
+    impl_->mapLineProgram = api.CreateProgram();
+    api.AttachShader(impl_->mapLineProgram, mapLineVertex);
+    api.AttachShader(impl_->mapLineProgram, mapLineGeometry);
+    api.AttachShader(impl_->mapLineProgram, mapLineFragment);
+    api.LinkProgram(impl_->mapLineProgram);
+    GLint mapLineLinked = 0;
+    api.GetProgramiv(
+        impl_->mapLineProgram, GL_LINK_STATUS, &mapLineLinked);
+    api.DeleteShader(mapLineVertex);
+    api.DeleteShader(mapLineGeometry);
+    api.DeleteShader(mapLineFragment);
+    if (mapLineLinked == 0)
+    {
+        char log[1024] = {};
+        api.GetProgramInfoLog(
+            impl_->mapLineProgram, sizeof(log), nullptr, log);
+        message = log;
+        Close();
+        return MapRendererStatus::ShaderFailed;
+    }
+    impl_->mapLineViewProjectionUniform = api.GetUniformLocation(
+        impl_->mapLineProgram, "uViewProjection");
+    impl_->mapLineViewportUniform = api.GetUniformLocation(
+        impl_->mapLineProgram, "uViewport");
+    impl_->mapLineRasterSizeUniform = api.GetUniformLocation(
+        impl_->mapLineProgram, "uRasterSize");
+    impl_->mapLineOffsetUniform = api.GetUniformLocation(
+        impl_->mapLineProgram, "uMapOffset");
+    impl_->mapLineBendUniform = api.GetUniformLocation(
+        impl_->mapLineProgram, "uBend");
+    impl_->mapLineAspectUniform = api.GetUniformLocation(
+        impl_->mapLineProgram, "uMapAspect");
+    impl_->mapLineColourUniform = api.GetUniformLocation(
+        impl_->mapLineProgram, "uLineColour");
+    impl_->mapLineWidthUniform = api.GetUniformLocation(
+        impl_->mapLineProgram, "uLineWidth");
+    impl_->mapLineVisibleMapPointUniform = api.GetUniformLocation(
+        impl_->mapLineProgram, "uVisibleMapPoint");
+    impl_->mapLineTextureUniform = api.GetUniformLocation(
+        impl_->mapLineProgram, "uLineTexture");
+    impl_->mapLineTextureGridUniform = api.GetUniformLocation(
+        impl_->mapLineProgram, "uLineTextureGrid");
+    impl_->mapLineTextureCellUniform = api.GetUniformLocation(
+        impl_->mapLineProgram, "uLineTextureCell");
+    impl_->mapLineTextureRepeatUniform = api.GetUniformLocation(
+        impl_->mapLineProgram, "uLineTextureRepeat");
+    impl_->mapLineTextureStrengthUniform = api.GetUniformLocation(
+        impl_->mapLineProgram, "uLineTextureStrength");
+    impl_->mapLineAntialiasUniform = api.GetUniformLocation(
+        impl_->mapLineProgram, "uLineAntialias");
+
+    api.GenVertexArrays(1, &impl_->mapLineVao);
+    api.BindVertexArray(impl_->mapLineVao);
+    api.GenBuffers(1, &impl_->mapLineBuffer);
+    api.BindBuffer(GL_ARRAY_BUFFER, impl_->mapLineBuffer);
+    api.BufferData(GL_ARRAY_BUFFER, 0, nullptr, GL_STATIC_DRAW);
+    api.VertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 0, nullptr);
+    api.EnableVertexAttribArray(0);
+    api.BindVertexArray(0);
+    impl_->UploadMapLines();
 
     api.GenVertexArrays(1, &impl_->overlayVao);
     api.BindVertexArray(impl_->overlayVao);
@@ -1662,25 +1808,45 @@ MapRendererStatus MapRenderer::Open(
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
 
-    // The detail sheet and its blend map. Empty 1x1 until SetTerrainDetail /
-    // SetTerrainAlpha. CLAMP, not REPEAT: tiling is done in the shader by
-    // choosing a cell and wrapping inside it, so the hardware sampler must
-    // never cross into the next cell -- that is what REPEAT over the whole
-    // sheet did before, and it is the bug this replaces.
+    // The detail sheet is repacked into one texture-array layer per terrain
+    // cell. Mipmaps are therefore generated independently for each material
+    // and can never bleed across atlas-cell boundaries.
     const std::uint32_t midGrey = 0xFF808080u;
-    for (GLuint* texture : {&impl_->detailTexture, &impl_->detailAlphaTexture})
-    {
-        api.GenTextures(1, texture);
-        api.BindTexture(GL_TEXTURE_2D, *texture);
-        api.TexImage2D(
-            GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA8), 1, 1, 0,
-            GL_RGBA, GL_UNSIGNED_BYTE, &midGrey
-        );
-        api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-        api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-        api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-        api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    }
+    api.GenTextures(1, &impl_->detailTexture);
+    api.BindTexture(GL_TEXTURE_2D_ARRAY, impl_->detailTexture);
+    api.TexImage3D(
+        GL_TEXTURE_2D_ARRAY, 0, static_cast<GLint>(GL_RGBA8), 1, 1, 1, 0,
+        GL_RGBA, GL_UNSIGNED_BYTE, &midGrey
+    );
+    api.TexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    api.TexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    api.TexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    api.TexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_REPEAT);
+
+    api.GenTextures(1, &impl_->detailAlphaTexture);
+    api.BindTexture(GL_TEXTURE_2D, impl_->detailAlphaTexture);
+    api.TexImage2D(
+        GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA8), 1, 1, 0,
+        GL_RGBA, GL_UNSIGNED_BYTE, &midGrey
+    );
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
+    // Optional authored line artwork. A white placeholder preserves the
+    // uniform-stroke fallback until a Presentation Package supplies an atlas.
+    const std::uint32_t white = 0xFFFFFFFFu;
+    api.GenTextures(1, &impl_->mapLineTexture);
+    api.BindTexture(GL_TEXTURE_2D, impl_->mapLineTexture);
+    api.TexImage2D(
+        GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA8), 1, 1, 0,
+        GL_RGBA, GL_UNSIGNED_BYTE, &white
+    );
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 
     // HOI3's baked land and water colours, plus the political relief
     // shading (also sampled directly at the map point). All CLAMP like the
@@ -1861,17 +2027,14 @@ bool MapRenderer::BuildTargets()
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
 
-    if (impl_->mapPointReadback)
-    {
-        api.GenTextures(1, &impl_->mapPointTarget);
-        api.BindTexture(GL_TEXTURE_2D, impl_->mapPointTarget);
-        api.TexImage2D(
-            GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RG16),
-            width, height, 0, GL_RG, GL_UNSIGNED_SHORT, nullptr
-        );
-        api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-        api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    }
+    api.GenTextures(1, &impl_->mapPointTarget);
+    api.BindTexture(GL_TEXTURE_2D, impl_->mapPointTarget);
+    api.TexImage2D(
+        GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RG16),
+        width, height, 0, GL_RG, GL_UNSIGNED_SHORT, nullptr
+    );
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
 
     api.GenTextures(1, &impl_->idTarget);
     api.BindTexture(GL_TEXTURE_2D, impl_->idTarget);
@@ -1897,23 +2060,18 @@ bool MapRenderer::BuildTargets()
         GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D,
         impl_->idTarget, 0
     );
-    if (impl_->mapPointReadback)
-    {
-        api.FramebufferTexture2D(
-            GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT2, GL_TEXTURE_2D,
-            impl_->mapPointTarget, 0
-        );
-    }
+    api.FramebufferTexture2D(
+        GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT2, GL_TEXTURE_2D,
+        impl_->mapPointTarget, 0
+    );
     api.FramebufferRenderbuffer(
         GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER,
         impl_->depthTarget
     );
-    // GL_NONE for a slot the shader still writes: the write is discarded, so
-    // one shader serves both configurations rather than two that could drift.
     const GLenum targets[3] = {
         GL_COLOR_ATTACHMENT0,
         GL_COLOR_ATTACHMENT1,
-        impl_->mapPointReadback ? GL_COLOR_ATTACHMENT2 : GL_NONE
+        GL_COLOR_ATTACHMENT2
     };
     api.DrawBuffers(3, targets);
     const bool complete =
@@ -2040,7 +2198,7 @@ void MapRenderer::Close()
         }
         if (api.DeleteTextures != nullptr)
         {
-            const GLuint textures[24] = {
+            const GLuint textures[25] = {
                 impl_->indexTexture,
                 impl_->paletteTexture,
                 impl_->colourTarget,
@@ -2064,7 +2222,8 @@ void MapRenderer::Close()
                 impl_->seaNormalTexture,
                 impl_->shimmerNoiseTexture,
                 impl_->overlayTileTexture,
-                impl_->politicalReliefTexture
+                impl_->politicalReliefTexture,
+                impl_->mapLineTexture
             };
             for (const GLuint texture : textures)
             {
@@ -2076,10 +2235,11 @@ void MapRenderer::Close()
         }
         if (api.DeleteBuffers != nullptr)
         {
-            const GLuint buffers[8] = {
+            const GLuint buffers[9] = {
                 impl_->vertexBuffer,
                 impl_->textureBuffer,
                 impl_->indexBuffer,
+                impl_->mapLineBuffer,
                 impl_->overlayBuffer,
                 impl_->pickBuffers[0],
                 impl_->pickBuffers[1],
@@ -2096,8 +2256,11 @@ void MapRenderer::Close()
         }
         if (api.DeleteVertexArrays != nullptr)
         {
-            const GLuint arrays[3] = {
-                impl_->vao, impl_->overlayVao, impl_->insetVao
+            const GLuint arrays[4] = {
+                impl_->vao,
+                impl_->mapLineVao,
+                impl_->overlayVao,
+                impl_->insetVao
             };
             for (const GLuint array : arrays)
             {
@@ -2109,9 +2272,10 @@ void MapRenderer::Close()
         }
         if (api.DeleteProgram != nullptr)
         {
-            const GLuint programs[2] = {
+            const GLuint programs[3] = {
                 impl_->program,
-                impl_->overlayProgram
+                impl_->overlayProgram,
+                impl_->mapLineProgram
             };
             for (const GLuint program : programs)
             {
@@ -2229,634 +2393,6 @@ void MapRenderer::SetPolarFill(
     impl_->polarFill[3] = alpha;
 }
 
-void MapRenderer::SetTerrainRaster(
-    const std::vector<std::uint8_t>& categories,
-    std::uint32_t width,
-    std::uint32_t height,
-    const std::vector<std::uint32_t>& colours
-)
-{
-    if (impl_ == nullptr
-        || categories.size()
-            != static_cast<std::size_t>(width) * height
-        || width != impl_->rasterWidth
-        || height != impl_->rasterHeight)
-    {
-        return;
-    }
-    Api& api = impl_->api;
-    api.BindTexture(GL_TEXTURE_2D, impl_->terrainTexture);
-    api.TexImage2D(
-        GL_TEXTURE_2D, 0, static_cast<GLint>(GL_R8UI),
-        static_cast<GLsizei>(width), static_cast<GLsizei>(height), 0,
-        GL_RED_INTEGER, GL_UNSIGNED_BYTE, categories.data()
-    );
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-
-    // 0x00RRGGBB from content to RGBA8 memory order (R,G,B,A), one texel per
-    // category, up to 32.
-    std::uint32_t texels[32];
-    for (std::size_t at = 0; at < 32; ++at)
-    {
-        const std::uint32_t c = at < colours.size() ? colours[at] : 0u;
-        texels[at] = 0xFF000000u
-            | ((c & 0xFFu) << 16)
-            | (c & 0xFF00u)
-            | ((c >> 16) & 0xFFu);
-    }
-    api.BindTexture(GL_TEXTURE_2D, impl_->terrainPaletteTexture);
-    api.TexImage2D(
-        GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA8), 32, 1, 0,
-        GL_RGBA, GL_UNSIGNED_BYTE, texels
-    );
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    impl_->hasTerrain = true;
-}
-
-void MapRenderer::SetTerrainMix(float mix)
-{
-    if (impl_ != nullptr)
-    {
-        impl_->terrainMix = mix < 0.0f ? 0.0f : (mix > 1.0f ? 1.0f : mix);
-    }
-}
-
-void MapRenderer::SetTerrainRaw(
-    const std::vector<std::uint8_t>& raw,
-    std::uint32_t width,
-    std::uint32_t height
-)
-{
-    if (impl_ == nullptr
-        || raw.size() != static_cast<std::size_t>(width) * height
-        || width != impl_->rasterWidth
-        || height != impl_->rasterHeight)
-    {
-        return;
-    }
-    Api& api = impl_->api;
-    api.BindTexture(GL_TEXTURE_2D, impl_->terrainRawTexture);
-    api.TexImage2D(
-        GL_TEXTURE_2D, 0, static_cast<GLint>(GL_R8UI),
-        static_cast<GLsizei>(width), static_cast<GLsizei>(height), 0,
-        GL_RED_INTEGER, GL_UNSIGNED_BYTE, raw.data()
-    );
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    impl_->hasTerrainRaw = true;
-}
-
-void MapRenderer::SetTerrainDetail(
-    const std::vector<std::uint8_t>& rgba,
-    std::uint32_t width,
-    std::uint32_t height,
-    std::uint32_t cellsPerSide
-)
-{
-    if (impl_ == nullptr
-        || rgba.size() != static_cast<std::size_t>(width) * height * 4u
-        || width == 0 || height == 0 || cellsPerSide == 0)
-    {
-        return;
-    }
-    Api& api = impl_->api;
-    api.BindTexture(GL_TEXTURE_2D, impl_->detailTexture);
-    api.TexImage2D(
-        GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA8),
-        static_cast<GLsizei>(width), static_cast<GLsizei>(height), 0,
-        GL_RGBA, GL_UNSIGNED_BYTE, rgba.data()
-    );
-    // Mipmapped: each cell tiles at a shader-chosen frequency, which is
-    // exactly the case a linear-only minification filter aliases badly at a
-    // pulled-back camera.
-    api.GenerateMipmap(GL_TEXTURE_2D);
-    api.TexParameteri(
-        GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    // 0 when unsupported/unqueried -- see the Open() comment.
-    if (impl_->maxAnisotropy > 0.0f)
-    {
-        api.TexParameterf(
-            GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT,
-            impl_->maxAnisotropy);
-    }
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    impl_->hasDetail = true;
-    impl_->detailCells = static_cast<std::int32_t>(cellsPerSide);
-}
-
-void MapRenderer::SetTerrainAlpha(
-    const std::vector<std::uint8_t>& rgba,
-    std::uint32_t width,
-    std::uint32_t height
-)
-{
-    if (impl_ == nullptr
-        || rgba.size() != static_cast<std::size_t>(width) * height * 4u
-        || width == 0 || height == 0)
-    {
-        return;
-    }
-    Api& api = impl_->api;
-    api.BindTexture(GL_TEXTURE_2D, impl_->detailAlphaTexture);
-    api.TexImage2D(
-        GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA8),
-        static_cast<GLsizei>(width), static_cast<GLsizei>(height), 0,
-        GL_RGBA, GL_UNSIGNED_BYTE, rgba.data()
-    );
-    api.GenerateMipmap(GL_TEXTURE_2D);
-    api.TexParameteri(
-        GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    // 0 when unsupported/unqueried -- see the Open() comment.
-    if (impl_->maxAnisotropy > 0.0f)
-    {
-        api.TexParameterf(
-            GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT,
-            impl_->maxAnisotropy);
-    }
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-}
-
-void MapRenderer::SetTerrainColormap(
-    const std::vector<std::uint8_t>& rgba,
-    std::uint32_t width,
-    std::uint32_t height
-)
-{
-    if (impl_ == nullptr
-        || rgba.size() != static_cast<std::size_t>(width) * height * 4u
-        || width == 0 || height == 0)
-    {
-        return;
-    }
-    Api& api = impl_->api;
-    api.BindTexture(GL_TEXTURE_2D, impl_->colormapTexture);
-    api.TexImage2D(
-        GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA8),
-        static_cast<GLsizei>(width), static_cast<GLsizei>(height), 0,
-        GL_RGBA, GL_UNSIGNED_BYTE, rgba.data()
-    );
-    api.GenerateMipmap(GL_TEXTURE_2D);
-    api.TexParameteri(
-        GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    // 0 when unsupported/unqueried -- see the Open() comment.
-    if (impl_->maxAnisotropy > 0.0f)
-    {
-        api.TexParameterf(
-            GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT,
-            impl_->maxAnisotropy);
-    }
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    impl_->hasColormap = true;
-}
-
-void MapRenderer::SetTerrainColormapClose(
-    const std::vector<std::uint8_t>& rgba,
-    std::uint32_t width,
-    std::uint32_t height
-)
-{
-    if (impl_ == nullptr
-        || rgba.size() != static_cast<std::size_t>(width) * height * 4u
-        || width == 0 || height == 0)
-    {
-        return;
-    }
-    Api& api = impl_->api;
-    api.BindTexture(GL_TEXTURE_2D, impl_->colormapCloseTexture);
-    api.TexImage2D(
-        GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA8),
-        static_cast<GLsizei>(width), static_cast<GLsizei>(height), 0,
-        GL_RGBA, GL_UNSIGNED_BYTE, rgba.data()
-    );
-    api.GenerateMipmap(GL_TEXTURE_2D);
-    api.TexParameteri(
-        GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    // 0 when unsupported/unqueried -- see the Open() comment.
-    if (impl_->maxAnisotropy > 0.0f)
-    {
-        api.TexParameterf(
-            GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT,
-            impl_->maxAnisotropy);
-    }
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    impl_->hasColormapClose = true;
-}
-
-void MapRenderer::SetTerrainColormapNear(
-    const std::vector<std::uint8_t>& rgba,
-    std::uint32_t tileSize,
-    std::uint32_t columns,
-    std::uint32_t rows,
-    std::uint32_t nativeWidth,
-    std::uint32_t nativeHeight
-)
-{
-    if (impl_ == nullptr || tileSize == 0 || columns == 0 || rows == 0
-        || nativeWidth == 0 || nativeHeight == 0
-        || rgba.size() != static_cast<std::size_t>(tileSize) * tileSize * 4u
-            * columns * rows)
-    {
-        return;
-    }
-    Api& api = impl_->api;
-    api.BindTexture(GL_TEXTURE_2D_ARRAY, impl_->colormapNearTexture);
-    api.TexImage3D(
-        GL_TEXTURE_2D_ARRAY, 0, static_cast<GLint>(GL_RGBA8),
-        static_cast<GLsizei>(tileSize), static_cast<GLsizei>(tileSize),
-        static_cast<GLsizei>(columns * rows), 0,
-        GL_RGBA, GL_UNSIGNED_BYTE, rgba.data()
-    );
-    api.GenerateMipmap(GL_TEXTURE_2D_ARRAY);
-    api.TexParameteri(
-        GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-    api.TexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    // 0 when unsupported/unqueried -- see the Open() comment.
-    if (impl_->maxAnisotropy > 0.0f)
-    {
-        api.TexParameterf(
-            GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAX_ANISOTROPY_EXT,
-            impl_->maxAnisotropy);
-    }
-    api.TexParameteri(
-        GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    api.TexParameteri(
-        GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    impl_->colormapNearColumns = static_cast<float>(columns);
-    impl_->colormapNearRows = static_cast<float>(rows);
-    impl_->colormapNearTileSize = static_cast<float>(tileSize);
-    impl_->colormapNearNativeWidth = static_cast<float>(nativeWidth);
-    impl_->colormapNearNativeHeight = static_cast<float>(nativeHeight);
-    impl_->hasColormapNear = true;
-}
-
-void MapRenderer::SetPoliticalRelief(
-    const std::vector<std::uint8_t>& rgba,
-    std::uint32_t width,
-    std::uint32_t height
-)
-{
-    if (impl_ == nullptr
-        || rgba.size() != static_cast<std::size_t>(width) * height * 4u
-        || width == 0 || height == 0)
-    {
-        return;
-    }
-    Api& api = impl_->api;
-    api.BindTexture(GL_TEXTURE_2D, impl_->politicalReliefTexture);
-    api.TexImage2D(
-        GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA8),
-        static_cast<GLsizei>(width), static_cast<GLsizei>(height), 0,
-        GL_RGBA, GL_UNSIGNED_BYTE, rgba.data()
-    );
-    api.GenerateMipmap(GL_TEXTURE_2D);
-    api.TexParameteri(
-        GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    // 0 when unsupported/unqueried -- see the Open() comment.
-    if (impl_->maxAnisotropy > 0.0f)
-    {
-        api.TexParameterf(
-            GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT,
-            impl_->maxAnisotropy);
-    }
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    impl_->hasPoliticalRelief = true;
-}
-
-void MapRenderer::SetTerrainColormapWater(
-    const std::vector<std::uint8_t>& rgba,
-    std::uint32_t width,
-    std::uint32_t height
-)
-{
-    if (impl_ == nullptr
-        || rgba.size() != static_cast<std::size_t>(width) * height * 4u
-        || width == 0 || height == 0)
-    {
-        return;
-    }
-    Api& api = impl_->api;
-    api.BindTexture(GL_TEXTURE_2D, impl_->colormapWaterTexture);
-    api.TexImage2D(
-        GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA8),
-        static_cast<GLsizei>(width), static_cast<GLsizei>(height), 0,
-        GL_RGBA, GL_UNSIGNED_BYTE, rgba.data()
-    );
-    api.GenerateMipmap(GL_TEXTURE_2D);
-    api.TexParameteri(
-        GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    // 0 when unsupported/unqueried -- see the Open() comment.
-    if (impl_->maxAnisotropy > 0.0f)
-    {
-        api.TexParameterf(
-            GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT,
-            impl_->maxAnisotropy);
-    }
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    impl_->hasColormapWater = true;
-}
-
-void MapRenderer::SetOceanTexture(
-    const std::vector<std::uint8_t>& rgba,
-    std::uint32_t width,
-    std::uint32_t height
-)
-{
-    if (impl_ == nullptr
-        || rgba.size() != static_cast<std::size_t>(width) * height * 4u
-        || width == 0 || height == 0)
-    {
-        return;
-    }
-    Api& api = impl_->api;
-    api.BindTexture(GL_TEXTURE_2D, impl_->oceanTexture);
-    api.TexImage2D(
-        GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA8),
-        static_cast<GLsizei>(width), static_cast<GLsizei>(height), 0,
-        GL_RGBA, GL_UNSIGNED_BYTE, rgba.data()
-    );
-    api.GenerateMipmap(GL_TEXTURE_2D);
-    api.TexParameteri(
-        GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    // 0 when unsupported/unqueried -- see the Open() comment.
-    if (impl_->maxAnisotropy > 0.0f)
-    {
-        api.TexParameterf(
-            GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT,
-            impl_->maxAnisotropy);
-    }
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
-    impl_->hasOcean = true;
-}
-
-void MapRenderer::SetWaterBlurTexture(
-    const std::vector<std::uint8_t>& rgba,
-    std::uint32_t width,
-    std::uint32_t height
-)
-{
-    if (impl_ == nullptr
-        || rgba.size() != static_cast<std::size_t>(width) * height * 4u
-        || width == 0 || height == 0)
-    {
-        return;
-    }
-    Api& api = impl_->api;
-    api.BindTexture(GL_TEXTURE_2D, impl_->waterBlurTexture);
-    api.TexImage2D(
-        GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA8),
-        static_cast<GLsizei>(width), static_cast<GLsizei>(height), 0,
-        GL_RGBA, GL_UNSIGNED_BYTE, rgba.data()
-    );
-    api.GenerateMipmap(GL_TEXTURE_2D);
-    api.TexParameteri(
-        GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    // 0 when unsupported/unqueried -- see the Open() comment.
-    if (impl_->maxAnisotropy > 0.0f)
-    {
-        api.TexParameterf(
-            GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT,
-            impl_->maxAnisotropy);
-    }
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
-    impl_->hasWaterBlur = true;
-}
-
-void MapRenderer::SetBaseTexture(
-    const std::vector<std::uint8_t>& rgba,
-    std::uint32_t width,
-    std::uint32_t height
-)
-{
-    if (impl_ == nullptr
-        || rgba.size() != static_cast<std::size_t>(width) * height * 4u
-        || width == 0 || height == 0)
-    {
-        return;
-    }
-    Api& api = impl_->api;
-    api.BindTexture(GL_TEXTURE_2D, impl_->baseTexture);
-    api.TexImage2D(
-        GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA8),
-        static_cast<GLsizei>(width), static_cast<GLsizei>(height), 0,
-        GL_RGBA, GL_UNSIGNED_BYTE, rgba.data()
-    );
-    api.GenerateMipmap(GL_TEXTURE_2D);
-    api.TexParameteri(
-        GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    // 0 when unsupported/unqueried -- see the Open() comment.
-    if (impl_->maxAnisotropy > 0.0f)
-    {
-        api.TexParameterf(
-            GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT,
-            impl_->maxAnisotropy);
-    }
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
-    impl_->hasBase = true;
-}
-
-void MapRenderer::SetGrainNoiseTexture(
-    const std::vector<std::uint8_t>& rgba,
-    std::uint32_t width,
-    std::uint32_t height
-)
-{
-    if (impl_ == nullptr
-        || rgba.size() != static_cast<std::size_t>(width) * height * 4u
-        || width == 0 || height == 0)
-    {
-        return;
-    }
-    Api& api = impl_->api;
-    api.BindTexture(GL_TEXTURE_2D, impl_->grainNoiseTexture);
-    api.TexImage2D(
-        GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA8),
-        static_cast<GLsizei>(width), static_cast<GLsizei>(height), 0,
-        GL_RGBA, GL_UNSIGNED_BYTE, rgba.data()
-    );
-    api.GenerateMipmap(GL_TEXTURE_2D);
-    api.TexParameteri(
-        GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    // 0 when unsupported/unqueried -- see the Open() comment.
-    if (impl_->maxAnisotropy > 0.0f)
-    {
-        api.TexParameterf(
-            GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT,
-            impl_->maxAnisotropy);
-    }
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
-    impl_->hasGrainNoise = true;
-}
-
-void MapRenderer::SetSeaNormalTexture(
-    const std::vector<std::uint8_t>& rgba,
-    std::uint32_t width,
-    std::uint32_t height
-)
-{
-    if (impl_ == nullptr
-        || rgba.size() != static_cast<std::size_t>(width) * height * 4u
-        || width == 0 || height == 0)
-    {
-        return;
-    }
-    Api& api = impl_->api;
-    api.BindTexture(GL_TEXTURE_2D, impl_->seaNormalTexture);
-    api.TexImage2D(
-        GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA8),
-        static_cast<GLsizei>(width), static_cast<GLsizei>(height), 0,
-        GL_RGBA, GL_UNSIGNED_BYTE, rgba.data()
-    );
-    api.GenerateMipmap(GL_TEXTURE_2D);
-    api.TexParameteri(
-        GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    // 0 when unsupported/unqueried -- see the Open() comment.
-    if (impl_->maxAnisotropy > 0.0f)
-    {
-        api.TexParameterf(
-            GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT,
-            impl_->maxAnisotropy);
-    }
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
-    impl_->hasSeaNormal = true;
-}
-
-void MapRenderer::SetShimmerNoiseTexture(
-    const std::vector<std::uint8_t>& rgba,
-    std::uint32_t width,
-    std::uint32_t height
-)
-{
-    if (impl_ == nullptr
-        || rgba.size() != static_cast<std::size_t>(width) * height * 4u
-        || width == 0 || height == 0)
-    {
-        return;
-    }
-    Api& api = impl_->api;
-    api.BindTexture(GL_TEXTURE_2D, impl_->shimmerNoiseTexture);
-    api.TexImage2D(
-        GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA8),
-        static_cast<GLsizei>(width), static_cast<GLsizei>(height), 0,
-        GL_RGBA, GL_UNSIGNED_BYTE, rgba.data()
-    );
-    api.GenerateMipmap(GL_TEXTURE_2D);
-    api.TexParameteri(
-        GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    // 0 when unsupported/unqueried -- see the Open() comment.
-    if (impl_->maxAnisotropy > 0.0f)
-    {
-        api.TexParameterf(
-            GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT,
-            impl_->maxAnisotropy);
-    }
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
-    impl_->hasShimmerNoise = true;
-}
-
-void MapRenderer::SetOverlayTileTexture(
-    const std::vector<std::uint8_t>& rgba,
-    std::uint32_t width,
-    std::uint32_t height
-)
-{
-    if (impl_ == nullptr
-        || rgba.size() != static_cast<std::size_t>(width) * height * 4u
-        || width == 0 || height == 0)
-    {
-        return;
-    }
-    Api& api = impl_->api;
-    api.BindTexture(GL_TEXTURE_2D, impl_->overlayTileTexture);
-    api.TexImage2D(
-        GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA8),
-        static_cast<GLsizei>(width), static_cast<GLsizei>(height), 0,
-        GL_RGBA, GL_UNSIGNED_BYTE, rgba.data()
-    );
-    api.GenerateMipmap(GL_TEXTURE_2D);
-    api.TexParameteri(
-        GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    // 0 when unsupported/unqueried -- see the Open() comment.
-    if (impl_->maxAnisotropy > 0.0f)
-    {
-        api.TexParameterf(
-            GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT,
-            impl_->maxAnisotropy);
-    }
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
-    impl_->hasOverlayTile = true;
-}
-
-void MapRenderer::SetTerrainWaterCategory(std::uint32_t category)
-{
-    if (impl_ != nullptr)
-    {
-        impl_->waterCategory = category;
-    }
-}
-
-void MapRenderer::SetWaterRaster(
-    const std::vector<std::uint8_t>& water,
-    std::uint32_t width,
-    std::uint32_t height
-)
-{
-    if (impl_ == nullptr
-        || water.size() != static_cast<std::size_t>(width) * height
-        || width != impl_->rasterWidth
-        || height != impl_->rasterHeight)
-    {
-        return;
-    }
-    Api& api = impl_->api;
-    api.BindTexture(GL_TEXTURE_2D, impl_->waterTexture);
-    api.TexImage2D(
-        GL_TEXTURE_2D, 0, static_cast<GLint>(GL_R8UI),
-        static_cast<GLsizei>(width), static_cast<GLsizei>(height), 0,
-        GL_RED_INTEGER, GL_UNSIGNED_BYTE, water.data()
-    );
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    impl_->hasWater = true;
-}
-
-double MapRenderer::PolarPad() const noexcept
-{
-    return impl_ == nullptr ? 0.0 : impl_->polarPad;
-}
 
 void MapRenderer::Draw(
     const MapProjection& projection,
@@ -2868,6 +2404,7 @@ void MapRenderer::Draw(
         return;
     }
     Api& api = impl_->api;
+    impl_->EnsureProvinceLines();
 
     // The grid is generated CENTRED ON THE CAMERA, not on u = 0.
     //
@@ -2976,7 +2513,7 @@ void MapRenderer::Draw(
     const GLenum targets[3] = {
         GL_COLOR_ATTACHMENT0,
         GL_COLOR_ATTACHMENT1,
-        impl_->mapPointReadback ? GL_COLOR_ATTACHMENT2 : GL_NONE
+        GL_COLOR_ATTACHMENT2
     };
     api.DrawBuffers(3, targets);
     api.Viewport(
@@ -3032,6 +2569,10 @@ void MapRenderer::Draw(
     api.Uniform1f(
         impl_->cameraDistanceUniform, static_cast<GLfloat>(camera.distance)
     );
+    api.Uniform1f(
+        impl_->presentationTimeUniform,
+        static_cast<GLfloat>(SDL_GetTicks()) / 1000.0f
+    );
     api.Uniform1f(impl_->bendUniform, static_cast<GLfloat>(camera.bend));
     api.ActiveTexture(GL_TEXTURE2);
     api.BindTexture(GL_TEXTURE_2D, impl_->terrainTexture);
@@ -3046,7 +2587,7 @@ void MapRenderer::Draw(
     api.BindTexture(GL_TEXTURE_2D, impl_->waterTexture);
     api.Uniform1i(impl_->waterTextureUniform, 4);
     api.ActiveTexture(GL_TEXTURE5);
-    api.BindTexture(GL_TEXTURE_2D, impl_->detailTexture);
+    api.BindTexture(GL_TEXTURE_2D_ARRAY, impl_->detailTexture);
     api.Uniform1i(impl_->detailTextureUniform, 5);
     api.ActiveTexture(GL_TEXTURE6);
     api.BindTexture(GL_TEXTURE_2D, impl_->detailAlphaTexture);
@@ -3152,10 +2693,126 @@ void MapRenderer::Draw(
         0, 0,
         static_cast<GLint>(impl_->windowWidth),
         static_cast<GLint>(impl_->windowHeight),
-        GL_COLOR_BUFFER_BIT,
+        GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT,
         GL_NEAREST_FILTER_BLIT
     );
     api.BindFramebuffer(GL_FRAMEBUFFER, 0);
+
+    if (!impl_->mapLineDraws.empty())
+    {
+        api.Disable(GL_DEPTH_TEST);
+        api.Enable(GL_BLEND);
+        api.BlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        api.UseProgram(impl_->mapLineProgram);
+        api.UniformMatrix4fv(
+            impl_->mapLineViewProjectionUniform, 1, GL_FALSE, mvp);
+        api.Uniform2f(
+            impl_->mapLineViewportUniform,
+            static_cast<float>(impl_->windowWidth),
+            static_cast<float>(impl_->windowHeight));
+        api.Uniform2f(
+            impl_->mapLineRasterSizeUniform,
+            static_cast<float>(impl_->rasterWidth),
+            static_cast<float>(impl_->rasterHeight));
+        api.Uniform1f(
+            impl_->mapLineOffsetUniform,
+            static_cast<float>(offset - std::floor(offset)));
+        api.Uniform1f(
+            impl_->mapLineBendUniform, static_cast<float>(camera.bend));
+        api.Uniform1f(
+            impl_->mapLineAspectUniform,
+            static_cast<float>(projection.Aspect()));
+        api.ActiveTexture(GL_TEXTURE0);
+        api.BindTexture(GL_TEXTURE_2D, impl_->mapPointTarget);
+        api.Uniform1i(impl_->mapLineVisibleMapPointUniform, 0);
+        api.ActiveTexture(GL_TEXTURE1);
+        api.BindTexture(GL_TEXTURE_2D, impl_->mapLineTexture);
+        api.Uniform1i(impl_->mapLineTextureUniform, 1);
+        api.Uniform2f(
+            impl_->mapLineTextureGridUniform,
+            static_cast<float>(impl_->mapLineTextureColumns),
+            static_cast<float>(impl_->mapLineTextureRows));
+        api.BindVertexArray(impl_->mapLineVao);
+
+        const auto visibilityFor = [&](const Impl::MapLineStyle& style)
+        {
+            if (style.fadeEnd <= style.fadeBegin)
+            {
+                return 1.0f;
+            }
+            return std::clamp(
+                (style.fadeEnd - static_cast<float>(camera.distance))
+                    / (style.fadeEnd - style.fadeBegin),
+                0.0f,
+                1.0f);
+        };
+
+        for (const Impl::MapLineDraw& draw : impl_->mapLineDraws)
+        {
+            const Impl::MapLineStyle& style = impl_->mapLineStyles[
+                Impl::LineStyleIndex(draw.kind)];
+            const float visibility = visibilityFor(style);
+            if (style.width <= 0.0f || style.outlineWidth <= 0.0f
+                || style.outlineColour[3] <= 0.0f
+                || visibility <= 0.001f)
+            {
+                continue;
+            }
+            api.Uniform4f(
+                impl_->mapLineColourUniform,
+                style.outlineColour[0],
+                style.outlineColour[1],
+                style.outlineColour[2],
+                style.outlineColour[3] * visibility);
+            api.Uniform1f(
+                impl_->mapLineWidthUniform,
+                std::max(
+                    0.75f,
+                    (style.width + style.outlineWidth * 2.0f)
+                        * (0.7f + 0.3f * visibility)));
+            api.Uniform1f(impl_->mapLineTextureStrengthUniform, 0.0f);
+            api.Uniform1f(
+                impl_->mapLineAntialiasUniform, style.antiAlias);
+            api.DrawArrays(GL_LINES_ADJACENCY, draw.first, draw.count);
+        }
+
+        for (const Impl::MapLineDraw& draw : impl_->mapLineDraws)
+        {
+            const Impl::MapLineStyle& style = impl_->mapLineStyles[
+                Impl::LineStyleIndex(draw.kind)];
+            const float visibility = visibilityFor(style);
+            if (style.width <= 0.0f || style.colour[3] <= 0.0f
+                || visibility <= 0.001f)
+            {
+                continue;
+            }
+            api.Uniform4f(
+                impl_->mapLineColourUniform,
+                style.colour[0],
+                style.colour[1],
+                style.colour[2],
+                style.colour[3] * visibility);
+            api.Uniform1f(
+                impl_->mapLineWidthUniform,
+                std::max(0.75f, style.width * (0.7f + 0.3f * visibility)));
+            api.Uniform2f(
+                impl_->mapLineTextureCellUniform,
+                static_cast<float>(style.textureColumn),
+                static_cast<float>(style.textureRow));
+            api.Uniform1f(
+                impl_->mapLineTextureRepeatUniform, style.textureRepeat);
+            api.Uniform1f(
+                impl_->mapLineTextureStrengthUniform,
+                impl_->hasMapLineTexture ? style.textureStrength : 0.0f);
+            api.Uniform1f(
+                impl_->mapLineAntialiasUniform, style.antiAlias);
+            api.DrawArrays(GL_LINES_ADJACENCY, draw.first, draw.count);
+        }
+        api.BindVertexArray(0);
+        api.ActiveTexture(GL_TEXTURE0);
+        api.Disable(GL_BLEND);
+        api.Enable(GL_DEPTH_TEST);
+    }
 }
 
 void MapRenderer::SetSelection(std::uint16_t provinceIndex)

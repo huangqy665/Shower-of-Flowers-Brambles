@@ -96,6 +96,7 @@ const std::vector<std::string>& EmittedFiles()
         "presentation/map_world/assets/world_terrain.dasset",
         "presentation/map_world/assets/world_terrain_raw.dasset",
         "presentation/map_world/assets/world_water.dasset",
+        "presentation/map_world/assets/world_border_atlas.dasset",
         "presentation/map_world/assets/world_terrain_detail.dasset",
         "presentation/map_world/assets/world_terrain_alpha.dasset",
         "presentation/map_world/assets/world_colormap.dasset",
@@ -121,6 +122,7 @@ const std::vector<std::string>& EmittedFiles()
         "presentation/map_world/assets/rasters/world_terrain.dmapbytes",
         "presentation/map_world/assets/rasters/world_terrain_raw.dmapbytes",
         "presentation/map_world/assets/rasters/world_water.dmapbytes",
+        "presentation/map_world/assets/rasters/world_border_atlas.dtexture",
         "presentation/map_world/assets/rasters/world_detail.dtexture",
         "presentation/map_world/assets/rasters/world_alpha.dtexture",
         "presentation/map_world/assets/rasters/world_colormap.dtexture",
@@ -189,6 +191,7 @@ int main()
     options.slice = slice;
     options.terrainDetailSheet =
         kMapSourceRoot / "terrain" / "texturesheet.tga";
+    options.borderAtlas = kMapSourceRoot / "terrain" / "border.tga";
     options.terrainAlphaMap = kMapSourceRoot / "terrain" / "terrainalpha.tga";
     options.terrainColormap =
         kMapSourceRoot / "terrain" / "colormap_no_shadow.dds";

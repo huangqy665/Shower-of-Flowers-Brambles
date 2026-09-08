@@ -11,13 +11,23 @@
 
 namespace dillen::presentation::gl {
 
-// The map renderer: a window, an OpenGL 3.3 core context, and one draw call.
+enum class MapLineKind
+{
+    ProvinceBoundary,
+    AdministrativeBoundary,
+    Coastline,
+    River
+};
+
+// The map renderer: a window, an OpenGL 3.3 core context, one indexed map
+// surface and presentation-only line passes.
 //
 // Everything that can be got wrong without a GPU has already been got wrong
 // somewhere else and fixed there. The morph, the camera, the projection table
 // and the index raster are all covered by probes that run headless in the
 // standard suite. What is left here is genuinely a backend: create a context,
-// upload three buffers, bind two textures, draw a grid, read one pixel back.
+// upload the map assets, draw the indexed surface and its vector edges, and
+// read a pick result back when requested.
 //
 // HOW IT DRAWS 14187 PROVINCES AT NO PER-PROVINCE COST
 //
@@ -54,13 +64,13 @@ struct MapRendererOptions
     // match, which is the part that has to exist for this to be more than a
     // flag.
     bool resizable = true;
-    // Whether to keep the (u,v) attachment MapPointAt reads.
+    // Whether MapPointAt may read the (u,v) attachment back to the CPU.
     //
-    // Off by default, and the default is the honest one: the shipped viewer
-    // anchors its zoom on the PROVINCE under the cursor, which comes from the
-    // id attachment and a centroid table, so nothing in the product path asks
-    // where a pixel is on the map. Writing a third render target every frame
-    // for a question nobody asks costs memory and bandwidth for nothing.
+    // Off by default: the shipped viewer anchors its zoom on the PROVINCE
+    // under the cursor, which comes from the id attachment and a centroid
+    // table. The attachment itself remains internal because vector map edges
+    // use it to reject geometry from the hidden side of the globe; this flag
+    // controls only the synchronous CPU readback API.
     //
     // It stays available because it is the only exact answer to "what map
     // point is this pixel" -- inverting the morph at an arbitrary bend is not
@@ -147,8 +157,8 @@ public:
     void Close();
     bool IsOpen() const noexcept { return window_ != nullptr; }
 
-    // RGBA8 per province index, row 0 reserved. Uploaded as a 128x128 texture;
-    // the shader reconstructs the coordinate as (i % 128, i / 128).
+    // RGBA8 per province index, row 0 reserved. Uploaded as a square texture;
+    // the shader reconstructs the coordinate from PaletteSide().
     // Texels a palette upload must contain: PaletteSide() squared. Sized from
     // the map's province count at Open, so a caller fills what the map needs
     // rather than a constant that used to cap the world at 16383 regions.
@@ -180,6 +190,68 @@ public:
     );
     void SetTerrainMix(float mix);
 
+    // Visual identity edges are extracted into a presentation-only line mesh
+    // and drawn with screen-space coverage. The integer province-id texture
+    // remains exact for picking and is never filtered.
+    void SetProvinceBorderStyle(
+        float red,
+        float green,
+        float blue,
+        float alpha,
+        std::uint32_t widthPixels
+    );
+
+    // Styling for the three map line layers. Width is in screen pixels and
+    // may be fractional. Zero width or alpha disables only that layer.
+    void SetMapLineStyle(
+        MapLineKind kind,
+        float red,
+        float green,
+        float blue,
+        float alpha,
+        float widthPixels
+    );
+
+    // Optional outer stroke for any map-line layer. `widthPixels` is added
+    // on each side of the main stroke; zero width or alpha disables it.
+    void SetMapLineOutlineStyle(
+        MapLineKind kind,
+        float red,
+        float green,
+        float blue,
+        float alpha,
+        float widthPixels
+    );
+
+    // One group id per dense province index. A boundary is emitted only
+    // where two non-zero, different groups meet; sea and inland-water pixels
+    // are removed before extraction. This is intentionally generic: an
+    // ownership projection can provide country groups, while another ruleset
+    // can use the same layer for any higher-order administrative partition.
+    void SetBoundaryGroups(
+        const std::vector<std::uint16_t>& groupsByProvinceIndex
+    );
+
+    // Optional authored artwork for map lines. Geometry and visibility still
+    // come from the authoritative categorical rasters; this atlas controls
+    // the visual coverage character across that geometry. `cellColumn` and
+    // `cellRow` select one cell, while repeatPixels is measured along the
+    // screen-space line. Strength zero restores the uniform-stroke fallback.
+    void SetMapLineTextureAtlas(
+        const std::vector<std::uint8_t>& rgba,
+        std::uint32_t width,
+        std::uint32_t height,
+        std::uint32_t cellsPerRow,
+        std::uint32_t cellsPerColumn
+    );
+    void SetMapLineTextureStyle(
+        MapLineKind kind,
+        std::uint32_t cellColumn,
+        std::uint32_t cellRow,
+        float repeatPixels,
+        float strength
+    );
+
     // terrain.bmp's own raw byte, one per pixel, same row order and
     // dimensions as SetTerrainRaster's categories -- NOT collapsed through
     // terrain.txt to a category position. Only the terrain detail sheet's
@@ -195,11 +267,11 @@ public:
 
     // The terrain detail sheet and its blend map, both RGBA8. The sheet is
     // cellsPerSide x cellsPerSide distinct tiling ground patterns packed into
-    // one square; a category tiles the one cell it is assigned (by category
-    // index, mod the cell count), never the whole sheet. Used as a
-    // multiplicative grain on the category colour; the alpha map's alpha
-    // channel adds large-scale variation. Only consulted while the terrain
-    // layer is showing.
+    // one square. SetTerrainDetail repacks those cells into independent GPU
+    // texture-array layers before generating mipmaps, preventing unrelated
+    // neighbouring atlas cells from bleeding into one another. When the raw
+    // terrain raster is available, four adjacent terrain layers are blended
+    // at each pixel boundary instead of switching in hard squares.
     void SetTerrainDetail(
         const std::vector<std::uint8_t>& rgba,
         std::uint32_t width,
@@ -322,11 +394,9 @@ public:
         std::uint32_t height
     );
 
-    // The per-pixel inland-water layer -- rivers and lakes -- tinted blue over
-    // whatever the base produced, in every mode. `water` is one byte per
-    // pixel, non-zero where there is water. Drawn whenever it has been set;
-    // there is no toggle, because a lake that vanishes under a political
-    // colour is a map that is lying about the ground.
+    // Per-pixel inland-water features. Bit 0 marks source river pixels and
+    // bit 1 marks filled inland water. The renderer strokes rivers and fills
+    // lakes separately; identity and picking remain on the province raster.
     void SetWaterRaster(
         const std::vector<std::uint8_t>& water,
         std::uint32_t width,

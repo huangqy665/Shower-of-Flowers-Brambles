@@ -184,12 +184,13 @@ struct ProvinceRasterImport
     // terrain.bmp have drifted apart shows up here as a large number.
     std::uint64_t terrainUnclassifiedPixels = 0;
 
-    // Per-pixel inland water, width * height, same row order. 1 where a river
-    // runs (from rivers.bmp) OR where the terrain is water inside a province
-    // the classifier called land -- a lake, or the water slivers along a
-    // coast. 0 elsewhere. This is what a map draws as water on top of every
-    // mode, so lakes do not vanish under a political colour. Flow direction is
-    // dropped. Empty unless `rivers` was given or terrain was classified.
+    // Per-pixel inland-water features, width * height, same row order.
+    // Bit 0 is a river pixel from rivers.bmp; bit 1 is terrain-classified
+    // inland water. Keeping the source roles separate is required by
+    // Presentation: a river is a stroked channel while a lake is a filled
+    // surface, and recovering that distinction from a boolean union is not
+    // reliable at coasts or river mouths. Flow direction is still dropped.
+    // Empty unless `rivers` was given or terrain was classified.
     std::vector<std::uint8_t> waterByPixel;
     std::uint64_t waterPixels = 0;
 

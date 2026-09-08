@@ -2,11 +2,12 @@ presentation_asset = {
     name = dillen.map.world_water
     kind = map_water_raster
     asset = rasters/world_water.dmapbytes
-    asset_digest = "1a410c3bb992945c833e5023f36135b489717f10de3e770f36ceb65a497e2762"
+    asset_digest = "03b9b27d8f9f432dfe1045a013db04b69f1705d639bfb9667327fce9bb8d1d67"
     properties = {
         format = byte8_rle
         width = 5616
         height = 2160
-        runs = 83972
+        runs = 84126
+        feature_bits = river:1,lake:2
     }
 }

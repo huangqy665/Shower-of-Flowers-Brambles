@@ -18,6 +18,7 @@
 #include <filesystem>
 #include <iostream>
 #include <memory>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -194,6 +195,8 @@ int main(int argc, char** argv)
         FindAsset(session.PresentationAssets(), "map_shimmer_noise");
     const kernel::PresentationAsset* overlayTileAsset =
         FindAsset(session.PresentationAssets(), "map_overlay_tile");
+    const kernel::PresentationAsset* borderAtlasAsset =
+        FindAsset(session.PresentationAssets(), "map_border_atlas");
     if (rasterAsset == nullptr || idAsset == nullptr || modeAsset == nullptr)
     {
         std::cerr << "political viewer: the Presentation Packages are "
@@ -274,20 +277,20 @@ int main(int argc, char** argv)
         {
             return "--";
         }
-        const runtime::WorldQuerySnapshot& world = view.World();
+        const runtime::WorldQuerySnapshot& snapshot = view.World();
         const std::vector<kernel::RelationId>& owners =
-            world.Relations().Incoming(ownership, province);
+            snapshot.Relations().Incoming(ownership, province);
         if (owners.empty())
         {
             return "unowned";
         }
         const world::RelationRecord* record =
-            world.Relations().Find(owners.front());
+            snapshot.Relations().Find(owners.front());
         if (record == nullptr)
         {
             return "--";
         }
-        const kernel::MechanismValue* tag = world.Components().FindField(
+        const kernel::MechanismValue* tag = snapshot.Components().FindField(
             record->source,
             identity,
             *identitySlot
@@ -320,6 +323,99 @@ int main(int argc, char** argv)
         renderer.SetFontAtlas(atlas.Bitmap(), atlas.Width(), atlas.Height());
     }
     renderer.SetEntityIndex(&entityIndex);
+
+    // A higher-order boundary is derived from the first declared map-mode
+    // path that traverses a Relation. The viewer does not name ownership or
+    // countries: any ruleset can use the same path to partition map entities
+    // into administrative groups. The layer therefore remains visible while
+    // terrain is blended in with T, just as the underlying partition does.
+    for (std::size_t at = 0; at < modes.Count(); ++at)
+    {
+        const kernel::CompiledAlgorithmReadPath& path = modes.Mode(at).path;
+        if (path.root != kernel::AlgorithmReadRoot::SubjectEntity
+            || !path.traverseRelation)
+        {
+            continue;
+        }
+        std::vector<std::uint16_t> groups(
+            static_cast<std::size_t>(raster.provinceCount) + 1u, 0u);
+        std::map<kernel::EntityId, std::uint16_t> groupByEntity;
+        std::uint16_t nextGroup = 1u;
+        const runtime::WorldQuerySnapshot& snapshot = view.World();
+        for (std::uint32_t index = 1u; index <= raster.provinceCount; ++index)
+        {
+            const kernel::EntityId subject = entityIndex.EntityFor(index);
+            if (!subject)
+            {
+                continue;
+            }
+            const std::vector<kernel::RelationId>& links =
+                path.direction == kernel::AlgorithmRelationDirection::Incoming
+                ? snapshot.Relations().Incoming(path.relationType, subject)
+                : snapshot.Relations().Outgoing(path.relationType, subject);
+            if (links.empty())
+            {
+                continue;
+            }
+            const world::RelationRecord* relation =
+                snapshot.Relations().Find(links.front());
+            if (relation == nullptr)
+            {
+                continue;
+            }
+            const kernel::EntityId groupEntity =
+                path.direction == kernel::AlgorithmRelationDirection::Incoming
+                ? relation->source
+                : relation->target;
+            const auto inserted = groupByEntity.emplace(groupEntity, nextGroup);
+            groups[index] = inserted.first->second;
+            if (inserted.second && nextGroup != 0xFFFFu)
+            {
+                ++nextGroup;
+            }
+        }
+        renderer.SetBoundaryGroups(groups);
+        break;
+    }
+
+    if (borderAtlasAsset != nullptr)
+    {
+        const presentation::MapTexture borderAtlas =
+            presentation::LoadMapTexture(*borderAtlasAsset);
+        if (borderAtlas && borderAtlas.cellsPerRow > 3u
+            && borderAtlas.cellsPerColumn > 0u)
+        {
+            renderer.SetMapLineTextureAtlas(
+                borderAtlas.rgba,
+                borderAtlas.width,
+                borderAtlas.height,
+                borderAtlas.cellsPerRow,
+                borderAtlas.cellsPerColumn);
+            // border.tga cell 3 is the authored straight-border coverage.
+            // Geometry handles direction and joins; the same coverage mask
+            // can therefore carry each independently coloured hierarchy.
+            renderer.SetMapLineStyle(
+                presentation::gl::MapLineKind::ProvinceBoundary,
+                0.03f, 0.035f, 0.04f, 0.88f, 2.1f);
+            renderer.SetMapLineTextureStyle(
+                presentation::gl::MapLineKind::ProvinceBoundary,
+                3u, 0u, 48.0f, 0.22f);
+            renderer.SetMapLineStyle(
+                presentation::gl::MapLineKind::AdministrativeBoundary,
+                0.75f, 0.04f, 0.03f, 0.98f, 4.2f);
+            renderer.SetMapLineOutlineStyle(
+                presentation::gl::MapLineKind::AdministrativeBoundary,
+                0.10f, 0.01f, 0.01f, 0.75f, 0.55f);
+            renderer.SetMapLineTextureStyle(
+                presentation::gl::MapLineKind::AdministrativeBoundary,
+                3u, 0u, 42.0f, 0.35f);
+        }
+        else
+        {
+            std::cerr << "political viewer: the border atlas did not load: "
+                      << borderAtlas.message << '\n';
+        }
+    }
 
     // The terrain and inland-water layers, if the map Package carries them.
     // Water is drawn always; terrain starts hidden (mix 0), t cycles it in.

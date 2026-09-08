@@ -91,6 +91,15 @@ struct ProvinceContentOptions
     // terrainAssetName's raster rather than folded into it.
     std::string terrainRawAssetName = "dillen.map.world_terrain_raw";
     std::string waterAssetName = "dillen.map.world_water";
+    std::string borderAtlasAssetName = "dillen.map.world_border_atlas";
+    // HOI3's authored 16-cell border direction/coverage atlas (border.tga).
+    // The original renderer combines it with generated classification data;
+    // it does not draw a uniform hard-coded stroke. Dillen keeps its stable
+    // smoothed geometry and applies this authored coverage across the stroke.
+    // Empty -> the generic renderer keeps its uniform vector fallback.
+    std::filesystem::path borderAtlas;
+    std::uint32_t borderAtlasCellsPerRow = 16;
+    std::uint32_t borderAtlasCellsPerColumn = 1;
     std::string detailAssetName = "dillen.map.world_terrain_detail";
     std::string terrainAlphaAssetName = "dillen.map.world_terrain_alpha";
     // The corpus's terrain detail sheet and blend map -- HOI3's
@@ -240,6 +249,8 @@ struct ProvinceContentReport
     std::string waterDigest;
     std::uint64_t waterBytes = 0;
     std::uint32_t waterRuns = 0;
+    std::string borderAtlasDigest;
+    std::uint64_t borderAtlasBytes = 0;
     std::string detailDigest;
     std::uint64_t detailBytes = 0;
     std::string terrainAlphaDigest;

@@ -9,6 +9,9 @@ dillen_add_component(
     SOURCES
         map_renderer.cpp
         map_renderer.hpp
+        map_renderer_impl.hpp
+        map_renderer_material.cpp
+        map_renderer_lines.cpp
     PUBLIC_LINKS
         dillen::presentation
     PUBLIC_INCLUDE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}"

@@ -24,9 +24,10 @@ ProvinceContentReport Fail(
     return report;
 }
 
-// Reads an uncompressed true-colour TGA (image type 2, 24 or 32 bpp) into
-// RGBA8, top row first. The corpus's texturesheet.tga and terrainalpha.tga
-// are both this form; RLE and the rest live in the runtime decoder, not here.
+// Reads a true-colour TGA (image type 2 or RLE type 10, 24 or 32 bpp) into
+// RGBA8, top row first. The terrain sheets are uncompressed; the authored
+// border coverage atlases may be RLE. Supporting both here keeps the emitted
+// Presentation asset independent of the source container at run time.
 bool ReadUncompressedTga(
     const std::filesystem::path& path,
     std::uint32_t& width,
@@ -43,7 +44,8 @@ bool ReadUncompressedTga(
         (std::istreambuf_iterator<char>(stream)),
         std::istreambuf_iterator<char>()
     );
-    if (bytes.size() < 18 || bytes[1] != 0 || bytes[2] != 2)
+    if (bytes.size() < 18 || bytes[1] != 0
+        || (bytes[2] != 2 && bytes[2] != 10))
     {
         return false;
     }
@@ -58,25 +60,79 @@ bool ReadUncompressedTga(
     }
     const std::size_t channels = depth / 8u;
     const std::size_t start = 18u + bytes[0];
-    const std::size_t need =
-        static_cast<std::size_t>(width) * height * channels;
-    if (bytes.size() < start + need)
+    const std::size_t pixelCount =
+        static_cast<std::size_t>(width) * height;
+    const std::size_t need = pixelCount * channels;
+    std::vector<std::uint8_t> decoded;
+    if (bytes[2] == 2)
     {
-        return false;
+        if (bytes.size() < start + need)
+        {
+            return false;
+        }
+        decoded.assign(bytes.begin() + static_cast<std::ptrdiff_t>(start),
+            bytes.begin() + static_cast<std::ptrdiff_t>(start + need));
+    }
+    else
+    {
+        decoded.reserve(need);
+        std::size_t cursor = start;
+        while (decoded.size() < need && cursor < bytes.size())
+        {
+            const std::uint8_t header = bytes[cursor++];
+            const std::size_t count = (header & 0x7Fu) + 1u;
+            if ((header & 0x80u) != 0u)
+            {
+                if (cursor + channels > bytes.size()
+                    || decoded.size() + count * channels > need)
+                {
+                    return false;
+                }
+                for (std::size_t at = 0; at < count; ++at)
+                {
+                    decoded.insert(decoded.end(),
+                        bytes.begin() + static_cast<std::ptrdiff_t>(cursor),
+                        bytes.begin()
+                            + static_cast<std::ptrdiff_t>(cursor + channels));
+                }
+                cursor += channels;
+            }
+            else
+            {
+                const std::size_t packetBytes = count * channels;
+                if (cursor + packetBytes > bytes.size()
+                    || decoded.size() + packetBytes > need)
+                {
+                    return false;
+                }
+                decoded.insert(decoded.end(),
+                    bytes.begin() + static_cast<std::ptrdiff_t>(cursor),
+                    bytes.begin()
+                        + static_cast<std::ptrdiff_t>(cursor + packetBytes));
+                cursor += packetBytes;
+            }
+        }
+        if (decoded.size() != need)
+        {
+            return false;
+        }
     }
     const bool topDown = (bytes[17] & 0x20) != 0;
+    const bool rightToLeft = (bytes[17] & 0x10) != 0;
     rgba.assign(static_cast<std::size_t>(width) * height * 4u, 255u);
     for (std::uint32_t y = 0; y < height; ++y)
     {
         const std::uint32_t sourceRow = topDown ? y : (height - 1 - y);
-        const std::size_t in = start
-            + static_cast<std::size_t>(sourceRow) * width * channels;
+        const std::size_t in =
+            static_cast<std::size_t>(sourceRow) * width * channels;
         std::uint8_t* dst =
             rgba.data() + static_cast<std::size_t>(y) * width * 4u;
         for (std::uint32_t x = 0; x < width; ++x)
         {
-            const std::uint8_t* p =
-                bytes.data() + in + static_cast<std::size_t>(x) * channels;
+            const std::uint32_t sourceColumn =
+                rightToLeft ? (width - 1u - x) : x;
+            const std::uint8_t* p = decoded.data() + in
+                + static_cast<std::size_t>(sourceColumn) * channels;
             dst[x * 4u + 0] = p[2];
             dst[x * 4u + 1] = p[1];
             dst[x * 4u + 2] = p[0];
@@ -1191,7 +1247,7 @@ ProvinceContentReport EmitProvinceContent(
         ++report.files;
     }
 
-    PackageWriter presentation(presentationRoot, 23);
+    PackageWriter presentation(presentationRoot, 24);
     std::string asset;
     asset += "presentation_asset = {\n";
     asset += "    name = " + options.rasterAssetName + "\n";
@@ -1358,7 +1414,7 @@ ProvinceContentReport EmitProvinceContent(
                 "assets/world_water.dasset",
                 options.waterAssetName,
                 "map_water_raster",
-                std::string{},
+                "        feature_bits = river:1,lake:2\n",
                 report.waterDigest,
                 report.waterBytes,
                 report.waterRuns))
@@ -1423,6 +1479,45 @@ ProvinceContentReport EmitProvinceContent(
         declaration += "}\n";
         return presentation.Emit(assetRelative, std::move(declaration), report);
     };
+
+    // --- authored border direction/coverage atlas -----------------------
+    //
+    // Geometry still comes from the exact province/water rasters. This asset
+    // supplies coverage and colour across that geometry, matching the source
+    // engine's separation between border classification and border artwork.
+    if (!options.borderAtlas.empty())
+    {
+        std::uint32_t atlasWidth = 0;
+        std::uint32_t atlasHeight = 0;
+        std::vector<std::uint8_t> atlas;
+        if (!ReadUncompressedTga(options.borderAtlas, atlasWidth,
+                atlasHeight, atlas)
+            || options.borderAtlasCellsPerRow == 0
+            || options.borderAtlasCellsPerColumn == 0
+            || atlasWidth % options.borderAtlasCellsPerRow != 0
+            || atlasHeight % options.borderAtlasCellsPerColumn != 0)
+        {
+            return Fail(ProvinceContentStatus::WriteFailed,
+                "border coverage atlas could not be read");
+        }
+        std::string properties;
+        properties += "        cells_per_row = "
+            + std::to_string(options.borderAtlasCellsPerRow) + "\n";
+        properties += "        cells_per_column = "
+            + std::to_string(options.borderAtlasCellsPerColumn) + "\n";
+        if (!emitTexture(atlas, atlasWidth, atlasHeight,
+                "assets/rasters/world_border_atlas.dtexture",
+                "assets/world_border_atlas.dasset",
+                options.borderAtlasAssetName,
+                "map_border_atlas",
+                properties,
+                report.borderAtlasDigest,
+                report.borderAtlasBytes))
+        {
+            return Fail(ProvinceContentStatus::WriteFailed,
+                "border coverage atlas texture");
+        }
+    }
 
     if (!options.terrainDetailSheet.empty())
     {
