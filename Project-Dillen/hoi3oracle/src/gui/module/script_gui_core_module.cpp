@@ -62,6 +62,19 @@ void AppendEnvironmentRoot(
     }
 }
 
+bool IsRenderObserverProfile()
+{
+    std::array<wchar_t, 64> value{};
+    const DWORD length = GetEnvironmentVariableW(
+        L"HOI3_ORACLE_PROFILE",
+        value.data(),
+        static_cast<DWORD>(value.size())
+    );
+    return length > 0
+        && length < value.size()
+        && _wcsicmp(value.data(), L"render_observer") == 0;
+}
+
 }
 
 ScriptGuiCoreModule::ScriptGuiCoreModule(HMODULE moduleHandle)
@@ -95,6 +108,7 @@ bool ScriptGuiCoreModule::Initialize(
         return true;
     }
     diagnostic_ = services.diagnostic;
+    renderObserverOnly_ = IsRenderObserverProfile();
     core::HookDefinition d3dHook;
     d3dHook.id = "windows.d3d9";
     d3dHook.priority = 100;
@@ -117,6 +131,16 @@ bool ScriptGuiCoreModule::Initialize(
     if (!services.hooks.Register(std::move(d3dHook), error))
     {
         return false;
+    }
+
+    if (renderObserverOnly_)
+    {
+        initialized_ = true;
+        error.clear();
+        WriteGuiDiagnostic(
+            "Script GUI module running as D3D9 render observer only"
+        );
+        return true;
     }
 
     core::HookDefinition luaHook;
@@ -282,6 +306,7 @@ void ScriptGuiCoreModule::Shutdown()
         host_->Shutdown();
         host_.reset();
     }
+    renderObserverOnly_ = false;
     initialized_ = false;
 }
 
@@ -339,6 +364,10 @@ bool ScriptGuiCoreModule::IsLuaAttached() const
 
 void ScriptGuiCoreModule::OnEndScene(IDirect3DDevice9* device)
 {
+    if (renderObserverOnly_)
+    {
+        return;
+    }
     if (EnsureAttached(device))
     {
         host_->TickAndRender(device);

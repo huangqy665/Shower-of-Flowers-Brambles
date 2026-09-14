@@ -63,5 +63,6 @@ private:
     std::filesystem::path configuredRoot_;
     std::string lastError_;
     std::string lastLoggedError_;
+    bool renderObserverOnly_ = false;
     bool initialized_ = false;
 };

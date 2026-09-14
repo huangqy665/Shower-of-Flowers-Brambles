@@ -45,6 +45,14 @@ std::filesystem::path LogPath()
     return ResolveRoot() / "new_core" / "new_core_runtime.log";
 }
 
+std::filesystem::path PrepareLogPath()
+{
+    const std::filesystem::path path = LogPath();
+    std::error_code error;
+    std::filesystem::create_directories(path.parent_path(), error);
+    return path;
+}
+
 }
 
 void SetGuiDiagnosticsRoot(const std::filesystem::path& root)
@@ -53,10 +61,16 @@ void SetGuiDiagnosticsRoot(const std::filesystem::path& root)
     DiagnosticsRoot = root;
 }
 
+std::filesystem::path GetGuiDiagnosticsRoot()
+{
+    std::lock_guard<std::mutex> lock(DiagnosticsMutex);
+    return ResolveRoot();
+}
+
 void ResetGuiDiagnostics()
 {
     std::lock_guard<std::mutex> lock(DiagnosticsMutex);
-    std::ofstream output(LogPath(), std::ios::trunc);
+    std::ofstream output(PrepareLogPath(), std::ios::trunc);
 }
 
 void WriteGuiDiagnostic(std::string_view message)
@@ -64,7 +78,7 @@ void WriteGuiDiagnostic(std::string_view message)
     std::lock_guard<std::mutex> lock(DiagnosticsMutex);
     SYSTEMTIME time{};
     GetLocalTime(&time);
-    std::ofstream output(LogPath(), std::ios::app);
+    std::ofstream output(PrepareLogPath(), std::ios::app);
     if (!output)
     {
         return;

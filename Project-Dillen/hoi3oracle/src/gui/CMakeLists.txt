@@ -100,6 +100,7 @@ new_core_add_component(
     SOURCES
         d3d9/gui_custom_widget_d3d9.cpp
         d3d9/gui_d3d9_hook.cpp
+        d3d9/gui_d3d9_render_trace.cpp
         d3d9/gui_host_d3d9.cpp
         d3d9/gui_indexed_map_d3d9.cpp
         d3d9/gui_marker_layer_d3d9.cpp
@@ -107,6 +108,7 @@ new_core_add_component(
         d3d9/gui_texture_loader_d3d9.cpp
         d3d9/gui_custom_widget_d3d9.h
         d3d9/gui_d3d9_hook.h
+        d3d9/gui_d3d9_render_trace.h
         d3d9/gui_host_d3d9.h
         d3d9/gui_indexed_map_d3d9.h
         d3d9/gui_marker_layer_d3d9.h

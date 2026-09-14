@@ -26,6 +26,19 @@ namespace
 
 constexpr uint64_t LifecycleProbeIntervalMilliseconds = 100;
 
+bool IsRenderObserverProfile()
+{
+    wchar_t value[64]{};
+    const DWORD length = GetEnvironmentVariableW(
+        L"HOI3_ORACLE_PROFILE",
+        value,
+        64
+    );
+    return length > 0
+        && length < 64
+        && _wcsicmp(value, L"render_observer") == 0;
+}
+
 std::string PhaseName(GamePhase phase)
 {
     switch (phase)
@@ -345,41 +358,45 @@ bool Runtime::InitializeUnlocked(
         );
     }
 
-    auto nativeEffects = std::make_unique<NativeEffectCoreModule>();
-    if (!modules_.Register(std::move(nativeEffects), error))
+    const bool renderObserverOnly = IsRenderObserverProfile();
+    if (!renderObserverOnly)
     {
-        SetErrorUnlocked(error);
-        return false;
-    }
+        auto nativeEffects = std::make_unique<NativeEffectCoreModule>();
+        if (!modules_.Register(std::move(nativeEffects), error))
+        {
+            SetErrorUnlocked(error);
+            return false;
+        }
 
-    auto nativeAccess = std::make_unique<NativeAccessCoreModule>();
-    if (!modules_.Register(std::move(nativeAccess), error))
-    {
-        SetErrorUnlocked(error);
-        return false;
-    }
+        auto nativeAccess = std::make_unique<NativeAccessCoreModule>();
+        if (!modules_.Register(std::move(nativeAccess), error))
+        {
+            SetErrorUnlocked(error);
+            return false;
+        }
 
-    auto nativeSaveLoad =
-        std::make_unique<NativeSaveLoadCoreModule>();
-    if (!modules_.Register(std::move(nativeSaveLoad), error))
-    {
-        SetErrorUnlocked(error);
-        return false;
-    }
+        auto nativeSaveLoad =
+            std::make_unique<NativeSaveLoadCoreModule>();
+        if (!modules_.Register(std::move(nativeSaveLoad), error))
+        {
+            SetErrorUnlocked(error);
+            return false;
+        }
 
-    auto gameplayEffects =
-        std::make_unique<Hoi3GameplayEffectsModule>();
-    if (!modules_.Register(std::move(gameplayEffects), error))
-    {
-        SetErrorUnlocked(error);
-        return false;
-    }
+        auto gameplayEffects =
+            std::make_unique<Hoi3GameplayEffectsModule>();
+        if (!modules_.Register(std::move(gameplayEffects), error))
+        {
+            SetErrorUnlocked(error);
+            return false;
+        }
 
-    auto nativeQueries = std::make_unique<Hoi3NativeQueriesModule>();
-    if (!modules_.Register(std::move(nativeQueries), error))
-    {
-        SetErrorUnlocked(error);
-        return false;
+        auto nativeQueries = std::make_unique<Hoi3NativeQueriesModule>();
+        if (!modules_.Register(std::move(nativeQueries), error))
+        {
+            SetErrorUnlocked(error);
+            return false;
+        }
     }
 
     auto scriptGui = std::make_unique<ScriptGuiCoreModule>(
@@ -393,13 +410,16 @@ bool Runtime::InitializeUnlocked(
         return false;
     }
 
-    auto leaderCapture =
-        std::make_unique<LeaderCaptureCoreModule>();
-    if (!modules_.Register(std::move(leaderCapture), error))
+    if (!renderObserverOnly)
     {
-        scriptGui_ = nullptr;
-        SetErrorUnlocked(error);
-        return false;
+        auto leaderCapture =
+            std::make_unique<LeaderCaptureCoreModule>();
+        if (!modules_.Register(std::move(leaderCapture), error))
+        {
+            scriptGui_ = nullptr;
+            SetErrorUnlocked(error);
+            return false;
+        }
     }
 
     Services services{
@@ -449,6 +469,12 @@ bool Runtime::InitializeUnlocked(
     );
     initialized_ = true;
     DispatchLifecycleUnlocked();
+    if (renderObserverOnly)
+    {
+        WriteGuiDiagnostic(
+            "HOI3 Oracle profile active: render_observer"
+        );
+    }
     WriteGuiDiagnostic("New Core module runtime initialized");
     error.clear();
     lastError_.clear();

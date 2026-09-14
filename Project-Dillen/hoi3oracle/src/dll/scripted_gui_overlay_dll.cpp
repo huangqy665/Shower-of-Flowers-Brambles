@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <atomic>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -13,6 +14,20 @@ namespace
 {
 
 HMODULE ModuleHandle = nullptr;
+std::atomic<bool> WorkerStopRequested{false};
+
+bool IsRenderObserverProfile()
+{
+    char value[64]{};
+    const DWORD length = GetEnvironmentVariableA(
+        "HOI3_ORACLE_PROFILE",
+        value,
+        static_cast<DWORD>(sizeof(value))
+    );
+    return length > 0
+        && length < sizeof(value)
+        && std::string(value, length) == "render_observer";
+}
 
 void PumpCoreRuntime()
 {
@@ -192,6 +207,21 @@ DWORD WINAPI InstallHooksWorker(LPVOID)
 
     new_core::CloseHandshakeMapping(handshake);
 
+    if (result == 0 && IsRenderObserverProfile())
+    {
+        WriteGuiDiagnostic(
+            "D3D9 render observer maintenance loop started"
+        );
+        while (!WorkerStopRequested.load(std::memory_order_acquire))
+        {
+            runtime.Pump();
+            Sleep(50);
+        }
+        WriteGuiDiagnostic(
+            "D3D9 render observer maintenance loop stopped"
+        );
+    }
+
     if (selfReference)
     {
         FreeLibraryAndExitThread(selfReference, result);
@@ -350,6 +380,7 @@ extern "C" BOOL WINAPI ScriptedGui_HandleWindowMessage(
 
 extern "C" void WINAPI ScriptedGui_Shutdown()
 {
+    WorkerStopRequested.store(true, std::memory_order_release);
     core::GetRuntime().Shutdown();
 }
 
@@ -370,6 +401,7 @@ BOOL APIENTRY DllMain(
     if (reason == DLL_PROCESS_ATTACH)
     {
         ModuleHandle = module;
+        WorkerStopRequested.store(false, std::memory_order_release);
         SetGuiLuaRuntimePump(&PumpCoreRuntime);
         DisableThreadLibraryCalls(module);
         HANDLE worker = CreateThread(
@@ -387,6 +419,7 @@ BOOL APIENTRY DllMain(
     }
     else if (reason == DLL_PROCESS_DETACH && reserved == nullptr)
     {
+        WorkerStopRequested.store(true, std::memory_order_release);
         SetGuiLuaRuntimePump(nullptr);
         core::GetRuntime().UninstallHooks();
     }

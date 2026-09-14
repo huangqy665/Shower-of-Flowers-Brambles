@@ -7,6 +7,7 @@
 #include <atomic>
 #include <cstdint>
 #include <cstring>
+#include <filesystem>
 #include <limits>
 #include <mutex>
 #include <string>
@@ -15,6 +16,7 @@
 
 #include "engine_abi_hoi3_tfh_402.h"
 #include "engine_registry.h"
+#include "gui_d3d9_render_trace.h"
 #include "gui_diagnostics.h"
 #include "scripted_gui_overlay_api.h"
 
@@ -48,6 +50,39 @@ using PresentFunction = HRESULT (WINAPI*)(
     const RGNDATA*
 );
 using EndSceneFunction = HRESULT (WINAPI*)(IDirect3DDevice9*);
+using DrawPrimitiveFunction = HRESULT (WINAPI*)(
+    IDirect3DDevice9*,
+    D3DPRIMITIVETYPE,
+    UINT,
+    UINT
+);
+using DrawIndexedPrimitiveFunction = HRESULT (WINAPI*)(
+    IDirect3DDevice9*,
+    D3DPRIMITIVETYPE,
+    INT,
+    UINT,
+    UINT,
+    UINT,
+    UINT
+);
+using DrawPrimitiveUpFunction = HRESULT (WINAPI*)(
+    IDirect3DDevice9*,
+    D3DPRIMITIVETYPE,
+    UINT,
+    const void*,
+    UINT
+);
+using DrawIndexedPrimitiveUpFunction = HRESULT (WINAPI*)(
+    IDirect3DDevice9*,
+    D3DPRIMITIVETYPE,
+    UINT,
+    UINT,
+    UINT,
+    const void*,
+    D3DFORMAT,
+    const void*,
+    UINT
+);
 using SwapChainPresentFunction = HRESULT (WINAPI*)(
     IDirect3DSwapChain9*,
     const RECT*,
@@ -62,6 +97,10 @@ constexpr std::size_t DeviceQueryInterfaceVTableIndex = 0;
 constexpr std::size_t ResetVTableIndex = 16;
 constexpr std::size_t PresentVTableIndex = 17;
 constexpr std::size_t EndSceneVTableIndex = 42;
+constexpr std::size_t DrawPrimitiveVTableIndex = 81;
+constexpr std::size_t DrawIndexedPrimitiveVTableIndex = 82;
+constexpr std::size_t DrawPrimitiveUpVTableIndex = 83;
+constexpr std::size_t DrawIndexedPrimitiveUpVTableIndex = 84;
 constexpr std::size_t SwapChainPresentVTableIndex = 3;
 
 constexpr std::array<core::engine::SymbolId, 4>
@@ -92,6 +131,10 @@ struct DeviceFunctions
     ResetFunction reset = nullptr;
     PresentFunction present = nullptr;
     EndSceneFunction endScene = nullptr;
+    DrawPrimitiveFunction drawPrimitive = nullptr;
+    DrawIndexedPrimitiveFunction drawIndexedPrimitive = nullptr;
+    DrawPrimitiveUpFunction drawPrimitiveUp = nullptr;
+    DrawIndexedPrimitiveUpFunction drawIndexedPrimitiveUp = nullptr;
 };
 
 struct HookState
@@ -111,6 +154,8 @@ struct HookState
     std::atomic<uint64_t> endSceneCalls{0};
     std::atomic<uint64_t> presentCalls{0};
     std::atomic<uint64_t> swapChainPresentCalls{0};
+    std::atomic<bool> renderTraceHotkeyDown{false};
+    std::atomic<uint64_t> lastRenderTraceRequestPollMilliseconds{0};
     std::array<std::atomic<uint64_t>, EngineCallsiteCount>
         engineCallsiteCalls{};
     std::array<std::atomic<IDirect3DDevice9*>, EngineCallsiteCount>
@@ -699,11 +744,77 @@ void SelectPresentationDevice(IDirect3DDevice9* device)
     }
 }
 
+void PollRenderTraceHotkey()
+{
+    if (!IsGuiD3D9RenderTraceEnabled())
+    {
+        return;
+    }
+    HookState& state = State();
+    const bool hotkeyDown = (GetAsyncKeyState(VK_F10) & 0x8000) != 0
+        && (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
+    const bool wasDown = state.renderTraceHotkeyDown.exchange(
+        hotkeyDown,
+        std::memory_order_acq_rel
+    );
+    if (!hotkeyDown || wasDown)
+    {
+        return;
+    }
+    std::string traceMessage;
+    ArmGuiD3D9RenderTrace(traceMessage);
+    WriteGuiDiagnostic(traceMessage);
+}
+
+void PollRenderTraceRequestFile()
+{
+    if (!IsGuiD3D9RenderTraceEnabled())
+    {
+        return;
+    }
+    HookState& state = State();
+    const uint64_t now = GetTickCount64();
+    uint64_t previous = state.lastRenderTraceRequestPollMilliseconds.load(
+        std::memory_order_relaxed
+    );
+    if (now - previous < 100
+        || !state.lastRenderTraceRequestPollMilliseconds.compare_exchange_strong(
+            previous,
+            now,
+            std::memory_order_acq_rel,
+            std::memory_order_relaxed
+        ))
+    {
+        return;
+    }
+    const std::filesystem::path requestPath = GetGuiDiagnosticsRoot()
+        / "new_core"
+        / "observations"
+        / "d3d9"
+        / "arm_capture.request";
+    std::error_code error;
+    if (!std::filesystem::exists(requestPath, error) || error)
+    {
+        return;
+    }
+    if (!std::filesystem::remove(requestPath, error) || error)
+    {
+        WriteGuiDiagnostic(
+            "D3D9 render trace request file could not be consumed"
+        );
+        return;
+    }
+    std::string traceMessage;
+    ArmGuiD3D9RenderTrace(traceMessage);
+    WriteGuiDiagnostic(traceMessage);
+}
+
 void RenderBeforePresent(IDirect3DDevice9* device)
 {
     SelectPresentationDevice(device);
     EnsureWindowHook(device);
-    if (SUCCEEDED(device->BeginScene()))
+    if (!IsGuiD3D9RenderObserverProfile()
+        && SUCCEEDED(device->BeginScene()))
     {
         ScriptedGui_OnEndScene(device);
         device->EndScene();
@@ -713,8 +824,138 @@ void RenderBeforePresent(IDirect3DDevice9* device)
 HRESULT WINAPI HookedEndScene(IDirect3DDevice9* device)
 {
     State().endSceneCalls.fetch_add(1, std::memory_order_relaxed);
+    if (IsGuiD3D9RenderTraceEnabled())
+    {
+        PollRenderTraceHotkey();
+        PollRenderTraceRequestFile();
+        FinishGuiD3D9RenderTrace(device);
+        BeginArmedGuiD3D9RenderTrace(device);
+    }
     const DeviceFunctions functions = FindDeviceFunctions(device);
     return functions.endScene ? functions.endScene(device) : D3D_OK;
+}
+
+HRESULT WINAPI HookedDrawPrimitive(
+    IDirect3DDevice9* device,
+    D3DPRIMITIVETYPE primitiveType,
+    UINT startVertex,
+    UINT primitiveCount
+)
+{
+    GuiD3D9DrawArguments arguments;
+    arguments.kind = GuiD3D9DrawKind::Primitive;
+    arguments.primitiveType = primitiveType;
+    arguments.startVertex = startVertex;
+    arguments.primitiveCount = primitiveCount;
+    ObserveGuiD3D9Draw(device, arguments);
+    const DeviceFunctions functions = FindDeviceFunctions(device);
+    return functions.drawPrimitive
+        ? functions.drawPrimitive(
+            device,
+            primitiveType,
+            startVertex,
+            primitiveCount
+        )
+        : D3DERR_INVALIDCALL;
+}
+
+HRESULT WINAPI HookedDrawIndexedPrimitive(
+    IDirect3DDevice9* device,
+    D3DPRIMITIVETYPE primitiveType,
+    INT baseVertexIndex,
+    UINT minimumVertexIndex,
+    UINT vertexCount,
+    UINT startIndex,
+    UINT primitiveCount
+)
+{
+    GuiD3D9DrawArguments arguments;
+    arguments.kind = GuiD3D9DrawKind::IndexedPrimitive;
+    arguments.primitiveType = primitiveType;
+    arguments.baseVertexIndex = baseVertexIndex;
+    arguments.minimumVertexIndex = minimumVertexIndex;
+    arguments.vertexCount = vertexCount;
+    arguments.startIndex = startIndex;
+    arguments.primitiveCount = primitiveCount;
+    ObserveGuiD3D9Draw(device, arguments);
+    const DeviceFunctions functions = FindDeviceFunctions(device);
+    return functions.drawIndexedPrimitive
+        ? functions.drawIndexedPrimitive(
+            device,
+            primitiveType,
+            baseVertexIndex,
+            minimumVertexIndex,
+            vertexCount,
+            startIndex,
+            primitiveCount
+        )
+        : D3DERR_INVALIDCALL;
+}
+
+HRESULT WINAPI HookedDrawPrimitiveUp(
+    IDirect3DDevice9* device,
+    D3DPRIMITIVETYPE primitiveType,
+    UINT primitiveCount,
+    const void* vertexStreamZeroData,
+    UINT vertexStreamZeroStride
+)
+{
+    GuiD3D9DrawArguments arguments;
+    arguments.kind = GuiD3D9DrawKind::PrimitiveUp;
+    arguments.primitiveType = primitiveType;
+    arguments.primitiveCount = primitiveCount;
+    arguments.streamZeroStride = vertexStreamZeroStride;
+    arguments.userVertexData = vertexStreamZeroData;
+    ObserveGuiD3D9Draw(device, arguments);
+    const DeviceFunctions functions = FindDeviceFunctions(device);
+    return functions.drawPrimitiveUp
+        ? functions.drawPrimitiveUp(
+            device,
+            primitiveType,
+            primitiveCount,
+            vertexStreamZeroData,
+            vertexStreamZeroStride
+        )
+        : D3DERR_INVALIDCALL;
+}
+
+HRESULT WINAPI HookedDrawIndexedPrimitiveUp(
+    IDirect3DDevice9* device,
+    D3DPRIMITIVETYPE primitiveType,
+    UINT minimumVertexIndex,
+    UINT vertexCount,
+    UINT primitiveCount,
+    const void* indexData,
+    D3DFORMAT indexDataFormat,
+    const void* vertexStreamZeroData,
+    UINT vertexStreamZeroStride
+)
+{
+    GuiD3D9DrawArguments arguments;
+    arguments.kind = GuiD3D9DrawKind::IndexedPrimitiveUp;
+    arguments.primitiveType = primitiveType;
+    arguments.minimumVertexIndex = minimumVertexIndex;
+    arguments.vertexCount = vertexCount;
+    arguments.primitiveCount = primitiveCount;
+    arguments.streamZeroStride = vertexStreamZeroStride;
+    arguments.indexFormat = indexDataFormat;
+    arguments.userVertexData = vertexStreamZeroData;
+    arguments.userIndexData = indexData;
+    ObserveGuiD3D9Draw(device, arguments);
+    const DeviceFunctions functions = FindDeviceFunctions(device);
+    return functions.drawIndexedPrimitiveUp
+        ? functions.drawIndexedPrimitiveUp(
+            device,
+            primitiveType,
+            minimumVertexIndex,
+            vertexCount,
+            primitiveCount,
+            indexData,
+            indexDataFormat,
+            vertexStreamZeroData,
+            vertexStreamZeroStride
+        )
+        : D3DERR_INVALIDCALL;
 }
 
 HRESULT WINAPI HookedPresent(
@@ -828,6 +1069,7 @@ HRESULT WINAPI HookedReset(
     D3DPRESENT_PARAMETERS* parameters
 )
 {
+    CancelGuiD3D9RenderTrace("D3D9 device reset");
     const DeviceFunctions functions = FindDeviceFunctions(device);
     HookState& state = State();
     const bool presentationReset =
@@ -927,7 +1169,32 @@ bool HookDevice(IDirect3DDevice9* device, std::string& error)
                 reinterpret_cast<void*>(HookedEndScene),
                 functions.endScene,
                 "EndScene"
-            );
+            )
+            && (!IsGuiD3D9RenderTraceEnabled()
+                || (ensureOwned(
+                        &vtable[DrawPrimitiveVTableIndex],
+                        reinterpret_cast<void*>(HookedDrawPrimitive),
+                        functions.drawPrimitive,
+                        "DrawPrimitive"
+                    )
+                    && ensureOwned(
+                        &vtable[DrawIndexedPrimitiveVTableIndex],
+                        reinterpret_cast<void*>(HookedDrawIndexedPrimitive),
+                        functions.drawIndexedPrimitive,
+                        "DrawIndexedPrimitive"
+                    )
+                    && ensureOwned(
+                        &vtable[DrawPrimitiveUpVTableIndex],
+                        reinterpret_cast<void*>(HookedDrawPrimitiveUp),
+                        functions.drawPrimitiveUp,
+                        "DrawPrimitiveUP"
+                    )
+                    && ensureOwned(
+                        &vtable[DrawIndexedPrimitiveUpVTableIndex],
+                        reinterpret_cast<void*>(HookedDrawIndexedPrimitiveUp),
+                        functions.drawIndexedPrimitiveUp,
+                        "DrawIndexedPrimitiveUP"
+                    )));
         state.activeDeviceVTableOwned.store(
             owned,
             std::memory_order_release
@@ -951,6 +1218,53 @@ bool HookDevice(IDirect3DDevice9* device, std::string& error)
     void* previousReset = nullptr;
     void* previousPresent = nullptr;
     void* previousEndScene = nullptr;
+    void* previousDrawPrimitive = nullptr;
+    void* previousDrawIndexedPrimitive = nullptr;
+    void* previousDrawPrimitiveUp = nullptr;
+    void* previousDrawIndexedPrimitiveUp = nullptr;
+    const auto restoreInstalledMethods = [&]
+    {
+        RestorePointerIfOwned(
+            &vtable[DrawIndexedPrimitiveUpVTableIndex],
+            reinterpret_cast<void*>(HookedDrawIndexedPrimitiveUp),
+            previousDrawIndexedPrimitiveUp
+        );
+        RestorePointerIfOwned(
+            &vtable[DrawPrimitiveUpVTableIndex],
+            reinterpret_cast<void*>(HookedDrawPrimitiveUp),
+            previousDrawPrimitiveUp
+        );
+        RestorePointerIfOwned(
+            &vtable[DrawIndexedPrimitiveVTableIndex],
+            reinterpret_cast<void*>(HookedDrawIndexedPrimitive),
+            previousDrawIndexedPrimitive
+        );
+        RestorePointerIfOwned(
+            &vtable[DrawPrimitiveVTableIndex],
+            reinterpret_cast<void*>(HookedDrawPrimitive),
+            previousDrawPrimitive
+        );
+        RestorePointerIfOwned(
+            &vtable[EndSceneVTableIndex],
+            reinterpret_cast<void*>(HookedEndScene),
+            previousEndScene
+        );
+        RestorePointerIfOwned(
+            &vtable[PresentVTableIndex],
+            reinterpret_cast<void*>(HookedPresent),
+            previousPresent
+        );
+        RestorePointerIfOwned(
+            &vtable[ResetVTableIndex],
+            reinterpret_cast<void*>(HookedReset),
+            previousReset
+        );
+        RestorePointerIfOwned(
+            &vtable[DeviceQueryInterfaceVTableIndex],
+            reinterpret_cast<void*>(HookedDeviceQueryInterface),
+            previousQueryInterface
+        );
+    };
     if (!ReplacePointer(
             &vtable[DeviceQueryInterfaceVTableIndex],
             reinterpret_cast<void*>(HookedDeviceQueryInterface),
@@ -999,23 +1313,53 @@ bool HookDevice(IDirect3DDevice9* device, std::string& error)
             previousEndScene
         ))
     {
-        RestorePointerIfOwned(
-            &vtable[DeviceQueryInterfaceVTableIndex],
-            reinterpret_cast<void*>(HookedDeviceQueryInterface),
-            previousQueryInterface
-        );
-        RestorePointerIfOwned(
-            &vtable[PresentVTableIndex],
-            reinterpret_cast<void*>(HookedPresent),
-            previousPresent
-        );
-        RestorePointerIfOwned(
-            &vtable[ResetVTableIndex],
-            reinterpret_cast<void*>(HookedReset),
-            previousReset
-        );
+        restoreInstalledMethods();
         error = "Failed to patch actual IDirect3DDevice9::EndScene";
         return false;
+    }
+
+    if (IsGuiD3D9RenderTraceEnabled())
+    {
+        if (!ReplacePointer(
+                &vtable[DrawPrimitiveVTableIndex],
+                reinterpret_cast<void*>(HookedDrawPrimitive),
+                previousDrawPrimitive
+            ))
+        {
+            restoreInstalledMethods();
+            error = "Failed to patch actual IDirect3DDevice9::DrawPrimitive";
+            return false;
+        }
+        if (!ReplacePointer(
+                &vtable[DrawIndexedPrimitiveVTableIndex],
+                reinterpret_cast<void*>(HookedDrawIndexedPrimitive),
+                previousDrawIndexedPrimitive
+            ))
+        {
+            restoreInstalledMethods();
+            error = "Failed to patch actual IDirect3DDevice9::DrawIndexedPrimitive";
+            return false;
+        }
+        if (!ReplacePointer(
+                &vtable[DrawPrimitiveUpVTableIndex],
+                reinterpret_cast<void*>(HookedDrawPrimitiveUp),
+                previousDrawPrimitiveUp
+            ))
+        {
+            restoreInstalledMethods();
+            error = "Failed to patch actual IDirect3DDevice9::DrawPrimitiveUP";
+            return false;
+        }
+        if (!ReplacePointer(
+                &vtable[DrawIndexedPrimitiveUpVTableIndex],
+                reinterpret_cast<void*>(HookedDrawIndexedPrimitiveUp),
+                previousDrawIndexedPrimitiveUp
+            ))
+        {
+            restoreInstalledMethods();
+            error = "Failed to patch actual IDirect3DDevice9::DrawIndexedPrimitiveUP";
+            return false;
+        }
     }
 
     functions.queryInterface =
@@ -1025,6 +1369,20 @@ bool HookDevice(IDirect3DDevice9* device, std::string& error)
     functions.reset = reinterpret_cast<ResetFunction>(previousReset);
     functions.present = reinterpret_cast<PresentFunction>(previousPresent);
     functions.endScene = reinterpret_cast<EndSceneFunction>(previousEndScene);
+    functions.drawPrimitive = reinterpret_cast<DrawPrimitiveFunction>(
+        previousDrawPrimitive
+    );
+    functions.drawIndexedPrimitive =
+        reinterpret_cast<DrawIndexedPrimitiveFunction>(
+            previousDrawIndexedPrimitive
+        );
+    functions.drawPrimitiveUp = reinterpret_cast<DrawPrimitiveUpFunction>(
+        previousDrawPrimitiveUp
+    );
+    functions.drawIndexedPrimitiveUp =
+        reinterpret_cast<DrawIndexedPrimitiveUpFunction>(
+            previousDrawIndexedPrimitiveUp
+        );
     state.deviceFunctions.emplace(vtable, functions);
     state.activeDeviceVTableOwned.store(
         true,
@@ -1222,7 +1580,14 @@ bool InstallGuiD3D9Hooks(std::string& error)
         state.lastDiagnosticEngineCallsiteCalls[siteId] = 0;
     }
     std::string probeError;
-    if (InstallEngineCallsiteProbes(state, probeError))
+    if (IsGuiD3D9RenderTraceEnabled())
+    {
+        WriteGuiDiagnostic(
+            "HOI3 engine frame callsite probes skipped in D3D9 "
+            "render trace mode"
+        );
+    }
+    else if (InstallEngineCallsiteProbes(state, probeError))
     {
         WriteGuiDiagnostic(
             "HOI3 engine frame callsite probes installed"
@@ -1238,6 +1603,13 @@ bool InstallGuiD3D9Hooks(std::string& error)
     state.installed = true;
     error.clear();
     WriteGuiDiagnostic("HOI3 Direct3DCreate9 import hooked");
+    if (IsGuiD3D9RenderTraceEnabled())
+    {
+        WriteGuiDiagnostic(
+            "D3D9 render trace enabled; press Ctrl+F10 in gameplay "
+            "to capture the next complete game frame"
+        );
+    }
     return true;
 }
 
@@ -1280,6 +1652,26 @@ void UninstallGuiD3D9Hooks()
             reinterpret_cast<void*>(HookedEndScene),
             reinterpret_cast<void*>(functions.endScene)
         );
+        RestorePointerIfOwned(
+            &vtable[DrawPrimitiveVTableIndex],
+            reinterpret_cast<void*>(HookedDrawPrimitive),
+            reinterpret_cast<void*>(functions.drawPrimitive)
+        );
+        RestorePointerIfOwned(
+            &vtable[DrawIndexedPrimitiveVTableIndex],
+            reinterpret_cast<void*>(HookedDrawIndexedPrimitive),
+            reinterpret_cast<void*>(functions.drawIndexedPrimitive)
+        );
+        RestorePointerIfOwned(
+            &vtable[DrawPrimitiveUpVTableIndex],
+            reinterpret_cast<void*>(HookedDrawPrimitiveUp),
+            reinterpret_cast<void*>(functions.drawPrimitiveUp)
+        );
+        RestorePointerIfOwned(
+            &vtable[DrawIndexedPrimitiveUpVTableIndex],
+            reinterpret_cast<void*>(HookedDrawIndexedPrimitiveUp),
+            reinterpret_cast<void*>(functions.drawIndexedPrimitiveUp)
+        );
     }
     state.deviceFunctions.clear();
 
@@ -1318,6 +1710,7 @@ void UninstallGuiD3D9Hooks()
         );
     state.activeDeviceVTableOwned.store(false, std::memory_order_release);
     state.installed = false;
+    CancelGuiD3D9RenderTrace("D3D9 hooks uninstalled");
     if (presentationDevice)
     {
         presentationDevice->Release();
@@ -1348,6 +1741,8 @@ void MaintainGuiD3D9Hooks()
     {
         return;
     }
+
+    PollRenderTraceRequestFile();
 
     IDirect3DDevice9* presentationDevice = nullptr;
     {
