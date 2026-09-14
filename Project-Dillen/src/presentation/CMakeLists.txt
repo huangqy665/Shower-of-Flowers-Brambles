@@ -24,6 +24,8 @@ dillen_add_component(
         # data itself, only the loading/decoding of it.
         asset/map_index_raster.cpp
         asset/map_index_raster.hpp
+        asset/map_boundary_groups.cpp
+        asset/map_boundary_groups.hpp
         asset/map_byte_raster.cpp
         asset/map_byte_raster.hpp
         asset/map_mode.cpp

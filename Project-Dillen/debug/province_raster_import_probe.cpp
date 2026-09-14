@@ -502,6 +502,26 @@ int main()
         Check(imported.waterByPixel.size()
                 == static_cast<std::size_t>(imported.width) * imported.height,
             "the inland water raster is not width * height");
+        Check(imported.riverWidthByPixel.size()
+                == static_cast<std::size_t>(imported.width) * imported.height,
+            "the river width raster is not width * height");
+        Check(std::any_of(
+                imported.riverWidthByPixel.begin(),
+                imported.riverWidthByPixel.end(),
+                [](std::uint8_t width) { return width != 0u; }),
+            "the river width raster has no channel width values");
+        Check(std::find(
+                imported.riverWidthByPixel.begin(),
+                imported.riverWidthByPixel.end(),
+                static_cast<std::uint8_t>(77u))
+                != imported.riverWidthByPixel.end(),
+            "HOI3 river index 6 was not converted to 0.6 raster pixels");
+        Check(std::find(
+                imported.riverWidthByPixel.begin(),
+                imported.riverWidthByPixel.end(),
+                static_cast<std::uint8_t>(141u))
+                != imported.riverWidthByPixel.end(),
+            "HOI3 river index 11 was not converted to 1.1 raster pixels");
         // Rivers are thin and lakes are small: present, but a modest fraction
         // of the map. Loose bounds on purpose -- this catches "read nothing"
         // and "flagged everything", not a precise count.

@@ -96,6 +96,7 @@ const std::vector<std::string>& EmittedFiles()
         "presentation/map_world/assets/world_terrain.dasset",
         "presentation/map_world/assets/world_terrain_raw.dasset",
         "presentation/map_world/assets/world_water.dasset",
+        "presentation/map_world/assets/world_river_width.dasset",
         "presentation/map_world/assets/world_border_atlas.dasset",
         "presentation/map_world/assets/world_terrain_detail.dasset",
         "presentation/map_world/assets/world_terrain_alpha.dasset",
@@ -103,6 +104,8 @@ const std::vector<std::string>& EmittedFiles()
         "presentation/map_world/assets/world_colormap_close.dasset",
         "presentation/map_world/assets/world_colormap_near.dasset",
         "presentation/map_world/assets/world_colormap_water.dasset",
+        "presentation/map_world/assets/world_river_body.dasset",
+        "presentation/map_world/assets/world_river_movement.dasset",
         "presentation/map_world/assets/world_ocean.dasset",
         "presentation/map_world/assets/world_base.dasset",
         "presentation/map_world/assets/world_sea_normal.dasset",
@@ -122,6 +125,7 @@ const std::vector<std::string>& EmittedFiles()
         "presentation/map_world/assets/rasters/world_terrain.dmapbytes",
         "presentation/map_world/assets/rasters/world_terrain_raw.dmapbytes",
         "presentation/map_world/assets/rasters/world_water.dmapbytes",
+        "presentation/map_world/assets/rasters/world_river_width.dmapbytes",
         "presentation/map_world/assets/rasters/world_border_atlas.dtexture",
         "presentation/map_world/assets/rasters/world_detail.dtexture",
         "presentation/map_world/assets/rasters/world_alpha.dtexture",
@@ -129,6 +133,8 @@ const std::vector<std::string>& EmittedFiles()
         "presentation/map_world/assets/rasters/world_colormap_close.dtexture",
         "presentation/map_world/assets/rasters/world_colormap_near.dtexture",
         "presentation/map_world/assets/rasters/world_colormap_water.dtexture",
+        "presentation/map_world/assets/rasters/world_river_body.dtexture",
+        "presentation/map_world/assets/rasters/world_river_movement.dtexture",
         "presentation/map_world/assets/rasters/world_ocean.dtexture",
         "presentation/map_world/assets/rasters/world_base.dtexture",
         "presentation/map_world/assets/rasters/world_sea_normal.dtexture",
@@ -191,7 +197,9 @@ int main()
     options.slice = slice;
     options.terrainDetailSheet =
         kMapSourceRoot / "terrain" / "texturesheet.tga";
-    options.borderAtlas = kMapSourceRoot / "terrain" / "border.tga";
+    options.borderAtlas = kMapSourceRoot / "terrain" / "borders.tga";
+    options.borderAtlasCellsPerRow = 32u;
+    options.borderAtlasCellsPerColumn = 4u;
     options.terrainAlphaMap = kMapSourceRoot / "terrain" / "terrainalpha.tga";
     options.terrainColormap =
         kMapSourceRoot / "terrain" / "colormap_no_shadow.dds";
@@ -199,6 +207,9 @@ int main()
     options.terrainColormapWater =
         kMapSourceRoot / "terrain" / "colormap_water.dds";
     options.terrainOcean = kMapSourceRoot / "terrain" / "water.dds";
+    options.terrainRiverBody = kMapSourceRoot / "terrain" / "river_body.tga";
+    options.terrainRiverMovement =
+        kMapSourceRoot / "terrain" / "river_movement.tga";
     options.terrainBase = kMapSourceRoot / "terrain" / "base.dds";
     options.terrainSeaNormal = kMapSourceRoot / "terrain" / "sea_normal.dds";
     options.terrainShimmerNoise = kMapSourceRoot / "terrain" / "noise-2d.dds";

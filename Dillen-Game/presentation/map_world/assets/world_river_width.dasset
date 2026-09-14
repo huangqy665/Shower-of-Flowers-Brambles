@@ -1,0 +1,12 @@
+presentation_asset = {
+    name = dillen.map.world_river_width
+    kind = map_river_width_raster
+    asset = rasters/world_river_width.dmapbytes
+    asset_digest = "9ca531926a4e76fc8539a95a21a979b08953649da2fb08fedb9db32701390884"
+    properties = {
+        format = byte8_rle
+        width = 5616
+        height = 2160
+        runs = 81360
+    }
+}

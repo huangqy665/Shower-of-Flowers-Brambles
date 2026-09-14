@@ -1,0 +1,12 @@
+presentation_asset = {
+    name = dillen.map.world_land_coverage
+    kind = map_land_coverage_raster
+    asset = rasters/world_land_coverage.dmapbytes
+    asset_digest = "843bced97fb49292654b23e2e6efc77589887beeef9c42faa7cf3778f734ff49"
+    properties = {
+        format = byte8_rle
+        width = 5616
+        height = 2160
+        runs = 138203
+    }
+}

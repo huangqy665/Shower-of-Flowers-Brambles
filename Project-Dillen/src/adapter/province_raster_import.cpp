@@ -715,13 +715,71 @@ ProvinceRasterImport ImportProvinceRaster(
                     riversMessage
                 );
             }
+            result.riverWidthByPixel.assign(rivers.size(), 0u);
             for (std::size_t at = 0; at < rivers.size(); ++at)
             {
                 const std::uint8_t value = rivers[at];
-                if (value != options.riversLandIndex
-                    && value != options.riversSeaIndex)
+                if (value < options.riversFirstNonChannelIndex)
                 {
                     result.waterByPixel[at] |= 0x01u;
+                    if (value == options.riversSourceIndex)
+                    {
+                        result.riverWidthByPixel[at] =
+                            options.riversSourceWidth;
+                    }
+                    else if (value != options.riversMergeIndex)
+                    {
+                        const std::uint32_t denominator =
+                            std::max(options.riversWidthDenominator, 1u);
+                        const std::uint32_t scaled =
+                            (static_cast<std::uint32_t>(value)
+                                * options.riversWidthNumerator
+                                + denominator / 2u)
+                            / denominator;
+                        result.riverWidthByPixel[at] =
+                            static_cast<std::uint8_t>(
+                                std::min(scaled, 255u));
+                    }
+                }
+            }
+            for (std::uint32_t y = 0; y < result.height; ++y)
+            {
+                for (std::uint32_t x = 0; x < result.width; ++x)
+                {
+                    const std::size_t at =
+                        static_cast<std::size_t>(y) * result.width + x;
+                    if (rivers[at] != options.riversMergeIndex)
+                    {
+                        continue;
+                    }
+                    std::uint8_t widthValue = options.riversSourceWidth;
+                    const auto include = [&](std::uint32_t nearX,
+                                             std::uint32_t nearY)
+                    {
+                        widthValue = std::max(
+                            widthValue,
+                            result.riverWidthByPixel[
+                                static_cast<std::size_t>(nearY)
+                                    * result.width + nearX]
+                        );
+                    };
+                    if (x > 0u)
+                    {
+                        include(x - 1u, y);
+                    }
+                    if (x + 1u < result.width)
+                    {
+                        include(x + 1u, y);
+                    }
+                    if (y > 0u)
+                    {
+                        include(x, y - 1u);
+                    }
+                    if (y + 1u < result.height)
+                    {
+                        include(x, y + 1u);
+                    }
+                    result.riverWidthByPixel[at] = widthValue;
                 }
             }
         }

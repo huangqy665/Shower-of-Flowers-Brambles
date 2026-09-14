@@ -72,6 +72,11 @@ struct Hoi31936ContentOptions
 
     std::string modeSetAssetName =
         "dillen.hoi3.1936.map_modes";
+
+    std::string regionBoundaryAssetName =
+        "dillen.hoi3.1936.region_boundary_groups";
+
+    std::uint32_t regionBoundarySourceLineLimit = 0;
 };
 
 enum class Hoi31936ContentStatus
@@ -113,11 +118,18 @@ struct Hoi31936ContentReport
     }
 };
 
+struct Hoi31936ProvinceAdjacency
+{
+    std::uint32_t firstDenseIndex = 0;
+    std::uint32_t secondDenseIndex = 0;
+};
+
 Hoi31936ContentReport
 EmitHoi31936PoliticalContent(
     const PoliticalSnapshot& snapshot,
     const std::vector<std::uint32_t>&
         provinceSourceIdByDenseIndex,
+    const std::vector<Hoi31936ProvinceAdjacency>& provinceAdjacency,
     const Hoi31936ContentOptions& options
 );
 

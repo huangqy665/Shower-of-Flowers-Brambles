@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "province_raster_import.hpp"
 
@@ -91,15 +92,21 @@ struct ProvinceContentOptions
     // terrainAssetName's raster rather than folded into it.
     std::string terrainRawAssetName = "dillen.map.world_terrain_raw";
     std::string waterAssetName = "dillen.map.world_water";
+    std::string riverWidthAssetName = "dillen.map.world_river_width";
+    std::string landCoverageAssetName = "dillen.map.world_land_coverage";
+    // Optional source-neutral coverage, one byte per imported map pixel.
+    // Source-specific adapters may derive it from their own geometry caches;
+    // this generic emitter only validates and serializes the result.
+    std::vector<std::uint8_t> landCoverageByPixel;
     std::string borderAtlasAssetName = "dillen.map.world_border_atlas";
-    // HOI3's authored 16-cell border direction/coverage atlas (border.tga).
+    // HOI3's authored 32x4 border direction/coverage atlas (borders.tga).
     // The original renderer combines it with generated classification data;
     // it does not draw a uniform hard-coded stroke. Dillen keeps its stable
     // smoothed geometry and applies this authored coverage across the stroke.
     // Empty -> the generic renderer keeps its uniform vector fallback.
     std::filesystem::path borderAtlas;
-    std::uint32_t borderAtlasCellsPerRow = 16;
-    std::uint32_t borderAtlasCellsPerColumn = 1;
+    std::uint32_t borderAtlasCellsPerRow = 32;
+    std::uint32_t borderAtlasCellsPerColumn = 4;
     std::string detailAssetName = "dillen.map.world_terrain_detail";
     std::string terrainAlphaAssetName = "dillen.map.world_terrain_alpha";
     // The corpus's terrain detail sheet and blend map -- HOI3's
@@ -162,6 +169,29 @@ struct ProvinceContentOptions
     // over open water the way the detail sheet tiles over land. Emitted at
     // its native size; it is already a single tile, not a sheet to downscale.
     std::filesystem::path terrainOcean;
+    std::string riverBodyAssetName = "dillen.map.world_river_body";
+    // map/source/terrain/river_body.tga -- confirmed against a live capture
+    // of the real game's own river draw call (D3D9 shader ps_0x54D38122
+    // 495EC49F, sampler "BaseTexture", CLAMP-addressed) to be the STATIC
+    // half of the river brush: it does not scroll, and its alpha controls
+    // coverage. The .tga is
+    // used rather than river_body.dds so this reads through the same
+    // uncompressed-TGA decoder as texturesheet.tga and terrainalpha.tga,
+    // with no DXT-compression format to handle. Empty -> rivers fall back
+    // to a flat-coloured line.
+    std::filesystem::path terrainRiverBody;
+    std::string riverMovementAssetName = "dillen.map.world_river_movement";
+    // map/source/terrain/river_movement.tga -- the SAME live capture
+    // identifies this as the shader's "AnimatedTexture" (WRAP-addressed,
+    // scrolled along the generated geometry's length over time in the real
+    // game's own vertex shader). Its ALPHA channel, not river_body's, is
+    // what the real shader uses to decide how much of the water colour
+    // shows through vs. river_body's own colour, and its RGB is added on
+    // top as a bright flow highlight -- river_body alone is a shape/shading
+    // layer, this is the one that actually reads as "flowing". Empty ->
+    // rivers fall back to a flat-coloured line, same as terrainRiverBody
+    // empty.
+    std::filesystem::path terrainRiverMovement;
     std::string baseAssetName = "dillen.map.world_base";
     // map/source/terrain/base.dds -- a faint neutral grain with no category
     // of its own, tiled over the whole map (land and water both) as a
@@ -249,6 +279,12 @@ struct ProvinceContentReport
     std::string waterDigest;
     std::uint64_t waterBytes = 0;
     std::uint32_t waterRuns = 0;
+    std::string riverWidthDigest;
+    std::uint64_t riverWidthBytes = 0;
+    std::uint32_t riverWidthRuns = 0;
+    std::string landCoverageDigest;
+    std::uint64_t landCoverageBytes = 0;
+    std::uint32_t landCoverageRuns = 0;
     std::string borderAtlasDigest;
     std::uint64_t borderAtlasBytes = 0;
     std::string detailDigest;
@@ -265,6 +301,10 @@ struct ProvinceContentReport
     std::uint64_t colormapWaterBytes = 0;
     std::string oceanDigest;
     std::uint64_t oceanBytes = 0;
+    std::string riverBodyDigest;
+    std::uint64_t riverBodyBytes = 0;
+    std::string riverMovementDigest;
+    std::uint64_t riverMovementBytes = 0;
     std::string baseDigest;
     std::uint64_t baseBytes = 0;
     std::string seaNormalDigest;

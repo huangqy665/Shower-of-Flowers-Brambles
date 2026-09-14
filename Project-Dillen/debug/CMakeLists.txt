@@ -84,6 +84,17 @@ if(DILLEN_BUILD_STANDALONE_RUNTIME)
                     SKIP_RETURN_CODE 77
             )
         endif()
+        # TEMPORARY diagnostic, not a CTest probe -- see the header comment
+        # in river_ribbon_probe.cpp. Meant to be removed once the river
+        # ribbon geometry bug it was written to chase down is found.
+        add_executable(river_ribbon_probe "river_ribbon_probe.cpp")
+        dillen_configure_target(river_ribbon_probe)
+        target_link_libraries(
+            river_ribbon_probe
+            PRIVATE
+                dillen::host
+                dillen::presentation
+        )
         dillen_add_probe(
             map_index_raster_probe
             dillen::host

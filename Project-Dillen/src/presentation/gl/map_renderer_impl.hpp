@@ -48,13 +48,14 @@ constexpr GLenum GL_DEPTH_BUFFER_BIT = 0x00000100;
 constexpr GLenum GL_DEPTH_TEST = 0x0B71;
 constexpr GLenum GL_CULL_FACE = 0x0B44;
 constexpr GLenum GL_TRIANGLES = 0x0004;
+constexpr GLenum GL_TRIANGLE_STRIP = 0x0005;
 constexpr GLenum GL_LINES = 0x0001;
-constexpr GLenum GL_LINES_ADJACENCY = 0x000A;
 constexpr GLenum GL_UNSIGNED_INT = 0x1405;
 constexpr GLenum GL_UNSIGNED_SHORT = 0x1403;
 constexpr GLenum GL_UNSIGNED_BYTE = 0x1401;
 constexpr GLenum GL_FLOAT = 0x1406;
 constexpr GLenum GL_FALSE = 0;
+constexpr GLenum GL_TRUE = 1;
 constexpr GLenum GL_ARRAY_BUFFER = 0x8892;
 constexpr GLenum GL_ELEMENT_ARRAY_BUFFER = 0x8893;
 constexpr GLenum GL_STATIC_DRAW = 0x88E4;
@@ -89,6 +90,12 @@ constexpr GLenum GL_TEXTURE16 = 0x84D0;
 constexpr GLenum GL_TEXTURE17 = 0x84D1;
 constexpr GLenum GL_TEXTURE18 = 0x84D2;
 constexpr GLenum GL_TEXTURE19 = 0x84D3;
+constexpr GLenum GL_TEXTURE20 = 0x84D4;
+constexpr GLenum GL_TEXTURE21 = 0x84D5;
+constexpr GLenum GL_TEXTURE22 = 0x84D6;
+constexpr GLenum GL_TEXTURE23 = 0x84D7;
+constexpr GLenum GL_TEXTURE24 = 0x84D8;
+constexpr GLenum GL_TEXTURE25 = 0x84D9;
 // GL_EXT_texture_filter_anisotropic. Not core GL 3.3, but supported nearly
 // everywhere; see the Open() comment on why this is queried rather than
 // assumed.
@@ -105,6 +112,8 @@ constexpr GLenum GL_LINEAR_MIPMAP_LINEAR = 0x2703;
 constexpr GLenum GL_R16UI = 0x8234;
 constexpr GLenum GL_R8UI = 0x8232;
 constexpr GLenum GL_RED_INTEGER = 0x8D94;
+constexpr GLenum GL_RGB8 = 0x8051;
+constexpr GLenum GL_RGB = 0x1907;
 constexpr GLenum GL_RGBA8 = 0x8058;
 constexpr GLenum GL_RGBA = 0x1908;
 constexpr GLenum GL_FRAMEBUFFER = 0x8D40;
@@ -142,6 +151,7 @@ struct Api
     void (*Clear)(GLbitfield) = nullptr;
     void (*Enable)(GLenum) = nullptr;
     void (*Disable)(GLenum) = nullptr;
+    void (*DepthMask)(GLboolean) = nullptr;
     void (*GenVertexArrays)(GLsizei, GLuint*) = nullptr;
     void (*BindVertexArray)(GLuint) = nullptr;
     void (*DeleteVertexArrays)(GLsizei, const GLuint*) = nullptr;
@@ -236,7 +246,7 @@ struct MapRenderer::Impl
         float fadeEnd = 0.0f;
         float outlineColour[4] = {0.0f, 0.0f, 0.0f, 0.0f};
         float outlineWidth = 0.0f;
-        float antiAlias = 0.75f;
+        float antiAlias = 0.35f;
         std::uint32_t textureColumn = 0;
         std::uint32_t textureRow = 0;
         float textureRepeat = 1.0f;
@@ -257,15 +267,40 @@ struct MapRenderer::Impl
     GLuint indexBuffer = 0;
     GLuint program = 0;
     GLuint indexTexture = 0;
+    GLuint surfaceIndexTexture = 0;
+    GLuint boundaryLookupTexture = 0;
     GLuint paletteTexture = 0;
+    GLuint provinceEnvironmentTexture = 0;
+    GLint provinceEnvironmentUniform = -1;
+    GLint hasProvinceEnvironmentUniform = -1;
+    bool hasProvinceEnvironment = false;
+    GLuint mapVisibilityTexture = 0;
+    GLint mapVisibilityUniform = -1;
+    GLint hasMapVisibilityUniform = -1;
+    bool hasMapVisibility = false;
     GLuint framebuffer = 0;
     GLuint colourTarget = 0;
     GLuint idTarget = 0;
     GLuint mapPointTarget = 0;
+    GLuint surfaceResolveFramebuffer = 0;
+    GLuint surfaceResolveTarget = 0;
+    GLuint provinceResolveTarget = 0;
     bool mapPointReadback = false;
     GLuint depthTarget = 0;
     GLint viewProjectionUniform = -1;
     GLint indexTextureUniform = -1;
+    GLint surfaceIndexTextureUniform = -1;
+    GLint boundaryLookupTextureUniform = -1;
+    GLint boundaryAtlasUniform = -1;
+    GLint boundaryAtlasGridUniform = -1;
+    GLint boundaryAtlasRowsUniform = -1;
+    GLint boundaryTextureStrengthUniform = -1;
+    GLint boundaryVisibilityUniform = -1;
+    GLint boundaryWidthsUniform = -1;
+    GLint provinceBoundaryStyleUniform = -1;
+    GLint regionBoundaryStyleUniform = -1;
+    GLint countryBoundaryStyleUniform = -1;
+    GLint hasBoundaryAtlasUniform = -1;
     GLint paletteUniform = -1;
     GLint indexSizeUniform = -1;
     GLint selectedUniform = -1;
@@ -275,7 +310,8 @@ struct MapRenderer::Impl
     GLint polarPadUniform = -1;
     GLuint terrainTexture = 0;
     GLuint terrainPaletteTexture = 0;
-    GLuint waterTexture = 0;
+    GLuint surfaceKindTexture = 0;
+    GLuint landCoverageTexture = 0;
     GLuint detailTexture = 0;
     GLuint detailAlphaTexture = 0;
     GLuint colormapTexture = 0;
@@ -313,6 +349,9 @@ struct MapRenderer::Impl
     std::vector<std::uint16_t> provinceIndices;
     std::vector<std::uint8_t> terrainCategories;
     std::vector<std::uint8_t> inlandWaterValues;
+    std::vector<std::uint8_t> riverWidthValues;
+    MapBoundaryTopology boundaryTopology;
+    MapBoundaryLookupRaster boundaryLookup;
     bool provinceLinesBuilt = false;
     GLuint oceanTexture = 0;
     GLint oceanTextureUniform = -1;
@@ -357,7 +396,11 @@ struct MapRenderer::Impl
     GLint detailAlphaUniform = -1;
     GLint hasDetailUniform = -1;
     GLint detailCellsUniform = -1;
-    GLint waterTextureUniform = -1;
+    GLint surfaceKindTextureUniform = -1;
+    GLint surfaceResolveTextureUniform = -1;
+    GLint provinceResolveTextureUniform = -1;
+    GLint surfaceResolveViewportUniform = -1;
+    GLint useSurfaceResolveUniform = -1;
     GLint waterColourUniform = -1;
     GLint hasWaterUniform = -1;
     bool hasTerrain = false;
@@ -382,6 +425,37 @@ struct MapRenderer::Impl
     GLuint mapLineVao = 0;
     GLuint mapLineBuffer = 0;
     GLuint mapLineTexture = 0;
+    GLuint riverTexture = 0;
+    bool hasRiverTexture = false;
+    GLuint riverMovementTexture = 0;
+    bool hasRiverMovementTexture = false;
+    // The river's own plain vertex+fragment pipeline (no geometry shader,
+    // no per-frame join) -- see kRiverVertexShader's own header comment.
+    GLuint riverProgram = 0;
+    GLuint riverVao = 0;
+    GLuint riverBuffer = 0;
+    GLint riverViewProjectionUniform = -1;
+    GLint riverOffsetUniform = -1;
+    // Set once per STRIP (per DrawArrays call), not once per frame like
+    // every other river uniform here -- see kRiverVertexShader's own
+    // uMapCycle comment for why a whole river needs one shared wrap shift
+    // that a per-vertex computation cannot safely provide.
+    GLint riverCycleUniform = -1;
+    GLint riverBendUniform = -1;
+    GLint riverAspectUniform = -1;
+    GLint riverRasterSizeUniform = -1;
+    GLint riverWidthRasterPixelsUniform = -1;
+    GLint riverTextureUniform = -1;
+    GLint riverMovementTextureUniform = -1;
+    GLint riverColormapWaterUniform = -1;
+    GLint riverColorModUniform = -1;
+    GLint riverPresentationTimeUniform = -1;
+    GLint riverFlowSpeedUniform = -1;
+    // Shared between RebuildInlandWater (which bakes this into the ribbon
+    // mesh's own smoothing physics -- see BuildRiverRibbonMesh) and Draw
+    // (which still needs the same number for the per-vertex width offset
+    // multiply). A single field so the two can never drift apart.
+    float riverWidthRasterPixels = 4.0f;
     GLuint overlayVao = 0;
     GLuint overlayBuffer = 0;
     GLuint atlasTexture = 0;
@@ -404,23 +478,62 @@ struct MapRenderer::Impl
     GLint mapLineTextureStrengthUniform = -1;
     GLint mapLineAntialiasUniform = -1;
     bool hasMapLineTexture = false;
+    GLuint surfaceResolveProgram = 0;
+    GLint surfaceResolveViewProjectionUniform = -1;
+    GLint surfaceResolveIndexTextureUniform = -1;
+    GLint surfaceResolveKindTextureUniform = -1;
+    GLint surfaceResolveLandCoverageTextureUniform = -1;
+    GLint surfaceResolveHasLandCoverageUniform = -1;
+    GLint surfaceResolveSizeUniform = -1;
+    GLint surfaceResolveOffsetUniform = -1;
+    GLint surfaceResolvePolarPadUniform = -1;
+    GLuint coastlineResolveProgram = 0;
+    GLuint coastlineResolveVao = 0;
+    GLuint coastlineResolveBuffer = 0;
+    GLint coastlineResolveViewProjectionUniform = -1;
+    GLint coastlineResolveRasterSizeUniform = -1;
+    GLint coastlineResolveOffsetUniform = -1;
+    GLint coastlineResolveBendUniform = -1;
+    GLint coastlineResolveAspectUniform = -1;
+    GLint coastlineResolveWidthUniform = -1;
+    bool hasLandCoverage = false;
+    GLuint provinceResolveProgram = 0;
+    GLuint provinceResolveVao = 0;
+    GLuint provinceResolveBuffer = 0;
+    GLint provinceResolveViewProjectionUniform = -1;
+    GLint provinceResolveRasterSizeUniform = -1;
+    GLint provinceResolveOffsetUniform = -1;
+    GLint provinceResolveBendUniform = -1;
+    GLint provinceResolveAspectUniform = -1;
+    GLint provinceResolveWidthUniform = -1;
+    GLint provinceResolvePaletteUniform = -1;
+    GLint provinceResolvePaletteSideUniform = -1;
     std::uint32_t mapLineTextureColumns = 1;
     std::uint32_t mapLineTextureRows = 1;
     std::array<MapLineStyle, 4> mapLineStyles = {{
-        {{0.02f, 0.025f, 0.03f, 0.76f}, 1.05f, 1.10f, 1.80f,
-         {0.0f, 0.0f, 0.0f, 0.0f}, 0.0f, 0.35f},
-        {{0.68f, 0.055f, 0.045f, 0.92f}, 2.6f, 1.15f, 2.10f,
-         {0.12f, 0.015f, 0.012f, 0.72f}, 0.65f, 0.65f},
-        {{0.04f, 0.10f, 0.16f, 0.92f}, 2.0f, 1.25f, 1.85f,
-         {0.0f, 0.0f, 0.0f, 0.0f}, 0.0f, 0.95f},
+        {{0.03f, 0.035f, 0.04f, 0.76f}, 0.56f, 1.10f, 1.80f,
+         {0.0f, 0.0f, 0.0f, 0.0f}, 0.0f, 0.20f},
+        {{0.01f, 0.012f, 0.015f, 0.86f}, 1.12f, 1.15f, 2.00f,
+         {0.0f, 0.0f, 0.0f, 0.0f}, 0.0f, 0.24f},
+        {{0.68f, 0.055f, 0.045f, 0.92f}, 0.84f, 1.15f, 2.10f,
+         {0.0f, 0.0f, 0.0f, 0.0f}, 0.0f, 0.28f},
+        // River's own entry here is otherwise vestigial: rivers no longer
+        // draw through this adjacency pipeline at all (see riverProgram /
+        // BuildRiverRibbonMesh), so this colour/width/outline is never
+        // read. Kept only so SetMapLineStyle/SetMapLineOutlineStyle stay
+        // harmless no-ops for MapLineKind::River rather than an
+        // out-of-range array access.
         {{0.64f, 0.78f, 0.90f, 0.96f}, 5.5f, 0.70f, 1.35f,
-         {0.08f, 0.22f, 0.38f, 0.88f}, 1.5f, 0.90f}
+         {0.0f, 0.0f, 0.0f, 0.0f}, 0.0f, 0.90f}
     }};
     MapLineMesh provinceLines;
-    MapLineMesh administrativeLines;
-    MapLineMesh coastlineLines;
-    MapLineMesh riverLines;
-    std::vector<std::uint16_t> administrativeGroups;
+    MapLineMesh regionLines;
+    MapLineMesh countryLines;
+    MapCoastlineRibbonMesh coastlineRibbon;
+    MapProvinceCoverageRibbonMesh provinceCoverageRibbon;
+    RiverRibbonMesh riverRibbon;
+    std::vector<std::uint16_t> regionBoundaryGroups;
+    std::vector<std::uint16_t> countryBoundaryGroups;
     std::vector<MapLineDraw> mapLineDraws;
     std::uint32_t atlasWidth = 0;
     std::uint32_t atlasHeight = 0;
@@ -466,9 +579,9 @@ struct MapRenderer::Impl
         {
         case MapLineKind::ProvinceBoundary:
             return 0u;
-        case MapLineKind::AdministrativeBoundary:
+        case MapLineKind::RegionBoundary:
             return 1u;
-        case MapLineKind::Coastline:
+        case MapLineKind::CountryBoundary:
             return 2u;
         case MapLineKind::River:
             return 3u;
@@ -477,8 +590,12 @@ struct MapRenderer::Impl
     }
 
     void UploadMapLines();
+    void UploadBoundaryTopology();
+    void UploadCoastlineRibbon();
+    void UploadProvinceCoverageRibbon();
+    void UploadRiverRibbon();
     void EnsureProvinceLines();
-    void RebuildCoastline();
+    void RebuildBoundaryTopology();
     void RebuildInlandWater();
 };
 

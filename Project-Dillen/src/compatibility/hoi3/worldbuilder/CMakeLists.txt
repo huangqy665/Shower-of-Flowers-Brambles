@@ -5,6 +5,8 @@ dillen_add_component(
         world_builder.hpp
         hoi3_world_state.cpp
         hoi3_world_state.hpp
+        hoi3_land_coverage_raster.cpp
+        hoi3_land_coverage_raster.hpp
         political_snapshot.cpp
         political_snapshot.hpp
         hoi3_1936_content_emitter.cpp

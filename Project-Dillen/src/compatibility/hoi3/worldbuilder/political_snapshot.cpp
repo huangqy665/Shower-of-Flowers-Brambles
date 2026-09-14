@@ -439,6 +439,18 @@ bool BuildPoliticalSnapshot(
         );
     }
 
+    candidate.regions.reserve(definitions.Regions().ResolvedCount());
+    for (const content::RegionDefinition& definition
+        : definitions.Regions().All())
+    {
+        if (!definition.resolved)
+        {
+            continue;
+        }
+        candidate.regions.push_back(
+            {definition.id, definition.provinces, definition.origin});
+    }
+
     //
     // ---------------------------------------------------------------------
     // Country History -> selected-date country state

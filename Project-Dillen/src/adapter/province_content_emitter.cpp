@@ -1,5 +1,6 @@
 #include "province_content_emitter.hpp"
 
+#include <algorithm>
 #include <array>
 #include <fstream>
 #include <iterator>
@@ -1247,7 +1248,7 @@ ProvinceContentReport EmitProvinceContent(
         ++report.files;
     }
 
-    PackageWriter presentation(presentationRoot, 24);
+    PackageWriter presentation(presentationRoot, 27);
     std::string asset;
     asset += "presentation_asset = {\n";
     asset += "    name = " + options.rasterAssetName + "\n";
@@ -1423,12 +1424,60 @@ ProvinceContentReport EmitProvinceContent(
         }
     }
 
-    // --- terrain detail sheet and blend map, if the corpus has them ------
+    if (!imported.riverWidthByPixel.empty())
+    {
+        if (!emitByteRaster(
+                imported.riverWidthByPixel,
+                "assets/rasters/world_river_width.dmapbytes",
+                "assets/world_river_width.dasset",
+                options.riverWidthAssetName,
+                "map_river_width_raster",
+                std::string{},
+                report.riverWidthDigest,
+                report.riverWidthBytes,
+                report.riverWidthRuns))
+        {
+            return Fail(
+                ProvinceContentStatus::WriteFailed,
+                "river width raster"
+            );
+        }
+    }
+
+    if (!options.landCoverageByPixel.empty())
+    {
+        const std::uint64_t expectedPixels =
+            static_cast<std::uint64_t>(imported.width) * imported.height;
+        if (options.landCoverageByPixel.size() != expectedPixels)
+        {
+            return Fail(
+                ProvinceContentStatus::WriteFailed,
+                "land coverage size does not match the imported map");
+        }
+        if (!emitByteRaster(
+                options.landCoverageByPixel,
+                "assets/rasters/world_land_coverage.dmapbytes",
+                "assets/world_land_coverage.dasset",
+                options.landCoverageAssetName,
+                "map_land_coverage_raster",
+                std::string{},
+                report.landCoverageDigest,
+                report.landCoverageBytes,
+                report.landCoverageRuns))
+        {
+            return Fail(
+                ProvinceContentStatus::WriteFailed,
+                "land coverage raster");
+        }
+    }
+
+    // --- terrain detail sheet and legacy alpha map, if present -----------
     //
     // Raw RGBA8 -- a tiling ground pattern does not run-length encode -- with
     // its own asset_digest like every other payload the file catalog does not
-    // classify. The sheet is downscaled at emit: a world map samples it at
-    // continent scale, not at HOI3's ground-level detail.
+    // classify. The sheet stays at source resolution: the runtime repacks it
+    // into independently mipmapped array layers and selects the appropriate
+    // level from screen derivatives.
     const auto emitTexture =
         [&](const std::vector<std::uint8_t>& rgba,
             std::uint32_t width,
@@ -1726,6 +1775,57 @@ ProvinceContentReport EmitProvinceContent(
         {
             return Fail(ProvinceContentStatus::WriteFailed,
                 "ocean surface tile texture");
+        }
+    }
+
+    // --- the river surface texture, if the corpus has one ----------------
+    if (!options.terrainRiverBody.empty())
+    {
+        std::uint32_t riverBodyWidth = 0;
+        std::uint32_t riverBodyHeight = 0;
+        std::vector<std::uint8_t> riverBody;
+        if (!ReadUncompressedTga(options.terrainRiverBody, riverBodyWidth,
+                riverBodyHeight, riverBody))
+        {
+            return Fail(ProvinceContentStatus::WriteFailed,
+                "river body texture could not be read");
+        }
+        if (!emitTexture(riverBody, riverBodyWidth, riverBodyHeight,
+                "assets/rasters/world_river_body.dtexture",
+                "assets/world_river_body.dasset",
+                options.riverBodyAssetName,
+                "map_river_body_texture",
+                std::string{},
+                report.riverBodyDigest, report.riverBodyBytes))
+        {
+            return Fail(ProvinceContentStatus::WriteFailed,
+                "river body texture");
+        }
+    }
+
+    // --- the river flow/animation texture, if the corpus has one ---------
+    if (!options.terrainRiverMovement.empty())
+    {
+        std::uint32_t riverMovementWidth = 0;
+        std::uint32_t riverMovementHeight = 0;
+        std::vector<std::uint8_t> riverMovement;
+        if (!ReadUncompressedTga(options.terrainRiverMovement,
+                riverMovementWidth, riverMovementHeight, riverMovement))
+        {
+            return Fail(ProvinceContentStatus::WriteFailed,
+                "river movement texture could not be read");
+        }
+        if (!emitTexture(riverMovement, riverMovementWidth,
+                riverMovementHeight,
+                "assets/rasters/world_river_movement.dtexture",
+                "assets/world_river_movement.dasset",
+                options.riverMovementAssetName,
+                "map_river_movement_texture",
+                std::string{},
+                report.riverMovementDigest, report.riverMovementBytes))
+        {
+            return Fail(ProvinceContentStatus::WriteFailed,
+                "river movement texture");
         }
     }
 

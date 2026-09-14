@@ -865,6 +865,8 @@ Importer 测试只证明规范化；Mapping 测试只证明投影；Gameplay 测
 
 地图纵向切片的耐久性项目——14187 Entity 的 Save / Load、Migration 后续跑、长周期 Tick、多检查点 Replay、GUI 关闭/重建（含同进程 GL 资源销毁重建）和窗口 Host / 无头路径对拍——**已于 §4.4.10、§4.4.11 全部达成**，§4.4.4 的验收门禁不再有未达成项。地图自此进入**非阻塞维护清单**：它作为回归样本保留，不再排在通用 Kernel / Authoring 能力之前，也不产生新的产品 Demo。
 
+**2026-09-14 地图 checkpoint 更正**：当前地图变更已在 2026-09-03 基础基线上形成独立 checkpoint。HOI3 quad-cache 的 land-coverage 解码已从通用 `adapter` 移入 `compatibility/hoi3/worldbuilder`，通用 emitter 只接收来源无关的逐像素 coverage；正式 `Dillen-Game` 地图夹具也已按 emitter 契约恢复。`dillen-map-renderer-windows-x64` Debug 完整构建成功，CTest 实测 **47/47**，HOI3 importer 定向编译通过。地图由此恢复为可回退的绿色基线；详情见 §4.4.12。
+
 Capability ABI v2 的多 Operation、返回值和关联 ID 仍是可选增量；除非六领域参考机制证明 v1 无法表达必要的跨机制契约，否则不进入当前主线。
 
 **在第 1—5 项通过前继续暂停**：
@@ -979,7 +981,7 @@ Capability ABI v2 的多 Operation、返回值和关联 ID 仍是可选增量；
 | --- | --- | --- |
 | **Demo 0.2 — Kernel Contract Freeze** | Stable ID、冻结契约和架构门禁的历史基线 | **已封存**，标签 `demo-0.2-contract-freeze` |
 | **Demo 0.5 — External Mechanism Vertical Slice** | 经济—科研—生产最小闭环的持续回归样本 | **已封存**，持续回归 |
-| **地图 / Presentation 纵向切片（原 Demo 0.8）** | 地图导入、权威实体映射、窗口、输入、Presentation Compiler 与机制 UI 的基础设施验证 | **冻结候选**；耐久性收尾转入非阻塞维护清单 |
+| **地图 / Presentation 纵向切片（原 Demo 0.8）** | 地图导入、权威实体映射、窗口、输入、Presentation Compiler 与机制 UI 的基础设施验证 | **2026-09-03 基础已冻结**；2026-09-14 HOI3 表现 checkpoint 已恢复 47/47 绿色门禁 |
 | **`dillen_demo_1_0` 工程夹具** | Kernel Verification Fixture，不是产品 Demo | **已完成**，保留历史目录名并持续回归 |
 
 在通用 Gameplay 语言和六领域参考机制完成以前，不再设立新的产品 Demo 编号或目标日期。新的里程碑只按“能力是否完整、是否可由外部 Package 使用、是否通过确定性与持久化门禁”裁定。
@@ -1448,9 +1450,9 @@ set_component_field = {
 
   **这个漏洞是 GCC 的 `-Wswitch` 报出来的，不是自查发现的**：黄金编码器的 switch 少了三个 enum 分支，冻结面正好在新功能处开洞。同一批告警还暴露出 `IsValidAlgorithmInstruction` 漏校验两个新指令种类、以及**受控脚本后端整个没接读操作数**（`lowerTransact` 与脚本侧条件下降是独立于声明式的另一份代码）。MSVC /W4 三条都不报（C4061/C4062 默认关闭）。这是 Linux 阻塞门禁在本轮的实际产出。
 
-### 4.4 地图与 Presentation 纵向切片（原 Demo 0.8，冻结候选）
+### 4.4 地图与 Presentation 纵向切片（原 Demo 0.8；基础已冻结，HOI3 表现工作区暂存）
 
-**当前状态：基础能力已完成，产品 Demo 编号已撤销；耐久性门禁转入非阻塞维护清单，不再定义当前产品主线。**
+**当前状态：2026-09-03 的通用基础能力已经冻结，产品 Demo 编号已撤销；2026-09-14 的 HOI3 表现复原工作区可暂停继续扩展，但完整门禁尚未恢复，不能把当前未提交状态升级为新的正式冻结点。**
 
 **历史定位**：Demo 0.5 已证明外部机制能经过 Authoring、Compile、World、Runtime、Capability 和 Persistence 管线形成真实业务闭环。本切片验证这些核心能力能否承载一个可观察、可交互的地图与机制 UI：地图、通用 GUI、窗口与输入成为主要工作面；Persistence / Migration / Replay 继续作为地图基础正式冻结前的强制门禁。本节保留实施过程和审查记录，但不再定义后续产品路线。
 
@@ -2551,6 +2553,60 @@ Dillen 自己的代码另有五条警告，全部被增量构建藏了起来：
 
 四配置**清空重建**、Dillen 侧零警告：**43/43**（标准）、**44/44**（渲染器）、
 **28/28**（纯 Standalone）、Debug 43/43。
+
+#### 4.4.12 HOI3 地图表现复原 checkpoint（2026-09-14）
+
+本节同步的是 **2026-09-14 地图 checkpoint**，不撤销 §4.4.10—§4.4.11 对
+2026-09-03 通用地图基础的冻结结论。当前地图业务以复原 HOI3 原版表现为主；
+Dillen 自有地图源尚未建立，政治历史状态解释等待解释器推进。
+
+##### 已落地的地图表现能力
+
+| 子项 | 当前事实 |
+| --- | --- |
+| 基础地图与身份 | HOI3 省份栅格可生成 14187 个稳定地理 Entity 和 41693 条邻接；原始省份 ID 纹理继续只负责精确拾取，不参与过滤。 |
+| 统一几何事实源 | `MapBoundaryTopology` 从省份、地形和内陆水体栅格一次性生成表现 surface 与 canonical edges；填色 surface、province / region / country 边界投影、岸线分类和边界 lookup 不再分别重建几何。`map_line_mesh_probe` 已覆盖共享端点、分级投影、海岸不产生省份边界，以及 province coverage ribbon 与 canonical line 共源。 |
+| Province / Region / Country border | 三层均走 CPU 分类与 ribbon 路径，并使用 HOI3 `borders.tga` 的方向 / 覆盖 atlas；低层边界会排除被高层接管的同段，避免在节点处重复叠加独立端帽。Region 分组只接收 `region.txt` 中 `#SF-Editing` 之前的定义，当前源标记位于第 9130 行。结构性重合已经有门禁，但线宽、颜色、country 虚线相位和极端拐角是否达到原版像素级观感仍只有人工对照，不得写成“完全一致”。 |
+| 岸线 | 不绘制额外可见海岸 border。Importer 从 HOI3 `quad_index.bin` / `all_quads.bin` 的 terrain + beach 三角形生成 5616×2160 land-coverage raster；当前 4×4 supersampling 产生 17 个连续覆盖等级，RLE 载荷可还原 12130560 像素。主材质用该连续覆盖柔化陆海填色，省份分类 ID 仍保持最近邻 / 整数语义。 |
+| 河流 | 河网中心、法线、宽度和两套纹理坐标在 CPU 生成 ribbon；GPU 只做投影展开和 `river_body` / movement / water-colormap 合成。每条 strip 共用同一世界循环偏移，已避免特定缩放和地图横向 wrap 时各顶点选择不同周期。当前仍保留一个非 CTest 的临时 `river_ribbon_probe` 诊断程序，说明河流实现可用但尚未完成诊断工具清理。 |
+| 地表材质 | 已接入 terrain raw atlas、terrain alpha、远 / 中 / 近 colormap、政治 relief、ocean、base、grain、sea normal、shimmer、overlay 与 water blur；政治地图模式可保留近景地形细节。 |
+| 查看器 | 政治查看器、地形层切换、相机、拾取和右下角 minimap 均保留；minimap 按窗口尺寸重排并显示相机 locator。 |
+| 天气 | 旧 HOI3 天气 DDS 解码、天气资产类型、GL texture-array / billboard pass、查看器预览与生成资产已经全部删除。新天气纹理源接入前必须先重新确定 draw order、混合、遮挡和缩放契约，不能复用已删除的矩形 billboard 方案。 |
+
+##### 明确暂缓且不计入地图渲染封存门禁
+
+1. 新天气纹理及其状态来源；
+2. 政治地图历史状态解释与正式 Mapping，由解释器 / Mapping Profile 推进后提供；
+3. 战争迷雾、文字层和对象层，它们等待解释器产出稳定数据与资源引用；
+4. Dillen 自有地图源及其美术规范。
+
+这些项目会形成新的上层输入或独立 pass，不应迫使已经统一的 province 几何、边界拓扑、
+岸线 coverage 和河流 ribbon 再次改写。接入时只能扩展既有接口，不能另建第二套省份或边界几何。
+
+##### 当前门禁与封存裁决
+
+2026-09-14 本机实测：`build-render` Debug **完整构建成功**；CTest **47/47**；
+启用 HOI3 Compatibility 的 `dillen_hoi3_1936_import` 定向编译通过。
+
+本次恢复完成两项根因修复：
+
+1. HOI3 `quad_index.bin` / `all_quads.bin` 的解码与 coverage 生成迁入
+   `compatibility/hoi3/worldbuilder`；通用 `ProvinceContentEmitter` 只校验并写出来源无关的
+   `landCoverageByPixel`，`architecture_guard_probe` 恢复通过。
+2. 正式 `Dillen-Game` 由当前 emitter 重生成其拥有的地图目录，Gameplay / Presentation
+   夹具与 Package、Ruleset、Asset 声明重新一致，地图装载链全部恢复。
+
+**裁决**：当前地图实现已建立**可回退、可审查的绿色 checkpoint**，可以暂时封存并转入
+只修回归的维护状态。原版 / Dillen 同地点同缩放截图仍应继续积累为人工视觉基线；
+临时 `river_ribbon_probe` 仍是诊断工具，不应被误称为产品接口，但二者不再阻塞本次源码 checkpoint。
+
+新天气纹理、历史解释、战争迷雾、文字层和对象层**不是本轮底层渲染暂存的阻塞项**；
+它们是未来解除暂存后按稳定接口追加的工作。除修复上述门禁、严重视觉回归或接入这些新输入外，
+不再继续调整 province / region / country 的 canonical geometry 与已稳定材质参数。
+
+解释器后续工作不得借地图复原之名改变 Kernel 的抽象边界：语义必须由模板、Package、
+Mapping Profile 与 Compatibility 自定义，Kernel 不硬编码任何游戏核心业务；HOI3 可表达内容在
+数学上只能是通用 Kernel 内容模型的真子集，不能反过来成为 Kernel 的类型系统或执行语义来源。
 
 #### 4.4.6 R3：Presentation Source → Compiler → Frozen Catalog（已完成，2026-09-02）
 

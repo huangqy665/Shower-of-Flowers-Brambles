@@ -4,7 +4,6 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
-
 #include "package_content_digest.hpp"
 
 namespace dillen::presentation {
@@ -88,7 +87,9 @@ MapByteRaster LoadMapByteRaster(const kernel::PresentationAsset& asset)
 {
     const bool terrain = asset.kind == "map_terrain_raster";
     if (!terrain && asset.kind != "map_water_raster"
-        && asset.kind != "map_terrain_raw")
+        && asset.kind != "map_terrain_raw"
+        && asset.kind != "map_river_width_raster"
+        && asset.kind != "map_land_coverage_raster")
     {
         return Fail(
             MapByteRasterStatus::AssetKindMismatch,
@@ -231,7 +232,9 @@ MapTexture LoadMapTexture(const kernel::PresentationAsset& asset)
         && asset.kind != "map_grain_noise"
         && asset.kind != "map_political_relief"
         && asset.kind != "map_border_atlas"
-        && asset.kind != "map_colormap_near")
+        && asset.kind != "map_colormap_near"
+        && asset.kind != "map_river_body_texture"
+        && asset.kind != "map_river_movement_texture")
     {
         return fail(MapByteRasterStatus::AssetKindMismatch,
             "asset '" + asset.canonicalName + "' is a " + asset.kind);
@@ -303,7 +306,6 @@ MapTexture LoadMapTexture(const kernel::PresentationAsset& asset)
             texture.nativeHeight = value;
         }
     }
-
     const std::filesystem::path payload =
         std::filesystem::path(asset.source.physicalDirectory)
             / asset.assetPath;
@@ -331,8 +333,7 @@ MapTexture LoadMapTexture(const kernel::PresentationAsset& asset)
         ? static_cast<std::size_t>(texture.gridColumns) * texture.gridRows
         : 1u;
     const std::size_t expected =
-        static_cast<std::size_t>(texture.width) * texture.height * 4u
-            * layers;
+        static_cast<std::size_t>(texture.width) * texture.height * 4u * layers;
     if (bytes.size() != expected)
     {
         return fail(MapByteRasterStatus::DimensionMismatch,

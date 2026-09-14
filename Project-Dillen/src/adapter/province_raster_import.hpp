@@ -66,6 +66,16 @@ struct ProvinceRasterImportOptions
     std::filesystem::path rivers;
     std::uint8_t riversLandIndex = 254;
     std::uint8_t riversSeaIndex = 255;
+    std::uint8_t riversFirstNonChannelIndex = 250;
+    std::uint8_t riversSourceIndex = 0;
+    std::uint8_t riversMergeIndex = 1;
+    // Runtime width bytes use 1/128 of a source-raster pixel. HOI3's
+    // ordinary river indices are tenths of a pixel, as confirmed from its
+    // generated D3D9 river vertices: index 6 is about 0.6 pixels wide,
+    // index 9 about 0.9, and index 10 about 1.0.
+    std::uint32_t riversWidthNumerator = 128;
+    std::uint32_t riversWidthDenominator = 10;
+    std::uint8_t riversSourceWidth = 40;
     // A world map's left and right edges meet. Off by default only because a
     // regional map's do not.
     bool wrapHorizontally = true;
@@ -190,8 +200,11 @@ struct ProvinceRasterImport
     // Presentation: a river is a stroked channel while a lake is a filled
     // surface, and recovering that distinction from a boolean union is not
     // reliable at coasts or river mouths. Flow direction is still dropped.
+    // riverWidthByPixel stores full channel width in 1/128 raster-pixel
+    // units; source and merge pixels use the rules in the import options.
     // Empty unless `rivers` was given or terrain was classified.
     std::vector<std::uint8_t> waterByPixel;
+    std::vector<std::uint8_t> riverWidthByPixel;
     std::uint64_t waterPixels = 0;
 
     // Both sorted by packed colour, so they are reproducible like everything

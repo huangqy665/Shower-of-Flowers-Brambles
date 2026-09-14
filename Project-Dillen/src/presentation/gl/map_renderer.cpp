@@ -71,10 +71,18 @@ layout(location = 1) out uint oIndex;
 // would mean inverting the morph, which is not possible at an arbitrary bend.
 layout(location = 2) out vec2 oMapPoint;
 uniform usampler2D uIndexTexture;
+// Presentation geometry derived once on the CPU. Water pixels are zero;
+// every land pixel keeps its original province id. The exact identity texture
+// above remains untouched for picking.
+uniform usampler2D uSurfaceIndexTexture;
 uniform sampler2D uPalette;
 uniform vec2 uIndexSize;
 uniform uint uSelected;
 uniform int uPaletteSide;
+uniform sampler2D uProvinceEnvironment;
+uniform int uHasProvinceEnvironment;
+uniform sampler2D uMapVisibility;
+uniform int uHasMapVisibility;
 // The per-pixel terrain layer, composited under the province colour. The
 // category texture is one byte per pixel -- a position in uTerrainPalette,
 // or 255 for a pixel no terrain tile claimed. uTerrainMix goes 0 (province
@@ -94,9 +102,12 @@ uniform int uHasTerrain;
 uniform usampler2D uTerrainRawTexture;
 uniform int uHasTerrainRaw;
 // The source detail sheet is repacked into one texture-array layer per
-// terrain material before upload. uDetailAlpha adds large-scale variation so
-// the repeated material does not read as a regular grid.
+// terrain material before upload. It is a real albedo source, not a greyscale
+// grain mask: the near-field path combines its RGB with the baked colormap.
 uniform sampler2DArray uDetailTexture;
+// Kept for content produced by the legacy terrain path. HOI3's active 2.0
+// tile generator does not use terrainalpha as the material blend source; its
+// four-way transition comes from uGrainNoiseTexture instead.
 uniform sampler2D uDetailAlpha;
 uniform int uHasDetail;
 // The source sheet has cellsPerSide x cellsPerSide materials; on the GPU the
@@ -150,11 +161,11 @@ uniform int uHasWaterBlur;
 uniform sampler2D uBaseTexture;
 uniform int uHasBase;
 const float kBaseTiling = 25.0;
-// A second, clean black/white noise, folded into the grain above at a
-// different tiling so its own repeat does not read as a grid either.
+// The tile-transition noise used by the reference GenerateTiles path. It is
+// sampled in source-pixel space and its RGB channels drive the two horizontal
+// and one vertical terrain-material lerps independently.
 uniform sampler2D uGrainNoiseTexture;
 uniform int uHasGrainNoise;
-const float kGrainNoiseTiling = 30.0;
 // The ocean's fake specular: a tangent-space normal map, tiled over open
 // water, dotted against a fixed "sun" direction since this renderer has no
 // light or camera model to derive one from. Static, not time-scrolled.
@@ -171,8 +182,8 @@ uniform sampler2D uOverlayTileTexture;
 uniform int uHasOverlayTile;
 const float kOverlayTiling = 12.0;
 // Along the camera's outward normal -- 0.2 (closest) .. 2.0 (farthest),
-// MapCamera's own range. Drives how much weight the detail grain gets
-// relative to the colormap; see its use next to kTiling below.
+// MapCamera's own range. Drives the transition from baked map colour to the
+// native, repeating terrain materials below.
 uniform float uCameraDistance;
 // Presentation-only wall time. It never enters authoritative state and is
 // used solely to scroll visual water samples.
@@ -184,10 +195,34 @@ uniform float uPresentationTime;
 // until flat and close), matching how the reference game itself does not
 // draw waves at strategic/globe zoom.
 uniform float uBend;
-// The inland-water layer: one byte per pixel, non-zero where a river or lake
-// is. Tinted over whatever the base produced, in every mode, never replacing
-// identity. Always drawn when the map has one.
-uniform sampler2D uWaterTexture;
+// The matching CPU topology classification: 0 land, 1 open water, 2 inland
+// water. Fill coverage, coast decisions and line extraction all consume this
+// same field.
+uniform usampler2D uSurfaceKindTexture;
+// Screen-space surface ownership resolved from the exact categorical raster
+// and then overwritten only by the directed, smoothed coastline ribbon.
+// RG stores the adjacent land province as two bytes, B stores continuous
+// land coverage, and A stores the real water kind as one byte. This texture
+// is sampled one-to-one in screen space; categorical values are never
+// filtered into invented ids.
+uniform sampler2D uSurfaceResolveTexture;
+uniform sampler2D uProvinceResolveTexture;
+uniform vec2 uViewport;
+// The full map consumes screen-space coastline coverage. The overview inset
+// reuses this material shader at another viewport, so it must instead derive
+// exact land/water ownership from its own map texel.
+uniform int uUseSurfaceResolve;
+uniform usampler2D uBoundaryLookupTexture;
+uniform sampler2D uBoundaryAtlas;
+uniform vec2 uBoundaryAtlasGrid;
+uniform vec4 uBoundaryAtlasRows;
+uniform vec4 uBoundaryTextureStrength;
+uniform vec4 uBoundaryVisibility;
+uniform vec4 uBoundaryWidths;
+uniform vec4 uProvinceBoundaryStyle;
+uniform vec4 uRegionBoundaryStyle;
+uniform vec4 uCountryBoundaryStyle;
+uniform int uHasBoundaryAtlas;
 uniform vec4 uWaterColour;
 uniform int uHasWater;
 // How far the map is turned under the grid.
@@ -255,6 +290,88 @@ ivec2 sourceTexel(ivec2 pixel, ivec2 size)
     int wrappedX = ((pixel.x % size.x) + size.x) % size.x;
     return ivec2(wrappedX, clamp(pixel.y, 0, size.y - 1));
 }
+)";
+const char* kFragmentShaderPart1b = R"(
+
+vec4 sampleBoundaryAtlas(
+    uint mask,
+    float row,
+    vec2 local
+)
+{
+    if (mask == 0u || uBoundaryAtlasGrid.x < 16.0
+        || row < 0.0 || row >= uBoundaryAtlasGrid.y)
+    {
+        return vec4(0.0);
+    }
+
+    // The exact usable sub-cell range from HOI3's
+    // VertexShader_Map_Border: x uses 80% of one 32-column cell after its
+    // padding, y uses the padded 0.25-high row. The atlas itself supplies
+    // the antialiasing and join shape; categorical ids remain unfiltered.
+    vec2 cellPoint = vec2(
+        mix(0.016, 0.784, local.x),
+        mix(0.08, 0.92, local.y));
+    vec2 atlasPoint = (vec2(float(mask), row) + cellPoint)
+        / uBoundaryAtlasGrid;
+    return texture(uBoundaryAtlas, atlasPoint);
+}
+
+float fallbackBoundaryCoverage(uint mask, vec2 local, float width)
+{
+    if (mask == 0u || width <= 0.0)
+    {
+        return 0.0;
+    }
+    float distanceToEdge = 2.0;
+    if ((mask & 0x1u) != 0u)
+    {
+        distanceToEdge = min(distanceToEdge, 1.0 - local.x);
+    }
+    if ((mask & 0x2u) != 0u)
+    {
+        distanceToEdge = min(distanceToEdge, local.x);
+    }
+    if ((mask & 0x4u) != 0u)
+    {
+        distanceToEdge = min(distanceToEdge, local.y);
+    }
+    if ((mask & 0x8u) != 0u)
+    {
+        distanceToEdge = min(distanceToEdge, 1.0 - local.y);
+    }
+    float halfWidth = min(width * 0.5, 0.49);
+    float feather = max(fwidth(distanceToEdge), 0.01);
+    return 1.0 - smoothstep(halfWidth, halfWidth + feather, distanceToEdge);
+}
+
+vec4 composeBoundary(
+    vec4 base,
+    uint mask,
+    float row,
+    vec2 local,
+    vec4 style,
+    float width,
+    float textureStrength,
+    float visibility
+)
+{
+    if (mask == 0u || width <= 0.0 || style.a <= 0.0
+        || visibility <= 0.0)
+    {
+        return base;
+    }
+    vec4 brush = vec4(
+        style.rgb,
+        fallbackBoundaryCoverage(mask, local, width));
+    if (uHasBoundaryAtlas == 1 && textureStrength > 0.0)
+    {
+        brush = sampleBoundaryAtlas(mask, row, local);
+        brush.rgb = mix(style.rgb, brush.rgb, textureStrength);
+    }
+    float alpha = clamp(brush.a * style.a * visibility, 0.0, 1.0);
+    return vec4(mix(base.rgb, brush.rgb, alpha), max(base.a, alpha));
+}
 
 vec4 paletteColour(uint index)
 {
@@ -265,23 +382,47 @@ vec4 paletteColour(uint index)
     return texelFetch(uPalette, slot, 0);
 }
 
-vec2 categoricalBlend(vec2 sourcePoint)
+vec3 provinceEnvironment(uint index)
 {
-    vec2 local = fract(sourcePoint - vec2(0.5));
-    vec2 footprint = clamp(
-        fwidth(sourcePoint), vec2(1.0 / 1024.0), vec2(0.5));
-    return smoothstep(
-        vec2(0.5) - footprint,
-        vec2(0.5) + footprint,
-        local
+    if (uHasProvinceEnvironment == 0 || index == 0u)
+    {
+        return vec3(1.0, 0.0, 0.0);
+    }
+    ivec2 slot = ivec2(
+        int(index) % uPaletteSide,
+        int(index) / uPaletteSide
     );
+    return texelFetch(uProvinceEnvironment, slot, 0).rgb;
 }
 
-float terrainWaterAt(ivec2 pixel)
+vec3 applyProvinceEnvironment(vec3 colour, uint index)
 {
-    uint value = texelFetch(
-        uTerrainTexture, sourceTexel(pixel, ivec2(uIndexSize)), 0).r;
-    return value == uWaterCategory ? 1.0 : 0.0;
+    vec3 environment = provinceEnvironment(index);
+    float grey = dot(colour, vec3(0.212671, 0.715160, 0.072169));
+    colour = mix(colour, vec3(grey), environment.b);
+    colour += vec3(environment.b * 0.3);
+    colour *= mix(0.7, 1.0, environment.r);
+    colour += vec3(environment.g);
+    return colour;
+}
+
+float mapVisibility(vec2 mapPoint)
+{
+    if (uHasMapVisibility == 0)
+    {
+        return 1.0;
+    }
+    vec2 visibilitySize = vec2(textureSize(uMapVisibility, 0));
+    vec2 halfTexel = 0.5 / visibilitySize;
+    vec2 centre = mapPoint + halfTexel;
+    float visibility =
+        texture(uMapVisibility, centre + vec2(-halfTexel.x, halfTexel.y)).r
+        + texture(uMapVisibility, centre + halfTexel).r
+        + texture(uMapVisibility, centre - halfTexel).r
+        + texture(
+            uMapVisibility,
+            centre + vec2(halfTexel.x, -halfTexel.y)).r;
+    return clamp(visibility * 0.5 - 0.1, 0.0, 1.0);
 }
 
 vec3 fetchNearColormap(ivec2 pixel)
@@ -352,7 +493,9 @@ void main()
         fract(vTexture.x + uMapOffset),
         clamp(vMap, 0.0, 1.0)
     );
-    ivec2 texel = ivec2(mapPoint * (uIndexSize - vec2(1.0)));
+    ivec2 rasterSize = ivec2(uIndexSize);
+    ivec2 texel = sourceTexel(
+        ivec2(floor(mapPoint * uIndexSize)), rasterSize);
     uint index = texelFetch(uIndexTexture, texel, 0).r;
     oIndex = index;
     oMapPoint = mapPoint;
@@ -361,75 +504,73 @@ void main()
     // anywhere. The side is a uniform because it is computed from how many
     // provinces the map has -- a fixed 128 was a rendering ceiling of 16383
     // that the content had no way to know about.
-    vec2 sourcePoint = mapPoint * (uIndexSize - vec2(1.0));
-    ivec2 visualFirst = ivec2(floor(sourcePoint - vec2(0.5)));
-    vec2 visualBlend = categoricalBlend(sourcePoint);
-    uint upperLeft = texelFetch(
-        uIndexTexture, sourceTexel(visualFirst, ivec2(uIndexSize)), 0).r;
-    uint upperRight = texelFetch(
-        uIndexTexture,
-        sourceTexel(visualFirst + ivec2(1, 0), ivec2(uIndexSize)), 0).r;
-    uint lowerLeft = texelFetch(
-        uIndexTexture,
-        sourceTexel(visualFirst + ivec2(0, 1), ivec2(uIndexSize)), 0).r;
-    uint lowerRight = texelFetch(
-        uIndexTexture,
-        sourceTexel(visualFirst + ivec2(1, 1), ivec2(uIndexSize)), 0).r;
-    vec4 upperColour = mix(
-        paletteColour(upperLeft),
-        paletteColour(upperRight),
-        visualBlend.x);
-    vec4 lowerColour = mix(
-        paletteColour(lowerLeft),
-        paletteColour(lowerRight),
-        visualBlend.x);
-    vec4 colour = mix(upperColour, lowerColour, visualBlend.y);
+    // The resolve pass rasterises the same projected map immediately before
+    // this draw, then replaces only the coastline band with a directed CPU
+    // ribbon. Province identity used by picking remains the exact uIndexTexture
+    // value above; this is presentation ownership only.
+    uint surfaceIndex = 0u;
+    uint waterSurfaceKind = 0u;
+    float landCoverage = 0.0;
+    if (uUseSurfaceResolve == 1)
+    {
+        ivec2 screenTexel = clamp(
+            ivec2(gl_FragCoord.xy), ivec2(0), ivec2(uViewport) - ivec2(1));
+        vec4 surfaceResolve = texelFetch(
+            uSurfaceResolveTexture, screenTexel, 0);
+        surfaceIndex = uint(round(surfaceResolve.r * 255.0))
+            | (uint(round(surfaceResolve.g * 255.0)) << 8u);
+        landCoverage = clamp(surfaceResolve.b, 0.0, 1.0);
+        waterSurfaceKind = uint(round(surfaceResolve.a * 255.0));
+    }
+    else
+    {
+        uint exactSurfaceKind =
+            texelFetch(uSurfaceKindTexture, texel, 0).r;
+        waterSurfaceKind = exactSurfaceKind;
+        landCoverage = exactSurfaceKind == 0u ? 1.0 : 0.0;
+        surfaceIndex = landCoverage > 0.5 ? index : 0u;
+    }
+    float seaCoverage = 1.0 - landCoverage;
+    vec4 politicalColour = paletteColour(surfaceIndex);
+    if (uUseSurfaceResolve == 1)
+    {
+        ivec2 screenTexel = clamp(
+            ivec2(gl_FragCoord.xy), ivec2(0), ivec2(uViewport) - ivec2(1));
+        vec4 provinceResolve = texelFetch(
+            uProvinceResolveTexture, screenTexel, 0);
+        politicalColour.rgb = mix(
+            politicalColour.rgb,
+            provinceResolve.rgb,
+            provinceResolve.a);
+    }
+    vec4 colour = mix(
+        paletteColour(0u), politicalColour, landCoverage);
 
     // ---- TerrainType + WaterMask -----------------------------------------
     // Read once, at outer scope, so every material layer below (and the
     // MacroVariation layer further down, well after this block closes)
     // shares one answer to "what kind of ground is this" instead of each
     // layer re-deriving it -- base.dds's own duplicate fetch, added when it
-    // was scoped to water, folds into this now that isWater is already in
-    // scope everywhere it is needed.
+    // was scoped to water, folds into this shared surface-coverage decision.
     uint category = 255u;
     bool hasCategory = false;
-    bool isWater = false;
-    float seaCoverage = 0.0;
     vec3 flatColour = vec3(0.0);
+    vec3 waterFlatColour = vec3(0.0);
     if (uHasTerrain == 1)
     {
-        ivec2 terrainTexel = ivec2(mapPoint * (uIndexSize - vec2(1.0)));
+        ivec2 terrainTexel = sourceTexel(
+            ivec2(floor(mapPoint * uIndexSize)), rasterSize);
         category = texelFetch(uTerrainTexture, terrainTexel, 0).r;
         // 255 = nothing claimed the pixel; left to the province colour.
         hasCategory = category != 255u;
         if (hasCategory)
         {
-            // Identity interpolation above deliberately stays sharp enough
-            // for picking and province colour. The coastline is visual
-            // coverage, not identity: interpolate it across the whole source
-            // texel so a magnified raster step becomes a marching-squares
-            // contour instead of a many-screen-pixel rectangular block.
-            vec2 coastBlend = fract(sourcePoint - vec2(0.5));
-            float upperWater = mix(
-                terrainWaterAt(visualFirst),
-                terrainWaterAt(visualFirst + ivec2(1, 0)),
-                coastBlend.x);
-            float lowerWater = mix(
-                terrainWaterAt(visualFirst + ivec2(0, 1)),
-                terrainWaterAt(visualFirst + ivec2(1, 1)),
-                coastBlend.x);
-            seaCoverage = smoothstep(
-                0.12,
-                0.88,
-                mix(upperWater, lowerWater, coastBlend.y)
-            );
-            isWater = seaCoverage >= 0.5;
             flatColour =
                 texelFetch(uTerrainPalette, ivec2(int(category), 0), 0).rgb;
-            if (isWater && category != uWaterCategory)
+            waterFlatColour = flatColour;
+            if (category != uWaterCategory)
             {
-                flatColour = texelFetch(
+                waterFlatColour = texelFetch(
                     uTerrainPalette,
                     ivec2(int(uWaterCategory), 0), 0).rgb;
             }
@@ -472,8 +613,9 @@ void main()
     if (hasCategory)
     {
         // ---- Albedo: the ground's base colour ------------------------
-        vec3 albedo = flatColour;
-            bool paintedByColormap = false;
+        vec3 landAlbedo = flatColour;
+            vec3 waterAlbedo = waterFlatColour;
+            bool waterPaintedByColormap = false;
             // How much weight the close-zoom colormap gets over the
             // pulled-back one -- 0 far out, 1 up close. HOI3 itself keeps
             // two resolutions of the same baked art for exactly this: the
@@ -481,7 +623,7 @@ void main()
             // much as it is simply out of resolution to give up close.
             float zoomDetail =
                 clamp((1.2 - uCameraDistance) / 1.0, 0.0, 1.0);
-            if (!isWater && uHasColormap == 1)
+            if (uHasColormap == 1 && landCoverage > 0.0)
             {
                 // HOI3's own baked land art -- see the uniform's comment.
                 vec3 farColour = texture(uColormap, mapPoint).rgb;
@@ -501,13 +643,12 @@ void main()
                 {
                     closeColour = texture(uColormapClose, mapPoint).rgb;
                 }
-                albedo = mix(farColour, closeColour, zoomDetail);
-                paintedByColormap = true;
+                landAlbedo = mix(farColour, closeColour, zoomDetail);
             }
-            else if (isWater && uHasColormapWater == 1)
+            if (uHasColormapWater == 1 && seaCoverage > 0.0)
             {
-                albedo = texture(uColormapWater, mapPoint).rgb;
-                paintedByColormap = true;
+                waterAlbedo = texture(uColormapWater, mapPoint).rgb;
+                waterPaintedByColormap = true;
             }
             // Ocean baked art, shown under the political sea colour in
             // EVERY mode -- not gated by uTerrainMix. Land's colormap stays
@@ -523,9 +664,9 @@ void main()
             // subtle tint variation on the political sea colour rather than
             // the dominant source, since "always visible" and "always
             // dominant" are not the same requirement.
-            if (isWater && paintedByColormap)
+            if (waterPaintedByColormap)
             {
-                vec3 oceanTint = mix(albedo, colour.rgb, 0.8);
+                vec3 oceanTint = mix(waterAlbedo, colour.rgb, 0.8);
                 colour = vec4(
                     mix(colour.rgb, oceanTint, seaCoverage),
                     colour.a
@@ -545,41 +686,63 @@ const char* kFragmentShaderPart2b = R"(
                 zoomWeight(uCameraDistance, 0.35, 1.0)
                 * (1.0 - smoothstep(0.10, 0.65, uBend));
             bool showWaveDetail = waveWeight > 0.001;
-            if (isWater && uHasSeaNormal == 1 && showWaveDetail)
+            if (seaCoverage > 0.0
+                && uHasSeaNormal == 1 && showWaveDetail)
             {
-                const vec3 kLightDirection = normalize(vec3(0.35, 0.55, 0.77));
-                const float kSeaNormalTiling = 10.0;
-                vec2 normalUv = mapPoint * kSeaNormalTiling
-                    + vec2(uPresentationTime * 0.012,
-                           uPresentationTime * -0.008);
-                if (uHasShimmerNoise == 1)
-                {
-                    const float kShimmerNoiseTiling = 5.0;
-                    vec2 drift = texture(
-                        uShimmerNoiseTexture,
-                        mapPoint * kShimmerNoiseTiling
-                            + vec2(uPresentationTime * -0.004,
-                                   uPresentationTime * 0.006)
-                    ).rg;
-                    normalUv += (drift - 0.5) * 0.15;
-                }
-                vec3 normalA =
-                    texture(uSeaNormalTexture, normalUv).rgb * 2.0 - 1.0;
-                vec3 normalB = texture(
-                    uSeaNormalTexture,
-                    mapPoint * (kSeaNormalTiling * 1.7)
-                        + vec2(uPresentationTime * -0.009,
-                               uPresentationTime * -0.013)
-                ).rgb * 2.0 - 1.0;
-                vec3 normal = normalize(mix(normalA, normalB, 0.35));
-                float ndotl = max(dot(normal, kLightDirection), 0.0);
-                float specular = pow(max(normal.z, 0.0), 24.0);
-                albedo *= mix(1.0, mix(0.90, 1.15, ndotl), waveWeight);
-                albedo += vec3(0.10, 0.13, 0.16)
-                    * specular * waveWeight;
+                // The real water lighting algorithm (Vic2/HOI3's
+                // water_include.h), confirmed instruction-for-instruction
+                // against the compiled shader captured live from the
+                // running game (ps_0x99B86BE98DC891E4: parameters
+                // WaterNormalMap/WRAP/WaveModOne/WaveModTwo/SpecValueOne/
+                // SpecValueTwo) -- not a guess tuned to look plausible, the
+                // real thing. Four samples of the ONE normal map at
+                // different frequencies and drift speeds, summed and
+                // renormalized, stand in for a moving wave surface without
+                // a second source texture -- and this is also what makes
+                // the old single-sample version's noise-jitter workaround
+                // unnecessary: four interfering frequencies do not read as
+                // a repeating grid the way one sample did. Light and eye
+                // direction are both the fixed (0,1,1) the real shader
+                // uses, correct here since this is a fixed top-down map,
+                // not a scene with a movable camera.
+                const float kWrap = 0.8;
+                const float kWaveModOne = 3.0;
+                const float kWaveModTwo = 4.0;
+                const float kSpecValueOne = 8.0;
+                const float kSpecValueTwo = 2.0;
+                const vec3 kEyeDirection = normalize(vec3(0.0, 1.0, 1.0));
+                const vec3 kLightDirection = normalize(vec3(0.0, 1.0, 1.0));
+
+                vec2 base = mapPoint * 25.0 + uPresentationTime * 0.002;
+                vec2 coordA = base * 3.0 + vec2(0.10, 0.10);
+                vec2 coordB = base + vec2(0.00, 0.10)
+                    + vec2(0.03, -0.02) * uPresentationTime;
+                vec2 coordC = base * 2.0 + vec2(0.00, 0.15)
+                    + vec2(0.03, -0.01) * uPresentationTime;
+                vec2 coordD = base * 5.0 + vec2(0.00, 0.30)
+                    + vec2(0.02, -0.01) * uPresentationTime;
+
+                vec3 bumpA = texture(uSeaNormalTexture, coordA).rgb;
+                vec3 bumpB = texture(uSeaNormalTexture, coordB).rgb;
+                vec3 bumpC = texture(uSeaNormalTexture, coordC).rgb;
+                vec3 bumpD = texture(uSeaNormalTexture, coordD).rgb;
+                vec3 wave = normalize(
+                    kWaveModOne * (bumpA + bumpB + bumpC + bumpD)
+                        - kWaveModTwo);
+
+                float ndotl = max(dot(kEyeDirection, wave * 0.5), 0.0);
+                ndotl = clamp((ndotl + kWrap) / (1.0 + kWrap), 0.0, 1.0);
+
+                vec3 reflection = -reflect(kLightDirection, wave);
+                float specular = clamp(
+                    dot(normalize(reflection), kEyeDirection), 0.0, 1.0);
+                specular = pow(specular, kSpecValueOne) / kSpecValueTwo;
+
+                waterAlbedo *= mix(1.0, ndotl, waveWeight);
+                waterAlbedo += vec3(specular) * waveWeight;
             }
             // ---- Detail: near-field ground texture, ocean's grain -------
-            if (isWater && uHasOcean == 1 && showWaveDetail)
+            if (seaCoverage > 0.0 && uHasOcean == 1 && showWaveDetail)
             {
                 // The ocean's own grain -- texturesheet is a land atlas, one
                 // of its cells is not a wave pattern, so water gets a
@@ -593,9 +756,10 @@ const char* kFragmentShaderPart2b = R"(
                 ).rgb;
                 float lum = dot(waves, vec3(0.299, 0.587, 0.114));
                 float m = clamp(lum / 0.55, 0.85, 1.15);
-                albedo *= mix(1.0, m, 0.3 * waveWeight);
+                waterAlbedo *= mix(1.0, m, 0.3 * waveWeight);
             }
-            if (isWater && uHasWaterBlur == 1 && showWaveDetail)
+            if (seaCoverage > 0.0
+                && uHasWaterBlur == 1 && showWaveDetail)
             {
                 // A second, softer wave pattern, coarser than the grain
                 // above -- see the uniform's comment.
@@ -618,10 +782,13 @@ const char* kFragmentShaderPart2b = R"(
                 ).rgb;
                 float lum = dot(blur, vec3(0.299, 0.587, 0.114));
                 float m = clamp(lum / 0.82, 0.92, 1.08);
-                albedo *= mix(1.0, m, 0.12 * waveWeight);
+                waterAlbedo *= mix(1.0, m, 0.12 * waveWeight);
             }
-            // ---- Detail: near-field ground texture, land's grain --------
-            if (!isWater && uHasDetail == 1 && uDetailCells > 0)
+            // ---- Detail: near-field ground material ---------------------
+            vec3 politicalLandMaterial = colour.rgb;
+            if (landCoverage > 0.0
+                && zoomDetail > 0.001
+                && uHasDetail == 1 && uDetailCells > 0)
             {
                 // Each atlas cell is uploaded as an independent texture-array
                 // layer, so its mip chain cannot absorb colours from an
@@ -629,33 +796,53 @@ const char* kFragmentShaderPart2b = R"(
                 // reproduce the reference renderer's QuadIndexTexture model:
                 // terrain changes blend spatially instead of switching one
                 // complete square at a time.
-                const float kTiling = 36.0;
-                vec2 tiled = mapPoint * kTiling;
-                vec2 local = fract(tiled);
-                vec2 localDx = dFdx(tiled);
-                vec2 localDy = dFdy(tiled);
-                vec3 grain;
+                //
+                // HOI3's terrain_2_0.fx supplies the missing physical scale:
+                // vColorTexCoord = WorldPosition / 8. The old fixed 36-repeat
+                // value ignored raster dimensions and therefore changed the
+                // apparent feature size between maps. Keep the coordinate in
+                // source-pixel space, repeat every eight map pixels, and
+                // mirror X exactly as GenerateTiles does before sampling the
+                // atlas. Project Alice follows the same map-pixel-relative
+                // scheme (with its corpus's own 16-pixel period).
+                const float kMapPixelsPerDetailRepeat = 8.0;
+                vec2 detailCoordinate =
+                    mapPoint * uIndexSize / kMapPixelsPerDetailRepeat
+                    + vec2(0.5);
+                detailCoordinate.x = -detailCoordinate.x;
+                vec2 local = fract(detailCoordinate);
+                vec2 localDx = dFdx(detailCoordinate);
+                vec2 localDy = dFdy(detailCoordinate);
+                vec3 terrainAlbedo;
                 if (uHasTerrainRaw == 1)
                 {
                     vec2 terrainPixel = mapPoint * uIndexSize - vec2(0.5);
                     ivec2 first = ivec2(floor(terrainPixel));
                     vec2 terrainBlend = fract(terrainPixel);
+                    vec3 transitionNoise = vec3(0.0);
                     if (uHasGrainNoise == 1)
                     {
-                        vec3 transitionNoise = texture(
+                        // GenerateTiles samples its noise in world-pixel
+                        // space. Each RGB channel controls one of the three
+                        // lerps independently; collapsing that to one RG
+                        // offset makes terrain transitions visibly uniform.
+                        transitionNoise = texture(
                             uGrainNoiseTexture,
-                            mapPoint * kGrainNoiseTiling).rgb;
-                        terrainBlend = clamp(
-                            terrainBlend + (transitionNoise.rg - vec2(0.5)) * 0.35,
-                            vec2(0.0), vec2(1.0));
+                            fract(mapPoint * uIndexSize + vec2(0.5))).rgb;
                     }
+                    float upperBlend = clamp(
+                        terrainBlend.x + transitionNoise.r, 0.0, 1.0);
+                    float lowerBlend = clamp(
+                        terrainBlend.x + transitionNoise.g, 0.0, 1.0);
+                    float verticalBlend = clamp(
+                        terrainBlend.y + transitionNoise.b, 0.0, 1.0);
                     vec3 upper = mix(
                         sampleTerrainLayer(
                             fetchTerrainRaw(first), local, localDx, localDy),
                         sampleTerrainLayer(
                             fetchTerrainRaw(first + ivec2(1, 0)),
                             local, localDx, localDy),
-                        terrainBlend.x);
+                        upperBlend);
                     vec3 lower = mix(
                         sampleTerrainLayer(
                             fetchTerrainRaw(first + ivec2(0, 1)),
@@ -663,43 +850,39 @@ const char* kFragmentShaderPart2b = R"(
                         sampleTerrainLayer(
                             fetchTerrainRaw(first + ivec2(1, 1)),
                             local, localDx, localDy),
-                        terrainBlend.x);
-                    grain = mix(upper, lower, terrainBlend.y);
+                        lowerBlend);
+                    terrainAlbedo = mix(upper, lower, verticalBlend);
                 }
                 else
                 {
-                    grain = sampleTerrainLayer(
+                    terrainAlbedo = sampleTerrainLayer(
                         category, local, localDx, localDy);
                 }
-                float lum = dot(grain, vec3(0.299, 0.587, 0.114));
-                // Phase 3: strength now RISES with zoomDetail (the same
-                // value already driving the uColormap/uColormapClose
-                // cross-fade above) instead of a fixed constant. uColormapClose
-                // is one baked image -- magnifying it at the closest reachable
-                // camera distance is still magnifying a fixed number of
-                // pixels, which is the blur this was about. Tiled sampling
-                // never runs out of resolution the same way, so leaning on it
-                // more as the camera comes in trades "a bigger blurry image"
-                // (which does not exist) for "a more confidently-sampled
-                // tiled one" -- the actual fix, not a bigger asset. kTiling
-                // itself is unchanged (Phase 2: varying tiling frequency by
-                // zoom makes the pattern slide across the ground; only the
-                // blend WEIGHT moves).
-                float m = clamp(lum / 0.55, 0.8, 1.2);
-                float wide = texture(uDetailAlpha, mapPoint).a;
-                float strength =
-                    paintedByColormap ? mix(0.12, 0.5, zoomDetail)
-                                       : mix(0.4, 0.6, zoomDetail);
-                float wideStrength =
-                    paintedByColormap ? mix(0.03, 0.12, zoomDetail)
-                                       : mix(0.10, 0.16, zoomDetail);
-                albedo *= mix(1.0, m, strength)
-                    * (1.0 - wideStrength * 0.5 + wideStrength * wide);
+                // GenerateTiles finishes with 0.5 * (tile + colormap).
+                // Project Alice independently reaches the same architectural
+                // result: detail RGB is part of the land albedo, not reduced
+                // to a luminance multiplier. Fade only the contribution with
+                // zoom so the material never swims as the camera moves.
+                vec3 detailedAlbedo = 0.5 * (terrainAlbedo + landAlbedo);
+                float baseLuminance = max(
+                    dot(landAlbedo, vec3(0.299, 0.587, 0.114)), 0.08);
+                float detailLuminance = dot(
+                    detailedAlbedo, vec3(0.299, 0.587, 0.114));
+                float politicalDetail = clamp(
+                    detailLuminance / baseLuminance, 0.72, 1.28);
+                politicalLandMaterial *= mix(
+                    1.0, politicalDetail, 0.65 * zoomDetail);
+                landAlbedo = mix(landAlbedo, detailedAlbedo, zoomDetail);
             }
-            float materialMix = isWater
-                ? max(uTerrainMix, waveWeight * 0.65) * seaCoverage
-                : uTerrainMix * (1.0 - seaCoverage);
-            colour = vec4(mix(colour.rgb, albedo, materialMix), colour.a);
+            vec3 landMaterial = mix(
+                politicalLandMaterial, landAlbedo, uTerrainMix);
+            vec3 waterMaterial = mix(
+                colour.rgb,
+                waterAlbedo,
+                max(uTerrainMix, waveWeight * 0.65));
+            colour = vec4(
+                mix(waterMaterial, landMaterial, landCoverage),
+                colour.a);
     }
 )";
 // A third split -- see kFragmentShaderPart1's comment. The same 65535-byte
@@ -710,13 +893,7 @@ const char* kFragmentShaderPart3 = R"(
     // without this the water would blend into nothing and stay black.
     if (uHasWater == 1)
     {
-        float waterCoverage = texture(uWaterTexture, mapPoint).r;
-        float feather = clamp(fwidth(waterCoverage), 1.0 / 255.0, 0.25);
-        waterCoverage = smoothstep(
-            0.5 - feather,
-            0.5 + feather,
-            waterCoverage
-        );
+        float waterCoverage = waterSurfaceKind == 2u ? seaCoverage : 0.0;
         if (waterCoverage > 0.0)
         {
             colour = vec4(
@@ -729,70 +906,67 @@ const char* kFragmentShaderPart3 = R"(
         }
     }
 
-    // ---- MacroVariation: base.dds, ocean only ----------------------------
-    // A faint grain, ahead of the selection highlight so the highlight
-    // itself stays crisp rather than sharing in the texture.
-    //
-    // THE BUG (three parts): (1) this ran completely unconditionally -- no
-    // zoom gate, no land/water branch -- at a tiling of 200 (340 for the
-    // second noise octave), the highest of any layer in this shader; pulled
-    // back on the globe that many repeats compress into a tiny screen area
-    // and aliases into exactly the persistent screen-wide texture that
-    // survived every ocean-specific layer being tuned down or disabled,
-    // because this was never one of the layers being tuned -- it touched
-    // every pixel, land included. (2) GL_REPEAT with no per-zoom frequency
-    // reduction is exactly what turns a repeating tile into a regular
-    // lattice once enough repeats compress into too few screen pixels --
-    // true of any tiled layer, not just this one. (3) it is scoped to OCEAN
-    // only now, not land -- land keeps its own detail-sheet grain, this one
-    // is what water gets instead of the disabled wave-detail layers.
-    // Fixed on all three axes: gated by camera distance, tiling cut
-    // 200->50->25 (340->60->30) after the first cut still read as too
-    // strong against the reference game's own much fainter texture, and
-    // now scoped to water (isWater, from the TerrainType/WaterMask read
-    // near the top of this shader -- shared now, not a fetch of its own)
-    // instead of running everywhere. Phase 2: the distance gate was a hard
-    // uCameraDistance < 0.8 cutoff (a visible pop crossing it); zoomWeight
-    // fades the blend smoothly across a neighbourhood of that same
-    // distance instead, per this file's own zoomWeight comment on why the
-    // TILING itself still does not vary with it.
-    float baseWeight = zoomWeight(uCameraDistance, 0.6, 0.9);
-    if (uHasBase == 1 && baseWeight > 0.001 && isWater)
-    {
-        vec3 grain = texture(uBaseTexture, mapPoint * kBaseTiling).rgb;
-        float lum = dot(grain, vec3(0.299, 0.587, 0.114));
-        float m = clamp(lum / 0.82, 0.92, 1.08);
-        if (uHasGrainNoise == 1)
-        {
-            vec3 noise =
-                texture(uGrainNoiseTexture, mapPoint * kGrainNoiseTiling).rgb;
-            float noiseLum = dot(noise, vec3(0.299, 0.587, 0.114));
-            m *= clamp(noiseLum / 0.5, 0.95, 1.05);
-        }
-        colour = vec4(colour.rgb * mix(1.0, m, baseWeight), colour.a);
-    }
+    // ---- base.dds: REMOVED from this ocean pipeline -----------------------
+    // Previously applied here, scoped to water, as a faint grain (see prior
+    // revisions of this file for that block and the moiré-artifact saga
+    // that led to scoping it down from an unconditional, all-pixels
+    // application to this one). Reclassified: base.dds is the OLD terrain
+    // rendering path's base ground colour / material texture, not an ocean
+    // texture, a normal map, or a macro-shadow layer -- it does not belong
+    // in this pipeline at all, correctly scoped or not. Its real role is
+    // still being worked out against the live HOI3 process; uBaseTexture,
+    // uHasBase and SetBaseTexture stay wired (Open/Draw/Close, the content
+    // pipeline) so that role can be given the right treatment, in the right
+    // place, once it is known -- only the ocean-grain USE of it is gone.
 
     // ---- MacroVariation: map_overlay_tile.dds, both land and water -------
-    // A second shading layer, much bigger-grained than the one above --
-    // a soft cloud-shadow pattern rather than a material grain, so it only
-    // ever darkens (never brightens past neutral) and never past a subtle
-    // amount.
+    // A second shading layer, much bigger-grained than the one above -- a
+    // soft cloud-shadow pattern. The real Photoshop-style "Overlay" blend
+    // (water_include.h's #ifdef FAR block), not the luminance-only darken
+    // this replaced: per channel, darkens where the tile is dark, lightens
+    // where it is light, leaves a neutral 0.5 grey untouched -- a plain
+    // multiply can only ever darken, which is what the old comment here
+    // used to excuse as deliberate. Blended in at partial strength rather
+    // than the real formula's full effect, since this is layered under
+    // political tint and terrain/water material both, and the full-strength
+    // real blend was not visually reviewed against this stack.
     if (uHasOverlayTile == 1)
     {
         vec3 shade =
             texture(uOverlayTileTexture, mapPoint * kOverlayTiling).rgb;
-        float lum = dot(shade, vec3(0.299, 0.587, 0.114));
-        float m = clamp(lum / 0.38, 0.85, 1.0);
-        colour = vec4(colour.rgb * m, colour.a);
+        vec3 base = colour.rgb;
+        vec3 overlaid = mix(
+            2.0 * shade * base,
+            1.0 - 2.0 * (1.0 - shade) * (1.0 - base),
+            step(0.5, shade)
+        );
+        colour = vec4(mix(base, overlaid, 0.35), colour.a);
     }
+
+    vec3 landEnvironmentColour = applyProvinceEnvironment(
+        colour.rgb,
+        surfaceIndex
+    );
+    vec3 waterEnvironmentColour = colour.rgb * mapVisibility(mapPoint);
+    colour.rgb = mix(
+        waterEnvironmentColour,
+        landEnvironmentColour,
+        landCoverage
+    );
 
     // The selection highlight, decided in the same invocation that wrote
     // oIndex. A separate outline pass would have to reconstruct which pixels
     // belong to the province; here it is the comparison that already happened.
     if (index != 0u && index == uSelected)
     {
-        colour = vec4(mix(colour.rgb, vec3(1.0, 0.95, 0.6), 0.55), colour.a);
+        colour = vec4(
+            mix(
+                colour.rgb,
+                vec3(1.0, 0.95, 0.6),
+                0.55 * landCoverage),
+            colour.a);
     }
+
     oColour = colour;
 }
 )";
@@ -824,27 +998,18 @@ void main()
 )";
 
 const char* kMapLineVertexShader = R"(#version 330 core
-layout(location = 0) in vec2 aMapPoint;
+layout(location = 0) in vec2 aCentre;
+layout(location = 1) in vec2 aNormal;
+layout(location = 2) in vec2 aTangent;
+layout(location = 3) in float aSide;
+layout(location = 4) in float aCap;
+layout(location = 5) in float aDistance;
+
 out vec2 vMapPoint;
-void main()
-{
-    vMapPoint = aMapPoint;
-    gl_Position = vec4(aMapPoint, 0.0, 1.0);
-}
-)";
-
-const char* kMapLineGeometryShader = R"(#version 330 core
-layout(lines_adjacency) in;
-layout(triangle_strip, max_vertices = 4) out;
-
-in vec2 vMapPoint[];
-out vec2 gLineCoordinate;
-flat out float gLineLength;
-flat out float gEffectiveWidth;
-out vec2 gMapPoint;
+out float vAcross;
+out float vAlong;
 
 uniform mat4 uViewProjection;
-uniform vec2 uViewport;
 uniform vec2 uRasterSize;
 uniform float uMapOffset;
 uniform float uBend;
@@ -889,146 +1054,31 @@ vec3 projectMapPoint(vec2 point)
     );
 }
 
-vec2 screenPoint(vec4 clip)
-{
-    vec2 ndc = clip.xy / clip.w;
-    return (ndc * 0.5 + 0.5) * uViewport;
-}
-
-vec4 clipPoint(vec2 screen, vec4 reference)
-{
-    vec2 ndc = screen / uViewport * 2.0 - 1.0;
-    return vec4(
-        ndc * reference.w,
-        reference.z - reference.w * 0.0002,
-        reference.w
-    );
-}
-
-void emitLineVertex(
-    vec2 screen,
-    vec4 reference,
-    float along,
-    float across,
-    float lengthPixels,
-    float effectiveWidth,
-    vec2 mapPoint
-)
-{
-    gLineCoordinate = vec2(along, across);
-    gLineLength = lengthPixels;
-    gEffectiveWidth = effectiveWidth;
-    gMapPoint = vec2(fract(mapPoint.x + uMapOffset), mapPoint.y);
-    gl_Position = clipPoint(screen, reference);
-    EmitVertex();
-}
-
-vec2 perpendicular(vec2 tangent)
-{
-    return vec2(-tangent.y, tangent.x);
-}
-
-vec2 joinedOffset(vec2 firstTangent, vec2 secondTangent, float radius)
-{
-    vec2 firstNormal = perpendicular(firstTangent);
-    vec2 secondNormal = perpendicular(secondTangent);
-    vec2 sum = firstNormal + secondNormal;
-    if (dot(sum, sum) < 1e-5)
-    {
-        return secondNormal * radius;
-    }
-    vec2 joinNormal = normalize(sum);
-    float denominator = max(abs(dot(joinNormal, secondNormal)), 0.35);
-    return joinNormal * min(radius / denominator, radius * 2.0);
-}
-
 void main()
 {
-    vec2 previousMap = vMapPoint[0];
-    vec2 firstMap = vMapPoint[1];
-    vec2 secondMap = vMapPoint[2];
-    vec2 nextMap = vMapPoint[3];
-    float middle = (firstMap.x + secondMap.x) * 0.5;
-    float cycle = floor(0.5 - (middle - uMapOffset) + 0.5);
-    previousMap.x = previousMap.x - uMapOffset + cycle;
-    firstMap.x = firstMap.x - uMapOffset + cycle;
-    secondMap.x = secondMap.x - uMapOffset + cycle;
-    nextMap.x = nextMap.x - uMapOffset + cycle;
+    vec2 centre = aCentre;
+    float cycle = floor(0.5 - (centre.x - uMapOffset) + 0.5);
+    centre.x += cycle - uMapOffset;
 
-    previousMap.x += round(firstMap.x - previousMap.x);
-    nextMap.x += round(secondMap.x - nextMap.x);
+    float halfWidth = max(uLineWidth, 0.0) * 0.5;
+    float side = aSide * 2.0 - 1.0;
+    vec2 offsetPixels = aNormal * side * halfWidth
+        + aTangent * aCap * halfWidth;
+    vec2 finalPoint = centre + offsetPixels / max(uRasterSize, vec2(1.0));
 
-    vec4 previousClip = uViewProjection
-        * vec4(projectMapPoint(previousMap), 1.0);
-    vec4 firstClip = uViewProjection
-        * vec4(projectMapPoint(firstMap), 1.0);
-    vec4 secondClip = uViewProjection
-        * vec4(projectMapPoint(secondMap), 1.0);
-    vec4 nextClip = uViewProjection
-        * vec4(projectMapPoint(nextMap), 1.0);
-    if (firstClip.w <= 0.0 || secondClip.w <= 0.0)
-    {
-        return;
-    }
-
-    vec2 previousScreen = previousClip.w > 0.0
-        ? screenPoint(previousClip)
-        : screenPoint(firstClip);
-    vec2 firstScreen = screenPoint(firstClip);
-    vec2 secondScreen = screenPoint(secondClip);
-    vec2 nextScreen = nextClip.w > 0.0
-        ? screenPoint(nextClip)
-        : screenPoint(secondClip);
-    vec2 delta = secondScreen - firstScreen;
-    float lengthPixels = length(delta);
-    if (lengthPixels < 0.001)
-    {
-        return;
-    }
-    vec2 tangent = delta / lengthPixels;
-    float effectiveWidth = uLineWidth;
-    float radius = effectiveWidth * 0.5 + 1.25;
-
-    bool startsHere = length(firstScreen - previousScreen) < 0.001;
-    bool endsHere = length(nextScreen - secondScreen) < 0.001;
-    vec2 previousTangent = startsHere
-        ? tangent
-        : normalize(firstScreen - previousScreen);
-    vec2 nextTangent = endsHere
-        ? tangent
-        : normalize(nextScreen - secondScreen);
-    vec2 firstOffset = joinedOffset(previousTangent, tangent, radius);
-    vec2 secondOffset = joinedOffset(tangent, nextTangent, radius);
-    vec2 firstBase = startsHere
-        ? firstScreen - tangent * radius
-        : firstScreen;
-    vec2 secondBase = endsHere
-        ? secondScreen + tangent * radius
-        : secondScreen;
-    float firstAlong = startsHere ? -radius : 0.0;
-    float secondAlong = endsHere ? lengthPixels + radius : lengthPixels;
-
-    emitLineVertex(firstBase - firstOffset, firstClip,
-                   firstAlong, -radius, lengthPixels,
-                   effectiveWidth, firstMap);
-    emitLineVertex(firstBase + firstOffset, firstClip,
-                   firstAlong, radius, lengthPixels,
-                   effectiveWidth, firstMap);
-    emitLineVertex(secondBase - secondOffset, secondClip,
-                   secondAlong, -radius, lengthPixels,
-                   effectiveWidth, secondMap);
-    emitLineVertex(secondBase + secondOffset, secondClip,
-                   secondAlong, radius, lengthPixels,
-                   effectiveWidth, secondMap);
-    EndPrimitive();
+    vec4 clip = uViewProjection * vec4(projectMapPoint(finalPoint), 1.0);
+    clip.z -= clip.w * 0.0002;
+    gl_Position = clip;
+    vMapPoint = vec2(fract(finalPoint.x + uMapOffset), finalPoint.y);
+    vAcross = aSide;
+    vAlong = aDistance + aCap * halfWidth;
 }
 )";
 
 const char* kMapLineFragmentShader = R"(#version 330 core
-in vec2 gLineCoordinate;
-flat in float gLineLength;
-flat in float gEffectiveWidth;
-in vec2 gMapPoint;
+in vec2 vMapPoint;
+in float vAcross;
+in float vAlong;
 layout(location = 0) out vec4 oColour;
 uniform vec4 uLineColour;
 uniform float uLineWidth;
@@ -1046,28 +1096,26 @@ void main()
 {
     vec2 source = gl_FragCoord.xy / uViewport;
     vec2 visibleMapPoint = texture(uVisibleMapPoint, source).rg;
-    vec2 mapDelta = abs(visibleMapPoint - gMapPoint);
+    vec2 mapDelta = abs(visibleMapPoint - vMapPoint);
     mapDelta.x = min(mapDelta.x, 1.0 - mapDelta.x);
     vec2 mapPerScreenPixel = max(
         abs(dFdx(visibleMapPoint)) + abs(dFdy(visibleMapPoint)),
         1.0 / max(uRasterSize, vec2(1.0))
     );
     vec2 screenDelta = mapDelta / mapPerScreenPixel;
-    float outside = max(
-        max(-gLineCoordinate.x, gLineCoordinate.x - gLineLength),
-        0.0
-    );
-    float distanceToLine = length(vec2(outside, gLineCoordinate.y));
-    float halfWidth = gEffectiveWidth * 0.5;
-    if (max(screenDelta.x, screenDelta.y) > halfWidth + 3.0)
+    vec2 widthScreen = vec2(
+        uLineWidth / max(uRasterSize.x, 1.0),
+        uLineWidth / max(uRasterSize.y, 1.0)
+    ) / mapPerScreenPixel;
+    if (max(screenDelta.x, screenDelta.y)
+        > max(max(widthScreen.x, widthScreen.y), 1.0) + 3.0)
     {
         discard;
     }
-    float coverage = 1.0 - smoothstep(
-        halfWidth,
-        halfWidth + max(uLineAntialias, 0.05),
-        distanceToLine
-    );
+    float edgeDistance = min(vAcross, 1.0 - vAcross);
+    float feather = max(
+        fwidth(vAcross) * max(uLineAntialias, 0.05), 0.0005);
+    float coverage = smoothstep(0.0, feather, edgeDistance);
     if (coverage <= 0.0)
     {
         discard;
@@ -1075,20 +1123,452 @@ void main()
     vec3 colour = uLineColour.rgb;
     if (uLineTextureStrength > 0.0)
     {
-        float across = clamp(
-            0.5 + gLineCoordinate.y / max(gEffectiveWidth, 1.0) * 0.32,
-            0.0,
-            1.0
-        );
-        float along = fract(
-            gLineCoordinate.x / max(uLineTextureRepeat, 1.0)
-        );
-        vec2 atlasPoint = (uLineTextureCell + vec2(along, across))
+        float across = clamp(vAcross, 0.0, 1.0);
+        vec2 cellPoint;
+        vec2 cell = uLineTextureCell;
+        float along = uLineTextureRepeat > 0.0
+            ? fract(vAlong / uLineTextureRepeat)
+            : 0.5;
+        // The source pass combines the two pixels beside one boundary. Keep
+        // that pair for both the continuous Province/Region profile and the
+        // Country profile; the latter additionally repeats the authored
+        // capsule along the path once per source pixel.
+        if (across < 0.5)
+        {
+            cellPoint = vec2(0.5 + across, along);
+        }
+        else
+        {
+            cell.x += 1.0;
+            cellPoint = vec2(across - 0.5, along);
+        }
+        vec2 atlasPoint = (cell + cellPoint)
             / max(uLineTextureGrid, vec2(1.0));
         vec4 brush = texture(uLineTexture, atlasPoint);
+        colour = mix(colour, brush.rgb, uLineTextureStrength);
         coverage *= mix(1.0, brush.a, uLineTextureStrength);
     }
     oColour = vec4(colour, uLineColour.a * coverage);
+}
+)";
+
+const char* kSurfaceResolveFragmentShader = R"(#version 330 core
+in vec2 vTexture;
+layout(location = 0) out vec4 oSurface;
+uniform usampler2D uSurfaceIndexTexture;
+uniform usampler2D uSurfaceKindTexture;
+uniform sampler2D uLandCoverageTexture;
+uniform bool uHasLandCoverage;
+uniform vec2 uIndexSize;
+uniform float uMapOffset;
+uniform float uPolarPad;
+
+ivec2 sourceTexel(ivec2 pixel, ivec2 size)
+{
+    int wrappedX = ((pixel.x % size.x) + size.x) % size.x;
+    return ivec2(wrappedX, clamp(pixel.y, 0, size.y - 1));
+}
+
+vec2 encodeIndex(uint index)
+{
+    return vec2(float(index & 255u), float((index >> 8u) & 255u))
+        / 255.0;
+}
+
+void main()
+{
+    float vMap = -uPolarPad + (1.0 + 2.0 * uPolarPad) * vTexture.y;
+    if (vMap < 0.0 || vMap > 1.0)
+    {
+        oSurface = vec4(0.0);
+        return;
+    }
+    vec2 mapPoint = vec2(
+        fract(vTexture.x + uMapOffset),
+        clamp(vMap, 0.0, 1.0));
+    ivec2 size = ivec2(uIndexSize);
+    ivec2 texel = sourceTexel(
+        ivec2(floor(mapPoint * uIndexSize)), size);
+    uint province = texelFetch(uSurfaceIndexTexture, texel, 0).r;
+    uint kind = texelFetch(uSurfaceKindTexture, texel, 0).r;
+    float landCoverage = uHasLandCoverage
+        ? texture(uLandCoverageTexture, mapPoint).r
+        : (kind == 0u ? 1.0 : 0.0);
+    oSurface = vec4(
+        encodeIndex(province), landCoverage, float(kind) / 255.0);
+}
+)";
+
+const char* kCoastlineResolveVertexShader = R"(#version 330 core
+layout(location = 0) in vec2 aCentre;
+layout(location = 1) in vec2 aNormal;
+layout(location = 2) in vec2 aTangent;
+layout(location = 3) in float aSide;
+layout(location = 4) in float aCap;
+layout(location = 5) in float aLandCoverage;
+layout(location = 6) in float aLandProvince;
+layout(location = 7) in float aWaterKind;
+
+out float vLandCoverage;
+flat out float vLandProvince;
+flat out float vWaterKind;
+
+uniform mat4 uViewProjection;
+uniform vec2 uRasterSize;
+uniform float uMapOffset;
+uniform float uBend;
+uniform float uMapAspect;
+uniform float uCoastWidth;
+
+const float kPi = 3.14159265358979323846;
+const float kMapWidth = 2.0 * kPi;
+
+float sinc(float value)
+{
+    return abs(value) < 1e-5
+        ? 1.0 - value * value / 6.0
+        : sin(value) / value;
+}
+
+float versine(float value)
+{
+    float halfValue = sin(value * 0.5);
+    return 2.0 * halfValue * halfValue;
+}
+
+vec3 projectMapPoint(vec2 point)
+{
+    float bend = clamp(uBend, 0.0, 1.0);
+    float a = 2.0 * kPi * bend;
+    float s = point.x - 0.5;
+    float t = (0.5 - point.y) * uMapAspect;
+    float lambda = a * s;
+    float phi = a * t;
+    float cosPhi = cos(phi);
+    float z = 0.0;
+    if (a >= 1e-6)
+    {
+        z = -kMapWidth
+            * (versine(phi) + cosPhi * versine(lambda)) / a;
+    }
+    return vec3(
+        kMapWidth * cosPhi * s * sinc(lambda),
+        kMapWidth * t * sinc(phi),
+        z);
+}
+
+void main()
+{
+    vec2 centre = aCentre;
+    float cycle = floor(0.5 - (centre.x - uMapOffset) + 0.5);
+    centre.x += cycle - uMapOffset;
+    float halfWidth = max(uCoastWidth, 0.0) * 0.5;
+    float side = aSide * 2.0 - 1.0;
+    vec2 finalPoint = centre
+        + (aNormal * side + aTangent * aCap) * halfWidth
+            / max(uRasterSize, vec2(1.0));
+    vec4 clip = uViewProjection * vec4(projectMapPoint(finalPoint), 1.0);
+    clip.z -= clip.w * 0.0002;
+    gl_Position = clip;
+    vLandCoverage = aLandCoverage;
+    vLandProvince = aLandProvince;
+    vWaterKind = aWaterKind;
+}
+)";
+
+const char* kCoastlineResolveFragmentShader = R"(#version 330 core
+in float vLandCoverage;
+flat in float vLandProvince;
+flat in float vWaterKind;
+layout(location = 0) out vec4 oSurface;
+
+vec2 encodeIndex(uint index)
+{
+    return vec2(float(index & 255u), float((index >> 8u) & 255u))
+        / 255.0;
+}
+
+void main()
+{
+    uint province = uint(round(vLandProvince));
+    float coverageFootprint = max(fwidth(vLandCoverage), 1e-5);
+    float landCoverage = clamp(
+        (vLandCoverage - 0.5) / coverageFootprint + 0.5,
+        0.0,
+        1.0);
+    oSurface = vec4(
+        encodeIndex(province),
+        landCoverage,
+        clamp(vWaterKind, 0.0, 255.0) / 255.0);
+}
+)";
+
+const char* kProvinceResolveVertexShader = R"(#version 330 core
+layout(location = 0) in vec2 aCentre;
+layout(location = 1) in vec2 aNormal;
+layout(location = 2) in vec2 aTangent;
+layout(location = 3) in float aSide;
+layout(location = 4) in float aCap;
+layout(location = 5) in float aFirstProvince;
+layout(location = 6) in float aSecondProvince;
+layout(location = 7) in float aBlend;
+
+flat out float vFirstProvince;
+flat out float vSecondProvince;
+out float vBlend;
+
+uniform mat4 uViewProjection;
+uniform vec2 uRasterSize;
+uniform float uMapOffset;
+uniform float uBend;
+uniform float uMapAspect;
+uniform float uBoundaryWidth;
+
+const float kPi = 3.14159265358979323846;
+const float kMapWidth = 2.0 * kPi;
+
+float sinc(float value)
+{
+    return abs(value) < 1e-5
+        ? 1.0 - value * value / 6.0
+        : sin(value) / value;
+}
+
+float versine(float value)
+{
+    float halfValue = sin(value * 0.5);
+    return 2.0 * halfValue * halfValue;
+}
+
+vec3 projectMapPoint(vec2 point)
+{
+    float bend = clamp(uBend, 0.0, 1.0);
+    float a = 2.0 * kPi * bend;
+    float s = point.x - 0.5;
+    float t = (0.5 - point.y) * uMapAspect;
+    float lambda = a * s;
+    float phi = a * t;
+    float cosPhi = cos(phi);
+    float z = 0.0;
+    if (a >= 1e-6)
+    {
+        z = -kMapWidth
+            * (versine(phi) + cosPhi * versine(lambda)) / a;
+    }
+    return vec3(
+        kMapWidth * cosPhi * s * sinc(lambda),
+        kMapWidth * t * sinc(phi),
+        z);
+}
+
+void main()
+{
+    vec2 centre = aCentre;
+    float cycle = floor(0.5 - (centre.x - uMapOffset) + 0.5);
+    centre.x += cycle - uMapOffset;
+    float halfWidth = max(uBoundaryWidth, 0.0) * 0.5;
+    float side = aSide * 2.0 - 1.0;
+    vec2 finalPoint = centre
+        + (aNormal * side + aTangent * aCap) * halfWidth
+            / max(uRasterSize, vec2(1.0));
+    vec4 clip = uViewProjection * vec4(projectMapPoint(finalPoint), 1.0);
+    clip.z -= clip.w * 0.0002;
+    gl_Position = clip;
+    vFirstProvince = aFirstProvince;
+    vSecondProvince = aSecondProvince;
+    vBlend = aBlend;
+}
+)";
+
+const char* kProvinceResolveFragmentShader = R"(#version 330 core
+flat in float vFirstProvince;
+flat in float vSecondProvince;
+in float vBlend;
+layout(location = 0) out vec4 oProvince;
+
+uniform sampler2D uPalette;
+uniform int uPaletteSide;
+
+vec3 paletteColour(uint index)
+{
+    ivec2 slot = ivec2(
+        int(index) % uPaletteSide,
+        int(index) / uPaletteSide);
+    return texelFetch(uPalette, slot, 0).rgb;
+}
+
+void main()
+{
+    float blend = smoothstep(0.0, 1.0, clamp(vBlend, 0.0, 1.0));
+    oProvince = vec4(
+        mix(
+            paletteColour(uint(round(vFirstProvince))),
+            paletteColour(uint(round(vSecondProvince))),
+            blend),
+        1.0);
+}
+)";
+
+// The river's own, separate pipeline -- plain vertex+fragment, no geometry
+// shader, no per-frame join. Confirmed against Project Alice's own CPU-side
+// river mesh builder (map_borders.cpp's create_curved_river_vertices) and a
+// live D3D9 capture of the real game's river draw. BuildRiverRibbonMesh
+// emits HOI3's recovered centreline curve and both UV sets; this shader only
+// expands each rail and projects it.
+const char* kRiverVertexShader = R"(#version 330 core
+layout(location = 0) in vec2 aCentre;
+// Unit perpendicular direction at this vertex, in the SAME aspect-
+// corrected space map_renderer.cpp's old mapTangent()/toRawUV() helpers
+// used -- duplicated here rather than shared, since GLSL has no #include
+// across these raw shader-source strings.
+layout(location = 1) in vec2 aNormal;
+// 0.0 on one rail of the ribbon, 1.0 on the other.
+layout(location = 2) in float aSide;
+// The two independent texture coordinates recovered from HOI3's vertex
+// buffer: a clamped body slice and a wrapping movement coordinate.
+layout(location = 3) in float aBaseV;
+layout(location = 4) in float aFlowV;
+layout(location = 5) in float aWidth;
+
+out vec2 vMapPoint;
+out float vAcross;
+out float vBaseV;
+out float vFlowV;
+
+uniform mat4 uViewProjection;
+uniform float uMapOffset;
+// The map-wrap shift for this WHOLE strip (one river's own continuous
+// path), computed once on the CPU before this draw call -- NOT per vertex.
+// projectMapPoint below is only periodic in a point's u coordinate for a
+// full globe (uBend near 1); for any other bend, and even then only
+// approximately once s (point.x - 0.5) is folded back in, two vertices
+// that are geographically adjacent but end up choosing DIFFERENT wrap
+// shifts project to wildly different points -- a river is one continuous
+// triangle strip, so even a single such pair anywhere along it stretches
+// a sliver of geometry across the whole visible map. Picking one shift
+// for the whole strip (as long as the strip itself does not span more
+// than one map width, true for any real river) makes that impossible by
+// construction, the same way the old adjacency line pipeline picked one
+// shift per SEGMENT rather than per point.
+uniform float uMapCycle;
+uniform float uBend;
+uniform float uMapAspect;
+uniform vec2 uRasterSize;
+uniform float uRiverWidthRasterPixels;
+
+const float kPi = 3.14159265358979323846;
+const float kMapWidth = 2.0 * kPi;
+
+float sinc(float value)
+{
+    return abs(value) < 1e-5
+        ? 1.0 - value * value / 6.0
+        : sin(value) / value;
+}
+
+float versine(float value)
+{
+    float halfValue = sin(value * 0.5);
+    return 2.0 * halfValue * halfValue;
+}
+
+vec3 projectMapPoint(vec2 point)
+{
+    float bend = clamp(uBend, 0.0, 1.0);
+    float a = 2.0 * kPi * bend;
+    float s = point.x - 0.5;
+    float t = (0.5 - point.y) * uMapAspect;
+    float lambda = a * s;
+    float phi = a * t;
+    float cosPhi = cos(phi);
+    float z = 0.0;
+    if (a >= 1e-6)
+    {
+        z = -kMapWidth
+            * (versine(phi) + cosPhi * versine(lambda)) / a;
+    }
+    return vec3(
+        kMapWidth * cosPhi * s * sinc(lambda),
+        kMapWidth * t * sinc(phi),
+        z
+    );
+}
+
+vec2 toRawUV(vec2 scaledVector)
+{
+    return vec2(scaledVector.x, scaledVector.y / max(uMapAspect, 1e-6));
+}
+
+void main()
+{
+    vec2 centre = aCentre;
+    // -uMapOffset, not just +uMapCycle: the rest of this renderer's
+    // geometry (the old adjacency line pipeline's own
+    // `x - uMapOffset + cycle`, and the terrain/political mesh too) is
+    // recentred into a window near the origin that PANS BY SHIFTING THE
+    // GEOMETRY rather than by moving the camera -- uViewProjection is
+    // built expecting that window, not absolute map coordinates. uMapCycle
+    // alone (which world-width copy of a wrapping map to use) is a
+    // different, complementary correction; forgetting this one meant the
+    // river's geometry sat in absolute map space while everything else
+    // panned underneath it, reading as "attached to the camera" rather
+    // than to the map. vMapPoint below adds uMapOffset back for the SAME
+    // reason the old pipeline's gMapPoint did: to recover the true
+    // absolute coordinate for sampling a texture that is not itself
+    // repanned every frame.
+    centre.x += uMapCycle - uMapOffset;
+
+    float halfWidthUV = aWidth
+        / max(uRasterSize.x * 256.0, 1.0)
+        * max(uRiverWidthRasterPixels, 0.0) * 0.25;
+    vec2 offsetRaw = toRawUV(aNormal * halfWidthUV * (aSide * 2.0 - 1.0));
+    vec2 finalPoint = centre + offsetRaw;
+
+    vec4 clip = uViewProjection * vec4(projectMapPoint(finalPoint), 1.0);
+    clip.z -= clip.w * 0.0002;
+    gl_Position = clip;
+    vMapPoint = vec2(fract(finalPoint.x + uMapOffset), finalPoint.y);
+    vAcross = aSide;
+    vBaseV = aBaseV;
+    vFlowV = aFlowV;
+}
+)";
+
+// See kRiverVertexShader's own header comment for the overall pipeline;
+// the colour formula itself is the same one already confirmed against the
+// live D3D9 capture of the real game's river shader (ps_0x54D38122495EC49F).
+const char* kRiverFragmentShader = R"(#version 330 core
+in vec2 vMapPoint;
+in float vAcross;
+in float vBaseV;
+in float vFlowV;
+layout(location = 0) out vec4 oColour;
+uniform sampler2D uRiverTexture;
+uniform sampler2D uRiverMovementTexture;
+uniform sampler2D uRiverColormapWater;
+uniform float uRiverColorMod;
+uniform float uPresentationTime;
+uniform float uRiverFlowSpeed;
+
+void main()
+{
+    vec4 base = texture(
+        uRiverTexture,
+        vec2(vAcross, vBaseV)
+    );
+    vec4 animated = texture(
+        uRiverMovementTexture,
+        vec2(vAcross, vFlowV - uPresentationTime * uRiverFlowSpeed)
+    );
+    vec3 waterTint = texture(uRiverColormapWater, vMapPoint).rgb
+        + uRiverColorMod;
+    vec3 colour = animated.rgb + mix(base.rgb, waterTint, animated.a);
+    float coverage = base.a;
+    if (coverage <= 0.0)
+    {
+        discard;
+    }
+    oColour = vec4(colour, coverage);
 }
 )";
 
@@ -1233,6 +1713,7 @@ MapRendererStatus MapRenderer::Open(
         && Load(api.Uniform1ui, "glUniform1ui")
         && Load(api.Uniform4f, "glUniform4f")
         && Load(api.BlendFunc, "glBlendFunc")
+        && Load(api.DepthMask, "glDepthMask")
         && Load(api.PixelStorei, "glPixelStorei")
         && Load(api.DrawArrays, "glDrawArrays")
         && Load(api.MapBuffer, "glMapBuffer")
@@ -1415,8 +1896,8 @@ MapRendererStatus MapRenderer::Open(
     }
     const GLuint fragment = compile(
         GL_FRAGMENT_SHADER,
-        {kFragmentShaderPart1, kFragmentShaderPart2, kFragmentShaderPart2b,
-         kFragmentShaderPart3});
+        {kFragmentShaderPart1, kFragmentShaderPart1b, kFragmentShaderPart2,
+         kFragmentShaderPart2b, kFragmentShaderPart3});
     if (fragment == 0)
     {
         api.DeleteShader(vertex);
@@ -1443,8 +1924,40 @@ MapRendererStatus MapRenderer::Open(
         api.GetUniformLocation(impl_->program, "uViewProjection");
     impl_->indexTextureUniform =
         api.GetUniformLocation(impl_->program, "uIndexTexture");
+    impl_->surfaceIndexTextureUniform =
+        api.GetUniformLocation(impl_->program, "uSurfaceIndexTexture");
+    impl_->boundaryLookupTextureUniform =
+        api.GetUniformLocation(impl_->program, "uBoundaryLookupTexture");
+    impl_->boundaryAtlasUniform =
+        api.GetUniformLocation(impl_->program, "uBoundaryAtlas");
+    impl_->boundaryAtlasGridUniform =
+        api.GetUniformLocation(impl_->program, "uBoundaryAtlasGrid");
+    impl_->boundaryAtlasRowsUniform =
+        api.GetUniformLocation(impl_->program, "uBoundaryAtlasRows");
+    impl_->boundaryTextureStrengthUniform = api.GetUniformLocation(
+        impl_->program, "uBoundaryTextureStrength");
+    impl_->boundaryVisibilityUniform =
+        api.GetUniformLocation(impl_->program, "uBoundaryVisibility");
+    impl_->boundaryWidthsUniform =
+        api.GetUniformLocation(impl_->program, "uBoundaryWidths");
+    impl_->provinceBoundaryStyleUniform = api.GetUniformLocation(
+        impl_->program, "uProvinceBoundaryStyle");
+    impl_->regionBoundaryStyleUniform =
+        api.GetUniformLocation(impl_->program, "uRegionBoundaryStyle");
+    impl_->countryBoundaryStyleUniform =
+        api.GetUniformLocation(impl_->program, "uCountryBoundaryStyle");
+    impl_->hasBoundaryAtlasUniform =
+        api.GetUniformLocation(impl_->program, "uHasBoundaryAtlas");
     impl_->paletteUniform =
         api.GetUniformLocation(impl_->program, "uPalette");
+    impl_->provinceEnvironmentUniform =
+        api.GetUniformLocation(impl_->program, "uProvinceEnvironment");
+    impl_->hasProvinceEnvironmentUniform =
+        api.GetUniformLocation(impl_->program, "uHasProvinceEnvironment");
+    impl_->mapVisibilityUniform =
+        api.GetUniformLocation(impl_->program, "uMapVisibility");
+    impl_->hasMapVisibilityUniform =
+        api.GetUniformLocation(impl_->program, "uHasMapVisibility");
     impl_->indexSizeUniform =
         api.GetUniformLocation(impl_->program, "uIndexSize");
     impl_->selectedUniform =
@@ -1543,8 +2056,16 @@ MapRendererStatus MapRenderer::Open(
         api.GetUniformLocation(impl_->program, "uBend");
     impl_->waterCategoryUniform =
         api.GetUniformLocation(impl_->program, "uWaterCategory");
-    impl_->waterTextureUniform =
-        api.GetUniformLocation(impl_->program, "uWaterTexture");
+    impl_->surfaceKindTextureUniform =
+        api.GetUniformLocation(impl_->program, "uSurfaceKindTexture");
+    impl_->surfaceResolveTextureUniform =
+        api.GetUniformLocation(impl_->program, "uSurfaceResolveTexture");
+    impl_->provinceResolveTextureUniform =
+        api.GetUniformLocation(impl_->program, "uProvinceResolveTexture");
+    impl_->surfaceResolveViewportUniform =
+        api.GetUniformLocation(impl_->program, "uViewport");
+    impl_->useSurfaceResolveUniform =
+        api.GetUniformLocation(impl_->program, "uUseSurfaceResolve");
     impl_->waterColourUniform =
         api.GetUniformLocation(impl_->program, "uWaterColour");
     impl_->hasWaterUniform =
@@ -1591,21 +2112,14 @@ MapRendererStatus MapRenderer::Open(
     // --- map line program ---
     const GLuint mapLineVertex =
         compile(GL_VERTEX_SHADER, {kMapLineVertexShader});
-    const GLuint mapLineGeometry = mapLineVertex == 0
-        ? 0
-        : compile(GL_GEOMETRY_SHADER, {kMapLineGeometryShader});
-    const GLuint mapLineFragment = mapLineGeometry == 0
+    const GLuint mapLineFragment = mapLineVertex == 0
         ? 0
         : compile(GL_FRAGMENT_SHADER, {kMapLineFragmentShader});
-    if (mapLineVertex == 0 || mapLineGeometry == 0 || mapLineFragment == 0)
+    if (mapLineVertex == 0 || mapLineFragment == 0)
     {
         if (mapLineVertex != 0)
         {
             api.DeleteShader(mapLineVertex);
-        }
-        if (mapLineGeometry != 0)
-        {
-            api.DeleteShader(mapLineGeometry);
         }
         if (mapLineFragment != 0)
         {
@@ -1616,14 +2130,12 @@ MapRendererStatus MapRenderer::Open(
     }
     impl_->mapLineProgram = api.CreateProgram();
     api.AttachShader(impl_->mapLineProgram, mapLineVertex);
-    api.AttachShader(impl_->mapLineProgram, mapLineGeometry);
     api.AttachShader(impl_->mapLineProgram, mapLineFragment);
     api.LinkProgram(impl_->mapLineProgram);
     GLint mapLineLinked = 0;
     api.GetProgramiv(
         impl_->mapLineProgram, GL_LINK_STATUS, &mapLineLinked);
     api.DeleteShader(mapLineVertex);
-    api.DeleteShader(mapLineGeometry);
     api.DeleteShader(mapLineFragment);
     if (mapLineLinked == 0)
     {
@@ -1670,9 +2182,341 @@ MapRendererStatus MapRenderer::Open(
     api.GenBuffers(1, &impl_->mapLineBuffer);
     api.BindBuffer(GL_ARRAY_BUFFER, impl_->mapLineBuffer);
     api.BufferData(GL_ARRAY_BUFFER, 0, nullptr, GL_STATIC_DRAW);
-    api.VertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 0, nullptr);
-    api.EnableVertexAttribArray(0);
+    {
+        const GLsizei lineStride = static_cast<GLsizei>(9 * sizeof(float));
+        api.VertexAttribPointer(
+            0, 2, GL_FLOAT, GL_FALSE, lineStride, nullptr);
+        api.EnableVertexAttribArray(0);
+        api.VertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, lineStride,
+            reinterpret_cast<const void*>(2 * sizeof(float)));
+        api.EnableVertexAttribArray(1);
+        api.VertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, lineStride,
+            reinterpret_cast<const void*>(4 * sizeof(float)));
+        api.EnableVertexAttribArray(2);
+        api.VertexAttribPointer(3, 1, GL_FLOAT, GL_FALSE, lineStride,
+            reinterpret_cast<const void*>(6 * sizeof(float)));
+        api.EnableVertexAttribArray(3);
+        api.VertexAttribPointer(4, 1, GL_FLOAT, GL_FALSE, lineStride,
+            reinterpret_cast<const void*>(7 * sizeof(float)));
+        api.EnableVertexAttribArray(4);
+        api.VertexAttribPointer(5, 1, GL_FLOAT, GL_FALSE, lineStride,
+            reinterpret_cast<const void*>(8 * sizeof(float)));
+        api.EnableVertexAttribArray(5);
+    }
     api.BindVertexArray(0);
+
+    // --- screen-space surface resolve -----------------------------------
+    // First draw the exact CPU-classified surface through the same map grid,
+    // then overwrite only the coastline ribbon with continuous land coverage.
+    const GLuint surfaceResolveVertex =
+        compile(GL_VERTEX_SHADER, {kVertexShader});
+    const GLuint surfaceResolveFragment = surfaceResolveVertex == 0
+        ? 0
+        : compile(GL_FRAGMENT_SHADER, {kSurfaceResolveFragmentShader});
+    if (surfaceResolveVertex == 0 || surfaceResolveFragment == 0)
+    {
+        if (surfaceResolveVertex != 0)
+        {
+            api.DeleteShader(surfaceResolveVertex);
+        }
+        if (surfaceResolveFragment != 0)
+        {
+            api.DeleteShader(surfaceResolveFragment);
+        }
+        Close();
+        return MapRendererStatus::ShaderFailed;
+    }
+    impl_->surfaceResolveProgram = api.CreateProgram();
+    api.AttachShader(impl_->surfaceResolveProgram, surfaceResolveVertex);
+    api.AttachShader(impl_->surfaceResolveProgram, surfaceResolveFragment);
+    api.LinkProgram(impl_->surfaceResolveProgram);
+    GLint surfaceResolveLinked = 0;
+    api.GetProgramiv(
+        impl_->surfaceResolveProgram, GL_LINK_STATUS, &surfaceResolveLinked);
+    api.DeleteShader(surfaceResolveVertex);
+    api.DeleteShader(surfaceResolveFragment);
+    if (surfaceResolveLinked == 0)
+    {
+        char log[1024] = {};
+        api.GetProgramInfoLog(
+            impl_->surfaceResolveProgram, sizeof(log), nullptr, log);
+        message = log;
+        Close();
+        return MapRendererStatus::ShaderFailed;
+    }
+    impl_->surfaceResolveViewProjectionUniform = api.GetUniformLocation(
+        impl_->surfaceResolveProgram, "uViewProjection");
+    impl_->surfaceResolveIndexTextureUniform = api.GetUniformLocation(
+        impl_->surfaceResolveProgram, "uSurfaceIndexTexture");
+    impl_->surfaceResolveKindTextureUniform = api.GetUniformLocation(
+        impl_->surfaceResolveProgram, "uSurfaceKindTexture");
+    impl_->surfaceResolveLandCoverageTextureUniform = api.GetUniformLocation(
+        impl_->surfaceResolveProgram, "uLandCoverageTexture");
+    impl_->surfaceResolveHasLandCoverageUniform = api.GetUniformLocation(
+        impl_->surfaceResolveProgram, "uHasLandCoverage");
+    impl_->surfaceResolveSizeUniform = api.GetUniformLocation(
+        impl_->surfaceResolveProgram, "uIndexSize");
+    impl_->surfaceResolveOffsetUniform = api.GetUniformLocation(
+        impl_->surfaceResolveProgram, "uMapOffset");
+    impl_->surfaceResolvePolarPadUniform = api.GetUniformLocation(
+        impl_->surfaceResolveProgram, "uPolarPad");
+
+    const GLuint coastlineResolveVertex = compile(
+        GL_VERTEX_SHADER, {kCoastlineResolveVertexShader});
+    const GLuint coastlineResolveFragment = coastlineResolveVertex == 0
+        ? 0
+        : compile(GL_FRAGMENT_SHADER, {kCoastlineResolveFragmentShader});
+    if (coastlineResolveVertex == 0 || coastlineResolveFragment == 0)
+    {
+        if (coastlineResolveVertex != 0)
+        {
+            api.DeleteShader(coastlineResolveVertex);
+        }
+        if (coastlineResolveFragment != 0)
+        {
+            api.DeleteShader(coastlineResolveFragment);
+        }
+        Close();
+        return MapRendererStatus::ShaderFailed;
+    }
+    impl_->coastlineResolveProgram = api.CreateProgram();
+    api.AttachShader(impl_->coastlineResolveProgram, coastlineResolveVertex);
+    api.AttachShader(
+        impl_->coastlineResolveProgram, coastlineResolveFragment);
+    api.LinkProgram(impl_->coastlineResolveProgram);
+    GLint coastlineResolveLinked = 0;
+    api.GetProgramiv(
+        impl_->coastlineResolveProgram,
+        GL_LINK_STATUS,
+        &coastlineResolveLinked);
+    api.DeleteShader(coastlineResolveVertex);
+    api.DeleteShader(coastlineResolveFragment);
+    if (coastlineResolveLinked == 0)
+    {
+        char log[1024] = {};
+        api.GetProgramInfoLog(
+            impl_->coastlineResolveProgram, sizeof(log), nullptr, log);
+        message = log;
+        Close();
+        return MapRendererStatus::ShaderFailed;
+    }
+    impl_->coastlineResolveViewProjectionUniform = api.GetUniformLocation(
+        impl_->coastlineResolveProgram, "uViewProjection");
+    impl_->coastlineResolveRasterSizeUniform = api.GetUniformLocation(
+        impl_->coastlineResolveProgram, "uRasterSize");
+    impl_->coastlineResolveOffsetUniform = api.GetUniformLocation(
+        impl_->coastlineResolveProgram, "uMapOffset");
+    impl_->coastlineResolveBendUniform = api.GetUniformLocation(
+        impl_->coastlineResolveProgram, "uBend");
+    impl_->coastlineResolveAspectUniform = api.GetUniformLocation(
+        impl_->coastlineResolveProgram, "uMapAspect");
+    impl_->coastlineResolveWidthUniform = api.GetUniformLocation(
+        impl_->coastlineResolveProgram, "uCoastWidth");
+
+    api.GenVertexArrays(1, &impl_->coastlineResolveVao);
+    api.BindVertexArray(impl_->coastlineResolveVao);
+    api.GenBuffers(1, &impl_->coastlineResolveBuffer);
+    api.BindBuffer(GL_ARRAY_BUFFER, impl_->coastlineResolveBuffer);
+    api.BufferData(GL_ARRAY_BUFFER, 0, nullptr, GL_STATIC_DRAW);
+    {
+        const GLsizei stride = static_cast<GLsizei>(11 * sizeof(float));
+        api.VertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, stride, nullptr);
+        api.EnableVertexAttribArray(0);
+        api.VertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, stride,
+            reinterpret_cast<const void*>(2 * sizeof(float)));
+        api.EnableVertexAttribArray(1);
+        api.VertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, stride,
+            reinterpret_cast<const void*>(4 * sizeof(float)));
+        api.EnableVertexAttribArray(2);
+        for (GLuint attribute = 3u; attribute <= 7u; ++attribute)
+        {
+            api.VertexAttribPointer(
+                attribute,
+                1,
+                GL_FLOAT,
+                GL_FALSE,
+                stride,
+                reinterpret_cast<const void*>(
+                    static_cast<std::uintptr_t>(
+                        (attribute + 3u) * sizeof(float))));
+            api.EnableVertexAttribArray(attribute);
+        }
+    }
+    api.BindVertexArray(0);
+
+    const GLuint provinceResolveVertex = compile(
+        GL_VERTEX_SHADER, {kProvinceResolveVertexShader});
+    const GLuint provinceResolveFragment = provinceResolveVertex == 0
+        ? 0
+        : compile(GL_FRAGMENT_SHADER, {kProvinceResolveFragmentShader});
+    if (provinceResolveVertex == 0 || provinceResolveFragment == 0)
+    {
+        if (provinceResolveVertex != 0)
+        {
+            api.DeleteShader(provinceResolveVertex);
+        }
+        if (provinceResolveFragment != 0)
+        {
+            api.DeleteShader(provinceResolveFragment);
+        }
+        Close();
+        return MapRendererStatus::ShaderFailed;
+    }
+    impl_->provinceResolveProgram = api.CreateProgram();
+    api.AttachShader(impl_->provinceResolveProgram, provinceResolveVertex);
+    api.AttachShader(impl_->provinceResolveProgram, provinceResolveFragment);
+    api.LinkProgram(impl_->provinceResolveProgram);
+    GLint provinceResolveLinked = 0;
+    api.GetProgramiv(
+        impl_->provinceResolveProgram,
+        GL_LINK_STATUS,
+        &provinceResolveLinked);
+    api.DeleteShader(provinceResolveVertex);
+    api.DeleteShader(provinceResolveFragment);
+    if (provinceResolveLinked == 0)
+    {
+        char log[1024] = {};
+        api.GetProgramInfoLog(
+            impl_->provinceResolveProgram, sizeof(log), nullptr, log);
+        message = log;
+        Close();
+        return MapRendererStatus::ShaderFailed;
+    }
+    impl_->provinceResolveViewProjectionUniform = api.GetUniformLocation(
+        impl_->provinceResolveProgram, "uViewProjection");
+    impl_->provinceResolveRasterSizeUniform = api.GetUniformLocation(
+        impl_->provinceResolveProgram, "uRasterSize");
+    impl_->provinceResolveOffsetUniform = api.GetUniformLocation(
+        impl_->provinceResolveProgram, "uMapOffset");
+    impl_->provinceResolveBendUniform = api.GetUniformLocation(
+        impl_->provinceResolveProgram, "uBend");
+    impl_->provinceResolveAspectUniform = api.GetUniformLocation(
+        impl_->provinceResolveProgram, "uMapAspect");
+    impl_->provinceResolveWidthUniform = api.GetUniformLocation(
+        impl_->provinceResolveProgram, "uBoundaryWidth");
+    impl_->provinceResolvePaletteUniform = api.GetUniformLocation(
+        impl_->provinceResolveProgram, "uPalette");
+    impl_->provinceResolvePaletteSideUniform = api.GetUniformLocation(
+        impl_->provinceResolveProgram, "uPaletteSide");
+
+    api.GenVertexArrays(1, &impl_->provinceResolveVao);
+    api.BindVertexArray(impl_->provinceResolveVao);
+    api.GenBuffers(1, &impl_->provinceResolveBuffer);
+    api.BindBuffer(GL_ARRAY_BUFFER, impl_->provinceResolveBuffer);
+    api.BufferData(GL_ARRAY_BUFFER, 0, nullptr, GL_STATIC_DRAW);
+    {
+        const GLsizei stride = static_cast<GLsizei>(11 * sizeof(float));
+        api.VertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, stride, nullptr);
+        api.EnableVertexAttribArray(0);
+        api.VertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, stride,
+            reinterpret_cast<const void*>(2 * sizeof(float)));
+        api.EnableVertexAttribArray(1);
+        api.VertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, stride,
+            reinterpret_cast<const void*>(4 * sizeof(float)));
+        api.EnableVertexAttribArray(2);
+        for (GLuint attribute = 3u; attribute <= 7u; ++attribute)
+        {
+            api.VertexAttribPointer(
+                attribute,
+                1,
+                GL_FLOAT,
+                GL_FALSE,
+                stride,
+                reinterpret_cast<const void*>(
+                    static_cast<std::uintptr_t>(
+                        (attribute + 3u) * sizeof(float))));
+            api.EnableVertexAttribArray(attribute);
+        }
+    }
+    api.BindVertexArray(0);
+
+    // --- the river program: plain vertex+fragment, no geometry shader --
+    // see kRiverVertexShader's own header comment.
+    const GLuint riverVertex =
+        compile(GL_VERTEX_SHADER, {kRiverVertexShader});
+    const GLuint riverFragment = riverVertex == 0
+        ? 0
+        : compile(GL_FRAGMENT_SHADER, {kRiverFragmentShader});
+    if (riverVertex == 0 || riverFragment == 0)
+    {
+        if (riverVertex != 0)
+        {
+            api.DeleteShader(riverVertex);
+        }
+        Close();
+        return MapRendererStatus::ShaderFailed;
+    }
+    impl_->riverProgram = api.CreateProgram();
+    api.AttachShader(impl_->riverProgram, riverVertex);
+    api.AttachShader(impl_->riverProgram, riverFragment);
+    api.LinkProgram(impl_->riverProgram);
+    GLint riverLinked = 0;
+    api.GetProgramiv(impl_->riverProgram, GL_LINK_STATUS, &riverLinked);
+    api.DeleteShader(riverVertex);
+    api.DeleteShader(riverFragment);
+    if (riverLinked == 0)
+    {
+        char log[1024] = {};
+        api.GetProgramInfoLog(impl_->riverProgram, sizeof(log), nullptr, log);
+        message = log;
+        Close();
+        return MapRendererStatus::ShaderFailed;
+    }
+    impl_->riverViewProjectionUniform = api.GetUniformLocation(
+        impl_->riverProgram, "uViewProjection");
+    impl_->riverOffsetUniform = api.GetUniformLocation(
+        impl_->riverProgram, "uMapOffset");
+    impl_->riverCycleUniform = api.GetUniformLocation(
+        impl_->riverProgram, "uMapCycle");
+    impl_->riverBendUniform = api.GetUniformLocation(
+        impl_->riverProgram, "uBend");
+    impl_->riverAspectUniform = api.GetUniformLocation(
+        impl_->riverProgram, "uMapAspect");
+    impl_->riverRasterSizeUniform = api.GetUniformLocation(
+        impl_->riverProgram, "uRasterSize");
+    impl_->riverWidthRasterPixelsUniform = api.GetUniformLocation(
+        impl_->riverProgram, "uRiverWidthRasterPixels");
+    impl_->riverTextureUniform = api.GetUniformLocation(
+        impl_->riverProgram, "uRiverTexture");
+    impl_->riverMovementTextureUniform = api.GetUniformLocation(
+        impl_->riverProgram, "uRiverMovementTexture");
+    impl_->riverColormapWaterUniform = api.GetUniformLocation(
+        impl_->riverProgram, "uRiverColormapWater");
+    impl_->riverColorModUniform = api.GetUniformLocation(
+        impl_->riverProgram, "uRiverColorMod");
+    impl_->riverPresentationTimeUniform = api.GetUniformLocation(
+        impl_->riverProgram, "uPresentationTime");
+    impl_->riverFlowSpeedUniform = api.GetUniformLocation(
+        impl_->riverProgram, "uRiverFlowSpeed");
+
+    api.GenVertexArrays(1, &impl_->riverVao);
+    api.BindVertexArray(impl_->riverVao);
+    api.GenBuffers(1, &impl_->riverBuffer);
+    api.BindBuffer(GL_ARRAY_BUFFER, impl_->riverBuffer);
+    api.BufferData(GL_ARRAY_BUFFER, 0, nullptr, GL_STATIC_DRAW);
+    {
+        const GLsizei riverStride = static_cast<GLsizei>(8 * sizeof(float));
+        api.VertexAttribPointer(
+            0, 2, GL_FLOAT, GL_FALSE, riverStride, nullptr);
+        api.EnableVertexAttribArray(0);
+        api.VertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, riverStride,
+            reinterpret_cast<const void*>(2 * sizeof(float)));
+        api.EnableVertexAttribArray(1);
+        api.VertexAttribPointer(2, 1, GL_FLOAT, GL_FALSE, riverStride,
+            reinterpret_cast<const void*>(4 * sizeof(float)));
+        api.EnableVertexAttribArray(2);
+        api.VertexAttribPointer(3, 1, GL_FLOAT, GL_FALSE, riverStride,
+            reinterpret_cast<const void*>(5 * sizeof(float)));
+        api.EnableVertexAttribArray(3);
+        api.VertexAttribPointer(4, 1, GL_FLOAT, GL_FALSE, riverStride,
+            reinterpret_cast<const void*>(6 * sizeof(float)));
+        api.EnableVertexAttribArray(4);
+        api.VertexAttribPointer(5, 1, GL_FLOAT, GL_FALSE, riverStride,
+            reinterpret_cast<const void*>(7 * sizeof(float)));
+        api.EnableVertexAttribArray(5);
+    }
+    api.BindVertexArray(0);
+    impl_->UploadRiverRibbon();
     impl_->UploadMapLines();
 
     api.GenVertexArrays(1, &impl_->overlayVao);
@@ -1737,6 +2581,36 @@ MapRendererStatus MapRenderer::Open(
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 
+    api.GenTextures(1, &impl_->surfaceIndexTexture);
+    api.BindTexture(GL_TEXTURE_2D, impl_->surfaceIndexTexture);
+    api.TexImage2D(
+        GL_TEXTURE_2D,
+        0,
+        static_cast<GLint>(GL_R16UI),
+        static_cast<GLsizei>(raster.width),
+        static_cast<GLsizei>(raster.height),
+        0,
+        GL_RED_INTEGER,
+        GL_UNSIGNED_SHORT,
+        raster.indices.data()
+    );
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
+    api.GenTextures(1, &impl_->boundaryLookupTexture);
+    api.BindTexture(GL_TEXTURE_2D, impl_->boundaryLookupTexture);
+    const std::uint16_t noBoundary = 0u;
+    api.TexImage2D(
+        GL_TEXTURE_2D, 0, static_cast<GLint>(GL_R16UI), 1, 1, 0,
+        GL_RED_INTEGER, GL_UNSIGNED_SHORT, &noBoundary
+    );
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
     api.GenTextures(1, &impl_->paletteTexture);
     api.BindTexture(GL_TEXTURE_2D, impl_->paletteTexture);
     // One texel per province, plus row 0 for "no province", rounded up to a
@@ -1771,6 +2645,58 @@ MapRendererStatus MapRenderer::Open(
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
 
+    api.GenTextures(1, &impl_->provinceEnvironmentTexture);
+    api.BindTexture(GL_TEXTURE_2D, impl_->provinceEnvironmentTexture);
+    std::vector<std::uint8_t> neutralProvinceEnvironment(
+        static_cast<std::size_t>(impl_->paletteSide)
+            * impl_->paletteSide * 3u,
+        0u
+    );
+    for (std::size_t at = 0; at < neutralProvinceEnvironment.size(); at += 3u)
+    {
+        neutralProvinceEnvironment[at] = 255u;
+    }
+    api.PixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    api.TexImage2D(
+        GL_TEXTURE_2D,
+        0,
+        static_cast<GLint>(GL_RGB8),
+        static_cast<GLsizei>(impl_->paletteSide),
+        static_cast<GLsizei>(impl_->paletteSide),
+        0,
+        GL_RGB,
+        GL_UNSIGNED_BYTE,
+        neutralProvinceEnvironment.data()
+    );
+    api.PixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
+    api.GenTextures(1, &impl_->mapVisibilityTexture);
+    api.BindTexture(GL_TEXTURE_2D, impl_->mapVisibilityTexture);
+    const std::uint8_t fullyVisible = 255u;
+    api.TexImage2D(
+        GL_TEXTURE_2D, 0, static_cast<GLint>(GL_R8), 1, 1, 0,
+        GL_RED, GL_UNSIGNED_BYTE, &fullyVisible
+    );
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+
+    api.GenTextures(1, &impl_->landCoverageTexture);
+    api.BindTexture(GL_TEXTURE_2D, impl_->landCoverageTexture);
+    api.TexImage2D(
+        GL_TEXTURE_2D, 0, static_cast<GLint>(GL_R8), 1, 1, 0,
+        GL_RED, GL_UNSIGNED_BYTE, &fullyVisible
+    );
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
     // --- terrain and river textures ---
     //
     // Created empty, sized to the raster, filled later by SetTerrainRaster /
@@ -1781,7 +2707,7 @@ MapRendererStatus MapRenderer::Open(
     const std::vector<std::uint8_t> emptyBytes(
         static_cast<std::size_t>(raster.width) * raster.height, 255u);
     for (GLuint* texture :
-        {&impl_->terrainTexture, &impl_->waterTexture,
+        {&impl_->terrainTexture, &impl_->surfaceKindTexture,
          &impl_->terrainRawTexture})
     {
         api.GenTextures(1, texture);
@@ -1847,6 +2773,45 @@ MapRendererStatus MapRenderer::Open(
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
+    // river_body.tga (BaseTexture). White placeholder, CLAMP on both axes
+    // to match the real shader's own addressing for this texture -- see
+    // SetRiverTexture's header comment. Its colour only actually reaches
+    // the output when riverMovementTexture's alpha is below 1, so this
+    // placeholder alone does not fully decide the fallback look; see
+    // riverMovementTexture below for that.
+    api.GenTextures(1, &impl_->riverTexture);
+    api.BindTexture(GL_TEXTURE_2D, impl_->riverTexture);
+    api.TexImage2D(
+        GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA8), 1, 1, 0,
+        GL_RGBA, GL_UNSIGNED_BYTE, &white
+    );
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
+    // river_movement.tga (AnimatedTexture). Opaque black, not white: its
+    // alpha is what the fragment shader uses to pick fully-water-tinted
+    // colour (alpha 1 -> mix() lands entirely on the water tint) with no
+    // additive highlight (rgb 0 -> nothing added on top) -- a plain,
+    // flat-tinted river until SetRiverMovementTexture supplies the real
+    // flow texture. An opaque WHITE placeholder here would double-count:
+    // added on top of an already-fully-tinted mix, it would blow the
+    // river out to white, which is the exact look this replaces. REPEAT
+    // on both axes to match the real shader's addressing for this
+    // specific texture -- see SetRiverMovementTexture's header comment.
+    const std::uint32_t opaqueBlack = 0xFF000000u;
+    api.GenTextures(1, &impl_->riverMovementTexture);
+    api.BindTexture(GL_TEXTURE_2D, impl_->riverMovementTexture);
+    api.TexImage2D(
+        GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA8), 1, 1, 0,
+        GL_RGBA, GL_UNSIGNED_BYTE, &opaqueBlack
+    );
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
 
     // HOI3's baked land and water colours, plus the political relief
     // shading (also sampled directly at the map point). All CLAMP like the
@@ -2001,6 +2966,11 @@ bool MapRenderer::BuildTargets()
         api.DeleteFramebuffers(1, &impl_->framebuffer);
         impl_->framebuffer = 0;
     }
+    if (impl_->surfaceResolveFramebuffer != 0)
+    {
+        api.DeleteFramebuffers(1, &impl_->surfaceResolveFramebuffer);
+        impl_->surfaceResolveFramebuffer = 0;
+    }
     if (impl_->depthTarget != 0)
     {
         api.DeleteRenderbuffers(1, &impl_->depthTarget);
@@ -2009,7 +2979,9 @@ bool MapRenderer::BuildTargets()
     for (GLuint* target : {
             &impl_->colourTarget,
             &impl_->idTarget,
-            &impl_->mapPointTarget})
+            &impl_->mapPointTarget,
+            &impl_->surfaceResolveTarget,
+            &impl_->provinceResolveTarget})
     {
         if (*target != 0)
         {
@@ -2026,6 +2998,28 @@ bool MapRenderer::BuildTargets()
     );
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+
+    api.GenTextures(1, &impl_->surfaceResolveTarget);
+    api.BindTexture(GL_TEXTURE_2D, impl_->surfaceResolveTarget);
+    api.TexImage2D(
+        GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA8),
+        width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr
+    );
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
+    api.GenTextures(1, &impl_->provinceResolveTarget);
+    api.BindTexture(GL_TEXTURE_2D, impl_->provinceResolveTarget);
+    api.TexImage2D(
+        GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA8),
+        width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr
+    );
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 
     api.GenTextures(1, &impl_->mapPointTarget);
     api.BindTexture(GL_TEXTURE_2D, impl_->mapPointTarget);
@@ -2076,6 +3070,25 @@ bool MapRenderer::BuildTargets()
     api.DrawBuffers(3, targets);
     const bool complete =
         api.CheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+
+    api.GenFramebuffers(1, &impl_->surfaceResolveFramebuffer);
+    api.BindFramebuffer(GL_FRAMEBUFFER, impl_->surfaceResolveFramebuffer);
+    api.FramebufferTexture2D(
+        GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D,
+        impl_->surfaceResolveTarget, 0
+    );
+    api.FramebufferTexture2D(
+        GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D,
+        impl_->provinceResolveTarget, 0
+    );
+    api.FramebufferRenderbuffer(
+        GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER,
+        impl_->depthTarget
+    );
+    const GLenum surfaceTarget = GL_COLOR_ATTACHMENT0;
+    api.DrawBuffers(1, &surfaceTarget);
+    const bool surfaceComplete =
+        api.CheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
     api.BindFramebuffer(GL_FRAMEBUFFER, 0);
 
     // Any pick already in flight was issued against the old attachments, so
@@ -2083,7 +3096,7 @@ bool MapRenderer::BuildTargets()
     impl_->pickPending[0] = false;
     impl_->pickPending[1] = false;
     impl_->lastPick = 0;
-    return complete;
+    return complete && surfaceComplete;
 }
 
 void MapRenderer::Resize(std::uint32_t width, std::uint32_t height)
@@ -2192,23 +3205,35 @@ void MapRenderer::Close()
         {
             api.DeleteFramebuffers(1, &impl_->framebuffer);
         }
+        if (api.DeleteFramebuffers != nullptr
+            && impl_->surfaceResolveFramebuffer != 0)
+        {
+            api.DeleteFramebuffers(1, &impl_->surfaceResolveFramebuffer);
+        }
         if (api.DeleteRenderbuffers != nullptr && impl_->depthTarget != 0)
         {
             api.DeleteRenderbuffers(1, &impl_->depthTarget);
         }
         if (api.DeleteTextures != nullptr)
         {
-            const GLuint textures[25] = {
+            const GLuint textures[35] = {
                 impl_->indexTexture,
+                impl_->surfaceIndexTexture,
+                impl_->boundaryLookupTexture,
                 impl_->paletteTexture,
+                impl_->provinceEnvironmentTexture,
+                impl_->mapVisibilityTexture,
                 impl_->colourTarget,
                 impl_->idTarget,
                 impl_->mapPointTarget,
+                impl_->surfaceResolveTarget,
+                impl_->provinceResolveTarget,
                 impl_->atlasTexture,
                 impl_->terrainTexture,
                 impl_->terrainPaletteTexture,
                 impl_->terrainRawTexture,
-                impl_->waterTexture,
+                impl_->surfaceKindTexture,
+                impl_->landCoverageTexture,
                 impl_->detailTexture,
                 impl_->detailAlphaTexture,
                 impl_->colormapTexture,
@@ -2223,7 +3248,9 @@ void MapRenderer::Close()
                 impl_->shimmerNoiseTexture,
                 impl_->overlayTileTexture,
                 impl_->politicalReliefTexture,
-                impl_->mapLineTexture
+                impl_->mapLineTexture,
+                impl_->riverTexture,
+                impl_->riverMovementTexture
             };
             for (const GLuint texture : textures)
             {
@@ -2235,11 +3262,14 @@ void MapRenderer::Close()
         }
         if (api.DeleteBuffers != nullptr)
         {
-            const GLuint buffers[9] = {
+            const GLuint buffers[12] = {
                 impl_->vertexBuffer,
                 impl_->textureBuffer,
                 impl_->indexBuffer,
                 impl_->mapLineBuffer,
+                impl_->coastlineResolveBuffer,
+                impl_->provinceResolveBuffer,
+                impl_->riverBuffer,
                 impl_->overlayBuffer,
                 impl_->pickBuffers[0],
                 impl_->pickBuffers[1],
@@ -2256,9 +3286,12 @@ void MapRenderer::Close()
         }
         if (api.DeleteVertexArrays != nullptr)
         {
-            const GLuint arrays[4] = {
+            const GLuint arrays[7] = {
                 impl_->vao,
                 impl_->mapLineVao,
+                impl_->coastlineResolveVao,
+                impl_->provinceResolveVao,
+                impl_->riverVao,
                 impl_->overlayVao,
                 impl_->insetVao
             };
@@ -2272,10 +3305,14 @@ void MapRenderer::Close()
         }
         if (api.DeleteProgram != nullptr)
         {
-            const GLuint programs[3] = {
+            const GLuint programs[7] = {
                 impl_->program,
                 impl_->overlayProgram,
-                impl_->mapLineProgram
+                impl_->mapLineProgram,
+                impl_->surfaceResolveProgram,
+                impl_->coastlineResolveProgram,
+                impl_->provinceResolveProgram,
+                impl_->riverProgram
             };
             for (const GLuint program : programs)
             {
@@ -2509,6 +3546,130 @@ void MapRenderer::Draw(
         }
     }
 
+    const double offset = camera.lookAtU - 0.5;
+    const float mapOffset = static_cast<float>(offset - std::floor(offset));
+
+    // Resolve presentation ownership before the material pass. HOI3 draws its
+    // CPU-authored floating-point beach geometry after the integer, half-pixel
+    // shifted terrain mesh and runs the same terrain material over it. This
+    // target preserves that division of labour without drawing a visible
+    // coastline: exact categorical ownership is laid down first, then the
+    // canonical CPU coastline supplies only geometric edge coverage. Sharing
+    // the depth renderbuffer prevents hidden-hemisphere ribbons from leaking
+    // onto the visible surface.
+    api.BindFramebuffer(GL_FRAMEBUFFER, impl_->surfaceResolveFramebuffer);
+    const GLenum surfaceTarget = GL_COLOR_ATTACHMENT0;
+    api.DrawBuffers(1, &surfaceTarget);
+    api.Viewport(
+        0,
+        0,
+        static_cast<GLsizei>(impl_->windowWidth),
+        static_cast<GLsizei>(impl_->windowHeight));
+    api.ClearColor(0.0f, 0.0f, 0.0f, 0.0f);
+    api.Clear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    api.Disable(GL_BLEND);
+    api.Disable(GL_CULL_FACE);
+    api.Enable(GL_DEPTH_TEST);
+    api.DepthMask(GL_TRUE);
+
+    api.UseProgram(impl_->surfaceResolveProgram);
+    api.UniformMatrix4fv(
+        impl_->surfaceResolveViewProjectionUniform, 1, GL_FALSE, mvp);
+    api.ActiveTexture(GL_TEXTURE0);
+    api.BindTexture(GL_TEXTURE_2D, impl_->surfaceIndexTexture);
+    api.Uniform1i(impl_->surfaceResolveIndexTextureUniform, 0);
+    api.ActiveTexture(GL_TEXTURE1);
+    api.BindTexture(GL_TEXTURE_2D, impl_->surfaceKindTexture);
+    api.Uniform1i(impl_->surfaceResolveKindTextureUniform, 1);
+    api.ActiveTexture(GL_TEXTURE2);
+    api.BindTexture(GL_TEXTURE_2D, impl_->landCoverageTexture);
+    api.Uniform1i(impl_->surfaceResolveLandCoverageTextureUniform, 2);
+    api.Uniform1i(
+        impl_->surfaceResolveHasLandCoverageUniform,
+        impl_->hasLandCoverage ? 1 : 0);
+    api.Uniform2f(
+        impl_->surfaceResolveSizeUniform,
+        static_cast<float>(impl_->rasterWidth),
+        static_cast<float>(impl_->rasterHeight));
+    api.Uniform1f(impl_->surfaceResolveOffsetUniform, mapOffset);
+    api.Uniform1f(
+        impl_->surfaceResolvePolarPadUniform,
+        static_cast<GLfloat>(impl_->polarPad));
+    api.BindVertexArray(impl_->vao);
+    api.DrawElements(
+        GL_TRIANGLES,
+        impl_->elementCount,
+        GL_UNSIGNED_INT,
+        nullptr);
+
+    if (!impl_->hasLandCoverage && !impl_->coastlineRibbon.Empty())
+    {
+        api.UseProgram(impl_->coastlineResolveProgram);
+        api.UniformMatrix4fv(
+            impl_->coastlineResolveViewProjectionUniform,
+            1,
+            GL_FALSE,
+            mvp);
+        api.Uniform2f(
+            impl_->coastlineResolveRasterSizeUniform,
+            static_cast<float>(impl_->rasterWidth),
+            static_cast<float>(impl_->rasterHeight));
+        api.Uniform1f(impl_->coastlineResolveOffsetUniform, mapOffset);
+        api.Uniform1f(
+            impl_->coastlineResolveBendUniform,
+            static_cast<float>(camera.bend));
+        api.Uniform1f(
+            impl_->coastlineResolveAspectUniform,
+            static_cast<float>(projection.Aspect()));
+        api.Uniform1f(impl_->coastlineResolveWidthUniform, 1.5f);
+        api.BindVertexArray(impl_->coastlineResolveVao);
+        api.DrawArrays(
+            GL_TRIANGLES,
+            0,
+            static_cast<GLsizei>(impl_->coastlineRibbon.vertices.size()));
+    }
+
+    const GLenum provinceTarget = GL_COLOR_ATTACHMENT1;
+    api.DrawBuffers(1, &provinceTarget);
+    api.ClearColor(0.0f, 0.0f, 0.0f, 0.0f);
+    api.Clear(GL_COLOR_BUFFER_BIT);
+    if (!impl_->provinceCoverageRibbon.Empty())
+    {
+        api.DepthMask(GL_FALSE);
+        api.UseProgram(impl_->provinceResolveProgram);
+        api.UniformMatrix4fv(
+            impl_->provinceResolveViewProjectionUniform,
+            1,
+            GL_FALSE,
+            mvp);
+        api.Uniform2f(
+            impl_->provinceResolveRasterSizeUniform,
+            static_cast<float>(impl_->rasterWidth),
+            static_cast<float>(impl_->rasterHeight));
+        api.Uniform1f(impl_->provinceResolveOffsetUniform, mapOffset);
+        api.Uniform1f(
+            impl_->provinceResolveBendUniform,
+            static_cast<float>(camera.bend));
+        api.Uniform1f(
+            impl_->provinceResolveAspectUniform,
+            static_cast<float>(projection.Aspect()));
+        api.Uniform1f(impl_->provinceResolveWidthUniform, 1.5f);
+        api.ActiveTexture(GL_TEXTURE0);
+        api.BindTexture(GL_TEXTURE_2D, impl_->paletteTexture);
+        api.Uniform1i(impl_->provinceResolvePaletteUniform, 0);
+        api.Uniform1i(
+            impl_->provinceResolvePaletteSideUniform,
+            static_cast<GLint>(impl_->paletteSide));
+        api.BindVertexArray(impl_->provinceResolveVao);
+        api.DrawArrays(
+            GL_TRIANGLES,
+            0,
+            static_cast<GLsizei>(
+                impl_->provinceCoverageRibbon.vertices.size()));
+        api.BindVertexArray(0);
+        api.DepthMask(GL_TRUE);
+    }
+
     api.BindFramebuffer(GL_FRAMEBUFFER, impl_->framebuffer);
     const GLenum targets[3] = {
         GL_COLOR_ATTACHMENT0,
@@ -2538,6 +3699,18 @@ void MapRenderer::Draw(
     api.ActiveTexture(GL_TEXTURE1);
     api.BindTexture(GL_TEXTURE_2D, impl_->paletteTexture);
     api.Uniform1i(impl_->paletteUniform, 1);
+    api.ActiveTexture(GL_TEXTURE24);
+    api.BindTexture(GL_TEXTURE_2D, impl_->provinceEnvironmentTexture);
+    api.Uniform1i(impl_->provinceEnvironmentUniform, 24);
+    api.Uniform1i(
+        impl_->hasProvinceEnvironmentUniform,
+        impl_->hasProvinceEnvironment ? 1 : 0);
+    api.ActiveTexture(GL_TEXTURE25);
+    api.BindTexture(GL_TEXTURE_2D, impl_->mapVisibilityTexture);
+    api.Uniform1i(impl_->mapVisibilityUniform, 25);
+    api.Uniform1i(
+        impl_->hasMapVisibilityUniform,
+        impl_->hasMapVisibility ? 1 : 0);
     api.Uniform2f(
         impl_->indexSizeUniform,
         static_cast<float>(impl_->rasterWidth),
@@ -2552,7 +3725,6 @@ void MapRenderer::Draw(
         static_cast<GLint>(impl_->paletteSide)
     );
     // The map's own longitude, minus the grid's centre.
-    const double offset = camera.lookAtU - 0.5;
     api.Uniform1f(impl_->polarPadUniform,
         static_cast<GLfloat>(impl_->polarPad));
     api.Uniform4f(
@@ -2564,7 +3736,7 @@ void MapRenderer::Draw(
     );
     api.Uniform1f(
         impl_->mapOffsetUniform,
-        static_cast<float>(offset - std::floor(offset))
+        mapOffset
     );
     api.Uniform1f(
         impl_->cameraDistanceUniform, static_cast<GLfloat>(camera.distance)
@@ -2584,8 +3756,93 @@ void MapRenderer::Draw(
     api.BindTexture(GL_TEXTURE_2D, impl_->terrainRawTexture);
     api.Uniform1i(impl_->terrainRawTextureUniform, 19);
     api.ActiveTexture(GL_TEXTURE4);
-    api.BindTexture(GL_TEXTURE_2D, impl_->waterTexture);
-    api.Uniform1i(impl_->waterTextureUniform, 4);
+    api.BindTexture(GL_TEXTURE_2D, impl_->surfaceKindTexture);
+    api.Uniform1i(impl_->surfaceKindTextureUniform, 4);
+    api.ActiveTexture(GL_TEXTURE20);
+    api.BindTexture(GL_TEXTURE_2D, impl_->surfaceResolveTarget);
+    api.Uniform1i(impl_->surfaceResolveTextureUniform, 20);
+    api.ActiveTexture(GL_TEXTURE23);
+    api.BindTexture(GL_TEXTURE_2D, impl_->provinceResolveTarget);
+    api.Uniform1i(impl_->provinceResolveTextureUniform, 23);
+    api.Uniform2f(
+        impl_->surfaceResolveViewportUniform,
+        static_cast<float>(impl_->windowWidth),
+        static_cast<float>(impl_->windowHeight));
+    api.Uniform1i(impl_->useSurfaceResolveUniform, 1);
+    api.ActiveTexture(GL_TEXTURE21);
+    api.BindTexture(GL_TEXTURE_2D, impl_->boundaryLookupTexture);
+    api.Uniform1i(impl_->boundaryLookupTextureUniform, 21);
+    api.ActiveTexture(GL_TEXTURE22);
+    api.BindTexture(GL_TEXTURE_2D, impl_->mapLineTexture);
+    api.Uniform1i(impl_->boundaryAtlasUniform, 22);
+    api.Uniform2f(
+        impl_->boundaryAtlasGridUniform,
+        static_cast<float>(impl_->mapLineTextureColumns),
+        static_cast<float>(impl_->mapLineTextureRows));
+    const Impl::MapLineStyle& provinceBoundaryStyle = impl_->mapLineStyles[
+        Impl::LineStyleIndex(MapLineKind::ProvinceBoundary)];
+    const Impl::MapLineStyle& regionBoundaryStyle = impl_->mapLineStyles[
+        Impl::LineStyleIndex(MapLineKind::RegionBoundary)];
+    const Impl::MapLineStyle& countryBoundaryStyle = impl_->mapLineStyles[
+        Impl::LineStyleIndex(MapLineKind::CountryBoundary)];
+    const auto boundaryVisibilityFor = [&](const Impl::MapLineStyle& style)
+    {
+        if (style.fadeEnd <= style.fadeBegin)
+        {
+            return 1.0f;
+        }
+        return std::clamp(
+            (style.fadeEnd - static_cast<float>(camera.distance))
+                / (style.fadeEnd - style.fadeBegin),
+            0.0f,
+            1.0f);
+    };
+    api.Uniform4f(
+        impl_->boundaryAtlasRowsUniform,
+        static_cast<float>(provinceBoundaryStyle.textureRow),
+        static_cast<float>(regionBoundaryStyle.textureRow),
+        static_cast<float>(countryBoundaryStyle.textureRow),
+        0.0f);
+    api.Uniform4f(
+        impl_->boundaryTextureStrengthUniform,
+        provinceBoundaryStyle.textureStrength,
+        regionBoundaryStyle.textureStrength,
+        countryBoundaryStyle.textureStrength,
+        0.0f);
+    api.Uniform4f(
+        impl_->boundaryVisibilityUniform,
+        boundaryVisibilityFor(provinceBoundaryStyle),
+        boundaryVisibilityFor(regionBoundaryStyle),
+        boundaryVisibilityFor(countryBoundaryStyle),
+        0.0f);
+    api.Uniform4f(
+        impl_->boundaryWidthsUniform,
+        provinceBoundaryStyle.width,
+        regionBoundaryStyle.width,
+        countryBoundaryStyle.width,
+        0.0f);
+    api.Uniform4f(
+        impl_->provinceBoundaryStyleUniform,
+        provinceBoundaryStyle.colour[0],
+        provinceBoundaryStyle.colour[1],
+        provinceBoundaryStyle.colour[2],
+        provinceBoundaryStyle.colour[3]);
+    api.Uniform4f(
+        impl_->regionBoundaryStyleUniform,
+        regionBoundaryStyle.colour[0],
+        regionBoundaryStyle.colour[1],
+        regionBoundaryStyle.colour[2],
+        regionBoundaryStyle.colour[3]);
+    api.Uniform4f(
+        impl_->countryBoundaryStyleUniform,
+        countryBoundaryStyle.colour[0],
+        countryBoundaryStyle.colour[1],
+        countryBoundaryStyle.colour[2],
+        countryBoundaryStyle.colour[3]);
+    api.Uniform1i(
+        impl_->hasBoundaryAtlasUniform,
+        impl_->hasMapLineTexture
+            && impl_->mapLineTextureColumns >= 16u ? 1 : 0);
     api.ActiveTexture(GL_TEXTURE5);
     api.BindTexture(GL_TEXTURE_2D_ARRAY, impl_->detailTexture);
     api.Uniform1i(impl_->detailTextureUniform, 5);
@@ -2767,13 +4024,13 @@ void MapRenderer::Draw(
             api.Uniform1f(
                 impl_->mapLineWidthUniform,
                 std::max(
-                    0.75f,
+                    0.25f,
                     (style.width + style.outlineWidth * 2.0f)
                         * (0.7f + 0.3f * visibility)));
             api.Uniform1f(impl_->mapLineTextureStrengthUniform, 0.0f);
             api.Uniform1f(
                 impl_->mapLineAntialiasUniform, style.antiAlias);
-            api.DrawArrays(GL_LINES_ADJACENCY, draw.first, draw.count);
+            api.DrawArrays(GL_TRIANGLES, draw.first, draw.count);
         }
 
         for (const Impl::MapLineDraw& draw : impl_->mapLineDraws)
@@ -2794,7 +4051,7 @@ void MapRenderer::Draw(
                 style.colour[3] * visibility);
             api.Uniform1f(
                 impl_->mapLineWidthUniform,
-                std::max(0.75f, style.width * (0.7f + 0.3f * visibility)));
+                std::max(0.25f, style.width * (0.7f + 0.3f * visibility)));
             api.Uniform2f(
                 impl_->mapLineTextureCellUniform,
                 static_cast<float>(style.textureColumn),
@@ -2806,13 +4063,98 @@ void MapRenderer::Draw(
                 impl_->hasMapLineTexture ? style.textureStrength : 0.0f);
             api.Uniform1f(
                 impl_->mapLineAntialiasUniform, style.antiAlias);
-            api.DrawArrays(GL_LINES_ADJACENCY, draw.first, draw.count);
+            api.DrawArrays(GL_TRIANGLES, draw.first, draw.count);
         }
         api.BindVertexArray(0);
         api.ActiveTexture(GL_TEXTURE0);
         api.Disable(GL_BLEND);
         api.Enable(GL_DEPTH_TEST);
     }
+
+    if (!impl_->riverRibbon.strips.empty())
+    {
+        const Impl::MapLineStyle& style = impl_->mapLineStyles[
+            Impl::LineStyleIndex(MapLineKind::River)];
+        const float visibility = style.fadeEnd <= style.fadeBegin
+            ? 1.0f
+            : std::clamp(
+                (style.fadeEnd - static_cast<float>(camera.distance))
+                    / (style.fadeEnd - style.fadeBegin),
+                0.0f,
+                1.0f);
+        if (visibility > 0.001f)
+        {
+            api.Enable(GL_DEPTH_TEST);
+            api.DepthMask(GL_FALSE);
+            api.Enable(GL_BLEND);
+            api.BlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+            api.UseProgram(impl_->riverProgram);
+            api.UniformMatrix4fv(
+                impl_->riverViewProjectionUniform, 1, GL_FALSE, mvp);
+            const float mapOffsetFrac =
+                static_cast<float>(offset - std::floor(offset));
+            api.Uniform1f(impl_->riverOffsetUniform, mapOffsetFrac);
+            api.Uniform1f(
+                impl_->riverBendUniform, static_cast<float>(camera.bend));
+            api.Uniform1f(
+                impl_->riverAspectUniform,
+                static_cast<float>(projection.Aspect()));
+            api.Uniform2f(
+                impl_->riverRasterSizeUniform,
+                static_cast<float>(impl_->rasterWidth),
+                static_cast<float>(impl_->rasterHeight));
+            api.Uniform1f(
+                impl_->riverWidthRasterPixelsUniform,
+                impl_->riverWidthRasterPixels);
+            api.Uniform1f(impl_->riverFlowSpeedUniform, 0.3f);
+            api.Uniform1f(impl_->riverColorModUniform, -0.3f);
+            api.Uniform1f(
+                impl_->riverPresentationTimeUniform,
+                static_cast<GLfloat>(SDL_GetTicks()) / 1000.0f);
+            api.ActiveTexture(GL_TEXTURE0);
+            api.BindTexture(GL_TEXTURE_2D, impl_->riverTexture);
+            api.Uniform1i(impl_->riverTextureUniform, 0);
+            api.ActiveTexture(GL_TEXTURE1);
+            api.BindTexture(GL_TEXTURE_2D, impl_->riverMovementTexture);
+            api.Uniform1i(impl_->riverMovementTextureUniform, 1);
+            api.ActiveTexture(GL_TEXTURE2);
+            api.BindTexture(GL_TEXTURE_2D, impl_->colormapWaterTexture);
+            api.Uniform1i(impl_->riverColormapWaterUniform, 2);
+            api.BindVertexArray(impl_->riverVao);
+            for (const RiverRibbonMesh::Strip& strip
+                : impl_->riverRibbon.strips)
+            {
+                if (strip.count == 0u
+                    || strip.first
+                        >= impl_->riverRibbon.vertices.size())
+                {
+                    continue;
+                }
+                // One shift for this WHOLE strip -- see uMapCycle's own
+                // comment in kRiverVertexShader for why per-vertex was
+                // wrong. Mirrors the exact formula the old adjacency line
+                // pipeline used per segment, just picked once here from
+                // any single representative point along the strip (its
+                // first vertex): floor(1 - x + mapOffsetFrac) lands
+                // x + cycle in [mapOffsetFrac, mapOffsetFrac + 1).
+                const float representativeX =
+                    impl_->riverRibbon.vertices[strip.first].u;
+                const float cycle = std::floor(
+                    1.0f - representativeX + mapOffsetFrac);
+                api.Uniform1f(impl_->riverCycleUniform, cycle);
+                api.DrawArrays(
+                    GL_TRIANGLE_STRIP,
+                    static_cast<GLint>(strip.first),
+                    static_cast<GLsizei>(strip.count));
+            }
+            api.BindVertexArray(0);
+            api.ActiveTexture(GL_TEXTURE0);
+            api.Disable(GL_BLEND);
+            api.DepthMask(GL_TRUE);
+            api.Enable(GL_DEPTH_TEST);
+        }
+    }
+
 }
 
 void MapRenderer::SetSelection(std::uint16_t provinceIndex)
@@ -3069,6 +4411,31 @@ void MapRenderer::DrawInset(
     api.ActiveTexture(GL_TEXTURE1);
     api.BindTexture(GL_TEXTURE_2D, impl_->paletteTexture);
     api.Uniform1i(impl_->paletteUniform, 1);
+    api.ActiveTexture(GL_TEXTURE24);
+    api.BindTexture(GL_TEXTURE_2D, impl_->provinceEnvironmentTexture);
+    api.Uniform1i(impl_->provinceEnvironmentUniform, 24);
+    api.Uniform1i(
+        impl_->hasProvinceEnvironmentUniform,
+        impl_->hasProvinceEnvironment ? 1 : 0);
+    api.ActiveTexture(GL_TEXTURE25);
+    api.BindTexture(GL_TEXTURE_2D, impl_->mapVisibilityTexture);
+    api.Uniform1i(impl_->mapVisibilityUniform, 25);
+    api.Uniform1i(
+        impl_->hasMapVisibilityUniform,
+        impl_->hasMapVisibility ? 1 : 0);
+    api.ActiveTexture(GL_TEXTURE4);
+    api.BindTexture(GL_TEXTURE_2D, impl_->surfaceKindTexture);
+    api.Uniform1i(impl_->surfaceKindTextureUniform, 4);
+    api.ActiveTexture(GL_TEXTURE21);
+    api.BindTexture(GL_TEXTURE_2D, impl_->boundaryLookupTexture);
+    api.Uniform1i(impl_->boundaryLookupTextureUniform, 21);
+    api.ActiveTexture(GL_TEXTURE22);
+    api.BindTexture(GL_TEXTURE_2D, impl_->mapLineTexture);
+    api.Uniform1i(impl_->boundaryAtlasUniform, 22);
+    api.Uniform1i(impl_->hasBoundaryAtlasUniform, 0);
+    api.Uniform4f(
+        impl_->boundaryVisibilityUniform, 0.0f, 0.0f, 0.0f, 0.0f);
+    api.Uniform1i(impl_->useSurfaceResolveUniform, 0);
     api.Uniform2f(
         impl_->indexSizeUniform,
         static_cast<float>(impl_->rasterWidth),

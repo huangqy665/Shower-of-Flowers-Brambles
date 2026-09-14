@@ -14,7 +14,9 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <filesystem>
 #include <iostream>
 #include <memory>
@@ -23,6 +25,7 @@
 #include <vector>
 
 #include "map_byte_raster.hpp"
+#include "map_boundary_groups.hpp"
 #include "map_camera_controller.hpp"
 #include "map_entity_index.hpp"
 #include "map_index_raster.hpp"
@@ -167,6 +170,10 @@ int main(int argc, char** argv)
         FindAsset(session.PresentationAssets(), "map_terrain_raw");
     const kernel::PresentationAsset* waterAsset =
         FindAsset(session.PresentationAssets(), "map_water_raster");
+    const kernel::PresentationAsset* landCoverageAsset =
+        FindAsset(session.PresentationAssets(), "map_land_coverage_raster");
+    const kernel::PresentationAsset* riverWidthAsset =
+        FindAsset(session.PresentationAssets(), "map_river_width_raster");
     const kernel::PresentationAsset* detailAsset =
         FindAsset(session.PresentationAssets(), "map_detail_texture");
     const kernel::PresentationAsset* detailAlphaAsset =
@@ -197,6 +204,12 @@ int main(int argc, char** argv)
         FindAsset(session.PresentationAssets(), "map_overlay_tile");
     const kernel::PresentationAsset* borderAtlasAsset =
         FindAsset(session.PresentationAssets(), "map_border_atlas");
+    const kernel::PresentationAsset* regionGroupsAsset =
+        FindAsset(session.PresentationAssets(), "map_boundary_groups");
+    const kernel::PresentationAsset* riverBodyAsset =
+        FindAsset(session.PresentationAssets(), "map_river_body_texture");
+    const kernel::PresentationAsset* riverMovementAsset =
+        FindAsset(session.PresentationAssets(), "map_river_movement_texture");
     if (rasterAsset == nullptr || idAsset == nullptr || modeAsset == nullptr)
     {
         std::cerr << "political viewer: the Presentation Packages are "
@@ -374,9 +387,42 @@ int main(int argc, char** argv)
                 ++nextGroup;
             }
         }
-        renderer.SetBoundaryGroups(groups);
+        renderer.SetCountryBoundaryGroups(groups);
         break;
     }
+
+    if (regionGroupsAsset != nullptr)
+    {
+        const presentation::MapBoundaryGroups regionGroups =
+            presentation::LoadMapBoundaryGroups(*regionGroupsAsset);
+        if (!regionGroups || regionGroups.provinceCount != raster.provinceCount)
+        {
+            std::cerr << "political viewer: the Region boundary groups did "
+                         "not load: "
+                      << (regionGroups
+                            ? "province_count does not match the map raster"
+                            : regionGroups.message)
+                      << '\n';
+        }
+        else
+        {
+            renderer.SetRegionBoundaryGroups(
+                regionGroups.groupsByProvinceIndex);
+        }
+    }
+
+    renderer.SetMapLineStyle(
+        presentation::gl::MapLineKind::ProvinceBoundary,
+        0.012f, 0.015f, 0.018f, 0.88f, 0.75f);
+    renderer.SetMapLineStyle(
+        presentation::gl::MapLineKind::RegionBoundary,
+        0.004f, 0.005f, 0.007f, 0.96f, 0.86f);
+    renderer.SetMapLineStyle(
+        presentation::gl::MapLineKind::CountryBoundary,
+        0.75f, 0.04f, 0.03f, 1.0f, 1.0f);
+    renderer.SetMapLineOutlineStyle(
+        presentation::gl::MapLineKind::CountryBoundary,
+        0.10f, 0.01f, 0.01f, 0.0f, 0.0f);
 
     if (borderAtlasAsset != nullptr)
     {
@@ -391,24 +437,15 @@ int main(int argc, char** argv)
                 borderAtlas.height,
                 borderAtlas.cellsPerRow,
                 borderAtlas.cellsPerColumn);
-            // border.tga cell 3 is the authored straight-border coverage.
-            // Geometry handles direction and joins; the same coverage mask
-            // can therefore carry each independently coloured hierarchy.
-            renderer.SetMapLineStyle(
-                presentation::gl::MapLineKind::ProvinceBoundary,
-                0.03f, 0.035f, 0.04f, 0.88f, 2.1f);
             renderer.SetMapLineTextureStyle(
                 presentation::gl::MapLineKind::ProvinceBoundary,
-                3u, 0u, 48.0f, 0.22f);
-            renderer.SetMapLineStyle(
-                presentation::gl::MapLineKind::AdministrativeBoundary,
-                0.75f, 0.04f, 0.03f, 0.98f, 4.2f);
-            renderer.SetMapLineOutlineStyle(
-                presentation::gl::MapLineKind::AdministrativeBoundary,
-                0.10f, 0.01f, 0.01f, 0.75f, 0.55f);
+                1u, 0u, 0.0f, 0.40f);
             renderer.SetMapLineTextureStyle(
-                presentation::gl::MapLineKind::AdministrativeBoundary,
-                3u, 0u, 42.0f, 0.35f);
+                presentation::gl::MapLineKind::RegionBoundary,
+                17u, 0u, 0.0f, 0.38f);
+            renderer.SetMapLineTextureStyle(
+                presentation::gl::MapLineKind::CountryBoundary,
+                1u, 1u, 1.0f, 1.0f);
         }
         else
         {
@@ -417,6 +454,37 @@ int main(int argc, char** argv)
         }
     }
 
+    if (riverBodyAsset != nullptr)
+    {
+        const presentation::MapTexture riverBody =
+            presentation::LoadMapTexture(*riverBodyAsset);
+        if (riverBody)
+        {
+            renderer.SetRiverTexture(
+                riverBody.rgba, riverBody.width, riverBody.height);
+        }
+        else
+        {
+            std::cerr << "political viewer: the river body texture did not "
+                         "load: " << riverBody.message << '\n';
+        }
+    }
+    if (riverMovementAsset != nullptr)
+    {
+        const presentation::MapTexture riverMovement =
+            presentation::LoadMapTexture(*riverMovementAsset);
+        if (riverMovement)
+        {
+            renderer.SetRiverMovementTexture(
+                riverMovement.rgba, riverMovement.width,
+                riverMovement.height);
+        }
+        else
+        {
+            std::cerr << "political viewer: the river movement texture did "
+                         "not load: " << riverMovement.message << '\n';
+        }
+    }
     // The terrain and inland-water layers, if the map Package carries them.
     // Water is drawn always; terrain starts hidden (mix 0), t cycles it in.
     if (terrainAsset != nullptr)
@@ -623,6 +691,36 @@ int main(int argc, char** argv)
                       << water.message << '\n';
         }
     }
+    if (landCoverageAsset != nullptr)
+    {
+        const presentation::MapByteRaster coverage =
+            presentation::LoadMapByteRaster(*landCoverageAsset);
+        if (coverage)
+        {
+            renderer.SetLandCoverageRaster(
+                coverage.values, coverage.width, coverage.height);
+        }
+        else
+        {
+            std::cerr << "political viewer: the land coverage raster did not "
+                         "load: " << coverage.message << '\n';
+        }
+    }
+    if (riverWidthAsset != nullptr)
+    {
+        const presentation::MapByteRaster riverWidth =
+            presentation::LoadMapByteRaster(*riverWidthAsset);
+        if (riverWidth)
+        {
+            renderer.SetRiverWidthRaster(
+                riverWidth.values, riverWidth.width, riverWidth.height);
+        }
+        else
+        {
+            std::cerr << "political viewer: the river width raster did not "
+                         "load: " << riverWidth.message << '\n';
+        }
+    }
 
     // The corpus is a latitude band and never reaches the poles; the renderer
     // fills that gap with a flat colour of its own. Content says what belongs
@@ -721,7 +819,6 @@ int main(int argc, char** argv)
             terrainStep = (terrainStep + 1) % 3;
             renderer.SetTerrainMix(static_cast<float>(terrainStep) * 0.5f);
         }
-
         // A different mode is a different palette and nothing else. The
         // renderer is not told which mode this is, or that modes exist.
         if (input.modeSelect >= 0
@@ -843,6 +940,25 @@ int main(int argc, char** argv)
             line += "   owner ";
             line += ownerOf(hovered);
             AppendStatusLine(atlas, line, top, quads);
+            // TEMPORARY, for the current river alignment investigation --
+            // the exact camera numbers the renderer's own river shift
+            // (uMapCycle/uMapOffset) is computed from, so a screenshot
+            // showing misaligned rivers also carries the state that
+            // produced it instead of needing it described separately.
+            {
+                const double diagOffset = client.camera.lookAtU - 0.5;
+                const double diagMapOffsetFrac =
+                    diagOffset - std::floor(diagOffset);
+                char diagBuffer[192];
+                std::snprintf(diagBuffer, sizeof(diagBuffer),
+                    "river-diag  lookAtU=%.4f lookAtV=%.4f "
+                    "mapOffsetFrac=%.4f bend=%.4f distance=%.4f",
+                    client.camera.lookAtU, client.camera.lookAtV,
+                    diagMapOffsetFrac, client.camera.bend,
+                    client.camera.distance);
+                AppendStatusLine(
+                    atlas, diagBuffer, top - kStatusHeight - 4, quads);
+            }
             renderer.DrawOverlay(quads);
         }
 

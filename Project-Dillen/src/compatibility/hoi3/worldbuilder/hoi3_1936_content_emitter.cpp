@@ -319,6 +319,159 @@ bool ReadDenseIndex(
     return true;
 }
 
+std::vector<std::size_t> BuildRegionDisplayProjection(
+    const PoliticalSnapshot& snapshot,
+    const std::map<std::uint32_t, std::uint32_t>& denseBySource,
+    std::size_t denseCount,
+    const std::vector<Hoi31936ProvinceAdjacency>& provinceAdjacency,
+    std::uint32_t sourceLineLimit
+)
+{
+    const std::size_t noRegion = snapshot.regions.size();
+    std::vector<std::vector<std::uint32_t>> members(
+        snapshot.regions.size());
+    std::vector<std::vector<std::size_t>> regionsByProvince(denseCount);
+    for (std::size_t index = 0; index < snapshot.regions.size(); ++index)
+    {
+        const PoliticalRegionState& region = snapshot.regions[index];
+        if (sourceLineLimit != 0u
+            && region.origin.virtualPath == "map/region.txt"
+            && region.origin.line >= sourceLineLimit)
+        {
+            continue;
+        }
+        std::vector<std::uint32_t>& denseMembers = members[index];
+        denseMembers.reserve(region.provinces.size());
+        for (const content::ProvinceDefinitionId province
+            : region.provinces)
+        {
+            std::uint32_t dense = 0;
+            if (ReadDenseIndex(denseBySource, province, dense)
+                && dense < denseCount)
+            {
+                denseMembers.push_back(dense);
+            }
+        }
+        std::sort(denseMembers.begin(), denseMembers.end());
+        denseMembers.erase(
+            std::unique(denseMembers.begin(), denseMembers.end()),
+            denseMembers.end());
+        for (const std::uint32_t dense : denseMembers)
+        {
+            regionsByProvince[dense].push_back(index);
+        }
+    }
+
+    std::vector<std::uint8_t> containsRegion(
+        snapshot.regions.size(), 0u);
+    for (std::size_t child = 0; child < members.size(); ++child)
+    {
+        if (members[child].empty())
+        {
+            continue;
+        }
+        for (const std::size_t parent
+            : regionsByProvince[members[child].front()])
+        {
+            if (members[parent].size() <= members[child].size())
+            {
+                continue;
+            }
+            if (std::includes(
+                    members[parent].begin(), members[parent].end(),
+                    members[child].begin(), members[child].end()))
+            {
+                containsRegion[parent] = 1u;
+            }
+        }
+    }
+
+    std::vector<std::vector<std::size_t>> candidates(denseCount);
+    for (std::size_t region = 0; region < members.size(); ++region)
+    {
+        if (containsRegion[region] != 0u)
+        {
+            continue;
+        }
+        for (const std::uint32_t dense : members[region])
+        {
+            candidates[dense].push_back(region);
+        }
+    }
+
+    std::vector<std::vector<std::uint32_t>> neighbours(denseCount);
+    for (const Hoi31936ProvinceAdjacency& adjacency : provinceAdjacency)
+    {
+        if (adjacency.firstDenseIndex == 0u
+            || adjacency.secondDenseIndex == 0u
+            || adjacency.firstDenseIndex >= denseCount
+            || adjacency.secondDenseIndex >= denseCount
+            || adjacency.firstDenseIndex == adjacency.secondDenseIndex)
+        {
+            continue;
+        }
+        neighbours[adjacency.firstDenseIndex].push_back(
+            adjacency.secondDenseIndex);
+        neighbours[adjacency.secondDenseIndex].push_back(
+            adjacency.firstDenseIndex);
+    }
+
+    std::vector<std::size_t> selected(denseCount, noRegion);
+    for (std::size_t dense = 1u; dense < candidates.size(); ++dense)
+    {
+        if (candidates[dense].size() == 1u)
+        {
+            selected[dense] = candidates[dense].front();
+        }
+    }
+    const std::vector<std::size_t> unambiguous = selected;
+
+    for (std::size_t dense = 1u; dense < candidates.size(); ++dense)
+    {
+        if (candidates[dense].size() < 2u)
+        {
+            continue;
+        }
+        std::size_t best = candidates[dense].front();
+        std::size_t bestExclusiveSupport = 0u;
+        std::size_t bestMembershipSupport = 0u;
+        bool haveBest = false;
+        for (const std::size_t candidate : candidates[dense])
+        {
+            std::size_t exclusiveSupport = 0u;
+            std::size_t membershipSupport = 0u;
+            for (const std::uint32_t neighbour : neighbours[dense])
+            {
+                exclusiveSupport += unambiguous[neighbour] == candidate;
+                membershipSupport += std::binary_search(
+                    members[candidate].begin(), members[candidate].end(),
+                    neighbour);
+            }
+            const bool better = !haveBest
+                || exclusiveSupport > bestExclusiveSupport
+                || (exclusiveSupport == bestExclusiveSupport
+                    && membershipSupport > bestMembershipSupport)
+                || (exclusiveSupport == bestExclusiveSupport
+                    && membershipSupport == bestMembershipSupport
+                    && members[candidate].size() < members[best].size())
+                || (exclusiveSupport == bestExclusiveSupport
+                    && membershipSupport == bestMembershipSupport
+                    && members[candidate].size() == members[best].size()
+                    && snapshot.regions[candidate].id.value
+                        < snapshot.regions[best].id.value);
+            if (better)
+            {
+                best = candidate;
+                bestExclusiveSupport = exclusiveSupport;
+                bestMembershipSupport = membershipSupport;
+                haveBest = true;
+            }
+        }
+        selected[dense] = best;
+    }
+    return selected;
+}
+
 void BeginCountryProvinceRelationTable(
     std::string& text,
     const std::string& relation,
@@ -372,6 +525,7 @@ EmitHoi31936PoliticalContent(
     const PoliticalSnapshot& snapshot,
     const std::vector<std::uint32_t>&
         provinceSourceIdByDenseIndex,
+    const std::vector<Hoi31936ProvinceAdjacency>& provinceAdjacency,
     const Hoi31936ContentOptions& options
 )
 {
@@ -1235,7 +1389,7 @@ EmitHoi31936PoliticalContent(
     //
     PackageWriter presentation(
         presentationRoot,
-        2
+        3
     );
 
     std::string palette;
@@ -1321,6 +1475,79 @@ EmitHoi31936PoliticalContent(
         return Fail(
             Hoi31936ContentStatus::WriteFailed,
             "map mode set asset"
+        );
+    }
+
+    const std::size_t noRegion = snapshot.regions.size();
+    const std::vector<std::size_t> selectedRegionByDense =
+        BuildRegionDisplayProjection(
+            snapshot,
+            denseBySource,
+            provinceSourceIdByDenseIndex.size(),
+            provinceAdjacency,
+            options.regionBoundarySourceLineLimit);
+
+    std::vector<std::uint16_t> groupByRegion(snapshot.regions.size(), 0u);
+    std::uint32_t groupCount = 0u;
+    for (const std::size_t selected : selectedRegionByDense)
+    {
+        if (selected == noRegion || groupByRegion[selected] != 0u)
+        {
+            continue;
+        }
+        if (groupCount == 0xFFFFu)
+        {
+            return Fail(
+                Hoi31936ContentStatus::InvalidInput,
+                "the Region display projection contains more than 65535 groups"
+            );
+        }
+        groupByRegion[selected] = static_cast<std::uint16_t>(++groupCount);
+    }
+
+    std::string regionGroups;
+    regionGroups += "presentation_asset = {\n";
+    regionGroups += "    name = " + options.regionBoundaryAssetName + "\n";
+    regionGroups += "    kind = map_boundary_groups\n";
+    regionGroups += "    properties = {\n";
+    regionGroups += "        province_count = "
+        + std::to_string(provinceSourceIdByDenseIndex.size() - 1u) + "\n";
+    regionGroups += "        group_count = "
+        + std::to_string(groupCount) + "\n";
+    regionGroups += "    }\n";
+    regionGroups += "    content = {\n";
+    for (std::size_t index = 0; index < snapshot.regions.size(); ++index)
+    {
+        const std::uint16_t group = groupByRegion[index];
+        if (group == 0u)
+        {
+            continue;
+        }
+        regionGroups += "        group = {\n";
+        regionGroups += "            id = " + std::to_string(group) + "\n";
+        for (std::size_t dense = 1u;
+             dense < selectedRegionByDense.size();
+             ++dense)
+        {
+            if (selectedRegionByDense[dense] == index)
+            {
+                regionGroups += "            province = "
+                    + std::to_string(dense) + "\n";
+            }
+        }
+        regionGroups += "        }\n";
+    }
+    regionGroups += "    }\n";
+    regionGroups += "}\n";
+
+    if (!presentation.Emit(
+            "assets/region_boundary_groups.dasset",
+            std::move(regionGroups),
+            report))
+    {
+        return Fail(
+            Hoi31936ContentStatus::WriteFailed,
+            "region boundary-group asset"
         );
     }
 

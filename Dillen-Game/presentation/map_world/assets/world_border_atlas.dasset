@@ -2,12 +2,12 @@ presentation_asset = {
     name = dillen.map.world_border_atlas
     kind = map_border_atlas
     asset = rasters/world_border_atlas.dtexture
-    asset_digest = "ead1b9a4f607578689f0ce99b21326ce749cc8cc82772b601c40de818fbd008a"
+    asset_digest = "13b4738520318138210bc95a67a22dbb7eb2d70c50e2cd3db8e1bbd75c9b12c6"
     properties = {
         format = rgba8
-        width = 1024
-        height = 64
-        cells_per_row = 16
-        cells_per_column = 1
+        width = 2048
+        height = 256
+        cells_per_row = 32
+        cells_per_column = 4
     }
 }

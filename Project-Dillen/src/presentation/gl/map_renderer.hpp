@@ -14,8 +14,8 @@ namespace dillen::presentation::gl {
 enum class MapLineKind
 {
     ProvinceBoundary,
-    AdministrativeBoundary,
-    Coastline,
+    RegionBoundary,
+    CountryBoundary,
     River
 };
 
@@ -32,10 +32,10 @@ enum class MapLineKind
 // HOW IT DRAWS 14187 PROVINCES AT NO PER-PROVINCE COST
 //
 // It does not draw provinces. It draws one tessellated lat/lon grid, and the
-// fragment shader turns (u,v) into a colour with two texture fetches:
+// fragment shader turns (u,v) into a colour from three immutable views:
 //
-//   * an R16UI index texture, sampled with texelFetch -- the province index
-//     under this pixel;
+//   * an R16UI identity texture -- the exact province used for picking;
+//   * an R16UI presentation-surface texture produced by MapBoundaryTopology;
 //   * an RGBA8 palette, 128x128, indexed by that number.
 //
 // So the per-frame cost is O(screen pixels) and the per-province cost is one
@@ -167,6 +167,22 @@ public:
 
     void SetPalette(const std::vector<std::uint32_t>& palette);
 
+    // HOI3 terrain_2_0.fx's province lookup state. Three bytes per palette
+    // slot: R is visibility, G is additive fog and B is winter strength.
+    // Identity remains point-sampled through the existing province index.
+    void SetProvinceEnvironment(
+        const std::vector<std::uint8_t>& environmentRgb
+    );
+
+    // HOI3 water.fx's spatial visibility field. Water samples this scalar
+    // through the original four-offset linear resolve; dimensions are
+    // independent of the province raster (the original uses 1024x512).
+    void SetMapVisibilityRaster(
+        const std::vector<std::uint8_t>& visibility,
+        std::uint32_t width,
+        std::uint32_t height
+    );
+
     // The colour of the polar caps -- the surface that closes the sphere where
     // the raster does not reach.
     //
@@ -190,9 +206,9 @@ public:
     );
     void SetTerrainMix(float mix);
 
-    // Visual identity edges are extracted into a presentation-only line mesh
-    // and drawn with screen-space coverage. The integer province-id texture
-    // remains exact for picking and is never filtered.
+    // Visual edges and the fill surface come from one presentation-only CPU
+    // MapBoundaryTopology. The original province-id texture remains exact for
+    // picking and is never filtered.
     void SetProvinceBorderStyle(
         float red,
         float green,
@@ -201,8 +217,11 @@ public:
         std::uint32_t widthPixels
     );
 
-    // Styling for the three map line layers. Width is in screen pixels and
-    // may be fractional. Zero width or alpha disables only that layer.
+    // Styling for categorical boundary layers. Width is used by the uniform
+    // fallback; an authored topology atlas carries its own exact coverage.
+    // All hierarchy levels are classified on the CPU and composited once in
+    // the map material, so shared nodes never accumulate independent caps.
+    // Zero width or alpha disables only that layer.
     void SetMapLineStyle(
         MapLineKind kind,
         float red,
@@ -212,8 +231,9 @@ public:
         float widthPixels
     );
 
-    // Optional outer stroke for any map-line layer. `widthPixels` is added
-    // on each side of the main stroke; zero width or alpha disables it.
+    // Optional outer stroke for any map-line layer. `widthPixels` is measured
+    // in source-raster pixels and added on each side of the main stroke; zero
+    // width or alpha disables it.
     void SetMapLineOutlineStyle(
         MapLineKind kind,
         float red,
@@ -223,20 +243,28 @@ public:
         float widthPixels
     );
 
-    // One group id per dense province index. A boundary is emitted only
-    // where two non-zero, different groups meet; sea and inland-water pixels
-    // are removed before extraction. This is intentionally generic: an
-    // ownership projection can provide country groups, while another ruleset
-    // can use the same layer for any higher-order administrative partition.
+    // One group id per dense province index. A boundary is emitted only where
+    // two non-zero, different groups meet; sea and inland-water pixels are
+    // removed before extraction. Both layers are generic projections: a
+    // ruleset decides what its region and country-like partitions mean.
+    void SetRegionBoundaryGroups(
+        const std::vector<std::uint16_t>& groupsByProvinceIndex
+    );
+    void SetCountryBoundaryGroups(
+        const std::vector<std::uint16_t>& groupsByProvinceIndex
+    );
+
+    // Compatibility name for the former single higher-order layer. It now
+    // addresses CountryBoundary; new callers should state the layer they mean.
     void SetBoundaryGroups(
         const std::vector<std::uint16_t>& groupsByProvinceIndex
     );
 
-    // Optional authored artwork for map lines. Geometry and visibility still
-    // come from the authoritative categorical rasters; this atlas controls
-    // the visual coverage character across that geometry. `cellColumn` and
-    // `cellRow` select one cell, while repeatPixels is measured along the
-    // screen-space line. Strength zero restores the uniform-stroke fallback.
+    // Optional authored artwork for categorical boundary ribbons. Adjacent
+    // atlas cells describe the two source pixels beside the canonical CPU
+    // centreline; `cellRow` selects the hierarchy style and `repeatPixels`
+    // enables authored along-line repetition such as HOI3's Country dashes.
+    // Strength zero restores the uniform fallback.
     void SetMapLineTextureAtlas(
         const std::vector<std::uint8_t>& rgba,
         std::uint32_t width,
@@ -252,6 +280,43 @@ public:
         float strength
     );
 
+    // The real HOI3/Vic2 river technique -- confirmed not against Alice's
+    // port but against a live D3D9 capture of the actual game's own river
+    // draw call (shader ps_0x54D38122495EC49F: samplers BaseTexture,
+    // AnimatedTexture, Water; one float waterColorModValue), which turned
+    // out to need TWO brush textures, not one:
+    //   finalRGB   = AnimatedTexture.rgb
+    //       + mix(BaseTexture.rgb, Water.rgb + waterColorModValue,
+    //             AnimatedTexture.a)
+    //   finalAlpha = BaseTexture.a
+    // river_body.tga is BaseTexture here -- CLAMP-addressed in the real
+    // shader (confirmed from the same capture), a static shape/shading and
+    // coverage layer. SetTerrainColormapWater supplies
+    // Water, sampled at each map point exactly as before. Independent of
+    // SetMapLineTextureAtlas/SetMapLineTextureStyle's cell-selection atlas
+    // system. River body and movement coordinates come from the captured
+    // HOI3 strip layout and are stored directly in RiverRibbonVertex.
+    void SetRiverTexture(
+        const std::vector<std::uint8_t>& rgba,
+        std::uint32_t width,
+        std::uint32_t height
+    );
+
+    // AnimatedTexture in the formula above: WRAP-addressed in the real
+    // shader (unlike SetRiverTexture's CLAMP) and scrolled along the
+    // river's length over time for the flow illusion -- confirmed from the
+    // same live capture, its vertex shader adds a uPresentationTime-scaled
+    // offset to this texture's own coordinate only, leaving BaseTexture's
+    // unscrolled. Its ALPHA channel decides how much of the water colour
+    // replaces river_body's own colour, and its RGB is added on top as a
+    // flow highlight. River coverage remains river_body's alpha.
+    // Unused (river renders from SetRiverTexture's colour alone, tinted
+    // flat) if this is never called.
+    void SetRiverMovementTexture(
+        const std::vector<std::uint8_t>& rgba,
+        std::uint32_t width,
+        std::uint32_t height
+    );
     // terrain.bmp's own raw byte, one per pixel, same row order and
     // dimensions as SetTerrainRaster's categories -- NOT collapsed through
     // terrain.txt to a category position. Only the terrain detail sheet's
@@ -265,13 +330,15 @@ public:
         std::uint32_t height
     );
 
-    // The terrain detail sheet and its blend map, both RGBA8. The sheet is
-    // cellsPerSide x cellsPerSide distinct tiling ground patterns packed into
+    // The terrain detail sheet and its legacy blend map, both RGBA8. The sheet
+    // is cellsPerSide x cellsPerSide distinct tiling ground albedos packed into
     // one square. SetTerrainDetail repacks those cells into independent GPU
     // texture-array layers before generating mipmaps, preventing unrelated
     // neighbouring atlas cells from bleeding into one another. When the raw
     // terrain raster is available, four adjacent terrain layers are blended
-    // at each pixel boundary instead of switching in hard squares.
+    // at each pixel boundary instead of switching in hard squares. The active
+    // near-field path uses the sheet's RGB and the separately supplied grain
+    // noise; SetTerrainAlpha remains accepted for legacy corpus material.
     void SetTerrainDetail(
         const std::vector<std::uint8_t>& rgba,
         std::uint32_t width,
@@ -399,6 +466,16 @@ public:
     // lakes separately; identity and picking remain on the province raster.
     void SetWaterRaster(
         const std::vector<std::uint8_t>& water,
+        std::uint32_t width,
+        std::uint32_t height
+    );
+    void SetLandCoverageRaster(
+        const std::vector<std::uint8_t>& coverage,
+        std::uint32_t width,
+        std::uint32_t height
+    );
+    void SetRiverWidthRaster(
+        const std::vector<std::uint8_t>& riverWidth,
         std::uint32_t width,
         std::uint32_t height
     );

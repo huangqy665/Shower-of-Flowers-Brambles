@@ -84,6 +84,13 @@ struct PoliticalProvinceState
     > cores;
 };
 
+struct PoliticalRegionState
+{
+    content::RegionDefinitionId id;
+    std::vector<content::ProvinceDefinitionId> provinces;
+    content::DefinitionOrigin origin;
+};
+
 struct PoliticalSnapshot
 {
     content::DefinitionDate date;
@@ -95,6 +102,10 @@ struct PoliticalSnapshot
     std::vector<
         PoliticalProvinceState
     > provinces;
+
+    std::vector<
+        PoliticalRegionState
+    > regions;
 };
 
 bool BuildPoliticalSnapshot(

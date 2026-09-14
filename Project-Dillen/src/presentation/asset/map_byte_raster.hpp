@@ -57,8 +57,7 @@ struct MapByteRaster
     }
 };
 
-// `kind` must be "map_terrain_raster" or "map_water_raster". The category
-// table is read only for the former.
+// The category table is read only for a map_terrain_raster.
 MapByteRaster LoadMapByteRaster(const kernel::PresentationAsset& asset);
 
 // A raw RGBA8 image payload -- the terrain detail sheet or its blend map.

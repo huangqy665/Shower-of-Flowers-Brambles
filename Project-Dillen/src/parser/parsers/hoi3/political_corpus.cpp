@@ -8,6 +8,7 @@
 #include "parser_registry.hpp"
 #include "province_definition_slice.hpp"
 #include "province_history_slice.hpp"
+#include "region_definition_slice.hpp"
 #include "resolver.hpp"
 #include "template_registry.hpp"
 
@@ -56,6 +57,11 @@ bool ImportPoliticalCorpus(
             resolver,
             definitions)
         || !RegisterProvinceDefinitionSlice(
+            templates,
+            parsers,
+            resolver,
+            definitions)
+        || !RegisterRegionDefinitionSlice(
             templates,
             parsers,
             resolver,

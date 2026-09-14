@@ -16,8 +16,10 @@
 // carries the demo production Definition, so a Ruleset of countries alone
 // cannot load it.
 
+#include <algorithm>
 #include <cstdint>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -29,6 +31,7 @@
 #include "political_corpus.hpp"
 #include "political_snapshot.hpp"
 #include "hoi3_1936_content_emitter.hpp"
+#include "hoi3_land_coverage_raster.hpp"
 
 namespace fs = std::filesystem;
 
@@ -36,6 +39,31 @@ using namespace dillen;
 
 namespace
 {
+
+std::uint32_t FindLineMarker(
+    const fs::path& path,
+    const std::string& marker
+)
+{
+    std::ifstream input(path);
+    std::string line;
+    std::uint32_t lineNumber = 0;
+    while (std::getline(input, line))
+    {
+        ++lineNumber;
+        const std::size_t first = line.find_first_not_of(" \t\r");
+        if (first == std::string::npos)
+        {
+            continue;
+        }
+        const std::size_t last = line.find_last_not_of(" \t\r");
+        if (line.compare(first, last - first + 1u, marker) == 0)
+        {
+            return lineNumber;
+        }
+    }
+    return 0u;
+}
 
 void PrintUsage()
 {
@@ -201,10 +229,48 @@ int main(
         adapter::ProvinceContentOptions mapContent;
         mapContent.root = outputRoot;
         mapContent.slice.reset();
+
+        if (imported.seaByIndex.size() != imported.sourceIdByIndex.size())
+        {
+            std::cerr << "HOI3 land coverage: province classifications are incomplete\n";
+            return 7;
+        }
+        std::uint32_t maximumSourceProvince = 0u;
+        for (const std::uint32_t source : imported.sourceIdByIndex)
+        {
+            maximumSourceProvince = std::max(maximumSourceProvince, source);
+        }
+        std::vector<std::uint8_t> landBySourceProvince(
+            static_cast<std::size_t>(maximumSourceProvince) + 1u, 0u);
+        for (std::size_t dense = 1u;
+            dense < imported.sourceIdByIndex.size(); ++dense)
+        {
+            landBySourceProvince[imported.sourceIdByIndex[dense]] =
+                imported.seaByIndex[dense] == 0u ? 1u : 0u;
+        }
+        const compatibility::hoi3::worldbuilder::Hoi3LandCoverageRaster
+            landCoverage = compatibility::hoi3::worldbuilder::
+                BuildHoi3LandCoverageRaster(
+                    corpusRoot / "map" / "source" / "cache"
+                        / "quad_index.bin",
+                    corpusRoot / "map" / "source" / "cache"
+                        / "all_quads.bin",
+                    imported.width,
+                    imported.height,
+                    landBySourceProvince);
+        if (!landCoverage)
+        {
+            std::cerr << "HOI3 land coverage: " << landCoverage.message
+                      << '\n';
+            return 7;
+        }
+        mapContent.landCoverageByPixel = landCoverage.values;
         mapContent.terrainDetailSheet = corpusRoot / "map" / "source"
             / "terrain" / "texturesheet.tga";
         mapContent.borderAtlas = corpusRoot / "map" / "source"
-            / "terrain" / "border.tga";
+            / "terrain" / "borders.tga";
+        mapContent.borderAtlasCellsPerRow = 32u;
+        mapContent.borderAtlasCellsPerColumn = 4u;
         mapContent.terrainAlphaMap = corpusRoot / "map" / "source"
             / "terrain" / "terrainalpha.tga";
         mapContent.terrainColormap = corpusRoot / "map" / "source"
@@ -215,6 +281,10 @@ int main(
             / "terrain" / "colormap_water.dds";
         mapContent.terrainOcean = corpusRoot / "map" / "source"
             / "terrain" / "water.dds";
+        mapContent.terrainRiverBody = corpusRoot / "map" / "source"
+            / "terrain" / "river_body.tga";
+        mapContent.terrainRiverMovement = corpusRoot / "map" / "source"
+            / "terrain" / "river_movement.tga";
         mapContent.terrainBase = corpusRoot / "map" / "source"
             / "terrain" / "base.dds";
         mapContent.terrainSeaNormal = corpusRoot / "map" / "source"
@@ -242,6 +312,15 @@ int main(
         std::cout
             << "  regions: " << mapReport.entities
             << "   borders: " << mapReport.relations << '\n';
+        if (mapReport.landCoverageBytes != 0u)
+        {
+            std::cout
+                << "  HOI3 land coverage: "
+                << landCoverage.terrainTriangles
+                << " terrain triangles + "
+                << landCoverage.beachTriangles
+                << " beach triangles\n";
+        }
     }
 
     //
@@ -316,6 +395,25 @@ int main(
     compatibility::hoi3::worldbuilder::Hoi31936ContentOptions politicalContent;
 
     politicalContent.root = outputRoot;
+    politicalContent.regionBoundarySourceLineLimit = FindLineMarker(
+        corpusRoot / "map" / "source" / "region.txt",
+        "#SF-Editing");
+    if (politicalContent.regionBoundarySourceLineLimit != 0u)
+    {
+        std::cout
+            << "  region border definitions stop before line "
+            << politicalContent.regionBoundarySourceLineLimit
+            << " (#SF-Editing)\n";
+    }
+
+    std::vector<
+        compatibility::hoi3::worldbuilder::Hoi31936ProvinceAdjacency
+    > politicalAdjacency;
+    politicalAdjacency.reserve(imported.adjacency.size());
+    for (const adapter::ProvinceAdjacency& adjacency : imported.adjacency)
+    {
+        politicalAdjacency.push_back({adjacency.first, adjacency.second});
+    }
 
     std::cout << "Emitting Dillen 1936 political content...\n";
 
@@ -325,6 +423,7 @@ int main(
             // HOI3 Province ID -> Dillen raster dense index, which is how the
             // map's region Entities are addressed.
             imported.sourceIdByIndex,
+            politicalAdjacency,
             politicalContent
         );
 
