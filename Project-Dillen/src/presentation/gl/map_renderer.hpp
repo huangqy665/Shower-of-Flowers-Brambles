@@ -167,14 +167,16 @@ public:
 
     void SetPalette(const std::vector<std::uint32_t>& palette);
 
-    // HOI3 terrain_2_0.fx's province lookup state. Three bytes per palette
+    // map/source/fx/hoi3/terrain_2_0.fx's province lookup state. Three bytes
+    // per palette
     // slot: R is visibility, G is additive fog and B is winter strength.
     // Identity remains point-sampled through the existing province index.
     void SetProvinceEnvironment(
         const std::vector<std::uint8_t>& environmentRgb
     );
 
-    // HOI3 water.fx's spatial visibility field. Water samples this scalar
+    // map/source/fx/hoi3/water.fx's spatial visibility field. Water samples
+    // this scalar
     // through the original four-offset linear resolve; dimensions are
     // independent of the province raster (the original uses 1024x512).
     void SetMapVisibilityRaster(

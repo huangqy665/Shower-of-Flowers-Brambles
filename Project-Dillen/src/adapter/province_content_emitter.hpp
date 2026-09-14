@@ -111,7 +111,8 @@ struct ProvinceContentOptions
     std::string terrainAlphaAssetName = "dillen.map.world_terrain_alpha";
     // The corpus's terrain detail sheet and blend map -- HOI3's
     // map/source/terrain/texturesheet.tga and terrainalpha.tga. The sheet's
-    // own real terrain shader (gfx/FX/terrain_2_0.fx, GenerateTiles) reveals
+    // own real terrain shader
+    // (map/source/fx/hoi3/terrain_2_0.fx, GenerateTiles) reveals
     // its true layout: a 16x16 grid of 128x128 cells (2048x2048 native),
     // indexed directly by terrain.bmp's raw byte (col = byte % 16,
     // row = byte / 16), not by a downsampled/curated handful of cells --

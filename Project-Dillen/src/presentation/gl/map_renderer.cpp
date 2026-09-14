@@ -94,7 +94,8 @@ uniform float uTerrainMix;
 uniform int uHasTerrain;
 // terrain.bmp's own raw byte, same row order and dimensions as uTerrainTexture
 // but NOT collapsed through terrain.txt to a uTerrainPalette position -- the
-// corpus's own terrain shader (gfx/FX/terrain_2_0.fx, GenerateTiles) indexes
+// corpus's own terrain shader
+// (map/source/fx/hoi3/terrain_2_0.fx, GenerateTiles) indexes
 // its detail atlas by this byte directly (col = byte % 16, row = byte / 16),
 // so it is what uDetailCells' cell-selection math below needs, not category.
 // Optional: uHasTerrainRaw gates it, falling back to category (see below) for
@@ -690,7 +691,8 @@ const char* kFragmentShaderPart2b = R"(
                 && uHasSeaNormal == 1 && showWaveDetail)
             {
                 // The real water lighting algorithm (Vic2/HOI3's
-                // water_include.h), confirmed instruction-for-instruction
+                // map/source/fx/hoi3/water_include.h), confirmed
+                // instruction-for-instruction
                 // against the compiled shader captured live from the
                 // running game (ps_0x99B86BE98DC891E4: parameters
                 // WaterNormalMap/WRAP/WaveModOne/WaveModTwo/SpecValueOne/
@@ -797,7 +799,8 @@ const char* kFragmentShaderPart2b = R"(
                 // terrain changes blend spatially instead of switching one
                 // complete square at a time.
                 //
-                // HOI3's terrain_2_0.fx supplies the missing physical scale:
+                // map/source/fx/hoi3/terrain_2_0.fx supplies the missing
+                // physical scale:
                 // vColorTexCoord = WorldPosition / 8. The old fixed 36-repeat
                 // value ignored raster dimensions and therefore changed the
                 // apparent feature size between maps. Keep the coordinate in
@@ -922,7 +925,8 @@ const char* kFragmentShaderPart3 = R"(
     // ---- MacroVariation: map_overlay_tile.dds, both land and water -------
     // A second shading layer, much bigger-grained than the one above -- a
     // soft cloud-shadow pattern. The real Photoshop-style "Overlay" blend
-    // (water_include.h's #ifdef FAR block), not the luminance-only darken
+    // (map/source/fx/hoi3/water_include.h's #ifdef FAR block), not the
+    // luminance-only darken
     // this replaced: per channel, darkens where the tile is dark, lightens
     // where it is light, leaves a neutral 0.5 grey untouched -- a plain
     // multiply can only ever darken, which is what the old comment here

@@ -1,0 +1,65 @@
+#if your machine has gui,you nust define it's parent class in here and the game will load it
+#too,you can add complex panels into the sons ,then define it's entrance in parent's .gui
+
+#root ruleset
+education = {
+    .gui
+    .gfx
+    sons = {
+        university_panel = {
+            .gui
+            .gfx
+        }
+    }
+}
+technology = {
+    .gui
+    .gfx
+}
+production = {
+    .gui
+    .gfx
+}
+diplomacy = {
+    .gui
+    .gfx
+}
+politics = {
+    .gui
+    .gfx
+    sons = {
+        region_manage_panel = {
+            .gui
+            .gfx
+        }
+        policy_panel = {
+            .gui
+            .gfx
+        }
+        parliament_panel = {
+            .gui
+            .gfx
+        }
+    }
+}
+spy = {
+    .gui
+    .gfx
+}
+theatre = {
+    .gui
+    .gfx
+}
+transport = {
+    .gui
+    .gfx
+}
+economy = {
+    .gui
+    .gfx
+}
+province_panle = {
+    .gui
+    .gfx
+}
+

@@ -38,6 +38,24 @@ using namespace dillen;
 const fs::path kGameRoot = "Dillen-Game";
 const fs::path kMapSourceRoot = kGameRoot / "map/source";
 
+const std::vector<std::string>& MapReferenceFxFiles()
+{
+    static const std::vector<std::string> files = {
+        "terrain.fx",
+        "terrain_1_1.fx",
+        "terrain_2_0.fx",
+        "borders.fx",
+        "borders_1_1.fx",
+        "borders_2_0.fx",
+        "beach.fx",
+        "river.fx",
+        "water.fx",
+        "waterdot4.fx",
+        "water_include.h"
+    };
+    return files;
+}
+
 // std::getenv is deprecated by MSVC's secure CRT (C4996), and this suite is
 // built warning-clean. _dupenv_s is the sanctioned replacement there; every
 // other toolchain keeps std::getenv. Silencing it with _CRT_SECURE_NO_WARNINGS
@@ -152,6 +170,20 @@ const std::vector<std::string>& EmittedFiles()
 
 int main()
 {
+    for (const std::string& file : MapReferenceFxFiles())
+    {
+        const fs::path unified = kMapSourceRoot / "fx/hoi3" / file;
+        const fs::path legacy = kGameRoot
+            / "presentation/corpus/hoi3/gfx/FX" / file;
+        if (!fs::is_regular_file(unified) || fs::exists(legacy))
+        {
+            std::cerr
+                << "world map content: map FX source is not unified: "
+                << file << '\n';
+            return 1;
+        }
+    }
+
     adapter::ProvinceRasterImportOptions importOptions;
     importOptions.raster = kMapSourceRoot / "provinces.bmp";
     importOptions.definitions = kMapSourceRoot / "definition.csv";

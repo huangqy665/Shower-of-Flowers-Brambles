@@ -1582,7 +1582,8 @@ ProvinceContentReport EmitProvinceContent(
         const std::uint32_t side = options.detailSheetSize;
         const std::uint32_t cells = options.detailCellsPerSide;
         // texturesheet.tga's real layout, straight from the corpus's own
-        // terrain shader (gfx/FX/terrain_2_0.fx, GenerateTiles): a 16x16
+        // terrain shader (map/source/fx/hoi3/terrain_2_0.fx,
+        // GenerateTiles): a 16x16
         // grid indexed by terrain.bmp's raw byte directly
         // (col = byte % 16, row = byte / 16). The sheet is ALREADY laid out
         // this way at its native 2048x2048 -- earlier attempts to

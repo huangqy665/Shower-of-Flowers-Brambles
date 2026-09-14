@@ -180,7 +180,8 @@ struct ProvinceRasterImport
     // terrain.txt's fine-grained tile definitions (mountain1..8, field1..16,
     // ...) each pin one such byte to both a broad category (what
     // terrainByPixel carries) AND a texturesheet.tga atlas cell -- the
-    // corpus's own real terrain-shader (gfx/FX/terrain_2_0.fx,
+    // corpus's own real terrain shader
+    // (map/source/fx/hoi3/terrain_2_0.fx,
     // GenerateTiles) indexes that atlas directly by this raw byte
     // (col = byte % 16, row = byte / 16), not by the broad category, so
     // ground-texture selection needs this array, kept apart from

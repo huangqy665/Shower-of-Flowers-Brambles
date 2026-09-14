@@ -2608,6 +2608,29 @@ Dillen 自有地图源尚未建立，政治历史状态解释等待解释器推�
 Mapping Profile 与 Compatibility 自定义，Kernel 不硬编码任何游戏核心业务；HOI3 可表达内容在
 数学上只能是通用 Kernel 内容模型的真子集，不能反过来成为 Kernel 的类型系统或执行语义来源。
 
+##### 地图硬编码审计与源文件归并（2026-09-14）
+
+当前审计结论必须分层表述，不能笼统写成“完全没有硬编码”：
+
+1. `src/kernel`、`src/world`、`src/runtime` 与通用 `src/presentation` 中没有国家、所有权、
+   1936、HOI3 规则或 Gameplay Action；GLSL、边界拓扑、ribbon、coverage 与材质混合是
+   通用渲染实现，不是游戏核心业务。
+2. `ProvinceContentEmitter` 中仍保留显式 opt-in 的 `DemoProductionSlice`。HOI3 地图导入已
+   `slice.reset()`，所以该演示玩法不会进入 HOI3 地图世界，但这段生产站点演示生成器本身仍是
+   通用 Adapter 中的业务债务；大规模解释器重构前应迁往 Demo / fixture 边界。
+3. `apps/political_viewer` 是专用 1936 查看器，仍显式挂载 HOI3 Package / Ruleset，并为状态栏
+   查询 country ownership / identity；边界颜色、宽度和 atlas 单元也是该查看器的表现常量。
+   这些内容没有进入 Kernel，但若查看器要升级为通用产品宿主，必须改由 Presentation Package
+   与 Mapping Profile 提供，不能继续扩散。
+4. `apps/hoi3_1936_import` 中的 HOI3 文件名、栅格编码和 atlas 布局属于 Compatibility 的
+   来源适配约定，允许存在；通用 emitter 的输入路径仍全部可注入。
+
+地图输入现统一以 `Dillen-Game/map/source` 为唯一源根：当前消费的材质位于 `terrain/`，
+地形、边界、岸线、河流和水体的 11 个原版 FX / include 已从
+`presentation/corpus/hoi3/gfx/FX` 迁至 `map/source/fx/hoi3`。这些 D3D9 FX 是规则证据，
+不由 Dillen 运行时直接编译；生成的 `.dtexture` / `.dasset` 仍属于 Presentation 输出，不能
+倒搬回 source。`world_map_content_probe` 同时门禁新路径存在和旧路径消失，防止形成第二源根。
+
 #### 4.4.6 R3：Presentation Source → Compiler → Frozen Catalog（已完成，2026-09-02）
 
 §4.4.5 第 2 条与第 5 条的修复。先做 R3 而不是放到下一阶段，是因为它重排整个

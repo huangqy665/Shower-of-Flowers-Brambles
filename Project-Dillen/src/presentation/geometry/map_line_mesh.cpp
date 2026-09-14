@@ -700,7 +700,8 @@ MapBoundaryTopology BuildMapBoundaryTopology(
     }
     // HOI3's border_bitmap cache is not a copy of provinces.bmp's staircase:
     // its paths are simplified and displaced into continuous border runs
-    // before terrain_2_0.fx applies borders.tga. One conservative Chaikin
+    // before map/source/fx/hoi3/terrain_2_0.fx applies borders.tga. One
+    // conservative Chaikin
     // pass removes the raster stair without rounding Province corners into
     // the over-smoothed coastline treatment used below.
     topology.landBoundaryLines = TraceTopologyEdges(topology, landEdges, 1u);
