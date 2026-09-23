@@ -116,7 +116,7 @@ IndexedMapColor ResolveIndexedMapColor(
         return {};
     }
     IndexedMapColor color = colorRamp.front().color;
-    for (const IndexedMapColorStop& stop : colorRamp)
+    for (const IndexedMapRampStop& stop : colorRamp)
     {
         if (value < stop.minimum)
         {

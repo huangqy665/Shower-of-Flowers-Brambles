@@ -19,13 +19,27 @@ struct IndexedMapColor
     uint8_t a = 0;
 };
 
-struct IndexedMapColorStop
+// Named apart from the interpreter's IndexedMapColorStop on purpose.
+//
+// Both describe a stop in an indexed-map colour ramp, and they are NOT the same
+// type: the interpreter's holds a GuiRgbaColor -- floats, exactly as the
+// document declared them -- while this one holds the rasteriser's working form,
+// four bytes already resolved. They used to share the name harmlessly because
+// they sat in different namespaces that no translation unit pulled together.
+// The GUI interpreter moving into Dillen made the model's namespace reachable
+// unqualified here (see model_compat/gui_model_compat.hpp), and the d3d9
+// indexed-map widget includes both headers, so the shared name became an
+// ambiguity at a line that has nothing to do with either. Renamed rather than
+// qualified because qualification cannot separate them: a using-directive makes
+// the interpreter's name appear in the global namespace too, so `::` is
+// ambiguous as well.
+struct IndexedMapRampStop
 {
     float minimum = 0.0f;
     IndexedMapColor color;
 };
 
-using IndexedMapColorRamp = std::vector<IndexedMapColorStop>;
+using IndexedMapColorRamp = std::vector<IndexedMapRampStop>;
 
 struct RgbaPixel
 {
