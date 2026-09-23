@@ -9,6 +9,7 @@ dillen_add_component(
     PUBLIC_LINKS
         dillen::parser
         dillen::kernel
+        dillen::presentation_contract
 )
 
 add_library(dillen::authoring ALIAS project_dillen_authoring)

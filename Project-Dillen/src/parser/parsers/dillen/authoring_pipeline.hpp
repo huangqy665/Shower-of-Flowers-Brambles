@@ -22,6 +22,7 @@
 #include "runtime_capability_contract.hpp"
 #include "runtime_compiler.hpp"
 #include "source_lock.hpp"
+#include "static_definition_registry.hpp"
 #include "template_registry.hpp"
 
 namespace dillen::authoring {
@@ -61,6 +62,10 @@ public:
     const kernel::RelationSchemaRegistry& RelationSchemas() const noexcept;
     const kernel::RelationDefinitionRegistry& RelationDefinitions()
         const noexcept;
+    const kernel::StaticDefinitionSchemaRegistry& StaticDefinitionSchemas()
+        const noexcept;
+    const kernel::StaticDefinitionRegistry& StaticDefinitions()
+        const noexcept;
     const kernel::RulesetRegistry& Rulesets() const noexcept;
     const kernel::RulesetDefinition* ComposedRuleset() const noexcept;
     const kernel::FrozenRuntimeCatalog& RuntimeCatalog() const noexcept;
@@ -77,9 +82,9 @@ public:
     // PresentationFingerprint() is. It is computed over the declared assets
     // only, so it moves when the skin moves and never when the simulation
     // does.
-    const std::vector<kernel::PresentationAsset>& PresentationAssets()
+    const std::vector<presentation_contract::PresentationAsset>& PresentationAssets()
         const noexcept;
-    kernel::PresentationFingerprint PresentationFingerprint() const noexcept;
+    presentation_contract::PresentationFingerprint PresentationFingerprint() const noexcept;
 
 private:
     bool Declare(
@@ -103,12 +108,14 @@ private:
     kernel::MechanismDefinitionRegistry mechanismDefinitions_;
     kernel::EntityDefinitionRegistry entityDefinitions_;
     kernel::RelationDefinitionRegistry relationDefinitions_;
+    kernel::StaticDefinitionSchemaRegistry staticDefinitionSchemas_;
+    kernel::StaticDefinitionRegistry staticDefinitions_;
     kernel::MechanismSpawnDefinitionRegistry mechanismSpawns_;
     kernel::RuntimeCapabilityContractRegistry capabilityContracts_;
     kernel::PackageManifestRegistry packageManifests_;
     kernel::RulesetRegistry rulesets_;
-    std::vector<kernel::PresentationAsset> presentationAssets_;
-    kernel::PresentationFingerprint presentationFingerprint_;
+    std::vector<presentation_contract::PresentationAsset> presentationAssets_;
+    presentation_contract::PresentationFingerprint presentationFingerprint_;
     std::vector<kernel::RootRulesetDefinition> rootRulesets_;
     std::vector<kernel::ExtensionRulesetDefinition> extensionRulesets_;
     kernel::RulesetDefinition composedRuleset_;

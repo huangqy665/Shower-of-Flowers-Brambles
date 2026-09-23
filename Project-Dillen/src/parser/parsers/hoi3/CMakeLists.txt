@@ -1,6 +1,10 @@
 dillen_add_component(
     project_dillen_parser_hoi3
     SOURCES
+        building_definition_parser.cpp
+        building_definition_parser.hpp
+        building_definition_slice.cpp
+        building_definition_slice.hpp
         country_definition_parser.cpp
         country_definition_parser.hpp
         country_definition_slice.cpp

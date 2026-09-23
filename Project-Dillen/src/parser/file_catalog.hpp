@@ -70,9 +70,12 @@ struct ParsedFile
 struct ParseWorkspace
 {
     std::vector<ParsedFile> files;
+    source::SourceMap sourceMap;
 
     void Clear();
 };
+
+std::uint64_t ComputeSourceFingerprint(std::string_view bytes) noexcept;
 
 class FileCatalog
 {

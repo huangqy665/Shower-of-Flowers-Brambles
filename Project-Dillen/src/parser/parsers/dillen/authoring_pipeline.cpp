@@ -5,6 +5,7 @@
 #include <map>
 #include <set>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "authoring_parser.hpp"
@@ -44,6 +45,12 @@ inline constexpr parser::TemplateId kRelationTableTemplate =
     0x44494C4C454E0FF2ULL;
 inline constexpr parser::TemplateId kCapabilityTemplate =
     0x44494C4C454E300BULL;
+inline constexpr parser::TemplateId kStaticDefinitionSchemaTemplate =
+    0x44494C4C454E300CULL;
+inline constexpr parser::TemplateId kStaticDefinitionTemplate =
+    0x44494C4C454E300DULL;
+inline constexpr parser::TemplateId kStaticDefinitionTableTemplate =
+    0x44494C4C454E300EULL;
 
 inline constexpr parser::ResolutionPassId kDeclarePass =
     0x44494C4C454E4001ULL;
@@ -73,6 +80,160 @@ const Document* GetDocument(
         );
     }
     return document;
+}
+
+// Where one static Definition draft was written, so a composition failure can
+// name the file and line the author has to go look at rather than an id.
+struct StaticDraftSite
+{
+    const parser::ParsedFile* file = nullptr;
+    parser::SourceSpan span;
+};
+
+void ApplyStaticDefinitionSource(
+    kernel::StaticDefinitionDraft& draft,
+    const parser::ParsedFile& file,
+    parser::SourceSpan span
+)
+{
+    draft.definition.source.sourceName = file.catalog.sourceLayerName;
+    draft.definition.source.virtualPath = std::string(
+        file.source.VirtualPath()
+    );
+    draft.definition.source.line = span.begin.line;
+    draft.definition.source.column = span.begin.column;
+}
+
+std::string DescribeStaticDeclareResult(
+    kernel::StaticDefinitionDeclareResult result
+)
+{
+    switch (result)
+    {
+    case kernel::StaticDefinitionDeclareResult::Added:
+        return "added";
+    case kernel::StaticDefinitionDeclareResult::InvalidDefinition:
+        return "the Definition's name or identity is not well formed";
+    case kernel::StaticDefinitionDeclareResult::SchemasNotFrozen:
+        return "static Definition Schemas were not frozen first";
+    case kernel::StaticDefinitionDeclareResult::SchemaMissing:
+        return "no Schema is registered for this type and schema_version";
+    case kernel::StaticDefinitionDeclareResult::UnknownField:
+        return "a field is not declared by the Schema";
+    case kernel::StaticDefinitionDeclareResult::FieldValueInvalid:
+        return "a field value does not satisfy the Schema";
+    case kernel::StaticDefinitionDeclareResult::RequiredFieldMissing:
+        return "a required field has no value";
+    case kernel::StaticDefinitionDeclareResult::DuplicateDefinition:
+        return "the Definition is already declared";
+    case kernel::StaticDefinitionDeclareResult::IdCollision:
+        return "the Definition's id collides with another Definition";
+    case kernel::StaticDefinitionDeclareResult::Frozen:
+        return "the Registry was already frozen";
+    }
+    return "the Registry rejected it";
+}
+
+std::string DescribeStaticCompositionIssue(
+    kernel::StaticDefinitionCompositionIssueCode code
+)
+{
+    switch (code)
+    {
+    case kernel::StaticDefinitionCompositionIssueCode::DuplicateDraft:
+        return "static Definition is declared more than once";
+    case kernel::StaticDefinitionCompositionIssueCode::BaseMissing:
+        return "static Definition extends a base that does not exist";
+    case kernel::StaticDefinitionCompositionIssueCode::BaseTypeMismatch:
+        return "static Definition extends a base of another type";
+    case kernel::StaticDefinitionCompositionIssueCode::
+        BaseSchemaVersionMismatch:
+        return "static Definition extends a base at another schema version";
+    case kernel::StaticDefinitionCompositionIssueCode::BaseCycle:
+        return "static Definition extends itself through a cycle";
+    case kernel::StaticDefinitionCompositionIssueCode::BaseChainTooDeep:
+        return "static Definition extends through too long a base chain";
+    }
+    return "static Definition composition failed";
+}
+
+// Flattens every collected draft, then declares the concrete results.
+//
+// Composition runs once, after the whole workspace has been read, so `extends`
+// can name a base in any file without the outcome depending on which file came
+// first. Abstract drafts never reach the Registry at all, which is what keeps a
+// shared template out of every build that did not separately ask for it.
+bool ComposeAndDeclareStaticDefinitions(
+    const std::vector<kernel::StaticDefinitionDraft>& drafts,
+    const std::vector<StaticDraftSite>& sites,
+    kernel::StaticDefinitionRegistry& registry,
+    const kernel::StaticDefinitionSchemaRegistry& schemas,
+    parser::DiagnosticBag& diagnostics
+)
+{
+    if (drafts.empty())
+    {
+        return true;
+    }
+    std::map<kernel::StaticDefinitionId, const StaticDraftSite*> siteById;
+    for (std::size_t index = 0; index < drafts.size(); ++index)
+    {
+        siteById.emplace(drafts[index].definition.id, &sites[index]);
+    }
+    const auto reportAt = [&](
+        kernel::StaticDefinitionId definition,
+        std::string code,
+        std::string message)
+    {
+        const auto site = siteById.find(definition);
+        if (site == siteById.end() || site->second->file == nullptr)
+        {
+            diagnostics.Error(std::move(code), std::move(message));
+            return;
+        }
+        diagnostics.Error(
+            std::move(code),
+            message + " ("
+                + std::string(site->second->file->source.VirtualPath()) + ")",
+            site->second->span
+        );
+    };
+
+    std::vector<kernel::StaticDefinition> composed;
+    kernel::StaticDefinitionCompositionReport compositionReport;
+    if (!kernel::ComposeStaticDefinitions(
+            drafts,
+            composed,
+            compositionReport))
+    {
+        for (const kernel::StaticDefinitionCompositionIssue& issue
+            : compositionReport.issues)
+        {
+            reportAt(
+                issue.definition,
+                "dillen.authoring.static_definition_composition_failed",
+                DescribeStaticCompositionIssue(issue.code)
+            );
+        }
+        return false;
+    }
+    for (kernel::StaticDefinition& definition : composed)
+    {
+        const kernel::StaticDefinitionId id = definition.id;
+        const std::string name = definition.canonicalName;
+        const kernel::StaticDefinitionDeclareResult result =
+            registry.Declare(std::move(definition), schemas);
+        if (result != kernel::StaticDefinitionDeclareResult::Added)
+        {
+            reportAt(
+                id,
+                "dillen.authoring.static_definition_rejected",
+                "Static Definition " + name + " was rejected: "
+                    + DescribeStaticDeclareResult(result)
+            );
+        }
+    }
+    return !diagnostics.HasErrors();
 }
 
 void ReportRegisterFailure(
@@ -115,22 +276,22 @@ bool SameSelection(
 // far worse than a refusal -- the Package loads, the widget shows nothing, and
 // the author has no way to tell which of their bindings is broken.
 bool ValidatePresentationRequirements(
-    const std::vector<kernel::PresentationAsset>& assets,
+    const std::vector<presentation_contract::PresentationAsset>& assets,
     const kernel::FrozenRuntimeCatalog& catalog,
     parser::DiagnosticBag& diagnostics
 )
 {
     bool ok = true;
-    for (const kernel::PresentationAsset& asset : assets)
+    for (const presentation_contract::PresentationAsset& asset : assets)
     {
-        for (const kernel::PresentationAssetRequirement& requirement
+        for (const presentation_contract::PresentationAssetRequirement& requirement
             : asset.requirements)
         {
             bool resolved = false;
             std::string what;
             switch (requirement.kind)
             {
-            case kernel::PresentationAssetRequirement::Kind::MechanismField:
+            case presentation_contract::PresentationAssetRequirement::Kind::MechanismField:
             {
                 const kernel::MechanismDefinitionId definition =
                     kernel::StableMechanismDefinitionId(
@@ -145,7 +306,7 @@ bool ValidatePresentationRequirements(
                     + requirement.secondaryName + "." + requirement.fieldName;
                 break;
             }
-            case kernel::PresentationAssetRequirement::Kind::ComponentField:
+            case presentation_contract::PresentationAssetRequirement::Kind::ComponentField:
                 resolved = catalog.ResolveComponentFieldSlot(
                     kernel::StableComponentTypeId(requirement.primaryName),
                     requirement.version,
@@ -153,7 +314,7 @@ bool ValidatePresentationRequirements(
                 what = "component field " + requirement.primaryName + "."
                     + requirement.fieldName;
                 break;
-            case kernel::PresentationAssetRequirement::Kind::Capability:
+            case presentation_contract::PresentationAssetRequirement::Kind::Capability:
                 resolved = catalog.FindCapability(
                     kernel::StableCapabilityId(requirement.primaryName),
                     requirement.version) != nullptr;
@@ -175,8 +336,21 @@ bool ValidatePresentationRequirements(
     return ok;
 }
 
+std::string_view PackageRoleName(PackageRole role) noexcept
+{
+    switch (role)
+    {
+    case PackageRole::Unspecified: return "unspecified";
+    case PackageRole::Contract: return "contract";
+    case PackageRole::Mechanism: return "mechanism";
+    case PackageRole::Content: return "content";
+    case PackageRole::Presentation: return "presentation";
+    }
+    return "unspecified";
+}
+
 bool PackageRoleAllows(
-    kernel::PackageRole role,
+    PackageRole role,
     parser::DefinitionTypeId type
 )
 {
@@ -186,16 +360,17 @@ bool PackageRoleAllows(
     }
     switch (role)
     {
-    case kernel::PackageRole::Unspecified:
+    case PackageRole::Unspecified:
         return true;
-    case kernel::PackageRole::Contract:
+    case PackageRole::Contract:
         return type == kCapabilityContractDocumentType
             || type == kComponentSchemaDocumentType
-            || type == kRelationSchemaDocumentType;
-    case kernel::PackageRole::Mechanism:
+            || type == kRelationSchemaDocumentType
+            || type == kStaticDefinitionSchemaDocumentType;
+    case PackageRole::Mechanism:
         return type == kMechanismTemplateDocumentType
             || type == kAlgorithmDescriptorDocumentType;
-    case kernel::PackageRole::Content:
+    case PackageRole::Content:
         return type == kMechanismDefinitionDocumentType
             || type == kMechanismSpawnDocumentType
             || type == kRulesetDocumentType
@@ -205,8 +380,10 @@ bool PackageRoleAllows(
             // collapse. They declare no new kind of thing.
             || type == kEntityTableDocumentType
             || type == kRelationTableDocumentType
-            || type == kSpawnTableDocumentType;
-    case kernel::PackageRole::Presentation:
+            || type == kSpawnTableDocumentType
+            || type == kStaticDefinitionDocumentType
+            || type == kStaticDefinitionTableDocumentType;
+    case PackageRole::Presentation:
         // Presentation assets, and nothing else.
         //
         // A skin declares what it brings; it never declares a Mechanism, a
@@ -328,7 +505,22 @@ bool AuthoringSession::Register(
             kCapabilityTemplate,
             "dillen_capability_contract",
             "capabilities/**/*.dcapability",
-            kCapabilityContractParser))
+            kCapabilityContractParser)
+        || !addTemplate(
+            kStaticDefinitionSchemaTemplate,
+            "dillen_static_definition_schema",
+            "static/schemas/**/*.ddefschema",
+            kStaticDefinitionSchemaParser)
+        || !addTemplate(
+            kStaticDefinitionTemplate,
+            "dillen_static_definition",
+            "static/definitions/**/*.dstatic",
+            kStaticDefinitionParser)
+        || !addTemplate(
+            kStaticDefinitionTableTemplate,
+            "dillen_static_definition_table",
+            "static/definitions/**/*.dstatictable",
+            kStaticDefinitionTableParser))
     {
         return false;
     }
@@ -422,7 +614,22 @@ bool AuthoringSession::Register(
             kCapabilityContractParser,
             "dillen_capability_contract",
             kCapabilityContractDocumentType,
-            ParseCapabilityContract))
+            ParseCapabilityContract)
+        || !addParser(
+            kStaticDefinitionSchemaParser,
+            "dillen_static_definition_schema",
+            kStaticDefinitionSchemaDocumentType,
+            ParseStaticDefinitionSchema)
+        || !addParser(
+            kStaticDefinitionParser,
+            "dillen_static_definition",
+            kStaticDefinitionDocumentType,
+            ParseStaticDefinition)
+        || !addParser(
+            kStaticDefinitionTableParser,
+            "dillen_static_definition_table",
+            kStaticDefinitionTableDocumentType,
+            ParseStaticDefinitionTable))
     {
         return false;
     }
@@ -507,7 +714,13 @@ bool AuthoringSession::Declare(
                 diagnostics,
                 "Algorithm Descriptor"))
         {
-            if (algorithms_.Register(document->value)
+            kernel::AlgorithmDescriptor descriptor = document->value;
+            descriptor.source.sourceName = file.catalog.sourceLayerName;
+            descriptor.source.virtualPath = std::string(
+                file.source.VirtualPath()
+            );
+            descriptor.source.declarationSpan = document->declarationSpan;
+            if (algorithms_.Register(std::move(descriptor))
                 != kernel::AlgorithmRegisterResult::Added)
             {
                 ReportRegisterFailure(
@@ -616,6 +829,26 @@ bool AuthoringSession::Declare(
                     document->declarationSpan
                 );
             }
+            continue;
+        }
+        if (const StaticDefinitionSchemaDocument* document =
+            GetDocument<StaticDefinitionSchemaDocument>(
+                file,
+                kStaticDefinitionSchemaDocumentType,
+                diagnostics,
+                "Static Definition Schema"))
+        {
+            if (staticDefinitionSchemas_.Register(document->value)
+                != kernel::StaticDefinitionSchemaRegisterResult::Added)
+            {
+                ReportRegisterFailure(
+                    diagnostics,
+                    "dillen.authoring.static_definition_schema_rejected",
+                    "Static Definition Schema",
+                    file,
+                    document->declarationSpan
+                );
+            }
         }
     }
     if (diagnostics.HasErrors())
@@ -625,6 +858,7 @@ bool AuthoringSession::Declare(
     mechanismSchemas_.Freeze();
     componentSchemas_.Freeze();
     relationSchemas_.Freeze();
+    staticDefinitionSchemas_.Freeze();
     algorithms_.Freeze();
     capabilityContracts_.Freeze();
     packageManifests_.Freeze();
@@ -636,12 +870,66 @@ bool AuthoringSession::Resolve(
     parser::DiagnosticBag& diagnostics
 )
 {
+    std::vector<kernel::StaticDefinitionDraft> staticDrafts;
+    std::vector<StaticDraftSite> staticDraftSites;
     for (const parser::ParsedFile& file : workspace.files)
     {
         if (!file.result.success
             || file.catalog.disposition
                 != parser::CatalogDisposition::Active)
         {
+            continue;
+        }
+        // Static Definitions are not declared here. `extends` may name a base
+        // in any file, so composition cannot begin until every source has been
+        // read -- declaring as we go would make the result depend on which
+        // file the workspace happened to reach first. Drafts are collected
+        // now and composed once, below.
+        const StaticDefinitionDocument* staticDocument =
+            GetDocument<StaticDefinitionDocument>(
+                file,
+                kStaticDefinitionDocumentType,
+                diagnostics,
+                "Static Definition"
+            );
+        if (staticDocument != nullptr)
+        {
+            kernel::StaticDefinitionDraft draft = staticDocument->value;
+            ApplyStaticDefinitionSource(
+                draft,
+                file,
+                staticDocument->declarationSpan
+            );
+            staticDrafts.push_back(std::move(draft));
+            staticDraftSites.push_back({
+                &file,
+                staticDocument->declarationSpan
+            });
+            continue;
+        }
+        const StaticDefinitionTableDocument* staticTable =
+            GetDocument<StaticDefinitionTableDocument>(
+                file,
+                kStaticDefinitionTableDocumentType,
+                diagnostics,
+                "Static Definition Table"
+            );
+        if (staticTable != nullptr)
+        {
+            for (const kernel::StaticDefinitionDraft& row : staticTable->value)
+            {
+                kernel::StaticDefinitionDraft draft = row;
+                ApplyStaticDefinitionSource(
+                    draft,
+                    file,
+                    staticTable->declarationSpan
+                );
+                staticDrafts.push_back(std::move(draft));
+                staticDraftSites.push_back({
+                    &file,
+                    staticTable->declarationSpan
+                });
+            }
             continue;
         }
         const MechanismDefinitionDocument* document =
@@ -750,6 +1038,36 @@ bool AuthoringSession::Resolve(
     }
     if (diagnostics.HasErrors())
     {
+        return false;
+    }
+    // Every source has now been read, so `extends` can be resolved without the
+    // result depending on file order. This has to happen before the Freeze
+    // below, which is what closes the Registry to further Definitions.
+    if (!ComposeAndDeclareStaticDefinitions(
+            staticDrafts,
+            staticDraftSites,
+            staticDefinitions_,
+            staticDefinitionSchemas_,
+            diagnostics))
+    {
+        return false;
+    }
+    kernel::StaticDefinitionFreezeReport staticFreezeReport;
+    if (!staticDefinitions_.Freeze(staticFreezeReport))
+    {
+        for (const kernel::StaticDefinitionFreezeIssue& issue
+            : staticFreezeReport.issues)
+        {
+            diagnostics.Error(
+                issue.code
+                        == kernel::StaticDefinitionFreezeIssueCode::
+                            ReferenceMissing
+                    ? "dillen.authoring.static_definition_reference_missing"
+                    : "dillen.authoring.static_definition_reference_type_mismatch",
+                "Static Definition reference could not be resolved at "
+                    + issue.fieldPath
+            );
+        }
         return false;
     }
     mechanismDefinitions_.Freeze();
@@ -1024,6 +1342,7 @@ bool AuthoringSession::ValidateAndCompile(
     struct SourceLayerBinding
     {
         const kernel::PackageManifest* manifest = nullptr;
+        PackageRole role = PackageRole::Unspecified;
         std::vector<const parser::ParsedFile*> files;
     };
     std::map<std::string, SourceLayerBinding> sourceLayers;
@@ -1055,6 +1374,7 @@ bool AuthoringSession::ValidateAndCompile(
             continue;
         }
         layer.manifest = &document->value;
+        layer.role = document->role;
     }
     for (const auto& layerEntry : sourceLayers)
     {
@@ -1069,7 +1389,7 @@ bool AuthoringSession::ValidateAndCompile(
             continue;
         }
         if (selection_.requireExplicitPackageRoles
-            && layer.manifest->role == kernel::PackageRole::Unspecified)
+            && layer.role == PackageRole::Unspecified)
         {
             diagnostics.Error(
                 "dillen.authoring.package_role_required",
@@ -1081,13 +1401,13 @@ bool AuthoringSession::ValidateAndCompile(
         for (const parser::ParsedFile* file : layer.files)
         {
             if (!PackageRoleAllows(
-                    layer.manifest->role,
+                    layer.role,
                     file->result.artifact.type))
             {
                 diagnostics.Error(
                     "dillen.authoring.package_role_violation",
                     "Package role '"
-                        + std::string(kernel::ToString(layer.manifest->role))
+                        + std::string(PackageRoleName(layer.role))
                         + "' cannot own source "
                         + file->catalog.virtualPath
                 );
@@ -1111,7 +1431,7 @@ bool AuthoringSession::ValidateAndCompile(
             //
             // The supported way to reach an Entity is a role slot, which
             // Content binds and the Mechanism only knows by name.
-            if (layer.manifest->role != kernel::PackageRole::Mechanism)
+            if (layer.role != PackageRole::Mechanism)
             {
                 continue;
             }
@@ -1199,13 +1519,13 @@ bool AuthoringSession::ValidateAndCompile(
             );
         }
     }
-    std::map<kernel::PackageId, kernel::PackageRole> packageRoles;
+    std::map<kernel::PackageId, PackageRole> packageRoles;
     for (const auto& layerEntry : sourceLayers)
     {
         const kernel::PackageManifest* manifest = layerEntry.second.manifest;
         if (manifest != nullptr)
         {
-            packageRoles.emplace(manifest->id, manifest->role);
+            packageRoles.emplace(manifest->id, layerEntry.second.role);
         }
     }
     for (const auto& layerEntry : sourceLayers)
@@ -1215,22 +1535,23 @@ bool AuthoringSession::ValidateAndCompile(
         {
             continue;
         }
-        if (manifest->role == kernel::PackageRole::Mechanism)
+        const PackageRole role = layerEntry.second.role;
+        if (role == PackageRole::Mechanism)
         {
             for (const kernel::PackageDependency& dependency
                 : manifest->dependencies)
             {
                 const auto target = packageRoles.find(dependency.package);
                 if (target != packageRoles.end()
-                    && target->second != kernel::PackageRole::Unspecified
-                    && target->second != kernel::PackageRole::Contract)
+                    && target->second != PackageRole::Unspecified
+                    && target->second != PackageRole::Contract)
                 {
                     diagnostics.Error(
                         "dillen.authoring.package_dependency_role_violation",
                         "Mechanism Package '" + manifest->canonicalName
                             + "' may depend only on Contract Packages; '"
                             + dependency.canonicalName + "' has role '"
-                            + std::string(kernel::ToString(target->second))
+                            + std::string(PackageRoleName(target->second))
                             + "'"
                     );
                 }
@@ -1244,7 +1565,7 @@ bool AuthoringSession::ValidateAndCompile(
         // declaration that silently does nothing is worse than a refusal: a
         // skin author writes `dependency = { name = ... required = yes }`,
         // sees it accepted, and believes the version range is being enforced.
-        if (manifest->role == kernel::PackageRole::Presentation
+        if (role == PackageRole::Presentation
             && !manifest->dependencies.empty())
         {
             diagnostics.Error(
@@ -1273,7 +1594,7 @@ bool AuthoringSession::ValidateAndCompile(
         {
             const auto target = packageRoles.find(dependency.package);
             if (target != packageRoles.end()
-                && target->second == kernel::PackageRole::Presentation)
+                && target->second == PackageRole::Presentation)
             {
                 diagnostics.Error(
                     "dillen.authoring.presentation_package_not_authoritative",
@@ -1294,7 +1615,7 @@ bool AuthoringSession::ValidateAndCompile(
     {
         const auto role = packageRoles.find(requirement.package);
         if (role != packageRoles.end()
-            && role->second == kernel::PackageRole::Presentation)
+            && role->second == PackageRole::Presentation)
         {
             diagnostics.Error(
                 "dillen.authoring.presentation_package_not_authoritative",
@@ -1328,6 +1649,8 @@ bool AuthoringSession::ValidateAndCompile(
     }
     std::vector<kernel::SourceLockEntry> sourceEntries;
     sourceEntries.reserve(workspace.files.size());
+    std::vector<source::SourceId> authoritativeSourceIds;
+    authoritativeSourceIds.reserve(workspace.files.size());
     for (const auto& layerEntry : sourceLayers)
     {
         const std::string& layerName = layerEntry.first;
@@ -1349,7 +1672,7 @@ bool AuthoringSession::ValidateAndCompile(
         // still governs what it may own. Tampering with a skin is a cosmetic
         // problem, not a determinism one, so it is reported without entering
         // the closure.
-        if (layer.manifest->role == kernel::PackageRole::Presentation)
+        if (layer.role == PackageRole::Presentation)
         {
             // Collected here rather than in the Declare pass, because this is
             // the one place that already knows a layer is Presentation and is
@@ -1368,7 +1691,7 @@ bool AuthoringSession::ValidateAndCompile(
                 {
                     continue;
                 }
-                kernel::PresentationAsset declared = asset->value;
+                presentation_contract::PresentationAsset declared = asset->value;
                 declared.source.sourceName = file->catalog.sourceLayerName;
                 declared.source.virtualPath =
                     std::string(file->source.VirtualPath());
@@ -1380,7 +1703,7 @@ bool AuthoringSession::ValidateAndCompile(
                         .parent_path()
                         .string();
                 bool duplicate = false;
-                for (const kernel::PresentationAsset& existing
+                for (const presentation_contract::PresentationAsset& existing
                     : presentationAssets_)
                 {
                     duplicate = duplicate
@@ -1415,6 +1738,7 @@ bool AuthoringSession::ValidateAndCompile(
         }
         for (const parser::ParsedFile* file : layer.files)
         {
+            authoritativeSourceIds.push_back(file->source.Identity().id);
             sourceEntries.push_back({
                 layer.manifest->id,
                 layer.manifest->version,
@@ -1426,17 +1750,31 @@ bool AuthoringSession::ValidateAndCompile(
         }
     }
     presentationFingerprint_ =
-        kernel::ComputePresentationFingerprint(presentationAssets_);
+        presentation_contract::ComputePresentationFingerprint(presentationAssets_);
 
     if (diagnostics.HasErrors())
     {
+        return false;
+    }
+    source::SourceMap authoritativeSourceMap;
+    std::string sourceMapMessage;
+    if (!workspace.sourceMap.BuildOriginClosure(
+            authoritativeSourceIds,
+            authoritativeSourceMap,
+            sourceMapMessage))
+    {
+        diagnostics.Error(
+            "dillen.authoring.source_lock_failed",
+            sourceMapMessage
+        );
         return false;
     }
     std::string sourceLockMessage;
     if (!kernel::SourceLockBuilder{}.Build(
             std::move(sourceEntries),
             sourceLock_,
-            sourceLockMessage))
+            sourceLockMessage,
+            &authoritativeSourceMap))
     {
         diagnostics.Error(
             "dillen.authoring.source_lock_failed",
@@ -1451,14 +1789,17 @@ bool AuthoringSession::ValidateAndCompile(
             mechanismSchemas_,
             componentSchemas_,
             relationSchemas_,
+            staticDefinitionSchemas_,
             algorithms_,
             mechanismDefinitions_,
             entityDefinitions_,
             relationDefinitions_,
+            staticDefinitions_,
             mechanismSpawns_,
             capabilityContracts_,
             runtimeCatalog_,
-            compileReport_))
+            compileReport_,
+            &authoritativeSourceMap))
     {
         for (const kernel::RuntimeCompileIssue& issue
             : compileReport_.issues)
@@ -1527,6 +1868,18 @@ AuthoringSession::RelationDefinitions() const noexcept
     return relationDefinitions_;
 }
 
+const kernel::StaticDefinitionSchemaRegistry&
+AuthoringSession::StaticDefinitionSchemas() const noexcept
+{
+    return staticDefinitionSchemas_;
+}
+
+const kernel::StaticDefinitionRegistry&
+AuthoringSession::StaticDefinitions() const noexcept
+{
+    return staticDefinitions_;
+}
+
 const kernel::RulesetRegistry& AuthoringSession::Rulesets() const noexcept
 {
     return rulesets_;
@@ -1562,13 +1915,13 @@ AuthoringSession::CompileReport() const noexcept
     return compileReport_;
 }
 
-const std::vector<kernel::PresentationAsset>&
+const std::vector<presentation_contract::PresentationAsset>&
 AuthoringSession::PresentationAssets() const noexcept
 {
     return presentationAssets_;
 }
 
-kernel::PresentationFingerprint
+presentation_contract::PresentationFingerprint
 AuthoringSession::PresentationFingerprint() const noexcept
 {
     return presentationFingerprint_;

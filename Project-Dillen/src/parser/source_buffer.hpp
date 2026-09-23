@@ -5,11 +5,15 @@
 #include <string>
 #include <string_view>
 
+#include "source_provenance.hpp"
+
 namespace dillen::parser {
 
-using SourceId = std::uint32_t;
-
-constexpr SourceId kInvalidSourceId = 0;
+using SourceId = source::SourceId;
+inline constexpr SourceId kInvalidSourceId = source::kInvalidSourceId;
+using SourceLocation = source::SourceLocation;
+using SourceSpan = source::SourceSpan;
+using SourceDocumentIdentity = source::SourceDocumentIdentity;
 
 enum class SourceEncoding
 {
@@ -22,23 +26,6 @@ enum class SourceEncoding
     Binary
 };
 
-struct SourceLocation
-{
-    SourceId source = kInvalidSourceId;
-    std::size_t offset = 0;
-    std::uint32_t line = 1;
-    std::uint32_t column = 1;
-};
-
-struct SourceSpan
-{
-    SourceLocation begin;
-    SourceLocation end;
-
-    bool IsValid() const noexcept;
-    std::size_t Length() const noexcept;
-};
-
 class SourceBuffer
 {
 public:
@@ -48,7 +35,10 @@ public:
         std::string virtualPath,
         std::string physicalPath,
         std::string bytes,
-        SourceEncoding encoding = SourceEncoding::Unknown
+        SourceEncoding encoding = SourceEncoding::Unknown,
+        source::SourceDocumentKind kind =
+            source::SourceDocumentKind::Authored,
+        std::string revision = "working"
     );
 
     SourceId Id() const noexcept;
@@ -56,6 +46,7 @@ public:
     std::string_view PhysicalPath() const noexcept;
     std::string_view Bytes() const noexcept;
     SourceEncoding Encoding() const noexcept;
+    const SourceDocumentIdentity& Identity() const noexcept;
     std::string_view Slice(const SourceSpan& span) const noexcept;
 
 private:
@@ -64,6 +55,7 @@ private:
     std::string physicalPath_;
     std::string bytes_;
     SourceEncoding encoding_ = SourceEncoding::Unknown;
+    SourceDocumentIdentity identity_;
 };
 
 SourceEncoding DetectSourceEncoding(std::string_view bytes) noexcept;

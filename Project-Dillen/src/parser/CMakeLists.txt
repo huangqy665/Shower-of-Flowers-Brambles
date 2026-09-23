@@ -24,6 +24,8 @@ dillen_add_component(
         token.cpp
         token.hpp
     PUBLIC_INCLUDE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}"
+    PUBLIC_LINKS
+        dillen::source
 )
 
 add_library(dillen::parser ALIAS project_dillen_parser)

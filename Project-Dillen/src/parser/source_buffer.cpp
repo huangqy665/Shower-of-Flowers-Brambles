@@ -5,24 +5,14 @@
 
 namespace dillen::parser {
 
-bool SourceSpan::IsValid() const noexcept
-{
-    return begin.source != kInvalidSourceId
-        && begin.source == end.source
-        && begin.offset <= end.offset;
-}
-
-std::size_t SourceSpan::Length() const noexcept
-{
-    return IsValid() ? end.offset - begin.offset : 0;
-}
-
 SourceBuffer::SourceBuffer(
     SourceId id,
     std::string virtualPath,
     std::string physicalPath,
     std::string bytes,
-    SourceEncoding encoding
+    SourceEncoding encoding,
+    source::SourceDocumentKind kind,
+    std::string revision
 )
     : id_(id),
       virtualPath_(std::move(virtualPath)),
@@ -30,7 +20,15 @@ SourceBuffer::SourceBuffer(
       bytes_(std::move(bytes)),
       encoding_(encoding == SourceEncoding::Unknown
           ? DetectSourceEncoding(bytes_)
-          : encoding)
+          : encoding),
+      identity_{
+          id_,
+          kind,
+          virtualPath_,
+          std::move(revision),
+          source::ComputeSourceContentDigest(bytes_),
+          static_cast<std::uint64_t>(bytes_.size())
+      }
 {
 }
 
@@ -57,6 +55,11 @@ std::string_view SourceBuffer::Bytes() const noexcept
 SourceEncoding SourceBuffer::Encoding() const noexcept
 {
     return encoding_;
+}
+
+const SourceDocumentIdentity& SourceBuffer::Identity() const noexcept
+{
+    return identity_;
 }
 
 std::string_view SourceBuffer::Slice(

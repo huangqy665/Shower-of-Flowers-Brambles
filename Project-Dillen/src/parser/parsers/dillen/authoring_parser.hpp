@@ -16,6 +16,8 @@
 #include "relation_definition.hpp"
 #include "relation_schema.hpp"
 #include "runtime_capability_contract.hpp"
+#include "static_definition_composition.hpp"
+#include "static_definition_registry.hpp"
 
 namespace dillen::authoring {
 
@@ -61,6 +63,12 @@ inline constexpr parser::ParserId kPresentationAssetParser =
     0x44494C4C454E100EULL;
 inline constexpr parser::ParserId kSpawnTableParser =
     0x44494C4C454E100FULL;
+inline constexpr parser::ParserId kStaticDefinitionSchemaParser =
+    0x44494C4C454E1010ULL;
+inline constexpr parser::ParserId kStaticDefinitionParser =
+    0x44494C4C454E1011ULL;
+inline constexpr parser::ParserId kStaticDefinitionTableParser =
+    0x44494C4C454E1012ULL;
 
 inline constexpr parser::DefinitionTypeId kMechanismTemplateDocumentType =
     0x44494C4C454E2001ULL;
@@ -92,6 +100,12 @@ inline constexpr parser::DefinitionTypeId kPresentationAssetDocumentType =
     0x44494C4C454E200EULL;
 inline constexpr parser::DefinitionTypeId kSpawnTableDocumentType =
     0x44494C4C454E200FULL;
+inline constexpr parser::DefinitionTypeId kStaticDefinitionSchemaDocumentType =
+    0x44494C4C454E2010ULL;
+inline constexpr parser::DefinitionTypeId kStaticDefinitionDocumentType =
+    0x44494C4C454E2011ULL;
+inline constexpr parser::DefinitionTypeId kStaticDefinitionTableDocumentType =
+    0x44494C4C454E2012ULL;
 
 template <typename T>
 struct AuthoringDocument
@@ -116,8 +130,22 @@ using RelationSchemaDocument =
     AuthoringDocument<kernel::RelationSchema>;
 using RelationDefinitionDocument =
     AuthoringDocument<kernel::RelationDefinition>;
-using PackageManifestDocument =
-    AuthoringDocument<kernel::PackageManifest>;
+
+enum class PackageRole
+{
+    Unspecified,
+    Contract,
+    Mechanism,
+    Content,
+    Presentation
+};
+
+struct PackageManifestDocument
+{
+    kernel::PackageManifest value;
+    PackageRole role = PackageRole::Unspecified;
+    parser::SourceSpan declarationSpan;
+};
 using CapabilityContractDocument =
     AuthoringDocument<kernel::RuntimeCapabilityContract>;
 // The only documents that carry more than one kernel object.
@@ -128,7 +156,16 @@ using RelationTableDocument =
 using SpawnTableDocument =
     AuthoringDocument<std::vector<kernel::MechanismSpawnDefinition>>;
 using PresentationAssetDocument =
-    AuthoringDocument<kernel::PresentationAsset>;
+    AuthoringDocument<presentation_contract::PresentationAsset>;
+using StaticDefinitionSchemaDocument =
+    AuthoringDocument<kernel::StaticDefinitionSchema>;
+// A draft rather than a Definition: `extends` and `abstract` are not resolved
+// until every source has been read, so that composition cannot depend on the
+// order files happen to arrive in.
+using StaticDefinitionDocument =
+    AuthoringDocument<kernel::StaticDefinitionDraft>;
+using StaticDefinitionTableDocument =
+    AuthoringDocument<std::vector<kernel::StaticDefinitionDraft>>;
 
 struct RulesetDocument
 {
@@ -200,6 +237,18 @@ bool ParsePackageManifest(
     parser::ParseArtifact& artifact
 );
 bool ParseCapabilityContract(
+    parser::ParserCursor& cursor,
+    parser::ParseArtifact& artifact
+);
+bool ParseStaticDefinitionSchema(
+    parser::ParserCursor& cursor,
+    parser::ParseArtifact& artifact
+);
+bool ParseStaticDefinition(
+    parser::ParserCursor& cursor,
+    parser::ParseArtifact& artifact
+);
+bool ParseStaticDefinitionTable(
     parser::ParserCursor& cursor,
     parser::ParseArtifact& artifact
 );

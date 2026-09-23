@@ -142,9 +142,16 @@ FileCatalog::FileCatalog(CatalogOptions options)
 {
 }
 
+std::uint64_t ComputeSourceFingerprint(std::string_view bytes) noexcept
+{
+    const std::uint64_t fingerprint = HashBytes(bytes);
+    return fingerprint == 0 ? 1 : fingerprint;
+}
+
 void ParseWorkspace::Clear()
 {
     files.clear();
+    sourceMap = {};
 }
 
 bool FileCatalog::AddLayer(SourceLayer layer)
@@ -458,6 +465,17 @@ bool FileCatalog::Parse(
         }
         workspace.files.push_back(std::move(parsed));
         ParsedFile& stored = workspace.files.back();
+        if (workspace.sourceMap.RegisterDocument(stored.source.Identity())
+            != source::SourceDocumentRegisterResult::Added)
+        {
+            diagnostics.Fatal(
+                "file_catalog.source_identity_conflict",
+                "source identity conflicts with another workspace document: "
+                    + stored.catalog.virtualPath
+            );
+            succeeded = false;
+            continue;
+        }
         stored.result = parsers.Parse(
             stored.source,
             *stored.catalog.match,
