@@ -1,0 +1,181 @@
+// The intelligence reference mechanism.
+//
+// Section 4.7 asks this domain for a subject-target relation, layered
+// visibility, a mission lifecycle, a restricted Query and a result event.
+// The two that politics did not touch are the interesting ones here:
+//
+//   Restricted Query -- a Scope FILTER, not a pre-filtered input. The mission
+//     iterates the whole dossier table and the filter decides per row whether
+//     this mission may see it. Nothing hands the mission a curated list, so
+//     "restricted" is a property of the query rather than of the data.
+//
+//   Layered visibility -- the same consequence, stated as content: two
+//     missions at different clearances run this identical program over the
+//     identical table and provably see different sets. That is what makes the
+//     tiers real rather than a boolean somebody remembered to check.
+//
+//   Subject-target -- the target is reached by traversing a Relation from the
+//     agency, not by a role binding. The mission is told who it works for and
+//     discovers what it may look at.
+algorithm_descriptor = {
+    name = dillen.espionage.mission_algorithm
+    version = 1
+    backend = declarative
+    entry_points = { create tick }
+    deterministic = yes
+    execution_policy = { instruction_budget = 512  failure_policy = fail_instance }
+
+    semantic_program = {
+        create = {
+            effect_block = {
+                scope = { root = invocation name = self }
+                effects = {
+                    transition_lifecycle = { target = self state = active }
+                }
+            }
+        }
+
+        tick = {
+            // --- restricted query over the dossier table -----------------
+            effect_block = {
+                scope = { root = invocation name = self }
+                trigger = {
+                    compare = {
+                        left = { field = { source = mechanism  context = self  name = reported } }
+                        op = eq
+                        right = { constant = no }
+                    }
+                }
+                effects = {
+                    add_mechanism_field = { target = self  field = cycles  value = 1 }
+                }
+                blocks = {
+                    effect_block = {
+                        scope = {
+                            root = static_definition_type
+                            definition_type = dillen.espionage.dossier
+                            name = dossier
+                            // The restriction itself. A filter rather than a
+                            // trigger, so a row this mission may not see is
+                            // never in the set at all -- it is not visited and
+                            // rejected, which is what keeps the instruction
+                            // budget honest about layered visibility too.
+                            filters = {
+                                compare = {
+                                    left = {
+                                        field = {
+                                            source = static_definition
+                                            context = dossier
+                                            name = clearance
+                                        }
+                                    }
+                                    op = lte
+                                    right = {
+                                        field = { source = mechanism  context = self  name = clearance }
+                                    }
+                                }
+                            }
+                        }
+                        effects = {
+                            add_mechanism_field = { target = self  field = visible  value = 1 }
+                            add_mechanism_field = {
+                                target = self
+                                field = collected
+                                value = {
+                                    field = {
+                                        source = static_definition
+                                        context = dossier
+                                        name = weight
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // --- subject-target relation traversal -----------------------
+            //
+            // From the agency, across `watches`, to the targets. Writing the
+            // target's own Component is what makes this a subject-target
+            // mechanism rather than a counter: the effect lands on the thing
+            // being watched, discovered through the edge.
+            effect_block = {
+                scope = { root = invocation name = self }
+                trigger = {
+                    compare = {
+                        left = { field = { source = mechanism  context = self  name = reported } }
+                        op = eq
+                        right = { constant = no }
+                    }
+                }
+                blocks = {
+                    effect_block = {
+                        scope = {
+                            root = role
+                            role = agency
+                            name = target
+                            steps = {
+                                relation = {
+                                    type = dillen.espionage.watches
+                                    direction = outgoing
+                                }
+                            }
+                        }
+                        effects = {
+                            add_mechanism_field = { target = self  field = targets_seen  value = 1 }
+                            set_component_field = {
+                                target = target
+                                component = dillen.espionage.cover
+                                field = alerted
+                                value = yes
+                            }
+                        }
+                    }
+                }
+            }
+
+            // --- mission lifecycle and the result event ------------------
+            //
+            // The mission completes: it files its finding and transitions to
+            // a terminal lifecycle state, which is what stops the blocks
+            // above without needing a separate guard field to be checked
+            // everywhere.
+            effect_block = {
+                scope = { root = invocation name = self }
+                trigger = {
+                    and = {
+                        predicate = {
+                            compare = {
+                                left = { field = { source = mechanism  context = self  name = reported } }
+                                op = eq
+                                right = { constant = no }
+                            }
+                        }
+                        predicate = {
+                            compare = {
+                                left = { field = { source = mechanism  context = self  name = cycles } }
+                                op = gte
+                                right = { field = { source = mechanism  context = self  name = cycle_limit } }
+                            }
+                        }
+                    }
+                }
+                effects = {
+                    set_mechanism_field = { target = self  field = reported  value = yes }
+                    // The result, raised as a Contract with no target, so
+                    // it reaches every provider and names none of them.
+                    invoke_capability = {
+                        capability = dillen.espionage.finding_filed
+                        delay = 1
+                        priority = 5
+                        payload = {
+                            field = { source = mechanism  context = self  name = collected }
+                        }
+                    }
+                    transition_lifecycle = { target = self  state = completed }
+                }
+            }
+        }
+    }
+}

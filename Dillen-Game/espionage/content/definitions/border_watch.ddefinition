@@ -1,0 +1,16 @@
+mechanism_definition = {
+    name = dillen.espionage.border_watch
+    mechanism = dillen.espionage.mission
+    schema_version = 1
+    algorithm = dillen.espionage.mission_algorithm
+    algorithm_version = 1
+    fields = { clearance = 1  cycle_limit = 2 }
+    roles = {
+        agency = {
+            entity = {
+                entity_type = dillen.espionage.agency
+                definition = dillen.espionage.southward_bureau
+            }
+        }
+    }
+}

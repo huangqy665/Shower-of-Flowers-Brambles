@@ -1,0 +1,10 @@
+// Provides the Contract the legislature raises. Nothing here names a
+// legislature, and nothing in the legislature names this.
+mechanism_definition = {
+    name = dillen.politics.law_register
+    mechanism = dillen.politics.register
+    schema_version = 1
+    algorithm = dillen.politics.register_algorithm
+    algorithm_version = 1
+    provides_capabilities = { dillen.politics.law_adopted }
+}

@@ -1,0 +1,15 @@
+static_definition_table = {
+    type = dillen.politics.institution
+    schema_version = 1
+    name_prefix = dillen.politics.institution_
+
+    columns = {
+        column = { name = label }
+        column = { name = authority_floor }
+    }
+
+    rows = {
+        row = { assembly  "Standing Assembly"  0.0 }
+        row = { tribunal  "High Tribunal"      6.0 }
+    }
+}

@@ -1,0 +1,12 @@
+package_manifest = {
+    name = dillen.espionage.mechanism
+    version_major = 1
+    version_minor = 0
+    version_patch = 0
+    role = mechanism
+    content_digest = "b3c65b6d829dff3469c1e8e0025cdf067c5937a9d4e26b0aea34e930810b6c13"
+    load_priority = 10
+    dependencies = {
+        dependency = { name = dillen.espionage.contracts  minimum_major = 1 minimum_minor = 0 minimum_patch = 0  maximum_major = 2 maximum_minor = 0 maximum_patch = 0  required = yes }
+    }
+}

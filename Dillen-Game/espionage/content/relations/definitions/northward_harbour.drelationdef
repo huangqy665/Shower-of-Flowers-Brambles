@@ -1,0 +1,9 @@
+relation_definition = {
+    name = dillen.espionage.northward_harbour
+    relation = dillen.espionage.watches
+    schema_version = 1
+    source_entity_type = dillen.espionage.agency
+    source_definition = dillen.espionage.northward_bureau
+    target_entity_type = dillen.espionage.target
+    target_definition = dillen.espionage.harbour
+}

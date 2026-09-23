@@ -1,0 +1,16 @@
+package_manifest = {
+    name = dillen.politics.contracts
+    version_major = 1
+    version_minor = 0
+    version_patch = 0
+    role = contract
+    content_digest = "05346ae286c9b241a84607e934d2cb5d78a3a0a66074a4f7856f169adfd77b1f"
+    load_priority = 0
+    // The Contract Package advertises the Capability it defines. The Ruleset's
+    // requirement resolves against what Packages in the lock PROVIDE, not
+    // against the contract registry alone -- a mechanism_definition's own
+    // provides_capabilities says who answers it, which is a different claim.
+    provides = {
+        capability = { name = dillen.politics.law_adopted  version = 1 }
+    }
+}

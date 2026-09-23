@@ -1,0 +1,11 @@
+// The other end of the cross-mechanism chain. It names no legislature and no
+// law: it answers a Capability contract, and that is all it knows.
+mechanism_template = {
+    name = dillen.politics.register
+    version = 1
+    fields = {
+        field = { name = recorded      kind = integer  required = yes  default = 0 }
+        field = { name = last_shift    kind = decimal  required = yes  default = 0.0 }
+        field = { name = acknowledged  kind = integer  required = yes  default = 0 }
+    }
+}

@@ -1,0 +1,58 @@
+// The receiving end of the cross-mechanism chain.
+//
+// It answers a Capability contract. It does not know which mechanism raised
+// it, how many there are, or what a law is -- only that the contract it
+// provides was invoked and carried a payload of a declared shape. That is the
+// whole point of routing a notification through a Contract: replacing the
+// legislature with a different implementation changes nothing here.
+//
+// This is also what the `capability_invoked` Trigger is for. A Capability is
+// delivered on an inbox event type in its own hash domain, unreachable from
+// `scheduled_event`, so without this form the invocation above could be
+// raised and nothing written as a semantic program could answer it.
+algorithm_descriptor = {
+    name = dillen.politics.register_algorithm
+    version = 1
+    backend = declarative
+    entry_points = { create event }
+    deterministic = yes
+    execution_policy = { instruction_budget = 128  failure_policy = fail_instance }
+
+    semantic_program = {
+        create = {
+            effect_block = {
+                scope = { root = invocation name = self }
+                effects = {
+                    transition_lifecycle = { target = self state = active }
+                }
+            }
+        }
+
+        event = {
+            effect_block = {
+                scope = { root = invocation name = self }
+                trigger = {
+                    capability_invoked = {
+                        capability = dillen.politics.law_adopted
+                    }
+                }
+                effects = {
+                    add_mechanism_field = {
+                        target = self
+                        field = recorded
+                        value = 1
+                    }
+                    // The value the legislature sent, recorded as received.
+                    // A probe can check it against the law table, which is
+                    // what makes this a chain rather than two mechanisms
+                    // that happen to both count.
+                    set_mechanism_field = {
+                        target = self
+                        field = last_shift
+                        value = { event_payload = yes }
+                    }
+                }
+            }
+        }
+    }
+}

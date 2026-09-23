@@ -1,0 +1,7 @@
+// The cross-mechanism contract. The legislature raises it; the register
+// answers it. Neither names the other.
+capability_contract = {
+    name = dillen.politics.law_adopted
+    version = 1
+    deterministic = yes
+}

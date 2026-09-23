@@ -1,0 +1,12 @@
+package_manifest = {
+    name = dillen.espionage.contracts
+    version_major = 1
+    version_minor = 0
+    version_patch = 0
+    role = contract
+    content_digest = "02eb4d3bc1d073ec83ecc11ec26370006a7ecc541a2e2beccce5ca3e84d49786"
+    load_priority = 0
+    provides = {
+        capability = { name = dillen.espionage.finding_filed  version = 1 }
+    }
+}

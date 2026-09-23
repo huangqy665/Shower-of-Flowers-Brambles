@@ -1,0 +1,17 @@
+// A dossier: one piece of standing intelligence, filed at a clearance tier.
+//
+// `clearance` is what makes visibility layered rather than a flag. A mission
+// does not receive a filtered copy of this table -- it iterates the table and
+// a Scope filter decides, per row, whether this mission may see it. Two
+// missions running the same program over the same table therefore see
+// different sets, which is the property the probe checks.
+static_definition_schema = {
+    name = dillen.espionage.dossier
+    version = 1
+
+    fields = {
+        field = { name = label      kind = string   required = yes  minimum_size = 1 }
+        field = { name = clearance  kind = integer  required = yes  minimum_number = 0  maximum_number = 3 }
+        field = { name = weight     kind = decimal  required = yes  minimum_number = 0 }
+    }
+}

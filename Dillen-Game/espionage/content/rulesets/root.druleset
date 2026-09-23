@@ -1,0 +1,40 @@
+// The intelligence reference build.
+//
+// Like politics, it names no Static Definition: the dossier table arrives
+// because the mission Algorithm declared it iterates that type.
+root_ruleset = {
+    name = dillen.espionage.root
+    version = 1
+
+    required_packages = {
+        requirement = { name = dillen.espionage.contracts  minimum_major = 1 minimum_minor = 0 minimum_patch = 0  maximum_major = 2 maximum_minor = 0 maximum_patch = 0 }
+        requirement = { name = dillen.espionage.mechanism  minimum_major = 1 minimum_minor = 0 minimum_patch = 0  maximum_major = 2 maximum_minor = 0 maximum_patch = 0 }
+        requirement = { name = dillen.espionage.content    minimum_major = 1 minimum_minor = 0 minimum_patch = 0  maximum_major = 2 maximum_minor = 0 maximum_patch = 0 }
+    }
+
+    required_schemas = {
+        dillen.espionage.mission = 1
+        dillen.espionage.analyst = 1
+    }
+    required_components = {
+        dillen.espionage.cover = 1
+    }
+    required_relations = {
+        dillen.espionage.watches = 1
+    }
+    required_algorithms = {
+        dillen.espionage.mission_algorithm = 1
+        dillen.espionage.analyst_algorithm = 1
+    }
+    required_capabilities = {
+        requirement = { name = dillen.espionage.finding_filed  minimum_version = 1  maximum_version = 2 }
+    }
+    required_definitions = {
+        requirement = { mechanism = dillen.espionage.mission  name = dillen.espionage.deep_survey }
+        requirement = { mechanism = dillen.espionage.mission  name = dillen.espionage.border_watch }
+        requirement = { mechanism = dillen.espionage.analyst   name = dillen.espionage.findings_desk }
+    }
+    required_entity_definitions = { all = yes }
+    required_relation_definitions = { all = yes }
+    required_spawns = { all = yes }
+}

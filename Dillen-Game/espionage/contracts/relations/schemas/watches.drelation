@@ -1,0 +1,10 @@
+// The subject-target relation. An agency watches a target; the mission
+// traverses this edge to find what it is allowed to act on, rather than being
+// handed a target by binding.
+relation_schema = {
+    name = dillen.espionage.watches
+    version = 1
+    source_type = dillen.espionage.agency
+    target_type = dillen.espionage.target
+    allow_self = no
+}

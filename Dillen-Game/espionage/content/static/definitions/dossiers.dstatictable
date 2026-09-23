@@ -1,0 +1,18 @@
+static_definition_table = {
+    type = dillen.espionage.dossier
+    schema_version = 1
+    name_prefix = dillen.espionage.dossier_
+
+    columns = {
+        column = { name = label }
+        column = { name = clearance }
+        column = { name = weight }
+    }
+
+    rows = {
+        row = { manifest  "Port Manifest"      0  1.0 }
+        row = { roster    "Garrison Roster"    1  2.0 }
+        row = { cipher    "Fleet Cipher"       2  4.0 }
+        row = { ledger    "Treasury Ledger"    3  8.0 }
+    }
+}

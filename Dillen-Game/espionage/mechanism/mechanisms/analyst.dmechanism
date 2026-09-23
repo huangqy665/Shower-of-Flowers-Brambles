@@ -1,0 +1,10 @@
+// The result end. It knows an Event type and a payload shape, nothing else --
+// not how many missions there are, not what a dossier is.
+mechanism_template = {
+    name = dillen.espionage.analyst
+    version = 1
+    fields = {
+        field = { name = filed        kind = integer  required = yes  default = 0 }
+        field = { name = last_weight  kind = decimal  required = yes  default = 0.0 }
+    }
+}

@@ -1,0 +1,6 @@
+mechanism_spawn = {
+    name = dillen.politics.law_register_open
+    mechanism = dillen.politics.register
+    definition = dillen.politics.law_register
+    count = 1
+}

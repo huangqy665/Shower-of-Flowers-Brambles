@@ -1,0 +1,10 @@
+// Held on the target, not the agency: what a target exposes is the target's
+// own state, and it outlives whoever is currently watching.
+component_schema = {
+    name = dillen.espionage.cover
+    version = 1
+    fields = {
+        field = { name = exposure  kind = decimal  required = yes  default = 0.0 }
+        field = { name = alerted   kind = boolean  required = yes  default = no }
+    }
+}

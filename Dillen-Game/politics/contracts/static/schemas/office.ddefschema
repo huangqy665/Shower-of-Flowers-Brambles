@@ -1,0 +1,10 @@
+// An office: contributes standing authority while it is filled.
+static_definition_schema = {
+    name = dillen.politics.office
+    version = 1
+
+    fields = {
+        field = { name = label           kind = string   required = yes  minimum_size = 1 }
+        field = { name = authority_gain  kind = decimal  required = yes  minimum_number = 0 }
+    }
+}

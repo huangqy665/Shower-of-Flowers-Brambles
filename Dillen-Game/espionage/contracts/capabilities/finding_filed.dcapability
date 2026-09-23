@@ -1,0 +1,13 @@
+// The cross-mechanism contract. A mission raises it on completion; whatever
+// provides it answers.
+//
+// A Capability rather than a scheduled Event on purpose: omitting `target` on
+// invoke_capability broadcasts to every provider in the lock, so the sender
+// names a contract and nothing else. A scheduled Event cannot do that -- an
+// empty target means "the current Scope item", so an Event chain has to name
+// the receiving mechanism's type, which couples the two ends.
+capability_contract = {
+    name = dillen.espionage.finding_filed
+    version = 1
+    deterministic = yes
+}

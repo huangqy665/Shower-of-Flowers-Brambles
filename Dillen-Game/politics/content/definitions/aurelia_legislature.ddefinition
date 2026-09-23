@@ -1,0 +1,16 @@
+mechanism_definition = {
+    name = dillen.politics.aurelia_legislature
+    mechanism = dillen.politics.legislature
+    schema_version = 1
+    algorithm = dillen.politics.legislature_algorithm
+    algorithm_version = 1
+    fields = { session_limit = 3 }
+    roles = {
+        seat = {
+            entity = {
+                entity_type = dillen.politics.polity
+                definition = dillen.politics.aurelia
+            }
+        }
+    }
+}

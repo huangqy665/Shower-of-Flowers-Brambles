@@ -1,0 +1,16 @@
+static_definition_table = {
+    type = dillen.politics.office
+    schema_version = 1
+    name_prefix = dillen.politics.office_
+
+    columns = {
+        column = { name = label }
+        column = { name = authority_gain }
+    }
+
+    rows = {
+        row = { chair     "Presiding Chair"   3.0 }
+        row = { recorder  "Recorder"          1.5 }
+        row = { envoy     "Standing Envoy"    0.5 }
+    }
+}

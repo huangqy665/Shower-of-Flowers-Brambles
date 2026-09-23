@@ -1,0 +1,18 @@
+// One mission, bound to one agency. Its clearance is what the Scope filter
+// compares against, so the same algorithm sees a different table per mission.
+mechanism_template = {
+    name = dillen.espionage.mission
+    version = 1
+    fields = {
+        field = { name = clearance      kind = integer  required = yes  default = 1 }
+        field = { name = visible        kind = integer  required = yes  default = 0 }
+        field = { name = collected      kind = decimal  required = yes  default = 0.0 }
+        field = { name = targets_seen   kind = integer  required = yes  default = 0 }
+        field = { name = cycles         kind = integer  required = yes  default = 0 }
+        field = { name = cycle_limit    kind = integer  required = yes  default = 2 }
+        field = { name = reported       kind = boolean  required = yes  default = no }
+    }
+    roles = {
+        role = { name = agency  reference_kind = entity  minimum_count = 1  maximum_count = 1 }
+    }
+}

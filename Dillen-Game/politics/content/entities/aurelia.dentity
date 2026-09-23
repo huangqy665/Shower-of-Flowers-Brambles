@@ -1,0 +1,11 @@
+entity_definition = {
+    name = dillen.politics.aurelia
+    entity_type = dillen.politics.polity
+    components = {
+        component = {
+            type = dillen.politics.standing
+            schema_version = 1
+            fields = { authority = 0.0  stability = 50.0 }
+        }
+    }
+}

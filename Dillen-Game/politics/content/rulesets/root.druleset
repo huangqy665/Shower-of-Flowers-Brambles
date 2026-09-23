@@ -1,0 +1,47 @@
+// The politics reference build.
+//
+// It names no Static Definition at all. Every law, institution and office it
+// holds arrives because an Algorithm declared that it iterates that type, or
+// because a selected law references it -- which is the reachability the
+// type-level Scope root introduced, and the reason this package needs no
+// requirement block per table row.
+root_ruleset = {
+    name = dillen.politics.root
+    version = 1
+
+    required_packages = {
+        requirement = { name = dillen.politics.contracts  minimum_major = 1 minimum_minor = 0 minimum_patch = 0  maximum_major = 2 maximum_minor = 0 maximum_patch = 0 }
+        requirement = { name = dillen.politics.mechanism  minimum_major = 1 minimum_minor = 0 minimum_patch = 0  maximum_major = 2 maximum_minor = 0 maximum_patch = 0 }
+        requirement = { name = dillen.politics.content    minimum_major = 1 minimum_minor = 0 minimum_patch = 0  maximum_major = 2 maximum_minor = 0 maximum_patch = 0 }
+    }
+
+    required_schemas = {
+        dillen.politics.legislature = 1
+        dillen.politics.register = 1
+    }
+    required_components = {
+        dillen.politics.standing = 1
+    }
+    required_algorithms = {
+        dillen.politics.legislature_algorithm = 1
+        dillen.politics.register_algorithm = 1
+    }
+    required_capabilities = {
+        // maximum_version is EXCLUSIVE (CapabilityRequirement stores it as
+        // maximumExclusive), so 1..2 is "version 1 only". Writing 1..1 makes
+        // an empty range, and the Capability Effect below then fails to find
+        // a compatible contract at compile time.
+        requirement = { name = dillen.politics.law_adopted  minimum_version = 1  maximum_version = 2 }
+    }
+    required_definitions = {
+        requirement = { mechanism = dillen.politics.legislature  name = dillen.politics.aurelia_legislature }
+        requirement = { mechanism = dillen.politics.register     name = dillen.politics.law_register }
+    }
+    required_entity_definitions = {
+        requirement = { entity_type = dillen.politics.polity  name = dillen.politics.aurelia }
+    }
+    required_spawns = {
+        requirement = { mechanism = dillen.politics.legislature  definition = dillen.politics.aurelia_legislature  name = dillen.politics.aurelia_legislature_seated }
+        requirement = { mechanism = dillen.politics.register     definition = dillen.politics.law_register         name = dillen.politics.law_register_open }
+    }
+}

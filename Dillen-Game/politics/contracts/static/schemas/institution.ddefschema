@@ -1,0 +1,11 @@
+// An institution: what must be standing before a law of its kind can be
+// adopted.
+static_definition_schema = {
+    name = dillen.politics.institution
+    version = 1
+
+    fields = {
+        field = { name = label            kind = string   required = yes  minimum_size = 1 }
+        field = { name = authority_floor  kind = decimal  required = yes  minimum_number = 0 }
+    }
+}

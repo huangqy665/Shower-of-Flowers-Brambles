@@ -1,0 +1,212 @@
+// The politics reference mechanism, as a single semantic program.
+//
+// Section 4.7 asks this domain to prove five things. Each is one block below,
+// and none of them needs the Kernel to know a political word: what makes this
+// "politics" lives entirely in the Contract and Content Packages, while the
+// Kernel sees a Mechanism reading typed Static Definitions, comparing fields,
+// writing its own state and raising a Capability.
+//
+//   Definitions   -- law / institution / office are Static Definition types,
+//                    iterated by type rather than named one at a time.
+//   Eligibility   -- a Trigger comparing this body's accrued authority
+//                    against the cost the law itself declares.
+//   Periodic      -- the tick stage accrues authority from the office table
+//                    and counts sessions.
+//   State switch  -- `adjourned` flips when the session limit is reached, and
+//                    every legislating block is gated on it.
+//   Notification  -- adopting a law raises a Capability whose provider is
+//                    some other mechanism this one never names.
+algorithm_descriptor = {
+    name = dillen.politics.legislature_algorithm
+    version = 1
+    backend = declarative
+    entry_points = { create tick }
+    deterministic = yes
+    execution_policy = { instruction_budget = 512  failure_policy = fail_instance }
+
+    semantic_program = {
+        create = {
+            effect_block = {
+                scope = { root = invocation name = self }
+                effects = {
+                    transition_lifecycle = { target = self state = active }
+                }
+            }
+        }
+
+        tick = {
+            // --- periodic change -----------------------------------------
+            //
+            // Authority accrues from every office that exists, which is the
+            // office table iterated by type. Before static_definition_type
+            // this had to be one Spawn per office, which made a data table
+            // into instance count.
+            effect_block = {
+                scope = { root = invocation name = self }
+                trigger = {
+                    compare = {
+                        left = { field = { source = mechanism  context = self  name = adjourned } }
+                        op = eq
+                        right = { constant = no }
+                    }
+                }
+                effects = {
+                    add_mechanism_field = { target = self  field = sessions  value = 1 }
+                }
+                blocks = {
+                    effect_block = {
+                        scope = {
+                            root = static_definition_type
+                            definition_type = dillen.politics.office
+                            name = office
+                        }
+                        effects = {
+                            add_mechanism_field = {
+                                target = self
+                                field = authority
+                                value = {
+                                    field = {
+                                        source = static_definition
+                                        context = office
+                                        name = authority_gain
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // --- eligibility, adoption and notification ------------------
+            //
+            // One pass over the law table. The Trigger is the eligibility
+            // rule: this body's authority against the cost the law declares.
+            // Both sides are typed field reads, so a law whose cost field
+            // were misspelled fails to load rather than silently never
+            // applying.
+            effect_block = {
+                scope = { root = invocation name = self }
+                trigger = {
+                    compare = {
+                        left = { field = { source = mechanism  context = self  name = adjourned } }
+                        op = eq
+                        right = { constant = no }
+                    }
+                }
+                blocks = {
+                    effect_block = {
+                        scope = {
+                            root = static_definition_type
+                            definition_type = dillen.politics.law
+                            name = law
+                        }
+                        trigger = {
+                            compare = {
+                                left = {
+                                    field = { source = mechanism  context = self  name = authority }
+                                }
+                                op = gte
+                                right = {
+                                    field = {
+                                        source = static_definition
+                                        context = law
+                                        name = authority_cost
+                                    }
+                                }
+                            }
+                        }
+                        effects = {
+                            add_mechanism_field = {
+                                target = self
+                                field = adopted
+                                value = 1
+                            }
+                            // Cross-mechanism notification. Names a Contract,
+                            // never a provider.
+                            //
+                            // The payload is the shift the law declares, read
+                            // straight off the Definition -- so the value the
+                            // provider records can be checked against the
+                            // table rather than against this program.
+                            invoke_capability = {
+                                capability = dillen.politics.law_adopted
+                                delay = 1
+                                priority = 10
+                                payload = {
+                                    field = {
+                                        source = static_definition
+                                        context = law
+                                        name = stability_shift
+                                    }
+                                }
+                            }
+                        }
+                        blocks = {
+                            // One level deeper, through the role, to reach
+                            // the polity itself. Scopes nest lexically, so
+                            // `law` is still in view here -- which is the
+                            // only way one block can read the rule and write
+                            // the Entity the rule applies to.
+                            //
+                            // Stability lives on the Entity rather than in
+                            // this mechanism because it outlives any one
+                            // legislature: replace the body and the polity
+                            // keeps its standing.
+                            effect_block = {
+                                scope = { root = role  role = seat  name = polity }
+                                effects = {
+                                    set_component_field = {
+                                        target = polity
+                                        component = dillen.politics.standing
+                                        field = stability
+                                        value = {
+                                            field = {
+                                                source = static_definition
+                                                context = law
+                                                name = stability_shift
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // --- the state switch ----------------------------------------
+            //
+            // Last, so the session that reaches the limit still legislates.
+            // Gating every block above on this field is what makes the switch
+            // mean something rather than just being recorded.
+            effect_block = {
+                scope = { root = invocation name = self }
+                trigger = {
+                    and = {
+                        predicate = {
+                            compare = {
+                                left = { field = { source = mechanism  context = self  name = adjourned } }
+                                op = eq
+                                right = { constant = no }
+                            }
+                        }
+                        predicate = {
+                            compare = {
+                                left = { field = { source = mechanism  context = self  name = sessions } }
+                                op = gte
+                                right = { field = { source = mechanism  context = self  name = session_limit } }
+                            }
+                        }
+                    }
+                }
+                effects = {
+                    set_mechanism_field = {
+                        target = self
+                        field = adjourned
+                        value = yes
+                    }
+                }
+            }
+        }
+    }
+}

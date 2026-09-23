@@ -1,0 +1,47 @@
+// The result end of the intelligence chain.
+//
+// It provides a Capability contract and counts what arrives. It does not know
+// how many missions exist, what a dossier is, or what clearance means --
+// swapping the mission Package for another implementation of the same
+// contract changes nothing here.
+algorithm_descriptor = {
+    name = dillen.espionage.analyst_algorithm
+    version = 1
+    backend = declarative
+    entry_points = { create event }
+    deterministic = yes
+    execution_policy = { instruction_budget = 128  failure_policy = fail_instance }
+
+    semantic_program = {
+        create = {
+            effect_block = {
+                scope = { root = invocation name = self }
+                effects = {
+                    transition_lifecycle = { target = self state = active }
+                }
+            }
+        }
+
+        event = {
+            effect_block = {
+                scope = { root = invocation name = self }
+                trigger = {
+                    capability_invoked = {
+                        capability = dillen.espionage.finding_filed
+                    }
+                }
+                effects = {
+                    add_mechanism_field = { target = self  field = filed  value = 1 }
+                    // The weight the mission collected, recorded as received,
+                    // so a probe can check it against the dossier table that
+                    // mission was allowed to see.
+                    set_mechanism_field = {
+                        target = self
+                        field = last_weight
+                        value = { event_payload = yes }
+                    }
+                }
+            }
+        }
+    }
+}

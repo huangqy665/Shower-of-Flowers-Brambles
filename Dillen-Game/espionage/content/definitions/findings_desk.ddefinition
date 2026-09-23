@@ -1,0 +1,8 @@
+mechanism_definition = {
+    name = dillen.espionage.findings_desk
+    mechanism = dillen.espionage.analyst
+    schema_version = 1
+    algorithm = dillen.espionage.analyst_algorithm
+    algorithm_version = 1
+    provides_capabilities = { dillen.espionage.finding_filed }
+}

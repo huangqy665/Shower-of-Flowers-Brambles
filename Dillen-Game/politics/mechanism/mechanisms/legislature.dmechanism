@@ -1,0 +1,19 @@
+// The periodic actor. One instance governs one polity.
+mechanism_template = {
+    name = dillen.politics.legislature
+    version = 1
+    fields = {
+        // Accrued each session from the offices that are filled.
+        field = { name = authority    kind = decimal  required = yes  default = 0.0 }
+        field = { name = sessions     kind = integer  required = yes  default = 0 }
+        field = { name = adopted      kind = integer  required = yes  default = 0 }
+        // The state switch: once the session limit is reached the body stops
+        // legislating, which is a field the Trigger reads rather than a
+        // lifecycle the Kernel would have to know the meaning of.
+        field = { name = adjourned    kind = boolean  required = yes  default = no }
+        field = { name = session_limit kind = integer required = yes  default = 3 }
+    }
+    roles = {
+        role = { name = seat  reference_kind = entity  minimum_count = 1  maximum_count = 1 }
+    }
+}

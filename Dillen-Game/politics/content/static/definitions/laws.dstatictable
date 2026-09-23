@@ -1,0 +1,23 @@
+static_definition_table = {
+    type = dillen.politics.law
+    schema_version = 1
+    name_prefix = dillen.politics.law_
+
+    columns = {
+        column = { name = label }
+        column = { name = authority_cost }
+        column = { name = stability_shift }
+        column = {
+            name = institution
+            reference_type = dillen.politics.institution
+            reference_prefix = dillen.politics.institution_
+        }
+    }
+
+    rows = {
+        row = { census    "Standing Census"    2.0   1.5  assembly }
+        row = { tithe     "Common Tithe"       4.5  -2.0  assembly }
+        row = { appeals   "Court of Appeals"   9.0   3.0  tribunal }
+        row = { levy      "Extraordinary Levy" 25.0 -5.0  tribunal }
+    }
+}

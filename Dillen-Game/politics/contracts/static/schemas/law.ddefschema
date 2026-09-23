@@ -1,0 +1,21 @@
+// A law: the rule table the legislature iterates.
+//
+// `institution` is a typed static reference, so a law cannot name an
+// institution that does not exist -- the Registry refuses a dangling
+// reference at freeze, before anything runs.
+static_definition_schema = {
+    name = dillen.politics.law
+    version = 1
+
+    fields = {
+        field = { name = label           kind = string   required = yes  minimum_size = 1 }
+        field = { name = authority_cost  kind = decimal  required = yes  minimum_number = 0 }
+        field = { name = stability_shift kind = decimal  required = yes }
+        field = {
+            name = institution
+            kind = reference
+            reference_type = dillen.politics.institution
+            required = yes
+        }
+    }
+}

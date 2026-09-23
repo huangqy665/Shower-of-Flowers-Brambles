@@ -1,0 +1,16 @@
+mechanism_definition = {
+    name = dillen.espionage.deep_survey
+    mechanism = dillen.espionage.mission
+    schema_version = 1
+    algorithm = dillen.espionage.mission_algorithm
+    algorithm_version = 1
+    fields = { clearance = 3  cycle_limit = 2 }
+    roles = {
+        agency = {
+            entity = {
+                entity_type = dillen.espionage.agency
+                definition = dillen.espionage.northward_bureau
+            }
+        }
+    }
+}

@@ -1,0 +1,11 @@
+presentation_asset = {
+    name = dillen.map.runtime_gui
+    kind = gui_source
+    asset = runtime_gui.gui
+    asset_digest = "5c365eb784f09e22e61b8ba88bc9ee0740fac228a993d05aabbaad03c4a6e661"
+    properties = {
+        format = clausewitz_gui_v1
+        load_order = 100
+        entry_window = dillen_map_runtime_gui
+    }
+}

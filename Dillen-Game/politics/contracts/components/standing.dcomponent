@@ -1,0 +1,10 @@
+// The polity's own political state, held on the Entity rather than in the
+// mechanism: several mechanisms read it, and it outlives any one of them.
+component_schema = {
+    name = dillen.politics.standing
+    version = 1
+    fields = {
+        field = { name = authority  kind = decimal  required = yes  default = 0.0 }
+        field = { name = stability  kind = decimal  required = yes  default = 50.0 }
+    }
+}

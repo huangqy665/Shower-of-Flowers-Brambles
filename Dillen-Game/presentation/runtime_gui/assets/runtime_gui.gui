@@ -1,0 +1,33 @@
+guiTypes = {
+    windowType = {
+        name = "dillen_map_runtime_gui"
+        fullScreen = yes
+        position = { x = 0 y = 0 }
+        size = { x = 0 y = 0 }
+        orientation = "UPPER_LEFT"
+
+        colorboxType = {
+            name = "dillen_map_runtime_gui_raise"
+            position = { x = 12 y = 12 }
+            size = { x = 32 y = 20 }
+            color = { 0.25 0.78 1.0 }
+            opacity = 0.8
+            orientation = "UPPER_RIGHT"
+            enabledWhen = "subject.available"
+            onPress = "raise"
+            z = 1000
+        }
+
+        colorboxType = {
+            name = "dillen_map_runtime_gui_lower"
+            position = { x = 50 y = 12 }
+            size = { x = 32 y = 20 }
+            color = { 1.0 0.42 0.28 }
+            opacity = 0.8
+            orientation = "UPPER_RIGHT"
+            enabledWhen = "subject.available"
+            onPress = "lower"
+            z = 1000
+        }
+    }
+}

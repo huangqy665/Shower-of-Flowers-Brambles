@@ -1,0 +1,21 @@
+// Replaceable: swap this Package for another that provides the same
+// Capability and satisfies the same Templates, and the content below is
+// unchanged. That is what section 4.7 means by a replaceable Mechanism
+// Package.
+package_manifest = {
+    name = dillen.politics.mechanism
+    version_major = 1
+    version_minor = 0
+    version_patch = 0
+    role = mechanism
+    content_digest = "7186d0ba8359583457dff38939e3b1b12258f8f42f81159d7d0b495be5b4e2bf"
+    load_priority = 10
+    dependencies = {
+        dependency = {
+            name = dillen.politics.contracts
+            minimum_major = 1  minimum_minor = 0  minimum_patch = 0
+            maximum_major = 2  maximum_minor = 0  maximum_patch = 0
+            required = yes
+        }
+    }
+}

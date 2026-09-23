@@ -1,0 +1,11 @@
+entity_definition = {
+    name = dillen.espionage.harbour
+    entity_type = dillen.espionage.target
+    components = {
+        component = {
+            type = dillen.espionage.cover
+            schema_version = 1
+            fields = { exposure = 0.0  alerted = no }
+        }
+    }
+}
