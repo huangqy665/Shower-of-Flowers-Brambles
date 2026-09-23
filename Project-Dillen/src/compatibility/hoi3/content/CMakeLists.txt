@@ -1,6 +1,10 @@
 dillen_add_component(
     project_dillen_hoi3_content
     SOURCES
+        building_definition.cpp
+        building_definition.hpp
+        building_definition_registry.cpp
+        building_definition_registry.hpp
         country_definition.hpp
         country_definition_registry.cpp
         country_definition_registry.hpp
@@ -54,6 +58,8 @@ dillen_add_component(
         war_history_registry.cpp
         war_history_registry.hpp
     PUBLIC_INCLUDE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}"
+    PUBLIC_LINKS
+        dillen::hash_register
 )
 
 add_library(

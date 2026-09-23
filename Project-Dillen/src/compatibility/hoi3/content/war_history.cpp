@@ -1,11 +1,11 @@
 #include "war_history.hpp"
 
+#include "hash_primitive.hpp"
+
 namespace dillen::compatibility::hoi3::content {
 
 namespace {
 
-constexpr std::uint64_t kFnvOffset = 14695981039346656037ULL;
-constexpr std::uint64_t kFnvPrime = 1099511628211ULL;
 
 }
 
@@ -78,14 +78,10 @@ WarHistoryDefinitionId StableWarHistoryDefinitionId(
     std::string_view virtualPath
 )
 {
-    const std::string normalized = NormalizeWarHistoryPath(virtualPath);
-    std::uint64_t hash = kFnvOffset;
-    for (const unsigned char character : normalized)
-    {
-        hash ^= character;
-        hash *= kFnvPrime;
-    }
-    return {hash == 0 ? 1 : hash};
+    return {hash_register::HashSymbol(
+        "hoi3_war_history:",
+        NormalizeWarHistoryPath(virtualPath)
+    )};
 }
 
 }

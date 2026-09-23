@@ -2,6 +2,16 @@
 
 namespace dillen::compatibility::hoi3::content {
 
+BuildingDefinitionRegistry& DefinitionRegistry::Buildings() noexcept
+{
+    return buildings_;
+}
+
+const BuildingDefinitionRegistry& DefinitionRegistry::Buildings() const noexcept
+{
+    return buildings_;
+}
+
 CountryDefinitionRegistry& DefinitionRegistry::Countries() noexcept
 {
     return countries_;
@@ -136,6 +146,7 @@ void DefinitionRegistry::Clear()
     {
         return;
     }
+    buildings_.Clear();
     countries_.Clear();
     countryHistories_.Clear();
     diplomacyHistories_.Clear();
@@ -156,6 +167,7 @@ void DefinitionRegistry::Freeze()
     {
         return;
     }
+    buildings_.Freeze();
     countries_.Freeze();
     countryHistories_.Freeze();
     diplomacyHistories_.Freeze();

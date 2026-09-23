@@ -11,6 +11,8 @@ dillen_add_component(
         political_snapshot.hpp
         hoi3_1936_content_emitter.cpp
         hoi3_1936_content_emitter.hpp
+        hoi3_static_rules_emitter.cpp
+        hoi3_static_rules_emitter.hpp
     PUBLIC_INCLUDE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}"
     PUBLIC_LINKS
         dillen::compatibility::hoi3_content

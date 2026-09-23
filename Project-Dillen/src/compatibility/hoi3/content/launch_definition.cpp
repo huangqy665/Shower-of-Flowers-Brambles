@@ -1,19 +1,19 @@
 #include "launch_definition.hpp"
 
+#include "hash_primitive.hpp"
+
 namespace dillen::compatibility::hoi3::content {
 
 namespace {
 
-std::uint64_t Hash(std::string_view value, std::uint64_t domain) noexcept
-{
-    std::uint64_t hash = 1469598103934665603ULL ^ domain;
-    for (unsigned char byte : value)
-    {
-        hash ^= byte;
-        hash *= 1099511628211ULL;
-    }
-    return hash == 0 ? 1 : hash;
-}
+// Bookmark and Scenario used to seed the mixer with 'BOOK' and 'SCEN' rather
+// than prefix a domain string -- the only two HOI3 ids that separated their
+// domains at all. They separated from a basis of 1469598103934665603, which
+// is the FNV offset with a DIGIT MISSING: nineteen of its twenty. Nothing
+// depended on the exact basis, so nothing ever noticed.
+//
+// Both now carry a text domain like every other identity in the engine, off
+// the one mixer with the correct basis.
 
 std::string LowerAscii(std::string_view value)
 {
@@ -123,8 +123,12 @@ BookmarkDefinitionId StableBookmarkDefinitionId(
     std::string_view key
 )
 {
+    // An empty key stays the empty id: a bookmark nobody named is absent,
+    // not a bookmark called "".
     const std::string normalized = NormalizeBookmarkKey(key);
-    return {normalized.empty() ? 0 : Hash(normalized, 0x424F4F4BULL)};
+    return {normalized.empty()
+        ? 0
+        : hash_register::HashSymbol("hoi3_bookmark:", normalized)};
 }
 
 ScenarioDefinitionId StableScenarioDefinitionId(
@@ -132,7 +136,9 @@ ScenarioDefinitionId StableScenarioDefinitionId(
 )
 {
     const std::string normalized = NormalizeScenarioKey(key);
-    return {normalized.empty() ? 0 : Hash(normalized, 0x5343454EULL)};
+    return {normalized.empty()
+        ? 0
+        : hash_register::HashSymbol("hoi3_scenario:", normalized)};
 }
 
 }

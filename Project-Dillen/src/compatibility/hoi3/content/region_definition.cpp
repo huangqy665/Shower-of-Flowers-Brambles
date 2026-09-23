@@ -1,5 +1,7 @@
 #include "region_definition.hpp"
 
+#include "hash_primitive.hpp"
+
 #include <algorithm>
 
 namespace dillen::compatibility::hoi3::content {
@@ -37,15 +39,7 @@ RegionDefinitionId StableRegionDefinitionId(
     std::string_view name
 ) noexcept
 {
-    constexpr std::uint64_t kOffset = 14695981039346656037ULL;
-    constexpr std::uint64_t kPrime = 1099511628211ULL;
-    std::uint64_t value = kOffset;
-    for (const unsigned char character : name)
-    {
-        value ^= character;
-        value *= kPrime;
-    }
-    return {value};
+    return {hash_register::HashSymbol("hoi3_region:", name)};
 }
 
 bool RegionDefinition::HasFlag(std::string_view flag) const noexcept

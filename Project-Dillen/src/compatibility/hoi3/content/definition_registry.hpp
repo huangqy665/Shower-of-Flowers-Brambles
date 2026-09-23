@@ -1,5 +1,6 @@
 #pragma once
 
+#include "building_definition_registry.hpp"
 #include "country_definition_registry.hpp"
 #include "country_history_registry.hpp"
 #include "diplomacy_history_registry.hpp"
@@ -18,6 +19,8 @@ namespace dillen::compatibility::hoi3::content {
 class DefinitionRegistry
 {
 public:
+    BuildingDefinitionRegistry& Buildings() noexcept;
+    const BuildingDefinitionRegistry& Buildings() const noexcept;
     CountryDefinitionRegistry& Countries() noexcept;
     const CountryDefinitionRegistry& Countries() const noexcept;
     CountryHistoryRegistry& CountryHistories() noexcept;
@@ -47,6 +50,7 @@ public:
     bool IsFrozen() const noexcept;
 
 private:
+    BuildingDefinitionRegistry buildings_;
     CountryDefinitionRegistry countries_;
     CountryHistoryRegistry countryHistories_;
     DiplomacyHistoryRegistry diplomacyHistories_;

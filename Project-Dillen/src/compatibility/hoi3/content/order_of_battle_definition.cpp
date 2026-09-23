@@ -1,11 +1,11 @@
 #include "order_of_battle_definition.hpp"
 
+#include "hash_primitive.hpp"
+
 namespace dillen::compatibility::hoi3::content {
 
 namespace {
 
-constexpr std::uint64_t kFnvOffset = 14695981039346656037ULL;
-constexpr std::uint64_t kFnvPrime = 1099511628211ULL;
 
 }
 
@@ -78,18 +78,10 @@ OrderOfBattleDefinitionId StableOrderOfBattleDefinitionId(
     std::string_view virtualPath
 )
 {
-    const std::string normalized = NormalizeOrderOfBattlePath(virtualPath);
-    std::uint64_t hash = kFnvOffset;
-    for (unsigned char character : normalized)
-    {
-        hash ^= character;
-        hash *= kFnvPrime;
-    }
-    if (hash == 0)
-    {
-        hash = 1;
-    }
-    return {hash};
+    return {hash_register::HashSymbol(
+        "hoi3_order_of_battle:",
+        NormalizeOrderOfBattlePath(virtualPath)
+    )};
 }
 
 }

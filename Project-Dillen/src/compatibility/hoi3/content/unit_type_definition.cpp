@@ -1,6 +1,34 @@
 #include "unit_type_definition.hpp"
 
+#include <string>
+
+#include "hash_primitive.hpp"
+
 namespace dillen::compatibility::hoi3::content {
+
+namespace {
+
+// Folded before hashing, not while hashing.
+//
+// The loop this replaces lowercased each byte on its way into the mixer,
+// which works and hides what the identity actually is: the hash of a
+// NORMALISED name. Separating the two makes the normalisation something a
+// reader can see and a caller could reuse.
+std::string LowerAscii(std::string_view value)
+{
+    std::string lowered(value);
+    for (char& character : lowered)
+    {
+        if (character >= 'A' && character <= 'Z')
+        {
+            character = static_cast<char>(character - 'A' + 'a');
+        }
+    }
+    return lowered;
+}
+
+}
+
 
 UnitTypeDefinitionId::operator bool() const noexcept
 {
@@ -48,21 +76,10 @@ UnitTypeDefinitionId StableUnitTypeDefinitionId(
     std::string_view name
 ) noexcept
 {
-    constexpr std::uint64_t kOffset = 14695981039346656037ULL;
-    constexpr std::uint64_t kPrime = 1099511628211ULL;
-    std::uint64_t value = kOffset;
-    for (unsigned char character : name)
-    {
-        if (character >= 'A' && character <= 'Z')
-        {
-            character = static_cast<unsigned char>(
-                character - 'A' + 'a'
-            );
-        }
-        value ^= character;
-        value *= kPrime;
-    }
-    return {value};
+    return {hash_register::HashSymbol(
+        "hoi3_unit_type:",
+        LowerAscii(name)
+    )};
 }
 
 }
