@@ -12,6 +12,7 @@
 #include "template_registry.hpp"
 #include "war_history_slice.hpp"
 #include "world_builder.hpp"
+#include "hoi3_corpus_fixture.hpp"
 
 namespace {
 
@@ -59,16 +60,14 @@ bool CopyDirectoryFiles(
 
 bool CopyFixture(const std::filesystem::path& root)
 {
-    const std::filesystem::path repository =
-        std::filesystem::current_path();
     return CopyFile(
-            repository / "common/countries.txt",
+            dillen::testing::Hoi3CorpusPath("common/countries.txt"),
             root / "common/countries.txt")
         && CopyDirectoryFiles(
-            repository / "history/diplomacy",
+            dillen::testing::Hoi3CorpusPath("history/diplomacy"),
             root / "history/diplomacy")
         && CopyDirectoryFiles(
-            repository / "history/wars",
+            dillen::testing::Hoi3CorpusPath("history/wars"),
             root / "history/wars");
 }
 

@@ -113,9 +113,9 @@ struct Interface
                 session.Runtime().Query()
             )
         );
-        const kernel::PresentationAsset* binding = nullptr;
-        const kernel::PresentationAsset* ids = nullptr;
-        for (const kernel::PresentationAsset& asset
+        const presentation_contract::PresentationAsset* binding = nullptr;
+        const presentation_contract::PresentationAsset* ids = nullptr;
+        for (const presentation_contract::PresentationAsset& asset
             : session.PresentationAssets())
         {
             if (asset.kind == "ui_binding")
@@ -170,9 +170,7 @@ struct Interface
         translator.Resolve(view);
         if (panel.Bind(
                 session.Catalog(),
-                tree.Definition(),
-                tree.BoundFields(),
-                tree.View().boundFieldSlots,
+                tree.View(),
                 message)
             != presentation::MechanismPanelStatus::Ok)
         {

@@ -1,0 +1,64 @@
+static_definition_schema = {
+    name = dillen.test.region
+    version = 1
+
+    fields = {
+        field = {
+            name = label
+            kind = string
+            required = yes
+            minimum_size = 1
+        }
+        field = {
+            name = tier
+            kind = string
+            allowed_values = { core rim }
+            default = core
+        }
+        field = {
+            name = weight
+            kind = integer
+            minimum_number = 0
+            maximum_number = 100
+            default = 1
+        }
+        field = {
+            name = terrain
+            kind = reference
+            reference_type = dillen.test.terrain
+        }
+        field = {
+            name = tint
+            kind = list
+            minimum_size = 3
+            maximum_size = 3
+            element = {
+                kind = integer
+                minimum_number = 0
+                maximum_number = 255
+            }
+        }
+        field = {
+            name = metadata
+            kind = object
+            required = yes
+            fields = {
+                field = {
+                    name = priority
+                    kind = integer
+                    minimum_number = 0
+                    maximum_number = 10
+                    default = 1
+                }
+                field = {
+                    name = aliases
+                    kind = list
+                    maximum_size = 4
+                    element = {
+                        kind = string
+                    }
+                }
+            }
+        }
+    }
+}

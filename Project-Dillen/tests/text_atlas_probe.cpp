@@ -82,8 +82,8 @@ int main()
         return 1;
     }
 
-    const kernel::PresentationAsset* fontAsset = nullptr;
-    for (const kernel::PresentationAsset& asset : session.PresentationAssets())
+    const presentation_contract::PresentationAsset* fontAsset = nullptr;
+    for (const presentation_contract::PresentationAsset& asset : session.PresentationAssets())
     {
         if (asset.kind == "font")
         {
@@ -273,8 +273,8 @@ int main()
     // The control tree and the atlas are separate pieces; this is where they
     // have to agree. Every row the package declares must be able to show its
     // caption at the size the package declares.
-    const kernel::PresentationAsset* binding = nullptr;
-    for (const kernel::PresentationAsset& asset : session.PresentationAssets())
+    const presentation_contract::PresentationAsset* binding = nullptr;
+    for (const presentation_contract::PresentationAsset& asset : session.PresentationAssets())
     {
         if (asset.kind == "ui_binding")
         {
@@ -314,12 +314,11 @@ int main()
         // The slots the view compiled. A value control matches its field by
         // slot now, so a synthesised readout has to carry real ones.
         const presentation::CompiledPresentationView& view = tree.View();
-        for (std::size_t index = 0; index < view.boundFieldSlots.size();
-            ++index)
+        for (std::size_t index = 0; index < view.bindings.size(); ++index)
         {
             presentation::MechanismPanelField field;
-            field.label = view.boundFieldNames[index];
-            field.slot = view.boundFieldSlots[index];
+            field.label = view.bindings[index].field;
+            field.slot = view.bindings[index].slot;
             field.value = index == 0 ? 31 : 314159;
             field.isDecimal = index != 0;
             readout.fields.push_back(field);
@@ -360,12 +359,11 @@ int main()
         // The slots the view compiled. A value control matches its field by
         // slot now, so a synthesised readout has to carry real ones.
         const presentation::CompiledPresentationView& view = tree.View();
-        for (std::size_t index = 0; index < view.boundFieldSlots.size();
-            ++index)
+        for (std::size_t index = 0; index < view.bindings.size(); ++index)
         {
             presentation::MechanismPanelField field;
-            field.label = view.boundFieldNames[index];
-            field.slot = view.boundFieldSlots[index];
+            field.label = view.bindings[index].field;
+            field.slot = view.bindings[index].slot;
             field.value = index == 0 ? 31 : 314159;
             field.isDecimal = index != 0;
             readout.fields.push_back(field);
@@ -510,7 +508,7 @@ int main()
     // block far above it and nothing in the twenty thousand codepoints
     // between, which a single first/last cannot say.
     {
-        kernel::PresentationAsset split = *fontAsset;
+        presentation_contract::PresentationAsset split = *fontAsset;
         split.properties["codepoints"] = "48-57,65-70";
         presentation::TextAtlas ranged;
         Check(ranged.Load(split, message) == presentation::TextAtlasStatus::Ok,
@@ -537,7 +535,7 @@ int main()
     // Latin-1 and beyond, from the same face: the range is no longer capped
     // at 126, and the packer has to place whatever comes.
     {
-        kernel::PresentationAsset wide = *fontAsset;
+        presentation_contract::PresentationAsset wide = *fontAsset;
         wide.properties["codepoints"] = "32-126,0xA1-0xFF";
         presentation::TextAtlas latin;
         Check(latin.Load(wide, message) == presentation::TextAtlasStatus::Ok,
@@ -595,7 +593,7 @@ int main()
     // Latin ranges this project ships fit in one row at 4096 -- a gate that
     // could only use the default would pass whether the packer wrapped or not.
     {
-        kernel::PresentationAsset narrowAsset = *fontAsset;
+        presentation_contract::PresentationAsset narrowAsset = *fontAsset;
         narrowAsset.properties["atlas_max_width"] = "256";
         presentation::TextAtlas shelved;
         Check(shelved.Load(narrowAsset, message)
@@ -658,7 +656,7 @@ int main()
     // hollow .notdef box -- the substitution this layer refuses everywhere
     // else. This face has no CJK, so declaring some is the honest test.
     {
-        kernel::PresentationAsset absent = *fontAsset;
+        presentation_contract::PresentationAsset absent = *fontAsset;
         absent.properties["codepoints"] = "0x4E00-0x4E0F";
         presentation::TextAtlas refused;
         Check(refused.Load(absent, message)
@@ -666,7 +664,7 @@ int main()
             "codepoints the face does not have were accepted as boxes");
     }
     {
-        kernel::PresentationAsset malformed = *fontAsset;
+        presentation_contract::PresentationAsset malformed = *fontAsset;
         malformed.properties["codepoints"] = "32..126";
         presentation::TextAtlas refused;
         Check(refused.Load(malformed, message)
@@ -676,7 +674,7 @@ int main()
 
     // --- what the atlas refuses --------------------------------------------
     {
-        kernel::PresentationAsset bad = *fontAsset;
+        presentation_contract::PresentationAsset bad = *fontAsset;
         bad.assetDigest =
             "0000000000000000000000000000000000000000000000000000000000000000";
         presentation::TextAtlas refused;
@@ -685,7 +683,7 @@ int main()
             "a font whose payload does not match its digest was accepted");
     }
     {
-        kernel::PresentationAsset bad = *fontAsset;
+        presentation_contract::PresentationAsset bad = *fontAsset;
         bad.properties["pixel_size"] = "0";
         presentation::TextAtlas refused;
         Check(refused.Load(bad, message)

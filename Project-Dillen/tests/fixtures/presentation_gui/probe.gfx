@@ -1,0 +1,58 @@
+# Sprite declarations for gui_draw_list_probe.
+#
+# The sizes here are deliberately NOT the texture sizes. A sprite declaration
+# says how many frames a page holds; the page's real dimensions come from
+# whoever decoded it, which is why the draw list asks for them through a
+# callback. The probe answers with numbers stated in its own source, and every
+# expected rectangle is arithmetic on the two.
+
+spriteTypes = {
+
+	# One frame, so the source rect is the whole page.
+	spriteType = {
+		name = "GFX_probe_plain"
+		texturefile = "probe_plain.dds"
+		noOfFrames = 1
+	}
+
+	# Four frames laid out horizontally: each source rect is a quarter of the
+	# page's width. The probe drives frame selection through this.
+	spriteType = {
+		name = "GFX_probe_strip"
+		texturefile = "probe_strip.dds"
+		noOfFrames = 4
+	}
+
+	# The sprite a nine-slice widget draws.
+	spriteType = {
+		name = "GFX_probe_frame"
+		texturefile = "probe_frame.dds"
+		noOfFrames = 1
+	}
+}
+
+# The font style table.
+#
+# A widget writes `font = "probe_black"` and no such face is baked: the style
+# resolves to the face `probe_face`, drawn in the declared colour. That
+# indirection is the whole reason this table is parsed -- and it is exactly
+# what the real corpus does (`Arial12_black` resolves to the face `Arial14chi`
+# in black).
+bitmapfonts = {
+
+	bitmapfont = {
+		name = "probe_plain_font"
+		fontname = "probe_face"
+		color = 0xffffffff
+	}
+
+	bitmapfont = {
+		name = "probe_black"
+		fontname = "probe_face"
+		color = 0xff204060
+		color_override = {
+			W = { 255 255 255 }
+			R = { 255 50 50 }
+		}
+	}
+}

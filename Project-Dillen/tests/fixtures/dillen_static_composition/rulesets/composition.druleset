@@ -1,0 +1,31 @@
+// Selects two of the four concrete regions. `beta` and `gamma` exist in the
+// authoring Registry and reach no build, which is the property the bulk form
+// had to preserve: a table is a shorter file, not a demand that every row
+// ships.
+root_ruleset = {
+    name = dillen.test.composition_root
+    version = 1
+
+    required_packages = {
+        requirement = {
+            name = dillen.test.composition_package
+            minimum_major = 1
+            minimum_minor = 0
+            minimum_patch = 0
+            maximum_major = 2
+            maximum_minor = 0
+            maximum_patch = 0
+        }
+    }
+
+    required_static_definitions = {
+        requirement = {
+            type = dillen.test.region
+            name = dillen.test.region_alpha
+        }
+        requirement = {
+            type = dillen.test.region
+            name = dillen.test.region_special
+        }
+    }
+}

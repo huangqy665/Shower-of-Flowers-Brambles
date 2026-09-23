@@ -99,18 +99,18 @@ void CheckContainment(
 // Finds the first node with `key` anywhere in an asset's content tree. Used
 // only to injure a copy before recompiling it: addressing by index would make
 // these refusal cases break whenever the Package's layout is edited.
-kernel::PresentationAssetNode* FindNode(
-    std::vector<kernel::PresentationAssetNode>& nodes,
+presentation_contract::PresentationAssetNode* FindNode(
+    std::vector<presentation_contract::PresentationAssetNode>& nodes,
     const std::string& key
 )
 {
-    for (kernel::PresentationAssetNode& node : nodes)
+    for (presentation_contract::PresentationAssetNode& node : nodes)
     {
         if (node.key == key)
         {
             return &node;
         }
-        if (kernel::PresentationAssetNode* found = FindNode(node.children, key))
+        if (presentation_contract::PresentationAssetNode* found = FindNode(node.children, key))
         {
             return found;
         }
@@ -168,8 +168,19 @@ int main()
     presentation::PresentationSchemaRegistry schema;
     Check(presentation::RegisterBuiltinControls(schema),
         "the built-in control vocabulary does not match its slot constants");
-    Check(schema.IsFrozen() && schema.Size() == 4,
-        "the schema registry is not four frozen kinds");
+    // Named, not counted. A bare count says "six" and gives no hint which
+    // six, so adding a kind failed this as "not five frozen kinds" -- true,
+    // and useless for deciding whether the sixth was meant to be there.
+    Check(schema.IsFrozen(), "the schema registry is not frozen");
+    for (const char* kind :
+        {"panel", "label", "value", "query_value", "query_list", "button"})
+    {
+        Check(schema.Find(kind) != nullptr,
+            std::string("the built-in vocabulary has no '") + kind + "'");
+    }
+    Check(schema.Size() == 6,
+        "the schema registry holds " + std::to_string(schema.Size())
+            + " kinds, and this probe knows six by name");
     {
         std::string message;
         presentation::ControlKindSchema extra;
@@ -241,21 +252,38 @@ int main()
     // Every name is spent. The fields the layout binds are resolved slots, and
     // they are the SAME slots the Ruleset gives -- which is the whole claim of
     // compiling: after this nothing looks a field up by name at runtime.
-    Check(view->boundFieldNames.size() == 2
-            && view->boundFieldNames[0] == "level"
-            && view->boundFieldNames[1] == "output",
+    Check(view->bindings.size() == 2
+            && view->bindings[0].field == "level"
+            && view->bindings[1].field == "output",
         "the view binds different fields than the Package declares");
     Check(static_cast<bool>(view->definition),
         "the view did not resolve a Definition");
-    for (std::size_t index = 0; index < view->boundFieldSlots.size(); ++index)
+    for (const presentation::CompiledViewBinding& binding : view->bindings)
     {
         const auto slot = session.Catalog().ResolveDefinitionFieldSlot(
             view->definition,
-            view->boundFieldNames[index]
+            binding.field
         );
-        Check(slot && *slot == view->boundFieldSlots[index],
-            "field '" + view->boundFieldNames[index]
+        Check(slot && *slot == binding.slot,
+            "field '" + binding.field
                 + "' compiled to a slot the Ruleset does not agree with");
+        // The compiled binding travels WITH the view now. A reader that had
+        // to rebuild it from the name was deriving the same fact twice.
+        Check(binding.query.resolved
+                && binding.query.mechanismField == binding.slot,
+            "field '" + binding.field
+                + "' carries no compiled Query Binding");
+    }
+    for (const presentation::CompiledControlValue& value : view->values)
+    {
+        if (value.kind == presentation::ControlPropertyKind::MechanismField)
+        {
+            Check(value.query.resolved
+                    && value.query.subject
+                        == kernel::QuerySubjectKind::MechanismInstance
+                    && value.query.mechanismField == value.fieldSlot,
+                "a Presentation field did not compile to the shared Query Binding");
+        }
     }
     // The tree is flat and depth-first: a parent's children are contiguous and
     // strictly after it. A walk over the array is then a walk over the tree.
@@ -280,13 +308,13 @@ int main()
     // worse, nothing at all. They are now load-time refusals with the asset,
     // the control and the property named.
     const auto recompile = [&](
-        void (*injure)(kernel::PresentationAsset&),
+        void (*injure)(presentation_contract::PresentationAsset&),
         presentation::PresentationCompileStatus expected,
         const std::string& what)
     {
-        std::vector<kernel::PresentationAsset> assets =
+        std::vector<presentation_contract::PresentationAsset> assets =
             session.PresentationAssets();
-        for (kernel::PresentationAsset& asset : assets)
+        for (presentation_contract::PresentationAsset& asset : assets)
         {
             if (asset.kind == "ui_binding")
             {
@@ -305,56 +333,56 @@ int main()
     };
 
     recompile(
-        [](kernel::PresentationAsset& asset)
+        [](presentation_contract::PresentationAsset& asset)
         {
             FindNode(asset.content, "label")->key = "labell";
         },
         presentation::PresentationCompileStatus::ControlKindUnknown,
         "a misspelled control kind was accepted");
     recompile(
-        [](kernel::PresentationAsset& asset)
+        [](presentation_contract::PresentationAsset& asset)
         {
             asset.content.front().key = "pannel";
         },
         presentation::PresentationCompileStatus::ControlKindUnknown,
         "a view whose root is not a control kind was accepted");
     recompile(
-        [](kernel::PresentationAsset& asset)
+        [](presentation_contract::PresentationAsset& asset)
         {
             FindNode(asset.content, "padding")->key = "padding_";
         },
         presentation::PresentationCompileStatus::ControlPropertyInvalid,
         "a misspelled property was accepted");
     recompile(
-        [](kernel::PresentationAsset& asset)
+        [](presentation_contract::PresentationAsset& asset)
         {
             FindNode(asset.content, "padding")->value = "eight";
         },
         presentation::PresentationCompileStatus::ControlPropertyInvalid,
         "a padding that is not a number was accepted");
     recompile(
-        [](kernel::PresentationAsset& asset)
+        [](presentation_contract::PresentationAsset& asset)
         {
             FindNode(asset.content, "size")->value = "huge";
         },
         presentation::PresentationCompileStatus::ControlPropertyInvalid,
         "a size that is neither pixels nor fill was accepted");
     recompile(
-        [](kernel::PresentationAsset& asset)
+        [](presentation_contract::PresentationAsset& asset)
         {
             FindNode(asset.content, "axis")->value = "sideways";
         },
         presentation::PresentationCompileStatus::ControlPropertyInvalid,
         "an axis that is not an axis was accepted");
     recompile(
-        [](kernel::PresentationAsset& asset)
+        [](presentation_contract::PresentationAsset& asset)
         {
             FindNode(asset.content, "background")->value = "maybe";
         },
         presentation::PresentationCompileStatus::ControlPropertyInvalid,
         "a boolean that is neither yes nor no was accepted");
     recompile(
-        [](kernel::PresentationAsset& asset)
+        [](presentation_contract::PresentationAsset& asset)
         {
             // A `value` control with no field at all.
             FindNode(asset.content, "field")->key = "fields";
@@ -362,14 +390,14 @@ int main()
         presentation::PresentationCompileStatus::ControlPropertyInvalid,
         "a value control with no field was accepted");
     recompile(
-        [](kernel::PresentationAsset& asset)
+        [](presentation_contract::PresentationAsset& asset)
         {
             FindNode(asset.content, "field")->value = "throughput";
         },
         presentation::PresentationCompileStatus::FieldUnresolved,
         "a field no one has heard of was accepted");
     recompile(
-        [](kernel::PresentationAsset& asset)
+        [](presentation_contract::PresentationAsset& asset)
         {
             // The check that makes the requires block LOAD-BEARING, and the
             // only one that does. `output` is a field the Ruleset really has;
@@ -394,10 +422,10 @@ int main()
         presentation::PresentationCompileStatus::FieldUnresolved,
         "a field the Package never declared it reads was accepted");
     recompile(
-        [](kernel::PresentationAsset& asset)
+        [](presentation_contract::PresentationAsset& asset)
         {
             // A field the Package declares but the Ruleset does not have.
-            for (kernel::PresentationAssetRequirement& requirement
+            for (presentation_contract::PresentationAssetRequirement& requirement
                 : asset.requirements)
             {
                 if (requirement.fieldName == "level")
@@ -411,7 +439,7 @@ int main()
         "a field the Ruleset does not provide was accepted");
     // --- the action is a contract, not a name -------------------------
     recompile(
-        [](kernel::PresentationAsset& asset)
+        [](presentation_contract::PresentationAsset& asset)
         {
             // An operation the contract does not declare. Without this check
             // a Package could name any verb it liked and the contract would
@@ -421,7 +449,7 @@ int main()
         presentation::PresentationCompileStatus::CapabilityUnresolved,
         "an operation the contract does not declare was accepted");
     recompile(
-        [](kernel::PresentationAsset& asset)
+        [](presentation_contract::PresentationAsset& asset)
         {
             // The check that makes the requires block load-bearing for
             // capabilities. The contract the buttons name stays exactly as it
@@ -433,7 +461,7 @@ int main()
                 ++index)
             {
                 if (asset.requirements[index].kind
-                    == kernel::PresentationAssetRequirement::Kind::Capability)
+                    == presentation_contract::PresentationAssetRequirement::Kind::Capability)
                 {
                     asset.requirements.erase(
                         asset.requirements.begin()
@@ -445,7 +473,7 @@ int main()
         presentation::PresentationCompileStatus::CapabilityUnresolved,
         "a capability the Package never declared it uses was accepted");
     recompile(
-        [](kernel::PresentationAsset& asset)
+        [](presentation_contract::PresentationAsset& asset)
         {
             FindNode(asset.content, "capability")->value =
                 "dillen.map.undeclared";
@@ -453,15 +481,15 @@ int main()
         presentation::PresentationCompileStatus::CapabilityUnresolved,
         "a capability no one has heard of was accepted");
     recompile(
-        [](kernel::PresentationAsset& asset)
+        [](presentation_contract::PresentationAsset& asset)
         {
             // Declared by the Package, but the Ruleset publishes no such
             // contract. Both halves have to hold.
-            for (kernel::PresentationAssetRequirement& requirement
+            for (presentation_contract::PresentationAssetRequirement& requirement
                 : asset.requirements)
             {
                 if (requirement.kind
-                    == kernel::PresentationAssetRequirement::Kind::Capability)
+                    == presentation_contract::PresentationAssetRequirement::Kind::Capability)
                 {
                     requirement.primaryName = "dillen.map.unpublished";
                 }
@@ -472,9 +500,9 @@ int main()
         presentation::PresentationCompileStatus::CapabilityUnresolved,
         "a capability the Ruleset does not publish was accepted");
     recompile(
-        [](kernel::PresentationAsset& asset)
+        [](presentation_contract::PresentationAsset& asset)
         {
-            kernel::PresentationAssetNode child;
+            presentation_contract::PresentationAssetNode child;
             child.key = "label";
             child.block = true;
             FindNode(asset.content, "label")->children.push_back(child);
@@ -482,7 +510,7 @@ int main()
         presentation::PresentationCompileStatus::ChildrenNotAllowed,
         "a label with children was accepted");
     recompile(
-        [](kernel::PresentationAsset& asset)
+        [](presentation_contract::PresentationAsset& asset)
         {
             asset.content.push_back(asset.content.front());
         },
@@ -649,29 +677,29 @@ int main()
             "expected three declared surfaces, got "
                 + std::to_string(surfaces));
 
-        std::vector<kernel::PresentationAsset> renamed =
+        std::vector<presentation_contract::PresentationAsset> renamed =
             session.PresentationAssets();
-        for (kernel::PresentationAsset& asset : renamed)
+        for (presentation_contract::PresentationAsset& asset : renamed)
         {
             if (asset.kind != "ui_binding")
             {
                 continue;
             }
             // Every id in the layout, changed.
-            std::vector<kernel::PresentationAssetNode*> pending;
-            for (kernel::PresentationAssetNode& node : asset.content)
+            std::vector<presentation_contract::PresentationAssetNode*> pending;
+            for (presentation_contract::PresentationAssetNode& node : asset.content)
             {
                 pending.push_back(&node);
             }
             while (!pending.empty())
             {
-                kernel::PresentationAssetNode* node = pending.back();
+                presentation_contract::PresentationAssetNode* node = pending.back();
                 pending.pop_back();
                 if (node->key == "id")
                 {
                     node->value = "renamed_" + node->value;
                 }
-                for (kernel::PresentationAssetNode& child : node->children)
+                for (presentation_contract::PresentationAssetNode& child : node->children)
                 {
                     pending.push_back(&child);
                 }
@@ -738,7 +766,7 @@ int main()
     // Raster index -> Entity, assembled from data: the id table that ships
     // with the raster, and the source_id the world carries.
     presentation::MapEntityIndex entities;
-    const kernel::PresentationAsset* idAsset =
+    const presentation_contract::PresentationAsset* idAsset =
         catalog.FindAsset("map_province_ids");
     Check(idAsset != nullptr, "the Package ships no province id table");
     if (idAsset == nullptr
@@ -759,9 +787,7 @@ int main()
     presentation::MechanismPanel panel;
     Check(panel.Bind(
               session.Catalog(),
-              tree.Definition(),
-              tree.BoundFields(),
-              view->boundFieldSlots,
+              tree.View(),
               message)
             == presentation::MechanismPanelStatus::Ok,
         "the panel did not bind to what the view compiled: " + message);
@@ -787,7 +813,7 @@ int main()
     // follows: two entries of the id table are swapped, and the Entities the
     // two indices resolve to must swap with them.
     {
-        const kernel::PresentationAsset* source =
+        const presentation_contract::PresentationAsset* source =
             catalog.FindAsset("map_province_ids");
         const fs::path payload =
             fs::path(source->source.physicalDirectory) / source->assetPath;
@@ -819,7 +845,7 @@ int main()
                 static_cast<std::streamsize>(bytes.size())
             );
         }
-        kernel::PresentationAsset altered = *source;
+        presentation_contract::PresentationAsset altered = *source;
         altered.source.physicalDirectory = swapped.parent_path().string();
         altered.assetPath = swapped.filename().string();
         altered.assetDigest = kernel::ComputeContentDigest(bytes);

@@ -1,0 +1,16 @@
+static_definition = {
+    name = dillen.test.first_document
+    type = dillen.test.document
+    schema_version = 1
+
+    fields = {
+        label = "First document"
+        metadata = {
+            object = {
+                aliases = {
+                    list = { first primary }
+                }
+            }
+        }
+    }
+}

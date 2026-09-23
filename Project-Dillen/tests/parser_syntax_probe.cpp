@@ -37,6 +37,11 @@ bool CheckLexer()
 
     using dillen::parser::TokenKind;
     return !diagnostics.HasErrors()
+        && dillen::source::IsValidSourceDocumentIdentity(source.Identity())
+        && source.Identity().id == 1
+        && source.Identity().canonicalPath == "probe/test.txt"
+        && source.Identity().contentDigest
+            == dillen::source::ComputeSourceContentDigest(text)
         && tokens.size() == 25
         && tokens[0].kind == TokenKind::Identifier
         && tokens[0].text == "owner"

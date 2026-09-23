@@ -23,7 +23,8 @@ RootRulesetDefinition MakeRoot(std::string name)
     root.extensionPolicy.allowedAdditions = {
         RulesetContractKind::MechanismSchema,
         RulesetContractKind::MechanismDefinition,
-        RulesetContractKind::Algorithm
+        RulesetContractKind::Algorithm,
+        RulesetContractKind::StaticDefinition
     };
     root.extensionPolicy.protectedContracts.push_back({
         RulesetContractKind::MechanismDefinition,
@@ -92,6 +93,8 @@ bool SameComposedRequirements(
 {
     if (first.requiredSchemas.size() != second.requiredSchemas.size()
         || first.requiredDefinitions != second.requiredDefinitions
+        || first.requiredStaticDefinitions
+            != second.requiredStaticDefinitions
         || first.requiredAlgorithms.size()
             != second.requiredAlgorithms.size())
     {
@@ -146,6 +149,15 @@ int main()
             "dillen.test.extension_definition"
         )
     );
+    const StaticDefinitionTypeId staticType = StableStaticDefinitionTypeId(
+        "dillen.test.static_type"
+    );
+    definitions.requiredStaticDefinitions.push_back(
+        StableStaticDefinitionId(
+            staticType,
+            "dillen.test.static_definition"
+        )
+    );
 
     ExtensionRulesetDefinition algorithms = MakeExtension(
         root,
@@ -190,6 +202,14 @@ int main()
             != ComputeRulesetFingerprint(second, packageLock))
     {
         std::cerr << "Composition fingerprint is not deterministic\n";
+        return 1;
+    }
+    RulesetDefinition withoutStaticDefinition = first;
+    withoutStaticDefinition.requiredStaticDefinitions.clear();
+    if (ComputeRulesetFingerprint(first, packageLock)
+        == ComputeRulesetFingerprint(withoutStaticDefinition, packageLock))
+    {
+        std::cerr << "Static Definition selection is absent from fingerprint\n";
         return 1;
     }
 

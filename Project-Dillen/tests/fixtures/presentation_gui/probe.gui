@@ -1,0 +1,108 @@
+# Fixture for gui_interpreter_probe.
+#
+# Written in the vanilla Clausewitz .gui dialect on purpose -- the element names
+# below (windowType, iconType, instantTextBoxType, guiButtonType, listboxType)
+# are the ones the real corpus uses, and mapping them is the first thing the
+# interpreter has to get right. Every number here is chosen so the probe can
+# derive the expected result from this file rather than from the code.
+
+guiTypes = {
+
+	windowType = {
+		name = "probe_window"
+		position = { x = 10 y = 20 }
+		size = { x = 400 y = 300 }
+		orientation = "UPPER_LEFT"
+		moveable = 0
+
+		# Offsets are UPPER_LEFT, so every child rect below is the window
+		# origin plus the child's own position. That is an arithmetic claim the
+		# probe checks; it is the whole of "layout resolution" at this scale.
+		iconType = {
+			name = "probe_icon"
+			spriteType = "GFX_probe_icon"
+			position = { x = 5 y = 7 }
+			orientation = "UPPER_LEFT"
+		}
+
+		# textSource, not text: the interpreter must ASK for this string rather
+		# than know it. The probe answers with a value no document mentions.
+		instantTextBoxType = {
+			name = "probe_caption"
+			position = { x = 12 y = 40 }
+			size = { x = 200 y = 18 }
+			font = "Arial12"
+			textSource = "caption"
+			orientation = "UPPER_LEFT"
+		}
+
+		# localizationKey goes through a different resolver than textSource.
+		# Two seams, deliberately separated.
+		instantTextBoxType = {
+			name = "probe_label"
+			position = { x = 12 y = 62 }
+			size = { x = 200 y = 18 }
+			font = "Arial12"
+			localizationKey = "PROBE_LABEL"
+			orientation = "UPPER_LEFT"
+		}
+
+		# One visible and one hidden button, differing ONLY in the condition
+		# string. A probe that saw both visible could not tell a working
+		# evaluator from an ignored one.
+		guiButtonType = {
+			name = "probe_button_shown"
+			position = { x = 12 y = 90 }
+			size = { x = 80 y = 24 }
+			quadTextureSprite = "GFX_probe_button"
+			visibleWhen = "probe.shown"
+			orientation = "UPPER_LEFT"
+		}
+
+		guiButtonType = {
+			name = "probe_button_hidden"
+			position = { x = 12 y = 120 }
+			size = { x = 80 y = 24 }
+			quadTextureSprite = "GFX_probe_button"
+			visibleWhen = "probe.hidden"
+			orientation = "UPPER_LEFT"
+		}
+
+		# A slider: the one place a resolved NUMBER changes geometry.
+		#
+		# The thumb's x is computed from the track's rect and the value the
+		# caller returns, so this is the value seam proving itself by moving
+		# something rather than by being called. Track spans 100 wide, thumb is
+		# 20 wide, range is 0..100 -- so a value of v lands the thumb at
+		# track.x + round(v/100 * 80), which the probe computes from these
+		# numbers alone.
+		iconType = {
+			name = "probe_track"
+			spriteType = "GFX_probe_track"
+			position = { x = 200 y = 240 }
+			size = { x = 100 y = 10 }
+			orientation = "UPPER_LEFT"
+		}
+
+		guiButtonType = {
+			name = "probe_thumb"
+			position = { x = 200 y = 240 }
+			size = { x = 20 y = 10 }
+			quadTextureSprite = "GFX_probe_thumb"
+			draggable = yes
+			dragAxis = "horizontal"
+			dragTrack = "probe_track"
+			dragValueSource = "probe.count"
+			dragMinimum = 0
+			dragMaximum = 100
+			orientation = "UPPER_LEFT"
+		}
+
+		listboxType = {
+			name = "probe_list"
+			position = { x = 200 y = 90 }
+			size = { x = 150 y = 120 }
+			orientation = "UPPER_LEFT"
+		}
+	}
+}

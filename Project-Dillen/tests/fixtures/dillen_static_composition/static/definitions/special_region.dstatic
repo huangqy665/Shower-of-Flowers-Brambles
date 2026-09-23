@@ -1,0 +1,19 @@
+// The single form still composes, and it is what proves the merge rule from
+// the outside: this redeclares `metadata`, so the base's whole object goes --
+// `aliases` included. Nothing reaches into the object to keep a key alive.
+static_definition = {
+    name = dillen.test.region_special
+    type = dillen.test.region
+    schema_version = 1
+    extends = dillen.test.region_base
+
+    fields = {
+        label = "Special region"
+        tier = core
+        metadata = {
+            object = {
+                priority = 9
+            }
+        }
+    }
+}

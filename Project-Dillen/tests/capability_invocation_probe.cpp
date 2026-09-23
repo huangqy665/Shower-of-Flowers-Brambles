@@ -1,9 +1,11 @@
 #include <algorithm>
 #include <cstdint>
 #include <iostream>
+#include <memory>
 #include <string>
 #include <vector>
 
+#include "algorithm_semantic_ir.hpp"
 #include "algorithm_registry.hpp"
 #include "component_schema.hpp"
 #include "entity_definition_registry.hpp"
@@ -91,7 +93,8 @@ bool BuildCatalog(
     std::uint32_t manifestVersion = 2,
     bool scriptPump = false,
     bool targetRole = false,
-    bool secondProvider = false
+    bool secondProvider = false,
+    bool semanticPump = false
 )
 {
     const std::string capabilityName = "dillen.test.market_pressure";
@@ -152,7 +155,52 @@ bool BuildCatalog(
     {
         invoke.targetRoleName = "preferred";
     }
-    if (scriptPump)
+    if (semanticPump)
+    {
+        pumpAlgo.program.stages.clear();
+        auto program = std::make_shared<AlgorithmSemanticProgram>();
+        program->backend = AlgorithmSemanticBackend::Declarative;
+        program->entryPoints = pumpAlgo.entryPoints;
+
+        AlgorithmSemanticEffectBlock create;
+        create.scope.root = AlgorithmSemanticScopeRootKind::Invocation;
+        create.scope.name = "self";
+        AlgorithmSemanticEffect activate;
+        activate.kind =
+            AlgorithmSemanticEffectKind::TransitionLifecycle;
+        activate.targetContext = "self";
+        activate.lifecycle = MechanismLifecycleState::Active;
+        create.effects.push_back(std::move(activate));
+        AlgorithmSemanticStatement createStatement;
+        createStatement.effectBlock = std::move(create);
+        program->stages[AlgorithmEntryPoint::Create].push_back(
+            std::move(createStatement));
+
+        AlgorithmSemanticEffectBlock tick;
+        tick.scope.root = AlgorithmSemanticScopeRootKind::Invocation;
+        tick.scope.name = "self";
+        AlgorithmSemanticEffect semanticInvoke;
+        semanticInvoke.kind =
+            AlgorithmSemanticEffectKind::InvokeCapability;
+        semanticInvoke.broadcastTarget = true;
+        semanticInvoke.capabilityName = capabilityName;
+        semanticInvoke.capabilityVersions = invoke.capabilityVersions;
+        semanticInvoke.dueTickOffset = 1;
+        AlgorithmSemanticExpression payload;
+        AlgorithmSemanticExpressionNode value;
+        value.kind = AlgorithmSemanticExpressionKind::Constant;
+        value.constant = MechanismValue(kPayload);
+        payload.nodes.push_back(std::move(value));
+        payload.root = 0;
+        semanticInvoke.operand = std::move(payload);
+        tick.effects.push_back(std::move(semanticInvoke));
+        AlgorithmSemanticStatement tickStatement;
+        tickStatement.effectBlock = std::move(tick);
+        program->stages[AlgorithmEntryPoint::Tick].push_back(
+            std::move(tickStatement));
+        pumpAlgo.semanticProgram = std::move(program);
+    }
+    else if (scriptPump)
     {
         // The pump is a Controlled Script whose only tick action is a
         // Transact-wrapped invoke_capability. Proves (a) the capability
@@ -370,7 +418,7 @@ bool BuildCatalog(
     relationDefinitions.Freeze();
 
     RuntimeCompileReport report;
-    return RuntimeCompiler{}.Compile(
+    const bool compiled = RuntimeCompiler{}.Compile(
         ruleset,
         packageLock,
         schemas,
@@ -385,17 +433,36 @@ bool BuildCatalog(
         catalog,
         report
     );
+    if (!compiled)
+    {
+        for (const RuntimeCompileIssue& issue : report.issues)
+        {
+            std::cerr << "  compile issue: " << issue.subject << ": "
+                      << issue.message << '\n';
+        }
+    }
+    return compiled;
 }
 
 bool CheckClosedLoop(
     std::uint32_t requestVersion = 0,
     std::uint32_t provideMin = 1,
     bool expectDelivery = true,
-    bool scriptPump = false
+    bool scriptPump = false,
+    bool semanticPump = false
 )
 {
     FrozenRuntimeCatalog catalog;
-    if (!BuildCatalog(true, catalog, requestVersion, provideMin, 2, scriptPump)
+    if (!BuildCatalog(
+            true,
+            catalog,
+            requestVersion,
+            provideMin,
+            2,
+            scriptPump,
+            false,
+            false,
+            semanticPump)
         || catalog.CapabilityCount() < 1)
     {
         std::cerr << "  closed loop: catalog build failed"
@@ -735,6 +802,13 @@ int main()
     {
         std::cerr
             << "Capability invocation probe: controlled-script pump failed\n";
+        return 2;
+    }
+    if (!CheckClosedLoop(
+            0, 1, true, /*scriptPump*/ false, /*semanticPump*/ true))
+    {
+        std::cerr
+            << "Capability invocation probe: Semantic pump failed\n";
         return 2;
     }
     // Consumer pins v1 but the locked package owns only v2: compile rejection,

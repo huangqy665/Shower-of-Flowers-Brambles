@@ -68,6 +68,12 @@ const RelationDefinitionId kRelationDef =
     StableRelationDefinitionId(kRelationType, "dillen.test.relation.default");
 const RelationId kRelation =
     StableRelationId(kRelationType, kEntity, StableEntityId(kEntityDef, 4));
+const StaticDefinitionTypeId kStaticDefinitionType =
+    StableStaticDefinitionTypeId("dillen.test.static");
+const StaticDefinitionId kStaticDefinition = StableStaticDefinitionId(
+    kStaticDefinitionType,
+    "dillen.test.static.default"
+);
 
 }
 
@@ -95,6 +101,21 @@ int main()
     Check("RelationTypeId", kRelationType.value, 0xfcddb42a38f25648ULL);
     Check("RelationDefinitionId", kRelationDef.value, 0x0f4310322705bcdaULL);
     Check("RelationId", kRelation.value, 0xa9864641582663e1ULL);
+    Check(
+        "StaticDefinitionTypeId",
+        kStaticDefinitionType.value,
+        0x355b11fa4536465eULL
+    );
+    Check(
+        "StaticDefinitionId",
+        kStaticDefinition.value,
+        0x8da6e049f9981a3cULL
+    );
+    Check(
+        "OpaqueReferenceTypeId",
+        StableOpaqueReferenceTypeId("dillen.test.external"),
+        0x56297e0e7e9a51c2ULL
+    );
 
     // ---- Normalisation equivalence -------------------------------------
     Expect(
@@ -105,6 +126,11 @@ int main()
         "backslash to slash",
         StableMechanismTypeId("dillen\\test\\alpha")
             == StableMechanismTypeId("dillen/test/alpha")
+    );
+    Expect(
+        "opaque reference type normalization",
+        StableOpaqueReferenceTypeId("Dillen.Test.External")
+            == StableOpaqueReferenceTypeId("dillen.test.external")
     );
     Expect(
         "distinct domains",
@@ -120,6 +146,10 @@ int main()
     Expect(
         "slot max is false",
         !static_cast<bool>(MechanismFieldSlotId{UINT32_MAX})
+    );
+    Expect(
+        "static definition slot zero is true",
+        static_cast<bool>(StaticDefinitionFieldSlotId{0})
     );
     Expect("equality", MechanismTypeId{5} == MechanismTypeId{5});
     Expect("inequality", MechanismTypeId{5} != MechanismTypeId{6});

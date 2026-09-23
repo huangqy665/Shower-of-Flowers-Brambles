@@ -55,6 +55,18 @@ bool CompileCatalog(
     ruleset.canonicalName = "dillen.test.transaction";
     ruleset.id = StableRulesetId(ruleset.canonicalName);
     ruleset.version = 1;
+    // Select what this probe declares.
+    //
+    // A Ruleset that names nothing selects nothing -- closure pruning is not
+    // a filter applied to a default of "everything", it is the whole of what
+    // a build contains. This probe declares its Spawns into the registry and
+    // then compiled a Ruleset that asked for none of them, so the compiler
+    // correctly produced an empty Catalog and correctly reported success:
+    // an empty selection is not an error. Every slot lookup below then came
+    // back empty, and the unchecked dereferences turned that into a
+    // 0xc0000409 fastfail with no output at all. This flag is exactly the
+    // "everything the locked Packages declared" form that case wants.
+    ruleset.requireAllMechanismSpawns = true;
     PackageLock packageLock;
     PackageLockReport lockReport;
     RuntimeCompileReport compileReport;
@@ -163,10 +175,25 @@ int main()
         std::cerr << "Mechanism Runtime Catalog compilation failed\n";
         return 3;
     }
-    const MechanismFieldSlotId counterSlot =
-        *catalog.ResolveDefinitionFieldSlot(alphaDefinition, "counter");
-    const MechanismFieldSlotId labelSlot =
-        *catalog.ResolveDefinitionFieldSlot(alphaDefinition, "label");
+    // Checked, not dereferenced blind.
+    //
+    // An empty Catalog used to reach these as empty optionals, and `*` on one
+    // is a fastfail: the probe died with exit 0xc0000409 and no output, which
+    // says nothing about what went wrong. A missing slot is a real answer
+    // about the Catalog and deserves to be reported as one.
+    const auto counterSlotFound =
+        catalog.ResolveDefinitionFieldSlot(alphaDefinition, "counter");
+    const auto labelSlotFound =
+        catalog.ResolveDefinitionFieldSlot(alphaDefinition, "label");
+    if (!counterSlotFound || !labelSlotFound)
+    {
+        std::cerr << "Frozen Catalog resolved no slots (definitions="
+                  << catalog.Definitions().size()
+                  << ") -- the Ruleset selected nothing" << std::endl;
+        return 3;
+    }
+    const MechanismFieldSlotId counterSlot = *counterSlotFound;
+    const MechanismFieldSlotId labelSlot = *labelSlotFound;
 
     dillen::compatibility::hoi3::content::DefinitionRegistry contentDefinitions;
     contentDefinitions.Freeze();

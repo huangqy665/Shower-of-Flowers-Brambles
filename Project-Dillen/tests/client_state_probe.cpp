@@ -120,7 +120,7 @@ bool BindEntities(
     std::string& message
 )
 {
-    for (const kernel::PresentationAsset& asset : session.PresentationAssets())
+    for (const presentation_contract::PresentationAsset& asset : session.PresentationAssets())
     {
         if (asset.kind != "map_province_ids")
         {

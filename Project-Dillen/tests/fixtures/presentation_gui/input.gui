@@ -1,0 +1,83 @@
+# Fixture for gui_event_router_probe.
+#
+# Every widget here authors its action names, because the router emits an event
+# only when the corresponding action string is non-empty -- a button with no
+# onClick changes the input state and produces nothing. The probe checks both
+# halves of that, so the fixture has to carry a widget of each kind.
+
+guiTypes = {
+
+	windowType = {
+		name = "input_window"
+		position = { x = 0 y = 0 }
+		size = { x = 200 y = 200 }
+		orientation = "UPPER_LEFT"
+
+		# The ordinary case: press and release inside produce Press, Release
+		# and Click, in that order.
+		guiButtonType = {
+			name = "input_button"
+			quadTextureSprite = "GFX_probe_plain"
+			position = { x = 10 y = 10 }
+			size = { x = 60 y = 30 }
+			onPress = "press_a"
+			onRelease = "release_a"
+			onClick = "click_a"
+			onHoverEnter = "enter_a"
+			onHoverLeave = "leave_a"
+			orientation = "UPPER_LEFT"
+		}
+
+		# A second button, so a press on one and a release on the other can be
+		# told apart from a press and release on the same one.
+		guiButtonType = {
+			name = "input_other"
+			quadTextureSprite = "GFX_probe_plain"
+			position = { x = 100 y = 10 }
+			size = { x = 60 y = 30 }
+			onPress = "press_b"
+			onRelease = "release_b"
+			onClick = "click_b"
+			onHoverEnter = "enter_b"
+			onHoverLeave = "leave_b"
+			orientation = "UPPER_LEFT"
+		}
+
+		# Authors NO actions. It is hit-testable and changes the input state,
+		# and must still produce no events at all.
+		guiButtonType = {
+			name = "input_silent"
+			quadTextureSprite = "GFX_probe_plain"
+			position = { x = 10 y = 60 }
+			size = { x = 60 y = 30 }
+			orientation = "UPPER_LEFT"
+		}
+
+		# Draggable, with the whole lifecycle authored. A drag must suppress
+		# the click that a press-release pair would otherwise produce.
+		guiButtonType = {
+			name = "input_slider"
+			quadTextureSprite = "GFX_probe_plain"
+			position = { x = 10 y = 110 }
+			size = { x = 40 y = 20 }
+			draggable = yes
+			dragAxis = "horizontal"
+			dragTrack = "input_track"
+			onPress = "press_slider"
+			onRelease = "release_slider"
+			onClick = "click_slider"
+			onDragStart = "drag_start"
+			onDrag = "drag_move"
+			onDragEnd = "drag_end"
+			orientation = "UPPER_LEFT"
+		}
+
+		iconType = {
+			name = "input_track"
+			spriteType = "GFX_probe_plain"
+			position = { x = 10 y = 110 }
+			size = { x = 150 y = 20 }
+			orientation = "UPPER_LEFT"
+		}
+	}
+}

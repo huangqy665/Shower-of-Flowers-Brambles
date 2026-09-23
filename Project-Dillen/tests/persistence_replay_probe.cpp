@@ -271,7 +271,7 @@ dillen::kernel::WorldTransaction SetPopulation(
 // The canonical world below only ever leaves ONE command type in the persisted
 // queue, so its golden bytes do not exercise most of WriteWorldCommand. This
 // encodes a hand-built Save Image whose command queue holds one transaction per
-// WorldCommandPayload alternative -- all 11 -- plus a spread of
+// WorldCommandPayload alternative -- all 12 -- plus a spread of
 // MechanismCommandOperation alternatives, so every command writer branch is
 // covered by a golden. Verified byte-identical on Windows MSVC and Linux GCC.
 // Multi-step migration.
@@ -499,6 +499,7 @@ bool CheckFrozenCommandEncoding()
         WorldCommand::InvokeCapability(
             capability, deliveryType, 20, 4,
             MechanismValue(std::int64_t{11}), instance, 2),
+        WorldCommand::DestroyEntity(entity),
     };
     // Remaining MechanismCommandOperation alternatives.
     WorldTransaction operations;
@@ -538,8 +539,8 @@ bool CheckFrozenCommandEncoding()
 
     // See the golden note in main(): an accidental change is a bug to fix, a
     // deliberate one needs a format-version bump and a migration.
-    constexpr std::size_t kGoldenBytes = 539;
-    constexpr std::uint64_t kGoldenChecksum = 11380329816255759537ULL;
+    constexpr std::size_t kGoldenBytes = 552;
+    constexpr std::uint64_t kGoldenChecksum = 1664665223613206486ULL;
     if (bytes.size() != kGoldenBytes
         || persistence::StableRuntimeChecksum(bytes) != kGoldenChecksum)
     {
@@ -556,7 +557,7 @@ bool CheckFrozenCommandEncoding()
     persistence::RuntimeSaveImage decoded;
     if (!persistence::RuntimeSaveCodec{}.Decode(bytes, decoded)
         || decoded.commandQueue.size() != 2
-        || decoded.commandQueue[0].transaction.commands.size() != 11
+        || decoded.commandQueue[0].transaction.commands.size() != 12
         || decoded.commandQueue[1].transaction.commands.size() != 7)
     {
         std::cerr << "Frozen command encoding: round trip failed\n";
@@ -886,10 +887,10 @@ int main()
     //     provide a migration, update memo section 4.2, then update these.
     // Silently re-baselining a golden defeats the entire freeze.
     // ─────────────────────────────────────────────────────────────────────
-    constexpr std::size_t kGoldenSaveBytes = 688;
-    constexpr std::uint64_t kGoldenSaveChecksum = 7194244525752032699ULL;
+    constexpr std::size_t kGoldenSaveBytes = 692;
+    constexpr std::uint64_t kGoldenSaveChecksum = 6290769945900638804ULL;
     constexpr std::uint64_t kGoldenFinalStateChecksum =
-        9515266196334764553ULL;
+        6629684180091306325ULL;
     constexpr std::uint64_t kGoldenFactStreamChecksum =
         14511951199989717232ULL;
     if (saved.size() != kGoldenSaveBytes

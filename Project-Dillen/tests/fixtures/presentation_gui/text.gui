@@ -1,0 +1,93 @@
+# Fixture for gui_text_layout_probe.
+#
+# Every rect and every string is chosen so the expected pen positions are
+# arithmetic the probe states against a synthetic monospace face, rather than
+# numbers read back out of the layout code.
+
+guiTypes = {
+
+	windowType = {
+		name = "text_window"
+		position = { x = 0 y = 0 }
+		size = { x = 400 y = 200 }
+		orientation = "UPPER_LEFT"
+
+		# Left aligned by default. The pen starts at the rect's left edge.
+		instantTextBoxType = {
+			name = "text_left"
+			position = { x = 20 y = 10 }
+			size = { x = 200 y = 20 }
+			font = "probe_plain_font"
+			text = "AB"
+			orientation = "UPPER_LEFT"
+		}
+
+		# Centred: the string's measured width decides where the pen starts.
+		instantTextBoxType = {
+			name = "text_center"
+			position = { x = 20 y = 40 }
+			size = { x = 200 y = 20 }
+			font = "probe_plain_font"
+			text = "AB"
+			alignment = "center"
+			orientation = "UPPER_LEFT"
+		}
+
+		instantTextBoxType = {
+			name = "text_right"
+			position = { x = 20 y = 70 }
+			size = { x = 200 y = 20 }
+			font = "probe_plain_font"
+			text = "AB"
+			alignment = "right"
+			orientation = "UPPER_LEFT"
+		}
+
+		# Names the STYLE that resolves to a different face and a declared
+		# colour. Nothing about "probe_black" says either; the table does.
+		instantTextBoxType = {
+			name = "text_styled"
+			position = { x = 20 y = 100 }
+			size = { x = 200 y = 20 }
+			font = "probe_black"
+			text = "A"
+			orientation = "UPPER_LEFT"
+		}
+
+		# A style the table does not declare and no face answers to. The
+		# string must be skipped and counted, never drawn in a fallback.
+		instantTextBoxType = {
+			name = "text_absent_font"
+			position = { x = 20 y = 130 }
+			size = { x = 200 y = 20 }
+			font = "probe_nonexistent"
+			text = "A"
+			orientation = "UPPER_LEFT"
+		}
+
+		# Declares a borderSize: the text is inset from the box on every side,
+		# so the pen starts further in and the baseline sits lower. A thousand
+		# text boxes in the corpus do this and nothing read it until now.
+		instantTextBoxType = {
+			name = "text_bordered"
+			position = { x = 20 y = 190 }
+			size = { x = 200 y = 20 }
+			font = "probe_plain_font"
+			text = "AB"
+			borderSize = { x = 12 y = 4 }
+			orientation = "UPPER_LEFT"
+		}
+
+		# Asks to wrap. Laid out on one line anyway, and counted, so the gap
+		# is visible instead of silently clipping.
+		instantTextBoxType = {
+			name = "text_wrapped"
+			position = { x = 20 y = 160 }
+			size = { x = 40 y = 20 }
+			font = "probe_plain_font"
+			text = "ABAB"
+			wrap = yes
+			orientation = "UPPER_LEFT"
+		}
+	}
+}

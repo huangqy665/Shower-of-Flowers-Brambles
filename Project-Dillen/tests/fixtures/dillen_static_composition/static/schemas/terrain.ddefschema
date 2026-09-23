@@ -1,0 +1,13 @@
+static_definition_schema = {
+    name = dillen.test.terrain
+    version = 1
+
+    fields = {
+        field = {
+            name = label
+            kind = string
+            required = yes
+            minimum_size = 1
+        }
+    }
+}

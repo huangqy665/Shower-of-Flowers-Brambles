@@ -1,0 +1,29 @@
+// The bulk form: every row extends one shared template and supplies only what
+// differs. At three rows this is merely shorter; the shape is the same at
+// fourteen thousand, which is the point.
+static_definition_table = {
+    type = dillen.test.region
+    schema_version = 1
+    name_prefix = dillen.test.region_
+    base = dillen.test.region_base
+
+    columns = {
+        column = { name = label }
+        column = { name = weight }
+        column = {
+            name = terrain
+            reference_type = dillen.test.terrain
+            reference_prefix = dillen.test.terrain_
+        }
+        // A fixed-arity list column: this one eats three row items and
+        // assembles them into a list, so structured values do not force a
+        // homogeneous table back into one file per entry.
+        column = { name = tint  list_size = 3 }
+    }
+
+    rows = {
+        row = { alpha  "Alpha region"  3  plains  62 122 189 }
+        row = { beta   "Beta region"   4  hills   220 138 57 }
+        row = { gamma  "Gamma region"  5  plains  48 164 51 }
+    }
+}

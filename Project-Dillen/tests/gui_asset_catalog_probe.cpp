@@ -1,0 +1,168 @@
+#include <chrono>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <string>
+#include <vector>
+
+#include "gui_asset_catalog.hpp"
+#include "package_content_digest.hpp"
+
+namespace {
+
+namespace fs = std::filesystem;
+using namespace dillen;
+
+int failures = 0;
+
+void Check(bool condition, const std::string& message)
+{
+    if (!condition)
+    {
+        std::cerr << "gui asset catalog: " << message << '\n';
+        ++failures;
+    }
+}
+
+void Write(const fs::path& path, const std::string& bytes)
+{
+    std::ofstream stream(path, std::ios::binary | std::ios::trunc);
+    stream.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+}
+
+presentation_contract::PresentationAsset Source(
+    const fs::path& root,
+    const std::string& name,
+    const std::string& file,
+    const std::string& bytes,
+    int order,
+    const std::string& entry = {}
+)
+{
+    presentation_contract::PresentationAsset asset;
+    asset.canonicalName = name;
+    asset.kind = "gui_source";
+    asset.assetPath = file;
+    asset.assetDigest = kernel::ComputeContentDigest(bytes);
+    asset.properties["format"] = "clausewitz_gui_v1";
+    asset.properties["load_order"] = std::to_string(order);
+    if (!entry.empty())
+    {
+        asset.properties["entry_window"] = entry;
+    }
+    asset.source.physicalDirectory = root.string();
+    return asset;
+}
+
+}
+
+int main()
+{
+    const auto unique = std::chrono::steady_clock::now()
+        .time_since_epoch().count();
+    const fs::path root = fs::temp_directory_path()
+        / ("dillen_gui_asset_catalog_" + std::to_string(unique));
+    fs::create_directories(root / "directory");
+
+    const std::string base =
+        "spriteTypes = { spriteType = { name = GFX_layered "
+        "texturefile = base.dds noOfFrames = 1 } }\n";
+    const std::string overrideSource =
+        "spriteTypes = { spriteType = { name = GFX_layered "
+        "texturefile = override.dds noOfFrames = 1 } }\n";
+    const std::string window =
+        "guiTypes = { windowType = { name = packaged_window "
+        "position = { x = 0 y = 0 } size = { x = 40 y = 30 } "
+        "orientation = UPPER_LEFT } }\n";
+    Write(root / "base.gfx", base);
+    Write(root / "override.gfx", overrideSource);
+    Write(root / "window.gui", window);
+
+    // Deliberately shuffled input: load_order, then canonical name, is the
+    // source of truth. The container and filesystem order are irrelevant.
+    std::vector<presentation_contract::PresentationAsset> assets = {
+        Source(root, "probe.window", "window.gui", window, 30,
+            "packaged_window"),
+        Source(root, "probe.override", "override.gfx", overrideSource, 20),
+        Source(root, "probe.base", "base.gfx", base, 10)
+    };
+    presentation::GuiAssetCatalog catalog;
+    std::string message;
+    Check(
+        catalog.Load(assets, message)
+            == presentation::GuiAssetCatalogStatus::Ok,
+        "ordered Package sources did not load: " + message);
+    const presentation::gui::SpriteResource* sprite =
+        catalog.Interpreter().FindSprite("GFX_layered");
+    Check(sprite != nullptr && sprite->textureFile == "override.dds",
+        "the later explicit source did not override the base declaration");
+    Check(catalog.DefaultWindow() == "packaged_window",
+        "the Package entry window was not retained");
+    Check(catalog.LoadedSources().size() == 3u
+            && catalog.LoadedSources()[0] == "probe.base"
+            && catalog.LoadedSources()[1] == "probe.override",
+        "sources were not recorded in deterministic Package order");
+
+    // A failed reload is atomic: the last valid catalog remains usable.
+    assets[1].assetDigest.assign(64, '0');
+    Check(
+        catalog.Load(assets, message)
+            == presentation::GuiAssetCatalogStatus::DigestMismatch,
+        "a tampered GUI payload was accepted");
+    sprite = catalog.Interpreter().FindSprite("GFX_layered");
+    Check(sprite != nullptr && sprite->textureFile == "override.dds",
+        "a failed reload damaged the previous catalog");
+
+    // The compatibility directory entry point is deterministic too. Its
+    // lexical path order is explicit and therefore testable.
+    Write(root / "directory" / "10_base.gfx", base);
+    Write(root / "directory" / "20_override.gfx", overrideSource);
+    presentation::gui::GuiInterpreter directoryInterpreter;
+    message.clear();
+    Check(directoryInterpreter.LoadDirectory(root / "directory", message),
+        "the deterministic directory loader failed: " + message);
+    sprite = directoryInterpreter.FindSprite("GFX_layered");
+    Check(sprite != nullptr && sprite->textureFile == "override.dds",
+        "directory precedence did not follow lexical relative paths");
+    Check(directoryInterpreter.Documents().size() == 2u
+            && directoryInterpreter.Documents()[0].path.filename()
+                == "10_base.gfx"
+            && directoryInterpreter.Documents()[1].path.filename()
+                == "20_override.gfx",
+        "directory documents were not retained in stable order");
+
+    // An explicitly ordered batch is atomic. A malformed later source must
+    // not leak declarations from an earlier source or damage prior state.
+    const std::string transient = R"(
+spriteTypes = {
+    spriteType = {
+        name = "GFX_transient"
+        texturefile = "transient.dds"
+    }
+}
+)";
+    Write(root / "directory" / "30_transient.gfx", transient);
+    Write(root / "directory" / "40_broken.gfx", "spriteTypes = {");
+    message.clear();
+    Check(!directoryInterpreter.LoadFiles({
+            root / "directory" / "30_transient.gfx",
+            root / "directory" / "40_broken.gfx"
+        }, message),
+        "a partially malformed GUI source batch reported success");
+    Check(directoryInterpreter.FindSprite("GFX_transient") == nullptr,
+        "a failed GUI source batch leaked an earlier declaration");
+    sprite = directoryInterpreter.FindSprite("GFX_layered");
+    Check(sprite != nullptr && sprite->textureFile == "override.dds",
+        "a failed GUI source batch damaged prior committed state");
+
+    std::error_code cleanupError;
+    fs::remove_all(root, cleanupError);
+    if (failures != 0)
+    {
+        std::cerr << "gui asset catalog: " << failures << " failure(s)\n";
+        return 1;
+    }
+    std::cout << "gui asset catalog: passed (stable directory and Package "
+                 "ordering, digest gate, atomic reload)\n";
+    return 0;
+}

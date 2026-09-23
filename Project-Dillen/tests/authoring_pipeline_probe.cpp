@@ -135,6 +135,16 @@ int main()
         || compiledDefinition == nullptr
         || compiledSpawn == nullptr
         || counterAlgorithm == nullptr
+        || counterAlgorithm->source.sourceName.empty()
+        || counterAlgorithm->source.virtualPath.empty()
+        || !counterAlgorithm->source.declarationSpan.IsKnown()
+        || counterAlgorithm->source.declarationSpan.begin.source
+            == source::kInvalidSourceId
+        || !counterAlgorithm->program.stages.at(
+            kernel::AlgorithmEntryPoint::Tick).front().sourceSpan.IsKnown()
+        || counterAlgorithm->program.stages.at(
+            kernel::AlgorithmEntryPoint::Tick).front().sourceSpan.begin.source
+            != counterAlgorithm->source.declarationSpan.begin.source
         || counterAlgorithm->executionPolicy.instructionBudget != 16
         || counterAlgorithm->executionPolicy.wallClockWarningMicroseconds
             != 1000000

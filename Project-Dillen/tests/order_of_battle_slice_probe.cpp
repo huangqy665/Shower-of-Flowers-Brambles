@@ -19,6 +19,7 @@
 #include "province_definition_slice.hpp"
 #include "template_registry.hpp"
 #include "unit_type_slice.hpp"
+#include "hoi3_corpus_fixture.hpp"
 
 namespace
 {
@@ -128,22 +129,21 @@ bool CopyScenarioOrdersOfBattle(
 
 bool CopyRepositoryFixture(const std::filesystem::path& root)
 {
-    const std::filesystem::path repository = std::filesystem::current_path();
     return CopyFile(
-            repository / "common/countries.txt",
+            dillen::testing::Hoi3CorpusPath("common/countries.txt"),
             root / "common/countries.txt")
         && CopyFile(
-            repository / "map/definition.csv",
+            dillen::testing::Hoi3CorpusPath("map/definition.csv"),
             root / "map/definition.csv")
-        && CopyDirectory(repository / "units", root / "units")
+        && CopyDirectory(dillen::testing::Hoi3CorpusPath("units"), root / "units")
         && CopyDirectory(
-            repository / "history/units",
+            dillen::testing::Hoi3CorpusPath("history/units"),
             root / "history/units")
         && CopyFile(
-            repository / "history/countries/CHI - Nationalist China.txt",
+            dillen::testing::Hoi3CorpusPath("history/countries/CHI - Nationalist China.txt"),
             root / "history/countries/CHI - Nationalist China.txt")
         && CopyScenarioOrdersOfBattle(
-            repository / "scenarios",
+            dillen::testing::Hoi3CorpusPath("scenarios"),
             root / "scenarios");
 }
 

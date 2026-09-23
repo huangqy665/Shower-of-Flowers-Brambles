@@ -12,6 +12,7 @@
 #include "file_catalog.hpp"
 #include "parser_registry.hpp"
 #include "template_registry.hpp"
+#include "hoi3_corpus_fixture.hpp"
 
 namespace
 {
@@ -26,7 +27,7 @@ bool CopyRepositoryIndex(const std::filesystem::path& destination)
         return false;
     }
     fs::copy_file(
-        fs::current_path() / "common/countries.txt",
+        dillen::testing::Hoi3CorpusPath("common/countries.txt"),
         destination,
         fs::copy_options::overwrite_existing,
         error

@@ -1,10 +1,57 @@
 #include <cstdint>
 #include <iostream>
 #include <limits>
+#include <memory>
 #include <variant>
 
+#include "algorithm_semantic_ir.hpp"
 #include "algorithm_registry.hpp"
 #include "declarative_algorithm_vm.hpp"
+
+namespace {
+
+void UseSemanticExecution(
+    dillen::kernel::CompiledAlgorithmProgram& program
+)
+{
+    using namespace dillen::kernel;
+    auto semantic = std::make_shared<AlgorithmSemanticProgram>();
+    semantic->backend = AlgorithmSemanticBackend::Declarative;
+    semantic->resolved = true;
+    semantic->contextSlotCount = 1;
+    for (const auto& stage : program.stages)
+    {
+        std::vector<AlgorithmSemanticStatement> statements;
+        statements.reserve(stage.second.size());
+        for (const AlgorithmBytecodeInstruction& instruction : stage.second)
+        {
+            AlgorithmSemanticEffect effect;
+            effect.kind =
+                AlgorithmSemanticEffectKind::CompatibilityInstruction;
+            effect.targetContextSlot = AlgorithmContextSlotId{0};
+            effect.compiledOperation = instruction;
+            effect.resolved = true;
+            AlgorithmSemanticEffectBlock block;
+            block.scope.root = AlgorithmSemanticScopeRootKind::Invocation;
+            block.scope.contextSlot = AlgorithmContextSlotId{0};
+            block.scope.subjectKind =
+                AlgorithmSemanticScopeSubjectKind::MechanismInstance;
+            block.scope.type.typeClass =
+                AlgorithmSemanticTypeClass::Reference;
+            block.scope.type.valueKind = MechanismValueKind::Reference;
+            block.scope.type.cardinality =
+                AlgorithmSemanticCardinality::ExactlyOne;
+            block.effects.push_back(std::move(effect));
+            AlgorithmSemanticStatement statement;
+            statement.effectBlock = std::move(block);
+            statements.push_back(std::move(statement));
+        }
+        semantic->stages.emplace(stage.first, std::move(statements));
+    }
+    program.semanticProgram = std::move(semantic);
+}
+
+}
 
 int main()
 {
@@ -46,6 +93,7 @@ int main()
             MechanismLifecycleState::Active
         }
     };
+    UseSemanticExecution(program);
 
     runtime::AlgorithmExecutionBudget executionBudget({16, 1000000});
     const runtime::DeclarativeAlgorithmResult result =
@@ -100,6 +148,7 @@ int main()
         MechanismFieldSlotId{0},
         MechanismValue(std::int64_t{1})
     }};
+    UseSemanticExecution(overflowProgram);
     runtime::AlgorithmExecutionBudget overflowBudget({16, 1000000});
     const runtime::DeclarativeAlgorithmResult overflow =
         runtime::DeclarativeAlgorithmVm{}.Execute(
@@ -177,6 +226,7 @@ int main()
 
         CompiledAlgorithmProgram byRole;
         byRole.stages[AlgorithmEntryPoint::Tick] = {write};
+        UseSemanticExecution(byRole);
 
         // One instruction plus two extra targets = three units.
         runtime::AlgorithmExecutionBudget roleBudget({8, 1000000});
@@ -256,6 +306,97 @@ int main()
             std::cerr << "role-addressed write accepted an unbound slot"
                       << '\n';
             return 5;
+        }
+    }
+
+    {
+        MechanismInstance typed;
+        typed.id = MechanismInstanceId{8};
+        typed.lifecycle = MechanismLifecycleState::Active;
+        const MechanismReference reference{
+            MechanismReferenceKind::Entity,
+            77,
+            701
+        };
+        const MechanismValue::List list{
+            MechanismValue("one"),
+            MechanismValue("two")
+        };
+        const MechanismValue::Object object{
+            {"enabled", MechanismValue(true)},
+            {"name", MechanismValue("typed")}
+        };
+        typed.values = {
+            MechanismValue(false),
+            MechanismValue(true),
+            MechanismValue("before"),
+            MechanismValue("after"),
+            MechanismValue(MechanismReference{}),
+            MechanismValue(reference),
+            MechanismValue(MechanismValue::List{}),
+            MechanismValue(list),
+            MechanismValue(MechanismValue::Object{}),
+            MechanismValue(object)
+        };
+
+        const auto copy = [](
+            std::uint32_t destination,
+            std::uint32_t source,
+            MechanismValueKind kind)
+        {
+            AlgorithmBytecodeInstruction instruction;
+            instruction.opcode = AlgorithmBytecodeOpcode::SetFieldComputed;
+            instruction.field = MechanismFieldSlotId{destination};
+            instruction.left.root = AlgorithmReadRoot::SelfField;
+            instruction.left.selfField = MechanismFieldSlotId{source};
+            instruction.left.reduce = AlgorithmReduce::RequireOne;
+            instruction.left.valueKind = kind;
+            return instruction;
+        };
+        CompiledAlgorithmProgram typedProgram;
+        typedProgram.stages[AlgorithmEntryPoint::Tick] = {
+            copy(0, 1, MechanismValueKind::Boolean),
+            copy(2, 3, MechanismValueKind::String),
+            copy(4, 5, MechanismValueKind::Reference),
+            copy(6, 7, MechanismValueKind::List),
+            copy(8, 9, MechanismValueKind::Object)
+        };
+        UseSemanticExecution(typedProgram);
+        runtime::AlgorithmExecutionBudget typedBudget({16, 1000000});
+        const runtime::DeclarativeAlgorithmResult copied =
+            runtime::DeclarativeAlgorithmVm{}.Execute(
+                typedProgram,
+                AlgorithmEntryPoint::Tick,
+                typed,
+                typedBudget
+            );
+        const std::vector<MechanismValue> expected = {
+            MechanismValue(true),
+            MechanismValue("after"),
+            MechanismValue(reference),
+            MechanismValue(list),
+            MechanismValue(object)
+        };
+        if (!copied || copied.transaction.commands.size() != expected.size())
+        {
+            std::cerr << "typed read-path copy failed\n";
+            return 6;
+        }
+        for (std::size_t index = 0; index < expected.size(); ++index)
+        {
+            const auto* mechanism = std::get_if<MechanismCommand>(
+                &copied.transaction.commands[index].payload
+            );
+            const auto* set = mechanism == nullptr
+                ? nullptr
+                : std::get_if<MechanismSetFieldOperation>(
+                    &mechanism->operation
+                );
+            if (set == nullptr || set->value != expected[index])
+            {
+                std::cerr << "typed read-path value mismatch\n";
+                return 6;
+            }
         }
     }
 

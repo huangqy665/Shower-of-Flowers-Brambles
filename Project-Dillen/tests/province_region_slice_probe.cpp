@@ -14,6 +14,7 @@
 #include "region_definition.hpp"
 #include "region_definition_slice.hpp"
 #include "template_registry.hpp"
+#include "hoi3_corpus_fixture.hpp"
 
 namespace
 {
@@ -30,7 +31,7 @@ bool CopyMapData(const std::filesystem::path& root)
     for (const char* name : {"definition.csv", "region.txt"})
     {
         fs::copy_file(
-            fs::current_path() / "map" / name,
+            dillen::testing::Hoi3CorpusPath("map") / name,
             root / "map" / name,
             fs::copy_options::overwrite_existing,
             error

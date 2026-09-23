@@ -1,0 +1,15 @@
+static_definition_table = {
+    type = dillen.test.terrain
+    schema_version = 1
+    name_prefix = dillen.test.terrain_
+
+    columns = {
+        column = { name = label }
+    }
+
+    rows = {
+        row = { plains  "Plains" }
+        row = { hills   "Hills" }
+        row = { marsh   "Marsh" }
+    }
+}

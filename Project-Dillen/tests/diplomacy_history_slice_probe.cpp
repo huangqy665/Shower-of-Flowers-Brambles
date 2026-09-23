@@ -12,6 +12,7 @@
 #include "parser_registry.hpp"
 #include "template_registry.hpp"
 #include "world_builder.hpp"
+#include "hoi3_corpus_fixture.hpp"
 
 namespace {
 
@@ -37,17 +38,15 @@ bool CopyFile(
 
 bool CopyFixture(const std::filesystem::path& root)
 {
-    const std::filesystem::path repository =
-        std::filesystem::current_path();
     if (!CopyFile(
-            repository / "common/countries.txt",
+            dillen::testing::Hoi3CorpusPath("common/countries.txt"),
             root / "common/countries.txt"))
     {
         return false;
     }
     std::error_code error;
     for (std::filesystem::directory_iterator iterator(
-            repository / "history/diplomacy", error), end;
+            dillen::testing::Hoi3CorpusPath("history/diplomacy"), error), end;
         iterator != end && !error;
         iterator.increment(error))
     {

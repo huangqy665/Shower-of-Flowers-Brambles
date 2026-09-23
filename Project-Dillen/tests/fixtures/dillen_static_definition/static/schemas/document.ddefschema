@@ -1,0 +1,46 @@
+static_definition_schema = {
+    name = dillen.test.document
+    version = 1
+
+    fields = {
+        field = {
+            name = label
+            kind = string
+            required = yes
+            minimum_size = 1
+        }
+        field = {
+            name = enabled
+            kind = boolean
+            default = yes
+        }
+        field = {
+            name = mode
+            kind = string
+            allowed_values = { primary secondary }
+            default = primary
+        }
+        field = {
+            name = metadata
+            kind = object
+            required = yes
+            fields = {
+                field = {
+                    name = priority
+                    kind = integer
+                    minimum_number = 0
+                    maximum_number = 10
+                    default = 1
+                }
+                field = {
+                    name = aliases
+                    kind = list
+                    maximum_size = 3
+                    element = {
+                        kind = string
+                    }
+                }
+            }
+        }
+    }
+}

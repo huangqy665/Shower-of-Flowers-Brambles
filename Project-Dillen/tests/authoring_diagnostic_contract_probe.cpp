@@ -14,7 +14,7 @@
 //
 // A diagnostic code is a contract, not a log line. Authors key on them,
 // editors and future tooling key on them, and CI configurations key on them.
-// The codebase currently emits 96 distinct `dillen.authoring.*` codes. This
+// The codebase's distinct `dillen.authoring.*` codes are frozen here. This
 // probe freezes the full set and triggers the most author-facing failures end
 // to end so an unreachable string literal cannot masquerade as coverage.
 //
@@ -54,6 +54,7 @@ const std::vector<std::string>& FrozenCodes()
     "dillen.authoring.algorithm_program_backend_invalid",
     "dillen.authoring.algorithm_program_block_required",
     "dillen.authoring.algorithm_program_entry_mismatch",
+    "dillen.authoring.algorithm_program_form_invalid",
     "dillen.authoring.algorithm_rejected",
     "dillen.authoring.algorithm_root_expected",
     "dillen.authoring.algorithm_stage_block_required",
@@ -115,10 +116,22 @@ const std::vector<std::string>& FrozenCodes()
     "dillen.authoring.presentation_asset_duplicate",
     "dillen.authoring.presentation_asset_path_invalid",
     "dillen.authoring.presentation_asset_properties_invalid",
+    "dillen.authoring.presentation_asset_queries_invalid",
     "dillen.authoring.presentation_asset_requires_invalid",
     "dillen.authoring.presentation_asset_root_expected",
     "dillen.authoring.presentation_binding_unresolved",
     "dillen.authoring.presentation_package_not_authoritative",
+    "dillen.authoring.presentation_query_cardinality_unknown",
+    "dillen.authoring.presentation_query_definition_missing",
+    "dillen.authoring.presentation_query_direction_unknown",
+    "dillen.authoring.presentation_query_mechanism_layout_missing",
+    "dillen.authoring.presentation_query_missing_unknown",
+    "dillen.authoring.presentation_query_result_unknown",
+    "dillen.authoring.presentation_query_scope_entry_unknown",
+    "dillen.authoring.presentation_query_scope_value_unscoped",
+    "dillen.authoring.presentation_query_scopes_empty",
+    "dillen.authoring.presentation_query_scopes_invalid",
+    "dillen.authoring.presentation_query_subject_unknown",
     "dillen.authoring.provides_capabilities_invalid",
     "dillen.authoring.query_kind_unknown",
     "dillen.authoring.read_path_direction_unknown",
@@ -143,12 +156,61 @@ const std::vector<std::string>& FrozenCodes()
     "dillen.authoring.runtime_compile_failed",
     "dillen.authoring.scalar_field_required",
     "dillen.authoring.scalar_required",
+    "dillen.authoring.semantic_collection_block_required",
+    "dillen.authoring.semantic_effect_block_empty",
+    "dillen.authoring.semantic_effect_block_expected",
+    "dillen.authoring.semantic_effect_unknown",
+    "dillen.authoring.semantic_event_payload_invalid",
+    "dillen.authoring.semantic_expression_form_required",
+    "dillen.authoring.semantic_expression_too_deep",
+    "dillen.authoring.semantic_expression_unknown",
+    "dillen.authoring.semantic_field_component_invalid",
+    "dillen.authoring.semantic_field_source_unknown",
+    "dillen.authoring.semantic_list_item_expected",
+    "dillen.authoring.semantic_object_field_duplicate",
+    "dillen.authoring.semantic_program_backend_invalid",
+    "dillen.authoring.semantic_rng_modulo_invalid",
+    "dillen.authoring.semantic_scope_definition_unexpected",
+    "dillen.authoring.semantic_scope_direction_unknown",
+    "dillen.authoring.semantic_scope_endpoint_invalid",
+    "dillen.authoring.semantic_scope_endpoint_unknown",
+    "dillen.authoring.semantic_scope_filter_unknown",
+    "dillen.authoring.semantic_scope_root_unknown",
+    "dillen.authoring.semantic_scope_step_unknown",
+    "dillen.authoring.semantic_trigger_child_expected",
+    "dillen.authoring.semantic_trigger_form_required",
+    "dillen.authoring.semantic_trigger_unknown",
     "dillen.authoring.signed_integer_required",
     "dillen.authoring.source_lock_failed",
     "dillen.authoring.spawn_rejected",
     "dillen.authoring.spawn_requirement_expected",
     "dillen.authoring.spawn_root_expected",
     "dillen.authoring.spawn_table_root_expected",
+    "dillen.authoring.static_definition_composition_failed",
+    "dillen.authoring.static_definition_field_duplicate",
+    "dillen.authoring.static_definition_fields_invalid",
+    "dillen.authoring.static_definition_reference_missing",
+    "dillen.authoring.static_definition_reference_type_mismatch",
+    "dillen.authoring.static_definition_rejected",
+    "dillen.authoring.static_definition_schema_rejected",
+    "dillen.authoring.static_list_item_expected",
+    "dillen.authoring.static_object_field_duplicate",
+    "dillen.authoring.static_object_field_expected",
+    "dillen.authoring.static_schema_allowed_values_invalid",
+    "dillen.authoring.static_schema_block_required",
+    "dillen.authoring.static_schema_field_expected",
+    "dillen.authoring.static_schema_fields_invalid",
+    "dillen.authoring.static_table_column_duplicate",
+    "dillen.authoring.static_table_column_invalid",
+    "dillen.authoring.static_table_column_list_size_invalid",
+    "dillen.authoring.static_table_column_prefix_unused",
+    "dillen.authoring.static_table_columns_empty",
+    "dillen.authoring.static_table_columns_invalid",
+    "dillen.authoring.static_table_root_expected",
+    "dillen.authoring.static_value_block_required",
+    "dillen.authoring.static_value_form_required",
+    "dillen.authoring.static_value_form_unknown",
+    "dillen.authoring.static_value_too_deep",
     "dillen.authoring.table_columns_invalid",
     "dillen.authoring.table_row_arity",
     "dillen.authoring.table_rows_invalid",
@@ -423,6 +485,39 @@ int main()
         {"dillen.authoring.presentation_asset_requires_invalid",
          "presentation_asset = { name = a.skin  kind = ui_binding "
          " requires = { mechanism_field = { mechanism = a.m } } }",
+         Case::Asset},
+        // A Query block holding something other than `query` entries. The
+        // block is typed, unlike `content`, so it can say more than "that is
+        // not a tree".
+        {"dillen.authoring.presentation_asset_queries_invalid",
+         "presentation_asset = { name = a.skin  kind = ui_binding "
+         " queries = { binding = { name = q } } }",
+         Case::Asset},
+        // Two Queries under one name. A layout addresses a Query by name, so
+        // a duplicate is two controls silently reading the same thing while
+        // their author believes otherwise -- not a harmless override.
+        {"dillen.authoring.presentation_asset_queries_invalid",
+         "presentation_asset = { name = a.skin  kind = ui_binding "
+         " queries = { query = { name = q  subject = entity "
+         "   component = a.c  component_field = f  component_version = 1 } "
+         "  query = { name = q  subject = entity "
+         "   component = a.c  component_field = f  component_version = 1 } } }",
+         Case::Asset},
+        {"dillen.authoring.presentation_query_subject_unknown",
+         "presentation_asset = { name = a.skin  kind = ui_binding "
+         " queries = { query = { name = q  subject = unsupported } } }",
+         Case::Asset},
+        {"dillen.authoring.presentation_query_cardinality_unknown",
+         "presentation_asset = { name = a.skin  kind = ui_binding "
+         " queries = { query = { name = q  subject = entity "
+         "   cardinality = a_few  component = a.c  component_field = f "
+         "   component_version = 1 } } }",
+         Case::Asset},
+        {"dillen.authoring.presentation_query_direction_unknown",
+         "presentation_asset = { name = a.skin  kind = ui_binding "
+         " queries = { query = { name = q  subject = entity "
+         "   component = a.c  component_field = f  component_version = 1 "
+         "   relation = a.link  relation_direction = sideways } } }",
          Case::Asset},
         // A digest with nothing to digest. The payload is optional; claiming
         // one that is not there is still a mistake worth naming.

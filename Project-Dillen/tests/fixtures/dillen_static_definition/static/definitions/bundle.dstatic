@@ -1,0 +1,24 @@
+static_definition = {
+    name = dillen.test.default_bundle
+    type = dillen.test.bundle
+    schema_version = 1
+
+    fields = {
+        primary = {
+            reference = {
+                type = dillen.test.document
+                name = dillen.test.first_document
+            }
+        }
+        entries = {
+            list = {
+                item = {
+                    reference = {
+                        type = dillen.test.document
+                        name = dillen.test.first_document
+                    }
+                }
+            }
+        }
+    }
+}

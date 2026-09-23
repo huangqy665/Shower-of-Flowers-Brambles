@@ -20,6 +20,7 @@
 #include "scenario_overlay.hpp"
 #include "template_registry.hpp"
 #include "world_builder.hpp"
+#include "hoi3_corpus_fixture.hpp"
 
 namespace {
 
@@ -206,19 +207,34 @@ bool ValidateRepositoryLaunchMetadata()
     parsers.Freeze();
     resolver.Freeze();
 
-    parser::SourceLayer repository;
-    repository.id = 1;
-    repository.name = "repository";
-    repository.root = std::filesystem::current_path();
-    repository.includePatterns = {
-        "common/bookmarks.txt",
-        "common/countries.txt",
-        "scenarios/*.txt"
-    };
+    // Two layers rather than one rooted at the repository.
+    //
+    // This used to mount the working directory and ask for "common/..." and
+    // "scenarios/*.txt", which only resolves if a raw HOI3 install happens to
+    // sit beside the sources. The committed corpus is per domain, so the two
+    // groups live under different roots -- and a virtualPrefix puts them back
+    // at the paths the launch metadata itself refers to. Include patterns are
+    // matched against the path relative to the layer root, so they lose the
+    // prefix the virtual path regains.
+    parser::SourceLayer common;
+    common.id = 1;
+    common.name = "corpus:common";
+    common.root = dillen::testing::Hoi3CorpusPath("common");
+    common.virtualPrefix = "common";
+    common.includePatterns = {"bookmarks.txt", "countries.txt"};
+
+    parser::SourceLayer scenarios;
+    scenarios.id = 2;
+    scenarios.name = "corpus:scenarios";
+    scenarios.root = dillen::testing::Hoi3CorpusPath("scenarios");
+    scenarios.virtualPrefix = "scenarios";
+    scenarios.includePatterns = {"*.txt"};
+
     parser::DiagnosticBag diagnostics;
     parser::FileCatalog catalog;
     parser::ParseWorkspace workspace;
-    if (!catalog.AddLayer(std::move(repository))
+    if (!catalog.AddLayer(std::move(common))
+        || !catalog.AddLayer(std::move(scenarios))
         || !catalog.Build(templates, diagnostics)
         || !(catalog.Parse(parsers, workspace, diagnostics) && resolver.Resolve(workspace, diagnostics)))
     {
@@ -239,7 +255,9 @@ bool ValidateRepositoryLaunchMetadata()
         parser::hoi3::ScenarioOverlayPlan overlay;
         if (!parser::hoi3::BuildScenarioOverlayPlan(
                 scenario,
-                std::filesystem::current_path(),
+                // The overlay plan appends "scenarios/<key>" itself, so it
+                // wants the directory those sit in -- history's corpus root.
+                dillen::testing::Hoi3CorpusPath("history"),
                 layerId,
                 1000,
                 overlay,

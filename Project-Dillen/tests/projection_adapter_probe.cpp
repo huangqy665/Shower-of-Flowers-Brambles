@@ -23,11 +23,6 @@ dillen::adapter::ProjectionArtifact MakeArtifact()
         1,
         std::string(64, 'b')
     };
-    artifact.identity.normalizedCorpus = {
-        "dillen.test.synthetic_ir",
-        1,
-        std::string(64, 'c')
-    };
     artifact.identity.mappingProfile = {
         "dillen.test.synthetic_mapping",
         1,
@@ -37,10 +32,78 @@ dillen::adapter::ProjectionArtifact MakeArtifact()
         "dillen.test.synthetic_ruleset"
     );
     artifact.identity.targetRulesetVersion = 1;
-    artifact.sources.push_back({
+    const std::string corpusBytes = "legacy rule\n";
+    const std::string normalizedBytes = corpusBytes;
+    const std::string generatedBytes =
+        "mechanism_definition = { name = synthetic }\n";
+    artifact.identity.normalizedCorpus = {
+        "dillen.test.synthetic_ir",
+        1,
+        source::ComputeSourceContentDigest(normalizedBytes)
+    };
+    source::SourceDocumentIdentity corpus{
+        1,
+        source::SourceDocumentKind::External,
+        "corpus/source.txt",
+        "fixture-1",
+        source::ComputeSourceContentDigest(corpusBytes),
+        static_cast<std::uint64_t>(corpusBytes.size())
+    };
+    source::SourceDocumentIdentity normalized{
+        2,
+        source::SourceDocumentKind::Normalized,
+        "normalized/source.txt",
+        "fixture-1",
+        source::ComputeSourceContentDigest(normalizedBytes),
+        static_cast<std::uint64_t>(normalizedBytes.size())
+    };
+    source::SourceDocumentIdentity generated{
+        3,
+        source::SourceDocumentKind::Generated,
         "generated/mechanisms/synthetic.dillen",
-        "mechanism_definition = { name = synthetic }\n",
-        {{1, "corpus/source.txt", 0, 12}}
+        "projection-1",
+        source::ComputeSourceContentDigest(generatedBytes),
+        static_cast<std::uint64_t>(generatedBytes.size())
+    };
+    artifact.sources.push_back({generated, generatedBytes});
+    artifact.sourceMap.RegisterDocument(corpus);
+    artifact.sourceMap.RegisterDocument(normalized);
+    artifact.sourceMap.RegisterDocument(generated);
+    artifact.sourceMap.Add({
+        {
+            {2, 0, 1, 1},
+            {2, normalizedBytes.size(), 2, 1}
+        },
+        {{
+            {
+                {1, 0, 1, 1},
+                {1, corpusBytes.size(), 2, 1}
+            },
+            "source"
+        }},
+        {
+            "dillen.test.synthetic_importer",
+            1,
+            std::string(64, 'b')
+        }
+    });
+    artifact.sourceMap.Add({
+        {
+            {3, 0, 1, 1},
+            {3, generatedBytes.size(), 2, 1}
+        },
+        {{
+            {
+                {2, 0, 1, 1},
+                {2, normalizedBytes.size(), 2, 1}
+            },
+            "normalized"
+        }},
+        {
+            "dillen.test.synthetic_mapping",
+            1,
+            std::string(64, 'd')
+        }
     });
     adapter::SealProjectionArtifact(artifact);
     return artifact;
@@ -63,7 +126,6 @@ dillen::adapter::AdapterMigrationStep ImporterMigration(
             output.identity.importer.version = 2;
             output.identity.importer.implementationDigest =
                 std::string(64, 'e');
-            output.sources[0].bytes += "# importer-v2\n";
             return dillen::adapter::SealProjectionArtifact(output);
         }
     };
@@ -86,7 +148,16 @@ dillen::adapter::AdapterMigrationStep MappingMigration(
             output.identity.mappingProfile.version = 2;
             output.identity.mappingProfile.contentDigest =
                 std::string(64, 'f');
-            output.sources[0].bytes += "# mapping-v2\n";
+            if (!output.sourceMap.ReplaceTransformForOutputDocument(
+                    output.sources[0].identity.id,
+                    {
+                        output.identity.mappingProfile.canonicalName,
+                        output.identity.mappingProfile.version,
+                        output.identity.mappingProfile.contentDigest
+                    }))
+            {
+                return false;
+            }
             return dillen::adapter::SealProjectionArtifact(output);
         }
     };
@@ -157,7 +228,16 @@ int main()
         output.identity.importer.implementationDigest = std::string(64, 'e');
         output.identity.mappingProfile.version = 2;
         output.identity.mappingProfile.contentDigest = std::string(64, 'f');
-        output.sources[0].bytes += "# direct\n";
+        if (!output.sourceMap.ReplaceTransformForOutputDocument(
+                output.sources[0].identity.id,
+                {
+                    output.identity.mappingProfile.canonicalName,
+                    output.identity.mappingProfile.version,
+                    output.identity.mappingProfile.contentDigest
+                }))
+        {
+            return false;
+        }
         return SealProjectionArtifact(output);
     };
     ambiguous.Register(std::move(direct));

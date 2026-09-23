@@ -17,6 +17,7 @@
 #include "unit_model_definition_registry.hpp"
 #include "unit_model_slice.hpp"
 #include "unit_type_slice.hpp"
+#include "hoi3_corpus_fixture.hpp"
 
 namespace
 {
@@ -81,13 +82,12 @@ bool CopyDirectory(
 
 bool CopyRepositoryFixture(const std::filesystem::path& root)
 {
-    const std::filesystem::path repository = std::filesystem::current_path();
     return CopyFile(
-            repository / "common/countries.txt",
+            dillen::testing::Hoi3CorpusPath("common/countries.txt"),
             root / "common/countries.txt")
-        && CopyDirectory(repository / "units", root / "units")
+        && CopyDirectory(dillen::testing::Hoi3CorpusPath("units"), root / "units")
         && CopyDirectory(
-            repository / "technologies",
+            dillen::testing::Hoi3CorpusPath("technologies"),
             root / "technologies");
 }
 

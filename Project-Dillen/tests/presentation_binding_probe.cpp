@@ -222,12 +222,12 @@ bool WriteBrokenSkin(const fs::path& root, const std::string& field)
 // probe that counted assets failed for a reason that had nothing to do with
 // what it was testing.
 std::size_t CountKind(
-    const std::vector<kernel::PresentationAsset>& assets,
+    const std::vector<presentation_contract::PresentationAsset>& assets,
     const std::string& kind
 )
 {
     std::size_t total = 0;
-    for (const kernel::PresentationAsset& asset : assets)
+    for (const presentation_contract::PresentationAsset& asset : assets)
     {
         if (asset.kind == kind)
         {
@@ -267,8 +267,8 @@ int main()
     // The panel carries three typed requirements and no payload at all. A
     // binding is a declaration; requiring an empty file to go with it would be
     // ceremony, and the parser says so.
-    const kernel::PresentationAsset* panel = nullptr;
-    for (const kernel::PresentationAsset& asset : good.PresentationAssets())
+    const presentation_contract::PresentationAsset* panel = nullptr;
+    for (const presentation_contract::PresentationAsset& asset : good.PresentationAssets())
     {
         if (asset.kind == "ui_binding")
         {

@@ -1,0 +1,122 @@
+# Fixture for gui_draw_list_probe.
+#
+# Separate from probe.gui so the layout probe and the draw probe cannot break
+# each other's numbers. Every widget here exists to drive one decision in the
+# draw list, and the geometry is chosen so the expected rectangles are
+# arithmetic the probe states rather than values read back from the code.
+
+guiTypes = {
+
+	windowType = {
+		name = "draw_window"
+		position = { x = 0 y = 0 }
+		size = { x = 400 y = 300 }
+		orientation = "UPPER_LEFT"
+
+		# Stretch (the default): source is the whole page, destination is the
+		# widget, and the two need not share an aspect ratio.
+		iconType = {
+			name = "draw_stretch"
+			spriteType = "GFX_probe_plain"
+			position = { x = 10 y = 10 }
+			size = { x = 80 y = 20 }
+			orientation = "UPPER_LEFT"
+		}
+
+		# Contain: a 64x64 page inside a 80x20 box fits to 20x20, centred, so
+		# it lands at x = 10 + (80-20)/2 = 40.
+		iconType = {
+			name = "draw_contain"
+			spriteType = "GFX_probe_plain"
+			position = { x = 10 y = 40 }
+			size = { x = 80 y = 20 }
+			scaleMode = "contain"
+			orientation = "UPPER_LEFT"
+		}
+
+		# Center: the page is bigger than the box on both axes, so the source
+		# is cropped from the middle and the destination is the box itself.
+		iconType = {
+			name = "draw_center"
+			spriteType = "GFX_probe_plain"
+			position = { x = 10 y = 70 }
+			size = { x = 20 y = 10 }
+			scaleMode = "none"
+			orientation = "UPPER_LEFT"
+		}
+
+		# Frame 3 of a four-frame strip: the third quarter of the page.
+		iconType = {
+			name = "draw_frame"
+			spriteType = "GFX_probe_strip"
+			frame = 3
+			position = { x = 10 y = 100 }
+			size = { x = 40 y = 40 }
+			orientation = "UPPER_LEFT"
+		}
+
+		# Nine-slice: insets fit inside both the source and the destination,
+		# so all nine patches survive and the borders keep their thickness.
+		iconType = {
+			name = "draw_nine"
+			spriteType = "GFX_probe_frame"
+			position = { x = 100 y = 10 }
+			size = { x = 120 y = 60 }
+			nineSlice = { left = 8 top = 8 right = 8 bottom = 8 }
+			orientation = "UPPER_LEFT"
+		}
+
+		# Nine-slice into a box narrower than its own left+right insets. The
+		# margins have to be scaled down and still sum exactly, or a seam
+		# appears down the middle of every squeezed frame.
+		iconType = {
+			name = "draw_nine_squeezed"
+			spriteType = "GFX_probe_frame"
+			position = { x = 100 y = 80 }
+			size = { x = 10 y = 60 }
+			nineSlice = { left = 8 top = 8 right = 8 bottom = 8 }
+			orientation = "UPPER_LEFT"
+		}
+
+		guiButtonType = {
+			name = "draw_button"
+			quadTextureSprite = "GFX_probe_plain"
+			position = { x = 250 y = 10 }
+			size = { x = 60 y = 24 }
+			orientation = "UPPER_LEFT"
+		}
+
+		# The same button, disabled, with both dimming factors authored. A
+		# backend must be able to tell these apart: brightness multiplies the
+		# colour, opacity the alpha.
+		guiButtonType = {
+			name = "draw_button_disabled"
+			quadTextureSprite = "GFX_probe_plain"
+			position = { x = 250 y = 40 }
+			size = { x = 60 y = 24 }
+			enabled = no
+			disabledBrightness = 0.5
+			disabledOpacity = 0.25
+			orientation = "UPPER_LEFT"
+		}
+
+		# A flat fill: no texture, colour straight from the declaration.
+		colorboxType = {
+			name = "draw_colorbox"
+			position = { x = 250 y = 80 }
+			size = { x = 60 y = 20 }
+			color = { 1.0 0.5 0.0 }
+			orientation = "UPPER_LEFT"
+		}
+
+		# Names a sprite that has no declaration at all. It must be SKIPPED and
+		# counted, never drawn from a guessed size.
+		iconType = {
+			name = "draw_missing"
+			spriteType = "GFX_probe_absent"
+			position = { x = 320 y = 10 }
+			size = { x = 20 y = 20 }
+			orientation = "UPPER_LEFT"
+		}
+	}
+}

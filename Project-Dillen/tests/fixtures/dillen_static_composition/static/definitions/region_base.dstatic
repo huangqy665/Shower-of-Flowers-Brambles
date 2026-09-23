@@ -1,0 +1,21 @@
+// The shared structure the table rows cannot carry: an object value, and the
+// defaults every region agrees on. Abstract, so it is a template and never a
+// Definition -- it has no `label`, which is required, and it never needs one.
+static_definition = {
+    name = dillen.test.region_base
+    type = dillen.test.region
+    schema_version = 1
+    abstract = yes
+
+    fields = {
+        tier = rim
+        metadata = {
+            object = {
+                priority = 5
+                aliases = {
+                    list = { shared inherited }
+                }
+            }
+        }
+    }
+}
