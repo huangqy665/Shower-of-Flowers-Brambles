@@ -97,7 +97,8 @@ bool SameRuntimeSaveIdentity(
         || first.rulesetExtensions.size()
             != second.rulesetExtensions.size()
         || first.packageLock.size() != second.packageLock.size()
-        || first.sourceLock != second.sourceLock)
+        || first.sourceLock != second.sourceLock
+        || first.sourceMapDigest != second.sourceMapDigest)
     {
         return false;
     }

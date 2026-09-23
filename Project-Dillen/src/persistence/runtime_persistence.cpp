@@ -27,7 +27,7 @@ RuntimePersistenceReport Failure(
 bool ValidReferenceKind(kernel::MechanismReferenceKind kind) noexcept
 {
     return kind >= kernel::MechanismReferenceKind::Entity
-        && kind <= kernel::MechanismReferenceKind::Custom;
+        && kind <= kernel::MechanismReferenceKind::Relation;
 }
 
 bool ValidLifecycle(kernel::MechanismLifecycleState state) noexcept
@@ -75,6 +75,17 @@ bool ValidateReference(
     case kernel::MechanismReferenceKind::MechanismInstance:
         return mechanisms.Find(
             kernel::MechanismInstanceId{reference.value}) != nullptr;
+    case kernel::MechanismReferenceKind::StaticDefinition:
+    {
+        const kernel::CompiledStaticDefinition* definition =
+            catalog.FindStaticDefinition(
+                kernel::StaticDefinitionId{reference.value}
+            );
+        return definition != nullptr
+            && (reference.type == 0
+                || definition->type.value == reference.type);
+    }
+    case kernel::MechanismReferenceKind::Relation:
     case kernel::MechanismReferenceKind::Resource:
     case kernel::MechanismReferenceKind::Custom:
         return reference.type != 0;
@@ -246,12 +257,18 @@ bool ValidCommand(const kernel::WorldCommand& command)
             {
                 return operation.stream && operation.count != 0;
             }
-            else
+            else if constexpr (std::is_same_v<
+                    Operation,
+                    kernel::InvokeCapabilityCommand>)
             {
                 return operation.capability
                     && operation.deliveryType
                     && operation.dueTick != 0
                     && operation.capabilityVersion != 0;
+            }
+            else
+            {
+                return static_cast<bool>(operation.entity);
             }
         },
         command.payload
@@ -281,7 +298,8 @@ bool RuntimePersistenceService::BuildCandidate(
             || !entities.Mutable().entities.emplace(
                     record.id, record).second)
         {
-            message = "Entity state is incompatible with the Runtime Catalog";
+            message = "Entity state is incompatible with the Runtime "
+                "Catalog: " + catalog.Describe(record.definition);
             return false;
         }
     }
@@ -307,7 +325,8 @@ bool RuntimePersistenceService::BuildCandidate(
             || layout == nullptr
             || layout->fields.size() != record.values.size())
         {
-            message = "Component state is incompatible with the Runtime Catalog";
+            message = "Component state is incompatible with the Runtime "
+                "Catalog: " + catalog.Describe(record.type);
             return false;
         }
         for (std::size_t index = 0; index < record.values.size(); ++index)
@@ -394,7 +413,8 @@ bool RuntimePersistenceService::BuildCandidate(
     {
         if (catalog.FindDefinition(next.first) == nullptr)
         {
-            message = "Mechanism ordinal state names an unknown Definition";
+            message = "Mechanism ordinal state names an unknown "
+                "Definition: " + catalog.Describe(next.first);
             return false;
         }
     }
@@ -458,7 +478,8 @@ bool RuntimePersistenceService::BuildCandidate(
             || !mechanisms.Mutable().instances.emplace(
                     instance.id, instance).second)
         {
-            message = "Mechanism state is incompatible with its frozen Definition";
+            message = "Mechanism state is incompatible with its frozen "
+                "Definition: " + catalog.Describe(instance.definition);
             return false;
         }
         for (std::size_t index = 0; index < instance.values.size(); ++index)
@@ -656,6 +677,7 @@ RuntimeSaveIdentity RuntimePersistenceService::IdentityFor(
     identity.rulesetFingerprint = catalog.Fingerprint();
     identity.packageLock = catalog.LockedPackages().Entries();
     identity.sourceLock = catalog.LockedSources().Entries();
+    identity.sourceMapDigest = catalog.LockedSources().SourceMapDigest();
     return identity;
 }
 

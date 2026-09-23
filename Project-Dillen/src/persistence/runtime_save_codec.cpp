@@ -103,7 +103,7 @@ static_assert(
     "MechanismCommandOperation gained an alternative; pin its tag above"
 );
 
-// kernel::WorldCommandPayload -- 11 alternatives, tags 0..10.
+// kernel::WorldCommandPayload -- 12 alternatives, tags 0..11.
 DILLEN_FROZEN_VARIANT_TAG(
     kernel::EntityCreateCommand, kernel::WorldCommandPayload, 0);
 DILLEN_FROZEN_VARIANT_TAG(
@@ -126,12 +126,14 @@ DILLEN_FROZEN_VARIANT_TAG(
     kernel::RngStreamAdvanceCommand, kernel::WorldCommandPayload, 9);
 DILLEN_FROZEN_VARIANT_TAG(
     kernel::InvokeCapabilityCommand, kernel::WorldCommandPayload, 10);
+DILLEN_FROZEN_VARIANT_TAG(
+    kernel::EntityDestroyCommand, kernel::WorldCommandPayload, 11);
 static_assert(
-    std::variant_size_v<kernel::WorldCommandPayload> == 11,
+    std::variant_size_v<kernel::WorldCommandPayload> == 12,
     "WorldCommandPayload gained an alternative; pin its tag above"
 );
 
-// kernel::WorldEventPayload -- 18 alternatives, tags 0..17. Never read back,
+// kernel::WorldEventPayload -- 20 alternatives, tags 0..19. Never read back,
 // but it encodes the Fact Stream the replay checksum is taken over, so the
 // positions are just as frozen as the save ones.
 DILLEN_FROZEN_VARIANT_TAG(
@@ -171,8 +173,12 @@ DILLEN_FROZEN_VARIANT_TAG(
     kernel::RngStreamAdvancedChange, kernel::WorldEventPayload, 16);
 DILLEN_FROZEN_VARIANT_TAG(
     kernel::MechanismAlgorithmStateChange, kernel::WorldEventPayload, 17);
+DILLEN_FROZEN_VARIANT_TAG(
+    kernel::EntityDestroyedChange, kernel::WorldEventPayload, 18);
+DILLEN_FROZEN_VARIANT_TAG(
+    kernel::ComponentDetachedChange, kernel::WorldEventPayload, 19);
 static_assert(
-    std::variant_size_v<kernel::WorldEventPayload> == 18,
+    std::variant_size_v<kernel::WorldEventPayload> == 20,
     "WorldEventPayload gained an alternative; pin its tag above"
 );
 
@@ -467,7 +473,7 @@ bool ReadReference(
     std::uint8_t kind = 0;
     if (!reader.U8(kind)
         || kind > static_cast<std::uint8_t>(
-            kernel::MechanismReferenceKind::Custom)
+            kernel::MechanismReferenceKind::Relation)
         || !reader.U64(reference.type)
         || !reader.U64(reference.value))
     {
@@ -1007,7 +1013,9 @@ bool WriteWorldCommand(Writer& writer, const kernel::WorldCommand& command)
                 writer.U64(operation.expectedDrawCount);
                 writer.U64(operation.count);
             }
-            else
+            else if constexpr (std::is_same_v<
+                    Operation,
+                    kernel::InvokeCapabilityCommand>)
             {
                 WriteId(writer, operation.capability);
                 WriteId(writer, operation.deliveryType);
@@ -1016,6 +1024,10 @@ bool WriteWorldCommand(Writer& writer, const kernel::WorldCommand& command)
                 if (!WriteValue(writer, operation.payload)) return false;
                 WriteId(writer, operation.targetInstance);
                 writer.U32(operation.capabilityVersion);
+            }
+            else
+            {
+                WriteId(writer, operation.entity);
             }
             return true;
         },
@@ -1127,6 +1139,13 @@ bool ReadWorldCommand(Reader& reader, kernel::WorldCommand& command)
         command.payload = std::move(value);
         return true;
     }
+    case 11:
+    {
+        kernel::EntityDestroyCommand value;
+        if (!ReadId(reader, value.entity)) return false;
+        command.payload = value;
+        return true;
+    }
     default:
         return false;
     }
@@ -1225,6 +1244,8 @@ bool WriteIdentity(Writer& writer, const RuntimeSaveIdentity& identity)
         writer.U64(source.fingerprint);
         writer.U64(source.size);
     }
+    if (identity.formatVersion >= 7
+        && !writer.String(identity.sourceMapDigest)) return false;
     return true;
 }
 
@@ -1309,6 +1330,9 @@ bool ReadIdentity(Reader& reader, RuntimeSaveIdentity& identity)
             || !reader.U64(source.size)) return false;
         identity.sourceLock.push_back(std::move(source));
     }
+    identity.sourceMapDigest.clear();
+    if (identity.formatVersion >= 7
+        && !reader.String(identity.sourceMapDigest)) return false;
     return true;
 }
 
@@ -1730,11 +1754,23 @@ bool WriteWorldEventPayload(
                     writer.U32(continuation.programCounter);
                 }
             }
-            else
+            else if constexpr (std::is_same_v<Value,
+                    kernel::RngStreamAdvancedChange>)
             {
                 WriteId(writer, value.stream);
                 writer.U64(value.previousDrawCount);
                 writer.U64(value.currentDrawCount);
+            }
+            else if constexpr (std::is_same_v<Value,
+                    kernel::EntityDestroyedChange>)
+            {
+                WriteId(writer, value.entity);
+                WriteId(writer, value.definition);
+            }
+            else
+            {
+                WriteId(writer, value.owner);
+                WriteId(writer, value.component);
             }
             return true;
         },
