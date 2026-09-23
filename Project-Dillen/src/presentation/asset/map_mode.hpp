@@ -9,6 +9,7 @@
 #include "map_entity_index.hpp"
 #include "presentation_asset.hpp"
 #include "presentation_view.hpp"
+#include "query_binding.hpp"
 
 namespace dillen::presentation {
 
@@ -54,7 +55,7 @@ struct CompiledMapMode
     std::string id;
     std::string label;
 
-    kernel::CompiledAlgorithmReadPath path;
+    kernel::CompiledQueryBinding query;
     MapModeMappingKind mapping = MapModeMappingKind::Value;
     std::vector<MapModeLookupEntry> lookup;
     std::int64_t rampLow = 0;
@@ -90,7 +91,7 @@ public:
     // at load, rather than drawing the wrong thing later.
     MapModeStatus Bind(
         const kernel::FrozenRuntimeCatalog& catalog,
-        const kernel::PresentationAsset& asset,
+        const presentation_contract::PresentationAsset& asset,
         std::string& message
     );
 
@@ -152,6 +153,7 @@ private:
     std::vector<std::uint32_t> palette_;
     std::uint32_t absent_ = 0;
     std::uint32_t polarColour_ = 0;
+    const kernel::FrozenRuntimeCatalog* catalog_ = nullptr;
     bool hasPolarColour_ = false;
     bool bound_ = false;
 };

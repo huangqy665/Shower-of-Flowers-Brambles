@@ -1,6 +1,7 @@
 #include "text_atlas.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <filesystem>
 #include <utility>
 #include <fstream>
@@ -9,6 +10,9 @@
 #include <ft2build.h>
 #include FT_FREETYPE_H
 
+#include "asset/bitmap_font.hpp"
+#include "asset/dds_image.hpp"
+#include "asset/tga_image.hpp"
 #include "package_content_digest.hpp"
 
 namespace dillen::presentation {
@@ -124,7 +128,7 @@ bool ParseCodepointRanges(
 }
 
 bool ReadUnsigned(
-    const kernel::PresentationAsset& asset,
+    const presentation_contract::PresentationAsset& asset,
     const std::string& key,
     std::int32_t& output,
     std::string& message
@@ -176,7 +180,7 @@ void TextAtlas::Release()
 }
 
 TextAtlasStatus TextAtlas::Load(
-    const kernel::PresentationAsset& asset,
+    const presentation_contract::PresentationAsset& asset,
     std::string& message
 )
 {
@@ -187,9 +191,26 @@ TextAtlasStatus TextAtlas::Load(
         return TextAtlasStatus::AssetInvalid;
     }
     const auto format = asset.properties.find("format");
-    if (format == asset.properties.end() || format->second != "truetype")
+    if (format == asset.properties.end())
     {
-        message = "the font declares no truetype format";
+        message = "the font declares no format";
+        return TextAtlasStatus::AssetInvalid;
+    }
+    // Two sources, one atlas.
+    //
+    // `truetype` rasterises an outline at the size the asset asks for.
+    // `bitmap` adopts an atlas somebody already baked, because a corpus that
+    // shipped its UI that way has no outline to go back to. Everything past
+    // this point -- Glyph, Measure, LayoutText, the bitmap a backend uploads
+    // -- is the same either way, which is the only reason having two is
+    // tolerable.
+    if (format->second == "bitmap")
+    {
+        return LoadBitmap(asset, message);
+    }
+    if (format->second != "truetype")
+    {
+        message = "the font declares an unknown format: " + format->second;
         return TextAtlasStatus::AssetInvalid;
     }
     std::int32_t pixelSize = 0;
@@ -476,6 +497,282 @@ TextAtlasStatus TextAtlas::Load(
                 bitmap_.begin() + static_cast<std::ptrdiff_t>(target)
             );
         }
+    }
+
+    loaded_ = true;
+    return TextAtlasStatus::Ok;
+}
+
+TextAtlasStatus TextAtlas::LoadBitmap(
+    const presentation_contract::PresentationAsset& asset,
+    std::string& message
+)
+{
+    // The codepoint set of a baked atlas is whatever was baked. An asset that
+    // also declares a range is stating something the file already decides, so
+    // it is refused rather than ignored -- an author who wrote it believes it
+    // is doing something.
+    for (const char* property : {
+             "codepoints", "first_codepoint", "last_codepoint", "pixel_size"})
+    {
+        if (asset.properties.find(property) != asset.properties.end())
+        {
+            message = std::string("a bitmap font takes its ") + property
+                + " from the descriptor, so declaring one is a contradiction";
+            return TextAtlasStatus::AssetInvalid;
+        }
+    }
+    const auto pageProperty = asset.properties.find("page_asset");
+    const auto pageDigestProperty = asset.properties.find("page_digest");
+    if (pageProperty == asset.properties.end()
+        || pageProperty->second.empty()
+        || pageDigestProperty == asset.properties.end()
+        || pageDigestProperty->second.empty())
+    {
+        message = "a bitmap font declares page_asset and page_digest";
+        return TextAtlasStatus::AssetInvalid;
+    }
+    // The page is a SECOND payload path out of the same declaration, and it
+    // gets the same containment rule as the first.
+    //
+    // `asset` is checked by the parser, which cannot check this one: properties
+    // are an open string map and the parser has no business knowing that one
+    // key happens to name a file. So it is checked here, where the path is
+    // about to be resolved. Without it a skin could write
+    // `page_asset = ../../../secrets.dds` and this would read it -- exactly
+    // what the guard on `asset` exists to prevent, reachable through the door
+    // next to it.
+    {
+        const std::string& page = pageProperty->second;
+        bool valid = page.front() != '/'
+            && page.front() != '\\'
+            && page.find(':') == std::string::npos;
+        for (std::size_t begin = 0; valid && begin <= page.size();)
+        {
+            std::size_t end = begin;
+            while (end < page.size() && page[end] != '/' && page[end] != '\\')
+            {
+                ++end;
+            }
+            const std::string segment = page.substr(begin, end - begin);
+            if (segment.empty() || segment == "." || segment == "..")
+            {
+                valid = false;
+                break;
+            }
+            if (end >= page.size())
+            {
+                break;
+            }
+            begin = end + 1;
+        }
+        if (!valid)
+        {
+            message = "page_asset must be a relative path inside its own "
+                "Package, with no drive, no leading separator and no '.' or "
+                "'..' segment";
+            return TextAtlasStatus::AssetInvalid;
+        }
+    }
+
+    const std::filesystem::path directory(asset.source.physicalDirectory);
+    const auto read = [&directory](
+        const std::string& relative,
+        std::string& bytes)
+    {
+        std::ifstream stream(directory / relative, std::ios::binary);
+        if (!stream)
+        {
+            return false;
+        }
+        bytes.assign(
+            std::istreambuf_iterator<char>(stream),
+            std::istreambuf_iterator<char>()
+        );
+        return true;
+    };
+
+    std::string descriptorBytes;
+    if (!read(asset.assetPath, descriptorBytes) || descriptorBytes.empty())
+    {
+        message = "the font descriptor " + asset.assetPath
+            + " could not be read";
+        return TextAtlasStatus::PayloadMissing;
+    }
+    std::string pageBytes;
+    if (!read(pageProperty->second, pageBytes) || pageBytes.empty())
+    {
+        message = "the font page " + pageProperty->second
+            + " could not be read";
+        return TextAtlasStatus::PayloadMissing;
+    }
+
+    // Both payloads, before either parser sees a byte. The descriptor is a
+    // text file and the page goes through an image decoder; the TTF path
+    // checks its one payload first for exactly this reason, and a bitmap font
+    // having two is not a reason to check one of them late.
+    const std::string descriptorDigest =
+        kernel::ComputeContentDigest(descriptorBytes);
+    if (descriptorDigest != asset.assetDigest)
+    {
+        message = "descriptor digest " + descriptorDigest
+            + " does not match the declared " + asset.assetDigest;
+        return TextAtlasStatus::DigestMismatch;
+    }
+    const std::string pageDigest = kernel::ComputeContentDigest(pageBytes);
+    if (pageDigest != pageDigestProperty->second)
+    {
+        message = "page digest " + pageDigest
+            + " does not match the declared " + pageDigestProperty->second;
+        return TextAtlasStatus::DigestMismatch;
+    }
+
+    const BitmapFontResult parsed = ParseBitmapFont(descriptorBytes);
+    if (!parsed)
+    {
+        message = "the font descriptor was refused: " + parsed.message;
+        return TextAtlasStatus::FontRejected;
+    }
+    const BitmapFont& font = parsed.font;
+
+    // The page, decoded to RGBA by whichever reader matches the extension.
+    // Both normalise to top row first, which is what the descriptor's y
+    // coordinates assume -- the TGA files in the corpus are bottom-origin, so
+    // taking their bytes unnormalised would mirror every glyph vertically.
+    std::vector<std::uint8_t> rgba;
+    std::uint32_t pageWidth = 0;
+    std::uint32_t pageHeight = 0;
+    {
+        std::string lowered = pageProperty->second;
+        std::transform(
+            lowered.begin(),
+            lowered.end(),
+            lowered.begin(),
+            [](unsigned char character)
+            {
+                return static_cast<char>(std::tolower(character));
+            }
+        );
+        const bool isDds = lowered.size() >= 4
+            && lowered.compare(lowered.size() - 4, 4, ".dds") == 0;
+        // The decoders take bytes, and the digest above was taken over the
+        // same bytes -- one copy, not a re-read that could differ.
+        const std::vector<std::uint8_t> pageImage(
+            pageBytes.begin(),
+            pageBytes.end()
+        );
+        if (isDds)
+        {
+            const DdsImage image = DecodeDds(pageImage);
+            if (image.status != DdsStatus::Ok)
+            {
+                message = "the font page is not a DDS this reader accepts: "
+                    + image.message;
+                return TextAtlasStatus::FontRejected;
+            }
+            rgba = image.rgba;
+            pageWidth = image.width;
+            pageHeight = image.height;
+        }
+        else
+        {
+            const TgaImage image = DecodeTga(pageImage);
+            if (image.status != TgaStatus::Ok)
+            {
+                message = "the font page is not a TGA this reader accepts: "
+                    + image.message;
+                return TextAtlasStatus::FontRejected;
+            }
+            rgba = image.rgba;
+            pageWidth = image.width;
+            pageHeight = image.height;
+        }
+    }
+    if (pageWidth != font.pageWidth || pageHeight != font.pageHeight)
+    {
+        message = "the descriptor claims a "
+            + std::to_string(font.pageWidth) + "x"
+            + std::to_string(font.pageHeight) + " page but the image is "
+            + std::to_string(pageWidth) + "x" + std::to_string(pageHeight);
+        return TextAtlasStatus::FontRejected;
+    }
+    if (pageWidth > 0xFFFFu || pageHeight > 0xFFFFu)
+    {
+        message = "the font page is larger than the atlas can address";
+        return TextAtlasStatus::FontRejected;
+    }
+
+    // Every box inside the page, checked before anything is copied. A
+    // descriptor that points outside its own image is the one input that
+    // would otherwise read past the buffer.
+    for (const BitmapFontGlyph& glyph : font.glyphs)
+    {
+        if (static_cast<std::uint32_t>(glyph.x) + glyph.width > pageWidth
+            || static_cast<std::uint32_t>(glyph.y) + glyph.height
+                > pageHeight)
+        {
+            message = "the box for codepoint "
+                + std::to_string(static_cast<std::uint32_t>(glyph.codepoint))
+                + " lies outside the page";
+            return TextAtlasStatus::FontRejected;
+        }
+    }
+
+    // The page is adopted as the atlas rather than repacked: the descriptor's
+    // coordinates already address it, and repacking would mean rewriting every
+    // box to save nothing. Coverage comes from alpha -- the corpus pages carry
+    // the glyph identically in all four channels, and alpha is the one BC2
+    // encodes explicitly rather than through the colour endpoints.
+    width_ = static_cast<std::uint16_t>(pageWidth);
+    height_ = static_cast<std::uint16_t>(pageHeight);
+    bitmap_.resize(static_cast<std::size_t>(width_) * height_);
+    for (std::size_t at = 0; at < bitmap_.size(); ++at)
+    {
+        bitmap_[at] = rgba[at * 4u + 3u];
+    }
+
+    pixelSize_ = font.pixelSize;
+    lineHeight_ = font.lineHeight;
+    ascender_ = font.base;
+
+    // Ranges from the runs the descriptor actually has.
+    //
+    // ranges_ addresses glyphs_ densely as `firstGlyph + (codepoint - first)`,
+    // so a run has to be contiguous. A baked CJK page is a few hundred runs
+    // rather than one, which costs a longer scan in Glyph and exactly one
+    // GlyphMetrics per baked glyph in storage -- no holes, because a run stops
+    // wherever the descriptor stops.
+    glyphs_.clear();
+    glyphs_.reserve(font.glyphs.size());
+    ranges_.clear();
+    for (std::size_t at = 0; at < font.glyphs.size(); ++at)
+    {
+        const BitmapFontGlyph& glyph = font.glyphs[at];
+        if (at == 0
+            || glyph.codepoint != font.glyphs[at - 1].codepoint + 1)
+        {
+            CodepointRange range;
+            range.first = glyph.codepoint;
+            range.last = glyph.codepoint;
+            range.firstGlyph = static_cast<std::uint32_t>(glyphs_.size());
+            ranges_.push_back(range);
+        }
+        else
+        {
+            ranges_.back().last = glyph.codepoint;
+        }
+        GlyphMetrics metrics;
+        metrics.atlasX = glyph.x;
+        metrics.atlasY = glyph.y;
+        metrics.width = glyph.width;
+        metrics.height = glyph.height;
+        metrics.bearingX = glyph.xOffset;
+        // BMFont measures yoffset DOWN from the top of the line box; a bearing
+        // is measured UP from the baseline. `base` is the distance between
+        // those two origins, so this is the conversion and not an adjustment.
+        metrics.bearingY = static_cast<std::int16_t>(font.base - glyph.yOffset);
+        metrics.advance = glyph.xAdvance;
+        glyphs_.push_back(metrics);
     }
 
     loaded_ = true;

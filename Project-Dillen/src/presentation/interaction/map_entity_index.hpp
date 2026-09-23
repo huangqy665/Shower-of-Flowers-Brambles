@@ -73,7 +73,7 @@ public:
     // must be the `map_province_ids` declaration.
     MapEntityIndexStatus Bind(
         const kernel::FrozenRuntimeCatalog& catalog,
-        const kernel::PresentationAsset& asset,
+        const presentation_contract::PresentationAsset& asset,
         std::string& message
     );
 

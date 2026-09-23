@@ -7,7 +7,9 @@
 
 #include "frozen_runtime_catalog.hpp"
 #include "presentation_asset.hpp"
+#include "source_provenance.hpp"
 #include "presentation_schema.hpp"
+#include "query_binding.hpp"
 
 namespace dillen::presentation {
 
@@ -66,6 +68,11 @@ struct CompiledControlValue
     // field the Ruleset does not provide is a compile error, not an empty
     // control at runtime.
     kernel::MechanismFieldSlotId fieldSlot;
+    kernel::CompiledQueryBinding query;
+    // Index into CompiledPresentationView::bindings. Unlike a field slot this
+    // identifies every Query, including Entity/Relation roots and collection
+    // results that have no Mechanism field at all.
+    std::uint32_t binding = UINT32_MAX;
     // Capability only: resolved the same way, and checked against the
     // capability the asset declares in `requires`.
     kernel::CapabilityId capability;
@@ -88,6 +95,31 @@ struct CompiledControl
     std::uint32_t valueCount = 0;
 };
 
+// One value a view reads, already resolved against the Ruleset.
+//
+// `query` is the thing that matters: it is compiled ONCE, here, and the
+// reader evaluates it. Before this the reader was handed a field name and
+// compiled its own binding from it, which meant the layout's resolution and
+// the reader's resolution were two derivations of the same fact -- agreeing
+// today because they read the same Catalog, and with nothing comparing them.
+struct CompiledViewBinding
+{
+    // The authored field name. Empty for a named Query, which addresses its
+    // subject through a Scope rather than by naming a field of the view's
+    // Definition.
+    std::string field;
+    // Set only when `field` is; a Query whose subject is an Entity resolves
+    // to no Mechanism slot at all.
+    kernel::MechanismFieldSlotId slot;
+    // Where the binding was written.
+    //
+    // A panel resolves from this view, not from the asset, so without it the
+    // text is lost between compiling the layout and reading a value -- and a
+    // Fault three layers down could name the field but never the line.
+    source::SourceSpan declaration;
+    kernel::CompiledQueryBinding query;
+};
+
 struct CompiledPresentationView
 {
     PresentationViewId id;
@@ -95,11 +127,17 @@ struct CompiledPresentationView
     // Depth first; the root is index 0.
     std::vector<CompiledControl> controls;
     std::vector<CompiledControlValue> values;
-    // The mechanism fields this view reads, in tree order and de-duplicated.
-    // A panel binds with exactly these, so the layout and the reader cannot
-    // drift apart.
-    std::vector<std::string> boundFieldNames;
-    std::vector<kernel::MechanismFieldSlotId> boundFieldSlots;
+    // What this view reads, in tree order and de-duplicated. A panel binds
+    // with exactly these, so the layout and the reader cannot drift apart.
+    //
+    // This was three parallel vectors -- names, slots, spans -- and a fourth
+    // thing that was not stored at all: the compiled Query Binding, which
+    // every consumer rebuilt from the name. Parallel vectors survived while
+    // every binding was "one Mechanism field named by the layout". They stop
+    // surviving the moment a binding can be a named Query: that has no field
+    // name, and when its subject is an Entity it has no Mechanism slot
+    // either, so three of the four columns would be empty padding.
+    std::vector<CompiledViewBinding> bindings;
     // The Definition the fields were resolved against.
     kernel::MechanismDefinitionId definition;
     // The role through which an instance of that Definition claims the Entity
@@ -121,7 +159,7 @@ public:
     // The identity of the sources this was compiled from, and of the Ruleset
     // it was resolved against. A consumer that holds a different one of either
     // is holding a catalog that does not describe its world.
-    kernel::PresentationFingerprint SourceFingerprint() const noexcept
+    presentation_contract::PresentationFingerprint SourceFingerprint() const noexcept
     {
         return sourceFingerprint_;
     }
@@ -148,8 +186,8 @@ public:
     // and giving them a second typed form here would be a second place for the
     // same statement to live. What they gain from this catalog is being
     // addressable and being covered by one fingerprint.
-    const kernel::PresentationAsset* FindAsset(std::string_view kind) const;
-    const std::vector<kernel::PresentationAsset>& Assets() const noexcept
+    const presentation_contract::PresentationAsset* FindAsset(std::string_view kind) const;
+    const std::vector<presentation_contract::PresentationAsset>& Assets() const noexcept
     {
         return assets_;
     }
@@ -159,10 +197,10 @@ private:
 
     bool frozen_ = false;
     PresentationSchemaRegistry schema_;
-    kernel::PresentationFingerprint sourceFingerprint_;
+    presentation_contract::PresentationFingerprint sourceFingerprint_;
     kernel::RulesetFingerprint rulesetFingerprint_;
     std::vector<CompiledPresentationView> views_;
-    std::vector<kernel::PresentationAsset> assets_;
+    std::vector<presentation_contract::PresentationAsset> assets_;
 };
 
 }

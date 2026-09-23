@@ -4663,7 +4663,17 @@ MapInput MapRenderer::PollInput()
                 input.pressed = true;
             }
             break;
+        case SDL_EVENT_MOUSE_BUTTON_UP:
+            if (event.button.button == SDL_BUTTON_LEFT)
+            {
+                input.released = true;
+            }
+            break;
         case SDL_EVENT_MOUSE_MOTION:
+            if ((event.motion.state & SDL_BUTTON_LMASK) != 0)
+            {
+                input.leftDragged = true;
+            }
             if ((event.motion.state
                 & (SDL_BUTTON_MMASK | SDL_BUTTON_RMASK)) != 0)
             {

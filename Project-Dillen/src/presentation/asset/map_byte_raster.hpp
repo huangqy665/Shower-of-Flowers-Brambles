@@ -58,7 +58,7 @@ struct MapByteRaster
 };
 
 // The category table is read only for a map_terrain_raster.
-MapByteRaster LoadMapByteRaster(const kernel::PresentationAsset& asset);
+MapByteRaster LoadMapByteRaster(const presentation_contract::PresentationAsset& asset);
 
 // A raw RGBA8 image payload -- the terrain detail sheet or its blend map.
 // Same digest-before-decode story; no encoding to unpack, the payload is
@@ -100,6 +100,6 @@ struct MapTexture
 // `kind` must be "map_detail_texture", "map_detail_alpha", "map_colormap",
 // "map_colormap_close", "map_colormap_near" or "map_colormap_water" (plus
 // the other map_* texture kinds the renderer declares -- see the .cpp).
-MapTexture LoadMapTexture(const kernel::PresentationAsset& asset);
+MapTexture LoadMapTexture(const presentation_contract::PresentationAsset& asset);
 
 }

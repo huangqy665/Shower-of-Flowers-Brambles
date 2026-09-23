@@ -19,7 +19,7 @@ MapByteRaster Fail(MapByteRasterStatus status, std::string message)
 }
 
 bool ReadUnsigned(
-    const kernel::PresentationAsset& asset,
+    const presentation_contract::PresentationAsset& asset,
     const std::string& key,
     std::uint32_t& output,
     std::string& message
@@ -83,7 +83,7 @@ bool ParseCategory(const std::string& text, MapTerrainCategory& out)
 
 }
 
-MapByteRaster LoadMapByteRaster(const kernel::PresentationAsset& asset)
+MapByteRaster LoadMapByteRaster(const presentation_contract::PresentationAsset& asset)
 {
     const bool terrain = asset.kind == "map_terrain_raster";
     if (!terrain && asset.kind != "map_water_raster"
@@ -213,7 +213,7 @@ MapByteRaster LoadMapByteRaster(const kernel::PresentationAsset& asset)
     return raster;
 }
 
-MapTexture LoadMapTexture(const kernel::PresentationAsset& asset)
+MapTexture LoadMapTexture(const presentation_contract::PresentationAsset& asset)
 {
     MapTexture texture;
     const auto fail = [&texture](MapByteRasterStatus status, std::string message)

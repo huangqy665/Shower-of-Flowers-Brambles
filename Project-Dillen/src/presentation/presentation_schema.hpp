@@ -78,7 +78,15 @@ enum class ControlPropertyKind
     Capability,
     // An operation on that contract. Checked against the operations the
     // contract itself declares, so a Package cannot invent a verb.
-    Operation
+    Operation,
+    // The name of a Query the asset declares in its `queries` block.
+    //
+    // Distinct from MechanismField, which names a field of the view's one
+    // Definition. A Query reaches its subject through a Scope -- N relation
+    // hops, filters -- so it is not a field name and cannot be resolved like
+    // one. The Compiler looks it up among the asset's own Queries and copies
+    // the binding the authoring parser already produced.
+    Query
 };
 
 struct ControlPropertySchema
@@ -94,6 +102,13 @@ struct ControlPropertySchema
     std::string defaultValue;
 };
 
+enum class ControlQueryShape
+{
+    None,
+    Single,
+    Collection
+};
+
 struct ControlKindSchema
 {
     std::string name;
@@ -102,6 +117,11 @@ struct ControlKindSchema
     // authoring mistake worth naming rather than ignoring.
     bool allowsChildren = false;
     std::vector<ControlPropertySchema> properties;
+    // A kind with a Query property declares whether it consumes one optional
+    // value or a collection. The compiler enforces this against the Query's
+    // cardinality, so `many` cannot accidentally reach a scalar control and
+    // a list cannot silently bind a scalar Query.
+    ControlQueryShape queryShape = ControlQueryShape::None;
 
     // UINT32_MAX when the kind has no such property.
     ControlPropertySlotId Slot(std::string_view property) const;
@@ -174,6 +194,11 @@ inline constexpr std::uint32_t kPanelPadding = 5;
 inline constexpr std::uint32_t kPanelGap = 6;
 // value
 inline constexpr std::uint32_t kValueField = 4;
+// query_value / query_list
+inline constexpr std::uint32_t kQuery = 4;
+inline constexpr std::uint32_t kListRowSize = 5;
+inline constexpr std::uint32_t kListEmptyText = 6;
+inline constexpr std::uint32_t kListFaultText = 7;
 // button
 //
 // A button used to carry `action = adjust_level`, a verb this layer compared

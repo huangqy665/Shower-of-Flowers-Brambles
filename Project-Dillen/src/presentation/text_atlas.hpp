@@ -62,7 +62,8 @@ enum class TextAtlasStatus
     // font parser is precisely the input nobody wants it to see.
     DigestMismatch,
     PayloadMissing,
-    // FreeType refused the file, or a glyph in the declared range.
+    // FreeType refused the file, or a glyph in the declared range. For a
+    // bitmap font: the descriptor or its page image was refused.
     FontRejected
 };
 
@@ -77,7 +78,7 @@ public:
     // Reads the payload named by the asset, verifies its digest, and
     // rasterises the codepoint range the asset declares.
     TextAtlasStatus Load(
-        const kernel::PresentationAsset& asset,
+        const presentation_contract::PresentationAsset& asset,
         std::string& message
     );
 
@@ -123,6 +124,12 @@ public:
 
 private:
     void Release();
+    // The `format = bitmap` path: an already-baked atlas plus its BMFont
+    // descriptor, adopted into exactly the fields the TTF path fills.
+    TextAtlasStatus LoadBitmap(
+        const presentation_contract::PresentationAsset& asset,
+        std::string& message
+    );
 
     bool loaded_ = false;
     std::uint16_t width_ = 0;

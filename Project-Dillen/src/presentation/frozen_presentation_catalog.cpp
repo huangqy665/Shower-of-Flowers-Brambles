@@ -1,19 +1,16 @@
 #include "frozen_presentation_catalog.hpp"
 
+#include "hash_primitive.hpp"
+
 namespace dillen::presentation {
 
 PresentationViewId StablePresentationViewId(std::string_view canonicalName)
 {
-    // The same local hash the Schema Registry uses, and for the same reason:
-    // presentation identity is outside the determinism closure and must be
-    // free to move without touching the simulation's.
-    std::uint64_t value = 14695981039346656037ULL;
-    for (const unsigned char character : canonicalName)
-    {
-        value ^= character;
-        value *= 1099511628211ULL;
-    }
-    return {value == 0 ? 1 : value};
+    // Its own domain, separate from the control kinds' -- see the note in
+    // presentation_schema.cpp. These two used to share a hash space, so
+    // `StablePresentationViewId("x") == StableControlKindId("x")` was true
+    // and nothing but the strong types noticed.
+    return {hash_register::HashSymbol("presentation_view:", canonicalName)};
 }
 
 const CompiledPresentationView* FrozenPresentationCatalog::FindView(
@@ -37,11 +34,11 @@ const CompiledPresentationView* FrozenPresentationCatalog::FindView(
     return FindView(StablePresentationViewId(name));
 }
 
-const kernel::PresentationAsset* FrozenPresentationCatalog::FindAsset(
+const presentation_contract::PresentationAsset* FrozenPresentationCatalog::FindAsset(
     std::string_view kind
 ) const
 {
-    for (const kernel::PresentationAsset& asset : assets_)
+    for (const presentation_contract::PresentationAsset& asset : assets_)
     {
         if (asset.kind == kind)
         {

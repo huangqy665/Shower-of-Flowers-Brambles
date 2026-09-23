@@ -7,19 +7,18 @@
 #include "algorithm_execution_policy.hpp"
 #include "fixed_point.hpp"
 #include "parse_unsigned.hpp"
-#include "read_path.hpp"
-#include "runtime_compiler.hpp"
+#include "query_evaluator.hpp"
 
 namespace dillen::presentation {
 
 namespace {
 
-const kernel::PresentationAssetNode* Child(
-    const kernel::PresentationAssetNode& node,
+const presentation_contract::PresentationAssetNode* Child(
+    const presentation_contract::PresentationAssetNode& node,
     const std::string& key
 )
 {
-    for (const kernel::PresentationAssetNode& child : node.children)
+    for (const presentation_contract::PresentationAssetNode& child : node.children)
     {
         if (child.key == key)
         {
@@ -62,12 +61,12 @@ std::uint32_t PackColour(std::uint64_t declared)
 }
 
 bool ReadColour(
-    const kernel::PresentationAssetNode& node,
+    const presentation_contract::PresentationAssetNode& node,
     const std::string& key,
     std::uint32_t& out
 )
 {
-    const kernel::PresentationAssetNode* child = Child(node, key);
+    const presentation_contract::PresentationAssetNode* child = Child(node, key);
     if (child == nullptr || child->block)
     {
         return false;
@@ -100,11 +99,100 @@ std::uint32_t Blend(std::uint32_t low, std::uint32_t high, std::int64_t num,
     return out;
 }
 
+// What a mode does with the value its Query read.
+//
+// Shared by both ways of declaring that Query -- the inline read path and a
+// named one. It was inline in Bind until the second way existed; leaving it
+// there would have meant a mode written one way and a mode written the other
+// could disagree about what `ramp` means, which is not a difference anybody
+// would go looking for.
+bool ReadModeMapping(
+    const presentation_contract::PresentationAssetNode& node,
+    CompiledMapMode& mode,
+    std::string& message
+)
+{
+    if (!ReadColour(node, "absent", mode.absent))
+    {
+        message = "map mode '" + mode.id + "' must declare an absent "
+            "colour: without one, a province the path reads nothing for "
+            "cannot be told from one whose answer is zero";
+        return false;
+    }
+    const presentation_contract::PresentationAssetNode* mapping = Child(node, "mapping");
+    if (mapping == nullptr || !mapping->block)
+    {
+        message = "map mode '" + mode.id + "' has no mapping";
+        return false;
+    }
+    const presentation_contract::PresentationAssetNode* kind = Child(*mapping, "kind");
+    const std::string kindText = kind != nullptr ? kind->value : "";
+    if (kindText == "value")
+    {
+        mode.mapping = MapModeMappingKind::Value;
+        return true;
+    }
+    if (kindText == "lookup")
+    {
+        mode.mapping = MapModeMappingKind::Lookup;
+        for (const presentation_contract::PresentationAssetNode& entry : mapping->children)
+        {
+            if (entry.key != "entry" || !entry.block)
+            {
+                continue;
+            }
+            const presentation_contract::PresentationAssetNode* value =
+                Child(entry, "value");
+            MapModeLookupEntry row;
+            if (value == nullptr
+                || !ReadSigned(value->value, row.value)
+                || !ReadColour(entry, "colour", row.colour))
+            {
+                message = "map mode '" + mode.id
+                    + "' has a lookup entry without a value and a colour";
+                return false;
+            }
+            mode.lookup.push_back(row);
+        }
+        if (mode.lookup.empty())
+        {
+            message = "map mode '" + mode.id + "' looks up nothing";
+            return false;
+        }
+        return true;
+    }
+    if (kindText == "ramp")
+    {
+        mode.mapping = MapModeMappingKind::Ramp;
+        const presentation_contract::PresentationAssetNode* low = Child(*mapping, "low");
+        const presentation_contract::PresentationAssetNode* high = Child(*mapping, "high");
+        if (low == nullptr || high == nullptr
+            || !ReadSigned(low->value, mode.rampLow)
+            || !ReadSigned(high->value, mode.rampHigh)
+            || !ReadColour(*mapping, "low_colour", mode.rampLowColour)
+            || !ReadColour(*mapping, "high_colour", mode.rampHighColour))
+        {
+            message = "map mode '" + mode.id + "' has an incomplete ramp";
+            return false;
+        }
+        if (mode.rampHigh <= mode.rampLow)
+        {
+            message = "map mode '" + mode.id
+                + "' has a ramp whose high is not above its low";
+            return false;
+        }
+        return true;
+    }
+    message = "map mode '" + mode.id + "' has mapping kind '"
+        + kindText + "', which is not value, lookup or ramp";
+    return false;
+}
+
 }
 
 MapModeStatus MapModeSet::Bind(
     const kernel::FrozenRuntimeCatalog& catalog,
-    const kernel::PresentationAsset& asset,
+    const presentation_contract::PresentationAsset& asset,
     std::string& message
 )
 {
@@ -113,6 +201,7 @@ MapModeStatus MapModeSet::Bind(
     palette_.clear();
     polarColour_ = 0;
     hasPolarColour_ = false;
+    catalog_ = nullptr;
 
     if (!catalog.IsFrozen())
     {
@@ -143,7 +232,7 @@ MapModeStatus MapModeSet::Bind(
         hasPolarColour_ = true;
     }
 
-    for (const kernel::PresentationAssetNode& node : asset.content)
+    for (const presentation_contract::PresentationAssetNode& node : asset.content)
     {
         if (node.key != "mode" || !node.block)
         {
@@ -151,8 +240,8 @@ MapModeStatus MapModeSet::Bind(
         }
         CompiledMapMode mode;
 
-        const kernel::PresentationAssetNode* id = Child(node, "id");
-        const kernel::PresentationAssetNode* label = Child(node, "label");
+        const presentation_contract::PresentationAssetNode* id = Child(node, "id");
+        const presentation_contract::PresentationAssetNode* label = Child(node, "label");
         if (id == nullptr || id->value.empty())
         {
             message = "a map mode has no id";
@@ -166,17 +255,77 @@ MapModeStatus MapModeSet::Bind(
             return MapModeStatus::ModeInvalid;
         }
 
-        // --- the read path, authored the way an algorithm's is ------------
+        // --- a named Query, or the inline read path ------------------------
+        //
+        // `query = <name>` points at one of the asset's own `queries`, which
+        // the authoring parser read with the same ParseSemanticScope that
+        // reads an Algorithm's Scopes. That is what lets a mode walk two
+        // relations, or filter what it walks, without a Scope reader living
+        // in this file -- and a second reader over the untyped node tree is
+        // exactly what this avoids: it would agree with the real one on the
+        // day it was written.
+        //
+        // The inline `component` / `component_field` / `relation` form stays.
+        // It is one hop, it is what every existing mode writes, and a Scope
+        // is what you reach for when one hop is not enough.
+        const presentation_contract::PresentationAssetNode* named = Child(node, "query");
+        if (named != nullptr)
+        {
+            const presentation_contract::PresentationAssetQuery* declared = nullptr;
+            for (const presentation_contract::PresentationAssetQuery& candidate
+                : asset.queries)
+            {
+                if (candidate.name == named->value)
+                {
+                    declared = &candidate;
+                    break;
+                }
+            }
+            if (declared == nullptr)
+            {
+                message = "map mode '" + mode.id + "' names query '"
+                    + named->value + "', which the asset does not declare";
+                return MapModeStatus::ModeInvalid;
+            }
+            // A map mode colours ONE province at a time, so its Query must
+            // answer about that province. A Query declared for a Mechanism
+            // instance would be handed a province id and fault on every
+            // frame; saying so here costs one comparison and saves that.
+            if (declared->binding.subject != kernel::QuerySubjectKind::Entity)
+            {
+                message = "map mode '" + mode.id + "' names query '"
+                    + named->value + "', which is not about an Entity";
+                return MapModeStatus::ModeInvalid;
+            }
+            std::string namedWhy;
+            if (!kernel::CompileQueryBinding(
+                    declared->binding,
+                    catalog,
+                    mode.query,
+                    namedWhy))
+            {
+                message = "map mode '" + mode.id + "' query '" + named->value
+                    + "': " + namedWhy;
+                return MapModeStatus::PathUnresolved;
+            }
+            if (!ReadModeMapping(node, mode, message))
+            {
+                return MapModeStatus::ModeInvalid;
+            }
+            modes_.push_back(std::move(mode));
+            continue;
+        }
+
         kernel::AlgorithmReadPathDefinition path;
         path.root = kernel::AlgorithmReadRoot::SubjectEntity;
         path.terminal = kernel::AlgorithmReadTerminal::ComponentField;
         path.reduce = kernel::AlgorithmReduce::RequireOne;
 
-        const kernel::PresentationAssetNode* component =
+        const presentation_contract::PresentationAssetNode* component =
             Child(node, "component");
-        const kernel::PresentationAssetNode* field =
+        const presentation_contract::PresentationAssetNode* field =
             Child(node, "component_field");
-        const kernel::PresentationAssetNode* version =
+        const presentation_contract::PresentationAssetNode* version =
             Child(node, "component_version");
         if (component == nullptr || field == nullptr || version == nullptr)
         {
@@ -197,11 +346,11 @@ MapModeStatus MapModeSet::Bind(
 
         // Optional hop. A political mode reads the OWNER's colour, which is
         // one incoming Relation away from the province.
-        const kernel::PresentationAssetNode* relation =
+        const presentation_contract::PresentationAssetNode* relation =
             Child(node, "relation");
         if (relation != nullptr)
         {
-            const kernel::PresentationAssetNode* direction =
+            const presentation_contract::PresentationAssetNode* direction =
                 Child(node, "relation_direction");
             path.traverseRelation = true;
             path.relationType =
@@ -213,92 +362,24 @@ MapModeStatus MapModeSet::Bind(
         }
 
         std::string why;
-        if (!kernel::LowerSubjectReadPath(
-                path,
+        kernel::QueryBindingDefinition query;
+        query.subject = kernel::QuerySubjectKind::Entity;
+        query.entityPath = path;
+        query.declaration = node.span;
+        query.componentVersion = static_cast<std::uint32_t>(schemaVersion);
+        if (!kernel::CompileQueryBinding(
+                query,
                 catalog,
-                static_cast<std::uint32_t>(schemaVersion),
-                why,
-                mode.path))
+                mode.query,
+                why))
         {
             message = "map mode '" + mode.id + "': " + why;
             return MapModeStatus::PathUnresolved;
         }
 
         // --- the mapping --------------------------------------------------
-        if (!ReadColour(node, "absent", mode.absent))
+        if (!ReadModeMapping(node, mode, message))
         {
-            message = "map mode '" + mode.id + "' must declare an absent "
-                "colour: without one, a province the path reads nothing for "
-                "cannot be told from one whose answer is zero";
-            return MapModeStatus::ModeInvalid;
-        }
-        const kernel::PresentationAssetNode* mapping = Child(node, "mapping");
-        if (mapping == nullptr || !mapping->block)
-        {
-            message = "map mode '" + mode.id + "' has no mapping";
-            return MapModeStatus::ModeInvalid;
-        }
-        const kernel::PresentationAssetNode* kind = Child(*mapping, "kind");
-        const std::string kindText = kind != nullptr ? kind->value : "";
-        if (kindText == "value")
-        {
-            mode.mapping = MapModeMappingKind::Value;
-        }
-        else if (kindText == "lookup")
-        {
-            mode.mapping = MapModeMappingKind::Lookup;
-            for (const kernel::PresentationAssetNode& entry
-                : mapping->children)
-            {
-                if (entry.key != "entry" || !entry.block)
-                {
-                    continue;
-                }
-                const kernel::PresentationAssetNode* value =
-                    Child(entry, "value");
-                MapModeLookupEntry row;
-                if (value == nullptr
-                    || !ReadSigned(value->value, row.value)
-                    || !ReadColour(entry, "colour", row.colour))
-                {
-                    message = "map mode '" + mode.id
-                        + "' has a lookup entry without a value and a colour";
-                    return MapModeStatus::ModeInvalid;
-                }
-                mode.lookup.push_back(row);
-            }
-            if (mode.lookup.empty())
-            {
-                message = "map mode '" + mode.id + "' looks up nothing";
-                return MapModeStatus::ModeInvalid;
-            }
-        }
-        else if (kindText == "ramp")
-        {
-            mode.mapping = MapModeMappingKind::Ramp;
-            const kernel::PresentationAssetNode* low = Child(*mapping, "low");
-            const kernel::PresentationAssetNode* high =
-                Child(*mapping, "high");
-            if (low == nullptr || high == nullptr
-                || !ReadSigned(low->value, mode.rampLow)
-                || !ReadSigned(high->value, mode.rampHigh)
-                || !ReadColour(*mapping, "low_colour", mode.rampLowColour)
-                || !ReadColour(*mapping, "high_colour", mode.rampHighColour))
-            {
-                message = "map mode '" + mode.id + "' has an incomplete ramp";
-                return MapModeStatus::ModeInvalid;
-            }
-            if (mode.rampHigh <= mode.rampLow)
-            {
-                message = "map mode '" + mode.id
-                    + "' has a ramp whose high is not above its low";
-                return MapModeStatus::ModeInvalid;
-            }
-        }
-        else
-        {
-            message = "map mode '" + mode.id + "' has mapping kind '"
-                + kindText + "', which is not value, lookup or ramp";
             return MapModeStatus::ModeInvalid;
         }
 
@@ -310,6 +391,7 @@ MapModeStatus MapModeSet::Bind(
         message = "the map mode set declares no modes";
         return MapModeStatus::NoModes;
     }
+    catalog_ = &catalog;
     bound_ = true;
     return MapModeStatus::Ok;
 }
@@ -332,7 +414,7 @@ MapModeStatus MapModeSet::Refresh(
     std::size_t mode
 )
 {
-    if (!bound_)
+    if (!bound_ || catalog_ == nullptr)
     {
         return MapModeStatus::AssetInvalid;
     }
@@ -369,12 +451,14 @@ MapModeStatus MapModeSet::Refresh(
         // the first.
         kernel::AlgorithmExecutionPolicy policy;
         runtime::AlgorithmExecutionBudget budget(policy);
-        const runtime::ReadPathResult read = runtime::EvaluateSubjectReadPath(
-            rule.path,
-            view.World(),
-            province,
-            budget
-        );
+        const runtime::QueryEvaluationResult read =
+            runtime::EvaluateQueryBinding(
+                rule.query,
+                view.World(),
+                *catalog_,
+                {kernel::QuerySubjectKind::Entity, province.value},
+                budget
+            );
         if (!read)
         {
             palette_[index] = rule.absent;

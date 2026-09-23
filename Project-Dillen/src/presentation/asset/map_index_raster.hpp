@@ -61,6 +61,6 @@ struct MapIndexRaster
 
 // `kind` must be "map_index_raster". The payload path resolves against the
 // declaring source's directory, which the pipeline recorded.
-MapIndexRaster LoadMapIndexRaster(const kernel::PresentationAsset& asset);
+MapIndexRaster LoadMapIndexRaster(const presentation_contract::PresentationAsset& asset);
 
 }

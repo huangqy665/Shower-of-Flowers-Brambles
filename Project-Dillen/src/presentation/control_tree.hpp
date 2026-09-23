@@ -64,6 +64,12 @@ struct ControlDraw
     // so a backend does not have to ask the tree a second question -- and so
     // "what looks like a button" and "what acts like one" are the same bit.
     bool actionable = false;
+    // Collection controls emit one draw per Query item. The selected Scope
+    // subject is the row's stable identity, so inserting an earlier item does
+    // not rename every row after it.
+    bool hasItemKey = false;
+    runtime::SemanticScopeSubject itemKey;
+    std::uint32_t itemIndex = UINT32_MAX;
 };
 
 enum class ControlTreeStatus
@@ -126,7 +132,6 @@ public:
 
     // The field names this view binds, in tree order. A panel binds with
     // exactly these, so the layout and the reader cannot drift apart.
-    const std::vector<std::string>& BoundFields() const;
     kernel::MechanismDefinitionId Definition() const;
     // The role a control's subject binds through, as the Package declared it.
     const std::string& SubjectRole() const;
@@ -158,6 +163,8 @@ private:
     std::uint32_t panelKind_ = UINT32_MAX;
     std::uint32_t labelKind_ = UINT32_MAX;
     std::uint32_t valueKind_ = UINT32_MAX;
+    std::uint32_t queryValueKind_ = UINT32_MAX;
+    std::uint32_t queryListKind_ = UINT32_MAX;
     std::uint32_t buttonKind_ = UINT32_MAX;
 };
 
@@ -165,5 +172,6 @@ private:
 // themselves; decimals divided out of the fixed-point internal scale with a
 // fixed number of places, so the same value is the same string everywhere.
 std::string FormatPanelValue(const MechanismPanelField& field);
+std::string FormatPresentationValue(const kernel::MechanismValue& value);
 
 }

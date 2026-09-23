@@ -12,7 +12,7 @@ namespace dillen::presentation {
 namespace {
 
 bool ReadProperty(
-    const kernel::PresentationAsset& asset,
+    const presentation_contract::PresentationAsset& asset,
     const std::string& key,
     std::string& output
 )
@@ -27,7 +27,7 @@ bool ReadProperty(
 }
 
 bool ReadUnsigned(
-    const kernel::PresentationAsset& asset,
+    const presentation_contract::PresentationAsset& asset,
     const std::string& key,
     std::uint32_t& output
 )
@@ -58,7 +58,7 @@ bool ReadUnsigned(
 
 MapEntityIndexStatus MapEntityIndex::Bind(
     const kernel::FrozenRuntimeCatalog& catalog,
-    const kernel::PresentationAsset& asset,
+    const presentation_contract::PresentationAsset& asset,
     std::string& message
 )
 {

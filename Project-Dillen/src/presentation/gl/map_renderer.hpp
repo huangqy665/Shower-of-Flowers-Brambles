@@ -95,6 +95,12 @@ struct MapInput
     std::int32_t mouseY = 0;
     // Went down during this frame, not "is held". A viewer wants edges.
     bool pressed = false;
+    // Went up during this frame. GUI routing needs the matching edge so a
+    // press can become release/click rather than remaining held forever.
+    bool released = false;
+    // The pointer moved while the left button was held during this frame.
+    // Kept separate from map drag, which deliberately uses middle/right.
+    bool leftDragged = false;
     // Notches this frame; positive is away from the viewer.
     double wheel = 0.0;
     // Held keys, as a direction rather than a key name.

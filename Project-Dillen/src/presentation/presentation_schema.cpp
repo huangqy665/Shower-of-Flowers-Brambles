@@ -1,25 +1,28 @@
 #include "presentation_schema.hpp"
 
+#include "hash_primitive.hpp"
+
 namespace dillen::presentation {
 
 namespace {
 
-// A hash local to presentation, not the one the simulation's Stable Identity
-// layer uses.
+// A control kind's identity: presentation's own domain, the engine's one
+// mixer.
 //
-// The two closures are already separate -- a Presentation Package carries no
-// Package Lock entry and no Ruleset Fingerprint contribution -- and sharing a
-// hash would quietly couple them again, so that a change to the identity of
-// the simulation would move the identity of a skin.
+// This file used to carry its own copy of FNV-1a under a comment saying the
+// hash was "local to presentation, not the one the simulation's Stable
+// Identity layer uses". The intent was right -- the two closures ARE separate,
+// a Presentation Package carries no Package Lock entry and no Ruleset
+// Fingerprint contribution -- but the implementation did not deliver it. The
+// copy was the simulation's hash with the domain prefix DELETED, which made it
+// separate from the simulation's ids by accident and not separate from
+// presentation's OWN other domain at all: a view and a control kind sharing a
+// name shared 64 bits, and only the strong types kept them apart.
+//
+// A domain tag is what actually separates closures. The mixer never was.
 std::uint64_t HashName(std::string_view text) noexcept
 {
-    std::uint64_t value = 14695981039346656037ULL;
-    for (const unsigned char character : text)
-    {
-        value ^= character;
-        value *= 1099511628211ULL;
-    }
-    return value == 0 ? 1 : value;
+    return hash_register::HashSymbol("presentation_control_kind:", text);
 }
 
 ControlPropertySchema Text(std::string name, std::string fallback = {})
@@ -200,6 +203,36 @@ bool RegisterBuiltinControls(PresentationSchemaRegistry& registry)
             {"field", ControlPropertyKind::MechanismField, true, {}});
         registry.Add(std::move(value), message);
     }
+    // A value read through a named Query rather than a field name.
+    //
+    // A separate kind rather than an alternative property on `value`. They
+    // are different controls: `value` names a field of the view's Definition
+    // and always reads exactly one; this one reads through a Scope, which is
+    // how it can show something that is not on the Mechanism at all -- the
+    // owner's name, a neighbour's supply. Folding both into `value` would
+    // have meant a required property that is sometimes absent, and a
+    // schema that can no longer say which.
+    {
+        ControlKindSchema queryValue;
+        queryValue.name = "query_value";
+        queryValue.queryShape = ControlQueryShape::Single;
+        queryValue.properties = common();
+        queryValue.properties.push_back(
+            {"query", ControlPropertyKind::Query, true, {}});
+        registry.Add(std::move(queryValue), message);
+    }
+    {
+        ControlKindSchema queryList;
+        queryList.name = "query_list";
+        queryList.queryShape = ControlQueryShape::Collection;
+        queryList.properties = common();
+        queryList.properties.push_back(
+            {"query", ControlPropertyKind::Query, true, {}});
+        queryList.properties.push_back(Integer("row_size", "20"));
+        queryList.properties.push_back(Text("empty_text"));
+        queryList.properties.push_back(Text("fault_text"));
+        registry.Add(std::move(queryList), message);
+    }
     {
         ControlKindSchema button;
         button.name = "button";
@@ -243,6 +276,11 @@ bool RegisterBuiltinControls(PresentationSchemaRegistry& registry)
         && slotHolds("panel", "gap", builtin::kPanelGap)
         && slotHolds("label", "background", builtin::kBackground)
         && slotHolds("value", "field", builtin::kValueField)
+        && slotHolds("query_value", "query", builtin::kQuery)
+        && slotHolds("query_list", "query", builtin::kQuery)
+        && slotHolds("query_list", "row_size", builtin::kListRowSize)
+        && slotHolds("query_list", "empty_text", builtin::kListEmptyText)
+        && slotHolds("query_list", "fault_text", builtin::kListFaultText)
         && slotHolds("button", "capability", builtin::kButtonCapability)
         && slotHolds("button", "capability_version",
             builtin::kButtonCapabilityVersion)

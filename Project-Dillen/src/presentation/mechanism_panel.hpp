@@ -4,9 +4,12 @@
 #include <string>
 #include <vector>
 
+#include "frozen_presentation_catalog.hpp"
 #include "frozen_runtime_catalog.hpp"
 #include "map_command.hpp"
 #include "presentation_view.hpp"
+#include "query_binding.hpp"
+#include "query_evaluator.hpp"
 
 namespace dillen::presentation {
 
@@ -31,6 +34,9 @@ namespace dillen::presentation {
 struct MechanismPanelField
 {
     std::string label;
+    // The compiled binding this read belongs to. This is the stable join key
+    // for controls; Mechanism slots cannot identify Entity/Relation queries.
+    std::uint32_t binding = UINT32_MAX;
     // The slot this value came from. A consumer matches on this rather than
     // on the label: after compilation the layout addresses fields by slot, and
     // matching two resolved slots cannot go wrong the way comparing two
@@ -42,6 +48,12 @@ struct MechanismPanelField
     // different machine.
     std::int64_t value = 0;
     bool isDecimal = false;
+    runtime::QueryEvaluationStatus status =
+        runtime::QueryEvaluationStatus::Ok;
+    std::string message;
+    kernel::MechanismValueKind valueKind =
+        kernel::MechanismValueKind::Null;
+    std::vector<runtime::QueryEvaluationItem> items;
 };
 
 struct MechanismPanelReadout
@@ -65,16 +77,20 @@ class MechanismPanel
 public:
     // Binds to what a compiled view already resolved.
     //
-    // The names are gone on purpose. Before this, a host had to pass the
-    // mechanism, the Definition and every field name as string literals in
-    // C++ -- so a Package could only be replaced by one with identical names.
-    // The compiled view carries the Definition it resolved against and the
-    // slots it reads; the panel takes those.
+    // The view, not a list of names. Before this the panel was handed the
+    // Definition and every field name, and COMPILED ITS OWN Query Bindings
+    // from them -- so the layout's resolution and the reader's resolution
+    // were two derivations of the same fact, agreeing because they happened
+    // to read the same Catalog, with nothing comparing them.
+    //
+    // That also put a ceiling on what a layout could bind to. A named Query
+    // has no field name to hand over and, when its subject is an Entity, no
+    // Mechanism slot either; there was no way to express one through this
+    // signature, so a Query-bound control would have compiled and then read
+    // nothing at run time.
     MechanismPanelStatus Bind(
         const kernel::FrozenRuntimeCatalog& catalog,
-        kernel::MechanismDefinitionId definition,
-        const std::vector<std::string>& fieldNames,
-        const std::vector<kernel::MechanismFieldSlotId>& fieldSlots,
+        const CompiledPresentationView& view,
         std::string& message
     );
 
@@ -93,10 +109,13 @@ private:
     struct BoundField
     {
         std::string label;
+        std::uint32_t binding = UINT32_MAX;
         kernel::MechanismFieldSlotId slot;
+        kernel::CompiledQueryBinding query;
     };
 
     bool bound_ = false;
+    const kernel::FrozenRuntimeCatalog* catalog_ = nullptr;
     std::vector<BoundField> fields_;
 };
 

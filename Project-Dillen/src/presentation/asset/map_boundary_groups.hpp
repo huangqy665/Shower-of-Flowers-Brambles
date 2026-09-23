@@ -31,7 +31,7 @@ struct MapBoundaryGroups
 };
 
 MapBoundaryGroups LoadMapBoundaryGroups(
-    const kernel::PresentationAsset& asset
+    const presentation_contract::PresentationAsset& asset
 );
 
 }

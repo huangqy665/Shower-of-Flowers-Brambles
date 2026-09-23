@@ -57,7 +57,7 @@ public:
     // detectable rather than silently wrong.
     PresentationCompileStatus Compile(
         const PresentationSchemaRegistry& schema,
-        const std::vector<kernel::PresentationAsset>& assets,
+        const std::vector<presentation_contract::PresentationAsset>& assets,
         const kernel::FrozenRuntimeCatalog& runtime,
         FrozenPresentationCatalog& output,
         std::string& message

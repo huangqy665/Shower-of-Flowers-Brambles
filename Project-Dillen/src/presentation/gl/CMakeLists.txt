@@ -12,8 +12,16 @@ dillen_add_component(
         map_renderer_impl.hpp
         map_renderer_material.cpp
         map_renderer_lines.cpp
+        # The GUI pass. It shares the window and context with the map renderer
+        # but no code: it declares its own GL entry points rather than
+        # including map_renderer_impl.hpp, so deleting it stays a
+        # one-directory operation and a file that draws rectangles does not
+        # carry MapRenderer::Impl around.
+        gui_renderer.cpp
+        gui_renderer.hpp
     PUBLIC_LINKS
         dillen::presentation
+        dillen::presentation::gui
     PUBLIC_INCLUDE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}"
 )
 

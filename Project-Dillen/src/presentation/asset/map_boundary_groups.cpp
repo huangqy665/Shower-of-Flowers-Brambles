@@ -18,7 +18,7 @@ MapBoundaryGroups Fail(MapBoundaryGroupsStatus status, std::string message)
 }
 
 bool ReadProperty(
-    const kernel::PresentationAsset& asset,
+    const presentation_contract::PresentationAsset& asset,
     const std::string& name,
     std::uint32_t limit,
     std::uint32_t& output
@@ -38,7 +38,7 @@ bool ReadProperty(
 }
 
 MapBoundaryGroups LoadMapBoundaryGroups(
-    const kernel::PresentationAsset& asset
+    const presentation_contract::PresentationAsset& asset
 )
 {
     if (asset.kind != "map_boundary_groups")
@@ -69,7 +69,7 @@ MapBoundaryGroups LoadMapBoundaryGroups(
 
     result.groupsByProvinceIndex.assign(result.provinceCount + 1u, 0u);
     std::vector<bool> seenGroups(result.groupCount + 1u, false);
-    for (const kernel::PresentationAssetNode& node : asset.content)
+    for (const presentation_contract::PresentationAssetNode& node : asset.content)
     {
         if (node.key != "group" || !node.block)
         {
@@ -82,7 +82,7 @@ MapBoundaryGroups LoadMapBoundaryGroups(
         std::uint32_t group = 0;
         bool hasGroup = false;
         std::vector<std::uint32_t> provinces;
-        for (const kernel::PresentationAssetNode& child : node.children)
+        for (const presentation_contract::PresentationAssetNode& child : node.children)
         {
             std::uint64_t value = 0;
             if (child.block

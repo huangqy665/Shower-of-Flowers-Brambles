@@ -19,7 +19,7 @@ MapIndexRaster Fail(MapIndexRasterStatus status, std::string message)
 }
 
 bool ReadUnsigned(
-    const kernel::PresentationAsset& asset,
+    const presentation_contract::PresentationAsset& asset,
     const std::string& key,
     std::uint32_t& output,
     std::string& message
@@ -58,7 +58,7 @@ bool ReadUnsigned(
 
 }
 
-MapIndexRaster LoadMapIndexRaster(const kernel::PresentationAsset& asset)
+MapIndexRaster LoadMapIndexRaster(const presentation_contract::PresentationAsset& asset)
 {
     if (asset.kind != "map_index_raster")
     {

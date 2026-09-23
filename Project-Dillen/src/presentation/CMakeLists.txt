@@ -11,6 +11,8 @@ dillen_add_component(
         overlay.hpp
         frozen_presentation_catalog.cpp
         frozen_presentation_catalog.hpp
+        gui_asset_catalog.cpp
+        gui_asset_catalog.hpp
         presentation_compiler.cpp
         presentation_compiler.hpp
         presentation_schema.cpp
@@ -33,6 +35,8 @@ dillen_add_component(
         asset/parse_unsigned.hpp
         asset/tga_image.cpp
         asset/tga_image.hpp
+        asset/bitmap_font.cpp
+        asset/bitmap_font.hpp
         asset/dds_image.cpp
         asset/dds_image.hpp
         # geometry/ -- map-space math and geometry generation, all of it
@@ -55,9 +59,12 @@ dillen_add_component(
         interaction/map_entity_index.cpp
         interaction/map_entity_index.hpp
     PUBLIC_LINKS
+        dillen::hash_register
         dillen::kernel
+        dillen::presentation_contract
         dillen::world
         dillen::runtime
+        dillen::presentation::gui
     PRIVATE_LINKS
         freetype
     # Every subdirectory is on the same public include path as the root, so
