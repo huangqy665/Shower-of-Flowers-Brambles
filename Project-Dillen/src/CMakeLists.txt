@@ -6,14 +6,25 @@ if(DILLEN_BUILD_HOI3_COMPATIBILITY
 endif()
 
 if(DILLEN_BUILD_STANDALONE_RUNTIME)
+    # Declared first: it is the bottom of the graph and links nothing.
+    add_subdirectory(hash_register)
+    add_subdirectory(source)
+    add_subdirectory(external)
     add_subdirectory(kernel)
+    add_subdirectory(presentation_contract)
     add_subdirectory(world)
     add_subdirectory(runtime)
     add_subdirectory(persistence)
     add_subdirectory(parser)
     add_subdirectory(parser/parsers/dillen)
     add_subdirectory(adapter)
+    add_subdirectory(import_pipeline)
     if(DILLEN_BUILD_PRESENTATION)
+        # The GUI interpreter remains dependency-free. It is declared before
+        # presentation so the Package-facing adapter can depend on it while
+        # the dependency still runs one way: Presentation -> GUI interpreter,
+        # never GUI interpreter -> Kernel or Runtime.
+        add_subdirectory(presentation/gui)
         add_subdirectory(presentation)
         if(DILLEN_BUILD_MAP_RENDERER)
             add_subdirectory(presentation/gl)
@@ -46,12 +57,16 @@ if(DILLEN_BUILD_STANDALONE_RUNTIME)
         project_dillen_standalone
         INTERFACE
             dillen::kernel
+            dillen::hash_register
+            dillen::source
+            dillen::external
             dillen::world
             dillen::runtime
             dillen::persistence
             dillen::parser
             dillen::authoring
             dillen::adapter
+            dillen::import_pipeline
     )
 
     if(DILLEN_BUILD_HOI3_COMPATIBILITY)

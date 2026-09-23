@@ -218,7 +218,7 @@ const kernel::FrozenRuntimeCatalog& StandaloneSession::Catalog() const
     return authoring_->RuntimeCatalog();
 }
 
-const std::vector<kernel::PresentationAsset>&
+const std::vector<presentation_contract::PresentationAsset>&
 StandaloneSession::PresentationAssets() const
 {
     if (!IsReady())
@@ -228,7 +228,7 @@ StandaloneSession::PresentationAssets() const
     return authoring_->PresentationAssets();
 }
 
-kernel::PresentationFingerprint
+presentation_contract::PresentationFingerprint
 StandaloneSession::PresentationFingerprint() const
 {
     if (!IsReady())
