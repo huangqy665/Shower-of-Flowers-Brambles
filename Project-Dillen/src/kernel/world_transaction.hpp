@@ -17,6 +17,11 @@ struct EntityCreateCommand
     EntityDefinitionId definition;
 };
 
+struct EntityDestroyCommand
+{
+    EntityId entity;
+};
+
 struct ComponentSetFieldCommand
 {
     EntityId owner;
@@ -100,7 +105,9 @@ using WorldCommandPayload = std::variant<
     ScheduledEventCancelCommand,
     RngStreamCreateCommand,
     RngStreamAdvanceCommand,
-    InvokeCapabilityCommand
+    InvokeCapabilityCommand,
+    // Appended: existing save tags remain unchanged.
+    EntityDestroyCommand
 >;
 
 struct WorldCommand
@@ -108,6 +115,7 @@ struct WorldCommand
     WorldCommandPayload payload;
 
     static WorldCommand CreateEntity(EntityDefinitionId definition);
+    static WorldCommand DestroyEntity(EntityId entity);
     static WorldCommand SetComponentField(
         EntityId owner,
         ComponentTypeId component,
@@ -167,7 +175,19 @@ struct EntityCreatedChange
     EntityDefinitionId definition;
 };
 
+struct EntityDestroyedChange
+{
+    EntityId entity;
+    EntityDefinitionId definition;
+};
+
 struct ComponentAttachedChange
+{
+    EntityId owner;
+    ComponentTypeId component;
+};
+
+struct ComponentDetachedChange
 {
     EntityId owner;
     ComponentTypeId component;
@@ -243,7 +263,9 @@ using WorldChange = std::variant<
     ScheduledEventAddedChange,
     ScheduledEventCancelledChange,
     RngStreamCreatedChange,
-    RngStreamAdvancedChange
+    RngStreamAdvancedChange,
+    EntityDestroyedChange,
+    ComponentDetachedChange
 >;
 
 enum class WorldTransactionStatus

@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -11,6 +12,8 @@
 #include "mechanism_value.hpp"
 
 namespace dillen::kernel {
+
+struct AlgorithmSemanticEffectBlock;
 
 enum class ControlledScriptInstructionKind
 {
@@ -48,6 +51,7 @@ struct ControlledScriptInstructionDefinition
     std::uint32_t targetInstruction = 0;
     // Only used when kind == Transact.
     AlgorithmInstructionDefinition action;
+    AlgorithmSourceSpan sourceSpan;
 };
 
 struct ControlledScriptProgramDefinition
@@ -84,9 +88,9 @@ struct ControlledScriptInstruction
     MechanismLifecycleState lifecycle =
         MechanismLifecycleState::Created;
     std::uint32_t targetInstruction = 0;
-    // Only used when opcode == Transact: the fully lowered declarative
-    // bytecode instruction, run through the shared transaction emitter.
     AlgorithmBytecodeInstruction transact;
+    std::shared_ptr<const AlgorithmSemanticEffectBlock> semanticEffectBlock;
+    std::uint32_t semanticContextSlotCount = 0;
 };
 
 struct CompiledControlledScriptProgram

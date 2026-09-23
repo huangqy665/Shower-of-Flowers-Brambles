@@ -1,26 +1,33 @@
 #include "mechanism_ids.hpp"
 
+#include "hash_primitive.hpp"
+
 namespace dillen::kernel {
 
 namespace {
 
-constexpr std::uint64_t kFnvOffset = 14695981039346656037ULL;
-constexpr std::uint64_t kFnvPrime = 1099511628211ULL;
+// The arithmetic moved to dillen::hash_register; what stays here is the
+// POLICY -- which domain tag each identity carries and what goes into a
+// composite one. That split is the point: the mixer is shared because there
+// is no reason for two of it, and the tags are not because they are what
+// keeps an Entity type and a Component type of the same name apart.
+//
+// Every value below is recorded in tests/stable_identity_golden_probe.cpp.
+// This delegation changed none of them, which is the only acceptable outcome
+// for a hash that is written into save files.
 
 std::uint64_t HashText(std::string_view domain, std::string_view text)
 {
-    std::uint64_t hash = kFnvOffset;
-    const auto append = [&hash](std::string_view value)
-    {
-        for (const unsigned char character : value)
-        {
-            hash ^= character;
-            hash *= kFnvPrime;
-        }
-    };
-    append(domain);
-    append(text);
-    return hash == 0 ? 1 : hash;
+    return hash_register::HashSymbol(domain, text);
+}
+
+// An in-place adapter over the shared mixer. Kept because the five composite
+// identities below read as a sequence of appends, and rewriting them as
+// nested calls would obscure the one thing that matters about them: the
+// ORDER, which is what their frozen values depend on.
+void AppendUnsigned(std::uint64_t& hash, std::uint64_t value)
+{
+    hash = hash_register::MixUnsigned(hash, value);
 }
 
 std::uint64_t HashDefinition(
@@ -28,25 +35,13 @@ std::uint64_t HashDefinition(
     std::string_view canonicalName
 )
 {
-    std::uint64_t hash = HashText("mechanism_definition:", canonicalName);
-    std::uint64_t typeValue = type.value;
-    for (std::size_t index = 0; index < sizeof(typeValue); ++index)
-    {
-        hash ^= static_cast<unsigned char>(typeValue & 0xFFU);
-        hash *= kFnvPrime;
-        typeValue >>= 8U;
-    }
-    return hash == 0 ? 1 : hash;
-}
-
-void AppendUnsigned(std::uint64_t& hash, std::uint64_t value)
-{
-    for (std::size_t index = 0; index < sizeof(value); ++index)
-    {
-        hash ^= static_cast<unsigned char>(value & 0xFFU);
-        hash *= kFnvPrime;
-        value >>= 8U;
-    }
+    // The type is mixed AFTER the name, not before it. That is not the shape
+    // a reader would guess -- HashText already tags the domain up front --
+    // but it is the shape every existing id was minted with.
+    return hash_register::Finish(hash_register::MixUnsigned(
+        HashText("mechanism_definition:", canonicalName),
+        type.value
+    ));
 }
 
 std::uint64_t HashInstance(
@@ -54,10 +49,13 @@ std::uint64_t HashInstance(
     std::uint64_t creationOrdinal
 )
 {
-    std::uint64_t hash = HashText("mechanism_instance:", "v1");
-    AppendUnsigned(hash, definition.value);
-    AppendUnsigned(hash, creationOrdinal);
-    return hash == 0 ? 1 : hash;
+    return hash_register::Finish(hash_register::MixUnsigned(
+        hash_register::MixUnsigned(
+            HashText("mechanism_instance:", "v1"),
+            definition.value
+        ),
+        creationOrdinal
+    ));
 }
 
 }
@@ -267,6 +265,39 @@ RelationId StableRelationId(
     AppendUnsigned(hash, source.value);
     AppendUnsigned(hash, target.value);
     return {hash == 0 ? 1 : hash};
+}
+
+StaticDefinitionTypeId StableStaticDefinitionTypeId(
+    std::string_view canonicalName
+)
+{
+    return {HashText(
+        "static_definition_type:",
+        NormalizeMechanismSymbol(canonicalName)
+    )};
+}
+
+StaticDefinitionId StableStaticDefinitionId(
+    StaticDefinitionTypeId type,
+    std::string_view canonicalName
+)
+{
+    std::uint64_t hash = HashText(
+        "static_definition:",
+        NormalizeMechanismSymbol(canonicalName)
+    );
+    AppendUnsigned(hash, type.value);
+    return {hash == 0 ? 1 : hash};
+}
+
+std::uint64_t StableOpaqueReferenceTypeId(
+    std::string_view canonicalName
+)
+{
+    return HashText(
+        "opaque_reference_type:",
+        NormalizeMechanismSymbol(canonicalName)
+    );
 }
 
 MechanismSpawnDefinitionId StableMechanismSpawnDefinitionId(

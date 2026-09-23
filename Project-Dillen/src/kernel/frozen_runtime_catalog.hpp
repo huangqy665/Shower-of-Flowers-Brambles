@@ -21,8 +21,84 @@
 #include "ruleset_fingerprint.hpp"
 #include "runtime_capability_contract.hpp"
 #include "source_lock.hpp"
+#include "source_provenance.hpp"
+#include "symbol_registry.hpp"
+#include "static_definition.hpp"
+#include "static_definition_schema.hpp"
 
 namespace dillen::kernel {
+
+inline constexpr std::string_view SymbolDomain(MechanismTypeId) noexcept
+{
+    return "mechanism_type:";
+}
+inline constexpr std::string_view SymbolDomain(MechanismDefinitionId) noexcept
+{
+    return "mechanism_definition:";
+}
+inline constexpr std::string_view SymbolDomain(MechanismSpawnDefinitionId) noexcept
+{
+    return "mechanism_spawn:";
+}
+inline constexpr std::string_view SymbolDomain(AlgorithmId) noexcept
+{
+    return "algorithm:";
+}
+inline constexpr std::string_view SymbolDomain(PackageId) noexcept
+{
+    return "package:";
+}
+inline constexpr std::string_view SymbolDomain(RulesetId) noexcept
+{
+    return "ruleset:";
+}
+inline constexpr std::string_view SymbolDomain(CapabilityId) noexcept
+{
+    return "capability:";
+}
+inline constexpr std::string_view SymbolDomain(AlgorithmEventTypeId) noexcept
+{
+    return "algorithm_event_type:";
+}
+inline constexpr std::string_view SymbolDomain(RngStreamId) noexcept
+{
+    return "rng_stream:";
+}
+inline constexpr std::string_view SymbolDomain(EntityTypeId) noexcept
+{
+    return "entity_type:";
+}
+inline constexpr std::string_view SymbolDomain(EntityDefinitionId) noexcept
+{
+    return "entity_definition:";
+}
+inline constexpr std::string_view SymbolDomain(ComponentTypeId) noexcept
+{
+    return "component_type:";
+}
+inline constexpr std::string_view SymbolDomain(RelationTypeId) noexcept
+{
+    return "relation_type:";
+}
+inline constexpr std::string_view SymbolDomain(RelationDefinitionId) noexcept
+{
+    return "relation_definition:";
+}
+inline constexpr std::string_view SymbolDomain(StaticDefinitionTypeId) noexcept
+{
+    return "static_definition_type:";
+}
+inline constexpr std::string_view SymbolDomain(StaticDefinitionId) noexcept
+{
+    return "static_definition:";
+}
+template <class Tag, class Underlying, Underlying Empty>
+inline constexpr std::string_view SymbolDomain(
+    StrongId<Tag, Underlying, Empty>
+) noexcept
+{
+    return {};
+}
 
 struct CompiledMechanismLayout
 {
@@ -104,6 +180,22 @@ struct CompiledAlgorithmCapabilityBinding
     std::vector<CapabilityBindingSlotId> capabilities;
 };
 
+struct CompiledStaticDefinitionLayout
+{
+    StaticDefinitionTypeId type;
+    std::uint32_t schemaVersion = 0;
+    std::vector<StaticDefinitionFieldSchema> fields;
+    std::map<std::string, StaticDefinitionFieldSlotId> fieldSlotsByName;
+};
+
+struct CompiledStaticDefinition
+{
+    StaticDefinitionId id;
+    StaticDefinitionTypeId type;
+    std::uint32_t schemaVersion = 0;
+    std::vector<std::optional<MechanismValue>> values;
+};
+
 class FrozenRuntimeCatalog
 {
 public:
@@ -115,6 +207,32 @@ public:
     RulesetFingerprint Fingerprint() const noexcept;
     const PackageLock& LockedPackages() const noexcept;
     const SourceLock& LockedSources() const noexcept;
+    const source::SourceMap& SourceProvenance() const noexcept;
+    // Every canonical name this Ruleset declared, keyed by the id it minted.
+    //
+    // The catalog otherwise carries no names at all -- that is the point of
+    // compiling -- so without this the engine cannot say what any id IS once
+    // a world is running. A runtime fault, a save that fails validation and
+    // a desync report can all name a symbol now instead of printing 64 bits.
+    const hash_register::SymbolRegistry& Symbols() const noexcept;
+
+    // The symbol behind an id, or its hexadecimal form when there is none.
+    //
+    // For diagnostics, and the reason the symbol table exists. A save that
+    // fails to load, a Package that fails to verify and a desync report can
+    // all name what they are talking about instead of printing 64 bits.
+    //
+    // Takes any StrongId so a caller writes `catalog.Describe(record.type)`
+    // rather than reaching through Symbols() and remembering `.value` --
+    // which matters because the ids a diagnostic holds are exactly the ones
+    // whose `.value` is meaningless to a reader.
+    template <class Tag, class Underlying, Underlying Empty>
+    std::string Describe(StrongId<Tag, Underlying, Empty> id) const
+    {
+        return symbols_.Describe(
+            SymbolDomain(id),
+            static_cast<std::uint64_t>(id.value));
+    }
     std::size_t LayoutCount() const noexcept;
     std::size_t DefinitionCount() const noexcept;
     std::size_t AlgorithmCount() const noexcept;
@@ -126,6 +244,8 @@ public:
     std::size_t CapabilityCount() const noexcept;
     std::size_t AlgorithmProgramCount() const noexcept;
     std::size_t ControlledScriptProgramCount() const noexcept;
+    std::size_t StaticDefinitionLayoutCount() const noexcept;
+    std::size_t StaticDefinitionCount() const noexcept;
     const std::vector<CompiledMechanismDefinition>& Definitions()
         const noexcept;
     const std::vector<CompiledEntityDefinition>& EntityDefinitions()
@@ -134,11 +254,14 @@ public:
         const noexcept;
     const std::vector<CompiledMechanismSpawnDefinition>& SpawnDefinitions()
         const noexcept;
+    const std::vector<CompiledStaticDefinition>& StaticDefinitions()
+        const noexcept;
 
     const CompiledMechanismLayout* FindLayout(
         MechanismTypeId type,
         std::uint32_t schemaVersion
     ) const;
+    const CompiledMechanismLayout* FindLayout(MechanismTypeId type) const;
     const CompiledMechanismDefinition* FindDefinition(
         MechanismDefinitionId definition
     ) const;
@@ -167,6 +290,9 @@ public:
         ComponentTypeId type,
         std::uint32_t schemaVersion
     ) const;
+    const CompiledComponentLayout* FindComponentLayout(
+        ComponentTypeId type
+    ) const;
     const CompiledEntityDefinition* FindEntityDefinition(
         EntityDefinitionId definition
     ) const;
@@ -182,6 +308,16 @@ public:
     ) const;
     const CompiledMechanismSpawnDefinition* FindSpawnDefinition(
         MechanismSpawnDefinitionId spawn
+    ) const;
+    const CompiledStaticDefinitionLayout* FindStaticDefinitionLayout(
+        StaticDefinitionTypeId type,
+        std::uint32_t schemaVersion
+    ) const;
+    const CompiledStaticDefinitionLayout* FindStaticDefinitionLayout(
+        StaticDefinitionTypeId type
+    ) const;
+    const CompiledStaticDefinition* FindStaticDefinition(
+        StaticDefinitionId definition
     ) const;
     std::optional<MechanismFieldSlotId> ResolveFieldSlot(
         MechanismTypeId type,
@@ -202,6 +338,15 @@ public:
         std::uint32_t schemaVersion,
         std::string_view name
     ) const;
+    std::optional<StaticDefinitionFieldSlotId>
+    ResolveStaticDefinitionFieldSlot(
+        StaticDefinitionId definition,
+        std::string_view name
+    ) const;
+    const MechanismValue* FindStaticDefinitionValue(
+        StaticDefinitionId definition,
+        StaticDefinitionFieldSlotId slot
+    ) const;
     std::string_view FieldName(
         MechanismTypeId type,
         std::uint32_t schemaVersion,
@@ -219,6 +364,8 @@ private:
     RulesetFingerprint fingerprint_;
     PackageLock packageLock_;
     SourceLock sourceLock_;
+    source::SourceMap sourceMap_;
+    hash_register::SymbolRegistry symbols_;
     std::vector<CompiledMechanismLayout> layouts_;
     std::vector<CompiledMechanismDefinition> definitions_;
     std::vector<CompiledComponentLayout> componentLayouts_;
@@ -232,6 +379,8 @@ private:
     std::vector<RuntimeCapabilityContract> capabilities_;
     std::vector<CompiledAlgorithmCapabilityBinding>
         algorithmCapabilityBindings_;
+    std::vector<CompiledStaticDefinitionLayout> staticDefinitionLayouts_;
+    std::vector<CompiledStaticDefinition> staticDefinitions_;
     std::map<std::pair<std::uint64_t, std::uint32_t>, std::size_t>
         layoutIndex_;
     std::map<std::uint64_t, std::size_t> definitionIndex_;
@@ -250,6 +399,9 @@ private:
         capabilityIndex_;
     std::map<std::pair<std::uint64_t, std::uint32_t>, std::size_t>
         algorithmCapabilityIndex_;
+    std::map<std::pair<std::uint64_t, std::uint32_t>, std::size_t>
+        staticDefinitionLayoutIndex_;
+    std::map<std::uint64_t, std::size_t> staticDefinitionIndex_;
     bool frozen_ = false;
 };
 

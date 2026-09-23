@@ -7,6 +7,8 @@
 
 #include "package_manifest.hpp"
 
+namespace dillen::source { class SourceMap; }
+
 namespace dillen::kernel {
 
 struct SourceLockEntry
@@ -34,11 +36,13 @@ public:
     bool IsResolved() const noexcept;
     std::size_t Size() const noexcept;
     const std::vector<SourceLockEntry>& Entries() const noexcept;
+    const std::string& SourceMapDigest() const noexcept;
 
 private:
     friend class SourceLockBuilder;
 
     std::vector<SourceLockEntry> entries_;
+    std::string sourceMapDigest_;
     bool resolved_ = false;
 };
 
@@ -48,7 +52,8 @@ public:
     bool Build(
         std::vector<SourceLockEntry> entries,
         SourceLock& output,
-        std::string& message
+        std::string& message,
+        const source::SourceMap* sourceMap = nullptr
     ) const;
 };
 

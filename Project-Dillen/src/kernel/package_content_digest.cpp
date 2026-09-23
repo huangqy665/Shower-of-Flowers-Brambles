@@ -6,6 +6,8 @@
 #include <iomanip>
 #include <sstream>
 
+#include "source_provenance.hpp"
+
 namespace dillen::kernel {
 
 namespace {
@@ -220,16 +222,7 @@ std::string ComputePackageContentDigest(
 
 std::string ComputeContentDigest(std::string_view bytes)
 {
-    Sha256 hash;
-    hash.Update(bytes);
-    const std::array<std::uint8_t, 32> digest = hash.Finish();
-    std::ostringstream output;
-    output << std::hex << std::setfill('0');
-    for (const std::uint8_t byte : digest)
-    {
-        output << std::setw(2) << static_cast<unsigned>(byte);
-    }
-    return output.str();
+    return source::ComputeSourceContentDigest(bytes);
 }
 
 }

@@ -103,6 +103,15 @@ bool ValidateRulesetStructure(const RulesetDefinition& ruleset)
             return false;
         }
     }
+    std::set<StaticDefinitionId> staticDefinitions;
+    for (StaticDefinitionId definition
+        : ruleset.requiredStaticDefinitions)
+    {
+        if (!definition || !staticDefinitions.emplace(definition).second)
+        {
+            return false;
+        }
+    }
     std::set<MechanismSpawnDefinitionId> mechanismSpawns;
     for (MechanismSpawnDefinitionId spawn
         : ruleset.requiredMechanismSpawns)

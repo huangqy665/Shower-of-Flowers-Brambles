@@ -82,6 +82,10 @@ using RelationDefinitionId =
     StrongId<struct RelationDefinitionIdTag, std::uint64_t, 0>;
 using RelationId =
     StrongId<struct RelationIdTag, std::uint64_t, 0>;
+using StaticDefinitionTypeId =
+    StrongId<struct StaticDefinitionTypeIdTag, std::uint64_t, 0>;
+using StaticDefinitionId =
+    StrongId<struct StaticDefinitionIdTag, std::uint64_t, 0>;
 
 // 32-bit runtime slots: dense indices into a Frozen Runtime Catalog layout;
 // empty == UINT32_MAX.
@@ -93,6 +97,10 @@ using ComponentFieldSlotId =
     StrongId<struct ComponentFieldSlotIdTag, std::uint32_t, UINT32_MAX>;
 using CapabilityBindingSlotId =
     StrongId<struct CapabilityBindingSlotIdTag, std::uint32_t, UINT32_MAX>;
+using StaticDefinitionFieldSlotId =
+    StrongId<struct StaticDefinitionFieldSlotIdTag, std::uint32_t, UINT32_MAX>;
+using AlgorithmContextSlotId =
+    StrongId<struct AlgorithmContextSlotIdTag, std::uint32_t, UINT32_MAX>;
 
 namespace detail {
 
@@ -120,10 +128,14 @@ static_assert(kIdLayoutMatches<ComponentTypeId, std::uint64_t>);
 static_assert(kIdLayoutMatches<RelationTypeId, std::uint64_t>);
 static_assert(kIdLayoutMatches<RelationDefinitionId, std::uint64_t>);
 static_assert(kIdLayoutMatches<RelationId, std::uint64_t>);
+static_assert(kIdLayoutMatches<StaticDefinitionTypeId, std::uint64_t>);
+static_assert(kIdLayoutMatches<StaticDefinitionId, std::uint64_t>);
 static_assert(kIdLayoutMatches<MechanismFieldSlotId, std::uint32_t>);
 static_assert(kIdLayoutMatches<MechanismRoleSlotId, std::uint32_t>);
 static_assert(kIdLayoutMatches<ComponentFieldSlotId, std::uint32_t>);
 static_assert(kIdLayoutMatches<CapabilityBindingSlotId, std::uint32_t>);
+static_assert(kIdLayoutMatches<StaticDefinitionFieldSlotId, std::uint32_t>);
+static_assert(kIdLayoutMatches<AlgorithmContextSlotId, std::uint32_t>);
 
 }
 
@@ -171,6 +183,16 @@ RelationId StableRelationId(
     RelationTypeId type,
     EntityId source,
     EntityId target
+);
+StaticDefinitionTypeId StableStaticDefinitionTypeId(
+    std::string_view canonicalName
+);
+StaticDefinitionId StableStaticDefinitionId(
+    StaticDefinitionTypeId type,
+    std::string_view canonicalName
+);
+std::uint64_t StableOpaqueReferenceTypeId(
+    std::string_view canonicalName
 );
 MechanismSpawnDefinitionId StableMechanismSpawnDefinitionId(
     MechanismDefinitionId definition,

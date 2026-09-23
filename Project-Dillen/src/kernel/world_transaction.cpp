@@ -9,6 +9,11 @@ WorldCommand WorldCommand::CreateEntity(EntityDefinitionId definition)
     return {EntityCreateCommand{definition}};
 }
 
+WorldCommand WorldCommand::DestroyEntity(EntityId entity)
+{
+    return WorldCommand{EntityDestroyCommand{entity}};
+}
+
 WorldCommand WorldCommand::SetComponentField(
     EntityId owner,
     ComponentTypeId component,

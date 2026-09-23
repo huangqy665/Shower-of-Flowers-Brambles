@@ -14,7 +14,9 @@ enum class MechanismReferenceKind
     MechanismDefinition,
     MechanismInstance,
     Resource,
-    Custom
+    Custom,
+    StaticDefinition,
+    Relation
 };
 
 struct MechanismReference

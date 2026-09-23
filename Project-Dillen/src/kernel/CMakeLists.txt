@@ -7,6 +7,9 @@ dillen_add_component(
         algorithm_program.hpp
         algorithm_registry.cpp
         algorithm_registry.hpp
+        algorithm_semantic_ir.cpp
+        algorithm_semantic_ir.hpp
+        algorithm_semantic_resolver.cpp
         algorithm_inbox.cpp
         algorithm_inbox.hpp
         component_schema.cpp
@@ -51,8 +54,8 @@ dillen_add_component(
         mechanism_value.hpp
         package_lock.cpp
         package_lock.hpp
-        presentation_asset.cpp
-        presentation_asset.hpp
+        query_binding.cpp
+        query_binding.hpp
         package_content_digest.cpp
         package_content_digest.hpp
         package_manifest.cpp
@@ -76,6 +79,13 @@ dillen_add_component(
         runtime_compiler.hpp
         source_lock.cpp
         source_lock.hpp
+        static_definition.hpp
+        static_definition_composition.cpp
+        static_definition_composition.hpp
+        static_definition_registry.cpp
+        static_definition_registry.hpp
+        static_definition_schema.cpp
+        static_definition_schema.hpp
         world_transaction.cpp
         world_transaction.hpp
         world_command_queue.cpp
@@ -83,6 +93,9 @@ dillen_add_component(
         world_event.cpp
         world_event.hpp
     PUBLIC_INCLUDE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}"
+    PUBLIC_LINKS
+        dillen::hash_register
+        dillen::source
 )
 
 add_library(dillen::kernel ALIAS project_dillen_kernel)

@@ -1,5 +1,7 @@
 #include "ruleset_fingerprint.hpp"
 
+#include "fingerprint_mixer.hpp"
+
 #include <algorithm>
 #include <iomanip>
 #include <sstream>
@@ -10,53 +12,34 @@ namespace dillen::kernel {
 
 namespace {
 
+// This fingerprint's own second lane. The framing around it is shared; see
+// hash_register/fingerprint_mixer.hpp for what that means and why the two
+// fingerprints keep their lanes.
+struct RulesetSecondLane
+{
+    static constexpr std::uint64_t kSeed =
+        hash_register::kFingerprintSecondSeed;
+
+    static constexpr std::uint64_t Mix(
+        std::uint64_t state,
+        unsigned char value
+    ) noexcept
+    {
+        state ^= static_cast<unsigned char>(value + 0x9DU);
+        state *= 14029467366897019727ULL;
+        state ^= state >> 29U;
+        return state;
+    }
+};
+
 class FingerprintWriter
+    : public hash_register::FingerprintMixer<RulesetSecondLane>
 {
 public:
-    FingerprintWriter()
-        : first_(14695981039346656037ULL),
-          second_(1099511628211ULL ^ 0x9E3779B97F4A7C15ULL)
-    {
-    }
-
-    void Text(std::string_view text)
-    {
-        Unsigned(text.size());
-        for (const unsigned char value : text)
-        {
-            Byte(value);
-        }
-    }
-
-    void Unsigned(std::uint64_t value)
-    {
-        for (std::size_t index = 0; index < sizeof(value); ++index)
-        {
-            Byte(static_cast<unsigned char>(value & 0xFFU));
-            value >>= 8U;
-        }
-    }
-
     RulesetFingerprint Finish() const noexcept
     {
-        return {
-            first_ == 0 ? 1 : first_,
-            second_ == 0 ? 1 : second_
-        };
+        return {First(), Second()};
     }
-
-private:
-    void Byte(unsigned char value)
-    {
-        first_ ^= value;
-        first_ *= 1099511628211ULL;
-        second_ ^= static_cast<unsigned char>(value + 0x9DU);
-        second_ *= 14029467366897019727ULL;
-        second_ ^= second_ >> 29U;
-    }
-
-    std::uint64_t first_;
-    std::uint64_t second_;
 };
 
 }
@@ -113,7 +96,7 @@ RulesetFingerprint ComputeRulesetFingerprint(
         return {};
     }
     FingerprintWriter writer;
-    writer.Text("dillen.ruleset.fingerprint.v4");
+    writer.Text("dillen.ruleset.fingerprint.v5");
     writer.Unsigned(ruleset.id.value);
     writer.Unsigned(ruleset.version);
 
@@ -211,6 +194,7 @@ RulesetFingerprint ComputeRulesetFingerprint(
         writer.Unsigned(entry.fingerprint);
         writer.Unsigned(entry.size);
     }
+    writer.Text(sourceLock.SourceMapDigest());
 
     auto schemas = ruleset.requiredSchemas;
     std::sort(
@@ -288,6 +272,13 @@ RulesetFingerprint ComputeRulesetFingerprint(
     auto relationDefinitions = ruleset.requiredRelationDefinitions;
     std::sort(relationDefinitions.begin(), relationDefinitions.end());
     for (RelationDefinitionId definition : relationDefinitions)
+    {
+        writer.Unsigned(definition.value);
+    }
+
+    auto staticDefinitions = ruleset.requiredStaticDefinitions;
+    std::sort(staticDefinitions.begin(), staticDefinitions.end());
+    for (StaticDefinitionId definition : staticDefinitions)
     {
         writer.Unsigned(definition.value);
     }

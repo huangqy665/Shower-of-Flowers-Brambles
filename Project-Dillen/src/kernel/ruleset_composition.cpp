@@ -51,6 +51,7 @@ bool IsValidContractKey(RulesetContractKey key)
     case RulesetContractKind::MechanismDefinition:
     case RulesetContractKind::EntityDefinition:
     case RulesetContractKind::RelationDefinition:
+    case RulesetContractKind::StaticDefinition:
     case RulesetContractKind::MechanismSpawn:
     case RulesetContractKind::Capability:
         return key.version == 0;
@@ -94,6 +95,7 @@ std::vector<RulesetContractKey> ContractKeys(
         + requirements.requiredDefinitions.size()
         + requirements.requiredEntityDefinitions.size()
         + requirements.requiredRelationDefinitions.size()
+        + requirements.requiredStaticDefinitions.size()
         + requirements.requiredMechanismSpawns.size()
         + requirements.requiredAlgorithms.size()
         + requirements.requiredCapabilities.size()
@@ -157,6 +159,15 @@ std::vector<RulesetContractKey> ContractKeys(
     {
         keys.push_back({
             RulesetContractKind::RelationDefinition,
+            definition.value,
+            0
+        });
+    }
+    for (StaticDefinitionId definition
+        : requirements.requiredStaticDefinitions)
+    {
+        keys.push_back({
+            RulesetContractKind::StaticDefinition,
             definition.value,
             0
         });
@@ -231,6 +242,11 @@ void AppendRequirements(
         extension.requiredRelationDefinitions.begin(),
         extension.requiredRelationDefinitions.end()
     );
+    output.requiredStaticDefinitions.insert(
+        output.requiredStaticDefinitions.end(),
+        extension.requiredStaticDefinitions.begin(),
+        extension.requiredStaticDefinitions.end()
+    );
     output.requiredMechanismSpawns.insert(
         output.requiredMechanismSpawns.end(),
         extension.requiredMechanismSpawns.begin(),
@@ -303,6 +319,10 @@ void SortRequirements(RulesetDefinition& ruleset)
     std::sort(
         ruleset.requiredRelationDefinitions.begin(),
         ruleset.requiredRelationDefinitions.end()
+    );
+    std::sort(
+        ruleset.requiredStaticDefinitions.begin(),
+        ruleset.requiredStaticDefinitions.end()
     );
     std::sort(
         ruleset.requiredMechanismSpawns.begin(),

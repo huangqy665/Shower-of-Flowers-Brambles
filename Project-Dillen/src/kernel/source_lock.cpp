@@ -4,6 +4,8 @@
 #include <set>
 #include <utility>
 
+#include "source_provenance.hpp"
+
 namespace dillen::kernel {
 
 bool operator==(
@@ -42,10 +44,16 @@ const std::vector<SourceLockEntry>& SourceLock::Entries() const noexcept
     return entries_;
 }
 
+const std::string& SourceLock::SourceMapDigest() const noexcept
+{
+    return sourceMapDigest_;
+}
+
 bool SourceLockBuilder::Build(
     std::vector<SourceLockEntry> entries,
     SourceLock& output,
-    std::string& message
+    std::string& message,
+    const source::SourceMap* sourceMap
 ) const
 {
     output = {};
@@ -86,6 +94,15 @@ bool SourceLockBuilder::Build(
             return first.virtualPath < second.virtualPath;
         }
     );
+    if (sourceMap != nullptr
+        && !source::ComputeSourceMapDigest(
+            *sourceMap,
+            output.sourceMapDigest_,
+            message))
+    {
+        output = {};
+        return false;
+    }
     output.entries_ = std::move(entries);
     output.resolved_ = true;
     return true;

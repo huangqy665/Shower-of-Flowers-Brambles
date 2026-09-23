@@ -53,15 +53,16 @@ struct RulesetRequirementSet
     std::vector<MechanismDefinitionId> requiredDefinitions;
     std::vector<EntityDefinitionId> requiredEntityDefinitions;
     std::vector<RelationDefinitionId> requiredRelationDefinitions;
+    std::vector<StaticDefinitionId> requiredStaticDefinitions;
     // Take every Entity / Relation Definition the locked Packages declared,
     // instead of naming them one at a time.
     //
     // Closure trimming is the reason a Ruleset names what it uses: a large
     // Package can be partly consumed, and what is never named is never
     // compiled. That is the right default and it stays the default. It stops
-    // being expressible at map scale -- a world of 14187 regions and 41693
-    // borders would need 55880 requirement blocks, which moves the enormous
-    // file from the content into the Ruleset rather than removing it.
+    // being expressible for large generated worlds, where spelling every
+    // selected Definition into the Ruleset would merely move bulk data out of
+    // Content rather than eliminate it.
     //
     // These flags say "all of it", explicitly, in one line. They are opt-in,
     // so nothing is selected by accident, and they are bounded by the Package
@@ -69,9 +70,8 @@ struct RulesetRequirementSet
     // brought, not everything on disk.
     bool requireAllEntityDefinitions = false;
     bool requireAllRelationDefinitions = false;
-    // Same reasoning for Spawns. A world with one mechanism instance per
-    // province needs one Spawn per province -- 14187 of them -- because a
-    // Spawn's role bindings are what tell the instances apart.
+    // Same reasoning for Spawns. Generated instances may need one Spawn per
+    // subject because the Spawn's role bindings are what tell them apart.
     bool requireAllMechanismSpawns = false;
     std::vector<MechanismSpawnDefinitionId> requiredMechanismSpawns;
     std::vector<RulesetAlgorithmRequirement> requiredAlgorithms;

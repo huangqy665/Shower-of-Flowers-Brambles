@@ -38,6 +38,17 @@ const SourceLock& FrozenRuntimeCatalog::LockedSources() const noexcept
     return sourceLock_;
 }
 
+const source::SourceMap& FrozenRuntimeCatalog::SourceProvenance() const noexcept
+{
+    return sourceMap_;
+}
+
+const hash_register::SymbolRegistry&
+FrozenRuntimeCatalog::Symbols() const noexcept
+{
+    return symbols_;
+}
+
 std::size_t FrozenRuntimeCatalog::LayoutCount() const noexcept
 {
     return layouts_.size();
@@ -93,6 +104,16 @@ std::size_t FrozenRuntimeCatalog::ControlledScriptProgramCount() const noexcept
     return controlledScriptPrograms_.size();
 }
 
+std::size_t FrozenRuntimeCatalog::StaticDefinitionLayoutCount() const noexcept
+{
+    return staticDefinitionLayouts_.size();
+}
+
+std::size_t FrozenRuntimeCatalog::StaticDefinitionCount() const noexcept
+{
+    return staticDefinitions_.size();
+}
+
 const std::vector<CompiledMechanismDefinition>&
 FrozenRuntimeCatalog::Definitions() const noexcept
 {
@@ -117,6 +138,12 @@ FrozenRuntimeCatalog::SpawnDefinitions() const noexcept
     return spawnDefinitions_;
 }
 
+const std::vector<CompiledStaticDefinition>&
+FrozenRuntimeCatalog::StaticDefinitions() const noexcept
+{
+    return staticDefinitions_;
+}
+
 const CompiledMechanismLayout* FrozenRuntimeCatalog::FindLayout(
     MechanismTypeId type,
     std::uint32_t schemaVersion
@@ -126,6 +153,17 @@ const CompiledMechanismLayout* FrozenRuntimeCatalog::FindLayout(
     return iterator == layoutIndex_.end()
         ? nullptr
         : &layouts_[iterator->second];
+}
+
+const CompiledMechanismLayout* FrozenRuntimeCatalog::FindLayout(
+    MechanismTypeId type
+) const
+{
+    for (const CompiledMechanismLayout& layout : layouts_)
+    {
+        if (layout.type == type) return &layout;
+    }
+    return nullptr;
 }
 
 const CompiledMechanismDefinition* FrozenRuntimeCatalog::FindDefinition(
@@ -222,6 +260,17 @@ const CompiledComponentLayout* FrozenRuntimeCatalog::FindComponentLayout(
         : &componentLayouts_[iterator->second];
 }
 
+const CompiledComponentLayout* FrozenRuntimeCatalog::FindComponentLayout(
+    ComponentTypeId type
+) const
+{
+    for (const CompiledComponentLayout& layout : componentLayouts_)
+    {
+        if (layout.type == type) return &layout;
+    }
+    return nullptr;
+}
+
 const CompiledEntityDefinition* FrozenRuntimeCatalog::FindEntityDefinition(
     EntityDefinitionId definition
 ) const
@@ -283,6 +332,44 @@ FrozenRuntimeCatalog::FindSpawnDefinition(
     return iterator == spawnDefinitionIndex_.end()
         ? nullptr
         : &spawnDefinitions_[iterator->second];
+}
+
+const CompiledStaticDefinitionLayout*
+FrozenRuntimeCatalog::FindStaticDefinitionLayout(
+    StaticDefinitionTypeId type,
+    std::uint32_t schemaVersion
+) const
+{
+    const auto iterator = staticDefinitionLayoutIndex_.find({
+        type.value,
+        schemaVersion
+    });
+    return iterator == staticDefinitionLayoutIndex_.end()
+        ? nullptr
+        : &staticDefinitionLayouts_[iterator->second];
+}
+
+const CompiledStaticDefinitionLayout*
+FrozenRuntimeCatalog::FindStaticDefinitionLayout(
+    StaticDefinitionTypeId type
+) const
+{
+    for (const CompiledStaticDefinitionLayout& layout
+        : staticDefinitionLayouts_)
+    {
+        if (layout.type == type) return &layout;
+    }
+    return nullptr;
+}
+
+const CompiledStaticDefinition* FrozenRuntimeCatalog::FindStaticDefinition(
+    StaticDefinitionId definition
+) const
+{
+    const auto iterator = staticDefinitionIndex_.find(definition.value);
+    return iterator == staticDefinitionIndex_.end()
+        ? nullptr
+        : &staticDefinitions_[iterator->second];
 }
 
 std::optional<MechanismFieldSlotId> FrozenRuntimeCatalog::ResolveFieldSlot(
@@ -362,6 +449,50 @@ FrozenRuntimeCatalog::ResolveComponentFieldSlot(
         : std::optional<ComponentFieldSlotId>(iterator->second);
 }
 
+std::optional<StaticDefinitionFieldSlotId>
+FrozenRuntimeCatalog::ResolveStaticDefinitionFieldSlot(
+    StaticDefinitionId definition,
+    std::string_view name
+) const
+{
+    const CompiledStaticDefinition* compiled = FindStaticDefinition(
+        definition
+    );
+    if (compiled == nullptr)
+    {
+        return std::nullopt;
+    }
+    const CompiledStaticDefinitionLayout* layout =
+        FindStaticDefinitionLayout(
+            compiled->type,
+            compiled->schemaVersion
+        );
+    if (layout == nullptr)
+    {
+        return std::nullopt;
+    }
+    const auto iterator = layout->fieldSlotsByName.find(std::string(name));
+    return iterator == layout->fieldSlotsByName.end()
+        ? std::nullopt
+        : std::optional<StaticDefinitionFieldSlotId>(iterator->second);
+}
+
+const MechanismValue* FrozenRuntimeCatalog::FindStaticDefinitionValue(
+    StaticDefinitionId definition,
+    StaticDefinitionFieldSlotId slot
+) const
+{
+    const CompiledStaticDefinition* compiled = FindStaticDefinition(
+        definition
+    );
+    return compiled != nullptr
+            && slot
+            && slot.value < compiled->values.size()
+            && compiled->values[slot.value]
+        ? &*compiled->values[slot.value]
+        : nullptr;
+}
+
 std::string_view FrozenRuntimeCatalog::FieldName(
     MechanismTypeId type,
     std::uint32_t schemaVersion,
@@ -391,6 +522,8 @@ void FrozenRuntimeCatalog::RebuildIndexes()
     controlledScriptProgramIndex_.clear();
     capabilityIndex_.clear();
     algorithmCapabilityIndex_.clear();
+    staticDefinitionLayoutIndex_.clear();
+    staticDefinitionIndex_.clear();
     for (std::size_t index = 0; index < layouts_.size(); ++index)
     {
         layoutIndex_[{
@@ -469,6 +602,19 @@ void FrozenRuntimeCatalog::RebuildIndexes()
             algorithmCapabilityBindings_[index].algorithm.value,
             algorithmCapabilityBindings_[index].algorithmVersion
         }] = index;
+    }
+    for (std::size_t index = 0;
+        index < staticDefinitionLayouts_.size();
+        ++index)
+    {
+        staticDefinitionLayoutIndex_[{
+            staticDefinitionLayouts_[index].type.value,
+            staticDefinitionLayouts_[index].schemaVersion
+        }] = index;
+    }
+    for (std::size_t index = 0; index < staticDefinitions_.size(); ++index)
+    {
+        staticDefinitionIndex_[staticDefinitions_[index].id.value] = index;
     }
 }
 

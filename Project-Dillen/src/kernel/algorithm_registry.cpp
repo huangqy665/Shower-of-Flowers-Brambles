@@ -1,5 +1,7 @@
 #include "algorithm_registry.hpp"
 
+#include "algorithm_semantic_ir.hpp"
+
 #include <algorithm>
 #include <unordered_set>
 #include <utility>
@@ -23,10 +25,72 @@ bool ProgramFitsInstructionBudget(
     return true;
 }
 
+bool CountSemanticEffects(
+    const AlgorithmSemanticEffectBlock& block,
+    std::size_t limit,
+    std::size_t& count
+) noexcept
+{
+    if (block.effects.size() > limit - count)
+    {
+        return false;
+    }
+    count += block.effects.size();
+    for (const AlgorithmSemanticEffectBlock& nested : block.blocks)
+    {
+        if (!CountSemanticEffects(nested, limit, count)) return false;
+    }
+    return true;
+}
+
+bool SemanticProgramFitsContract(
+    const AlgorithmSemanticProgram& program,
+    AlgorithmEntryPoint entryPoints,
+    const AlgorithmExecutionPolicy& policy
+) noexcept
+{
+    std::uint32_t declared = 0;
+    for (const auto& stage : program.stages)
+    {
+        const std::uint32_t value = static_cast<std::uint32_t>(stage.first);
+        if (value == 0
+            || (value & (value - 1)) != 0
+            || !HasAlgorithmEntryPoint(entryPoints, stage.first))
+        {
+            return false;
+        }
+        declared |= value;
+        std::size_t effects = 0;
+        for (const AlgorithmSemanticStatement& statement : stage.second)
+        {
+            if (statement.kind != AlgorithmSemanticStatementKind::Effect
+                || !CountSemanticEffects(
+                    statement.effectBlock,
+                    policy.instructionBudget,
+                    effects))
+            {
+                return false;
+            }
+        }
+    }
+    return declared == static_cast<std::uint32_t>(entryPoints);
+}
+
 bool IsBackendProgramValid(const AlgorithmDescriptor& descriptor) noexcept
 {
     if (descriptor.backend == AlgorithmBackend::Declarative)
     {
+        if (descriptor.semanticProgram)
+        {
+            return descriptor.program.stages.empty()
+                && descriptor.script.stages.empty()
+                && descriptor.script.state.empty()
+                && !descriptor.semanticProgram->stages.empty()
+                && SemanticProgramFitsContract(
+                    *descriptor.semanticProgram,
+                    descriptor.entryPoints,
+                    descriptor.executionPolicy);
+        }
         return descriptor.script.stages.empty()
             && descriptor.script.state.empty()
             && IsValidAlgorithmProgram(
@@ -38,6 +102,10 @@ bool IsBackendProgramValid(const AlgorithmDescriptor& descriptor) noexcept
     }
     if (descriptor.backend == AlgorithmBackend::Script)
     {
+        if (descriptor.semanticProgram)
+        {
+            return false;
+        }
         return descriptor.program.stages.empty()
             && descriptor.executionPolicy.scriptSliceInstructionBudget
                 <= descriptor.executionPolicy.instructionBudget
@@ -56,7 +124,8 @@ bool IsBackendProgramValid(const AlgorithmDescriptor& descriptor) noexcept
     }
     return descriptor.program.stages.empty()
         && descriptor.script.stages.empty()
-        && descriptor.script.state.empty();
+        && descriptor.script.state.empty()
+        && !descriptor.semanticProgram;
 }
 
 }

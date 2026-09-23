@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -16,11 +17,20 @@
 
 namespace dillen::kernel {
 
+struct AlgorithmSemanticProgram;
+
 enum class AlgorithmBackend
 {
     Declarative,
     Script,
     Native
+};
+
+struct AlgorithmSourceOrigin
+{
+    std::string sourceName;
+    std::string virtualPath;
+    AlgorithmSourceSpan declarationSpan;
 };
 
 struct AlgorithmDescriptor
@@ -35,6 +45,11 @@ struct AlgorithmDescriptor
     std::vector<CapabilityRequirement> requiredCapabilities;
     AlgorithmProgramDefinition program;
     ControlledScriptProgramDefinition script;
+    // Advanced authoring enters the same Semantic IR directly. Legacy
+    // declarative and controlled-script programs are normalized into this
+    // representation by BuildAlgorithmSemanticProgram.
+    std::shared_ptr<AlgorithmSemanticProgram> semanticProgram;
+    AlgorithmSourceOrigin source;
 };
 
 enum class AlgorithmRegisterResult

@@ -1,0 +1,471 @@
+#pragma once
+
+#include <cstdint>
+#include <limits>
+#include <map>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "algorithm_registry.hpp"
+
+namespace dillen::kernel {
+
+struct CompiledMechanismLayout;
+class FrozenRuntimeCatalog;
+
+enum class AlgorithmSemanticBackend
+{
+    Declarative,
+    ControlledScript
+};
+
+enum class AlgorithmSemanticCardinality
+{
+    ExactlyOne,
+    ZeroOrOne,
+    Many
+};
+
+enum class AlgorithmSemanticTypeClass
+{
+    Unresolved,
+    ExactValue,
+    Numeric,
+    Enumeration,
+    Reference,
+    List,
+    Object
+};
+
+struct AlgorithmSemanticType
+{
+    AlgorithmSemanticTypeClass typeClass =
+        AlgorithmSemanticTypeClass::Unresolved;
+    MechanismValueKind valueKind = MechanismValueKind::Null;
+    AlgorithmSemanticCardinality cardinality =
+        AlgorithmSemanticCardinality::ExactlyOne;
+    std::optional<MechanismReferenceKind> referenceKind;
+    std::optional<std::uint64_t> referenceType;
+};
+
+enum class AlgorithmSemanticExpressionKind
+{
+    Constant,
+    EventPayload,
+    ReadPath,
+    Binary,
+    ScopeValue,
+    Field,
+    List,
+    Object
+};
+
+enum class AlgorithmSemanticFieldKind
+{
+    Mechanism,
+    Component,
+    StaticDefinition
+};
+
+using AlgorithmSemanticExpressionNodeId = std::uint32_t;
+inline constexpr AlgorithmSemanticExpressionNodeId
+    kInvalidAlgorithmSemanticExpressionNode =
+        std::numeric_limits<AlgorithmSemanticExpressionNodeId>::max();
+
+struct AlgorithmSemanticExpressionNode
+{
+    AlgorithmSemanticExpressionKind kind =
+        AlgorithmSemanticExpressionKind::Constant;
+    AlgorithmSemanticType type;
+    MechanismValue constant;
+    AlgorithmReadPathDefinition readPath;
+    AlgorithmBinaryOperator binaryOperator = AlgorithmBinaryOperator::Add;
+    AlgorithmSemanticExpressionNodeId left =
+        kInvalidAlgorithmSemanticExpressionNode;
+    AlgorithmSemanticExpressionNodeId right =
+        kInvalidAlgorithmSemanticExpressionNode;
+    AlgorithmSemanticExpressionNodeId target =
+        kInvalidAlgorithmSemanticExpressionNode;
+    std::vector<AlgorithmSemanticExpressionNodeId> elements;
+    std::vector<std::string> objectKeys;
+    // Empty means the innermost current Scope. A non-empty name addresses a
+    // lexically-visible parent/named Scope frame.
+    std::string contextName;
+    AlgorithmContextSlotId contextSlot;
+    AlgorithmSemanticFieldKind fieldKind =
+        AlgorithmSemanticFieldKind::Mechanism;
+    ComponentTypeId component;
+    StaticDefinitionId staticDefinition;
+    std::string fieldName;
+    MechanismFieldSlotId mechanismField;
+    ComponentFieldSlotId componentField;
+    StaticDefinitionFieldSlotId staticDefinitionField;
+    CompiledAlgorithmReadPath compiledReadPath;
+    bool resolved = false;
+    AlgorithmSourceSpan sourceSpan;
+};
+
+struct AlgorithmSemanticExpression
+{
+    std::vector<AlgorithmSemanticExpressionNode> nodes;
+    AlgorithmSemanticExpressionNodeId root =
+        kInvalidAlgorithmSemanticExpressionNode;
+};
+
+enum class AlgorithmSemanticScopeRootKind
+{
+    Invocation,
+    Current,
+    Named,
+    Role,
+    EntityType,
+    ComponentOwners,
+    RelationType,
+    MechanismType,
+    StaticDefinition,
+    // Every Static Definition of one type, in stable id order.
+    //
+    // Static Definitions were the one typed table with no type-level root:
+    // Entity, Relation and Mechanism could all be walked by type, and a
+    // Definition could only be reached by naming exactly one of them or by
+    // following a reference already stored in a field. That made the shape
+    // every reference domain actually needs -- "the rules of this kind that
+    // currently apply" -- inexpressible, and the only way around it was to
+    // turn each candidate into its own Mechanism Spawn, which multiplies
+    // instances by the size of a table that was supposed to be data.
+    StaticDefinitionType,
+    // What a Query Binding was asked about: the entity being presented or the
+    // instance exposed by a client surface.
+    //
+    // The mirror of Invocation. An Algorithm has an invoking Mechanism and no
+    // subject; a Query Binding has a subject and no invocation. Both roots
+    // are rejected at RESOLVE time in the context that cannot supply them --
+    // an author writing `root = invocation` in a panel binding should be told
+    // when the Package loads, not when the panel first draws. The runtime's
+    // Unavailable status behind it is the second line, for a Scope that
+    // somehow reaches evaluation unresolved.
+    Subject
+};
+
+enum class AlgorithmSemanticScopeStepKind
+{
+    Relation,
+    RelationEndpoint
+};
+
+enum class AlgorithmSemanticRelationEndpoint
+{
+    Source,
+    Target
+};
+
+enum class AlgorithmSemanticScopeSubjectKind
+{
+    Value,
+    Entity,
+    Relation,
+    MechanismInstance,
+    StaticDefinition
+};
+
+struct AlgorithmSemanticScopeStep
+{
+    AlgorithmSemanticScopeStepKind kind =
+        AlgorithmSemanticScopeStepKind::Relation;
+    RelationTypeId relationType;
+    AlgorithmRelationDirection direction =
+        AlgorithmRelationDirection::Outgoing;
+    AlgorithmSemanticRelationEndpoint endpoint =
+        AlgorithmSemanticRelationEndpoint::Target;
+    AlgorithmSourceSpan sourceSpan;
+};
+
+struct AlgorithmSemanticScopeFilter
+{
+    AlgorithmSemanticExpression left;
+    AlgorithmSemanticExpression right;
+    AlgorithmCompareOperator compare = AlgorithmCompareOperator::Equal;
+    AlgorithmSourceSpan sourceSpan;
+};
+
+struct AlgorithmSemanticScope
+{
+    // The binding is lexical. Nested blocks may start from this name, and the
+    // parent frame is restored when the block exits.
+    std::string name;
+    AlgorithmContextSlotId contextSlot;
+    AlgorithmSemanticScopeRootKind root =
+        AlgorithmSemanticScopeRootKind::Invocation;
+    std::string contextName;
+    AlgorithmContextSlotId sourceContextSlot;
+    std::string role;
+    MechanismRoleSlotId roleSlot;
+    AlgorithmQueryKind queryKind = AlgorithmQueryKind::EntityType;
+    std::uint64_t queryType = 0;
+    StaticDefinitionId staticDefinition;
+    // Set by the StaticDefinitionType root only. A typed id rather than
+    // queryType's raw integer, matching `staticDefinition` above: the four
+    // world-object roots share queryKind/queryType because a Query names
+    // them, and Static Definitions are not queried, they are selected.
+    StaticDefinitionTypeId staticDefinitionType;
+    std::vector<AlgorithmSemanticScopeStep> steps;
+    std::vector<AlgorithmSemanticScopeFilter> filters;
+    AlgorithmSemanticScopeSubjectKind subjectKind =
+        AlgorithmSemanticScopeSubjectKind::Value;
+    AlgorithmSemanticType type;
+    AlgorithmSourceSpan sourceSpan;
+};
+
+enum class AlgorithmSemanticPredicateKind
+{
+    Literal,
+    Compare,
+    And,
+    Or,
+    Not,
+    Exists,
+    All,
+    Count,
+    QueryCountAtLeast,
+    ScheduledEventTypeEquals,
+    RngModuloEquals
+};
+
+enum class AlgorithmSemanticPredicateOutcome
+{
+    Match,
+    NoMatch,
+    Missing,
+    Empty,
+    Fault
+};
+
+struct AlgorithmSemanticPredicate
+{
+    AlgorithmSemanticPredicateKind kind =
+        AlgorithmSemanticPredicateKind::Compare;
+    AlgorithmConditionKind compatibilityEncoding =
+        AlgorithmConditionKind::Compare;
+    bool literal = true;
+    std::vector<AlgorithmSemanticPredicate> children;
+    std::optional<AlgorithmSemanticScope> scope;
+    AlgorithmSemanticExpression left;
+    AlgorithmSemanticExpression right;
+    AlgorithmCompareOperator compare = AlgorithmCompareOperator::Equal;
+    AlgorithmQueryKind queryKind = AlgorithmQueryKind::EntityType;
+    std::uint64_t queryType = 0;
+    std::uint64_t minimumCount = 0;
+    std::optional<std::uint64_t> maximumCount;
+    AlgorithmEventTypeId eventType;
+    RngStreamId rngStream;
+    std::uint64_t rngOffset = 0;
+    std::uint64_t rngModulo = 1;
+    std::uint64_t rngEquals = 0;
+    AlgorithmSourceSpan sourceSpan;
+};
+
+enum class AlgorithmSemanticEffectKind
+{
+    CompatibilityInstruction,
+    SetMechanismField,
+    AddMechanismField,
+    SetComponentField,
+    TransitionLifecycle,
+    CreateEntity,
+    AddRelation,
+    RemoveRelation,
+    SpawnMechanism,
+    ScheduleEvent,
+    CancelEventsByType,
+    CreateRngStream,
+    AdvanceRngStream,
+    InvokeCapability,
+    DestroyMechanism,
+    DestroyEntity
+};
+
+struct AlgorithmSemanticEffect
+{
+    AlgorithmSemanticEffectKind kind =
+        AlgorithmSemanticEffectKind::CompatibilityInstruction;
+    AlgorithmInstructionDefinition operation;
+    // Empty means the current Scope item. A name addresses a visible frame.
+    std::string targetContext;
+    AlgorithmContextSlotId targetContextSlot;
+    bool broadcastTarget = false;
+    std::string sourceContext;
+    AlgorithmContextSlotId sourceContextSlot;
+    std::string fieldName;
+    MechanismFieldSlotId mechanismField;
+    ComponentTypeId component;
+    ComponentFieldSlotId componentField;
+    MechanismLifecycleState lifecycle =
+        MechanismLifecycleState::Created;
+    EntityDefinitionId entityDefinition;
+    RelationTypeId relationType;
+    MechanismSpawnDefinitionId spawn;
+    AlgorithmEventTypeId eventType;
+    std::uint64_t dueTickOffset = 1;
+    std::int32_t priority = 0;
+    RngStreamId rngStream;
+    std::uint64_t rngSeed = 0;
+    std::uint64_t rngCount = 0;
+    std::string capabilityName;
+    CapabilityVersionRange capabilityVersions;
+    CapabilityId capability;
+    AlgorithmEventTypeId capabilityDeliveryType;
+    std::uint32_t capabilityVersion = 0;
+    AlgorithmBytecodeInstruction compiledOperation;
+    bool resolved = false;
+    std::optional<AlgorithmSemanticExpression> operand;
+    AlgorithmSourceSpan sourceSpan;
+};
+
+struct AlgorithmSemanticEffectBlock
+{
+    AlgorithmSemanticScope scope;
+    std::optional<AlgorithmSemanticPredicate> trigger;
+    std::vector<AlgorithmSemanticEffect> effects;
+    std::vector<AlgorithmSemanticEffectBlock> blocks;
+    AlgorithmSourceSpan sourceSpan;
+};
+
+struct AlgorithmSemanticControl
+{
+    ControlledScriptInstructionKind kind =
+        ControlledScriptInstructionKind::Halt;
+    std::string state;
+    std::string field;
+    MechanismValue operand;
+    MechanismLifecycleState lifecycle =
+        MechanismLifecycleState::Created;
+    std::uint32_t targetInstruction = 0;
+    AlgorithmSourceSpan sourceSpan;
+};
+
+enum class AlgorithmSemanticStatementKind
+{
+    Effect,
+    Control
+};
+
+struct AlgorithmSemanticStatement
+{
+    AlgorithmSemanticStatementKind kind =
+        AlgorithmSemanticStatementKind::Effect;
+    AlgorithmSemanticEffectBlock effectBlock;
+    AlgorithmSemanticControl control;
+    AlgorithmSourceSpan sourceSpan;
+};
+
+struct AlgorithmSemanticProgram
+{
+    AlgorithmId algorithm;
+    std::string canonicalName;
+    std::uint32_t version = 0;
+    AlgorithmSemanticBackend backend =
+        AlgorithmSemanticBackend::Declarative;
+    AlgorithmEntryPoint entryPoints = AlgorithmEntryPoint::None;
+    AlgorithmSourceOrigin source;
+    std::vector<ControlledScriptStateDefinition> state;
+    std::map<
+        AlgorithmEntryPoint,
+        std::vector<AlgorithmSemanticStatement>
+    > stages;
+    std::uint32_t contextSlotCount = 0;
+    bool resolved = false;
+};
+
+enum class AlgorithmSemanticBuildIssueCode
+{
+    UnsupportedBackend,
+    InvalidSourceProgram,
+    InvalidExpression,
+    InvalidScope,
+    InvalidPredicate,
+    InvalidEffect,
+    TypeMismatch
+};
+
+struct AlgorithmSemanticBuildIssue
+{
+    AlgorithmSemanticBuildIssueCode code =
+        AlgorithmSemanticBuildIssueCode::InvalidSourceProgram;
+    AlgorithmSourceSpan sourceSpan;
+    std::string message;
+};
+
+struct AlgorithmSemanticBuildReport
+{
+    std::vector<AlgorithmSemanticBuildIssue> issues;
+
+    bool Success() const noexcept;
+};
+
+bool BuildAlgorithmSemanticProgram(
+    const AlgorithmDescriptor& source,
+    AlgorithmSemanticProgram& output,
+    AlgorithmSemanticBuildReport& report
+);
+
+bool MaterializeAlgorithmInstruction(
+    const AlgorithmSemanticEffect& source,
+    AlgorithmInstructionDefinition& output
+);
+
+bool MaterializeAlgorithmEffectBlock(
+    const AlgorithmSemanticEffectBlock& source,
+    AlgorithmInstructionDefinition& output
+);
+
+bool ResolveAlgorithmSemanticProgram(
+    const AlgorithmSemanticProgram& source,
+    const CompiledMechanismLayout& invocationLayout,
+    const FrozenRuntimeCatalog& catalog,
+    AlgorithmSemanticProgram& output,
+    AlgorithmSemanticBuildReport& report
+);
+
+// What the `subject` Scope root resolves to in a Query Binding.
+//
+// Declared by the binding rather than discovered: a Query is compiled once
+// and evaluated against many subjects, so the type has to come from the
+// declaration. It is the counterpart of the invocation layout an Algorithm
+// resolves against.
+struct AlgorithmSemanticQuerySubject
+{
+    AlgorithmSemanticScopeSubjectKind kind =
+        AlgorithmSemanticScopeSubjectKind::Entity;
+    MechanismReferenceKind referenceKind = MechanismReferenceKind::Entity;
+    std::optional<std::uint64_t> referenceType;
+};
+
+// Resolves one Scope with no Algorithm around it.
+//
+// Same resolver, same rules, same diagnostics as an Algorithm's Scopes -- see
+// SemanticQueryContext for why this shares rather than forks. What differs is
+// what the context can supply: `invocation` and `role` are rejected here,
+// `subject` is rejected in an Algorithm, and the rejection happens at resolve
+// time in both directions.
+//
+// `contextSlotCount` comes back because the evaluator sizes its frame from
+// it, and the Scope's own filters may allocate slots of their own.
+bool ResolveQuerySemanticScope(
+    const AlgorithmSemanticScope& source,
+    const AlgorithmSemanticQuerySubject& subject,
+    const FrozenRuntimeCatalog& catalog,
+    AlgorithmSemanticScope& output,
+    std::uint32_t& contextSlotCount,
+    AlgorithmSemanticBuildReport& report
+);
+bool ResolveQuerySemanticScopes(
+    const std::vector<AlgorithmSemanticScope>& source,
+    const AlgorithmSemanticQuerySubject& subject,
+    const FrozenRuntimeCatalog& catalog,
+    std::vector<AlgorithmSemanticScope>& output,
+    std::uint32_t& contextSlotCount,
+    AlgorithmSemanticBuildReport& report
+);
+
+}

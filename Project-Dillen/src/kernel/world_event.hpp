@@ -54,7 +54,9 @@ using WorldEventPayload = std::variant<
     ScheduledEventCancelledChange,
     RngStreamCreatedChange,
     RngStreamAdvancedChange,
-    MechanismAlgorithmStateChange
+    MechanismAlgorithmStateChange,
+    EntityDestroyedChange,
+    ComponentDetachedChange
 >;
 
 struct WorldEvent

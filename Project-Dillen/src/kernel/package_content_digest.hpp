@@ -20,8 +20,8 @@ std::string ComputePackageContentDigest(
 //
 // The Package digest above interleaves virtual paths and lengths, which is
 // right for a set of sources and wrong for a single opaque payload: a
-// Presentation Asset's binary is verified on its own, by whoever loads it,
-// against a digest written in the declaration. Framing it would make that
+// An external asset's binary is verified on its own, by whoever loads it,
+// against a digest written in its declaration. Framing it would make that
 // digest depend on where the file happens to sit.
 std::string ComputeContentDigest(std::string_view bytes);
 

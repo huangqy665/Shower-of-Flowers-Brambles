@@ -1,7 +1,9 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -9,8 +11,14 @@
 #include "mechanism_lifecycle.hpp"
 #include "mechanism_value.hpp"
 #include "runtime_capability_contract.hpp"
+#include "source_provenance.hpp"
 
 namespace dillen::kernel {
+
+struct AlgorithmSemanticProgram;
+
+using AlgorithmSourcePosition = source::SourceLocation;
+using AlgorithmSourceSpan = source::SourceSpan;
 
 enum class AlgorithmEntryPoint : std::uint32_t
 {
@@ -218,6 +226,7 @@ struct AlgorithmConditionDefinition
     AlgorithmReadPathDefinition left;
     AlgorithmReadPathDefinition right;
     AlgorithmCompareOperator compare = AlgorithmCompareOperator::Equal;
+    AlgorithmSourceSpan sourceSpan;
 };
 
 struct AlgorithmInstructionDefinition
@@ -260,6 +269,7 @@ struct AlgorithmInstructionDefinition
     bool hasRight = false;
     AlgorithmBinaryOperator binaryOperator = AlgorithmBinaryOperator::Add;
     // kind == CancelEventsByType reuses `eventType`.
+    AlgorithmSourceSpan sourceSpan;
 
     static AlgorithmInstructionDefinition SetField(
         std::string field,
@@ -335,6 +345,9 @@ struct CompiledAlgorithmReadPath
     ComponentFieldSlotId componentField;
     MechanismFieldSlotId targetField;
     AlgorithmReduce reduce = AlgorithmReduce::RequireOne;
+    // Resolved terminal kind. Null means the value is invocation-dependent
+    // (currently EventPayload) and must be checked at evaluation time.
+    MechanismValueKind valueKind = MechanismValueKind::Null;
 };
 
 struct CompiledAlgorithmCondition
@@ -417,6 +430,14 @@ struct AlgorithmBytecodeInstruction
     // resolved the layout to assign the Slot, so it records the kind there and
     // the VM quantises against a fact rather than an observation.
     MechanismValueKind componentFieldKind = MechanismValueKind::Null;
+    // Where the authored instruction that produced this one was written.
+    //
+    // Carried down from AlgorithmInstructionDefinition, which has had a span
+    // all along -- the compiler simply stopped at the bytecode, so a fault at
+    // instruction seven could name an opcode and never a line. Bytecode is
+    // exactly where that hurts most: by the time it executes there is no
+    // document, no parser and no name, only slots.
+    AlgorithmSourceSpan sourceSpan;
 };
 
 struct CompiledAlgorithmProgram
@@ -428,6 +449,7 @@ struct CompiledAlgorithmProgram
         AlgorithmEntryPoint,
         std::vector<AlgorithmBytecodeInstruction>
     > stages;
+    std::shared_ptr<const AlgorithmSemanticProgram> semanticProgram;
 
     const std::vector<AlgorithmBytecodeInstruction>* FindStage(
         AlgorithmEntryPoint entryPoint

@@ -8,6 +8,7 @@
 #include "mechanism_spawn_definition_registry.hpp"
 #include "relation_definition_registry.hpp"
 #include "ruleset_integrity.hpp"
+#include "static_definition_registry.hpp"
 
 namespace dillen::kernel {
 
@@ -31,7 +32,14 @@ enum class RuntimeCompileIssueCode
     // assigned per (type, version), so the same slot number would mean two
     // different fields; an instruction that reaches a Component through a role
     // carries no version and could not choose between them.
-    ComponentSchemaVersionAmbiguous
+    ComponentSchemaVersionAmbiguous,
+    // Two different canonical names minted one id.
+    //
+    // Checked across EVERY domain at once, which is what the twelve
+    // per-registry scans could not do: each of those only ever compared a
+    // registry against itself, and an id minted at a call site and registered
+    // nowhere was compared against nothing at all.
+    SymbolCollision
 };
 
 // Lower one read path for a caller that is not an algorithm.
@@ -115,6 +123,25 @@ public:
         const RuntimeCapabilityContractRegistry& capabilityContracts,
         FrozenRuntimeCatalog& output,
         RuntimeCompileReport& report
+    ) const;
+    bool Compile(
+        const RulesetDefinition& ruleset,
+        const PackageLock& packageLock,
+        const SourceLock& sourceLock,
+        const MechanismSchemaRegistry& schemas,
+        const ComponentSchemaRegistry& componentSchemas,
+        const RelationSchemaRegistry& relationSchemas,
+        const StaticDefinitionSchemaRegistry& staticDefinitionSchemas,
+        const AlgorithmRegistry& algorithms,
+        const MechanismDefinitionRegistry& definitions,
+        const EntityDefinitionRegistry& entityDefinitions,
+        const RelationDefinitionRegistry& relationDefinitions,
+        const StaticDefinitionRegistry& staticDefinitions,
+        const MechanismSpawnDefinitionRegistry& mechanismSpawns,
+        const RuntimeCapabilityContractRegistry& capabilityContracts,
+        FrozenRuntimeCatalog& output,
+        RuntimeCompileReport& report,
+        const source::SourceMap* sourceMap = nullptr
     ) const;
 };
 

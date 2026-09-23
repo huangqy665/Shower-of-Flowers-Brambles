@@ -1,8 +1,12 @@
 #include "runtime_compiler.hpp"
 
+#include "algorithm_semantic_ir.hpp"
+
 #include <algorithm>
+#include <functional>
 #include <limits>
 #include <map>
+#include <memory>
 #include <set>
 #include <utility>
 
@@ -18,6 +22,9 @@ struct RuntimeCompileSelection
     std::set<MechanismDefinitionId> definitions;
     std::set<EntityDefinitionId> entityDefinitions;
     std::set<RelationDefinitionId> relationDefinitions;
+    std::set<std::pair<StaticDefinitionTypeId, std::uint32_t>>
+        staticDefinitionSchemas;
+    std::set<StaticDefinitionId> staticDefinitions;
     std::set<MechanismSpawnDefinitionId> spawns;
     std::set<std::pair<AlgorithmId, std::uint32_t>> algorithms;
     std::set<std::pair<CapabilityId, std::uint32_t>> capabilities;
@@ -75,6 +82,40 @@ void AddIssue(
     });
 }
 
+bool IsNumericKind(MechanismValueKind kind) noexcept
+{
+    return kind == MechanismValueKind::Integer
+        || kind == MechanismValueKind::Decimal;
+}
+
+bool ComputedAssignmentAcceptsKind(
+    MechanismValueKind destination,
+    MechanismValueKind source,
+    bool arithmetic
+) noexcept
+{
+    if (arithmetic)
+    {
+        return IsNumericKind(destination)
+            && (source == MechanismValueKind::Null
+                || IsNumericKind(source));
+    }
+    return source == MechanismValueKind::Null
+        || destination == source
+        || (destination == MechanismValueKind::Decimal
+            && source == MechanismValueKind::Integer);
+}
+
+bool ReducerAcceptsKind(
+    AlgorithmReduce reduce,
+    MechanismValueKind kind
+) noexcept
+{
+    return reduce == AlgorithmReduce::RequireOne
+        || reduce == AlgorithmReduce::Count
+        || IsNumericKind(kind);
+}
+
 // Lowers one authored read path to slots.
 //
 // Every name becomes a slot here, at load time, so the run-time evaluator never
@@ -128,14 +169,16 @@ bool LowerEntityTerminal(
     }
     const MechanismValueKind kind =
         componentLayout->fields[componentField->second.value].kind;
-    if (kind != MechanismValueKind::Integer
-        && kind != MechanismValueKind::Decimal)
+    if (!ReducerAcceptsKind(source.reduce, kind))
     {
         return reject(
             "read path Component field '" + source.componentField
-                + "' is not numeric");
+                + "' cannot use a numeric reducer");
     }
     out.componentField = componentField->second;
+    out.valueKind = source.reduce == AlgorithmReduce::Count
+        ? MechanismValueKind::Integer
+        : kind;
     return true;
 }
 
@@ -174,13 +217,20 @@ bool LowerReadPath(
     {
     case AlgorithmReadRoot::Constant:
         out.constant = source.constant;
-        if (out.constant.Kind() != MechanismValueKind::Integer
-            && out.constant.Kind() != MechanismValueKind::Decimal)
+        if (!ReducerAcceptsKind(source.reduce, out.constant.Kind()))
         {
-            return reject("a read path constant must be numeric");
+            return reject(
+                "a read path constant cannot use a numeric reducer"
+            );
         }
+        out.valueKind = source.reduce == AlgorithmReduce::Count
+            ? MechanismValueKind::Integer
+            : out.constant.Kind();
         return true;
     case AlgorithmReadRoot::EventPayload:
+        out.valueKind = source.reduce == AlgorithmReduce::Count
+            ? MechanismValueKind::Integer
+            : MechanismValueKind::Null;
         return true;
     case AlgorithmReadRoot::SelfField:
     {
@@ -191,13 +241,16 @@ bool LowerReadPath(
                 "read path names an unknown field: " + source.selfField);
         }
         const MechanismValueKind kind = layout.fields[field->second.value].kind;
-        if (kind != MechanismValueKind::Integer
-            && kind != MechanismValueKind::Decimal)
+        if (!ReducerAcceptsKind(source.reduce, kind))
         {
             return reject(
-                "read path field '" + source.selfField + "' is not numeric");
+                "read path field '" + source.selfField
+                    + "' cannot use a numeric reducer");
         }
         out.selfField = field->second;
+        out.valueKind = source.reduce == AlgorithmReduce::Count
+            ? MechanismValueKind::Integer
+            : kind;
         return true;
     }
     case AlgorithmReadRoot::SubjectEntity:
@@ -275,14 +328,16 @@ bool LowerReadPath(
         }
         const MechanismValueKind targetKind =
             targetLayout->fields[field->second.value].kind;
-        if (targetKind != MechanismValueKind::Integer
-            && targetKind != MechanismValueKind::Decimal)
+        if (!ReducerAcceptsKind(source.reduce, targetKind))
         {
             return reject(
                 "read path target field '" + source.targetField
-                    + "' is not numeric");
+                    + "' cannot use a numeric reducer");
         }
         out.targetField = field->second;
+        out.valueKind = source.reduce == AlgorithmReduce::Count
+            ? MechanismValueKind::Integer
+            : targetKind;
         return true;
     }
 
@@ -368,6 +423,42 @@ bool RejectAmbiguousCapabilityProviders(
     return true;
 }
 
+void CollectStaticDefinitionReferences(
+    const MechanismValue& value,
+    std::set<StaticDefinitionId>& output,
+    std::size_t depth = 0
+)
+{
+    if (depth > 64)
+    {
+        return;
+    }
+    if (const auto* reference = std::get_if<MechanismReference>(&value.data))
+    {
+        output.emplace(StaticDefinitionId{reference->value});
+        return;
+    }
+    if (const auto* list = std::get_if<MechanismValue::List>(&value.data))
+    {
+        for (const MechanismValue& element : *list)
+        {
+            CollectStaticDefinitionReferences(element, output, depth + 1);
+        }
+        return;
+    }
+    if (const auto* object = std::get_if<MechanismValue::Object>(&value.data))
+    {
+        for (const auto& field : *object)
+        {
+            CollectStaticDefinitionReferences(
+                field.second,
+                output,
+                depth + 1
+            );
+        }
+    }
+}
+
 bool BuildCompileSelection(
     const RulesetDefinition& ruleset,
     const PackageLock& packageLock,
@@ -375,6 +466,7 @@ bool BuildCompileSelection(
     const MechanismDefinitionRegistry& definitions,
     const EntityDefinitionRegistry& entityDefinitions,
     const RelationDefinitionRegistry& relationDefinitions,
+    const StaticDefinitionRegistry& staticDefinitions,
     const MechanismSpawnDefinitionRegistry& mechanismSpawns,
     const RuntimeCapabilityContractRegistry& capabilityContracts,
     RuntimeCompileSelection& output,
@@ -407,6 +499,10 @@ bool BuildCompileSelection(
     output.relationDefinitions.insert(
         ruleset.requiredRelationDefinitions.begin(),
         ruleset.requiredRelationDefinitions.end()
+    );
+    output.staticDefinitions.insert(
+        ruleset.requiredStaticDefinitions.begin(),
+        ruleset.requiredStaticDefinitions.end()
     );
     // The wholesale forms. Bounded by the registries, which hold exactly what
     // the locked Packages declared.
@@ -448,6 +544,35 @@ bool BuildCompileSelection(
     while (changed)
     {
         changed = false;
+        for (StaticDefinitionId id
+            : std::vector<StaticDefinitionId>(
+                output.staticDefinitions.begin(),
+                output.staticDefinitions.end()))
+        {
+            const StaticDefinition* definition = staticDefinitions.Find(id);
+            if (definition == nullptr)
+            {
+                AddIssue(
+                    report,
+                    RuntimeCompileIssueCode::IntegrityValidationFailed,
+                    std::to_string(id.value),
+                    "selected static Definition is missing"
+                );
+                return false;
+            }
+            changed = output.staticDefinitionSchemas.emplace(
+                definition->type,
+                definition->schemaVersion).second || changed;
+            const std::size_t before = output.staticDefinitions.size();
+            for (const auto& field : definition->fields)
+            {
+                CollectStaticDefinitionReferences(
+                    field.second,
+                    output.staticDefinitions
+                );
+            }
+            changed = output.staticDefinitions.size() != before || changed;
+        }
         for (MechanismSpawnDefinitionId id
             : std::vector<MechanismSpawnDefinitionId>(
                 output.spawns.begin(), output.spawns.end()))
@@ -543,6 +668,27 @@ bool BuildCompileSelection(
             if (algorithm == nullptr)
             {
                 continue;
+            }
+            if (algorithm->backend == AlgorithmBackend::Native)
+            {
+                continue;
+            }
+            AlgorithmSemanticProgram semanticProgram;
+            AlgorithmSemanticBuildReport semanticReport;
+            if (!BuildAlgorithmSemanticProgram(
+                    *algorithm,
+                    semanticProgram,
+                    semanticReport))
+            {
+                AddIssue(
+                    report,
+                    RuntimeCompileIssueCode::AlgorithmProgramOperandInvalid,
+                    algorithm->canonicalName,
+                    semanticReport.issues.empty()
+                        ? "Algorithm Semantic IR construction failed"
+                        : semanticReport.issues.front().message
+                );
+                return false;
             }
             const auto closeOverInstruction =
                 [&](const AlgorithmInstructionDefinition& instruction) -> bool
@@ -644,28 +790,150 @@ bool BuildCompileSelection(
                     }
                 return true;
             };
-            for (const auto& stage : algorithm->program.stages)
+            const auto closeOverScope =
+                [&output, &changed, &staticDefinitions](
+                    const AlgorithmSemanticScope& scope)
             {
-                for (const AlgorithmInstructionDefinition& instruction
-                    : stage.second)
+                if (scope.root
+                    == AlgorithmSemanticScopeRootKind::StaticDefinition)
                 {
-                    if (!closeOverInstruction(instruction))
+                    changed = output.staticDefinitions.emplace(
+                        scope.staticDefinition).second || changed;
+                    return;
+                }
+                if (scope.root
+                    != AlgorithmSemanticScopeRootKind::StaticDefinitionType)
+                {
+                    return;
+                }
+                // A type-level Scope pulls in that type's Definitions.
+                //
+                // This is still reachability, not a blanket selection: the
+                // Algorithm has declared that it iterates this kind of rule,
+                // so every Definition of the kind is genuinely reachable from
+                // what the Ruleset selected. What it is NOT is a Ruleset-wide
+                // "everything" switch -- another type nothing iterates stays
+                // out, and so does this type in a build whose Algorithms
+                // never mention it.
+                for (const StaticDefinition& definition
+                    : staticDefinitions.All())
+                {
+                    if (definition.type != scope.staticDefinitionType)
                     {
-                        return false;
+                        continue;
+                    }
+                    changed = output.staticDefinitions.emplace(
+                        definition.id).second || changed;
+                }
+            };
+            std::function<void(const AlgorithmSemanticPredicate&)>
+                closeOverPredicate =
+                    [&](const AlgorithmSemanticPredicate& predicate)
+            {
+                if (predicate.scope) closeOverScope(*predicate.scope);
+                for (const AlgorithmSemanticPredicate& child
+                    : predicate.children)
+                {
+                    closeOverPredicate(child);
+                }
+            };
+            const std::function<bool(const AlgorithmSemanticEffectBlock&)>
+                closeOverBlock =
+                    [&](const AlgorithmSemanticEffectBlock& block) -> bool
+            {
+                closeOverScope(block.scope);
+                if (block.trigger) closeOverPredicate(*block.trigger);
+                for (const AlgorithmSemanticEffect& effect : block.effects)
+                {
+                    if (effect.kind
+                        == AlgorithmSemanticEffectKind::
+                            CompatibilityInstruction)
+                    {
+                        if (!closeOverInstruction(effect.operation))
+                        {
+                            return false;
+                        }
+                    }
+                    else if (effect.kind
+                        == AlgorithmSemanticEffectKind::CreateEntity)
+                    {
+                        if (entityDefinitions.Find(effect.entityDefinition)
+                            == nullptr)
+                        {
+                            AddIssue(
+                                report,
+                                RuntimeCompileIssueCode::
+                                    AlgorithmProgramOperandInvalid,
+                                algorithm->canonicalName,
+                                "Semantic create Entity target is missing"
+                            );
+                            return false;
+                        }
+                        changed = output.entityDefinitions.emplace(
+                            effect.entityDefinition).second || changed;
+                    }
+                    else if (effect.kind
+                        == AlgorithmSemanticEffectKind::SpawnMechanism)
+                    {
+                        if (mechanismSpawns.Find(effect.spawn) == nullptr)
+                        {
+                            AddIssue(
+                                report,
+                                RuntimeCompileIssueCode::
+                                    AlgorithmProgramOperandInvalid,
+                                algorithm->canonicalName,
+                                "Semantic spawn Mechanism target is missing"
+                            );
+                            return false;
+                        }
+                        changed = output.spawns.emplace(effect.spawn).second
+                            || changed;
+                    }
+                    else if (effect.kind
+                        == AlgorithmSemanticEffectKind::InvokeCapability)
+                    {
+                        const RuntimeCapabilityContract* contract =
+                            ResolveCapabilityVersion(
+                                capabilityContracts,
+                                packageLock,
+                                StableCapabilityId(effect.capabilityName),
+                                effect.capabilityVersions
+                            );
+                        if (contract == nullptr)
+                        {
+                            AddIssue(
+                                report,
+                                RuntimeCompileIssueCode::
+                                    AlgorithmProgramOperandInvalid,
+                                algorithm->canonicalName,
+                                "Semantic Capability Effect has no compatible "
+                                "contract version"
+                            );
+                            return false;
+                        }
+                        changed = output.capabilities.emplace(
+                            contract->id,
+                            contract->version).second || changed;
                     }
                 }
-            }
-            // Script backend: Transact instructions carry a declarative action
-            // whose Entity / Spawn / Capability references must enter the
-            // compile closure exactly like a declarative instruction's.
-            for (const auto& scriptStage : algorithm->script.stages)
-            {
-                for (const ControlledScriptInstructionDefinition& source
-                    : scriptStage.second)
+                for (const AlgorithmSemanticEffectBlock& nested
+                    : block.blocks)
                 {
-                    if (source.kind
-                            == ControlledScriptInstructionKind::Transact
-                        && !closeOverInstruction(source.action))
+                    if (!closeOverBlock(nested)) return false;
+                }
+                return true;
+            };
+            for (const auto& stage : semanticProgram.stages)
+            {
+                for (const AlgorithmSemanticStatement& statement
+                    : stage.second)
+                {
+                    if (statement.kind
+                        != AlgorithmSemanticStatementKind::Effect)
+                    {
+                        continue;
+                    }
+                    if (!closeOverBlock(statement.effectBlock))
                     {
                         return false;
                     }
@@ -869,6 +1137,51 @@ bool RuntimeCompiler::Compile(
     RuntimeCompileReport& report
 ) const
 {
+    StaticDefinitionSchemaRegistry staticDefinitionSchemas;
+    staticDefinitionSchemas.Freeze();
+    StaticDefinitionRegistry staticDefinitions;
+    StaticDefinitionFreezeReport staticFreezeReport;
+    staticDefinitions.Freeze(staticFreezeReport);
+    return Compile(
+        ruleset,
+        packageLock,
+        sourceLock,
+        schemas,
+        componentSchemas,
+        relationSchemas,
+        staticDefinitionSchemas,
+        algorithms,
+        definitions,
+        entityDefinitions,
+        relationDefinitions,
+        staticDefinitions,
+        mechanismSpawns,
+        capabilityContracts,
+        output,
+        report
+    );
+}
+
+bool RuntimeCompiler::Compile(
+    const RulesetDefinition& ruleset,
+    const PackageLock& packageLock,
+    const SourceLock& sourceLock,
+    const MechanismSchemaRegistry& schemas,
+    const ComponentSchemaRegistry& componentSchemas,
+    const RelationSchemaRegistry& relationSchemas,
+    const StaticDefinitionSchemaRegistry& staticDefinitionSchemas,
+    const AlgorithmRegistry& algorithms,
+    const MechanismDefinitionRegistry& definitions,
+    const EntityDefinitionRegistry& entityDefinitions,
+    const RelationDefinitionRegistry& relationDefinitions,
+    const StaticDefinitionRegistry& staticDefinitions,
+    const MechanismSpawnDefinitionRegistry& mechanismSpawns,
+    const RuntimeCapabilityContractRegistry& capabilityContracts,
+    FrozenRuntimeCatalog& output,
+    RuntimeCompileReport& report,
+    const source::SourceMap* sourceMap
+) const
+{
     output = {};
     report = {};
     if (!sourceLock.IsResolved())
@@ -878,6 +1191,47 @@ bool RuntimeCompiler::Compile(
             RuntimeCompileIssueCode::IntegrityValidationFailed,
             ruleset.canonicalName,
             "Source Lock must be resolved before Runtime compilation"
+        );
+        return false;
+    }
+    if (sourceMap != nullptr)
+    {
+        std::string sourceMapMessage;
+        if (!sourceMap->Validate(sourceMapMessage))
+        {
+            AddIssue(
+                report,
+                RuntimeCompileIssueCode::IntegrityValidationFailed,
+                ruleset.canonicalName,
+                sourceMapMessage.empty()
+                    ? "Source Map is invalid"
+                    : std::move(sourceMapMessage)
+            );
+            return false;
+        }
+        std::string sourceMapDigest;
+        if (!source::ComputeSourceMapDigest(
+                *sourceMap,
+                sourceMapDigest,
+                sourceMapMessage)
+            || sourceMapDigest != sourceLock.SourceMapDigest())
+        {
+            AddIssue(
+                report,
+                RuntimeCompileIssueCode::IntegrityValidationFailed,
+                ruleset.canonicalName,
+                "Source Map does not match the resolved Source Lock"
+            );
+            return false;
+        }
+    }
+    else if (!sourceLock.SourceMapDigest().empty())
+    {
+        AddIssue(
+            report,
+            RuntimeCompileIssueCode::IntegrityValidationFailed,
+            ruleset.canonicalName,
+            "Source Lock carries provenance but no Source Map was supplied"
         );
         return false;
     }
@@ -904,6 +1258,32 @@ bool RuntimeCompiler::Compile(
         );
         return false;
     }
+    if (!staticDefinitionSchemas.IsFrozen()
+        || !staticDefinitions.IsFrozen())
+    {
+        AddIssue(
+            report,
+            RuntimeCompileIssueCode::IntegrityValidationFailed,
+            ruleset.canonicalName,
+            "static Definition registries must be frozen before Runtime "
+            "compilation"
+        );
+        return false;
+    }
+    for (StaticDefinitionId requirement
+        : ruleset.requiredStaticDefinitions)
+    {
+        if (staticDefinitions.Find(requirement) == nullptr)
+        {
+            AddIssue(
+                report,
+                RuntimeCompileIssueCode::IntegrityValidationFailed,
+                std::to_string(requirement.value),
+                "required static Definition is missing"
+            );
+            return false;
+        }
+    }
 
     if (!RejectAmbiguousCapabilityProviders(packageLock, report))
     {
@@ -918,6 +1298,7 @@ bool RuntimeCompiler::Compile(
             definitions,
             entityDefinitions,
             relationDefinitions,
+            staticDefinitions,
             mechanismSpawns,
             capabilityContracts,
             selection,
@@ -927,16 +1308,282 @@ bool RuntimeCompiler::Compile(
     }
 
     FrozenRuntimeCatalog candidate;
+
+    // Every canonical name this Ruleset declares, recorded against the id it
+    // minted -- in one table, before anything else is compiled.
+    //
+    // Two things come out of this. The catalog gains the ability to SAY what
+    // an id is, which it could not do at all: nothing downstream of here
+    // carries a canonical name, so a runtime fault could name a slot and
+    // never a symbol. And a collision between two different names becomes a
+    // compile failure across every domain at once, which the twelve
+    // per-registry scans could not manage -- each compared a registry only
+    // against itself.
+    {
+        bool collided = false;
+        const auto intern = [&](
+            std::string_view domain,
+            const std::string& name,
+            std::uint64_t id)
+        {
+            if (collided) return;
+            if (candidate.symbols_.Intern(domain, name, id)
+                != hash_register::SymbolRegistry::InternResult::Collision)
+            {
+                return;
+            }
+            collided = true;
+            const std::uint64_t existingByName =
+                candidate.symbols_.Find(domain, name);
+            const std::string existing = existingByName != 0
+                ? candidate.symbols_.Describe(existingByName)
+                : candidate.symbols_.Describe(id);
+            AddIssue(
+                report,
+                RuntimeCompileIssueCode::SymbolCollision,
+                name,
+                "collides with '" + existing
+                    + "', so the Ruleset declares two things the engine "
+                      "cannot tell apart"
+            );
+        };
+        intern("ruleset:", ruleset.canonicalName, ruleset.id.value);
+        for (const PackageLockEntry& package : packageLock.Entries())
+        {
+            intern("package:", package.canonicalName, package.package.value);
+        }
+        for (const auto& selected : selection.schemas)
+        {
+            const MechanismSchema* value = schemas.Find(
+                selected.first, selected.second);
+            if (value != nullptr)
+                intern("mechanism_type:", value->canonicalName,
+                    value->type.value);
+        }
+        for (const auto& selected : selection.components)
+        {
+            const ComponentSchema* value = componentSchemas.Find(
+                selected.first, selected.second);
+            if (value != nullptr)
+                intern("component_type:", value->canonicalName,
+                    value->type.value);
+        }
+        for (const auto& selected : selection.relations)
+        {
+            const RelationSchema* value = relationSchemas.Find(
+                selected.first, selected.second);
+            if (value != nullptr)
+                intern("relation_type:", value->canonicalName,
+                    value->type.value);
+        }
+        for (const auto& selected : selection.staticDefinitionSchemas)
+        {
+            const StaticDefinitionSchema* value =
+                staticDefinitionSchemas.Find(selected.first, selected.second);
+            if (value != nullptr)
+                intern("static_definition_type:", value->canonicalName,
+                    value->type.value);
+        }
+        for (const auto& selected : selection.algorithms)
+        {
+            const AlgorithmDescriptor* value = algorithms.Find(
+                selected.first, selected.second);
+            if (value != nullptr)
+                intern("algorithm:", value->canonicalName, value->id.value);
+        }
+        for (MechanismDefinitionId selected : selection.definitions)
+        {
+            const MechanismDefinition* value = definitions.Find(selected);
+            if (value != nullptr)
+                intern("mechanism_definition:", value->canonicalName,
+                    value->id.value);
+        }
+        for (EntityDefinitionId selected : selection.entityDefinitions)
+        {
+            const EntityDefinition* value = entityDefinitions.Find(selected);
+            if (value != nullptr)
+                intern("entity_definition:", value->canonicalName,
+                    value->id.value);
+        }
+        for (RelationDefinitionId selected : selection.relationDefinitions)
+        {
+            const RelationDefinition* value = relationDefinitions.Find(selected);
+            if (value != nullptr)
+                intern("relation_definition:", value->canonicalName,
+                    value->id.value);
+        }
+        for (StaticDefinitionId selected : selection.staticDefinitions)
+        {
+            const StaticDefinition* value = staticDefinitions.Find(selected);
+            if (value != nullptr)
+                intern("static_definition:", value->canonicalName,
+                    value->id.value);
+        }
+        for (MechanismSpawnDefinitionId selected : selection.spawns)
+        {
+            const MechanismSpawnDefinition* value = mechanismSpawns.Find(
+                selected);
+            if (value != nullptr)
+            {
+                const MechanismDefinition* owner = definitions.Find(
+                    value->definition);
+                const std::string qualifiedName = owner == nullptr
+                    ? std::to_string(value->definition.value) + "/"
+                        + value->canonicalName
+                    : owner->canonicalName + "/" + value->canonicalName;
+                intern("mechanism_spawn:", qualifiedName, value->id.value);
+            }
+        }
+        for (const auto& selected : selection.capabilities)
+        {
+            const RuntimeCapabilityContract* value = capabilityContracts.Find(
+                selected.first, selected.second);
+            if (value != nullptr)
+                intern("capability:", value->canonicalName, value->id.value);
+        }
+        if (collided) return false;
+        // Frozen with the catalog. Nothing interns after compilation -- see
+        // SymbolRegistry for why this is not a mutable global table.
+        candidate.symbols_.Freeze();
+    }
+
     candidate.ruleset_ = ruleset.id;
     candidate.rulesetVersion_ = ruleset.version;
     candidate.rulesetExtensions_ = ruleset.appliedExtensions;
     candidate.packageLock_ = packageLock;
     candidate.sourceLock_ = sourceLock;
+    if (sourceMap != nullptr)
+    {
+        candidate.sourceMap_ = *sourceMap;
+    }
     candidate.fingerprint_ = ComputeRulesetFingerprint(
         ruleset,
         packageLock,
         sourceLock
     );
+
+    candidate.staticDefinitionLayouts_.reserve(
+        selection.staticDefinitionSchemas.size()
+    );
+    for (const auto& selectedSchema : selection.staticDefinitionSchemas)
+    {
+        const StaticDefinitionSchema* schema = staticDefinitionSchemas.Find(
+            selectedSchema.first,
+            selectedSchema.second
+        );
+        if (schema == nullptr)
+        {
+            AddIssue(
+                report,
+                RuntimeCompileIssueCode::DefinitionLayoutMissing,
+                std::to_string(selectedSchema.first.value),
+                "static Definition has no selected Schema"
+            );
+            return false;
+        }
+        if (schema->fields.size()
+            > std::numeric_limits<std::uint32_t>::max())
+        {
+            AddIssue(
+                report,
+                RuntimeCompileIssueCode::SlotCapacityExceeded,
+                schema->canonicalName,
+                "static Definition Schema exceeds 32-bit Runtime Slot "
+                "capacity"
+            );
+            return false;
+        }
+        CompiledStaticDefinitionLayout layout;
+        layout.type = schema->type;
+        layout.schemaVersion = schema->version;
+        layout.fields = schema->fields;
+        std::sort(
+            layout.fields.begin(),
+            layout.fields.end(),
+            [](const StaticDefinitionFieldSchema& first,
+               const StaticDefinitionFieldSchema& second)
+            {
+                return first.name < second.name;
+            }
+        );
+        for (std::size_t index = 0; index < layout.fields.size(); ++index)
+        {
+            layout.fieldSlotsByName.emplace(
+                layout.fields[index].name,
+                StaticDefinitionFieldSlotId{
+                    static_cast<std::uint32_t>(index)
+                }
+            );
+        }
+        candidate.staticDefinitionLayouts_.push_back(std::move(layout));
+    }
+    std::sort(
+        candidate.staticDefinitionLayouts_.begin(),
+        candidate.staticDefinitionLayouts_.end(),
+        [](const CompiledStaticDefinitionLayout& first,
+           const CompiledStaticDefinitionLayout& second)
+        {
+            return first.type != second.type
+                ? first.type < second.type
+                : first.schemaVersion < second.schemaVersion;
+        }
+    );
+    candidate.RebuildIndexes();
+
+    candidate.staticDefinitions_.reserve(selection.staticDefinitions.size());
+    for (StaticDefinitionId selectedDefinition
+        : selection.staticDefinitions)
+    {
+        const StaticDefinition& definition = *staticDefinitions.Find(
+            selectedDefinition
+        );
+        const CompiledStaticDefinitionLayout* layout =
+            candidate.FindStaticDefinitionLayout(
+                definition.type,
+                definition.schemaVersion
+            );
+        if (layout == nullptr)
+        {
+            AddIssue(
+                report,
+                RuntimeCompileIssueCode::DefinitionLayoutMissing,
+                definition.canonicalName,
+                "static Definition has no compiled Runtime Layout"
+            );
+            return false;
+        }
+        CompiledStaticDefinition compiled;
+        compiled.id = definition.id;
+        compiled.type = definition.type;
+        compiled.schemaVersion = definition.schemaVersion;
+        compiled.values.resize(layout->fields.size());
+        for (const auto& field : definition.fields)
+        {
+            const auto slot = layout->fieldSlotsByName.find(field.first);
+            if (slot == layout->fieldSlotsByName.end())
+            {
+                AddIssue(
+                    report,
+                    RuntimeCompileIssueCode::DefinitionFieldMissing,
+                    definition.canonicalName,
+                    "static Definition field has no compiled Slot"
+                );
+                return false;
+            }
+            compiled.values[slot->second.value] = field.second;
+        }
+        candidate.staticDefinitions_.push_back(std::move(compiled));
+    }
+    std::sort(
+        candidate.staticDefinitions_.begin(),
+        candidate.staticDefinitions_.end(),
+        [](const CompiledStaticDefinition& first,
+           const CompiledStaticDefinition& second)
+        {
+            return first.id < second.id;
+        }
+    );
+    candidate.RebuildIndexes();
 
     candidate.layouts_.reserve(selection.schemas.size());
     for (const auto& selectedSchema : selection.schemas)
@@ -1540,6 +2187,65 @@ bool RuntimeCompiler::Compile(
             definition.type,
             definition.schemaVersion
         );
+        AlgorithmSemanticProgram semanticProgram;
+        AlgorithmSemanticBuildReport semanticReport;
+        if (!BuildAlgorithmSemanticProgram(
+                *algorithm,
+                semanticProgram,
+                semanticReport))
+        {
+            AddIssue(
+                report,
+                RuntimeCompileIssueCode::AlgorithmProgramMissing,
+                algorithm->canonicalName,
+                semanticReport.issues.empty()
+                    ? "Algorithm Semantic IR construction failed"
+                    : semanticReport.issues.front().message
+            );
+            return false;
+        }
+        if (layout == nullptr)
+        {
+            AddIssue(
+                report,
+                RuntimeCompileIssueCode::AlgorithmProgramMissing,
+                algorithm->canonicalName,
+                "Semantic IR has no invocation Mechanism layout"
+            );
+            return false;
+        }
+        AlgorithmSemanticProgram resolvedSemanticProgram;
+        AlgorithmSemanticBuildReport resolvedSemanticReport;
+        if (!ResolveAlgorithmSemanticProgram(
+                semanticProgram,
+                *layout,
+                candidate,
+                resolvedSemanticProgram,
+                resolvedSemanticReport))
+        {
+            AddIssue(
+                report,
+                RuntimeCompileIssueCode::AlgorithmProgramOperandInvalid,
+                algorithm->canonicalName,
+                resolvedSemanticReport.issues.empty()
+                    ? "Semantic IR resolution failed"
+                    : resolvedSemanticReport.issues.front().message
+            );
+            return false;
+        }
+        if (algorithm->semanticProgram)
+        {
+            CompiledAlgorithmProgram program;
+            program.definition = definition.id;
+            program.algorithm = definition.algorithm;
+            program.algorithmVersion = definition.algorithmVersion;
+            program.semanticProgram =
+                std::make_shared<AlgorithmSemanticProgram>(
+                    std::move(resolvedSemanticProgram)
+                );
+            candidate.algorithmPrograms_.push_back(std::move(program));
+            continue;
+        }
         if (algorithm->backend == AlgorithmBackend::Script)
         {
             if (layout == nullptr
@@ -1561,11 +2267,11 @@ bool RuntimeCompiler::Compile(
             program.algorithm = definition.algorithm;
             program.algorithmVersion = definition.algorithmVersion;
             for (std::size_t stateIndex = 0;
-                stateIndex < algorithm->script.state.size();
+                stateIndex < resolvedSemanticProgram.state.size();
                 ++stateIndex)
             {
                 const ControlledScriptStateDefinition& sourceState =
-                    algorithm->script.state[stateIndex];
+                    resolvedSemanticProgram.state[stateIndex];
                 program.stateSlotsByName.emplace(
                     sourceState.name,
                     static_cast<std::uint32_t>(stateIndex)
@@ -1594,6 +2300,9 @@ bool RuntimeCompiler::Compile(
                 [&](const AlgorithmInstructionDefinition& src,
                     AlgorithmBytecodeInstruction& out) -> bool
             {
+                // Before anything can fail, so a half-lowered instruction
+                // still says where it came from.
+                out.sourceSpan = src.sourceSpan;
                 for (const AlgorithmConditionDefinition& sourceCondition
                     : src.conditions)
                 {
@@ -1685,18 +2394,6 @@ bool RuntimeCompiler::Compile(
                     }
                     const MechanismValueKind destination =
                         layout->fields[target->second.value].kind;
-                    if (destination != MechanismValueKind::Integer
-                        && destination != MechanismValueKind::Decimal)
-                    {
-                        AddIssue(
-                            report,
-                            RuntimeCompileIssueCode::
-                                AlgorithmProgramOperandInvalid,
-                            algorithm->canonicalName,
-                            "computed assignment requires a numeric field"
-                        );
-                        return false;
-                    }
                     if (!LowerReadPath(
                             src.left,
                             *layout,
@@ -1721,6 +2418,29 @@ bool RuntimeCompiler::Compile(
                             report,
                             out.right))
                     {
+                        return false;
+                    }
+                    if (!ComputedAssignmentAcceptsKind(
+                            destination,
+                            out.left.valueKind,
+                            src.hasRight
+                                || src.kind
+                                    == AlgorithmInstructionKind::
+                                        AddFieldComputed)
+                        || (src.hasRight
+                            && !ComputedAssignmentAcceptsKind(
+                                destination,
+                                out.right.valueKind,
+                                true)))
+                    {
+                        AddIssue(
+                            report,
+                            RuntimeCompileIssueCode::
+                                AlgorithmProgramOperandInvalid,
+                            algorithm->canonicalName,
+                            "computed assignment value kind is incompatible "
+                            "with its destination field"
+                        );
                         return false;
                     }
                     out.binaryOperator = src.binaryOperator;
@@ -1906,19 +2626,6 @@ bool RuntimeCompiler::Compile(
                     const MechanismValueKind destination =
                         componentLayout->fields[
                             componentField->second.value].kind;
-                    if (destination != MechanismValueKind::Integer
-                        && destination != MechanismValueKind::Decimal)
-                    {
-                        AddIssue(
-                            report,
-                            RuntimeCompileIssueCode::
-                                AlgorithmProgramOperandInvalid,
-                            algorithm->canonicalName,
-                            "computed set_component_field requires a numeric "
-                            "Component field"
-                        );
-                        return false;
-                    }
                     if (!LowerReadPath(
                             src.left,
                             *layout,
@@ -1943,6 +2650,26 @@ bool RuntimeCompiler::Compile(
                             report,
                             out.right))
                     {
+                        return false;
+                    }
+                    if (!ComputedAssignmentAcceptsKind(
+                            destination,
+                            out.left.valueKind,
+                            src.hasRight)
+                        || (src.hasRight
+                            && !ComputedAssignmentAcceptsKind(
+                                destination,
+                                out.right.valueKind,
+                                true)))
+                    {
+                        AddIssue(
+                            report,
+                            RuntimeCompileIssueCode::
+                                AlgorithmProgramOperandInvalid,
+                            algorithm->canonicalName,
+                            "computed Component value kind is incompatible "
+                            "with its destination field"
+                        );
                         return false;
                     }
                     out.binaryOperator = src.binaryOperator;
@@ -2039,19 +2766,6 @@ bool RuntimeCompiler::Compile(
                     const MechanismValueKind destination =
                         componentLayout->fields[
                             componentField->second.value].kind;
-                    if (destination != MechanismValueKind::Integer
-                        && destination != MechanismValueKind::Decimal)
-                    {
-                        AddIssue(
-                            report,
-                            RuntimeCompileIssueCode::
-                                AlgorithmProgramOperandInvalid,
-                            algorithm->canonicalName,
-                            "computed set_component_field requires a numeric "
-                            "Component field"
-                        );
-                        return false;
-                    }
                     if (!LowerReadPath(
                             src.left,
                             *layout,
@@ -2076,6 +2790,26 @@ bool RuntimeCompiler::Compile(
                             report,
                             out.right))
                     {
+                        return false;
+                    }
+                    if (!ComputedAssignmentAcceptsKind(
+                            destination,
+                            out.left.valueKind,
+                            src.hasRight)
+                        || (src.hasRight
+                            && !ComputedAssignmentAcceptsKind(
+                                destination,
+                                out.right.valueKind,
+                                true)))
+                    {
+                        AddIssue(
+                            report,
+                            RuntimeCompileIssueCode::
+                                AlgorithmProgramOperandInvalid,
+                            algorithm->canonicalName,
+                            "computed Component value kind is incompatible "
+                            "with its destination field"
+                        );
                         return false;
                     }
                     out.binaryOperator = src.binaryOperator;
@@ -2268,13 +3002,45 @@ bool RuntimeCompiler::Compile(
                 return false;
             };
 
-            for (const auto& sourceStage : algorithm->script.stages)
+            for (const auto& sourceStage : resolvedSemanticProgram.stages)
             {
                 std::vector<ControlledScriptInstruction> bytecode;
                 bytecode.reserve(sourceStage.second.size());
-                for (const ControlledScriptInstructionDefinition& source
+                for (const AlgorithmSemanticStatement& sourceStatement
                     : sourceStage.second)
                 {
+                    ControlledScriptInstructionDefinition source;
+                    if (sourceStatement.kind
+                        == AlgorithmSemanticStatementKind::Effect)
+                    {
+                        source.kind =
+                            ControlledScriptInstructionKind::Transact;
+                        if (!MaterializeAlgorithmEffectBlock(
+                                sourceStatement.effectBlock,
+                                source.action))
+                        {
+                            AddIssue(
+                                report,
+                                RuntimeCompileIssueCode::
+                                    AlgorithmProgramOperandInvalid,
+                                algorithm->canonicalName,
+                                "Controlled Script Semantic Effect could not "
+                                "be materialized"
+                            );
+                            return false;
+                        }
+                    }
+                    else
+                    {
+                        source.kind = sourceStatement.control.kind;
+                        source.state = sourceStatement.control.state;
+                        source.field = sourceStatement.control.field;
+                        source.operand = sourceStatement.control.operand;
+                        source.lifecycle = sourceStatement.control.lifecycle;
+                        source.targetInstruction =
+                            sourceStatement.control.targetInstruction;
+                        source.sourceSpan = sourceStatement.sourceSpan;
+                    }
                     ControlledScriptInstruction instruction;
                     instruction.operand = source.operand;
                     instruction.lifecycle = source.lifecycle;
@@ -2291,6 +3057,33 @@ bool RuntimeCompiler::Compile(
                         if (!lowerTransact(source.action, instruction.transact))
                         {
                             return false;
+                        }
+                        if (sourceStatement.effectBlock.effects.size() != 1
+                            || sourceStatement.effectBlock.effects.front().kind
+                                != AlgorithmSemanticEffectKind::
+                                    CompatibilityInstruction)
+                        {
+                            AddIssue(
+                                report,
+                                RuntimeCompileIssueCode::
+                                    AlgorithmProgramOperandInvalid,
+                                algorithm->canonicalName,
+                                "Controlled Script transaction did not normalize "
+                                "to one compatibility Effect"
+                            );
+                            return false;
+                        }
+                        {
+                            AlgorithmSemanticEffectBlock block =
+                                sourceStatement.effectBlock;
+                            block.effects.front().compiledOperation =
+                                instruction.transact;
+                            block.effects.front().resolved = true;
+                            instruction.semanticEffectBlock =
+                                std::make_shared<AlgorithmSemanticEffectBlock>(
+                                    std::move(block));
+                            instruction.semanticContextSlotCount =
+                                resolvedSemanticProgram.contextSlotCount;
                         }
                         instruction.opcode = ControlledScriptOpcode::Transact;
                         break;
@@ -2498,7 +3291,7 @@ bool RuntimeCompiler::Compile(
         program.definition = definition.id;
         program.algorithm = definition.algorithm;
         program.algorithmVersion = definition.algorithmVersion;
-        for (const auto& sourceStage : algorithm->program.stages)
+        for (auto& sourceStage : resolvedSemanticProgram.stages)
         {
             if (sourceStage.second.size()
                 > algorithm->executionPolicy.instructionBudget)
@@ -2514,10 +3307,35 @@ bool RuntimeCompiler::Compile(
             }
             std::vector<AlgorithmBytecodeInstruction> bytecode;
             bytecode.reserve(sourceStage.second.size());
-            for (const AlgorithmInstructionDefinition& sourceInstruction
+            for (const AlgorithmSemanticStatement& sourceStatement
                 : sourceStage.second)
             {
+                if (sourceStatement.kind
+                    != AlgorithmSemanticStatementKind::Effect)
+                {
+                    AddIssue(
+                        report,
+                        RuntimeCompileIssueCode::AlgorithmProgramOperandInvalid,
+                        algorithm->canonicalName,
+                        "Declarative Semantic IR contains a control statement"
+                    );
+                    return false;
+                }
+                AlgorithmInstructionDefinition sourceInstruction;
+                if (!MaterializeAlgorithmEffectBlock(
+                        sourceStatement.effectBlock,
+                        sourceInstruction))
+                {
+                    AddIssue(
+                        report,
+                        RuntimeCompileIssueCode::AlgorithmProgramOperandInvalid,
+                        algorithm->canonicalName,
+                        "Declarative Semantic Effect could not be materialized"
+                    );
+                    return false;
+                }
                 AlgorithmBytecodeInstruction instruction;
+                instruction.sourceSpan = sourceInstruction.sourceSpan;
                 for (const AlgorithmConditionDefinition& sourceCondition
                     : sourceInstruction.conditions)
                 {
@@ -2613,18 +3431,6 @@ bool RuntimeCompiler::Compile(
                     }
                     const MechanismValueKind destination =
                         layout->fields[target->second.value].kind;
-                    if (destination != MechanismValueKind::Integer
-                        && destination != MechanismValueKind::Decimal)
-                    {
-                        AddIssue(
-                            report,
-                            RuntimeCompileIssueCode::
-                                AlgorithmProgramOperandInvalid,
-                            algorithm->canonicalName,
-                            "computed assignment requires a numeric field"
-                        );
-                        return false;
-                    }
                     if (!LowerReadPath(
                             sourceInstruction.left,
                             *layout,
@@ -2649,6 +3455,29 @@ bool RuntimeCompiler::Compile(
                             report,
                             instruction.right))
                     {
+                        return false;
+                    }
+                    if (!ComputedAssignmentAcceptsKind(
+                            destination,
+                            instruction.left.valueKind,
+                            sourceInstruction.hasRight
+                                || sourceInstruction.kind
+                                    == AlgorithmInstructionKind::
+                                        AddFieldComputed)
+                        || (sourceInstruction.hasRight
+                            && !ComputedAssignmentAcceptsKind(
+                                destination,
+                                instruction.right.valueKind,
+                                true)))
+                    {
+                        AddIssue(
+                            report,
+                            RuntimeCompileIssueCode::
+                                AlgorithmProgramOperandInvalid,
+                            algorithm->canonicalName,
+                            "computed assignment value kind is incompatible "
+                            "with its destination field"
+                        );
                         return false;
                     }
                     instruction.binaryOperator =
@@ -2775,19 +3604,6 @@ bool RuntimeCompiler::Compile(
                     const MechanismValueKind destination =
                         componentLayout->fields[
                             componentField->second.value].kind;
-                    if (destination != MechanismValueKind::Integer
-                        && destination != MechanismValueKind::Decimal)
-                    {
-                        AddIssue(
-                            report,
-                            RuntimeCompileIssueCode::
-                                AlgorithmProgramOperandInvalid,
-                            algorithm->canonicalName,
-                            "computed set_component_field requires a numeric "
-                            "Component field"
-                        );
-                        return false;
-                    }
                     if (!LowerReadPath(
                             sourceInstruction.left,
                             *layout,
@@ -2812,6 +3628,26 @@ bool RuntimeCompiler::Compile(
                             report,
                             instruction.right))
                     {
+                        return false;
+                    }
+                    if (!ComputedAssignmentAcceptsKind(
+                            destination,
+                            instruction.left.valueKind,
+                            sourceInstruction.hasRight)
+                        || (sourceInstruction.hasRight
+                            && !ComputedAssignmentAcceptsKind(
+                                destination,
+                                instruction.right.valueKind,
+                                true)))
+                    {
+                        AddIssue(
+                            report,
+                            RuntimeCompileIssueCode::
+                                AlgorithmProgramOperandInvalid,
+                            algorithm->canonicalName,
+                            "computed Component value kind is incompatible "
+                            "with its destination field"
+                        );
                         return false;
                     }
                     instruction.binaryOperator =
@@ -3032,19 +3868,6 @@ bool RuntimeCompiler::Compile(
                     const MechanismValueKind destination =
                         componentLayout->fields[
                             componentField->second.value].kind;
-                    if (destination != MechanismValueKind::Integer
-                        && destination != MechanismValueKind::Decimal)
-                    {
-                        AddIssue(
-                            report,
-                            RuntimeCompileIssueCode::
-                                AlgorithmProgramOperandInvalid,
-                            algorithm->canonicalName,
-                            "computed set_component_field requires a numeric "
-                            "Component field"
-                        );
-                        return false;
-                    }
                     if (!LowerReadPath(
                             sourceInstruction.left,
                             *layout,
@@ -3069,6 +3892,26 @@ bool RuntimeCompiler::Compile(
                             report,
                             instruction.right))
                     {
+                        return false;
+                    }
+                    if (!ComputedAssignmentAcceptsKind(
+                            destination,
+                            instruction.left.valueKind,
+                            sourceInstruction.hasRight)
+                        || (sourceInstruction.hasRight
+                            && !ComputedAssignmentAcceptsKind(
+                                destination,
+                                instruction.right.valueKind,
+                                true)))
+                    {
+                        AddIssue(
+                            report,
+                            RuntimeCompileIssueCode::
+                                AlgorithmProgramOperandInvalid,
+                            algorithm->canonicalName,
+                            "computed Component value kind is incompatible "
+                            "with its destination field"
+                        );
                         return false;
                     }
                     instruction.binaryOperator =
@@ -3279,11 +4122,47 @@ bool RuntimeCompiler::Compile(
                 }
                 bytecode.push_back(std::move(instruction));
             }
+            if (bytecode.size() != sourceStage.second.size())
+            {
+                AddIssue(
+                    report,
+                    RuntimeCompileIssueCode::AlgorithmProgramOperandInvalid,
+                    algorithm->canonicalName,
+                    "Declarative compatibility lowering changed statement count"
+                );
+                return false;
+            }
+            for (std::size_t index = 0; index < bytecode.size(); ++index)
+            {
+                AlgorithmSemanticStatement& statement =
+                    sourceStage.second[index];
+                if (statement.kind != AlgorithmSemanticStatementKind::Effect
+                    || statement.effectBlock.effects.size() != 1
+                    || statement.effectBlock.effects.front().kind
+                        != AlgorithmSemanticEffectKind::
+                            CompatibilityInstruction)
+                {
+                    AddIssue(
+                        report,
+                        RuntimeCompileIssueCode::AlgorithmProgramOperandInvalid,
+                        algorithm->canonicalName,
+                        "Declarative instruction did not normalize to one "
+                        "compatibility Effect"
+                    );
+                    return false;
+                }
+                statement.effectBlock.effects.front().compiledOperation =
+                    bytecode[index];
+                statement.effectBlock.effects.front().resolved = true;
+            }
             program.stages.emplace(
                 sourceStage.first,
                 std::move(bytecode)
             );
         }
+        program.semanticProgram =
+            std::make_shared<AlgorithmSemanticProgram>(
+                std::move(resolvedSemanticProgram));
         candidate.algorithmPrograms_.push_back(std::move(program));
     }
     std::sort(

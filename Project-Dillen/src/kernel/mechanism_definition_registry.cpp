@@ -187,9 +187,9 @@ MechanismDefinitionDeclareResult MechanismDefinitionRegistry::Declare(
             // bindings are merged over the Definition's. Enforcing the minimum
             // here therefore forbids a shape that is not only legal but
             // necessary: one shared Definition whose instances are told apart
-            // by per-Spawn bindings. A world of 14187 provinces, each with its
-            // own production mechanism, is exactly that -- one Definition,
-            // 14187 Spawns, each binding its own province.
+            // by per-Spawn bindings. A large generated world can therefore
+            // share one Definition across many Spawns while each Spawn binds
+            // its own subject.
             //
             // Nothing is dropped, only moved to where it can be answered:
             //
