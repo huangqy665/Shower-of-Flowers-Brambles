@@ -53,24 +53,42 @@ void IdentityPayload(
         << identity.targetRulesetVersion << ';';
 }
 
+void SourceIdentityPayload(
+    std::ostringstream& stream,
+    const source::SourceDocumentIdentity& identity
+)
+{
+    stream << static_cast<std::uint32_t>(identity.kind) << ';';
+    Text(stream, identity.canonicalPath);
+    Text(stream, identity.revision);
+    Text(stream, identity.contentDigest);
+    stream << identity.byteSize << ';';
 }
 
-bool operator==(
-    const CorpusSnapshotIdentity& first,
-    const CorpusSnapshotIdentity& second
-) noexcept
+void SpanPayload(
+    std::ostringstream& stream,
+    const source::SourceMap& sourceMap,
+    const source::SourceSpan& span
+)
 {
-    return first.canonicalName == second.canonicalName
-        && first.revision == second.revision
-        && first.contentDigest == second.contentDigest;
+    const source::SourceDocumentIdentity* document =
+        sourceMap.FindDocument(span.begin.source);
+    if (document != nullptr)
+    {
+        SourceIdentityPayload(stream, *document);
+    }
+    else
+    {
+        Text(stream, "missing");
+    }
+    stream << span.begin.offset << ';'
+        << span.begin.line << ';'
+        << span.begin.column << ';'
+        << span.end.offset << ';'
+        << span.end.line << ';'
+        << span.end.column << ';';
 }
 
-bool operator!=(
-    const CorpusSnapshotIdentity& first,
-    const CorpusSnapshotIdentity& second
-) noexcept
-{
-    return !(first == second);
 }
 
 bool operator==(
@@ -173,20 +191,33 @@ std::string ComputeProjectionArtifactDigest(
         sources.end(),
         [](const ProjectionSource* first, const ProjectionSource* second)
         {
-            return first->virtualPath < second->virtualPath;
+            return first->identity.canonicalPath
+                < second->identity.canonicalPath;
         }
     );
     for (const ProjectionSource* source : sources)
     {
-        Text(payload, source->virtualPath);
+        SourceIdentityPayload(payload, source->identity);
         Text(payload, source->bytes);
-        payload << source->sourceMap.size() << ';';
-        for (const ProjectionSourceMapEntry& entry : source->sourceMap)
+    }
+    payload << artifact.sourceMap.Documents().size() << ';';
+    for (const source::SourceDocumentIdentity& document
+        : artifact.sourceMap.Documents())
+    {
+        SourceIdentityPayload(payload, document);
+    }
+    payload << artifact.sourceMap.Entries().size() << ';';
+    for (const source::SourceMapEntry& entry : artifact.sourceMap.Entries())
+    {
+        SpanPayload(payload, artifact.sourceMap, entry.output);
+        Text(payload, entry.transform.canonicalName);
+        payload << entry.transform.version << ';';
+        Text(payload, entry.transform.implementationDigest);
+        payload << entry.origins.size() << ';';
+        for (const source::SourceMapOrigin& origin : entry.origins)
         {
-            payload << entry.generatedLine << ';';
-            Text(payload, entry.corpusPath);
-            payload << entry.corpusOffset << ';'
-                << entry.corpusLength << ';';
+            Text(payload, origin.role);
+            SpanPayload(payload, artifact.sourceMap, origin.span);
         }
     }
     const std::string bytes = payload.str();
@@ -197,6 +228,27 @@ std::string ComputeProjectionArtifactDigest(
 
 bool SealProjectionArtifact(ProjectionArtifact& artifact)
 {
+    for (ProjectionSource& generated : artifact.sources)
+    {
+        generated.identity.kind = source::SourceDocumentKind::Generated;
+        generated.identity.byteSize = static_cast<std::uint64_t>(
+            generated.bytes.size()
+        );
+        generated.identity.contentDigest =
+            source::ComputeSourceContentDigest(generated.bytes);
+        const source::SourceDocumentIdentity* existing =
+            artifact.sourceMap.FindDocument(generated.identity.id);
+        const source::SourceDocumentRegisterResult registered =
+            existing == nullptr
+                ? artifact.sourceMap.RegisterDocument(generated.identity)
+                : artifact.sourceMap.ReplaceDocument(generated.identity);
+        if (registered != source::SourceDocumentRegisterResult::Added
+            && registered != source::SourceDocumentRegisterResult::Replaced
+            && registered != source::SourceDocumentRegisterResult::Duplicate)
+        {
+            return false;
+        }
+    }
     artifact.identity.contentDigest.clear();
     artifact.identity.contentDigest = ComputeProjectionArtifactDigest(
         artifact
@@ -229,28 +281,95 @@ bool ValidateProjectionArtifact(
         message = "Projection Artifact contains no generated source";
         return false;
     }
-    std::set<std::string> paths;
-    for (const ProjectionSource& source : artifact.sources)
+    std::string sourceMapMessage;
+    if (!artifact.sourceMap.Validate(sourceMapMessage))
     {
-        if (source.virtualPath.empty()
-            || source.bytes.empty()
-            || !paths.insert(source.virtualPath).second)
+        message = "Projection Artifact " + sourceMapMessage;
+        return false;
+    }
+    std::set<std::string> paths;
+    std::set<source::SourceId> sourceIds;
+    for (const ProjectionSource& generated : artifact.sources)
+    {
+        const source::SourceDocumentIdentity* registered =
+            artifact.sourceMap.FindDocument(generated.identity.id);
+        if (generated.bytes.empty()
+            || generated.identity.kind
+                != source::SourceDocumentKind::Generated
+            || !source::IsValidSourceDocumentIdentity(generated.identity)
+            || generated.identity.byteSize != generated.bytes.size()
+            || generated.identity.contentDigest
+                != source::ComputeSourceContentDigest(generated.bytes)
+            || registered == nullptr
+            || *registered != generated.identity
+            || !paths.insert(generated.identity.canonicalPath).second
+            || !sourceIds.insert(generated.identity.id).second)
         {
             message = "Projection Artifact source is invalid or duplicated";
             return false;
         }
-        std::uint32_t previousLine = 0;
-        for (const ProjectionSourceMapEntry& entry : source.sourceMap)
+        if (!artifact.sourceMap.CoversDocument(generated.identity.id))
         {
-            if (entry.generatedLine == 0
-                || entry.generatedLine < previousLine
-                || entry.corpusPath.empty()
-                || entry.corpusLength == 0)
+            message = "Projection Artifact generated source is not fully covered by provenance";
+            return false;
+        }
+        bool mapped = false;
+        for (const source::SourceMapEntry& entry
+            : artifact.sourceMap.Entries())
+        {
+            if (entry.output.begin.source == generated.identity.id)
             {
-                message = "Projection Artifact source map is invalid";
-                return false;
+                if (entry.transform.canonicalName
+                        != identity.mappingProfile.canonicalName
+                    || entry.transform.version
+                        != identity.mappingProfile.version
+                    || entry.transform.implementationDigest
+                        != identity.mappingProfile.contentDigest)
+                {
+                    message = "Projection Artifact Mapping Profile provenance does not match its identity";
+                    return false;
+                }
+                const std::vector<source::SourceTrace> traces =
+                    artifact.sourceMap.TraceToRoots(entry.output);
+                if (traces.empty())
+                {
+                    message = "Projection Artifact provenance does not reach an external root";
+                    return false;
+                }
+                for (const source::SourceTrace& trace : traces)
+                {
+                    bool passedNormalized = false;
+                    for (const source::SourceTraceFrame& frame : trace)
+                    {
+                        const source::SourceDocumentIdentity* document =
+                            artifact.sourceMap.FindDocument(
+                                frame.span.begin.source);
+                        passedNormalized = passedNormalized
+                            || (document != nullptr
+                                && document->kind
+                                    == source::SourceDocumentKind::Normalized);
+                    }
+                    const source::SourceDocumentIdentity* root = trace.empty()
+                        ? nullptr
+                        : artifact.sourceMap.FindDocument(
+                            trace.back().span.begin.source);
+                    if (!passedNormalized
+                        || root == nullptr
+                        || (root->kind != source::SourceDocumentKind::External
+                            && root->kind
+                                != source::SourceDocumentKind::Authored))
+                    {
+                        message = "Projection Artifact provenance must pass through normalized input to an external or authored root";
+                        return false;
+                    }
+                }
+                mapped = true;
             }
-            previousLine = entry.generatedLine;
+        }
+        if (!mapped)
+        {
+            message = "Projection Artifact generated source has no provenance";
+            return false;
         }
     }
     ProjectionArtifact copy = artifact;

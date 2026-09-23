@@ -5,22 +5,14 @@
 #include <vector>
 
 #include "mechanism_ids.hpp"
+#include "external_document.hpp"
+#include "source_provenance.hpp"
 
 namespace dillen::adapter {
 
-struct CorpusSnapshotIdentity
-{
-    std::string canonicalName;
-    std::string revision;
-    std::string contentDigest;
-};
+using CorpusSnapshotIdentity = external::ExternalCorpusIdentity;
 
-struct ImporterIdentity
-{
-    std::string canonicalName;
-    std::uint32_t version = 0;
-    std::string implementationDigest;
-};
+using ImporterIdentity = external::ExternalImporterIdentity;
 
 struct NormalizedCorpusIdentity
 {
@@ -49,25 +41,17 @@ struct ProjectionArtifactIdentity
     std::string contentDigest;
 };
 
-struct ProjectionSourceMapEntry
-{
-    std::uint32_t generatedLine = 0;
-    std::string corpusPath;
-    std::uint64_t corpusOffset = 0;
-    std::uint64_t corpusLength = 0;
-};
-
 struct ProjectionSource
 {
-    std::string virtualPath;
+    source::SourceDocumentIdentity identity;
     std::string bytes;
-    std::vector<ProjectionSourceMapEntry> sourceMap;
 };
 
 struct ProjectionArtifact
 {
     ProjectionArtifactIdentity identity;
     std::vector<ProjectionSource> sources;
+    source::SourceMap sourceMap;
 };
 
 struct ProjectionContract
@@ -84,14 +68,6 @@ struct ProjectionContract
     std::uint32_t targetRulesetVersion = 0;
 };
 
-bool operator==(
-    const CorpusSnapshotIdentity& first,
-    const CorpusSnapshotIdentity& second
-) noexcept;
-bool operator!=(
-    const CorpusSnapshotIdentity& first,
-    const CorpusSnapshotIdentity& second
-) noexcept;
 bool operator==(
     const ProjectionContract& first,
     const ProjectionContract& second
