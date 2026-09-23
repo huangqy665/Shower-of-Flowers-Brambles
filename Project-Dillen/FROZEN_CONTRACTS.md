@@ -21,13 +21,13 @@
 
 | 冻结项 | 守卫 |
 | --- | --- |
-| `kCurrentRuntimeSaveFormatVersion = 5` | `runtime_save_image.hpp` 常量；黄金字节间接锁定 |
-| `MechanismCommandOperation` 7 个备选项的**位置** | `runtime_save_codec.cpp` 逐项 `static_assert` + `variant_size_v` |
-| `WorldCommandPayload` 11 个备选项的**位置** | 同上 |
-| `WorldEventPayload` 18 个备选项的**位置** | 同上（这些字节从不读回，但是 Replay Checksum 的输入） |
-| 规范世界的存档**字节数与校验和** | `persistence_replay_probe` 黄金值（688 字节 / `7194244525752032699`） |
+| `kCurrentRuntimeSaveFormatVersion = 7` | `runtime_save_image.hpp` 常量；黄金字节间接锁定。v7 在身份尾部追加规范 `sourceMapDigest`；v6 仍可解码为空摘要，但加载进 v7 Catalog 必须经过显式迁移。命令 variant tag 未改变 |
+| `MechanismCommandOperation` 8 个备选项的**位置** | `runtime_save_codec.cpp` 逐项 `static_assert` + `variant_size_v` |
+| `WorldCommandPayload` 12 个备选项的**位置** | 同上 |
+| `WorldEventPayload` 20 个备选项的**位置** | 同上（这些字节从不读回，但是 Replay Checksum 的输入） |
+| 规范世界的存档**字节数与校验和** | `persistence_replay_probe` 黄金值（692 字节 / `6290769945900638804`） |
 | 规范回放的 `finalStateChecksum` / `factStreamChecksum` | 同一探针黄金值 |
-| **全部 11 种命令载荷 + 全部 8 种 Mechanism 操作**的字段顺序与编码（1 种在第一条事务、其余 7 种在第二条） | 同一探针 `CheckFrozenCommandEncoding()`（539 字节 / `11380329816255759537`）+ **全部 19 个 tag 逐项对位**（外层 11 个 `WorldCommandPayload`，内层 8 个 `MechanismCommandOperation`）。**追加备选项必须同时在该探针里追加一条构造它的命令**，否则新 tag 不在黄金覆盖内。 |
+| **全部 12 种命令载荷 + 全部 8 种 Mechanism 操作**的字段顺序与编码（1 种在第一条事务、其余 7 种在第二条） | 同一探针 `CheckFrozenCommandEncoding()`（552 字节 / `1664665223613206486`）+ **全部 20 个 tag 逐项对位**（外层 12 个 `WorldCommandPayload`，内层 8 个 `MechanismCommandOperation`）。**追加备选项必须同时在该探针里追加一条构造它的命令**，否则新 tag 不在黄金覆盖内。 |
 | 上述全部值**跨平台一致** | Windows MSVC / Linux GCC / Linux Clang 三平台 CI 阻塞门禁 |
 | Authoring 源文件的 `content_digest` 稳定性 | `.gitattributes` 对全部 `.d*` 扩展名固定 `eol=lf` |
 
@@ -37,7 +37,8 @@
 | --- | --- |
 | 全部 `Stable*Id` 的哈希函数、归一化规则、哈希域字符串 | `mechanism_ids_probe` 冻结十六进制期望值 |
 | `StrongId` 的内存布局（`sizeof` / `alignof` / trivially-copyable / standard-layout） | `mechanism_ids.hpp` 内 21 条 `static_assert` |
-| Ruleset Fingerprint 的计算输入与顺序 | `runtime_catalog_probe` + 存档黄金值 |
+| Ruleset Fingerprint v5 的计算输入与顺序 | `content_digest_golden_probe` + `runtime_catalog_probe` + 存档黄金值；Source Lock 后追加规范 Source Map 摘要 |
+| Source Map 规范摘要不依赖临时 `SourceId`，但依赖文档、Span、来源角色与 Transform 身份 | `source_provenance_probe` 的重编号等价与 Transform 变更用例 |
 
 ## 3. Capability 调用 ABI v1（fire-and-forget）
 
@@ -71,9 +72,9 @@
 | **Parse** | 哪些文件被认领、分类成什么格式、同虚拟路径由哪一层胜出 | `authoring_frontend_golden_probe`：3912 字节 / 校验和 `1278464547742860928` |
 | **Resolve** | Package Lock 与 Source Lock 的锁定身份 | 同上：3137 字节 / 校验和 `15737711886577553487` |
 | **Compile** | 字节码与 Slot 布局 | `authoring_compile_golden_probe`：2582 字节 / 校验和 `5867319647378757321` |
-| **Diagnostic** | 111 个 `dillen.authoring.*` 稳定码 | `authoring_diagnostic_contract_probe`：源码级注册表比对 + 18 个端到端触发 |
+| **Diagnostic** | 160 个 `dillen.authoring.*` 稳定码 | `authoring_diagnostic_contract_probe`：源码级注册表比对 + 30 个端到端触发 |
 | Slot 按**字段名排序**分配，源码顺序不是契约 | 作者可自由重排字段而不影响编译产物 | Compile 黄金值（换序不动，改名即动） |
-| 授权扩展名的 `eol=lf` | `content_digest` 是原始字节的 SHA-256，行尾漂移即身份漂移 | `.gitattributes` 覆盖全部 11 个扩展名；Parse 黄金值编码文件大小，CRLF 回归会被抓 |
+| 授权扩展名的 `eol=lf` | `content_digest` 是原始字节的 SHA-256，行尾漂移即身份漂移 | `.gitattributes` 覆盖全部 15 个扩展名；Parse 黄金值编码文件大小，CRLF 回归会被抓 |
 
 **加法性规则**：新增指令、操作数来源、归约、运算符一律只能追加，**不得改变既有构造编译出的字节**。`invoke_capability payload_from` 以可选尾段加入黄金编码：旧的常量载荷编码保持原样，只有新构造追加读路径编码；完整覆盖夹具当前锁定为 2582 / `5867319647378757321`。
 
@@ -95,7 +96,7 @@
 - ~~**`role → Mechanism 字段` 的读取已可正确解析，但角色仍无法绑定**~~ —— **已闭合（2026-09-01）**。编译期按角色声明的 `reference_type` 解析目标 layout（未声明即拒绝；此前静默按**调用方自身** layout 解析，字段同名即读到错误槽位）；写入侧由 `.dspawn` 的 `roles` 键提供，支持 `mechanism_instance = { mechanism definition ordinal }`。**没有新增 variant 备选项，Save 版本未变**——所需结构 （`MechanismSpawnDefinition::initialRoles`、注册期校验、编译器下降、实例创建）此前就已齐备，缺的只是解析器读那一个键。运行期重绑定的 `SetRole` 操作**有意不加**：算法无法得知自己刚创建实例的 ID，该操作只能写字面 `(definition, ordinal)`，表达力与静态绑定相同，却要为此永久钉一个磁盘 tag。详见备忘录 C2。
 - ~~**`cancel_event` 无 DSL 语法**~~ —— **已闭合（2026-09-01），但不是按序列号闭合的**。按序列号取消永远不会有语法：序列号在 `AlgorithmInbox::Schedule()` 即提交期分配，VM 发出命令时它还不存在；把它写回字段需要给 `ScheduledEventScheduleCommand` 加目标槽位，那是存档格式变更，且暴露的是内部标识而非作者语义。
   改为把 **Inbox 暴露为 Query 快照面**，新增 `cancel_events = { type = X }`，运行期展开成 N 条既有的 `CancelEvent` 命令。**无新命令、无新 variant 备选项、Save 仍是 v5**；按 N 计费；只能取消本实例自己的事件。
-- ~~**内层 variant tag 未逐项对位**~~ —— **已闭合（2026-08-31，2026-09-01 扩至 19 项）**：`CheckFrozenCommandEncoding` 现对全部 19 个 tag 逐项断言（外层 11 个 `WorldCommandPayload` + 内层 8 个 `MechanismCommandOperation`）。判别力已用注入验证：读侧对调内层 tag 4/5（两者均无载荷，字节数与外层 tag 全不变——正是旧检查漏掉的那一类），被精确捕获。
+- ~~**内层 variant tag 未逐项对位**~~ —— **已闭合（2026-08-31，2026-09-15 扩至 20 项）**：`CheckFrozenCommandEncoding` 现对全部 20 个 tag 逐项断言（外层 12 个 `WorldCommandPayload` + 内层 8 个 `MechanismCommandOperation`）。判别力已用注入验证：读侧对调内层 tag 4/5（两者均无载荷，字节数与外层 tag 全不变——正是旧检查漏掉的那一类），被精确捕获。
 - ~~**Migration 链只有一条测试路径**~~ —— **已闭合（2026-09-01）**：`CheckMigrationChain` 覆盖两步链走通（值 1→12→123，顺序错即数值不同）、断链拒绝为 `PathMissing`、版本倒退步骤在**注册期**即被拒、同版本指纹成环被检出。环检测实为**双重**：visited 集合 + 应用步数上限，单独关掉任一道仍会终止。
 - **黄金值可被人为重置** —— 没有任何机制能阻止有人直接改数字。这最终靠评审
   纪律，本文第 0 节的规则就是评审时的对照标准。

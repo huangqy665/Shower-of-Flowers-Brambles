@@ -16,6 +16,9 @@
 | `algorithms/**` | `.dalgorithm` | `algorithm_descriptor` | `AlgorithmRegistry` |
 | `definitions/**` | `.ddefinition` | `mechanism_definition` | `MechanismDefinitionRegistry` |
 | `spawns/**` | `.dspawn` | `mechanism_spawn` | `MechanismSpawnDefinitionRegistry` |
+| `static/schemas/**` | `.ddefschema` | `static_definition_schema` | `StaticDefinitionSchemaRegistry` |
+| `static/definitions/**` | `.dstatic` | `static_definition` | `StaticDefinitionRegistry` |
+| `static/definitions/**` | `.dstatictable` | `static_definition_table` | `StaticDefinitionRegistry` |
 | `rulesets/**` | `.druleset` | `root_ruleset` / `extension_ruleset` | `RulesetComposer`、`RulesetRegistry` |
 
 路径可以继续包含子目录。文件类型由虚拟路径和扩展名确定，根语句与文件类型不匹配会产生错误。
@@ -26,7 +29,7 @@
 
 `content_digest` 不是任意占位字符串。Authoring Pipeline 会按虚拟路径稳定排序该层除 `.dpackage` 自身以外的全部有效 Source Artifact，以 `dillen.package.content.v1` 帧格式计算 SHA-256，并要求结果与 Manifest 中的 64 位小写十六进制摘要完全一致。Manifest 自身不进入 Package 摘要，以避免自引用；但 Manifest 文件仍进入 Source Lock，因此修改 Manifest 也会改变 Ruleset Fingerprint。
 
-Source Lock 的每一项同时保存 `PackageId + PackageVersion + Source Layer + Virtual Path + Fingerprint + Size`。因此一个文件不仅被锁定内容，也被锁定到明确的 Package 版本。Root Ruleset 所在 Source Layer 同样必须拥有自己的 Package Manifest，并把该 Root Package 列入 `required_packages`。
+Source Lock 的每一项同时保存 `PackageId + PackageVersion + Source Layer + Virtual Path + Fingerprint + Size`，并额外锁定整张 Source Map 的规范 SHA-256 摘要。该摘要覆盖文档稳定身份、Span、来源角色与版本化 Transform 身份，但不依赖进程内临时 `SourceId` 分配。因此一个文件不仅被锁定内容与明确的 Package 版本，生成来源链变化也会改变 Ruleset Fingerprint。Root Ruleset 所在 Source Layer 同样必须拥有自己的 Package Manifest，并把该 Root Package 列入 `required_packages`。
 
 ## 2. Mechanism Template
 
@@ -116,6 +119,57 @@ algorithm_descriptor = {
 `set_field` 与 `add_field` 可附加 `when`，当前支持 `field_equals`、`query_at_least`、`scheduled_event`、`rng_modulo` 和 `capability_invoked`。`capability_invoked = <契约名>` 是 `scheduled_event` 在 Capability 派生事件类型上的语法糖，用于提供者在 `event` 阶段识别一次 Capability 调用。Query 可统计 Entity、Component、Relation 或 Mechanism Type；Event 与 RNG 条件只读取同代际 Snapshot。
 
 `set_field` / `add_field` 可用 `from_payload = yes` 代替 `value`，改用当前 Scheduled Event / Capability 调用的 Payload 作为操作数（仅在 `event` 阶段有效；`add_field` 要求数值字段）。这样提供者能读取消费者发送的数值，而不必知道消费者是谁。
+
+### 3.1 统一 Semantic Program
+
+Declarative Algorithm 可以用 `semantic_program` 代替 `program`；两者严格互斥。旧 `program` 与 Controlled Script 的事务指令也会先规范化到同一 Semantic IR，因此运行期只有一条 Scope → Trigger → Effect → `WorldTransaction` 路径。
+
+```text
+semantic_program = {
+    command = {
+        effect_block = {
+            scope = { root = invocation name = self }
+            trigger = { literal = yes }
+            effects = {
+                schedule_event = {
+                    target = self
+                    type = dillen.interaction.accepted
+                    delay = 1
+                    payload = {
+                        object = {
+                            field = { name = id value = sample.action }
+                            field = { name = accepted value = yes }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    event = {
+        effect_block = {
+            scope = { root = invocation name = self }
+            trigger = {
+                scheduled_event = { type = dillen.interaction.accepted }
+            }
+            effects = {
+                set_mechanism_field = {
+                    target = self
+                    field = last_payload
+                    value = { event_payload = yes }
+                }
+            }
+        }
+    }
+}
+```
+
+- Scope 根支持 `invocation`、`current`、`named`、`role`、`entity_type`、`component_owners`、`relation_type`、`mechanism_type`、`static_definition`；`steps` 可执行多跳 Relation 遍历，也可用 `endpoint = source|target` 将 Relation 集合投影回 Entity。`filters` 使用类型化比较，命名 Scope 是词法上下文，集合按 Stable ID 排序、去重。
+- Trigger 支持 `literal`、`compare`、`and`、`or`、`not`、`exists`、`all`、`count`、`scheduled_event` 与 `rng_modulo`。运行结果统一区分 Match、No Match、Missing、Empty 与 Fault；空集满足 `all`，不满足 `exists`，计数为零。
+- Expression 支持标量常量、`event_payload`、旧 `read_path`、`scope_value`、Mechanism / Component / Static Definition `field`、数值 `binary`、递归 `list` 和 `object`。Boolean、String、Reference、Enum、List 与 Object 保留自身类型，不经过数值强制转换。
+- Effect Block 可递归嵌套并批量作用于 Scope 集合。当前通用 Effect 为 `set_mechanism_field`、`add_mechanism_field`、`set_component_field`、`transition_lifecycle`、`create_entity`、`add_relation`、`remove_relation`、`spawn_mechanism`、`schedule_event`、`cancel_events`、`create_rng`、`advance_rng`、`invoke_capability`、`destroy_mechanism`、`destroy_entity`。
+- `add_relation` 的 `source` / `target`、字段写入和事件目标都引用词法 Scope，而不是硬编码实例。`schedule_event` 与 `invoke_capability` 的 `payload` 接受完整类型化 Expression；省略 `invoke_capability.target` 表示广播。
+
+HOI3 Event / Decision Importer 只能把外部文本规范化后，经 Mapping Profile 生成 Static Definition 与上述 Semantic Program；Kernel 不识别 `country_event`、`decision`、国家或省份等 HOI3 业务词。Dillen 自有交互文本直接以同一目标模型 Authoring，因此两种来源共享解析后的类型检查、依赖闭包、预算、事务、保存和回放语义。
 
 ### 读路径与计算式赋值
 
@@ -311,6 +365,92 @@ required_relation_definitions = { all = yes }
 `content_digest` 是对原始字节的 SHA-256，而生成内容没人逐行审阅——
 CRLF 检出在 Package 摘要失败之前完全不可见。
 
+## 3.7 静态 Definition：组合与批量表格
+
+静态 Definition 是 Schema 校验过的只读参考数据。单条形式写在 `.dstatic`：
+
+```text
+# static/definitions/**/*.dstatic
+static_definition = {
+    name = dillen.test.region_special
+    type = dillen.test.region       # 必须有同名 .ddefschema
+    schema_version = 1
+    extends = dillen.test.region_base   # 可选
+    abstract = no                       # 可选，默认 no
+
+    fields = {
+        label = "Special region"
+        metadata = { object = { priority = 9 } }
+    }
+}
+```
+
+### 组合语义：整字段替换，仅此一种
+
+`extends` 指向**同一 `type`、同一 `schema_version`** 的另一条 Definition，构成一条任意深度的链。
+合并规则只有一条：**子条声明的字段整条替换基条的同名字段**。
+
+- 列表被整条替换，不追加、不按元素合并；
+- 对象被整条替换，不按 key 合并——子条重新声明 `metadata`，基条 `metadata` 里的其他 key 一并消失；
+- 子条未声明的字段原样继承。
+
+之所以不提供深合并：深合并会让"这条 Definition 到底是什么"只能靠回放覆盖栈回答，
+而且**浅规则以后可以长出显式合并算子，深规则无法在不破坏既有内容的前提下收紧**。
+
+`abstract = yes` 的条目是模板：它**不做必填字段校验**（模板本就不是一个可用对象），
+且**永远不会成为 Definition**——任何 Ruleset 选不到它，任何闭包到不了它，任何 Frozen Catalog 里没有它。
+
+组合在**全部源文件读完之后**一次性求解，因此 `extends` 可以指向任意文件里的基条，
+结果与文件顺序无关。循环、缺失基条、`type` 或 `schema_version` 不一致都在加载期报错。
+展平发生在加载期：结果 Definition 自带合并后的值，`extends` **不留下任何运行期引用，也不产生闭包边**。
+
+### 批量表格 `static_definition_table`
+
+```text
+# static/definitions/**/*.dstatictable
+static_definition_table = {
+    type = dillen.test.region
+    schema_version = 1
+    name_prefix = dillen.test.region_
+    base = dillen.test.region_base       # 可选，每行都 extends 它
+
+    columns = {
+        column = { name = label }
+        column = { name = weight }
+        column = {
+            name = terrain
+            reference_type = dillen.test.terrain      # 该列是静态引用
+            reference_prefix = dillen.test.terrain_   # 行内只写后缀
+        }
+        column = { name = tint  list_size = 3 }       # 定长列表列：吃掉 3 项
+    }
+
+    rows = {
+        row = { alpha  "Alpha region"  3  plains  62 122 189 }
+    }
+}
+```
+
+行内值的个数必须等于 `1 + 各列宽度之和`（标量列宽 1，`list_size = N` 的列宽 N），否则报 `table_row_arity`。
+
+**`list_size` 是定长的，写在表头而不是逐行推断**：行之所以能用位置表示，前提就是每行形状相同；
+变长单元格会让行根本无法做 arity 校验，而且少写一个值会静默顶掉后面所有列。
+`list_size = 0` 直接拒绝——想放一个值就别写 `list_size`。
+`list_size` 可以和 `reference_type` 同时用，得到一列引用组成的列表。
+
+**除此之外，行只能承载标量**：行内一项是裸 token，挂不住单条形式里的 `object` / `reference` 标签。
+需要对象值时用 `base` 指向的 abstract Definition——**共享结构写在模板里，表格只写每行真正不同的部分**。
+
+和 `entity_table` / `relation_table` 一样，表格**不引入任何新的内核概念**：
+每行产出的 Definition 与单条形式完全相同，各自拥有独立的 `StaticDefinitionId`，
+因此 **Ruleset 选择与闭包裁剪的粒度一点没变**——一万行的表格不会把一万条塞进只要三条的构建。
+
+> 注意：静态 Definition 目前**没有** `required_static_definitions = { all = yes }` 这样的整体选择形式，
+> 仍需逐条 `requirement = { type = ... name = ... }`。加上它会按类型整体拉取，
+> 是对闭包裁剪粒度的真实削弱，属于单独决策，尚未做。
+
+`.dstatictable` 已在 `.gitattributes` 中钉为 `eol=lf`，理由与其他批量形式相同。
+
 ## 4. Mechanism Definition
 
 ```text
@@ -399,11 +539,47 @@ extension_ruleset = {
 - 已完成 Package、Capability、Component、Entity、Relation、Mechanism、Algorithm、Definition、Spawn 与 Ruleset 进入 Registry 和 Frozen Runtime Catalog 的纵向闭环。
 - 已支持 Root / Extension 外部定义、显式选择、确定性组合和 Fingerprint。
 - Definition 与 Spawn 的外部初值当前只支持标量；结构化 List / Object / Reference 初值尚未接入。
-- 多 Package Source Layer、Package Lock 与逐 Source Artifact 的真实 Source Lock 已进入 Frozen Catalog、Fingerprint 和 Persistence Identity。
+- 多 Package Source Layer、Package Lock、逐 Source Artifact 与 Source Map 摘要已进入 Frozen Catalog、Ruleset Fingerprint 和 Persistence Identity。
 - Runtime Compiler 只冻结 Root / Extension 组合所选择的依赖闭包；未选择的 Schema、Algorithm、Definition、Spawn 及其无关依赖可以存在于已加载 Registry，但不会进入 Frozen Catalog 或初始权威世界。
 - Declarative Algorithm 已完成 `外部程序 → Query/Condition/通用事务解析 → Slot/Stable ID 编译 → Frozen Bytecode → 内建 VM → WorldTransaction` 的可执行闭环；当前指令集刻意保持无循环。
 - Destroy、确定性指令预算、单实例 Fault 隔离、三种失败策略和显式恢复已接入权威事务与 Query Snapshot；墙钟阈值只产生非权威诊断。
 - 受控 Script 已完成 `外部语法 → Slot 编译 → 确定性 VM → 指令边界抢占 → 权威状态/Continuation 事务 → Save/Replay` 闭环，并与 Declarative 后端完全对齐：全部通用事务指令 + `when` 条件经同一套下降与运行期执行（`EmitBytecodeTransaction`），只是可嵌在 Script 的跳转/yield 控制流里。
 - Capability 调用：消费者只写契约名（可加 `version` 精确请求、`target_role` 定向单个提供者）；加载期把版本区间解析为具体版本，运行期按稳定顺序投递给版本相符的提供者。跨机制交互不引用对方的 Mechanism Type 或 Instance ID。
+
+## 9. 外部文档导入与共享 Query Binding
+
+外部格式不直接进入 Parser、Kernel 或 Runtime。统一管线是：
+
+```text
+External Document
+    → versioned External Importer
+    → Normalized External Document
+    → versioned Mapping Profile
+    → Generated Dillen Source
+    → ordinary Authoring Pipeline
+```
+
+Importer 只负责外部格式的忠实规范化，不得引用目标 Gameplay Contract，也不得解释 Dillen 业务。Normalized Document 必须保留未知字段、重复字段、原始顺序、结构化值和逐节点 Source Map。Mapping Profile 只读取 Normalized Document，并把显式映射结果生成为普通 Dillen Source；它不得重新读取原始文件，也不得绕过 Authoring Resolver 直接创建 Runtime 对象。
+
+所有阶段共享 `dillen::source` 的文档身份、Span、SHA-256 摘要、诊断和 Source Map。Generated Source 由独立 `import_pipeline` 桥接进入普通 Authoring Workspace；合并时按稳定文档身份复用记录、重映射冲突的临时 `SourceId`，并原子重写全部 Span。`External → Normalized → Generated → Authoring → Frozen Catalog` 的来源链已贯通，运行时 Fault 可回溯作者或外部根；完整 Source Map 的规范摘要同时进入 Source Lock、Ruleset Fingerprint 与 Save v7 身份。
+
+共享 Query Binding 支持 Entity、Relation、Mechanism Instance、Static Definition 与无伪造 ID 的 World 根；`scopes` 可书写词法嵌套 Scope、多跳 Relation 遍历、Relation `source` / `target` 投影、命名/Current 上下文、Filter、Predicate、稳定排序去重与 `exactly_one` / `zero_or_one` / `many` 静态基数。输入主体与终端类型分离，终端既可落到 Entity、Mechanism 或 Static Definition 字段，也可用 `result = scope_value` 直接返回 Scope 的类型化值或引用；全部结果保留 `MechanismValue` 类型，并携带产生该值的 Scope Subject 作为稳定项身份。`missing = skip|empty|fault` 在有无 Scope 两条路径使用同一语义。Mechanism Panel 与 Map Mode 使用同一 Query 编译和求值入口。
+
+普通 `query_value` 控件只接受 `exactly_one` / `zero_or_one`，并在编译期拒绝 `many`。集合使用 `query_list`，它只接受 `many`，按 Query 的稳定 iterator 生成行，并使用每项的 Scope Subject 作为稳定键；`empty_text` 和 `fault_text` 分别呈现空集合/缺失与 Fault/预算耗尽，绝不执行 `many -> first`：
+
+```text
+content = {
+    panel = {
+        query_list = {
+            query = neighbours
+            size = fill
+            row_size = 20
+            text = "Neighbour: "
+            empty_text = "None"
+            fault_text = "Unavailable"
+        }
+    }
+}
+```
 
 纯 Dillen Demo 1.0 位于 `demo/dillen_demo_1_0`，展示两个独立机制包、真实包依赖、可替换 Root Ruleset，以及两个机制**仅通过 `dillen.demo1.market_pressure` Capability Contract**交互（互不引用对方类型）。

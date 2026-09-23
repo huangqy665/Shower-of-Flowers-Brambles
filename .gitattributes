@@ -28,11 +28,19 @@
 # own content digest on the platform that did not generate it.
 *.dentitytable   text eol=lf
 *.drelationtable text eol=lf
+*.dstatictable   text eol=lf
 *.dmechanism  text eol=lf
 *.dalgorithm  text eol=lf
 *.ddefinition text eol=lf
+*.ddefschema  text eol=lf
+*.dstatic     text eol=lf
 *.dspawn      text eol=lf
 *.druleset    text eol=lf
+# Presentation Assets are authoring sources like the rest -- `assets/**/*.dasset`
+# is one of the file catalog's include patterns, so every one of them is hashed
+# into its Package's content_digest. It was falling through to `* text=auto`,
+# the same way `.drelationdef` was, and for the same reason: the list is exact.
+*.dasset      text eol=lf
 
 # Command streams are read by the CLI and compared in probes.
 *.txt         text eol=lf
@@ -78,6 +86,41 @@ CMakePresets.json text
 *.pdb    binary
 *.bin    binary
 *.dat    binary
+
+# Presentation Asset PAYLOADS -- byte-exact, for the same reason as the digests
+# above but in the opposite direction.
+#
+# These are the rasters a `.dasset` points at. They are not authoring sources,
+# so they are absent from content_digest; instead each is verified at load time
+# against the `asset_digest` written in its declaration, which is a SHA-256 over
+# the working-tree bytes. Git detects them as binary by content today, which is
+# an accident of them containing NUL bytes rather than a guarantee.
+*.dtexture    -text
+*.dmapbytes   -text
+*.dmapindex   -text
+*.dprovinceids -text
+
+# Font payloads -- the same rule, and the case where it actually bites.
+#
+# A Presentation Asset's `asset_digest` / `page_digest` is a SHA-256 over the
+# payload's WORKING-TREE bytes, taken at load time. A `.fnt` descriptor is
+# plain text and CRLF, so `* text=auto` would normalise it to LF in the
+# repository and hand a Linux checkout different bytes than the Windows one
+# that wrote the digest -- the font would then be rejected as tampered on the
+# platform that did not author it. `-text` is deliberate: unlike the authoring
+# sources above, these are NOT ours to normalise, and pinning eol=lf would
+# merely move the mismatch to the platform that checked them in.
+#
+# The image and outline formats are detected as binary by content today, which
+# is an accident of them containing NUL bytes rather than a guarantee. Listed
+# explicitly so the guarantee is written down. `.DDS` too: two pages in the
+# corpus carry the uppercase spelling and gitattributes globs are exact.
+*.fnt    -text
+*.tga    -text
+*.dds    -text
+*.DDS    -text
+*.ttf    -text
+*.otf    -text
 
 # Imported compatibility corpora are source artifacts, not Dillen authoring
 # files. Preserve their original bytes, encodings, and line endings verbatim.
