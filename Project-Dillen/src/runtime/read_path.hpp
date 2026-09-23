@@ -17,7 +17,9 @@ class WorldQuerySnapshot;
 enum class ReadPathStatus
 {
     Ok,
-    // RequireOne saw zero or more than one value.
+    // A reducer that requires a value saw none.
+    Empty,
+    // RequireOne saw more than one value.
     NotExactlyOne,
     // A role slot, relation type, component or field slot the path names is
     // not present on the object it arrived at.
@@ -41,6 +43,10 @@ struct ReadPathResult
     std::string message;
     std::int64_t scaled = 0;
     kernel::MechanismValueKind kind = kernel::MechanismValueKind::Integer;
+    // The exact scalar value after reduction. Numeric results additionally
+    // populate `scaled` so arithmetic keeps using the deterministic fixed
+    // point pipeline; every other value kind remains lossless here.
+    kernel::MechanismValue value;
     // Number of values the path reached before reducing. This is what the
     // instruction budget is charged, so a reduce over a thousand provinces
     // costs a thousand units rather than one -- the budget stays a real bound

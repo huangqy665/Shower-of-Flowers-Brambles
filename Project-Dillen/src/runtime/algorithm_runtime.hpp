@@ -136,6 +136,22 @@ struct AlgorithmInvocationResult
         kernel::AlgorithmFailurePolicy::FailInstance;
     AlgorithmBudgetReport budget;
     std::string message;
+    // Where the authored statement that failed was written, when the failure
+    // came from executing one.
+    //
+    // This is the end of the Source Map's runtime leg: the authored span rode
+    // the Semantic IR into the Frozen Bytecode, out of the executor on the
+    // transaction outcome, and stops here, where a diagnostic is read.
+    //
+    // NOT on kernel::AlgorithmFaultState, which is the persisted, digested
+    // fault on the instance. A span is authoring information: it names a
+    // SourceId and an offset in a document that a later Package revision may
+    // have rewritten. Putting it in world state would put it in the save
+    // image and in the determinism digest, which would make two runs of the
+    // same world disagree because somebody reflowed a file. A fault the
+    // player carries forward says WHAT failed; the line it was written on
+    // belongs to the run that saw it fail.
+    kernel::AlgorithmSourceSpan sourceSpan;
     kernel::WorldTransaction transaction;
 
     explicit operator bool() const noexcept;

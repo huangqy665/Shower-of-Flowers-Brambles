@@ -1,7 +1,7 @@
 #include "declarative_algorithm_vm.hpp"
 
 #include "algorithm_runtime.hpp"
-#include "bytecode_transaction.hpp"
+#include "semantic_algorithm_executor.hpp"
 
 #include <utility>
 
@@ -11,12 +11,14 @@ namespace {
 
 DeclarativeAlgorithmResult Failure(
     DeclarativeAlgorithmStatus status,
-    std::string message
+    std::string message,
+    kernel::AlgorithmSourceSpan sourceSpan = {}
 )
 {
     DeclarativeAlgorithmResult result;
     result.status = status;
     result.message = std::move(message);
+    result.sourceSpan = sourceSpan;
     return result;
 }
 
@@ -34,6 +36,8 @@ DeclarativeAlgorithmStatus TranslateStatus(BytecodeTransactionStatus status)
         return DeclarativeAlgorithmStatus::NumericOverflow;
     case BytecodeTransactionStatus::LifecycleTransitionRejected:
         return DeclarativeAlgorithmStatus::LifecycleTransitionRejected;
+    case BytecodeTransactionStatus::InstructionBudgetExceeded:
+        return DeclarativeAlgorithmStatus::InstructionBudgetExceeded;
     }
     return DeclarativeAlgorithmStatus::OperandTypeMismatch;
 }
@@ -82,56 +86,46 @@ DeclarativeAlgorithmResult DeclarativeAlgorithmVm::Execute(
 {
     using namespace kernel;
     const MechanismInstance& instance = context.instance;
-    AlgorithmExecutionBudget& budget = context.budget;
-    const std::vector<AlgorithmBytecodeInstruction>* stage =
-        program.FindStage(entryPoint);
-    if (stage == nullptr)
+    if (!program.semanticProgram)
+    {
+        return Failure(
+            DeclarativeAlgorithmStatus::OperandTypeMismatch,
+            "Compiled declarative program has no resolved Semantic IR"
+        );
+    }
+    if (program.semanticProgram->stages.find(entryPoint)
+        == program.semanticProgram->stages.end())
     {
         return Failure(
             DeclarativeAlgorithmStatus::StageMissing,
-            "Compiled declarative stage is missing"
+            "Compiled Semantic IR stage is missing"
         );
     }
 
     std::vector<MechanismValue> values = instance.values;
     MechanismLifecycleState lifecycle = instance.lifecycle;
-    std::vector<WorldCommand> resultCommands;
-    resultCommands.reserve(stage->size());
-    for (const AlgorithmBytecodeInstruction& instruction : *stage)
+    BytecodeTransactionOutcome outcome = ExecuteSemanticAlgorithmStage(
+        *program.semanticProgram,
+        entryPoint,
+        context,
+        values,
+        lifecycle
+    );
+    if (!outcome)
     {
-        if (!budget.Consume())
-        {
-            return Failure(
-                DeclarativeAlgorithmStatus::InstructionBudgetExceeded,
-                "Declarative instruction budget was exceeded"
-            );
-        }
-        if (!EvaluateBytecodeConditions(instruction, context, values))
-        {
-            continue;
-        }
-        BytecodeTransactionOutcome outcome = EmitBytecodeTransaction(
-            instruction,
-            context,
-            instance,
-            values,
-            lifecycle
+        return Failure(
+            TranslateStatus(outcome.status),
+            std::move(outcome.message),
+            // The failing statement's own span, carried out of the executor.
+            // This is the hop the Source Map was missing: everything below
+            // here is slots and opcodes, everything above is a diagnostic
+            // somebody reads.
+            outcome.sourceSpan
         );
-        if (!outcome)
-        {
-            return Failure(
-                TranslateStatus(outcome.status),
-                std::move(outcome.message)
-            );
-        }
-        for (WorldCommand& command : outcome.commands)
-        {
-            resultCommands.push_back(std::move(command));
-        }
     }
 
     DeclarativeAlgorithmResult result;
-    result.transaction.commands = std::move(resultCommands);
+    result.transaction.commands = std::move(outcome.commands);
     return result;
 }
 

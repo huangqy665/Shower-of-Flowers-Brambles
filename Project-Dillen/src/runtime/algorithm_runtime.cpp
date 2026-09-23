@@ -52,21 +52,31 @@ bool HasContinuation(
     );
 }
 
+// The single funnel every invocation failure goes through.
+//
+// `sourceSpan` is defaulted rather than required because most failures here
+// are about the invocation itself -- a missing program, a capability that is
+// not bound, an executor that threw -- and have no authored line behind them.
+// Only failures raised by executing a statement carry one, and those come from
+// a VM result that already holds it.
 void SetFailure(
     AlgorithmInvocationResult& result,
     AlgorithmInvocationStatus status,
     kernel::AlgorithmFaultCode faultCode,
-    std::string message
+    std::string message,
+    kernel::AlgorithmSourceSpan sourceSpan = {}
 )
 {
     result.status = status;
     result.faultCode = faultCode;
     result.message = std::move(message);
+    result.sourceSpan = sourceSpan;
 }
 
 void SetBudgetFailure(
     AlgorithmInvocationResult& result,
-    const AlgorithmExecutionBudget& budget
+    const AlgorithmExecutionBudget& budget,
+    kernel::AlgorithmSourceSpan sourceSpan = {}
 )
 {
     result.budget = budget.Report();
@@ -74,7 +84,11 @@ void SetBudgetFailure(
         result,
         AlgorithmInvocationStatus::InstructionBudgetExceeded,
         kernel::AlgorithmFaultCode::InstructionBudgetExceeded,
-        "Algorithm instruction budget was exceeded"
+        "Algorithm instruction budget was exceeded",
+        // The statement the budget ran out on, when the executor knew it. A
+        // budget failure is the one a reader most wants located: "too much
+        // work" is useless without "here".
+        sourceSpan
     );
 }
 
@@ -585,7 +599,8 @@ AlgorithmInvocationResult AlgorithmRuntime::Invoke(
                 result,
                 AlgorithmInvocationStatus::DeclarativeProgramMissing,
                 kernel::AlgorithmFaultCode::ContractUnavailable,
-                "Compiled declarative program is missing"
+                "Compiled declarative program is missing for "
+                    + catalog_.Describe(instance.definition)
             );
             return result;
         }
@@ -604,7 +619,7 @@ AlgorithmInvocationResult AlgorithmRuntime::Invoke(
                     == DeclarativeAlgorithmStatus::
                         InstructionBudgetExceeded)
                 {
-                    SetBudgetFailure(result, budget);
+                    SetBudgetFailure(result, budget, execution.sourceSpan);
                 }
                 else
                 {
@@ -613,7 +628,8 @@ AlgorithmInvocationResult AlgorithmRuntime::Invoke(
                         AlgorithmInvocationStatus::
                             DeclarativeExecutionFailed,
                         kernel::AlgorithmFaultCode::ExecutionRejected,
-                        std::move(execution.message)
+                        std::move(execution.message),
+                        execution.sourceSpan
                     );
                 }
                 return result;
@@ -654,7 +670,8 @@ AlgorithmInvocationResult AlgorithmRuntime::Invoke(
                 result,
                 AlgorithmInvocationStatus::DeclarativeProgramMissing,
                 kernel::AlgorithmFaultCode::ContractUnavailable,
-                "Compiled Controlled Script program is missing"
+                "Compiled Controlled Script program is missing for "
+                    + catalog_.Describe(instance.definition)
             );
             return result;
         }

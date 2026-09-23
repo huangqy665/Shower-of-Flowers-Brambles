@@ -25,6 +25,19 @@ BytecodeTransactionOutcome Reject(
     return outcome;
 }
 
+BytecodeTransactionStatus ReadFailureStatus(ReadPathStatus status) noexcept
+{
+    if (status == ReadPathStatus::ArithmeticRejected)
+    {
+        return BytecodeTransactionStatus::NumericOverflow;
+    }
+    if (status == ReadPathStatus::BudgetExceeded)
+    {
+        return BytecodeTransactionStatus::InstructionBudgetExceeded;
+    }
+    return BytecodeTransactionStatus::OperandTypeMismatch;
+}
+
 bool AddWithoutOverflow(
     std::int64_t current,
     std::int64_t operand,
@@ -40,6 +53,67 @@ bool AddWithoutOverflow(
     }
     output = current + operand;
     return true;
+}
+
+BytecodeTransactionOutcome ConvertReadResult(
+    const ReadPathResult& source,
+    kernel::MechanismValueKind destination,
+    kernel::MechanismValue& output
+)
+{
+    using kernel::MechanismValue;
+    using kernel::MechanismValueKind;
+    if (destination == MechanismValueKind::Decimal)
+    {
+        if (source.kind != MechanismValueKind::Integer
+            && source.kind != MechanismValueKind::Decimal)
+        {
+            return Reject(
+                BytecodeTransactionStatus::OperandTypeMismatch,
+                "a non-numeric value cannot be written to a decimal field"
+            );
+        }
+        double stored = 0.0;
+        if (!kernel::InternalToStorage(source.scaled, stored))
+        {
+            return Reject(
+                BytecodeTransactionStatus::NumericOverflow,
+                "computed value does not fit decimal storage"
+            );
+        }
+        output = MechanismValue(stored);
+        return {};
+    }
+    if (destination == MechanismValueKind::Integer)
+    {
+        if (source.kind != MechanismValueKind::Integer
+            && source.kind != MechanismValueKind::Decimal)
+        {
+            return Reject(
+                BytecodeTransactionStatus::OperandTypeMismatch,
+                "a non-numeric value cannot be written to an integer field"
+            );
+        }
+        std::int64_t stored = 0;
+        if (!kernel::InternalToInteger(source.scaled, stored))
+        {
+            return Reject(
+                BytecodeTransactionStatus::NumericOverflow,
+                "computed value does not fit integer storage"
+            );
+        }
+        output = MechanismValue(stored);
+        return {};
+    }
+    if (source.kind != destination)
+    {
+        return Reject(
+            BytecodeTransactionStatus::OperandTypeMismatch,
+            "computed value kind does not match its destination field"
+        );
+    }
+    output = source.value;
+    return {};
 }
 
 }
@@ -139,7 +213,10 @@ bool EvaluateBytecodeConditions(
     return true;
 }
 
-BytecodeTransactionOutcome EmitBytecodeTransaction(
+namespace {
+
+// The body, which returns from a dozen places and knows nothing about spans.
+BytecodeTransactionOutcome EmitBytecodeTransactionBody(
     const kernel::AlgorithmBytecodeInstruction& instruction,
     const AlgorithmInvocationContext& context,
     const kernel::MechanismInstance& instance,
@@ -268,41 +345,11 @@ BytecodeTransactionOutcome EmitBytecodeTransaction(
             if (!computed)
             {
                 return Reject(
-                    computed.status == ReadPathStatus::ArithmeticRejected
-                        ? BytecodeTransactionStatus::NumericOverflow
-                        : BytecodeTransactionStatus::OperandTypeMismatch,
+                    ReadFailureStatus(computed.status),
                     computed.message
                 );
             }
-            if (computed.kind == MechanismValueKind::Decimal)
-            {
-                double stored = 0.0;
-                const kernel::FixedPointValue converted =
-                    kernel::InternalToStorage(computed.scaled, stored);
-                if (!converted)
-                {
-                    return Reject(
-                        BytecodeTransactionStatus::NumericOverflow,
-                        "computed capability payload does not fit decimal "
-                        "storage"
-                    );
-                }
-                payload = MechanismValue(stored);
-            }
-            else
-            {
-                std::int64_t stored = 0;
-                const kernel::FixedPointValue converted =
-                    kernel::InternalToInteger(computed.scaled, stored);
-                if (!converted)
-                {
-                    return Reject(
-                        BytecodeTransactionStatus::NumericOverflow,
-                        "computed capability payload does not fit an integer"
-                    );
-                }
-                payload = MechanismValue(stored);
-            }
+            payload = computed.value;
         }
         MechanismInstanceId targetInstance;
         if (instruction.targetRoleSlot)
@@ -410,9 +457,7 @@ BytecodeTransactionOutcome EmitBytecodeTransaction(
             if (!value)
             {
                 return Reject(
-                    value.status == ReadPathStatus::ArithmeticRejected
-                        ? BytecodeTransactionStatus::NumericOverflow
-                        : BytecodeTransactionStatus::OperandTypeMismatch,
+                    ReadFailureStatus(value.status),
                     value.message
                 );
             }
@@ -423,9 +468,7 @@ BytecodeTransactionOutcome EmitBytecodeTransaction(
                 if (!right)
                 {
                     return Reject(
-                        right.status == ReadPathStatus::ArithmeticRejected
-                            ? BytecodeTransactionStatus::NumericOverflow
-                            : BytecodeTransactionStatus::OperandTypeMismatch,
+                        ReadFailureStatus(right.status),
                         right.message
                     );
                 }
@@ -442,38 +485,14 @@ BytecodeTransactionOutcome EmitBytecodeTransaction(
                     );
                 }
             }
-            if (instruction.componentFieldKind == MechanismValueKind::Decimal)
+            BytecodeTransactionOutcome converted = ConvertReadResult(
+                value,
+                instruction.componentFieldKind,
+                written
+            );
+            if (!converted)
             {
-                double stored = 0.0;
-                if (!kernel::InternalToStorage(value.scaled, stored))
-                {
-                    return Reject(
-                        BytecodeTransactionStatus::NumericOverflow,
-                        "computed value does not fit the decimal storage scale"
-                    );
-                }
-                written = MechanismValue(stored);
-            }
-            else if (instruction.componentFieldKind
-                == MechanismValueKind::Integer)
-            {
-                std::int64_t stored = 0;
-                if (!kernel::InternalToInteger(value.scaled, stored))
-                {
-                    return Reject(
-                        BytecodeTransactionStatus::NumericOverflow,
-                        "computed value does not fit an integer field"
-                    );
-                }
-                written = MechanismValue(stored);
-            }
-            else
-            {
-                return Reject(
-                    BytecodeTransactionStatus::OperandTypeMismatch,
-                    "computed set_component_field requires a numeric "
-                    "Component field"
-                );
+                return converted;
             }
         }
 
@@ -537,9 +556,7 @@ BytecodeTransactionOutcome EmitBytecodeTransaction(
         if (!value)
         {
             return Reject(
-                value.status == ReadPathStatus::ArithmeticRejected
-                    ? BytecodeTransactionStatus::NumericOverflow
-                    : BytecodeTransactionStatus::OperandTypeMismatch,
+                ReadFailureStatus(value.status),
                 value.message
             );
         }
@@ -550,9 +567,7 @@ BytecodeTransactionOutcome EmitBytecodeTransaction(
             if (!right)
             {
                 return Reject(
-                    right.status == ReadPathStatus::ArithmeticRejected
-                        ? BytecodeTransactionStatus::NumericOverflow
-                        : BytecodeTransactionStatus::OperandTypeMismatch,
+                    ReadFailureStatus(right.status),
                     right.message
                 );
             }
@@ -574,41 +589,14 @@ BytecodeTransactionOutcome EmitBytecodeTransaction(
         // Mechanism field's does for SetFieldComputed. The compiler recorded
         // it, so an absent Component cannot make the VM guess.
         MechanismValue written;
-        if (instruction.componentFieldKind == MechanismValueKind::Decimal)
+        BytecodeTransactionOutcome converted = ConvertReadResult(
+            value,
+            instruction.componentFieldKind,
+            written
+        );
+        if (!converted)
         {
-            double stored = 0.0;
-            const kernel::FixedPointValue quantised =
-                kernel::InternalToStorage(value.scaled, stored);
-            if (!quantised)
-            {
-                return Reject(
-                    BytecodeTransactionStatus::NumericOverflow,
-                    "computed value does not fit the decimal storage scale"
-                );
-            }
-            written = MechanismValue(stored);
-        }
-        else if (instruction.componentFieldKind == MechanismValueKind::Integer)
-        {
-            std::int64_t stored = 0;
-            const kernel::FixedPointValue whole =
-                kernel::InternalToInteger(value.scaled, stored);
-            if (!whole)
-            {
-                return Reject(
-                    BytecodeTransactionStatus::NumericOverflow,
-                    "computed value does not fit an integer field"
-                );
-            }
-            written = MechanismValue(stored);
-        }
-        else
-        {
-            return Reject(
-                BytecodeTransactionStatus::OperandTypeMismatch,
-                "computed set_component_field requires a numeric Component "
-                "field"
-            );
+            return converted;
         }
 
         // Absolute, not a delta. Unlike a Mechanism field, a Component field
@@ -643,9 +631,7 @@ BytecodeTransactionOutcome EmitBytecodeTransaction(
         if (!value)
         {
             return Reject(
-                value.status == ReadPathStatus::ArithmeticRejected
-                    ? BytecodeTransactionStatus::NumericOverflow
-                    : BytecodeTransactionStatus::OperandTypeMismatch,
+                ReadFailureStatus(value.status),
                 value.message
             );
         }
@@ -656,9 +642,7 @@ BytecodeTransactionOutcome EmitBytecodeTransaction(
             if (!right)
             {
                 return Reject(
-                    right.status == ReadPathStatus::ArithmeticRejected
-                        ? BytecodeTransactionStatus::NumericOverflow
-                        : BytecodeTransactionStatus::OperandTypeMismatch,
+                    ReadFailureStatus(right.status),
                     right.message
                 );
             }
@@ -680,6 +664,29 @@ BytecodeTransactionOutcome EmitBytecodeTransaction(
         // expression into an integer field rounds to the integer, it does not
         // silently change the field's kind out from under the schema.
         const MechanismValue& currentValue = values[instruction.field.value];
+        if (instruction.opcode == AlgorithmBytecodeOpcode::SetFieldComputed
+            && !instruction.hasRight)
+        {
+            MechanismValue written;
+            BytecodeTransactionOutcome converted = ConvertReadResult(
+                value,
+                currentValue.Kind(),
+                written
+            );
+            if (!converted)
+            {
+                return converted;
+            }
+            values[instruction.field.value] = written;
+            resultCommands.push_back(WorldCommand::Mechanism(
+                MechanismCommand::SetField(
+                    instance.id,
+                    instruction.field,
+                    std::move(written)
+                )
+            ));
+            return outcome;
+        }
         const bool destinationIsDecimal =
             std::get_if<double>(&currentValue.data) != nullptr;
         const bool destinationIsInteger =
@@ -892,6 +899,30 @@ BytecodeTransactionOutcome EmitBytecodeTransaction(
             std::move(next)
         )
     ));
+    return outcome;
+}
+
+}
+
+BytecodeTransactionOutcome EmitBytecodeTransaction(
+    const kernel::AlgorithmBytecodeInstruction& instruction,
+    const AlgorithmInvocationContext& context,
+    const kernel::MechanismInstance& instance,
+    std::vector<kernel::MechanismValue>& values,
+    kernel::MechanismLifecycleState& lifecycle
+)
+{
+    // Stamped once, at the exit.
+    //
+    // The body returns from a dozen places, several of them inside switch
+    // arms that will grow as opcodes are added. Setting the span at each
+    // return would mean every future opcode has to remember, and the one that
+    // forgets produces a fault with no location and no sign that anything is
+    // missing -- which is precisely how the span came to be dropped at the
+    // bytecode boundary in the first place.
+    BytecodeTransactionOutcome outcome = EmitBytecodeTransactionBody(
+        instruction, context, instance, values, lifecycle);
+    outcome.sourceSpan = instruction.sourceSpan;
     return outcome;
 }
 

@@ -9,6 +9,10 @@ dillen_add_component(
         bytecode_transaction.hpp
         read_path.cpp
         read_path.hpp
+        query_evaluator.cpp
+        query_evaluator.hpp
+        semantic_algorithm_executor.cpp
+        semantic_algorithm_executor.hpp
         controlled_script_vm.cpp
         controlled_script_vm.hpp
         declarative_algorithm_vm.cpp

@@ -51,6 +51,30 @@ ReadPathResult FromFixedPoint(
     result.scaled = value.scaled;
     result.kind = kind;
     result.visited = visited;
+    if (kind == MechanismValueKind::Decimal)
+    {
+        double stored = 0.0;
+        if (!kernel::InternalToStorage(value.scaled, stored))
+        {
+            return Reject(
+                ReadPathStatus::ArithmeticRejected,
+                "fixed-point value does not fit decimal storage"
+            );
+        }
+        result.value = kernel::MechanismValue(stored);
+    }
+    else
+    {
+        std::int64_t stored = 0;
+        if (!kernel::InternalToInteger(value.scaled, stored))
+        {
+            return Reject(
+                ReadPathStatus::ArithmeticRejected,
+                "fixed-point value does not fit integer storage"
+            );
+        }
+        result.value = kernel::MechanismValue(stored);
+    }
     return result;
 }
 
@@ -97,25 +121,15 @@ MechanismValueKind WidenKind(MechanismValueKind first, MechanismValueKind second
 // Collects every value a path reaches, before reduction.
 struct Collected
 {
-    std::vector<std::int64_t> scaled;
-    MechanismValueKind kind = MechanismValueKind::Integer;
-    bool sawDecimal = false;
+    std::vector<kernel::MechanismValue> values;
     bool failed = false;
+    ReadPathStatus failureStatus = ReadPathStatus::KindMismatch;
     std::string message;
 };
 
 void Take(Collected& out, const kernel::MechanismValue& value)
 {
-    std::int64_t scaled = 0;
-    MechanismValueKind kind = MechanismValueKind::Integer;
-    if (!ToScaled(value, scaled, kind))
-    {
-        out.failed = true;
-        out.message = "read path reached a value that is not numeric";
-        return;
-    }
-    out.sawDecimal = out.sawDecimal || kind == MechanismValueKind::Decimal;
-    out.scaled.push_back(scaled);
+    out.values.push_back(value);
 }
 
 // Reads the terminal off one reference, which is either a Mechanism Instance
@@ -134,6 +148,7 @@ void TakeFromReference(
         if (reference.kind != kernel::MechanismReferenceKind::MechanismInstance)
         {
             out.failed = true;
+            out.failureStatus = ReadPathStatus::KindMismatch;
             out.message = "read path expected a Mechanism Instance reference";
             return;
         }
@@ -144,6 +159,7 @@ void TakeFromReference(
         if (value == nullptr)
         {
             out.failed = true;
+            out.failureStatus = ReadPathStatus::TargetMissing;
             out.message = "read path target Mechanism field is missing";
             return;
         }
@@ -153,6 +169,7 @@ void TakeFromReference(
     if (reference.kind != kernel::MechanismReferenceKind::Entity)
     {
         out.failed = true;
+        out.failureStatus = ReadPathStatus::KindMismatch;
         out.message = "read path expected an Entity reference";
         return;
     }
@@ -168,6 +185,7 @@ void TakeFromReference(
         if (value == nullptr)
         {
             out.failed = true;
+            out.failureStatus = ReadPathStatus::TargetMissing;
             out.message = "read path target Component field is missing";
             return;
         }
@@ -201,6 +219,7 @@ void TakeFromReference(
         if (value == nullptr)
         {
             out.failed = true;
+            out.failureStatus = ReadPathStatus::TargetMissing;
             out.message =
                 "read path target Component field is missing across a Relation";
             return;
@@ -336,10 +355,10 @@ ReadPathResult EvaluateReadPath(
 
     if (collected.failed)
     {
-        return Reject(ReadPathStatus::KindMismatch, collected.message);
+        return Reject(collected.failureStatus, collected.message);
     }
 
-    const std::size_t visited = collected.scaled.size();
+    const std::size_t visited = collected.values.size();
     if (visited > 1)
     {
         // The first value is already paid for by the instruction itself; only
@@ -358,10 +377,6 @@ ReadPathResult EvaluateReadPath(
             );
         }
     }
-    const MechanismValueKind kind = collected.sawDecimal
-        ? MechanismValueKind::Decimal
-        : MechanismValueKind::Integer;
-
     switch (path.reduce)
     {
     case kernel::AlgorithmReduce::Count:
@@ -376,7 +391,14 @@ ReadPathResult EvaluateReadPath(
         return result;
     }
     case kernel::AlgorithmReduce::RequireOne:
-        if (visited != 1)
+        if (visited == 0)
+        {
+            return Reject(
+                ReadPathStatus::Empty,
+                "read path reached no values where exactly one is required"
+            );
+        }
+        if (visited > 1)
         {
             return Reject(
                 ReadPathStatus::NotExactlyOne,
@@ -387,16 +409,38 @@ ReadPathResult EvaluateReadPath(
         }
         {
             ReadPathResult result;
-            result.scaled = collected.scaled.front();
-            result.kind = kind;
+            result.value = collected.values.front();
+            result.kind = result.value.Kind();
             result.visited = visited;
+            if (result.kind == MechanismValueKind::Integer
+                || result.kind == MechanismValueKind::Decimal)
+            {
+                if (!ToScaled(result.value, result.scaled, result.kind))
+                {
+                    return Reject(
+                        ReadPathStatus::ArithmeticRejected,
+                        "numeric read is outside the fixed-point range"
+                    );
+                }
+            }
             return result;
         }
     case kernel::AlgorithmReduce::Sum:
     {
         std::int64_t total = 0;
-        for (const std::int64_t term : collected.scaled)
+        MechanismValueKind kind = MechanismValueKind::Integer;
+        for (const kernel::MechanismValue& value : collected.values)
         {
+            std::int64_t term = 0;
+            MechanismValueKind termKind = MechanismValueKind::Integer;
+            if (!ToScaled(value, term, termKind))
+            {
+                return Reject(
+                    ReadPathStatus::KindMismatch,
+                    "sum requires numeric values"
+                );
+            }
+            kind = WidenKind(kind, termKind);
             const kernel::FixedPointValue next =
                 kernel::FixedAdd(total, term);
             if (!next)
@@ -405,11 +449,11 @@ ReadPathResult EvaluateReadPath(
             }
             total = next.scaled;
         }
-        ReadPathResult result;
-        result.scaled = total;
-        result.kind = kind;
-        result.visited = visited;
-        return result;
+        return FromFixedPoint(
+            kernel::FixedPointValue{total, kernel::FixedPointStatus::Ok},
+            kind,
+            visited
+        );
     }
     case kernel::AlgorithmReduce::Minimum:
     case kernel::AlgorithmReduce::Maximum:
@@ -417,24 +461,45 @@ ReadPathResult EvaluateReadPath(
         if (visited == 0)
         {
             return Reject(
-                ReadPathStatus::NotExactlyOne,
+                ReadPathStatus::Empty,
                 "min/max over an empty set has no value"
             );
         }
         const bool wantMinimum =
             path.reduce == kernel::AlgorithmReduce::Minimum;
-        std::int64_t best = collected.scaled.front();
-        for (const std::int64_t candidate : collected.scaled)
+        std::int64_t best = 0;
+        MechanismValueKind kind = MechanismValueKind::Integer;
+        if (!ToScaled(collected.values.front(), best, kind))
         {
+            return Reject(
+                ReadPathStatus::KindMismatch,
+                "min/max requires numeric values"
+            );
+        }
+        for (std::size_t index = 1; index < collected.values.size(); ++index)
+        {
+            std::int64_t candidate = 0;
+            MechanismValueKind candidateKind = MechanismValueKind::Integer;
+            if (!ToScaled(
+                    collected.values[index],
+                    candidate,
+                    candidateKind))
+            {
+                return Reject(
+                    ReadPathStatus::KindMismatch,
+                    "min/max requires numeric values"
+                );
+            }
+            kind = WidenKind(kind, candidateKind);
             best = wantMinimum
                 ? std::min(best, candidate)
                 : std::max(best, candidate);
         }
-        ReadPathResult result;
-        result.scaled = best;
-        result.kind = kind;
-        result.visited = visited;
-        return result;
+        return FromFixedPoint(
+            kernel::FixedPointValue{best, kernel::FixedPointStatus::Ok},
+            kind,
+            visited
+        );
     }
     }
     return Reject(ReadPathStatus::TargetMissing, "unknown reducer");
@@ -446,6 +511,17 @@ ReadPathResult ApplyBinaryOperator(
     const ReadPathResult& right
 )
 {
+    const bool leftNumeric = left.kind == MechanismValueKind::Integer
+        || left.kind == MechanismValueKind::Decimal;
+    const bool rightNumeric = right.kind == MechanismValueKind::Integer
+        || right.kind == MechanismValueKind::Decimal;
+    if (!leftNumeric || !rightNumeric)
+    {
+        return Reject(
+            ReadPathStatus::KindMismatch,
+            "binary arithmetic requires numeric operands"
+        );
+    }
     const MechanismValueKind kind = WidenKind(left.kind, right.kind);
     const std::size_t visited = left.visited + right.visited;
     switch (op)
@@ -483,9 +559,40 @@ bool CompareReads(
     const ReadPathResult& right
 )
 {
-    // Both sides are already at the same internal scale, so an ordered
-    // comparison is an ordinary integer comparison -- no epsilon, no
-    // representation surprises.
+    const bool leftNumeric = left.kind == MechanismValueKind::Integer
+        || left.kind == MechanismValueKind::Decimal;
+    const bool rightNumeric = right.kind == MechanismValueKind::Integer
+        || right.kind == MechanismValueKind::Decimal;
+    if (!leftNumeric || !rightNumeric)
+    {
+        if (op == kernel::AlgorithmCompareOperator::Equal)
+        {
+            return left.value == right.value;
+        }
+        if (op == kernel::AlgorithmCompareOperator::NotEqual)
+        {
+            return left.value != right.value;
+        }
+        const auto* leftString = std::get_if<std::string>(&left.value.data);
+        const auto* rightString = std::get_if<std::string>(&right.value.data);
+        if (leftString == nullptr || rightString == nullptr)
+        {
+            return false;
+        }
+        switch (op)
+        {
+        case kernel::AlgorithmCompareOperator::Less:
+            return *leftString < *rightString;
+        case kernel::AlgorithmCompareOperator::LessOrEqual:
+            return *leftString <= *rightString;
+        case kernel::AlgorithmCompareOperator::Greater:
+            return *leftString > *rightString;
+        case kernel::AlgorithmCompareOperator::GreaterOrEqual:
+            return *leftString >= *rightString;
+        default:
+            return false;
+        }
+    }
     switch (op)
     {
     case kernel::AlgorithmCompareOperator::Equal:

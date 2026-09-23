@@ -28,6 +28,12 @@ struct DeclarativeAlgorithmResult
         DeclarativeAlgorithmStatus::Completed;
     kernel::WorldTransaction transaction;
     std::string message;
+    // Where the authored statement that failed was written.
+    //
+    // Empty on success and on the two failures raised before any statement
+    // runs (no Semantic IR, missing stage) -- those are faults of the program
+    // as a whole and have no one line to blame.
+    kernel::AlgorithmSourceSpan sourceSpan;
 
     explicit operator bool() const noexcept;
 };

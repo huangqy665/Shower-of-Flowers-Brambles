@@ -20,7 +20,8 @@ enum class BytecodeTransactionStatus
     InvalidFieldSlot,
     OperandTypeMismatch,
     NumericOverflow,
-    LifecycleTransitionRejected
+    LifecycleTransitionRejected,
+    InstructionBudgetExceeded
 };
 
 struct BytecodeTransactionOutcome
@@ -28,6 +29,10 @@ struct BytecodeTransactionOutcome
     BytecodeTransactionStatus status = BytecodeTransactionStatus::Ok;
     std::string message;
     std::vector<kernel::WorldCommand> commands;
+    // The instruction's own span, stamped on EVERY outcome rather than only
+    // on failures -- see EmitBytecodeTransaction for why it is set at the
+    // exit instead of at each return.
+    kernel::AlgorithmSourceSpan sourceSpan;
 
     explicit operator bool() const noexcept
     {

@@ -1,6 +1,6 @@
 #include "controlled_script_vm.hpp"
 
-#include "bytecode_transaction.hpp"
+#include "semantic_algorithm_executor.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -188,7 +188,10 @@ ControlledScriptResult ControlledScriptVm::Execute(
             );
             return result;
         }
-        if (!context.budget.Consume())
+        const kernel::ControlledScriptInstruction& instruction =
+            (*stage)[programCounter];
+        if (instruction.opcode != kernel::ControlledScriptOpcode::Transact
+            && !context.budget.Consume())
         {
             return Failure(
                 ControlledScriptStatus::InstructionBudgetExceeded,
@@ -197,8 +200,6 @@ ControlledScriptResult ControlledScriptVm::Execute(
         }
         ++sliceInstructions;
 
-        const kernel::ControlledScriptInstruction& instruction =
-            (*stage)[programCounter];
         std::uint32_t next = programCounter + 1;
         switch (instruction.opcode)
         {
@@ -321,15 +322,18 @@ ControlledScriptResult ControlledScriptVm::Execute(
             );
             return result;
         case kernel::ControlledScriptOpcode::Transact:
-            if (EvaluateBytecodeConditions(
-                    instruction.transact,
-                    context,
-                    fields))
+            if (!instruction.semanticEffectBlock)
             {
-                BytecodeTransactionOutcome outcome = EmitBytecodeTransaction(
-                    instruction.transact,
+                return Failure(
+                    ControlledScriptStatus::ExecutionRejected,
+                    "Controlled Script transaction has no Semantic Effect Block"
+                );
+            }
+            {
+                BytecodeTransactionOutcome outcome = ExecuteSemanticEffectBlock(
+                    *instruction.semanticEffectBlock,
+                    instruction.semanticContextSlotCount,
                     context,
-                    context.instance,
                     fields,
                     lifecycle
                 );
