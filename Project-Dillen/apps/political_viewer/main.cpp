@@ -80,12 +80,12 @@ void AppendStatusLine(
     }
 }
 
-const kernel::PresentationAsset* FindAsset(
-    const std::vector<kernel::PresentationAsset>& assets,
+const presentation_contract::PresentationAsset* FindAsset(
+    const std::vector<presentation_contract::PresentationAsset>& assets,
     const std::string& kind
 )
 {
-    for (const kernel::PresentationAsset& asset : assets)
+    for (const presentation_contract::PresentationAsset& asset : assets)
     {
         if (asset.kind == kind)
         {
@@ -156,59 +156,59 @@ int main(int argc, char** argv)
         return 1;
     }
 
-    const kernel::PresentationAsset* rasterAsset =
+    const presentation_contract::PresentationAsset* rasterAsset =
         FindAsset(session.PresentationAssets(), "map_index_raster");
-    const kernel::PresentationAsset* idAsset =
+    const presentation_contract::PresentationAsset* idAsset =
         FindAsset(session.PresentationAssets(), "map_province_ids");
-    const kernel::PresentationAsset* modeAsset =
+    const presentation_contract::PresentationAsset* modeAsset =
         FindAsset(session.PresentationAssets(), "map_mode_set");
-    const kernel::PresentationAsset* fontAsset =
+    const presentation_contract::PresentationAsset* fontAsset =
         FindAsset(session.PresentationAssets(), "font");
-    const kernel::PresentationAsset* terrainAsset =
+    const presentation_contract::PresentationAsset* terrainAsset =
         FindAsset(session.PresentationAssets(), "map_terrain_raster");
-    const kernel::PresentationAsset* terrainRawAsset =
+    const presentation_contract::PresentationAsset* terrainRawAsset =
         FindAsset(session.PresentationAssets(), "map_terrain_raw");
-    const kernel::PresentationAsset* waterAsset =
+    const presentation_contract::PresentationAsset* waterAsset =
         FindAsset(session.PresentationAssets(), "map_water_raster");
-    const kernel::PresentationAsset* landCoverageAsset =
+    const presentation_contract::PresentationAsset* landCoverageAsset =
         FindAsset(session.PresentationAssets(), "map_land_coverage_raster");
-    const kernel::PresentationAsset* riverWidthAsset =
+    const presentation_contract::PresentationAsset* riverWidthAsset =
         FindAsset(session.PresentationAssets(), "map_river_width_raster");
-    const kernel::PresentationAsset* detailAsset =
+    const presentation_contract::PresentationAsset* detailAsset =
         FindAsset(session.PresentationAssets(), "map_detail_texture");
-    const kernel::PresentationAsset* detailAlphaAsset =
+    const presentation_contract::PresentationAsset* detailAlphaAsset =
         FindAsset(session.PresentationAssets(), "map_detail_alpha");
-    const kernel::PresentationAsset* colormapAsset =
+    const presentation_contract::PresentationAsset* colormapAsset =
         FindAsset(session.PresentationAssets(), "map_colormap");
-    const kernel::PresentationAsset* colormapCloseAsset =
+    const presentation_contract::PresentationAsset* colormapCloseAsset =
         FindAsset(session.PresentationAssets(), "map_colormap_close");
-    const kernel::PresentationAsset* colormapNearAsset =
+    const presentation_contract::PresentationAsset* colormapNearAsset =
         FindAsset(session.PresentationAssets(), "map_colormap_near");
-    const kernel::PresentationAsset* politicalReliefAsset =
+    const presentation_contract::PresentationAsset* politicalReliefAsset =
         FindAsset(session.PresentationAssets(), "map_political_relief");
-    const kernel::PresentationAsset* colormapWaterAsset =
+    const presentation_contract::PresentationAsset* colormapWaterAsset =
         FindAsset(session.PresentationAssets(), "map_colormap_water");
-    const kernel::PresentationAsset* oceanAsset =
+    const presentation_contract::PresentationAsset* oceanAsset =
         FindAsset(session.PresentationAssets(), "map_ocean_texture");
-    const kernel::PresentationAsset* waterBlurAsset =
+    const presentation_contract::PresentationAsset* waterBlurAsset =
         FindAsset(session.PresentationAssets(), "map_water_blur");
-    const kernel::PresentationAsset* baseAsset =
+    const presentation_contract::PresentationAsset* baseAsset =
         FindAsset(session.PresentationAssets(), "map_base_texture");
-    const kernel::PresentationAsset* grainNoiseAsset =
+    const presentation_contract::PresentationAsset* grainNoiseAsset =
         FindAsset(session.PresentationAssets(), "map_grain_noise");
-    const kernel::PresentationAsset* seaNormalAsset =
+    const presentation_contract::PresentationAsset* seaNormalAsset =
         FindAsset(session.PresentationAssets(), "map_sea_normal");
-    const kernel::PresentationAsset* shimmerNoiseAsset =
+    const presentation_contract::PresentationAsset* shimmerNoiseAsset =
         FindAsset(session.PresentationAssets(), "map_shimmer_noise");
-    const kernel::PresentationAsset* overlayTileAsset =
+    const presentation_contract::PresentationAsset* overlayTileAsset =
         FindAsset(session.PresentationAssets(), "map_overlay_tile");
-    const kernel::PresentationAsset* borderAtlasAsset =
+    const presentation_contract::PresentationAsset* borderAtlasAsset =
         FindAsset(session.PresentationAssets(), "map_border_atlas");
-    const kernel::PresentationAsset* regionGroupsAsset =
+    const presentation_contract::PresentationAsset* regionGroupsAsset =
         FindAsset(session.PresentationAssets(), "map_boundary_groups");
-    const kernel::PresentationAsset* riverBodyAsset =
+    const presentation_contract::PresentationAsset* riverBodyAsset =
         FindAsset(session.PresentationAssets(), "map_river_body_texture");
-    const kernel::PresentationAsset* riverMovementAsset =
+    const presentation_contract::PresentationAsset* riverMovementAsset =
         FindAsset(session.PresentationAssets(), "map_river_movement_texture");
     if (rasterAsset == nullptr || idAsset == nullptr || modeAsset == nullptr)
     {
@@ -344,7 +344,8 @@ int main(int argc, char** argv)
     // terrain is blended in with T, just as the underlying partition does.
     for (std::size_t at = 0; at < modes.Count(); ++at)
     {
-        const kernel::CompiledAlgorithmReadPath& path = modes.Mode(at).path;
+        const kernel::CompiledAlgorithmReadPath& path =
+            modes.Mode(at).query.entityPath;
         if (path.root != kernel::AlgorithmReadRoot::SubjectEntity
             || !path.traverseRelation)
         {

@@ -103,8 +103,8 @@ int main()
     }
     // The Presentation Package owns more than one asset now -- the raster and
     // the UI binding -- so it is found by kind, not by position.
-    const kernel::PresentationAsset* rasterAsset = nullptr;
-    for (const kernel::PresentationAsset& asset : session.PresentationAssets())
+    const presentation_contract::PresentationAsset* rasterAsset = nullptr;
+    for (const presentation_contract::PresentationAsset& asset : session.PresentationAssets())
     {
         if (asset.kind == "map_index_raster")
         {
@@ -148,8 +148,8 @@ int main()
     // Raster index -> Entity, from the id table the Package ships and the
     // source_id the world carries.
     presentation::MapEntityIndex entityIndex;
-    const kernel::PresentationAsset* idAsset = nullptr;
-    for (const kernel::PresentationAsset& asset : session.PresentationAssets())
+    const presentation_contract::PresentationAsset* idAsset = nullptr;
+    for (const presentation_contract::PresentationAsset& asset : session.PresentationAssets())
     {
         if (asset.kind == "map_province_ids")
         {
@@ -289,8 +289,8 @@ int main()
     presentation::PresentationCompiler compiler;
     presentation::FrozenPresentationCatalog presentationCatalog;
     presentation::ControlTree tree;
-    const kernel::PresentationAsset* bindingAsset = nullptr;
-    for (const kernel::PresentationAsset& asset : session.PresentationAssets())
+    const presentation_contract::PresentationAsset* bindingAsset = nullptr;
+    for (const presentation_contract::PresentationAsset& asset : session.PresentationAssets())
     {
         if (asset.kind == "ui_binding")
         {
@@ -323,9 +323,7 @@ int main()
             != presentation::MapCommandStatus::Ok
         || panel.Bind(
                session.Catalog(),
-               tree.Definition(),
-               tree.BoundFields(),
-               tree.View().boundFieldSlots,
+               tree.View(),
                message)
             != presentation::MechanismPanelStatus::Ok)
     {
@@ -480,7 +478,7 @@ int main()
         // is asked one question -- did the overlay land on the pixels the
         // layout named.
         presentation::TextAtlas atlas;
-        const kernel::PresentationAsset* fontAsset =
+        const presentation_contract::PresentationAsset* fontAsset =
             presentationCatalog.FindAsset("font");
         Check(fontAsset != nullptr, "the Package is missing the font");
         if (fontAsset != nullptr
@@ -774,7 +772,7 @@ int main()
                 intent.capability = kernel::StableCapabilityId(
                     "dillen.map.site_development");
                 intent.capabilityVersion = 1;
-                intent.field = tree.View().boundFieldSlots.front();
+                intent.field = tree.View().bindings.front().slot;
                 intent.delta = 1 + static_cast<std::int64_t>(index % 7);
                 kernel::WorldTransaction transaction;
                 Check(parityTranslator.Translate(intent, transaction)

@@ -79,12 +79,12 @@ void AppendStatusLine(
     }
 }
 
-const kernel::PresentationAsset* FindAsset(
-    const std::vector<kernel::PresentationAsset>& assets,
+const presentation_contract::PresentationAsset* FindAsset(
+    const std::vector<presentation_contract::PresentationAsset>& assets,
     const std::string& kind
 )
 {
-    for (const kernel::PresentationAsset& asset : assets)
+    for (const presentation_contract::PresentationAsset& asset : assets)
     {
         if (asset.kind == kind)
         {
@@ -145,13 +145,13 @@ int main(int argc, char** argv)
         return 1;
     }
 
-    const kernel::PresentationAsset* rasterAsset =
+    const presentation_contract::PresentationAsset* rasterAsset =
         FindAsset(session.PresentationAssets(), "map_index_raster");
-    const kernel::PresentationAsset* idAsset =
+    const presentation_contract::PresentationAsset* idAsset =
         FindAsset(session.PresentationAssets(), "map_province_ids");
-    const kernel::PresentationAsset* modeAsset =
+    const presentation_contract::PresentationAsset* modeAsset =
         FindAsset(session.PresentationAssets(), "map_mode_set");
-    const kernel::PresentationAsset* fontAsset =
+    const presentation_contract::PresentationAsset* fontAsset =
         FindAsset(session.PresentationAssets(), "font");
     if (rasterAsset == nullptr || idAsset == nullptr || modeAsset == nullptr)
     {

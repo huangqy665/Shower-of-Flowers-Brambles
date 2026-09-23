@@ -224,7 +224,11 @@ int main()
     // map -- regions, borders, a raster and an id table -- which is what
     // province_map_emitter_probe loads.
     adapter::DemoProductionSlice slice;
-    slice.fontPath = fs::path("Dillen-Game/presentation/fonts")
+    // The font corpus is a Presentation Package now, so its payloads sit under
+    // that Package's `assets/` -- see Dillen-Game/presentation/fonts. This
+    // reads one of them as a plain file; the emitter copies it into the map
+    // Package it is building.
+    slice.fontPath = fs::path("Dillen-Game/presentation/fonts/assets")
         / "RobotoMono-Regular.ttf";
     options.slice = slice;
     options.terrainDetailSheet =

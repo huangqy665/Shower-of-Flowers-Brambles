@@ -15,14 +15,14 @@
 if(DILLEN_BUILD_STANDALONE_RUNTIME)
     # No presentation dependency: raw raster import and the headless map
     # scale/performance probe both build without a window or a GL context.
-    dillen_add_probe(province_raster_import_probe dillen::adapter)
+    dillen_add_probe(province_raster_import_probe dillen::map_adapter)
     dillen_add_probe(world_map_scale_probe dillen::host)
 
     if(DILLEN_BUILD_PRESENTATION)
-        dillen_add_probe(world_map_content_probe dillen::adapter)
+        dillen_add_probe(world_map_content_probe dillen::map_adapter)
         dillen_add_probe(
             province_map_emitter_probe
-            dillen::adapter
+            dillen::map_adapter
             dillen::host
         )
         dillen_add_probe(
@@ -83,6 +83,32 @@ if(DILLEN_BUILD_STANDALONE_RUNTIME)
                     WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}/.."
                     SKIP_RETURN_CODE 77
             )
+
+            # The GUI pass, on real pixels.
+            #
+            # Links SDL directly, which no other probe does, because it needs
+            # a GL context and GuiRenderer deliberately does not create one --
+            # in a real frame the window belongs to the host that also owns
+            # the map. Everything upstream of the GL call is gated headless by
+            # gui_interpreter_probe, gui_draw_list_probe and
+            # gui_vertex_builder_probe; what only this can say is that the
+            # state the renderer sets matches what those vertices assume.
+            add_executable(gui_renderer_smoke "gui_renderer_smoke.cpp")
+            dillen_configure_target(gui_renderer_smoke)
+            target_link_libraries(
+                gui_renderer_smoke
+                PRIVATE
+                    dillen::presentation::gl
+                    dillen::presentation::gui
+                    SDL3::SDL3-static
+            )
+            add_test(NAME gui_renderer_smoke COMMAND gui_renderer_smoke)
+            set_tests_properties(
+                gui_renderer_smoke
+                PROPERTIES
+                    WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}/.."
+                    SKIP_RETURN_CODE 77
+            )
         endif()
         # TEMPORARY diagnostic, not a CTest probe -- see the header comment
         # in river_ribbon_probe.cpp. Meant to be removed once the river
@@ -99,7 +125,7 @@ if(DILLEN_BUILD_STANDALONE_RUNTIME)
             map_index_raster_probe
             dillen::host
             dillen::presentation
-            dillen::adapter
+            dillen::map_adapter
         )
         dillen_add_probe(
             province_projection_probe

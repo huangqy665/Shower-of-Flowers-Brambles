@@ -130,8 +130,8 @@ int main()
     // the content is spelled rather than a lookup.
     std::string message;
     presentation::MapEntityIndex entities;
-    const kernel::PresentationAsset* idAsset = nullptr;
-    for (const kernel::PresentationAsset& asset : session.PresentationAssets())
+    const presentation_contract::PresentationAsset* idAsset = nullptr;
+    for (const presentation_contract::PresentationAsset& asset : session.PresentationAssets())
     {
         if (asset.kind == "map_province_ids")
         {

@@ -121,7 +121,7 @@ bool BindEntities(
     std::string& message
 )
 {
-    for (const kernel::PresentationAsset& asset : session.PresentationAssets())
+    for (const presentation_contract::PresentationAsset& asset : session.PresentationAssets())
     {
         if (asset.kind != "map_province_ids")
         {
@@ -438,17 +438,19 @@ int main()
     // What has to hold is that it reports the AUTHORITATIVE state: the level a
     // command moved, and the output the algorithm derived from it on the
     // following tick.
-    // The panel binds to a Definition and a set of resolved slots, not to a
-    // list of names. A compiled view supplies both; this probe has no view, so
-    // it resolves them the same way the Compiler would and asserts they exist.
+    // The panel binds to a compiled view: the Definition it resolved against
+    // and the Query Bindings it already compiled. This probe has no view, so
+    // it builds the smallest honest one -- doing explicitly what the Compiler
+    // does, which is also what the panel used to do for itself and no longer
+    // does.
     const kernel::MechanismDefinitionId siteDefinition =
         kernel::StableMechanismDefinitionId(
             kernel::StableMechanismTypeId("dillen.map.production_site"),
             "dillen.map.site"
         );
-    const std::vector<std::string> panelFields{"level", "output"};
-    std::vector<kernel::MechanismFieldSlotId> panelSlots;
-    for (const std::string& field : panelFields)
+    presentation::CompiledPresentationView panelView;
+    panelView.definition = siteDefinition;
+    for (const std::string& field : {std::string("level"), std::string("output")})
     {
         const auto slot = session.Catalog().ResolveDefinitionFieldSlot(
             siteDefinition,
@@ -456,16 +458,24 @@ int main()
         );
         Check(static_cast<bool>(slot),
             "the Ruleset has no field '" + field + "' on the site Definition");
-        panelSlots.push_back(slot ? *slot : kernel::MechanismFieldSlotId{});
+        kernel::QueryBindingDefinition definition;
+        definition.subject = kernel::QuerySubjectKind::MechanismInstance;
+        definition.mechanismDefinition = siteDefinition;
+        definition.field = field;
+        presentation::CompiledViewBinding binding;
+        binding.field = field;
+        binding.slot = slot ? *slot : kernel::MechanismFieldSlotId{};
+        Check(kernel::CompileQueryBinding(
+                  definition,
+                  session.Catalog(),
+                  binding.query,
+                  message),
+            "the site field '" + field + "' did not compile: " + message);
+        panelView.bindings.push_back(std::move(binding));
     }
 
     presentation::MechanismPanel panel;
-    Check(panel.Bind(
-              session.Catalog(),
-              siteDefinition,
-              panelFields,
-              panelSlots,
-              message)
+    Check(panel.Bind(session.Catalog(), panelView, message)
             == presentation::MechanismPanelStatus::Ok,
         "the panel failed to bind: " + message);
 

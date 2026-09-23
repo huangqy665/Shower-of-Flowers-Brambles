@@ -4,10 +4,18 @@
 #include <iostream>
 #include <memory>
 #include <string>
+#include <unordered_set>
 #include <vector>
 
 #include "client_state.hpp"
 #include "control_tree.hpp"
+#include "gui_action_bridge.hpp"
+#include "gui_asset_catalog.hpp"
+#include "gui_draw_list.hpp"
+#include "gui_renderer.hpp"
+#include "gui_render_queue.hpp"
+#include "gui_runtime.hpp"
+#include "gui_vertex_builder.hpp"
 #include "map_camera_controller.hpp"
 #include "map_command.hpp"
 #include "map_entity_index.hpp"
@@ -48,6 +56,8 @@ const fs::path kMapContractsRoot = kGameRoot / "map/contracts";
 const fs::path kMapMechanismRoot = kGameRoot / "production/map_world";
 const fs::path kMapWorldRoot = kGameRoot / "map/world";
 const fs::path kMapPresentationRoot = kGameRoot / "presentation/map_world";
+const fs::path kGuiPresentationRoot =
+    kGameRoot / "presentation/runtime_gui";
 
 constexpr std::int32_t kPanelWidth = 260;
 constexpr std::int32_t kStatusHeight = 22;
@@ -105,12 +115,12 @@ std::string Fixed2(double value)
     return text;
 }
 
-const kernel::PresentationAsset* FindAsset(
-    const std::vector<kernel::PresentationAsset>& assets,
+const presentation_contract::PresentationAsset* FindAsset(
+    const std::vector<presentation_contract::PresentationAsset>& assets,
     const std::string& kind
 )
 {
-    for (const kernel::PresentationAsset& asset : assets)
+    for (const presentation_contract::PresentationAsset& asset : assets)
     {
         if (asset.kind == kind)
         {
@@ -159,6 +169,9 @@ int main()
     config.sources.push_back({
         "world_map_presentation", kMapPresentationRoot, 200, {}, {}, {}
     });
+    config.sources.push_back({
+        "runtime_gui_presentation", kGuiPresentationRoot, 210, {}, {}, {}
+    });
     config.rulesets.root = {
         kernel::StableRulesetId("dillen.map.world_root"),
         "dillen.map.world_root",
@@ -180,11 +193,11 @@ int main()
         return 1;
     }
 
-    const kernel::PresentationAsset* rasterAsset =
+    const presentation_contract::PresentationAsset* rasterAsset =
         FindAsset(session.PresentationAssets(), "map_index_raster");
-    const kernel::PresentationAsset* fontAsset =
+    const presentation_contract::PresentationAsset* fontAsset =
         FindAsset(session.PresentationAssets(), "font");
-    const kernel::PresentationAsset* bindingAsset =
+    const presentation_contract::PresentationAsset* bindingAsset =
         FindAsset(session.PresentationAssets(), "ui_binding");
     if (rasterAsset == nullptr || bindingAsset == nullptr)
     {
@@ -233,6 +246,20 @@ int main()
                   << message << '\n';
         return 4;
     }
+
+    // Package-owned GUI sources follow the same host path as every other
+    // Presentation Asset. Their declarations decide order and entry points;
+    // the interpreter receives digest-checked bytes and performs no directory
+    // discovery of its own.
+    presentation::GuiAssetCatalog guiCatalog;
+    if (guiCatalog.Load(session.PresentationAssets(), message)
+            != presentation::GuiAssetCatalogStatus::Ok
+        || guiCatalog.DefaultWindow().empty())
+    {
+        std::cerr << "map viewer: the GUI Presentation Assets did not load: "
+                  << message << '\n';
+        return 4;
+    }
     if (tree.Bind(
                presentationCatalog,
                presentation::StablePresentationViewId(
@@ -242,9 +269,7 @@ int main()
             != presentation::ControlTreeStatus::Ok
         || panel.Bind(
                session.Catalog(),
-               tree.Definition(),
-               tree.BoundFields(),
-               tree.View().boundFieldSlots,
+               tree.View(),
                message)
             != presentation::MechanismPanelStatus::Ok)
     {
@@ -288,7 +313,7 @@ int main()
     // source_id the world carries. A picked pixel names an Entity from here
     // on; nothing reconstructs one from a name.
     presentation::MapEntityIndex entityIndex;
-    const kernel::PresentationAsset* idAsset =
+    const presentation_contract::PresentationAsset* idAsset =
         FindAsset(session.PresentationAssets(), "map_province_ids");
     if (idAsset == nullptr
         || entityIndex.Bind(session.Catalog(), *idAsset, message)
@@ -334,6 +359,13 @@ int main()
     {
         std::cerr << "map viewer: could not open a window: " << message
                   << '\n';
+        return 5;
+    }
+    presentation::gl::GuiRenderer guiRenderer;
+    if (!guiRenderer.Open(message))
+    {
+        std::cerr << "map viewer: the GUI renderer did not open: "
+                  << message << '\n';
         return 5;
     }
     if (atlas.IsLoaded())
@@ -389,6 +421,45 @@ int main()
     client.camera = controller.Camera();
     client.viewportWidth = options.windowWidth;
     client.viewportHeight = options.windowHeight;
+
+    std::vector<presentation::gui::GuiResolvedWidget> guiWidgets;
+    const auto buildGuiFrame = [&](bool subjectAvailable)
+    {
+        presentation::gui::GuiLayoutContext context;
+        context.rootClientRect = {
+            0,
+            0,
+            static_cast<int>(client.viewportWidth),
+            static_cast<int>(client.viewportHeight)
+        };
+        context.hasRootClientRect = true;
+        context.conditionEvaluator = [subjectAvailable](std::string_view name)
+        {
+            return name == "subject.available" && subjectAvailable;
+        };
+        guiWidgets =
+            guiCatalog.Interpreter().ResolveWindowLayout(
+                std::string(guiCatalog.DefaultWindow()), context);
+        const std::vector<presentation::gui::GuiRenderCommand> commands =
+            presentation::gui::BuildGuiRenderQueue(guiWidgets, {});
+        presentation::gui::GuiDrawListContext drawContext;
+        drawContext.textureSize = [](
+            std::string_view, int&, int&)
+        {
+            return false;
+        };
+        presentation::gui::GuiDrawListReport drawReport;
+        const std::vector<presentation::gui::GuiDrawQuad> drawList =
+            presentation::gui::BuildGuiDrawList(
+                guiCatalog.Interpreter(), commands, drawContext, drawReport);
+        return presentation::gui::BuildGuiVertices(
+            drawList, drawContext.textureSize);
+    };
+    bool guiSubjectAvailable = false;
+    presentation::gui::GuiVertexBuffer guiFrame =
+        buildGuiFrame(guiSubjectAvailable);
+    presentation::gui::GuiRuntimeInputState guiInputState;
+    presentation::gui::GuiEventRouter guiEventRouter;
 
     const presentation::MapProjection map{raster.width, raster.height};
     tree.Layout(kPanelWidth, static_cast<std::int32_t>(options.windowHeight));
@@ -484,13 +555,17 @@ int main()
                 kPanelWidth,
                 static_cast<std::int32_t>(client.viewportHeight)
             );
+            guiInputState = {};
+            guiFrame = buildGuiFrame(guiSubjectAvailable);
         }
 
+        const bool overGui = presentation::gui::HitTestGuiWidgets(
+            guiWidgets, input.mouseX, input.mouseY) != nullptr;
         const bool overPanel = input.mouseX < kPanelWidth;
         const std::uint32_t hovered = overPanel
             ? tree.HitTest(input.mouseX, input.mouseY)
             : UINT32_MAX;
-        if (!overPanel)
+        if (!overPanel && !overGui)
         {
             // Asked for, not waited for.
             //
@@ -506,11 +581,62 @@ int main()
             );
             client.hovered = renderer.LastPickedEntity();
         }
+        else if (overGui)
+        {
+            client.hovered = {};
+        }
 
         bool advanced = false;
+        presentation::gui::GuiLuaActionBridge guiActionBridge;
+        guiActionBridge.SetFallbackInvoker(
+            [&](const presentation::gui::GuiActionContext& action)
+            {
+                const std::uint32_t control = tree.Find(action.action);
+                if (control == UINT32_MAX)
+                {
+                    return false;
+                }
+                presentation::MapIntent intent;
+                if (!tree.IntentFor(control, client.selected, intent))
+                {
+                    return false;
+                }
+                kernel::WorldTransaction transaction;
+                if (translator.Translate(intent, transaction)
+                    != presentation::MapCommandStatus::Ok)
+                {
+                    return false;
+                }
+                session.Runtime().Enqueue(
+                    std::move(transaction), tick + 1, 0);
+                advanced = true;
+                return true;
+            }
+        );
+        const auto dispatchGuiEvents = [&guiActionBridge, &guiCatalog, &input](
+            const std::vector<presentation::gui::GuiActionEvent>& events)
+        {
+            guiActionBridge.DispatchEvents(
+                guiCatalog.DefaultWindow(),
+                events,
+                input.mouseX,
+                input.mouseY
+            );
+        };
+        dispatchGuiEvents(guiEventRouter.ProcessMove(
+            guiWidgets, guiInputState, input.mouseX, input.mouseY));
         if (input.pressed)
         {
-            if (overPanel && hovered != UINT32_MAX)
+            if (overGui)
+            {
+                dispatchGuiEvents(guiEventRouter.ProcessPress(
+                    guiWidgets,
+                    guiInputState,
+                    input.mouseX,
+                    input.mouseY
+                ));
+            }
+            else if (overPanel && hovered != UINT32_MAX)
             {
                 presentation::MapIntent intent;
                 if (tree.IntentFor(hovered, client.selected, intent))
@@ -546,6 +672,26 @@ int main()
                 ));
             }
         }
+        if (input.leftDragged)
+        {
+            dispatchGuiEvents(guiEventRouter.ProcessDragMove(
+                guiWidgets,
+                guiInputState,
+                input.mouseX,
+                input.mouseY
+            ));
+        }
+        if (input.released)
+        {
+            // Release belongs to the widget that received the press, even if
+            // the pointer has since left it. The router owns that snapshot.
+            dispatchGuiEvents(guiEventRouter.ProcessRelease(
+                guiWidgets,
+                guiInputState,
+                input.mouseX,
+                input.mouseY
+            ));
+        }
         if (input.step)
         {
             advanced = true;
@@ -566,6 +712,12 @@ int main()
 
         const presentation::MechanismPanelReadout readout =
             panel.Read(translator, view, client.selected);
+        if (guiSubjectAvailable != readout.valid)
+        {
+            guiSubjectAvailable = readout.valid;
+            guiInputState = {};
+            guiFrame = buildGuiFrame(guiSubjectAvailable);
+        }
 
         std::vector<presentation::OverlayQuad> quads =
             presentation::BuildPanelOverlay(tree, atlas, readout, hovered);
@@ -605,9 +757,17 @@ int main()
 
         renderer.Draw(map, client.camera);
         renderer.DrawOverlay(quads);
+        presentation::gl::GuiRenderer::DrawReport guiReport;
+        guiRenderer.Draw(
+            guiFrame,
+            static_cast<int>(client.viewportWidth),
+            static_cast<int>(client.viewportHeight),
+            guiReport
+        );
         renderer.Present();
     }
 
+    guiRenderer.Close();
     renderer.Close();
     std::cout << "Ran " << tick << " tick(s).\n";
     return 0;

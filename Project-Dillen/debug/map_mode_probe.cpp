@@ -11,9 +11,16 @@
 #include <variant>
 #include <vector>
 
+#include "algorithm_execution_budget.hpp"
+#include "authoring_parser.hpp"
+#include "diagnostic.hpp"
+#include "parse_result.hpp"
+#include "parser_cursor.hpp"
+#include "source_buffer.hpp"
 #include "map_entity_index.hpp"
 #include "map_mode.hpp"
 #include "presentation_view.hpp"
+#include "query_evaluator.hpp"
 #include "standalone_session.hpp"
 
 // The map modes, held to the world they colour.
@@ -110,12 +117,12 @@ void Mount(
     config.sources.push_back(std::move(layer));
 }
 
-const kernel::PresentationAsset* FindAsset(
-    const std::vector<kernel::PresentationAsset>& assets,
+const presentation_contract::PresentationAsset* FindAsset(
+    const std::vector<presentation_contract::PresentationAsset>& assets,
     const std::string& kind
 )
 {
-    for (const kernel::PresentationAsset& asset : assets)
+    for (const presentation_contract::PresentationAsset& asset : assets)
     {
         if (asset.kind == kind)
         {
@@ -126,21 +133,21 @@ const kernel::PresentationAsset* FindAsset(
 }
 
 // The `field` child of whichever `mode` block carries `id = <id>`.
-kernel::PresentationAssetNode* FindModeChild(
-    kernel::PresentationAsset& asset,
+presentation_contract::PresentationAssetNode* FindModeChild(
+    presentation_contract::PresentationAsset& asset,
     const std::string& id,
     const std::string& field
 )
 {
-    for (kernel::PresentationAssetNode& node : asset.content)
+    for (presentation_contract::PresentationAssetNode& node : asset.content)
     {
         if (node.key != "mode" || !node.block)
         {
             continue;
         }
         bool isTarget = false;
-        kernel::PresentationAssetNode* found = nullptr;
-        for (kernel::PresentationAssetNode& child : node.children)
+        presentation_contract::PresentationAssetNode* found = nullptr;
+        for (presentation_contract::PresentationAssetNode& child : node.children)
         {
             if (child.key == "id" && child.value == id)
             {
@@ -195,9 +202,9 @@ int main()
         return 2;
     }
 
-    const kernel::PresentationAsset* idAsset =
+    const presentation_contract::PresentationAsset* idAsset =
         FindAsset(session.PresentationAssets(), "map_province_ids");
-    const kernel::PresentationAsset* modeAsset =
+    const presentation_contract::PresentationAsset* modeAsset =
         FindAsset(session.PresentationAssets(), "map_mode_set");
     if (idAsset == nullptr || modeAsset == nullptr)
     {
@@ -322,6 +329,7 @@ int main()
     std::uint32_t unownedCount = 0;
     std::uint32_t seaCount = 0;
     std::uint32_t noGeography = 0;
+    kernel::EntityId firstUnowned;
     for (std::uint32_t index = 1; index <= count; ++index)
     {
         const kernel::EntityId province = entities.EntityFor(index);
@@ -333,6 +341,10 @@ int main()
         {
             unowned[index] = 1;
             ++unownedCount;
+            if (!firstUnowned)
+            {
+                firstUnowned = province;
+            }
         }
         const kernel::MechanismValue* value =
             world.Components().FindField(province, geography, *isSea);
@@ -353,6 +365,62 @@ int main()
         "some province carries no geography, so the terrain mode cannot be "
         "total"
     );
+
+    runtime::AlgorithmExecutionBudget missingBudget(
+        kernel::AlgorithmExecutionPolicy{});
+    const runtime::QueryEvaluationResult missingOwner =
+        runtime::EvaluateQueryBinding(
+            modes.Mode(political).query,
+            world,
+            session.Catalog(),
+            {kernel::QuerySubjectKind::Entity, firstUnowned.value},
+            missingBudget);
+    Check(
+        missingOwner.status == runtime::QueryEvaluationStatus::Empty,
+        "an empty relation query was not distinguished from a query fault "
+            "(status="
+            + std::to_string(static_cast<int>(missingOwner.status))
+            + ", message='" + missingOwner.message + "')"
+    );
+
+    kernel::QueryBindingDefinition missingFieldDefinition;
+    missingFieldDefinition.subject = kernel::QuerySubjectKind::Entity;
+    missingFieldDefinition.componentVersion = 1;
+    missingFieldDefinition.entityPath.root =
+        kernel::AlgorithmReadRoot::SubjectEntity;
+    missingFieldDefinition.entityPath.terminal =
+        kernel::AlgorithmReadTerminal::ComponentField;
+    missingFieldDefinition.entityPath.component = identity;
+    missingFieldDefinition.entityPath.componentField = "colour";
+    kernel::CompiledQueryBinding missingFieldQuery;
+    std::string missingFieldMessage;
+    Check(
+        kernel::CompileQueryBinding(
+            missingFieldDefinition,
+            session.Catalog(),
+            missingFieldQuery,
+            missingFieldMessage),
+        "a valid missing-field query did not compile"
+    );
+    if (missingFieldQuery.resolved)
+    {
+        runtime::AlgorithmExecutionBudget missingFieldBudget(
+            kernel::AlgorithmExecutionPolicy{});
+        const runtime::QueryEvaluationResult missingField =
+            runtime::EvaluateQueryBinding(
+                missingFieldQuery,
+                world,
+                session.Catalog(),
+                {
+                    kernel::QuerySubjectKind::Entity,
+                    entities.EntityFor(1).value
+                },
+                missingFieldBudget);
+        Check(
+            missingField.status == runtime::QueryEvaluationStatus::Missing,
+            "a missing Component was not distinguished from a query fault"
+        );
+    }
 
     // --- political: absent iff unowned, and the unowned are the sea ------
     Check(
@@ -553,10 +621,150 @@ int main()
         );
     }
 
+    // --- the same colouring, reached through a named Scope ---------------
+    //
+    // The political mode reads the owner's colour through ONE relation hop,
+    // which is the whole vocabulary a map mode had. A mode can now name one
+    // of the asset's own `queries` instead, and those carry a Semantic Scope
+    // read by the same parser an Algorithm's Scopes go through.
+    //
+    // The claim is parity on real content: the inline form and the Scope
+    // form, over every province in the 1936 world, must produce the SAME
+    // palette. A toy graph would not catch a Scope that gets the direction
+    // right for a hundred provinces and wrong for the islands.
+    {
+        const std::string text = R"ASSET(
+presentation_asset = {
+    name = dillen.probe.map_modes_by_query
+    kind = map_mode_set
+    queries = {
+        query = {
+            name = owner_colour
+            subject = entity
+            cardinality = zero_or_one
+            scope = {
+                root = subject
+                name = owner
+                steps = {
+                    relation = {
+                        type = dillen.country.owns_region
+                        direction = incoming
+                    }
+                }
+            }
+            component = dillen.country.identity
+            component_field = colour
+            component_version = 1
+        }
+    }
+    content = {
+        mode = {
+            id = political_by_query
+            label = "Political (query)"
+            query = owner_colour
+            mapping = { kind = value }
+            absent = 3564696
+        }
+    }
+}
+)ASSET";
+        parser::SourceBuffer buffer(
+            1,
+            "debug/map_modes_by_query.dasset",
+            "debug/map_modes_by_query.dasset",
+            text
+        );
+        parser::DiagnosticBag diagnostics;
+        parser::ParserCursor cursor(buffer, diagnostics);
+        parser::ParseArtifact artifact;
+        const bool parsed = authoring::ParsePresentationAsset(cursor, artifact)
+            && cursor.AtEnd()
+            && !diagnostics.HasErrors();
+        Check(parsed, "the Scope-authored map mode set did not parse");
+        const auto* document = parsed
+            ? artifact.As<authoring::PresentationAssetDocument>()
+            : nullptr;
+        if (document != nullptr)
+        {
+            presentation::MapModeSet scoped;
+            std::string why;
+            Check(
+                scoped.Bind(session.Catalog(), document->value, why)
+                    == presentation::MapModeStatus::Ok,
+                "the Scope-authored map mode set did not bind: " + why
+            );
+            const std::size_t byQuery = scoped.Find("political_by_query");
+            Check(byQuery != scoped.Count(),
+                "the Scope-authored mode is missing");
+            if (byQuery != scoped.Count())
+            {
+                // The shared `modes` last drew terrain, so political is
+                // recomputed here rather than compared against whatever the
+                // palette happens to hold.
+                Check(
+                    modes.Refresh(view, entities, political)
+                        == presentation::MapModeStatus::Ok,
+                    "political refresh failed on the parity pass"
+                );
+                const std::vector<std::uint32_t> inline_ = modes.Palette();
+                const std::uint32_t inlineAbsent = modes.Absent();
+                Check(
+                    scoped.Refresh(view, entities, byQuery)
+                        == presentation::MapModeStatus::Ok,
+                    "the Scope-authored mode did not refresh"
+                );
+                Check(scoped.Palette().size() == inline_.size(),
+                    "the two palettes are not even the same length");
+                std::uint32_t differing = 0;
+                const std::size_t shared = scoped.Palette().size() < inline_.size()
+                    ? scoped.Palette().size()
+                    : inline_.size();
+                for (std::size_t index = 0; index < shared; ++index)
+                {
+                    if (scoped.Palette()[index] != inline_[index]) ++differing;
+                }
+                Check(differing == 0,
+                    std::to_string(differing) + " of "
+                        + std::to_string(shared)
+                        + " provinces are coloured differently by the Scope "
+                          "form than by the inline form");
+                // Absent counts too: two palettes could agree while one
+                // reached its colours by reading nothing and falling back.
+                Check(scoped.Absent() == inlineAbsent,
+                    "the Scope form draws " + std::to_string(scoped.Absent())
+                        + " provinces absent, the inline form "
+                        + std::to_string(inlineAbsent));
+            }
+        }
+    }
+
+    // --- teeth: a mode naming a query the asset does not declare ---------
+    {
+        presentation_contract::PresentationAsset broken = *modeAsset;
+        presentation_contract::PresentationAssetNode named;
+        named.key = "query";
+        named.value = "no_such_query";
+        for (presentation_contract::PresentationAssetNode& node : broken.content)
+        {
+            if (node.key == "mode")
+            {
+                node.children.push_back(named);
+                break;
+            }
+        }
+        presentation::MapModeSet rejected;
+        std::string why;
+        Check(
+            rejected.Bind(session.Catalog(), broken, why)
+                != presentation::MapModeStatus::Ok,
+            "a mode naming an undeclared query was accepted"
+        );
+    }
+
     // --- teeth: Bind refuses a mode it cannot resolve -------------------
     {
-        kernel::PresentationAsset broken = *modeAsset;
-        kernel::PresentationAssetNode* field =
+        presentation_contract::PresentationAsset broken = *modeAsset;
+        presentation_contract::PresentationAssetNode* field =
             FindModeChild(broken, "political", "component_field");
         Check(field != nullptr, "could not reach political's component_field");
         if (field != nullptr)
@@ -572,7 +780,7 @@ int main()
         }
     }
     {
-        kernel::PresentationAsset broken = *modeAsset;
+        presentation_contract::PresentationAsset broken = *modeAsset;
         broken.properties["polar_colour"] = "not a number";
         presentation::MapModeSet rejected;
         std::string why;

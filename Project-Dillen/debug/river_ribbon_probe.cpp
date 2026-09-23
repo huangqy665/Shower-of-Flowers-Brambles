@@ -27,12 +27,12 @@ using namespace dillen;
 namespace
 {
 
-const kernel::PresentationAsset* FindAsset(
-    const std::vector<kernel::PresentationAsset>& assets,
+const presentation_contract::PresentationAsset* FindAsset(
+    const std::vector<presentation_contract::PresentationAsset>& assets,
     const std::string& kind
 )
 {
-    for (const kernel::PresentationAsset& asset : assets)
+    for (const presentation_contract::PresentationAsset& asset : assets)
     {
         if (asset.kind == kind)
         {
@@ -81,9 +81,9 @@ int main()
         return 1;
     }
 
-    const kernel::PresentationAsset* waterAsset =
+    const presentation_contract::PresentationAsset* waterAsset =
         FindAsset(session.PresentationAssets(), "map_water_raster");
-    const kernel::PresentationAsset* riverWidthAsset =
+    const presentation_contract::PresentationAsset* riverWidthAsset =
         FindAsset(session.PresentationAssets(), "map_river_width_raster");
     if (waterAsset == nullptr || riverWidthAsset == nullptr)
     {

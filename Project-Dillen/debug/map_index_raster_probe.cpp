@@ -88,12 +88,12 @@ host::StandaloneSessionConfig Config(bool withPresentation)
 // probe that counted assets failed for a reason that had nothing to do with
 // what it was testing.
 std::size_t CountKind(
-    const std::vector<kernel::PresentationAsset>& assets,
+    const std::vector<presentation_contract::PresentationAsset>& assets,
     const std::string& kind
 )
 {
     std::size_t total = 0;
-    for (const kernel::PresentationAsset& asset : assets)
+    for (const presentation_contract::PresentationAsset& asset : assets)
     {
         if (asset.kind == kind)
         {
@@ -155,8 +155,8 @@ int main()
     // Picked by kind rather than by position: the Package declares more than
     // one asset now, and front() would silently become the wrong one the next
     // time an asset is added ahead of it.
-    const kernel::PresentationAsset* found = nullptr;
-    for (const kernel::PresentationAsset& candidate
+    const presentation_contract::PresentationAsset* found = nullptr;
+    for (const presentation_contract::PresentationAsset& candidate
         : skinned.PresentationAssets())
     {
         if (candidate.kind == "map_index_raster")
@@ -169,7 +169,7 @@ int main()
         std::cerr << "map index raster: no map_index_raster asset\n";
         return 3;
     }
-    const kernel::PresentationAsset& asset = *found;
+    const presentation_contract::PresentationAsset& asset = *found;
 
     const auto start = std::chrono::steady_clock::now();
     const presentation::MapIndexRaster raster =
@@ -223,9 +223,9 @@ int main()
         "the decoded raster differs from the corpus raster");
 
     // --- the terrain and water byte rasters, same story ---------------
-    const kernel::PresentationAsset* terrainAsset = nullptr;
-    const kernel::PresentationAsset* waterAsset = nullptr;
-    for (const kernel::PresentationAsset& candidate
+    const presentation_contract::PresentationAsset* terrainAsset = nullptr;
+    const presentation_contract::PresentationAsset* waterAsset = nullptr;
+    for (const presentation_contract::PresentationAsset& candidate
         : skinned.PresentationAssets())
     {
         if (candidate.kind == "map_terrain_raster")
@@ -323,9 +323,9 @@ int main()
     }
 
     // --- the terrain detail texture and its blend map ---------------
-    const kernel::PresentationAsset* detailAsset = nullptr;
-    const kernel::PresentationAsset* alphaAsset = nullptr;
-    for (const kernel::PresentationAsset& candidate
+    const presentation_contract::PresentationAsset* detailAsset = nullptr;
+    const presentation_contract::PresentationAsset* alphaAsset = nullptr;
+    for (const presentation_contract::PresentationAsset& candidate
         : skinned.PresentationAssets())
     {
         if (candidate.kind == "map_detail_texture")

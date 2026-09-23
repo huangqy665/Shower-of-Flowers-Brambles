@@ -14,7 +14,7 @@ add_executable(
 target_link_libraries(
     dillen_hoi3_1936_import
     PRIVATE
-        dillen::adapter
+        dillen::map_adapter
         dillen::compatibility::hoi3
 )
 

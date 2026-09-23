@@ -165,7 +165,7 @@ int main()
     std::size_t bindings = 0;
     std::size_t rasters = 0;
     std::size_t idTables = 0;
-    for (const kernel::PresentationAsset& asset : session.PresentationAssets())
+    for (const presentation_contract::PresentationAsset& asset : session.PresentationAssets())
     {
         if (asset.kind == "ui_binding")
         {
