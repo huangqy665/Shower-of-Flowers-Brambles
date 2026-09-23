@@ -1,5 +1,6 @@
 #include "entity_registry.hpp"
 
+#include <algorithm>
 #include <utility>
 
 #include "sorted_id_index.hpp"
@@ -48,6 +49,33 @@ EntityCreateResult EntityRegistry::CreateFromDefinition(
     kernel::InsertSortedId(data.entitiesByType[definition->type], entityId);
     outputId = entityId;
     return EntityCreateResult::Created;
+}
+
+EntityRemoveResult EntityRegistry::Remove(
+    kernel::EntityId entity,
+    EntityRecord& removed
+)
+{
+    removed = {};
+    const auto found = Read().entities.find(entity);
+    if (found == Read().entities.end())
+    {
+        return EntityRemoveResult::EntityMissing;
+    }
+    removed = found->second;
+    Data& data = Mutable();
+    const auto eraseFrom = [entity](auto& index, const auto& key)
+    {
+        auto entry = index.find(key);
+        if (entry == index.end()) return;
+        auto& ids = entry->second;
+        ids.erase(std::remove(ids.begin(), ids.end(), entity), ids.end());
+        if (ids.empty()) index.erase(entry);
+    };
+    eraseFrom(data.entitiesByDefinition, removed.definition);
+    eraseFrom(data.entitiesByType, removed.type);
+    data.entities.erase(entity);
+    return EntityRemoveResult::Removed;
 }
 
 void EntityRegistry::Clear()

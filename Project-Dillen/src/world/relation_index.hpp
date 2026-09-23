@@ -66,6 +66,7 @@ public:
         kernel::RelationId relation,
         RelationRecord& removed
     );
+    std::vector<RelationRecord> RemoveConnected(kernel::EntityId entity);
     void Clear();
     bool Empty() const noexcept;
     std::size_t Size() const noexcept;

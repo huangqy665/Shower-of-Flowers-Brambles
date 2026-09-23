@@ -61,6 +61,7 @@ public:
         const kernel::FrozenRuntimeCatalog& catalog,
         kernel::MechanismValue& previousValue
     );
+    std::vector<ComponentRecord> RemoveOwner(kernel::EntityId owner);
     void Clear();
     bool Empty() const noexcept;
     std::size_t Size() const noexcept;

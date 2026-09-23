@@ -63,6 +63,21 @@ bool ValidateInstanceReferences(
                     return false;
                 }
                 break;
+            case kernel::MechanismReferenceKind::StaticDefinition:
+            {
+                const kernel::CompiledStaticDefinition* definition =
+                    catalog.FindStaticDefinition(
+                        kernel::StaticDefinitionId{reference.value}
+                    );
+                if (definition == nullptr
+                    || (reference.type != 0
+                        && definition->type.value != reference.type))
+                {
+                    return false;
+                }
+                break;
+            }
+            case kernel::MechanismReferenceKind::Relation:
             case kernel::MechanismReferenceKind::Resource:
             case kernel::MechanismReferenceKind::Custom:
                 break;
@@ -89,6 +104,28 @@ bool IsMechanismInstanceReferenced(
             {
                 if (reference.kind
                         == kernel::MechanismReferenceKind::MechanismInstance
+                    && reference.value == target.value)
+                {
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
+bool IsEntityReferenced(
+    kernel::EntityId target,
+    const kernel::MechanismInstanceStore& mechanisms
+)
+{
+    for (const auto& entry : mechanisms.All())
+    {
+        for (const auto& role : entry.second.roles)
+        {
+            for (const kernel::MechanismReference& reference : role)
+            {
+                if (reference.kind == kernel::MechanismReferenceKind::Entity
                     && reference.value == target.value)
                 {
                     return true;
@@ -172,6 +209,53 @@ kernel::WorldTransactionResult ApplyToStores(
                     component.type
                 });
             }
+            continue;
+        }
+        if (const auto* operation =
+            std::get_if<EntityDestroyCommand>(&command.payload))
+        {
+            const EntityRecord* existing = entities.Find(operation->entity);
+            if (existing == nullptr
+                || IsEntityReferenced(operation->entity, mechanisms))
+            {
+                return Failure(
+                    WorldTransactionStatus::EntityRejected,
+                    index,
+                    operation->entity.value
+                );
+            }
+            for (RelationRecord& removed
+                : relations.RemoveConnected(operation->entity))
+            {
+                result.changes.emplace_back(RelationRemovedChange{
+                    removed.id,
+                    removed.type,
+                    removed.source,
+                    removed.target
+                });
+            }
+            for (ComponentRecord& removed
+                : components.RemoveOwner(operation->entity))
+            {
+                result.changes.emplace_back(ComponentDetachedChange{
+                    removed.owner,
+                    removed.type
+                });
+            }
+            EntityRecord removed;
+            if (entities.Remove(operation->entity, removed)
+                != EntityRemoveResult::Removed)
+            {
+                return Failure(
+                    WorldTransactionStatus::EntityRejected,
+                    index,
+                    operation->entity.value
+                );
+            }
+            result.changes.emplace_back(EntityDestroyedChange{
+                removed.id,
+                removed.definition
+            });
             continue;
         }
         if (const auto* operation =

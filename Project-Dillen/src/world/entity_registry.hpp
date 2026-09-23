@@ -28,6 +28,12 @@ enum class EntityCreateResult
     IdCollision
 };
 
+enum class EntityRemoveResult
+{
+    Removed,
+    EntityMissing
+};
+
 class EntityRegistry
 {
 public:
@@ -37,6 +43,10 @@ public:
         kernel::EntityDefinitionId definition,
         const kernel::FrozenRuntimeCatalog& catalog,
         kernel::EntityId& outputId
+    );
+    EntityRemoveResult Remove(
+        kernel::EntityId entity,
+        EntityRecord& removed
     );
     void Clear();
     bool Empty() const noexcept;

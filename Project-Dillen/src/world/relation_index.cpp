@@ -149,6 +149,31 @@ RelationRemoveResult RelationIndex::Remove(
     return RelationRemoveResult::Removed;
 }
 
+std::vector<RelationRecord> RelationIndex::RemoveConnected(
+    kernel::EntityId entity
+)
+{
+    std::vector<kernel::RelationId> ids;
+    for (const auto& entry : Read().relations)
+    {
+        if (entry.second.source == entity || entry.second.target == entity)
+        {
+            ids.push_back(entry.first);
+        }
+    }
+    std::vector<RelationRecord> removed;
+    removed.reserve(ids.size());
+    for (const kernel::RelationId id : ids)
+    {
+        RelationRecord record;
+        if (Remove(id, record) == RelationRemoveResult::Removed)
+        {
+            removed.push_back(std::move(record));
+        }
+    }
+    return removed;
+}
+
 void RelationIndex::Clear()
 {
     Data& data = Mutable();

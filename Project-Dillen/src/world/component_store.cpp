@@ -1,5 +1,6 @@
 #include "component_store.hpp"
 
+#include <algorithm>
 #include <utility>
 
 #include "sorted_id_index.hpp"
@@ -104,6 +105,39 @@ ComponentFieldSetResult ComponentStore::SetField(
     Mutable().components.at({owner, type}).values[field.value] =
         std::move(value);
     return ComponentFieldSetResult::Updated;
+}
+
+std::vector<ComponentRecord> ComponentStore::RemoveOwner(
+    kernel::EntityId owner
+)
+{
+    std::vector<ComponentRecord> removed;
+    const std::vector<kernel::ComponentTypeId> types = FindTypes(owner);
+    if (types.empty()) return removed;
+    Data& data = Mutable();
+    removed.reserve(types.size());
+    for (const kernel::ComponentTypeId type : types)
+    {
+        const auto component = data.components.find({owner, type});
+        if (component == data.components.end()) continue;
+        removed.push_back(component->second);
+        data.components.erase(component);
+        auto owners = data.ownersByType.find(type);
+        if (owners != data.ownersByType.end())
+        {
+            owners->second.erase(
+                std::remove(
+                    owners->second.begin(),
+                    owners->second.end(),
+                    owner
+                ),
+                owners->second.end()
+            );
+            if (owners->second.empty()) data.ownersByType.erase(owners);
+        }
+    }
+    data.typesByOwner.erase(owner);
+    return removed;
 }
 
 void ComponentStore::Clear()
