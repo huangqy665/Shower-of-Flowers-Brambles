@@ -632,7 +632,7 @@ int main()
     // AppleDouble resource forks (magic 0x00051607) that were copied in with
     // the art and are not images at all.
     {
-        const fs::path corpus = "Dillen-Game/presentation/corpus/hoi3";
+        const fs::path corpus = "Dillen-Game/presentation/gfx";
         if (!fs::is_directory(corpus))
         {
             Check(false, "the GUI art corpus is missing at " + corpus.string());

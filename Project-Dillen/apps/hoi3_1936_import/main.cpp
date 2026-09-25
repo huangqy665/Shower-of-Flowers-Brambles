@@ -72,9 +72,8 @@ void PrintUsage()
         << "  dillen_hoi3_1936_import <corpus-root> [output-root] "
            "[--with-map]\n"
         << "\n"
-        << "  corpus-root  a Dillen-Game tree holding the HOI3 corpus under\n"
-        << "               common/corpus/hoi3, history/corpus/hoi3 and\n"
-        << "               map/source\n"
+        << "  corpus-root  a Dillen-Game tree holding native content under\n"
+        << "               common, history and map/source\n"
         << "  output-root  where the generated Packages are written\n"
         << "               (default: corpus-root)\n"
         << "  --with-map   also emit the map Packages, so the output root is\n"
@@ -85,19 +84,9 @@ void PrintUsage()
         << "               responsibility in two places.\n";
 }
 
-// The corpus in this repository is filed BY DOMAIN -- common/corpus/hoi3,
-// history/corpus/hoi3, map/source -- while the parser's file templates are
-// written against HOI3's own layout, which is filed BY TYPE:
-// common/countries/, history/countries/, map/definition.csv. The two nest in
-// opposite orders, so no single root satisfies both.
-//
-// virtualPrefix is what closes that gap: each layer mounts one domain
-// directory at the path the templates expect. Pointing a single layer at
-// Dillen-Game instead would be the dangerous option, not merely a wrong one:
-// common/countries/ exists there but is EMPTY, and common/countries.txt exists
-// but is Dillen's own placeholder rather than the corpus tag list -- so two of
-// the five templates would match, both with nothing in them, and the import
-// would report success over an empty world.
+// Dillen-Game now holds this content directly in its native mechanism roots.
+// Keep explicit mounts so the map source directory can retain its authoring
+// layout while exposing the virtual path expected by the parser templates.
 bool MountCorpus(
     const fs::path& corpusRoot,
     parser::hoi3::PoliticalCorpusImportOptions& options,
@@ -116,8 +105,8 @@ bool MountCorpus(
     // "the corpus is not where this expects it" and "the corpus says nothing"
     // are different answers and only one of them is this tool's fault.
     static const Mount mounts[] = {
-        {"common/corpus/hoi3", "common", "countries.txt"},
-        {"history/corpus/hoi3", "history", "countries"},
+        {"common", "common", "countries.txt"},
+        {"history", "history", "countries"},
         {"map/source", "map", "definition.csv"},
     };
 

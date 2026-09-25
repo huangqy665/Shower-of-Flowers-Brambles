@@ -5,7 +5,7 @@
 // the Normalized HOI3 Source IR. Nothing here projects onto a Dillen Gameplay
 // Contract -- that is deliberately still gated behind section 4.7.
 //
-// It reads Dillen-Game/common/corpus/hoi3/buildings.txt rather than a fixture,
+// It reads Dillen-Game/common/buildings.txt rather than a fixture,
 // because a fixture would only prove the parser agrees with itself. The value
 // of this probe is that the real file disagrees with easy assumptions: eleven
 // entries share six keys, two more keys appear on most of them, and fourteen
@@ -55,8 +55,7 @@ int main()
     // virtual path is "common/buildings.txt" and the slice's own file pattern
     // is what selects it. Getting this wrong would classify zero files and
     // every assertion below would vacuously pass, so the count is checked.
-    const fs::path corpus =
-        fs::path("Dillen-Game") / "common" / "corpus" / "hoi3";
+    const fs::path corpus = fs::path("Dillen-Game") / "common";
     if (!fs::is_regular_file(corpus / "buildings.txt"))
     {
         std::cerr << "building slice: cannot find "

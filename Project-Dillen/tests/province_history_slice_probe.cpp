@@ -90,10 +90,10 @@ bool CopyRepositoryFixture(const std::filesystem::path& root)
             game / "map/source/definition.csv",
             root / "map/definition.csv")
         && CopyFile(
-            game / "common/corpus/hoi3/countries.txt",
+            game / "common/countries.txt",
             root / "common/countries.txt")
         && CopyDirectory(
-            game / "history/corpus/hoi3/provinces",
+            game / "history/provinces",
             root / "history/provinces");
 }
 

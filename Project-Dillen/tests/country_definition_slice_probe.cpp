@@ -20,8 +20,7 @@ namespace
 bool CopyRepositoryCountryData(const std::filesystem::path& root)
 {
     namespace fs = std::filesystem;
-    const fs::path source =
-        fs::current_path() / "Dillen-Game/common/corpus/hoi3";
+    const fs::path source = fs::current_path() / "Dillen-Game/common";
     std::error_code error;
     fs::create_directories(root / "common/countries", error);
     if (error)

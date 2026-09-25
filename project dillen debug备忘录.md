@@ -3378,7 +3378,7 @@ Kernel 认识任何领域词汇。
 
 **战区：没有机制文本，只有一棵可声明的树。**
 
-- `theater/corpus/hoi3` 名字有误导，里面根本不是战区机制：`bp_settings.txt` 是**战略规划绘图
+- `theater/` 下这批原生内容的名字有误导，里面根本不是战区机制：`bp_settings.txt` 是**战略规划绘图
   工具**的选项（颜色 / 箭头 / 边框 / 图标，注释指向 `interface/battlearow.gfx`），加 53 个
   `.pln` 历史计划文件，抽查内容是 `#empty`。
 - 战区真正出现的地方是 OOB，作为**指挥层级节点**：
@@ -3390,10 +3390,10 @@ Kernel 认识任何领域词汇。
   是写死在常量名里的**——这本身就是引擎认死四级的证据。
 - 旁证三条：`static_modifiers.txt` 里 HQ / command / theatre 零命中；38 个 AI lua 里唯一的战区
   引用是 `ai_production_minister.lua:940` 一行**被注释掉的** `GetTheatreSubUnitNeedCounts()`；
-  本模组自己的"设战区"（`decisions/corpus/hoi3/SF_set_threate.txt`）只做
+  本模组自己的"设战区"（`decisions/SF_set_threate.txt`）只做
   `set_country_flag` 加 `country_event`，事件再 `load_oob`——**加载一个含 `theatre = {}` 块的
   OOB**。文本唯一的杠杆就是声明一棵树。
-- 对照组：`common/corpus/hoi3/combat_tactics.txt` 说明军事领域**被文本化**的部分长什么样
+- 对照组：`common/combat_tactics.txt` 说明军事领域**被文本化**的部分长什么样
   （`trigger` / `base` 权重 / `countered_by` / attacker-defender 修正）。战区没有任何等价物。
 
 **外交：动词表在 exe，但"对谁做、值不值得"全在文本。**
@@ -3415,7 +3415,7 @@ event effects`——**触发点在 code，定义在文本**。另有 `faction_ai
 定义）。事件/决议能发的外交 effect 统计：`relation` 294、`war` 192、`end_war` 64、`alliance` 59、
 `create_alliance` 53、`leave_alliance` 50、`non_aggression` 30、`guarantee` 25、
 `join_faction` 15、`annex` 11、`military_access` 6、`release` 5。初始状态是纯数据：
-`history/corpus/hoi3/diplomacy/{Alliances,Guarantees,PuppetStates}.txt`。
+`history/diplomacy/{Alliances,Guarantees,PuppetStates}.txt`。
 
 **对本阶段的含义**：外交有可映射的显式语义，做参考机制时有原始依据可对齐。战区拿不到任何机制
 文本——可导入的只有"层级树"这个数据结构和 4 个半径常量，所以战区参考机制只能是 Dillen 自己设计

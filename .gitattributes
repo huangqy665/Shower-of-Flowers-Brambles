@@ -122,9 +122,9 @@ CMakePresets.json text
 *.ttf    -text
 *.otf    -text
 
-# Imported compatibility corpora are source artifacts, not Dillen authoring
-# files. Preserve their original bytes, encodings, and line endings verbatim.
-Dillen-Game/**/corpus/hoi3/** -text
+# Game authoring includes source files with legacy encodings and deliberate
+# line endings. Preserve every file under Dillen-Game byte for byte.
+Dillen-Game/** -text
 
 # ─────────────────────────────────────────────────────────────
 # Vendored third-party sources.
