@@ -7,6 +7,7 @@
 
 #include "diagnostic.hpp"
 #include "file_catalog.hpp"
+#include "native_source_layout.hpp"
 #include "parser_registry.hpp"
 #include "resolver.hpp"
 #include "template_registry.hpp"
@@ -113,7 +114,12 @@ bool StandaloneSession::Start(
     parser::TemplateRegistry templates;
     parser::ParserRegistry parsers;
     parser::Resolver resolver;
-    if (!authoring_->Register(templates, parsers, resolver))
+    parser::TemplateRegistry layoutTemplates;
+    parser::ParserRegistry layoutParsers;
+    if (!authoring_->Register(templates, parsers, resolver)
+        || !parser::RegisterSourceLayoutFrontend(templates, parsers)
+        || !parser::RegisterSourceLayoutFrontend(
+            layoutTemplates, layoutParsers))
     {
         report.status =
             StandaloneSessionStatus::FrontendRegistrationFailed;
@@ -121,24 +127,30 @@ bool StandaloneSession::Start(
         Reset();
         return false;
     }
-    templates.Freeze();
-    parsers.Freeze();
-    resolver.Freeze();
-
-    parser::DiagnosticBag diagnostics;
+    layoutTemplates.Freeze();
+    layoutParsers.Freeze();
+    parser::DiagnosticBag layoutDiagnostics;
+    parser::FileCatalog layoutCatalog;
     parser::FileCatalog fileCatalog;
     parser::SourceLayerId sourceId = 1;
-    for (StandaloneSourceLayerConfig& source : sources)
+    for (const StandaloneSourceLayerConfig& source : sources)
     {
         parser::SourceLayer layer;
         layer.id = sourceId++;
-        layer.name = std::move(source.name);
-        layer.root = std::move(source.root);
+        layer.name = source.name;
+        layer.root = source.root;
         layer.priority = source.priority;
-        layer.replacePaths = std::move(source.replacePaths);
-        layer.virtualPrefix = std::move(source.virtualPrefix);
-        layer.includePatterns = std::move(source.includePatterns);
-        if (!fileCatalog.AddLayer(std::move(layer)))
+        layer.replacePaths = source.replacePaths;
+        layer.virtualPrefix = source.virtualPrefix;
+        layer.includePatterns = source.includePatterns;
+        parser::SourceLayer layoutLayer = layer;
+        layoutLayer.includePatterns = {"**/*.dsource"};
+        if (!layer.includePatterns.empty())
+        {
+            layer.includePatterns.push_back("**/*.dsource");
+        }
+        if (!layoutCatalog.AddLayer(std::move(layoutLayer))
+            || !fileCatalog.AddLayer(std::move(layer)))
         {
             report.status = StandaloneSessionStatus::CatalogBuildFailed;
             report.message = "Source Layer registration failed";
@@ -146,12 +158,47 @@ bool StandaloneSession::Start(
             return false;
         }
     }
+    parser::ParseWorkspace layoutWorkspace;
+    if (!layoutCatalog.Build(layoutTemplates, layoutDiagnostics)
+        || !layoutCatalog.Parse(
+            layoutParsers, layoutWorkspace, layoutDiagnostics))
+    {
+        AppendDiagnostics(
+            layoutDiagnostics, layoutWorkspace, report.diagnostics
+        );
+        report.status = StandaloneSessionStatus::CatalogBuildFailed;
+        report.message = "source layout discovery failed";
+        Reset();
+        return false;
+    }
+    for (const parser::ParsedFile& file : layoutWorkspace.files)
+    {
+        const auto* bindings = file.result.artifact.As<
+            std::vector<parser::NativeSourceBinding>>();
+        if (bindings == nullptr
+            || !parser::RegisterNativeSourceBindings(
+                *bindings, templates, parsers, layoutDiagnostics))
+        {
+            AppendDiagnostics(
+                layoutDiagnostics, layoutWorkspace, report.diagnostics
+            );
+            report.status = StandaloneSessionStatus::FrontendRegistrationFailed;
+            report.message = "source layout registration failed";
+            Reset();
+            return false;
+        }
+    }
+    templates.Freeze();
+    parsers.Freeze();
+    resolver.Freeze();
+
+    parser::DiagnosticBag diagnostics;
     if (!fileCatalog.Build(templates, diagnostics))
     {
         parser::ParseWorkspace emptyWorkspace;
         AppendDiagnostics(diagnostics, emptyWorkspace, report.diagnostics);
         report.status = StandaloneSessionStatus::CatalogBuildFailed;
-        report.message = "external Authoring source catalog failed";
+        report.message = "Authoring source catalog failed";
         Reset();
         return false;
     }
@@ -161,7 +208,7 @@ bool StandaloneSession::Start(
     {
         AppendDiagnostics(diagnostics, workspace, report.diagnostics);
         report.status = StandaloneSessionStatus::ParseFailed;
-        report.message = "external Authoring source parsing failed";
+        report.message = "Authoring source parsing failed";
         Reset();
         return false;
     }
@@ -170,7 +217,7 @@ bool StandaloneSession::Start(
     {
         AppendDiagnostics(diagnostics, workspace, report.diagnostics);
         report.status = StandaloneSessionStatus::ResolveFailed;
-        report.message = "external Authoring resolution or compile failed";
+        report.message = "Authoring resolution or compile failed";
         Reset();
         return false;
     }
@@ -192,6 +239,16 @@ bool StandaloneSession::Start(
         world_,
         authoring_->RuntimeCatalog()
     );
+    for (const parser::ParsedFile& file : workspace.files)
+    {
+        const auto* document = file.result.artifact.As<
+            std::shared_ptr<parser::NativeSourceDocument>>();
+        if (document != nullptr)
+        {
+            nativeSources_.push_back(*document);
+        }
+    }
+    authoringSourceMap_ = std::move(workspace.sourceMap);
     report.status = StandaloneSessionStatus::Ready;
     report.message = "Standalone Dillen session is ready";
     return true;
@@ -200,6 +257,8 @@ bool StandaloneSession::Start(
 void StandaloneSession::Reset()
 {
     runtime_.reset();
+    nativeSources_.clear();
+    authoringSourceMap_ = {};
     world_ = {};
     authoring_.reset();
 }
@@ -245,6 +304,25 @@ const world::AuthoritativeWorld& StandaloneSession::World() const
         throw std::logic_error("Standalone session is not ready");
     }
     return world_;
+}
+
+const std::vector<std::shared_ptr<const parser::NativeSourceDocument>>&
+StandaloneSession::NativeSources() const
+{
+    if (!IsReady())
+    {
+        throw std::logic_error("Standalone session is not ready");
+    }
+    return nativeSources_;
+}
+
+const source::SourceMap& StandaloneSession::AuthoringSourceMap() const
+{
+    if (!IsReady())
+    {
+        throw std::logic_error("Standalone session is not ready");
+    }
+    return authoringSourceMap_;
 }
 
 runtime::KernelRuntime& StandaloneSession::Runtime()

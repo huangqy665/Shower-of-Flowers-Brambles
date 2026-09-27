@@ -1,0 +1,28 @@
+source_layout = {
+    binding = {
+        name = game.events
+        pattern = events/**/*.txt
+        content_type = game.event_text
+        mode = document_or_tokens
+        interaction = {
+            item_path = country_event
+            identity = field:id
+            case_insensitive = yes
+            predicate = trigger
+            choice = option
+            logical_all = and
+            logical_any = or
+            logical_not = not
+        }
+        interaction = {
+            item_path = province_event
+            identity = field:id
+            case_insensitive = yes
+            predicate = trigger
+            choice = option
+            logical_all = and
+            logical_any = or
+            logical_not = not
+        }
+    }
+}

@@ -84,7 +84,7 @@
 
 | 冻结项 | 守卫 |
 | --- | --- |
-| 8 个 Standalone 模块的依赖方向（kernel ← world ← runtime ← persistence 等） | `architecture_guard_probe` 源码级 include 闭包检查 |
+| 原生模块的依赖方向（kernel ← world ← runtime ← persistence 等） | `architecture_guard_probe` 源码级 include 闭包检查 |
 | Standalone 源码不引用 HOI3 / oracle / compatibility | 同上 |
 
 ## 7. 已知缺口（本清单的诚实部分）

@@ -139,8 +139,16 @@ ParseResult ParserRegistry::Parse(
         }
         else
         {
-            ParserCursor cursor(source, diagnostics);
-            parsed = descriptor->parse(cursor, result.artifact);
+            ParserCursor cursor(
+                source,
+                diagnostics,
+                descriptor->requiresSyntaxDocument
+                    ? syntax::ParseMode::Document
+                    : syntax::ParseMode::TokensOnly
+            );
+            parsed = (cursor.Valid()
+                || descriptor->requiresSyntaxDocument)
+                && descriptor->parse(cursor, result.artifact);
             if (parsed
                 && descriptor->requiresEndOfFile
                 && !cursor.AtEnd())

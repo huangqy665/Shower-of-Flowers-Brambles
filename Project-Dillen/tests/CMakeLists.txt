@@ -1,12 +1,11 @@
 if(DILLEN_BUILD_STANDALONE_RUNTIME)
     dillen_add_probe(architecture_guard_probe)
     dillen_add_probe(source_provenance_probe dillen::source)
-    dillen_add_probe(external_import_probe dillen::external)
-    dillen_add_probe(mapping_profile_probe dillen::adapter)
+    dillen_add_probe(native_source_layout_probe dillen::parser)
     dillen_add_probe(mechanism_ids_probe dillen::kernel)
     # The frozen identity record. Registered with only dillen::kernel so it
-    # exists in every configuration; the presentation and HOI3 sections
-    # compile in when those closures are built.
+    # exists in every configuration; the presentation section compiles in
+    # when that closure is built.
     dillen_add_probe(stable_identity_golden_probe dillen::kernel)
     dillen_add_probe(symbol_registry_probe dillen::kernel)
     dillen_add_probe(
@@ -139,7 +138,6 @@ if(DILLEN_BUILD_STANDALONE_RUNTIME)
         dillen::persistence
         dillen::authoring
     )
-    dillen_add_probe(projection_adapter_probe dillen::adapter)
     dillen_add_probe(parser_syntax_probe dillen::parser)
     dillen_add_probe(parser_pipeline_probe dillen::parser)
     dillen_add_probe(
@@ -173,14 +171,6 @@ if(DILLEN_BUILD_STANDALONE_RUNTIME)
     dillen_add_probe(
         authoring_diagnostic_contract_probe
         dillen::authoring
-        dillen::parser
-    )
-    # The end of the provenance chain: a parse error in generated Dillen
-    # source, traced back to the corpus line that caused it.
-    dillen_add_probe(
-        generated_source_trace_probe
-        dillen::authoring
-        dillen::import_pipeline
         dillen::parser
     )
     # Everything in this block needs the presentation layer, so none of it
@@ -288,73 +278,4 @@ if(DILLEN_BUILD_STANDALONE_RUNTIME)
     endif()
     dillen_add_probe(standalone_host_probe dillen::host)
     dillen_add_probe(dillen_demo_1_0_probe dillen::host)
-endif()
-
-if(DILLEN_BUILD_HOI3_COMPATIBILITY)
-    dillen_add_probe(
-        mechanism_instance_store_probe
-        dillen::kernel
-        dillen::compatibility::hoi3_worldbuilder
-    )
-    dillen_add_probe(
-        mechanism_transaction_probe
-        dillen::kernel
-        dillen::runtime
-        dillen::compatibility::hoi3_worldbuilder
-    )
-    dillen_add_probe(
-        mechanism_runtime_pipeline_probe
-        dillen::kernel
-        dillen::runtime
-        dillen::compatibility::hoi3_worldbuilder
-    )
-
-    set(DILLEN_HOI3_PARSER_PROBES
-        building_definition_slice_probe
-        country_tag_slice_probe
-        country_definition_slice_probe
-        country_history_slice_probe
-        province_region_slice_probe
-        province_history_slice_probe
-        unit_type_slice_probe
-        technology_slice_probe
-        unit_model_slice_probe
-        order_of_battle_slice_probe
-    )
-    foreach(probe IN LISTS DILLEN_HOI3_PARSER_PROBES)
-        dillen_add_probe(${probe} dillen::compatibility::hoi3_parser)
-    endforeach()
-
-    dillen_add_probe(
-        static_rules_projection_probe
-        dillen::authoring
-        dillen::compatibility::hoi3_parser
-        dillen::compatibility::hoi3_worldbuilder
-    )
-    dillen_add_probe(
-        diplomacy_history_slice_probe
-        dillen::compatibility::hoi3_parser
-        dillen::compatibility::hoi3_worldbuilder
-    )
-    dillen_add_probe(
-        war_history_slice_probe
-        dillen::compatibility::hoi3_parser
-        dillen::compatibility::hoi3_worldbuilder
-    )
-    dillen_add_probe(
-        world_builder_probe
-        dillen::compatibility::hoi3_worldbuilder
-    )
-    dillen_add_probe(
-        scenario_launch_pipeline_probe
-        dillen::compatibility::hoi3_parser
-        dillen::compatibility::hoi3_worldbuilder
-    )
-
-    # The identity record gains the import closure's nine.
-    target_link_libraries(
-        stable_identity_golden_probe
-        PRIVATE dillen::compatibility::hoi3_content)
-    target_compile_definitions(
-        stable_identity_golden_probe PRIVATE DILLEN_GOLDEN_HOI3=1)
 endif()

@@ -3,6 +3,7 @@
 #include <string_view>
 
 #include "source_buffer.hpp"
+#include "syntax_document.hpp"
 
 namespace dillen::parser {
 
@@ -44,5 +45,7 @@ struct Token
 bool IsScalarToken(TokenKind kind) noexcept;
 bool IsRelationToken(TokenKind kind) noexcept;
 std::string_view TokenKindName(TokenKind kind) noexcept;
+Token ConvertSyntaxToken(const syntax::Token& token);
+SourceSpan ConvertSyntaxSpan(const syntax::SourceSpan& span) noexcept;
 
 }

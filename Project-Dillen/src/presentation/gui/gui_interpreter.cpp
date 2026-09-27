@@ -15,462 +15,82 @@
 #include <string_view>
 #include <unordered_set>
 
+#include "syntax_parser.hpp"
+
 namespace dillen::presentation::gui
 {
 
 namespace
 {
 
-enum class TokenKind
+bool ConvertGuiObject(
+	const syntax::Node& node,
+	bool allowAnonymous,
+	GuiObject& output,
+	std::string& error
+)
 {
-	End,
-	Identifier,
-	String,
-	Number,
-	LeftBrace,
-	RightBrace,
-	Equals,
-	Invalid
-};
-
-struct Token
-{
-	TokenKind kind = TokenKind::End;
-	std::string text;
-	int line = 1;
-};
-
-class Lexer
-{
-public:
-	explicit Lexer(std::string source)
-		: source_(std::move(source))
+	if (node.kind != syntax::NodeKind::Block)
 	{
-	}
-
-	Token Next()
-	{
-		SkipWhitespaceAndComments();
-
-		if (position_ >= source_.size())
-		{
-			return {TokenKind::End, {}, line_};
-		}
-
-		const char character = source_[position_];
-
-		// A stray `;` is skipped like whitespace.
-		//
-		// The format has no statement terminator, but one file in the corpus
-		// writes `effectFile = "gfx\FX\buttonstate.fx";` -- a C habit that
-		// the original parser evidently tolerated. Rejecting it costs the
-		// whole file (eu3dialog.gfx, 40 sprite declarations) over one
-		// character that means nothing here.
-		if (character == ';')
-		{
-			++position_;
-			return Next();
-		}
-
-		if (character == '{')
-		{
-			++position_;
-			return {TokenKind::LeftBrace, "{", line_};
-		}
-
-		if (character == '}')
-		{
-			++position_;
-			return {TokenKind::RightBrace, "}", line_};
-		}
-
-		if (character == '=')
-		{
-			++position_;
-			return {TokenKind::Equals, "=", line_};
-		}
-
-		if (character == '"')
-		{
-			return ReadString();
-		}
-
-		if (std::isdigit(static_cast<unsigned char>(character))
-			|| character == '-'
-			|| character == '+')
-		{
-			return ReadNumber();
-		}
-
-		if (IsIdentifierCharacter(character))
-		{
-			return ReadIdentifier();
-		}
-
-		++position_;
-		return {TokenKind::Invalid, std::string(1, character), line_};
-	}
-
-private:
-	static bool IsIdentifierCharacter(char character)
-	{
-		return std::isalnum(static_cast<unsigned char>(character))
-			|| character == '_'
-			|| character == '-'
-			|| character == '.';
-	}
-
-	void SkipWhitespaceAndComments()
-	{
-		while (position_ < source_.size())
-		{
-			const char character = source_[position_];
-
-			if (std::isspace(static_cast<unsigned char>(character)))
-			{
-				if (character == '\n')
-				{
-					++line_;
-				}
-
-				++position_;
-				continue;
-			}
-
-			if (character == '#')
-			{
-				while (position_ < source_.size()
-					&& source_[position_] != '\n')
-				{
-					++position_;
-				}
-
-				continue;
-			}
-
-			if (character == '/'
-				&& position_ + 1 < source_.size()
-				&& source_[position_ + 1] == '/')
-			{
-				position_ += 2;
-
-				while (position_ < source_.size()
-					&& source_[position_] != '\n')
-				{
-					++position_;
-				}
-
-				continue;
-			}
-
-			break;
-		}
-	}
-
-	Token ReadString()
-	{
-		const int tokenLine = line_;
-		++position_;
-		std::string value;
-
-		while (position_ < source_.size())
-		{
-			const char character = source_[position_++];
-
-			if (character == '"')
-			{
-				return {TokenKind::String, value, tokenLine};
-			}
-
-			if (character == '\\'
-				&& position_ < source_.size())
-			{
-				const char escaped = source_[position_++];
-				value.push_back(escaped);
-				continue;
-			}
-
-			if (character == '\n')
-			{
-				++line_;
-			}
-
-			value.push_back(character);
-		}
-
-		return {TokenKind::Invalid, value, tokenLine};
-	}
-
-	Token ReadNumber()
-	{
-		const int tokenLine = line_;
-		const size_t start = position_;
-
-		// A hex literal is one token, not a zero followed by an identifier.
-		//
-		// The corpus writes colours that way -- `color = 0xff204060` in the
-		// bitmapfont table -- and without this the lexer returns Number "0"
-		// and then Identifier "xff204060", which the parser reads as a
-		// property name and rejects at the NEXT line's closing brace. The
-		// error then points at a `}` several lines below the real cause,
-		// which is how this stayed unnoticed: nothing consumed that table
-		// until now, because the D3D9 host rasterised text with GDI+ and
-		// never needed it.
-		if (position_ + 1 < source_.size()
-			&& source_[position_] == '0'
-			&& (source_[position_ + 1] == 'x'
-				|| source_[position_ + 1] == 'X'))
-		{
-			position_ += 2;
-			while (position_ < source_.size()
-				&& std::isxdigit(
-					static_cast<unsigned char>(source_[position_])))
-			{
-				++position_;
-			}
-			return {
-				TokenKind::Number,
-				std::string(
-					source_.substr(start, position_ - start)),
-				tokenLine
-			};
-		}
-
-		while (position_ < source_.size())
-		{
-			const char character = source_[position_];
-
-			if (std::isdigit(static_cast<unsigned char>(character))
-				|| character == '.'
-				|| character == '-'
-				|| character == '+')
-			{
-				++position_;
-				continue;
-			}
-
-			// A trailing `f` belongs to the number, not to the next token.
-			//
-			// The corpus writes `endAt = 1.0f` and `heading = 1.0f`. Without
-			// this the lexer returns Number "1.0" and then Identifier "f",
-			// which the parser reads as a property name and rejects at the
-			// NEXT line -- which is why arrows.gfx failed at line 11 for
-			// something written on line 10. Consumed and dropped: every
-			// reader here parses a double, and the suffix carries no meaning
-			// this format needs.
-			if (character == 'f' || character == 'F')
-			{
-				const size_t suffix = position_;
-				++position_;
-				return {
-					TokenKind::Number,
-					std::string(source_.substr(start, suffix - start)),
-					tokenLine
-				};
-			}
-
-			break;
-		}
-
-		return {
-			TokenKind::Number,
-			source_.substr(start, position_ - start),
-			tokenLine
-		};
-	}
-
-	Token ReadIdentifier()
-	{
-		const int tokenLine = line_;
-		const size_t start = position_;
-
-		while (position_ < source_.size()
-			&& IsIdentifierCharacter(source_[position_]))
-		{
-			++position_;
-		}
-
-		return {
-			TokenKind::Identifier,
-			source_.substr(start, position_ - start),
-			tokenLine
-		};
-	}
-
-	std::string source_;
-	size_t position_ = 0;
-	int line_ = 1;
-};
-
-class Parser
-{
-public:
-	Parser(std::string source, std::string& error)
-		: lexer_(std::move(source)), error_(error)
-	{
-	}
-
-	bool Parse(GuiObject& output)
-	{
-		return ParseObject(output, false);
-	}
-
-private:
-	bool ParseObject(GuiObject& output, bool hasOpeningBrace)
-	{
-		if (hasOpeningBrace)
-		{
-			const Token opening = lexer_.Next();
-			if (opening.kind != TokenKind::LeftBrace)
-			{
-				SetError(opening, "expected '{'");
-				return false;
-			}
-		}
-
-		while (true)
-		{
-			const Token key = lexer_.Next();
-
-			if (key.kind == TokenKind::End)
-			{
-				if (hasOpeningBrace)
-				{
-					SetError(key, "unexpected end of file");
-					return false;
-				}
-
-				return true;
-			}
-
-			if (key.kind == TokenKind::RightBrace)
-			{
-				if (!hasOpeningBrace)
-				{
-					SetError(key, "unexpected '}'");
-					return false;
-				}
-
-				return true;
-			}
-
-			if (key.kind != TokenKind::Identifier)
-			{
-				SetError(key, "expected property name");
-				return false;
-			}
-
-			const Token equals = lexer_.Next();
-			if (equals.kind != TokenKind::Equals)
-			{
-				SetError(equals, "expected '=' after property name");
-				return false;
-			}
-
-			GuiValue value;
-			if (!ParseValue(value))
-			{
-				return false;
-			}
-
-			output.fields.push_back({key.text, std::move(value), key.line});
-		}
-	}
-
-	bool ParseValue(GuiValue& output)
-	{
-		const Token value = lexer_.Next();
-
-		if (value.kind == TokenKind::LeftBrace)
-		{
-			output.kind = ValueKind::Block;
-			output.block = std::make_shared<GuiObject>();
-
-			if (!ParseObjectAfterOpeningBrace(*output.block))
-			{
-				return false;
-			}
-
-			return true;
-		}
-
-		if (value.kind == TokenKind::Identifier
-			|| value.kind == TokenKind::String
-			|| value.kind == TokenKind::Number)
-		{
-			output.kind = ValueKind::Scalar;
-			output.scalar = value.text;
-			return true;
-		}
-
-		SetError(value, "expected scalar or block");
+		error = "line " + std::to_string(node.span.begin.line)
+			+ ": expected object block";
 		return false;
 	}
 
-	bool ParseObjectAfterOpeningBrace(GuiObject& output)
+	for (const syntax::Entry& entry : node.entries)
 	{
-		while (true)
+		if (!entry.value)
 		{
-			const Token key = lexer_.Next();
-
-			if (key.kind == TokenKind::RightBrace)
-			{
-				return true;
-			}
-
-			if (key.kind == TokenKind::End)
-			{
-				SetError(key, "unexpected end of file inside block");
-				return false;
-			}
-
-			if (key.kind == TokenKind::Number
-				|| key.kind == TokenKind::String)
-			{
-				GuiValue value;
-				value.kind = ValueKind::Scalar;
-				value.scalar = key.text;
-				output.fields.push_back({{}, std::move(value), key.line});
-				continue;
-			}
-
-			if (key.kind != TokenKind::Identifier)
-			{
-				SetError(key, "expected property name inside block");
-				return false;
-			}
-
-            const Token equals = lexer_.Next();
-            if (equals.kind != TokenKind::Equals)
-            {
-                SetError(equals, "expected '=' inside block");
-                return false;
-			}
-
-			GuiValue value;
-			if (!ParseValue(value))
-			{
-				return false;
-			}
-
-            output.fields.push_back({key.text, std::move(value), key.line});
-        }
-    }
-
-	void SetError(const Token& token, const std::string& message)
-	{
-		if (error_.empty())
-		{
-			error_ = "line "
-				+ std::to_string(token.line)
-				+ ": "
-				+ message;
+			error = "line " + std::to_string(entry.span.begin.line)
+				+ ": missing field value";
+			return false;
 		}
-	}
+		if (!entry.key && !allowAnonymous)
+		{
+			error = "line " + std::to_string(entry.span.begin.line)
+				+ ": expected property name";
+			return false;
+		}
+		if (entry.key
+			&& (!entry.relation
+				|| *entry.relation != syntax::RelationOperator::Assign))
+		{
+			error = "line " + std::to_string(entry.span.begin.line)
+				+ ": GUI properties must use '='";
+			return false;
+		}
 
-	Lexer lexer_;
-	std::string& error_;
-};
+		GuiValue value;
+		if (entry.value->kind == syntax::NodeKind::Block)
+		{
+			value.kind = ValueKind::Block;
+			value.block = std::make_shared<GuiObject>();
+			if (!ConvertGuiObject(
+					*entry.value,
+					true,
+					*value.block,
+					error))
+			{
+				return false;
+			}
+		}
+		else
+		{
+			value.kind = ValueKind::Scalar;
+			value.scalar = entry.value->scalar.kind
+				== syntax::TokenKind::QuotedString
+				? syntax::DecodeQuotedString(entry.value->scalar.text)
+				: std::string(entry.value->scalar.text);
+		}
+
+		output.fields.push_back({
+			entry.key ? std::string(entry.key->text) : std::string{},
+			std::move(value),
+			static_cast<int>(entry.span.begin.line)
+		});
+	}
+	return true;
+}
 
 const GuiValue* FindValue(
 	const GuiObject& object,
@@ -5383,9 +5003,20 @@ bool GuiInterpreter::LoadSource(
 	GuiDocument document;
 	document.path = path;
 
-	const std::string ownedSource(source);
-	Parser parser(ownedSource, error);
-	if (!parser.Parse(document.root))
+	syntax::ParseResult parsed = syntax::ParseStructuredText(source);
+	if (!parsed.Succeeded())
+	{
+		const syntax::Diagnostic& diagnostic = parsed.diagnostics.front();
+		error = path.string() + ": line "
+			+ std::to_string(diagnostic.span.begin.line)
+			+ ": " + diagnostic.message;
+		return false;
+	}
+	if (!ConvertGuiObject(
+			parsed.document.root,
+			false,
+			document.root,
+			error))
 	{
 		error = path.string() + ": " + error;
 		return false;

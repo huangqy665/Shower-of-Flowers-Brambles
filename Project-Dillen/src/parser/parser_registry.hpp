@@ -32,6 +32,7 @@ struct ParserDescriptor
     DefinitionTypeId outputType = 0;
     std::uint32_t schemaVersion = 1;
     bool requiresEndOfFile = true;
+    bool requiresSyntaxDocument = false;
     ParseFunction parse;
     SourceParseFunction parseSource;
 };

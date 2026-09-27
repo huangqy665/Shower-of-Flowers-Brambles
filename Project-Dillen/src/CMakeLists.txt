@@ -1,15 +1,8 @@
-if(DILLEN_BUILD_HOI3_COMPATIBILITY
-   AND NOT DILLEN_BUILD_STANDALONE_RUNTIME)
-    message(FATAL_ERROR
-        "DILLEN_BUILD_HOI3_COMPATIBILITY requires the standalone runtime"
-    )
-endif()
-
 if(DILLEN_BUILD_STANDALONE_RUNTIME)
     # Declared first: it is the bottom of the graph and links nothing.
     add_subdirectory(hash_register)
     add_subdirectory(source)
-    add_subdirectory(external)
+    add_subdirectory(syntax)
     add_subdirectory(kernel)
     add_subdirectory(presentation_contract)
     add_subdirectory(world)
@@ -17,13 +10,12 @@ if(DILLEN_BUILD_STANDALONE_RUNTIME)
     add_subdirectory(persistence)
     add_subdirectory(parser)
     add_subdirectory(parser/parsers/dillen)
-    add_subdirectory(adapter)
-    add_subdirectory(import_pipeline)
+    add_subdirectory(adapter/map)
     if(DILLEN_BUILD_PRESENTATION)
-        # The GUI interpreter remains dependency-free. It is declared before
-        # presentation so the Package-facing adapter can depend on it while
-        # the dependency still runs one way: Presentation -> GUI interpreter,
-        # never GUI interpreter -> Kernel or Runtime.
+        # The GUI interpreter depends only on the shared syntax frontend. It is
+        # declared before presentation so the dependency still runs one way:
+        # Presentation -> GUI interpreter, never GUI interpreter -> Kernel or
+        # Runtime.
         add_subdirectory(presentation/gui)
         add_subdirectory(presentation)
         if(DILLEN_BUILD_MAP_RENDERER)
@@ -59,33 +51,12 @@ if(DILLEN_BUILD_STANDALONE_RUNTIME)
             dillen::kernel
             dillen::hash_register
             dillen::source
-            dillen::external
+            dillen::syntax
             dillen::world
             dillen::runtime
             dillen::persistence
             dillen::parser
             dillen::authoring
-            dillen::adapter
-            dillen::import_pipeline
     )
 
-    if(DILLEN_BUILD_HOI3_COMPATIBILITY)
-        add_subdirectory(compatibility/hoi3/content)
-        add_subdirectory(parser/parsers/hoi3)
-        add_subdirectory(compatibility/hoi3/worldbuilder)
-
-        add_library(project_dillen_hoi3_compatibility INTERFACE)
-        add_library(
-            dillen::compatibility::hoi3
-            ALIAS project_dillen_hoi3_compatibility
-        )
-        target_link_libraries(
-            project_dillen_hoi3_compatibility
-            INTERFACE
-                dillen::standalone
-                dillen::compatibility::hoi3_content
-                dillen::compatibility::hoi3_parser
-                dillen::compatibility::hoi3_worldbuilder
-        )
-    endif()
 endif()

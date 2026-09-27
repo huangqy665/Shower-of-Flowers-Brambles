@@ -16,7 +16,7 @@ namespace dillen::adapter {
 // colours to identifiers. Nothing here understands HOI3, or any other game --
 // there is no scenario, no country, no terrain semantics. It reads pixels and
 // a CSV and produces indices and an adjacency graph, which is why it lives in
-// the generic corpus-importer layer rather than the HOI3 compatibility tree.
+// the native map adapter rather than a game-specific parser.
 //
 // The adjacency graph is DERIVED, not read. A corpus adjacency file carries
 // only the exceptions -- straits, canals, tunnels -- because the ordinary case

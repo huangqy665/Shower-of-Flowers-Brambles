@@ -9,6 +9,7 @@
 #include "authoritative_world.hpp"
 #include "initial_world_builder.hpp"
 #include "kernel_runtime.hpp"
+#include "native_source_layout.hpp"
 
 namespace dillen::host {
 
@@ -69,11 +70,17 @@ public:
     const std::vector<presentation_contract::PresentationAsset>& PresentationAssets() const;
     presentation_contract::PresentationFingerprint PresentationFingerprint() const;
     const world::AuthoritativeWorld& World() const;
+    const std::vector<std::shared_ptr<const parser::NativeSourceDocument>>&
+    NativeSources() const;
+    const source::SourceMap& AuthoringSourceMap() const;
     runtime::KernelRuntime& Runtime();
     const runtime::KernelRuntime& Runtime() const;
 
 private:
     std::unique_ptr<authoring::AuthoringSession> authoring_;
+    std::vector<std::shared_ptr<const parser::NativeSourceDocument>>
+        nativeSources_;
+    source::SourceMap authoringSourceMap_;
     world::AuthoritativeWorld world_;
     std::unique_ptr<runtime::KernelRuntime> runtime_;
 };

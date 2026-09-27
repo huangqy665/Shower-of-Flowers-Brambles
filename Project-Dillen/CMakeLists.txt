@@ -12,11 +12,6 @@ option(
     ON
 )
 option(
-    DILLEN_BUILD_HOI3_COMPATIBILITY
-    "Build the HOI3 compatibility content, parser and world builder"
-    OFF
-)
-option(
     DILLEN_BUILD_PRESENTATION
     "Build the presentation layer and the dependencies only it needs"
     ON

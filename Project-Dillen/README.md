@@ -18,8 +18,10 @@ This file is only an entry point.
   *Frozen Runtime Catalog*.
 - A deterministic **Runtime** executes ticks, transactions, scheduled events and
   RNG streams, with a canonical save format and byte-stable replay.
-- HOI3 corpus import is an **optional, currently frozen** external adapter; the
-  standalone engine does not depend on it.
+- Original HOI3 explicit texts are native `Dillen-Game` sources classified by
+  authored layouts. Semantic binding is still in progress; the legacy importer
+  remains temporarily available for generated-world parity and is not a
+  standalone runtime dependency.
 
 ## Layout
 
@@ -30,8 +32,9 @@ This file is only an entry point.
 | `src/runtime` | Scheduler, algorithm runtime, command queue, query snapshots, declarative & controlled-script VMs |
 | `src/persistence` | Canonical save codec, migration registry, deterministic replay |
 | `src/host` | `project-dillen` standalone CLI host and inspector |
-| `src/parser` | VFS, file catalog, lexer, parser registry, authoring parsers, resolver |
-| `src/adapter` | Load-time external-corpus projection identity / sealing (no gameplay semantics) |
+| `src/syntax` | Shared structured-text lexer and syntax tree for authoring, native texts and GUI |
+| `src/parser` | VFS, content-declared source layouts, parser registry, authoring binders, resolver |
+| `src/adapter/map` | Native province raster and terrain content tools |
 | `demo/dillen_demo_1_0` | Pure-Dillen end-to-end demo: two external mechanism packages, swappable root ruleset |
 | `tests` | `*_probe` executables registered with CTest |
 | `hoi3oracle` | Independent HOI3 research / injection platform — not a standalone dependency |
@@ -61,8 +64,9 @@ it):
 ctest --preset dillen-standalone-windows-x64-debug --output-on-failure
 ```
 
-Other presets: `dillen-compatibility-windows-x64` (adds the frozen HOI3
-prototype), `hoi3-oracle-windows-x86`.
+The independent observation platform uses `hoi3-oracle-windows-x86`.
+The old HOI3 compatibility/import targets have been removed; native event
+and decision source indexing does not yet execute their gameplay semantics.
 
 ## Demo
 

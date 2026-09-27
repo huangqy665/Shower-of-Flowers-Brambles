@@ -385,8 +385,8 @@ int main()
     // because nothing had ever consumed this table.
     {
         const fs::path corpus =
-            fs::path("Dillen-Game") / "presentation" / "corpus" / "hoi3"
-                / "interface" / "core.gfx";
+            fs::path("Dillen-Game") / "presentation" / "interface"
+                / "core.gfx";
         if (!fs::is_regular_file(corpus))
         {
             Check(false, "the corpus interface file is missing at "

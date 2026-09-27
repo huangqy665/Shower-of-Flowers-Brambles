@@ -169,7 +169,7 @@ semantic_program = {
 - Effect Block 可递归嵌套并批量作用于 Scope 集合。当前通用 Effect 为 `set_mechanism_field`、`add_mechanism_field`、`set_component_field`、`transition_lifecycle`、`create_entity`、`add_relation`、`remove_relation`、`spawn_mechanism`、`schedule_event`、`cancel_events`、`create_rng`、`advance_rng`、`invoke_capability`、`destroy_mechanism`、`destroy_entity`。
 - `add_relation` 的 `source` / `target`、字段写入和事件目标都引用词法 Scope，而不是硬编码实例。`schedule_event` 与 `invoke_capability` 的 `payload` 接受完整类型化 Expression；省略 `invoke_capability.target` 表示广播。
 
-HOI3 Event / Decision Importer 只能把外部文本规范化后，经 Mapping Profile 生成 Static Definition 与上述 Semantic Program；Kernel 不识别 `country_event`、`decision`、国家或省份等 HOI3 业务词。Dillen 自有交互文本直接以同一目标模型 Authoring，因此两种来源共享解析后的类型检查、依赖闭包、预算、事务、保存和回放语义。
+HOI3 Event / Decision 显式文本现作为 Dillen 原生内容，由共用语法前端和内容声明的 Source Layout 提取互动结构；Kernel 不识别 `country_event`、`decision`、国家或省份等业务词。互动叶节点与 Effect 尚未编译为上述 Semantic Program，因此不能宣称这些旧文本已拥有同等运行时语义。
 
 ### 读路径与计算式赋值
 
@@ -546,22 +546,20 @@ extension_ruleset = {
 - 受控 Script 已完成 `外部语法 → Slot 编译 → 确定性 VM → 指令边界抢占 → 权威状态/Continuation 事务 → Save/Replay` 闭环，并与 Declarative 后端完全对齐：全部通用事务指令 + `when` 条件经同一套下降与运行期执行（`EmitBytecodeTransaction`），只是可嵌在 Script 的跳转/yield 控制流里。
 - Capability 调用：消费者只写契约名（可加 `version` 精确请求、`target_role` 定向单个提供者）；加载期把版本区间解析为具体版本，运行期按稳定顺序投递给版本相符的提供者。跨机制交互不引用对方的 Mechanism Type 或 Instance ID。
 
-## 9. 外部文档导入与共享 Query Binding
+## 9. 原生文档与共享 Query Binding
 
-外部格式不直接进入 Parser、Kernel 或 Runtime。统一管线是：
+原生显式文本与 Dillen 作者文本共用语法前端。当前管线是：
 
 ```text
-External Document
-    → versioned External Importer
-    → Normalized External Document
-    → versioned Mapping Profile
-    → Generated Dillen Source
-    → ordinary Authoring Pipeline
+Native Source / Authoring Text / GUI Text
+    → shared Lexer and CST
+    → content-declared Source Layout or Authoring Binder
+    → source-linked interaction structure or Authoring IR
 ```
 
-Importer 只负责外部格式的忠实规范化，不得引用目标 Gameplay Contract，也不得解释 Dillen 业务。Normalized Document 必须保留未知字段、重复字段、原始顺序、结构化值和逐节点 Source Map。Mapping Profile 只读取 Normalized Document，并把显式映射结果生成为普通 Dillen Source；它不得重新读取原始文件，也不得绕过 Authoring Resolver 直接创建 Runtime 对象。
+`*.dsource` 声明路径、互动项、身份字段、角色和逻辑词；原生文档保留未知字段、重复字段、原始顺序、结构化值与逐节点 Span。结构异常文档退回 token 保存并排除互动绑定，不由部分结构创建 Runtime 对象。详见 `NATIVE_SOURCE_LAYOUT.md`。
 
-所有阶段共享 `dillen::source` 的文档身份、Span、SHA-256 摘要、诊断和 Source Map。Generated Source 由独立 `import_pipeline` 桥接进入普通 Authoring Workspace；合并时按稳定文档身份复用记录、重映射冲突的临时 `SourceId`，并原子重写全部 Span。`External → Normalized → Generated → Authoring → Frozen Catalog` 的来源链已贯通，运行时 Fault 可回溯作者或外部根；完整 Source Map 的规范摘要同时进入 Source Lock、Ruleset Fingerprint 与 Save v7 身份。
+所有阶段共享 `dillen::source` 的文档身份、Span、SHA-256 摘要、诊断和 Source Map。既有 Authoring 路径可追溯到 Frozen Catalog 与运行时 Fault；原生 Event / Decision 目前仅完成语法和互动结构提取，尚未进入该冻结与执行闭环。旧 `external`、`import_pipeline` 与 Mapping Profile 已删除。
 
 共享 Query Binding 支持 Entity、Relation、Mechanism Instance、Static Definition 与无伪造 ID 的 World 根；`scopes` 可书写词法嵌套 Scope、多跳 Relation 遍历、Relation `source` / `target` 投影、命名/Current 上下文、Filter、Predicate、稳定排序去重与 `exactly_one` / `zero_or_one` / `many` 静态基数。输入主体与终端类型分离，终端既可落到 Entity、Mechanism 或 Static Definition 字段，也可用 `result = scope_value` 直接返回 Scope 的类型化值或引用；全部结果保留 `MechanismValue` 类型，并携带产生该值的 Scope Subject 作为稳定项身份。`missing = skip|empty|fault` 在有无 Scope 两条路径使用同一语义。Mechanism Panel 与 Map Mode 使用同一 Query 编译和求值入口。
 

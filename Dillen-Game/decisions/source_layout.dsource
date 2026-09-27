@@ -1,0 +1,31 @@
+source_layout = {
+    binding = {
+        name = game.decisions
+        pattern = decisions/**/*.txt
+        content_type = game.decision_text
+        mode = document_or_tokens
+        interaction = {
+            item_path = diplomatic_decisions/*
+            identity = key
+            case_insensitive = yes
+            predicate = potential
+            predicate = allow
+            effect = effect
+            logical_all = and
+            logical_any = or
+            logical_not = not
+        }
+        interaction = {
+            item_path = *
+            identity = key
+            case_insensitive = yes
+            require_role = yes
+            predicate = potential
+            predicate = allow
+            effect = effect
+            logical_all = and
+            logical_any = or
+            logical_not = not
+        }
+    }
+}

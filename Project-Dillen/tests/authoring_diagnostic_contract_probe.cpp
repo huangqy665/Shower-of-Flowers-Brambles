@@ -332,6 +332,8 @@ int main()
         Front front = Algorithm;
     };
     const Case cases[] = {
+        {"dillen.authoring.unterminated_block",
+         "algorithm_descriptor = { name = a.b"},
         {"dillen.authoring.unknown_property",
          "algorithm_descriptor = { name = a.b  version = 1 "
          " backend = declarative  entry_points = { tick }  wat = 3 "

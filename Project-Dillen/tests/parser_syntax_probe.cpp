@@ -3,9 +3,9 @@
 #include <vector>
 
 #include "diagnostic.hpp"
-#include "lexer.hpp"
 #include "parser_cursor.hpp"
 #include "source_buffer.hpp"
+#include "syntax_parser.hpp"
 #include "token.hpp"
 
 namespace
@@ -26,32 +26,31 @@ bool CheckLexer()
         "probe/test.txt",
         text
     );
-    dillen::parser::DiagnosticBag diagnostics;
-    dillen::parser::Lexer lexer(source, diagnostics);
-    std::vector<dillen::parser::Token> tokens;
-    do
-    {
-        tokens.push_back(lexer.Next());
-    }
-    while (tokens.back().kind != dillen::parser::TokenKind::End);
+    const dillen::syntax::ParseResult parsed =
+        dillen::syntax::ParseStructuredText(text, source.Id());
+    const std::vector<dillen::syntax::Token>& tokens =
+        parsed.document.tokens;
 
-    using dillen::parser::TokenKind;
-    return !diagnostics.HasErrors()
+    using dillen::syntax::TokenKind;
+    return parsed.Succeeded()
         && dillen::source::IsValidSourceDocumentIdentity(source.Identity())
         && source.Identity().id == 1
         && source.Identity().canonicalPath == "probe/test.txt"
         && source.Identity().contentDigest
             == dillen::source::ComputeSourceContentDigest(text)
         && tokens.size() == 25
-        && tokens[0].kind == TokenKind::Identifier
+        && tokens[0].kind == TokenKind::BareScalar
         && tokens[0].text == "owner"
         && tokens[4].kind == TokenKind::Less
-        && tokens[5].kind == TokenKind::Number
-        && tokens[8].kind == TokenKind::Date
-        && tokens[11].kind == TokenKind::String
+        && tokens[5].kind == TokenKind::BareScalar
+        && tokens[8].kind == TokenKind::BareScalar
+        && tokens[11].kind == TokenKind::QuotedString
         && tokens[11].text == "quoted value"
         && tokens[0].span.begin.line == 2
-        && tokens[0].span.begin.column == 1;
+        && tokens[0].span.begin.column == 1
+        && parsed.document.root.entries.size() == 5
+        && parsed.document.root.entries[4].value
+        && parsed.document.root.entries[4].value->entries.size() == 2;
 }
 
 bool CheckCursor()
@@ -118,14 +117,50 @@ bool CheckDiagnostics()
         "probe/bad.txt",
         "name = \"unterminated"
     );
-    dillen::parser::DiagnosticBag diagnostics;
-    dillen::parser::Lexer lexer(source, diagnostics);
-    while (lexer.Next().kind != dillen::parser::TokenKind::End)
+    const dillen::syntax::ParseResult parsed =
+        dillen::syntax::ParseStructuredText(source.Bytes(), source.Id());
+    return parsed.diagnostics.size() == 1
+        && parsed.diagnostics[0].code == "syntax.unterminated_string"
+        && parsed.diagnostics[0].span.begin.line == 1;
+}
+
+bool CheckUnifiedSuperset()
+{
+    const std::string text =
+        "color = 0xff204060; heading = 1.0f\n"
+        "values = { 1 \"gfx\\\\FX\\\\button.fx\" }\n";
+    const dillen::syntax::ParseResult parsed =
+        dillen::syntax::ParseStructuredText(text, 4);
+    if (!parsed.Succeeded()
+        || parsed.document.root.entries.size() != 3
+        || !parsed.document.root.entries[2].value
+        || parsed.document.root.entries[2].value->entries.size() != 2)
     {
+        return false;
     }
-    return diagnostics.ErrorCount() == 1
-        && diagnostics.All()[0].code == "lexer.unterminated_string"
-        && diagnostics.All()[0].span.begin.line == 1;
+    const dillen::syntax::Node& values =
+        *parsed.document.root.entries[2].value;
+    return parsed.document.root.entries[0].value->scalar.text == "0xff204060"
+        && parsed.document.root.entries[1].value->scalar.text == "1.0f"
+        && dillen::syntax::DecodeQuotedString(
+            values.entries[1].value->scalar.text
+        ) == "gfx\\FX\\button.fx";
+}
+
+bool CheckTokenStreamRecovery()
+{
+    const std::string text = "value = 1 } section = { child = 2";
+    const dillen::syntax::ParseResult strict =
+        dillen::syntax::ParseStructuredText(text, 5);
+    const dillen::syntax::ParseResult tokens =
+        dillen::syntax::ParseStructuredText(
+            text,
+            5,
+            dillen::syntax::ParseMode::TokensOnly
+        );
+    return !strict.Succeeded()
+        && tokens.Succeeded()
+        && tokens.document.tokens.size() == 11;
 }
 
 }
@@ -146,6 +181,16 @@ int main()
     {
         std::cerr << "Parser diagnostic probe failed\n";
         return 3;
+    }
+    if (!CheckUnifiedSuperset())
+    {
+        std::cerr << "Unified syntax superset probe failed\n";
+        return 4;
+    }
+    if (!CheckTokenStreamRecovery())
+    {
+        std::cerr << "Token stream recovery probe failed\n";
+        return 5;
     }
     std::cout << "Parser syntax probe: passed\n";
     return 0;

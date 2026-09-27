@@ -150,9 +150,8 @@ int main(int argc, char** argv)
             std::cerr << "  " << diagnostic << '\n';
         }
         std::cerr << "political viewer: " << root.string()
-                  << " did not load. Produce it with\n"
-                     "  dillen_hoi3_1936_import Dillen-Game <root> "
-                     "--with-map\n";
+                  << " did not load. Check the native map, country, and"
+                     " presentation packages.\n";
         return 1;
     }
 

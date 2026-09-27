@@ -1,11 +1,12 @@
 #pragma once
 
 #include <cstdint>
-#include <optional>
 #include <string_view>
+#include <vector>
 
 #include "diagnostic.hpp"
-#include "lexer.hpp"
+#include "syntax_document.hpp"
+#include "syntax_parser.hpp"
 #include "token.hpp"
 
 namespace dillen::parser {
@@ -22,6 +23,11 @@ class ParserCursor
 public:
     ParserCursor(
         const SourceBuffer& source,
+        DiagnosticBag& diagnostics,
+        syntax::ParseMode mode = syntax::ParseMode::Document
+    );
+    ParserCursor(
+        syntax::Document document,
         DiagnosticBag& diagnostics
     );
 
@@ -42,6 +48,8 @@ public:
     bool ReadDate(ClausewitzDate& output, Token* token = nullptr);
     bool SkipBlock();
     bool AtEnd();
+    bool Valid() const noexcept;
+    const syntax::Document& SyntaxDocument() const noexcept;
     DiagnosticBag& Diagnostics() noexcept;
 
 private:
@@ -51,9 +59,13 @@ private:
         std::string_view context
     );
 
-    Lexer lexer_;
+    void BuildTokenView();
+
+    syntax::Document document_;
+    std::vector<Token> tokens_;
+    std::size_t position_ = 0;
+    bool valid_ = true;
     DiagnosticBag& diagnostics_;
-    std::optional<Token> lookahead_;
 };
 
 }

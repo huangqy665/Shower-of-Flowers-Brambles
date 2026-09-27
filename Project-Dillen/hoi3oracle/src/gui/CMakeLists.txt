@@ -15,6 +15,9 @@
 set(DILLEN_GUI_INTERPRETER_DIR
     "${CMAKE_CURRENT_SOURCE_DIR}/../../../src/presentation/gui"
 )
+set(DILLEN_SYNTAX_DIR
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../src/syntax"
+)
 if(NOT EXISTS "${DILLEN_GUI_INTERPRETER_DIR}/gui_interpreter.cpp")
     # Fail at configure time with the reason, rather than with eight
     # "cannot open source file" errors that do not say the tree moved.
@@ -35,6 +38,7 @@ new_core_add_component(
         "${DILLEN_GUI_INTERPRETER_DIR}/gui_declarative_data.cpp"
         "${DILLEN_GUI_INTERPRETER_DIR}/gui_interpreter.cpp"
         "${DILLEN_GUI_INTERPRETER_DIR}/gui_runtime.cpp"
+        "${DILLEN_SYNTAX_DIR}/syntax_parser.cpp"
         # The render queue moved to Dillen too: it orders visible widgets
         # by z and names no graphics API, so a second copy here would be
         # the same fork the interpreter already stopped being.
@@ -42,6 +46,7 @@ new_core_add_component(
         dillen_compat/gui_model_compat.hpp
     PUBLIC_INCLUDE_DIRS
         "${DILLEN_GUI_INTERPRETER_DIR}"
+        "${DILLEN_SYNTAX_DIR}"
         "${CMAKE_CURRENT_SOURCE_DIR}/dillen_compat"
 )
 

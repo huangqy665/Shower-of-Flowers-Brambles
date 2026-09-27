@@ -9,9 +9,8 @@ namespace dillen::hash_register {
 //
 // It was five places. `kernel/mechanism_ids.cpp` had the domain-prefixed
 // version, `presentation_schema.cpp` and `frozen_presentation_catalog.cpp`
-// each had the same FNV-1a with the prefix removed, and nine functions under
-// `compatibility/hoi3/content/` had it again with three different ideas about
-// domain separation and no zero guard at all. Five copies of an arithmetic
+// each had the same FNV-1a with the prefix removed, and the removed import
+// layer had several more variants. Five copies of an arithmetic
 // that must never change is five chances for one of them to change.
 //
 // WHAT THIS MODULE IS AND IS NOT. It owns the ARITHMETIC, not the POLICY.

@@ -155,7 +155,7 @@ const std::set<std::string>& OutOfScope()
 int main()
 {
     const fs::path corpus =
-        fs::path("Dillen-Game") / "presentation" / "corpus" / "hoi3";
+        fs::path("Dillen-Game") / "presentation" / "interface";
     if (!fs::is_directory(corpus))
     {
         std::cerr << "gui corpus coverage: cannot find " << corpus.string()
@@ -164,23 +164,29 @@ int main()
     }
 
     std::vector<fs::path> files;
-    for (const auto& entry : fs::recursive_directory_iterator(corpus))
+    const std::vector<fs::path> sourceRoots = {
+        corpus,
+        fs::path("Dillen-Game") / "presentation" / "gfx" / "interface"
+    };
+    for (const fs::path& sourceRoot : sourceRoots)
     {
-        if (!entry.is_regular_file())
+        for (const auto& entry : fs::recursive_directory_iterator(sourceRoot))
         {
-            continue;
+            if (!entry.is_regular_file())
+            {
+                continue;
+            }
+            const std::string extension = Lower(entry.path().extension().string());
+            if (extension != ".gui" && extension != ".gfx")
+            {
+                continue;
+            }
+            if (entry.path().filename().string().rfind("._", 0) == 0)
+            {
+                continue;
+            }
+            files.push_back(entry.path());
         }
-        const std::string extension = Lower(entry.path().extension().string());
-        if (extension != ".gui" && extension != ".gfx")
-        {
-            continue;
-        }
-        // AppleDouble resource forks copied in with the art.
-        if (entry.path().filename().string().rfind("._", 0) == 0)
-        {
-            continue;
-        }
-        files.push_back(entry.path());
     }
     std::sort(files.begin(), files.end());
 

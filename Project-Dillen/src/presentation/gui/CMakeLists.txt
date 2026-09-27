@@ -4,16 +4,14 @@
 # Migrated from hoi3oracle/src/gui/model, where it was written as the script-GUI
 # core for an injected HOI3 process. The reason it can move at all is the reason
 # it is its OWN target here rather than more files inside dillen::presentation:
-# it links nothing. Not the Kernel, not the World, not FreeType, not a window,
-# not a graphics API -- only the standard library.
+# it links only the shared syntax frontend. Not the Kernel, not the World,
+# not FreeType, not a window and not a graphics API.
 #
 # That is a measured property, not an aspiration: every file compiles at
 # /W4 /permissive- with zero warnings, and the only platform header anywhere in
 # the layer it came from was one diagnostics file that stayed behind. Keeping it
-# a separate target with an empty link list is what makes the property FAIL
-# LOUDLY if it ever stops being true -- the first `#include "kernel/..."` that
-# somebody adds for convenience will not link, instead of quietly making the
-# interpreter depend on the simulation.
+# a separate target with only dillen::syntax linked makes an accidental
+# simulation dependency fail at build time.
 #
 # What that buys, concretely: the interpreter can be gated headless, it can be
 # handed synthetic data in a probe with no world at all, and the decision about
@@ -23,9 +21,8 @@
 dillen_add_component(
     project_dillen_presentation_gui
     SOURCES
-        # The Clausewitz-format document parser, the resource tables
-        # (sprites, progress bars, positions, effects, indexed maps) and the
-        # widget model, plus layout resolution.
+        # Resource tables (sprites, progress bars, positions, effects,
+        # indexed maps), the widget model and layout resolution.
         gui_interpreter.cpp
         gui_interpreter.hpp
         # Resolved-widget runtime: condition evaluation, value/text formatting
@@ -66,7 +63,8 @@ dillen_add_component(
         # lives behind the Kernel and this target links nothing.
         gui_text_layout.cpp
         gui_text_layout.hpp
-    # No PUBLIC_LINKS and no PRIVATE_LINKS, deliberately. See above.
+    PUBLIC_LINKS
+        dillen::syntax
     PUBLIC_INCLUDE_DIRS
         "${CMAKE_CURRENT_SOURCE_DIR}"
 )

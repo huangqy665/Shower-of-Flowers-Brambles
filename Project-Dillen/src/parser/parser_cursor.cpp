@@ -4,6 +4,9 @@
 #include <cctype>
 #include <cstdlib>
 #include <string>
+#include <utility>
+
+#include "syntax_parser.hpp"
 
 namespace dillen::parser {
 
@@ -66,26 +69,53 @@ bool ParseDate(
 
 ParserCursor::ParserCursor(
     const SourceBuffer& source,
+    DiagnosticBag& diagnostics,
+    syntax::ParseMode mode
+)
+    : diagnostics_(diagnostics)
+{
+    syntax::ParseResult parsed = syntax::ParseStructuredText(
+        source.Bytes(),
+        source.Id(),
+        mode
+    );
+    valid_ = parsed.Succeeded();
+    for (const syntax::Diagnostic& diagnostic : parsed.diagnostics)
+    {
+        diagnostics_.Error(
+            diagnostic.code,
+            diagnostic.message,
+            ConvertSyntaxSpan(diagnostic.span)
+        );
+    }
+    document_ = std::move(parsed.document);
+    BuildTokenView();
+}
+
+ParserCursor::ParserCursor(
+    syntax::Document document,
     DiagnosticBag& diagnostics
 )
-    : lexer_(source, diagnostics),
+    : document_(std::move(document)),
       diagnostics_(diagnostics)
 {
+    BuildTokenView();
 }
 
 const Token& ParserCursor::Peek()
 {
-    if (!lookahead_)
-    {
-        lookahead_ = lexer_.Next();
-    }
-    return *lookahead_;
+    return tokens_[position_ < tokens_.size()
+        ? position_
+        : tokens_.size() - 1];
 }
 
 Token ParserCursor::Consume()
 {
     Token token = Peek();
-    lookahead_.reset();
+    if (position_ < tokens_.size())
+    {
+        ++position_;
+    }
     return token;
 }
 
@@ -324,9 +354,33 @@ bool ParserCursor::AtEnd()
     return Peek().kind == TokenKind::End;
 }
 
+bool ParserCursor::Valid() const noexcept
+{
+    return valid_;
+}
+
+const syntax::Document& ParserCursor::SyntaxDocument() const noexcept
+{
+    return document_;
+}
+
 DiagnosticBag& ParserCursor::Diagnostics() noexcept
 {
     return diagnostics_;
+}
+
+void ParserCursor::BuildTokenView()
+{
+    tokens_.clear();
+    tokens_.reserve(document_.tokens.size());
+    for (const syntax::Token& token : document_.tokens)
+    {
+        tokens_.push_back(ConvertSyntaxToken(token));
+    }
+    if (tokens_.empty())
+    {
+        tokens_.push_back({});
+    }
 }
 
 void ParserCursor::Unexpected(

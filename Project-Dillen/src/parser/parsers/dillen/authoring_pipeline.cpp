@@ -537,6 +537,7 @@ bool AuthoringSession::Register(
         descriptor.inputDialect = kDillenAuthoringDialect;
         descriptor.outputType = outputType;
         descriptor.schemaVersion = 1;
+        descriptor.requiresSyntaxDocument = true;
         descriptor.parse = std::move(parse);
         return parsers.Register(std::move(descriptor));
     };

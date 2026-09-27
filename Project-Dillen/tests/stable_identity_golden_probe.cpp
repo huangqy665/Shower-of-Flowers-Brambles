@@ -14,14 +14,12 @@
 // loadable. The map mode golden has a capture flag because recomputing a
 // palette is cheap and reversible; recomputing these is neither.
 //
-// Three closures are covered, and they are kept apart here because the
+// Two closures are covered, and they are kept apart here because the
 // codebase keeps them apart:
 //
 //   - KERNEL identity is inside the determinism closure. It is in saves.
 //   - PRESENTATION identity is outside it. A skin may change without a save
 //     noticing, so these values may move.
-//   - HOI3 COMPATIBILITY identity belongs to the import side. It reaches no
-//     save either.
 //
 // Beyond the pinned numbers the probe asserts the PROPERTIES those numbers
 // are supposed to have -- domain separation, the zero guard, sensitivity to
@@ -30,7 +28,6 @@
 #include <cstdint>
 #include <cstdio>
 #include <iostream>
-#include <optional>
 #include <set>
 #include <string>
 #include <utility>
@@ -41,18 +38,6 @@
 #if DILLEN_GOLDEN_PRESENTATION
 #include "frozen_presentation_catalog.hpp"
 #include "presentation_schema.hpp"
-#endif
-
-#if DILLEN_GOLDEN_HOI3
-#include "building_definition.hpp"
-#include "country_tag_definition.hpp"
-#include "launch_definition.hpp"
-#include "order_of_battle_definition.hpp"
-#include "region_definition.hpp"
-#include "technology_definition.hpp"
-#include "unit_model_definition.hpp"
-#include "unit_type_definition.hpp"
-#include "war_history.hpp"
 #endif
 
 namespace {
@@ -297,80 +282,6 @@ int main()
             != presentation::StableControlKindId("same").value,
         "a presentation view and a control kind of the same name share an id "
         "again");
-#endif
-
-#if DILLEN_GOLDEN_HOI3
-    // --- the import closure -----------------------------------------------
-    namespace hoi3 = compatibility::hoi3::content;
-
-    // Not a hash: CountryTag::StableId packs three ASCII characters into 24
-    // bits, which is a bijection rather than a digest -- 0x474552 IS "GER".
-    // Recorded here so the hash register leaves it exactly alone: a tag id is
-    // reversible and a hashed one is not, and folding it into a symbol table
-    // would throw that away for nothing.
-    const std::optional<hoi3::CountryTag> tag = hoi3::CountryTag::Parse("GER");
-    Check(tag.has_value(), "the country tag GER did not parse");
-    const hoi3::CountryDefinitionId country =
-        tag ? tag->StableId() : hoi3::CountryDefinitionId{};
-    Pin("hoi3_country_tag",
-        country.value,
-        0x0000000000474552ULL);
-    Pin("hoi3_building",
-        hoi3::StableBuildingDefinitionId("infra").value,
-        0xC8C43671CDAB4E3DULL);
-    Pin("hoi3_region",
-        hoi3::StableRegionDefinitionId("Rhineland").value,
-        0x509E5672FE4E831EULL);
-    Pin("hoi3_technology",
-        hoi3::StableTechnologyDefinitionId("basic_light_tank").value,
-        0x6A0624F98EA04745ULL);
-    Pin("hoi3_unit_type",
-        hoi3::StableUnitTypeDefinitionId("infantry").value,
-        0x57B8F06D30FAE1F7ULL);
-    Pin("hoi3_unit_model",
-        hoi3::StableUnitModelDefinitionId(country, "infantry", 3).value,
-        0x2E43C41F20DEB97DULL);
-    Pin("hoi3_bookmark",
-        hoi3::StableBookmarkDefinitionId("The Road to War").value,
-        0x07E320665E2B89ADULL);
-    Pin("hoi3_scenario",
-        hoi3::StableScenarioDefinitionId("1936").value,
-        0x545E0791C7A51AC0ULL);
-    Pin("hoi3_order_of_battle",
-        hoi3::StableOrderOfBattleDefinitionId(
-            "history/units/GER_1936.txt").value,
-        0x39B30C192BC70A89ULL);
-    Pin("hoi3_war_history",
-        hoi3::StableWarHistoryDefinitionId(
-            "history/wars/1936_spain.txt").value,
-        0xD0F9C3DEB89EFA3CULL);
-
-    // FLIPPED for the same reason as the presentation pair above. Most HOI3
-    // ids used to hash a bare name with NO domain separation at all, so two
-    // kinds of thing sharing a name shared 64 bits; Bookmark and Scenario
-    // were the exception, seeding with 'BOOK' and 'SCEN' off an FNV basis
-    // that was missing a digit. Three separation schemes in one layer is what
-    // the hash register was for.
-    Check(hoi3::StableRegionDefinitionId("x").value
-            != hoi3::StableTechnologyDefinitionId("x").value,
-        "a HOI3 Region and Technology of the same name share an id again");
-    // The zero guard these nine never had.
-    for (const std::uint64_t id : {
-            hoi3::StableRegionDefinitionId("x").value,
-            hoi3::StableBuildingDefinitionId("x").value,
-            hoi3::StableTechnologyDefinitionId("x").value,
-            hoi3::StableUnitTypeDefinitionId("x").value,
-            hoi3::StableUnitModelDefinitionId(country, "x", 0).value,
-            hoi3::StableOrderOfBattleDefinitionId("x").value,
-            hoi3::StableWarHistoryDefinitionId("x").value})
-    {
-        Check(id != 0,
-            "a HOI3 identity minted the empty id, which operator bool reports "
-            "as unset");
-    }
-    Check(hoi3::StableBookmarkDefinitionId("x").value
-            != hoi3::StableScenarioDefinitionId("x").value,
-        "HOI3's Bookmark and Scenario seeds stopped separating them");
 #endif
 
     if (failures != 0)

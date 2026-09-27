@@ -20,12 +20,9 @@ namespace dillen::authoring {
 namespace {
 
 using parser::ParserCursor;
-using parser::RelationOperator;
 using parser::SourceSpan;
 using parser::Token;
 using parser::TokenKind;
-
-struct SyntaxNode;
 
 struct SyntaxNode
 {
@@ -48,44 +45,49 @@ kernel::AlgorithmSourceSpan ToAlgorithmSourceSpan(SourceSpan source)
     return source;
 }
 
-bool ParseNode(ParserCursor& cursor, SyntaxNode& output);
-
-bool ParseBlock(ParserCursor& cursor, SyntaxNode& output)
+bool BindNode(
+    const syntax::Node& source,
+    SyntaxNode& output,
+    ParserCursor& cursor
+)
 {
-    Token open;
-    if (!cursor.Expect(TokenKind::LeftBrace, &open, "for a block"))
+    output.block = source.kind == syntax::NodeKind::Block;
+    output.span = parser::ConvertSyntaxSpan(source.span);
+    if (!output.block)
     {
-        return false;
+        output.scalar = parser::ConvertSyntaxToken(source.scalar);
+        return true;
     }
-    output.block = true;
-    output.span.begin = open.span.begin;
-    while (!cursor.ConsumeIf(TokenKind::RightBrace, &open))
+    for (const syntax::Entry& entry : source.entries)
     {
-        if (cursor.AtEnd())
+        if (!entry.value)
         {
             cursor.Diagnostics().Error(
-                "dillen.authoring.unterminated_block",
-                "unexpected end of file inside authoring block",
-                output.span
+                "parser.unexpected_token",
+                "authoring entry has no value",
+                parser::ConvertSyntaxSpan(entry.span)
             );
             return false;
         }
-        Token key;
-        if (!cursor.ReadKey(key))
+        if (!entry.key)
         {
-            return false;
-        }
-        if (!parser::IsRelationToken(cursor.Peek().kind))
-        {
-            output.items.push_back(key);
+            if (entry.value->kind != syntax::NodeKind::Scalar)
+            {
+                cursor.Diagnostics().Error(
+                    "dillen.authoring.unexpected_bare_value",
+                    "bare blocks are not allowed in authoring documents",
+                    parser::ConvertSyntaxSpan(entry.span)
+                );
+                return false;
+            }
+            output.items.push_back(
+                parser::ConvertSyntaxToken(entry.value->scalar)
+            );
             continue;
         }
-        RelationOperator relation;
-        if (!cursor.ReadRelation(relation))
-        {
-            return false;
-        }
-        if (relation != RelationOperator::Assign)
+        const Token key = parser::ConvertSyntaxToken(*entry.key);
+        if (!entry.relation
+            || *entry.relation != syntax::RelationOperator::Assign)
         {
             cursor.Diagnostics().Error(
                 "dillen.authoring.assignment_required",
@@ -95,51 +97,69 @@ bool ParseBlock(ParserCursor& cursor, SyntaxNode& output)
             return false;
         }
         SyntaxNode value;
-        if (!ParseNode(cursor, value))
+        if (!BindNode(*entry.value, value, cursor))
         {
             return false;
         }
         output.keys.push_back(key);
         output.values.push_back(std::move(value));
     }
-    output.span.end = open.span.end;
-    return true;
-}
-
-bool ParseNode(ParserCursor& cursor, SyntaxNode& output)
-{
-    if (cursor.Peek().kind == TokenKind::LeftBrace)
-    {
-        return ParseBlock(cursor, output);
-    }
-    Token scalar;
-    if (!cursor.ReadScalar(scalar))
-    {
-        return false;
-    }
-    output.scalar = scalar;
-    output.span = scalar.span;
     return true;
 }
 
 bool ParseRoot(ParserCursor& cursor, ParsedRoot& output)
 {
-    if (!cursor.ReadKey(output.keyword))
+    if (!cursor.Valid())
     {
+        for (const parser::Diagnostic& issue : cursor.Diagnostics().All())
+        {
+            if (issue.code == "syntax.unterminated_block")
+            {
+                cursor.Diagnostics().Error(
+                    "dillen.authoring.unterminated_block",
+                    "unexpected end of file inside authoring block",
+                    issue.span
+                );
+                break;
+            }
+        }
         return false;
     }
-    RelationOperator relation;
-    if (!cursor.ReadRelation(relation)
-        || relation != RelationOperator::Assign)
+    const syntax::Node& document = cursor.SyntaxDocument().root;
+    if (document.entries.empty()
+        || !document.entries.front().key
+        || !document.entries.front().relation
+        || *document.entries.front().relation
+            != syntax::RelationOperator::Assign)
     {
         cursor.Diagnostics().Error(
             "dillen.authoring.root_assignment_required",
             "authoring document root must use '='",
+            parser::ConvertSyntaxSpan(document.span)
+        );
+        return false;
+    }
+    const syntax::Entry& root = document.entries.front();
+    output.keyword = parser::ConvertSyntaxToken(*root.key);
+    if (!root.value || root.value->kind != syntax::NodeKind::Block)
+    {
+        cursor.Diagnostics().Error(
+            "parser.unexpected_token",
+            "authoring document root must be a block",
             output.keyword.span
         );
         return false;
     }
-    return ParseBlock(cursor, output.body);
+    if (!BindNode(*root.value, output.body, cursor))
+    {
+        return false;
+    }
+    while (!cursor.AtEnd()
+        && cursor.Peek().span.end.offset <= root.value->span.end.offset)
+    {
+        cursor.Consume();
+    }
+    return true;
 }
 
 bool IsKeyAllowed(

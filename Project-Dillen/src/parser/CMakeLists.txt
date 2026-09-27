@@ -5,8 +5,8 @@ dillen_add_component(
         diagnostic.hpp
         file_catalog.cpp
         file_catalog.hpp
-        lexer.cpp
-        lexer.hpp
+        native_source_layout.cpp
+        native_source_layout.hpp
         parse_result.hpp
         parser_cursor.cpp
         parser_cursor.hpp
@@ -25,7 +25,9 @@ dillen_add_component(
         token.hpp
     PUBLIC_INCLUDE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}"
     PUBLIC_LINKS
+        dillen::hash_register
         dillen::source
+        dillen::syntax
 )
 
 add_library(dillen::parser ALIAS project_dillen_parser)
