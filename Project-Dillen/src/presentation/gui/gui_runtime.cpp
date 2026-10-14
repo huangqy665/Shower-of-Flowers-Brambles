@@ -27,7 +27,8 @@ std::string WidgetKey(const GuiResolvedWidget* widget)
     {
         return widget->listName
             + "#"
-            + std::to_string(widget->listIndex)
+            + (widget->listItemId != 0 ? std::to_string(widget->listItemId)
+                : std::to_string(widget->listIndex))
             + "#"
             + widget->definition->name;
     }
@@ -317,6 +318,9 @@ bool GuiWindowRuntime::Bind(
     std::string_view windowName
 )
 {
+    moving_ = false;
+    offsetX_ = 0;
+    offsetY_ = 0;
     if (!interpreter.FindWindow(std::string(windowName)))
     {
         interpreter_ = nullptr;
@@ -354,6 +358,70 @@ const gui::WindowDefinition* GuiWindowRuntime::Definition() const
         : nullptr;
 }
 
+GuiLayoutContext GuiWindowRuntime::WithPlacement(const GuiLayoutContext& context) const
+{
+    auto placed = context;
+    placed.windowOffsetX += offsetX_;
+    placed.windowOffsetY += offsetY_;
+    return placed;
+}
+
+bool GuiWindowRuntime::BeginMove(const std::vector<GuiResolvedWidget>& widgets, int mouseX, int mouseY)
+{
+    moving_ = false;
+    const auto root = std::find_if(widgets.begin(), widgets.end(), [&](const auto& widget) {
+        return widget.definition && widget.definition->type == WidgetType::Window && widget.definition->name == windowName_;
+    });
+    const auto* window = root == widgets.end() ? nullptr : root->definition;
+    if (!window || !window->moveable || window->fullScreen) return false;
+    if (root == widgets.end() || !root->visible || !root->enabled || root->opacity <= 0.0f
+        || !PointInsideTransformedWidget(*root, mouseX, mouseY)) return false;
+    if (window->dragHeight > 0 && mouseY >= root->rect.y + window->dragHeight) return false;
+    const auto owns = [&](const WidgetDefinition* target) {
+        std::function<bool(const WidgetDefinition&)> contains = [&](const auto& definition) {
+            if (&definition == target) return true;
+            return std::any_of(definition.children.begin(), definition.children.end(), contains);
+        };
+        return contains(*window);
+    };
+    for (auto iterator = widgets.rbegin(); iterator != widgets.rend(); ++iterator)
+    {
+        if (!iterator->definition || !iterator->visible || iterator->opacity <= 0.0f
+            || !PointInsideTransformedWidget(*iterator, mouseX, mouseY)) continue;
+        if (iterator->hasClipRect)
+        {
+            const auto& clip = iterator->clipRect;
+            if (mouseX < clip.x || mouseY < clip.y || mouseX >= clip.x + clip.width
+                || mouseY >= clip.y + clip.height) continue;
+        }
+        if (!owns(iterator->definition)) return false;
+        const auto& definition = *iterator->definition;
+        const auto& actions = definition.actions;
+        if (iterator->listIndex >= 0 || definition.draggable
+            || definition.type == WidgetType::ListBox || definition.type == WidgetType::ScrollBar
+            || definition.type == WidgetType::Checkbox || definition.type == WidgetType::EditBox
+            || definition.type == WidgetType::Custom || definition.type == WidgetType::IndexedMap
+            || !actions.onClick.empty() || !actions.onPress.empty() || !actions.onRelease.empty()
+            || !actions.onHoverEnter.empty() || !actions.onHoverLeave.empty()
+            || !actions.onDragStart.empty() || !actions.onDrag.empty() || !actions.onDragEnd.empty()) return false;
+        if (iterator->definition == window) break;
+    }
+    startMouseX_ = mouseX;
+    startMouseY_ = mouseY;
+    startOffsetX_ = offsetX_;
+    startOffsetY_ = offsetY_;
+    moving_ = true;
+    return true;
+}
+
+bool GuiWindowRuntime::MoveTo(int mouseX, int mouseY)
+{
+    if (!moving_) return false;
+    offsetX_ = startOffsetX_ + mouseX - startMouseX_;
+    offsetY_ = startOffsetY_ + mouseY - startMouseY_;
+    return true;
+}
+
 std::string GuiWindowRuntime::FindFirstWidgetName(
     gui::WidgetType type
 ) const
@@ -369,7 +437,7 @@ std::vector<gui::GuiResolvedWidget> GuiWindowRuntime::ResolveLayout(
 ) const
 {
     return IsBound()
-        ? interpreter_->ResolveWindowLayout(windowName_, context)
+        ? interpreter_->ResolveWindowLayout(windowName_, WithPlacement(context))
         : std::vector<gui::GuiResolvedWidget>{};
 }
 
@@ -387,7 +455,7 @@ GuiWindowRuntime::InstantiateListWidgets(
             std::string(listName),
             itemCount,
             scrollOffset,
-            context
+            WithPlacement(context)
         )
         : std::vector<gui::GuiResolvedWidget>{};
 }
@@ -397,7 +465,7 @@ std::vector<gui::GuiTextCommand> GuiWindowRuntime::BuildTextCommands(
 ) const
 {
     return IsBound()
-        ? interpreter_->BuildTextCommands(windowName_, context)
+        ? interpreter_->BuildTextCommands(windowName_, WithPlacement(context))
         : std::vector<gui::GuiTextCommand>{};
 }
 
@@ -411,7 +479,7 @@ GuiWindowRuntime::BuildListTextCommands(
         ? interpreter_->BuildListTextCommands(
             windowName_,
             std::string(listName),
-            context
+            WithPlacement(context)
         )
         : std::vector<gui::GuiTextCommand>{};
 }
@@ -427,7 +495,7 @@ bool GuiWindowRuntime::ResolveListBinding(
             windowName_,
             std::string(listName),
             output,
-            context
+            WithPlacement(context)
         );
 }
 
@@ -447,7 +515,7 @@ GuiListRuntimeLayout GuiWindowRuntime::BuildListRuntimeLayout(
             model,
             runtime,
             inputState,
-            context
+            WithPlacement(context)
         )
         : GuiListRuntimeLayout{};
 }
@@ -729,7 +797,16 @@ void AddAction(
 {
     if (widget && !action.empty())
     {
-        output.push_back({widget, phase, action});
+        GuiActionEvent event{widget, phase, action};
+        event.sourceWidgetName = widget->definition ? widget->definition->name : std::string{};
+        event.sourceListName = widget->listName;
+        event.sourceListIndex = widget->listIndex;
+        if (widget->listIndex >= 0 && widget->listItemId != 0)
+        {
+            event.itemId = widget->listItemId;
+            event.hasItemId = true;
+        }
+        output.push_back(std::move(event));
     }
 }
 

@@ -292,6 +292,7 @@ struct WidgetDefinition
 	std::string font;
 	std::string customType;
 	std::string templateName;
+	std::string rowStepPosition;
 	std::string scrollBarName;
 	std::string disabledByListName;
 	std::string disabledMatchField;
@@ -342,6 +343,7 @@ struct WidgetDefinition
     GuiNineSliceInsets nineSlice;
 	GuiNineSliceInsets tooltipNineSlice;
     std::string alignment;
+    std::string writingMode;
     std::string renderMode;
     std::string valueSource;
     std::string tooltip;
@@ -462,6 +464,7 @@ struct StaticDataListDefinition
 
 struct WindowDefinition : WidgetDefinition
 {
+	std::string layoutVariant;
 	std::vector<StaticDataValueDefinition> staticValues;
 	std::vector<StaticDataListDefinition> staticLists;
 };
@@ -473,8 +476,11 @@ struct GuiLayoutContext
     std::function<const GuiListModel*(std::string_view)> listResolver;
     std::function<double(std::string_view)> valueResolver;
     std::function<std::string(std::string_view)> localizationResolver;
+	std::function<bool(std::string_view, int&, int&)> textureSize;
 	GuiRect rootClientRect;
 	bool hasRootClientRect = false;
+    int windowOffsetX = 0;
+    int windowOffsetY = 0;
 };
 
 struct GuiResolvedWidget
@@ -500,6 +506,7 @@ struct GuiResolvedWidget
 	std::string listName;
 	int listIndex = -1;
 	uint64_t listItemId = 0;
+    std::string spriteName;
 };
 
 struct GuiListItemLayout
@@ -554,6 +561,11 @@ struct GuiTextCommand
     int zOrder = 0;
     int lineSpacing = 0;
     bool wrap = false;
+    GuiRect clipRect;
+    bool hasClipRect = false;
+    std::string listName;
+    int listIndex = -1;
+    std::uint64_t listItemId = 0;
 };
 
 class GuiInterpreter
@@ -700,6 +712,9 @@ public:
 	const WindowDefinition* FindWindow(
 		const std::string& name
 	) const;
+	const WindowDefinition* FindWindow(const std::string& name, const GuiLayoutContext& context) const;
+
+	const WidgetDefinition* FindTemplate(const std::string& name, const std::string& variant = {}) const;
 
 	const GuiEffectResource* FindEffect(
 		const std::string& name
@@ -766,6 +781,7 @@ private:
 		const GuiObject& object,
 		const std::filesystem::path& path
 	);
+	bool RegisterBindings(const GuiObject& object, std::string& error);
 
 	std::vector<GuiDocument> documents_;
 	std::vector<std::string> loadDiagnostics_;
@@ -777,6 +793,7 @@ private:
 	std::unordered_map<std::string, BitmapFontResource> bitmapFonts_;
 	std::unordered_map<std::string, OutlineFontResource> outlineFonts_;
 	std::vector<WindowDefinition> windows_;
+	std::unordered_map<std::string, WidgetDefinition> templates_;
 	bool strictLegacyFiles_ = false;
 };
 
@@ -790,6 +807,8 @@ const GuiResolvedWidget* HitTestGuiWidgets(
 		int mouseX,
 		int mouseY
 );
+
+bool PointInsideTransformedWidget(const GuiResolvedWidget& widget, int mouseX, int mouseY);
 
 const GuiResolvedWidget* HitTestGuiHoverWidgets(
 	const std::vector<GuiResolvedWidget>& widgets,

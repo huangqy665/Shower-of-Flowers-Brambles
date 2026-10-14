@@ -167,6 +167,11 @@ BitmapFontResult ParseBitmapFont(const std::string& text)
 
         if (tag == "info")
         {
+            std::string_view charset;
+            if (FindValue(line, "charset", charset)) font.characterSet = std::string(charset);
+            std::int64_t unicode = font.characterSet.empty() ? 1 : 0;
+            ReadInt(line, "unicode", unicode);
+            font.unicodeGlyphIds = unicode != 0;
             std::int64_t size = 0;
             if (!ReadInt(line, "size", size))
             {
@@ -263,19 +268,7 @@ BitmapFontResult ParseBitmapFont(const std::string& text)
                     "char id " + std::to_string(id) + " is not a codepoint"
                 );
             }
-            // Surrogate halves are skipped, not refused.
-            //
-            // The corpus CJK descriptor carries about a thousand of them: its
-            // baker walked the 16-bit code unit space and treated D800..DFFF
-            // as characters. They are not -- no well-formed UTF-8 decodes to
-            // one -- so these boxes can never be addressed by any string the
-            // text layer will ever be handed. Dropping them loses nothing
-            // reachable, while refusing the file over them would make the only
-            // Chinese font in the corpus unloadable. Noncharacters like
-            // U+FDD0..FDEF are kept: unlike surrogates they do decode, so
-            // discarding them would be a judgement about content rather than
-            // about what can be represented.
-            if (InRange(id, 0xD800, 0xDFFF))
+            if (font.unicodeGlyphIds && InRange(id, 0xD800, 0xDFFF))
             {
                 continue;
             }

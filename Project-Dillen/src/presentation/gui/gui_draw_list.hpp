@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <string>
@@ -10,6 +11,23 @@
 #include "gui_render_queue.hpp"
 
 namespace dillen::presentation::gui {
+
+struct GuiRuntimeInputState;
+
+enum class GuiVisualState { Up, Over, Down, Disabled };
+
+struct GuiColourEffect
+{
+    std::array<float, 4> additive{};
+    std::array<float, 3> grayscaleWeights{};
+    bool grayscale = false;
+
+    bool operator==(const GuiColourEffect& other) const
+    {
+        return additive == other.additive && grayscaleWeights == other.grayscaleWeights
+            && grayscale == other.grayscale;
+    }
+};
 
 // The interface, reduced to a list of rectangles -- for the GUI interpreter.
 //
@@ -114,6 +132,7 @@ struct GuiDrawQuad
     // order with no sorting of its own, and a probe can check that order.
     int zOrder = 0;
     std::size_t order = 0;
+    GuiColourEffect effect;
 };
 
 struct GuiDrawListContext
@@ -130,6 +149,8 @@ struct GuiDrawListContext
         textureSize;
     // Drives frame selection for animated sprites.
     std::uint64_t animationTimeMilliseconds = 0;
+    const GuiRuntimeInputState* inputState = nullptr;
+    std::function<bool(const SpriteResource&, GuiVisualState, GuiColourEffect&)> spriteEffect;
 };
 
 // Turns an ordered render queue into quads.
@@ -148,6 +169,7 @@ struct GuiDrawListReport
     std::size_t unsupportedType = 0;
     // Commands naming a sprite the context could not size.
     std::size_t unresolvedTexture = 0;
+    std::size_t unresolvedEffect = 0;
 };
 
 std::vector<GuiDrawQuad> BuildGuiDrawList(

@@ -169,6 +169,8 @@ TextAtlas::~TextAtlas()
 void TextAtlas::Release()
 {
     loaded_ = false;
+    characterSet_.clear();
+    unicodeGlyphIds_ = true;
     bitmap_.clear();
     glyphs_.clear();
     width_ = 0;
@@ -634,6 +636,8 @@ TextAtlasStatus TextAtlas::LoadBitmap(
         return TextAtlasStatus::FontRejected;
     }
     const BitmapFont& font = parsed.font;
+    characterSet_ = font.characterSet;
+    unicodeGlyphIds_ = font.unicodeGlyphIds;
 
     // The page, decoded to RGBA by whichever reader matches the extension.
     // Both normalise to top row first, which is what the descriptor's y
@@ -780,6 +784,11 @@ TextAtlasStatus TextAtlas::LoadBitmap(
 }
 
 const GlyphMetrics* TextAtlas::Glyph(char32_t codepoint) const
+{
+    return unicodeGlyphIds_ || codepoint < 0x80 ? GlyphById(codepoint) : nullptr;
+}
+
+const GlyphMetrics* TextAtlas::GlyphById(char32_t codepoint) const
 {
     if (!loaded_)
     {

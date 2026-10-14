@@ -35,6 +35,65 @@ GuiTextAnchor AnchorOf(GuiTextAlignment alignment)
 	}
 }
 
+struct TextGlyph
+{
+	const GuiGlyphBox* box = nullptr;
+	std::int32_t advance = 0;
+	bool whitespace = false;
+	bool newline = false;
+};
+
+struct TextLine
+{
+	std::size_t begin = 0;
+	std::size_t end = 0;
+	std::int32_t width = 0;
+};
+
+std::vector<TextLine> BreakLines(const std::vector<TextGlyph>& glyphs, int width, bool wrap)
+{
+	std::vector<TextLine> lines;
+	std::size_t begin = 0;
+	while (begin <= glyphs.size())
+	{
+		std::size_t paragraphEnd = begin;
+		while (paragraphEnd < glyphs.size() && !glyphs[paragraphEnd].newline) ++paragraphEnd;
+		if (begin == paragraphEnd) lines.push_back({begin, begin, 0});
+		while (begin < paragraphEnd)
+		{
+			std::size_t end = begin;
+			std::size_t lastBreak = begin;
+			std::int32_t measured = 0;
+			while (end < paragraphEnd)
+			{
+				if (wrap && end > begin && measured + glyphs[end].advance > width) break;
+				if (glyphs[end].whitespace) lastBreak = end;
+				measured += glyphs[end].advance;
+				++end;
+			}
+			if (wrap && end < paragraphEnd && lastBreak > begin) end = lastBreak;
+			std::size_t visibleEnd = end;
+			if (wrap) while (visibleEnd > begin && glyphs[visibleEnd - 1].whitespace) --visibleEnd;
+			measured = 0;
+			for (std::size_t index = begin; index < visibleEnd; ++index) measured += glyphs[index].advance;
+			lines.push_back({begin, visibleEnd, measured});
+			begin = end;
+			if (wrap) while (begin < paragraphEnd && glyphs[begin].whitespace) ++begin;
+		}
+		if (paragraphEnd == glyphs.size()) break;
+		begin = paragraphEnd + 1;
+	}
+	return lines;
+}
+
+GuiRect Intersect(const GuiRect& first, const GuiRect& second)
+{
+	const int left = std::max(first.x, second.x);
+	const int top = std::max(first.y, second.y);
+	return {left, top, std::max(0, std::min(first.x + first.width, second.x + second.width) - left),
+		std::max(0, std::min(first.y + first.height, second.y + second.height) - top)};
+}
+
 }
 
 char32_t DecodeGuiUtf8(const std::string& text, std::size_t& cursor)
@@ -128,7 +187,7 @@ std::vector<GuiDrawQuad> BuildGuiTextQuads(
 {
 	report = {};
 	std::vector<GuiDrawQuad> output;
-	if (!source.face || !source.glyph)
+    if ((!source.face && !source.outlineFace) || !source.glyph)
 	{
 		report.unresolvedFont = commands.size();
 		return output;
@@ -146,6 +205,7 @@ std::vector<GuiDrawQuad> BuildGuiTextQuads(
 		// passed through as a face name, because plenty of widgets name a
 		// baked face directly.
 		std::string style = command.font;
+		const OutlineFontResource* outlineDeclaration = nullptr;
 		GuiRgbaColor colour{
 			command.color[0], command.color[1], command.color[2], 1.0f};
 		// Two tables, tried in that order.
@@ -167,11 +227,15 @@ std::vector<GuiDrawQuad> BuildGuiTextQuads(
 		{
 			style = outline->fontName;
 			colour = outline->color;
+			outlineDeclaration = outline;
 		}
 
 		std::string face;
 		GuiFontFace metrics;
-		if (!source.face(style, face, metrics) || metrics.lineHeight <= 0)
+        const bool resolved = outlineDeclaration && source.outlineFace
+            ? source.outlineFace(*outlineDeclaration, face, metrics)
+            : source.face && source.face(style, face, metrics);
+		if (!resolved || metrics.lineHeight <= 0)
 		{
 			// Skipped, not substituted. A caption drawn in whatever font
 			// happened to be loaded looks like a design choice; a missing one
@@ -198,44 +262,117 @@ std::vector<GuiDrawQuad> BuildGuiTextQuads(
 				command.rect.height - 2 * command.definition->textBorderY)
 		};
 
-		const std::int32_t width =
-			MeasureGuiText(command.text, face, source);
-		std::int32_t penX = area.x;
-		switch (AnchorOf(command.alignment))
-		{
-		case GuiTextAnchor::Center:
-			penX += (area.width - width) / 2;
-			break;
-		case GuiTextAnchor::Right:
-			penX += area.width - width;
-			break;
-		case GuiTextAnchor::Left:
-		default:
-			break;
-		}
-		// Vertically centred on the line box, then the baseline is the
-		// ascender below that. Doing it in that order is what makes two
-		// strings in the same rect share a baseline even when one of them
-		// happens to have no tall glyphs.
-		const std::int32_t lineTop =
-			area.y + (area.height - metrics.lineHeight) / 2;
-		const std::int32_t baseline = lineTop + metrics.ascender;
-
-		const std::uint32_t packed =
-			Colour(colour.r, colour.g, colour.b, colour.a);
-
+		std::vector<TextGlyph> glyphs;
 		std::size_t cursor = 0;
 		while (cursor < command.text.size())
 		{
 			const char32_t codepoint = DecodeGuiUtf8(command.text, cursor);
+			if (codepoint == U'\r' || codepoint == U'\n')
+			{
+				if (codepoint == U'\r' && cursor < command.text.size() && command.text[cursor] == '\n') ++cursor;
+				glyphs.push_back({nullptr, 0, false, true});
+				continue;
+			}
+			if (codepoint == U'\t')
+			{
+				const auto* space = source.glyph(face, U' ');
+				glyphs.push_back({nullptr, space ? 4 * space->advance : 0, true, false});
+				continue;
+			}
 			const GuiGlyphBox* glyph = source.glyph(face, codepoint);
 			if (glyph == nullptr)
 			{
 				++report.missingGlyphs;
 				continue;
 			}
-			if (glyph->width != 0 && glyph->height != 0)
+			glyphs.push_back({glyph, glyph->advance, codepoint == U' ', false});
+		}
+		if (command.definition->writingMode == "vertical_rl")
+		{
+			const int cellHeight = std::max(1, metrics.lineHeight + command.lineSpacing);
+			const int cellWidth = metrics.lineHeight;
+			const int rows = std::max(1, area.height / cellHeight);
+			std::vector<std::vector<std::size_t>> columns(1);
+			for (std::size_t index = 0; index < glyphs.size(); ++index)
 			{
+				if (glyphs[index].newline || (command.wrap && columns.back().size() >= static_cast<std::size_t>(rows)))
+				{
+					columns.emplace_back();
+					if (glyphs[index].newline) continue;
+				}
+				columns.back().push_back(index);
+			}
+			int columnX = area.x + area.width - cellWidth;
+			const int contentWidth = std::min(area.width, static_cast<int>(columns.size()) * cellWidth);
+			if (command.alignment == GuiTextAlignment::Center)
+				columnX = area.x + (area.width + contentWidth) / 2 - cellWidth;
+			else if (command.alignment == GuiTextAlignment::Left)
+				columnX = area.x + contentWidth - cellWidth;
+			const auto clip = command.hasClipRect ? Intersect(command.clipRect, area) : area;
+			const auto packed = Colour(colour.r, colour.g, colour.b, colour.a);
+			for (const auto& column : columns)
+			{
+				int rowY = area.y;
+				for (const auto index : column)
+				{
+					const auto& placed = glyphs[index];
+					if (const auto* glyph = placed.box; glyph && glyph->width && glyph->height)
+					{
+						GuiDrawQuad quad;
+						quad.destination = {columnX + (cellWidth - placed.advance) / 2 + glyph->bearingX,
+							rowY + metrics.ascender - glyph->bearingY, glyph->width, glyph->height};
+						quad.source = {glyph->atlasX, glyph->atlasY, glyph->width, glyph->height};
+						quad.texture = face;
+						quad.colour = packed;
+						quad.zOrder = command.zOrder;
+						quad.hasClip = true;
+						quad.clip = clip;
+						if (Intersect(quad.destination, clip).width > 0 && Intersect(quad.destination, clip).height > 0)
+						{
+							output.push_back(std::move(quad));
+							++report.quads;
+						}
+					}
+					rowY += cellHeight;
+				}
+				columnX -= cellWidth;
+			}
+			if (command.wrap) ++report.wrapped;
+			continue;
+		}
+		const auto lines = BreakLines(glyphs, area.width, command.wrap);
+		const bool multiline = command.wrap || lines.size() > 1;
+		const std::int32_t lineTop = multiline ? area.y : area.y + (area.height - metrics.lineHeight) / 2;
+		const std::int32_t lineAdvance = std::max(1, metrics.lineHeight + command.lineSpacing);
+		GuiRect clip = command.clipRect;
+		bool hasClip = command.hasClipRect;
+		if (multiline)
+		{
+			clip = hasClip ? Intersect(clip, area) : area;
+			hasClip = true;
+		}
+		const std::uint32_t packed = Colour(colour.r, colour.g, colour.b, colour.a);
+		for (std::size_t lineIndex = 0; lineIndex < lines.size(); ++lineIndex)
+		{
+			const auto& line = lines[lineIndex];
+			std::int32_t penX = area.x;
+			switch (AnchorOf(command.alignment))
+			{
+			case GuiTextAnchor::Center: penX += (area.width - line.width) / 2; break;
+			case GuiTextAnchor::Right: penX += area.width - line.width; break;
+			case GuiTextAnchor::Left: break;
+			}
+			const auto baseline = lineTop + static_cast<std::int32_t>(lineIndex) * lineAdvance + metrics.ascender;
+			if (hasClip && baseline - metrics.ascender >= clip.y + clip.height) break;
+			for (std::size_t glyphIndex = line.begin; glyphIndex < line.end; ++glyphIndex)
+			{
+				const auto& placed = glyphs[glyphIndex];
+				const auto* glyph = placed.box;
+				if (glyph == nullptr || glyph->width == 0 || glyph->height == 0)
+				{
+					penX += placed.advance;
+					continue;
+				}
 				GuiDrawQuad quad;
 				quad.destination = {
 					static_cast<int>(penX + glyph->bearingX),
@@ -249,15 +386,18 @@ std::vector<GuiDrawQuad> BuildGuiTextQuads(
 					static_cast<int>(glyph->width),
 					static_cast<int>(glyph->height)
 				};
-				// The face, not the style: two styles sharing a face share a
-				// texture and therefore a batch.
 				quad.texture = face;
 				quad.colour = packed;
 				quad.zOrder = command.zOrder;
-				output.push_back(std::move(quad));
-				++report.quads;
+				quad.hasClip = hasClip;
+				quad.clip = clip;
+				if (!hasClip || (Intersect(quad.destination, clip).width > 0 && Intersect(quad.destination, clip).height > 0))
+				{
+					output.push_back(std::move(quad));
+					++report.quads;
+				}
+				penX += placed.advance;
 			}
-			penX += glyph->advance;
 		}
 	}
 	return output;

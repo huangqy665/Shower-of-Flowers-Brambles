@@ -44,6 +44,8 @@ struct BitmapFontGlyph
 
 struct BitmapFont
 {
+    std::string characterSet;
+    bool unicodeGlyphIds = true;
     // From the `common` line.
     std::uint16_t pageWidth = 0;
     std::uint16_t pageHeight = 0;
@@ -54,10 +56,6 @@ struct BitmapFont
     // matched to character height rather than em size", which is a statement
     // about how the bake was configured and not a negative size.
     std::int32_t pixelSize = 0;
-    // Sorted by codepoint, unique. Surrogate halves the descriptor may list
-    // are absent: no well-formed UTF-8 decodes to one, so such a box could
-    // never be addressed. See the parser for why they are skipped rather
-    // than refused.
     std::vector<BitmapFontGlyph> glyphs;
 };
 

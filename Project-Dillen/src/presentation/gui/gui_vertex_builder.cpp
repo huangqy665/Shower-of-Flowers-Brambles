@@ -108,6 +108,7 @@ GuiVertexBuffer BuildGuiVertices(
         // only -- see the header for why the order is never rearranged.
         if (buffer.batches.empty()
             || buffer.batches.back().texture != quad.texture
+            || !(buffer.batches.back().effect == quad.effect)
             || !SameClip(quad, buffer.batches.back()))
         {
             GuiVertexBatch batch;
@@ -116,6 +117,7 @@ GuiVertexBuffer BuildGuiVertices(
             batch.hasClip = quad.hasClip;
             batch.firstVertex = buffer.VertexCount();
             batch.vertexCount = 0;
+            batch.effect = quad.effect;
             buffer.batches.push_back(std::move(batch));
         }
 

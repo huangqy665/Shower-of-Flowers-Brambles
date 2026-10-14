@@ -48,6 +48,7 @@ struct GuiVertexBatch
     // Into the vertex array, in vertices (not floats, not quads).
     std::size_t firstVertex = 0;
     std::size_t vertexCount = 0;
+    GuiColourEffect effect;
 };
 
 struct GuiVertexBuffer

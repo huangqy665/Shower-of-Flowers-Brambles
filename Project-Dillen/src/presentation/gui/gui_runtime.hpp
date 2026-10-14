@@ -175,6 +175,13 @@ public:
 
     const gui::WindowDefinition* Definition() const;
 
+    bool BeginMove(const std::vector<GuiResolvedWidget>& widgets, int mouseX, int mouseY);
+    bool MoveTo(int mouseX, int mouseY);
+    void EndMove() { moving_ = false; }
+    bool IsMoving() const { return moving_; }
+    int OffsetX() const { return offsetX_; }
+    int OffsetY() const { return offsetY_; }
+
     std::string FindFirstWidgetName(
         gui::WidgetType type
     ) const;
@@ -216,6 +223,14 @@ public:
 private:
     const gui::GuiInterpreter* interpreter_ = nullptr;
     std::string windowName_;
+    GuiLayoutContext WithPlacement(const GuiLayoutContext& context) const;
+    int offsetX_ = 0;
+    int offsetY_ = 0;
+    int startMouseX_ = 0;
+    int startMouseY_ = 0;
+    int startOffsetX_ = 0;
+    int startOffsetY_ = 0;
+    bool moving_ = false;
 };
 
 class GuiEventRouter

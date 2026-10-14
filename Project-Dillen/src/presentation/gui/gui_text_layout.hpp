@@ -63,6 +63,7 @@ struct GuiFontSource
 	// skipped -- see the note on missing fonts in the builder.
 	std::function<bool(std::string_view style, std::string& face,
 		GuiFontFace& metrics)> face;
+	std::function<bool(const OutlineFontResource&, std::string&, GuiFontFace&)> outlineFace;
 	// One glyph of a face, or null when the face does not bake that codepoint.
 	// A missing glyph advances nothing and draws nothing: the corpus fonts
 	// bake a selection, not a block, and inventing a box would put a wrong
@@ -92,12 +93,8 @@ char32_t DecodeGuiUtf8(const std::string& text, std::size_t& cursor);
 
 // Places the interpreter's text commands as quads.
 //
-// Single line, anchored horizontally by the command's alignment and centred
-// vertically in its rect. Wrapping and multi-line are NOT done: the corpus
-// authors `wrap` on some controls and honouring it needs a line breaker, which
-// is a piece of work with its own rules -- doing half of it would silently
-// clip the strings it cannot break. `report.wrapped` counts the commands that
-// asked for it so the gap is visible rather than assumed away.
+// Single lines are vertically centred; wrapped and multiline text starts at
+// the top of the inset box. Each line follows the command's horizontal anchor.
 struct GuiTextLayoutReport
 {
 	std::size_t quads = 0;
@@ -105,7 +102,7 @@ struct GuiTextLayoutReport
 	std::size_t unresolvedFont = 0;
 	// Codepoints the face does not bake, skipped.
 	std::size_t missingGlyphs = 0;
-	// Commands that asked to wrap and were laid out on one line anyway.
+	// Commands laid out with automatic wrapping.
 	std::size_t wrapped = 0;
 };
 

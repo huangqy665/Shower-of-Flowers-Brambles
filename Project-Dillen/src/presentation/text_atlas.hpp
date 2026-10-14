@@ -94,6 +94,8 @@ public:
     // Baseline offset from the top of a line box.
     std::int32_t Ascender() const noexcept { return ascender_; }
     std::size_t GlyphCount() const noexcept { return glyphs_.size(); }
+    const std::string& CharacterSet() const noexcept { return characterSet_; }
+    bool UsesUnicodeGlyphIds() const noexcept { return unicodeGlyphIds_; }
 
     // By codepoint, not by `char`.
     //
@@ -102,6 +104,7 @@ public:
     // the face has -- but of the storage and the addressing. A Package now
     // declares the ranges it wants and text arrives as UTF-8.
     const GlyphMetrics* Glyph(char32_t codepoint) const;
+    const GlyphMetrics* GlyphById(char32_t identifier) const;
 
     // Decodes one UTF-8 sequence at `cursor`, advancing it. Malformed input
     // yields U+FFFD and advances by one byte, so a bad string costs a wrong
@@ -132,6 +135,8 @@ private:
     );
 
     bool loaded_ = false;
+    std::string characterSet_;
+    bool unicodeGlyphIds_ = true;
     std::uint16_t width_ = 0;
     std::uint16_t height_ = 0;
     std::int32_t pixelSize_ = 0;

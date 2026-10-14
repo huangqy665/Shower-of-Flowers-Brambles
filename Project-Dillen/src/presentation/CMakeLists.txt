@@ -39,6 +39,10 @@ dillen_add_component(
         asset/bitmap_font.hpp
         asset/dds_image.cpp
         asset/dds_image.hpp
+        asset/gui_button_effect.cpp
+        asset/gui_button_effect.hpp
+        asset/localisation_csv.cpp
+        asset/localisation_csv.hpp
         # geometry/ -- map-space math and geometry generation, all of it
         # headless-testable: no GL, no window, no GPU.
         geometry/map_view.cpp
@@ -58,6 +62,8 @@ dillen_add_component(
         interaction/map_command.hpp
         interaction/map_entity_index.cpp
         interaction/map_entity_index.hpp
+        interaction/debug_console.cpp
+        interaction/debug_console.hpp
     PUBLIC_LINKS
         dillen::hash_register
         dillen::kernel

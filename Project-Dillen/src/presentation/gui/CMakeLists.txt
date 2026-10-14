@@ -29,6 +29,8 @@ dillen_add_component(
         # and the action event queue.
         gui_runtime.cpp
         gui_runtime.hpp
+        gui_condition_groups.cpp
+        gui_condition_groups.hpp
         # The data side the resolvers read: typed values, list models and the
         # declarative data document the widgets bind against.
         gui_data.cpp

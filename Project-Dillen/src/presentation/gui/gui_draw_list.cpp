@@ -1,4 +1,5 @@
 #include "gui_draw_list.hpp"
+#include "gui_runtime.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -246,6 +247,34 @@ void EmitSprite(
         ++report.unsupportedType;
         return;
     }
+    GuiColourEffect effect;
+    if (!resource->effectFile.empty())
+    {
+        auto state = widget.enabled ? GuiVisualState::Up : GuiVisualState::Disabled;
+        const auto matches = [&](const GuiResolvedWidget& snapshot) {
+            return snapshot.definition == widget.definition && snapshot.listName == widget.listName
+                && snapshot.listItemId == widget.listItemId && snapshot.listIndex == widget.listIndex;
+        };
+        if (widget.enabled && context.inputState && command.type == GuiRenderCommandType::Button)
+        {
+            const auto& input = *context.inputState;
+            const bool hovered = !input.hoveredKey.empty() && matches(input.hoveredSnapshot);
+            if (hovered) state = !input.pressedKey.empty() && matches(input.pressedSnapshot)
+                ? GuiVisualState::Down : GuiVisualState::Over;
+        }
+        if (context.spriteEffect)
+        {
+            if (!context.spriteEffect(*resource, state, effect))
+            {
+                ++report.unresolvedEffect;
+                return;
+            }
+        }
+        else
+        {
+            ++report.unresolvedEffect;
+        }
+    }
     int textureWidth = 0;
     int textureHeight = 0;
     if (!context.textureSize
@@ -304,6 +333,7 @@ void EmitSprite(
         quad.hasClip = widget.hasClipRect;
         quad.zOrder = command.zOrder;
         quad.order = command.order;
+        quad.effect = effect;
         output.push_back(std::move(quad));
         ++report.quads;
     };
@@ -410,7 +440,7 @@ std::vector<GuiDrawQuad> BuildGuiDrawList(
             EmitSprite(
                 interpreter,
                 command,
-                definition.spriteName,
+                widget.spriteName.empty() ? definition.spriteName : widget.spriteName,
                 Colour(1.0f, 1.0f, 1.0f, widget.opacity),
                 context,
                 output,
@@ -431,7 +461,7 @@ std::vector<GuiDrawQuad> BuildGuiDrawList(
             EmitSprite(
                 interpreter,
                 command,
-                definition.spriteName,
+                widget.spriteName.empty() ? definition.spriteName : widget.spriteName,
                 Colour(brightness, brightness, brightness, alpha),
                 context,
                 output,

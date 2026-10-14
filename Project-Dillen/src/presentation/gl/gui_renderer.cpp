@@ -89,6 +89,7 @@ struct Api
     GLint (*GetUniformLocation)(GLuint, const GLchar*) = nullptr;
     void (*Uniform1i)(GLint, GLint) = nullptr;
     void (*Uniform2f)(GLint, GLfloat, GLfloat) = nullptr;
+    void (*Uniform4f)(GLint, GLfloat, GLfloat, GLfloat, GLfloat) = nullptr;
     void (*GenTextures)(GLsizei, GLuint*) = nullptr;
     void (*BindTexture)(GLenum, GLuint) = nullptr;
     void (*DeleteTextures)(GLsizei, const GLuint*) = nullptr;
@@ -145,11 +146,14 @@ in vec4 vColour;
 in float vTextured;
 layout(location = 0) out vec4 oColour;
 uniform sampler2D uTexture;
+uniform vec4 uAdditive;
+uniform vec4 uGrayscale;
 void main()
 {
     vec4 sampled = vTextured > 0.5 ? texture(uTexture, vTexture)
                                    : vec4(1.0, 1.0, 1.0, 1.0);
-    oColour = sampled * vColour;
+    if (uGrayscale.a > 0.5) sampled.rgb = vec3(dot(sampled.rgb, uGrayscale.rgb));
+    oColour = (sampled + uAdditive) * vColour;
 }
 )";
 
@@ -163,6 +167,8 @@ struct GuiRenderer::Impl
     GLuint buffer = 0;
     GLint viewportUniform = -1;
     GLint textureUniform = -1;
+    GLint additiveUniform = -1;
+    GLint grayscaleUniform = -1;
     std::unordered_map<std::string, GLuint> textures;
     std::unordered_map<std::string, bool> uploaded;
     bool open = false;
@@ -232,6 +238,7 @@ bool GuiRenderer::Open(std::string& message)
         && Load(api.GetUniformLocation, "glGetUniformLocation")
         && Load(api.Uniform1i, "glUniform1i")
         && Load(api.Uniform2f, "glUniform2f")
+        && Load(api.Uniform4f, "glUniform4f")
         && Load(api.GenTextures, "glGenTextures")
         && Load(api.BindTexture, "glBindTexture")
         && Load(api.DeleteTextures, "glDeleteTextures")
@@ -298,6 +305,8 @@ bool GuiRenderer::Open(std::string& message)
         api.GetUniformLocation(impl_->program, "uViewport");
     impl_->textureUniform =
         api.GetUniformLocation(impl_->program, "uTexture");
+    impl_->additiveUniform = api.GetUniformLocation(impl_->program, "uAdditive");
+    impl_->grayscaleUniform = api.GetUniformLocation(impl_->program, "uGrayscale");
 
     api.GenVertexArrays(1, &impl_->vao);
     api.BindVertexArray(impl_->vao);
@@ -480,6 +489,11 @@ void GuiRenderer::Draw(
             texture = found->second;
         }
         api.BindTexture(GL_TEXTURE_2D, texture);
+        const auto& effect = batch.effect;
+        api.Uniform4f(impl_->additiveUniform, effect.additive[0], effect.additive[1],
+            effect.additive[2], effect.additive[3]);
+        api.Uniform4f(impl_->grayscaleUniform, effect.grayscaleWeights[0], effect.grayscaleWeights[1],
+            effect.grayscaleWeights[2], effect.grayscale ? 1.0f : 0.0f);
 
         if (batch.hasClip)
         {
