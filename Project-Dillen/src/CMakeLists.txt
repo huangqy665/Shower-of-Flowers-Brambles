@@ -17,6 +17,7 @@ if(DILLEN_BUILD_STANDALONE_RUNTIME)
         # Presentation -> GUI interpreter, never GUI interpreter -> Kernel or
         # Runtime.
         add_subdirectory(presentation/gui)
+        add_subdirectory(adapter/interaction)
         add_subdirectory(presentation)
         if(DILLEN_BUILD_MAP_RENDERER)
             add_subdirectory(presentation/gl)
