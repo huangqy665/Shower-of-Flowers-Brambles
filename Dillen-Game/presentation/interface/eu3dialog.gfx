@@ -78,8 +78,20 @@ spriteTypes = {
 	}
 	spriteType = {
 		norefcount = yes
-		name = "GFX_bg_event_2"
-		texturefile = "gfx\\interface\\bg_event_2.tga"
+		name = "GFX_bg_event_chi"
+		texturefile = "gfx\\interface\\event_bg_temp\\bg_event_chi.dds"
+		loadType = "INGAME"
+	}
+	spriteType = {
+		norefcount = yes
+		name = "GFX_bg_event_chc"
+		texturefile = "gfx\\interface\\event_bg_temp\\bg_event_chc.dds"
+		loadType = "INGAME"
+	}
+	spriteType = {
+		norefcount = yes
+		name = "GFX_bg_event_jap"
+		texturefile = "gfx\\interface\\event_bg_temp\\bg_event_jap.dds"
 		loadType = "INGAME"
 	}
 	spriteType = {

@@ -1,0 +1,994 @@
+spriteTypes = {
+    spriteType = {
+        name = "dillen_event_no_image"
+        texturefile = "gfx/pictures/events/event_no_image.dds"
+    }
+    spriteType = {
+        name = "1933begin_CHC"
+        texturefile = "gfx/pictures/events/1933begin_CHC.dds"
+    }
+    spriteType = {
+        name = "1933begin_CHI"
+        texturefile = "gfx/pictures/events/1933begin_CHI.dds"
+    }
+    spriteType = {
+        name = "1936begin_CHC"
+        texturefile = "gfx/pictures/events/1936begin_CHC.dds"
+    }
+    spriteType = {
+        name = "1936begin_CHI"
+        texturefile = "gfx/pictures/events/1936begin_CHI.dds"
+    }
+    spriteType = {
+        name = "1936begin_JAP"
+        texturefile = "gfx/pictures/events/1936begin_JAP.dds"
+    }
+    spriteType = {
+        name = "1940begin_CHC"
+        texturefile = "gfx/pictures/events/1940begin_CHC.dds"
+    }
+    spriteType = {
+        name = "1940begin_CHI"
+        texturefile = "gfx/pictures/events/1940begin_CHI.dds"
+    }
+    spriteType = {
+        name = "1940begin_JAP"
+        texturefile = "gfx/pictures/events/1940begin_JAP.dds"
+    }
+    spriteType = {
+        name = "1946begin_CHC"
+        texturefile = "gfx/pictures/events/1946begin_CHC.dds"
+    }
+    spriteType = {
+        name = "1946begin_CHI"
+        texturefile = "gfx/pictures/events/1946begin_CHI.dds"
+    }
+    spriteType = {
+        name = "1949begin_PRC"
+        texturefile = "gfx/pictures/events/1949begin_PRC.dds"
+    }
+    spriteType = {
+        name = "226superevent"
+        texturefile = "gfx/pictures/events/226superevent.dds"
+    }
+    spriteType = {
+        name = "Action27"
+        texturefile = "gfx/pictures/events/Action27.tga"
+    }
+    spriteType = {
+        name = "Action8"
+        texturefile = "gfx/pictures/events/Action8.tga"
+    }
+    spriteType = {
+        name = "AntiJapan_lugou"
+        texturefile = "gfx/pictures/events/AntiJapan_lugou.dds"
+    }
+    spriteType = {
+        name = "AntiJapan_win"
+        texturefile = "gfx/pictures/events/AntiJapan_win.dds"
+    }
+    spriteType = {
+        name = "Anti_jap_front_great_wall1"
+        texturefile = "gfx/pictures/events/Anti_jap_front_great_wall1.dds"
+    }
+    spriteType = {
+        name = "Anti_jap_front_great_wall2"
+        texturefile = "gfx/pictures/events/Anti_jap_front_great_wall2.dds"
+    }
+    spriteType = {
+        name = "Anti_jap_front_great_wall3"
+        texturefile = "gfx/pictures/events/Anti_jap_front_great_wall3.dds"
+    }
+    spriteType = {
+        name = "Anti_jap_front_great_wall4"
+        texturefile = "gfx/pictures/events/Anti_jap_front_great_wall4.dds"
+    }
+    spriteType = {
+        name = "Anti_jap_front_great_wall5"
+        texturefile = "gfx/pictures/events/Anti_jap_front_great_wall5.dds"
+    }
+    spriteType = {
+        name = "Anti_jap_front_great_wall6"
+        texturefile = "gfx/pictures/events/Anti_jap_front_great_wall6.dds"
+    }
+    spriteType = {
+        name = "Anti_jap_front_great_wall7"
+        texturefile = "gfx/pictures/events/Anti_jap_front_great_wall7.dds"
+    }
+    spriteType = {
+        name = "Anti_jap_front_great_wall8"
+        texturefile = "gfx/pictures/events/Anti_jap_front_great_wall8.dds"
+    }
+    spriteType = {
+        name = "Anti_jap_front_great_wall9"
+        texturefile = "gfx/pictures/events/Anti_jap_front_great_wall9.dds"
+    }
+    spriteType = {
+        name = "Arnhem"
+        texturefile = "gfx/pictures/events/Arnhem.tga"
+    }
+    spriteType = {
+        name = "Asix_set_up"
+        texturefile = "gfx/pictures/events/Asix_set_up.dds"
+    }
+    spriteType = {
+        name = "Attu"
+        texturefile = "gfx/pictures/events/Attu.tga"
+    }
+    spriteType = {
+        name = "Balikpapan"
+        texturefile = "gfx/pictures/events/Balikpapan.tga"
+    }
+    spriteType = {
+        name = "Bastogne"
+        texturefile = "gfx/pictures/events/Bastogne.tga"
+    }
+    spriteType = {
+        name = "Bastogne2"
+        texturefile = "gfx/pictures/events/Bastogne2.tga"
+    }
+    spriteType = {
+        name = "Bialystok_Minsk"
+        texturefile = "gfx/pictures/events/Bialystok_Minsk.tga"
+    }
+    spriteType = {
+        name = "Bitter_Peace"
+        texturefile = "gfx/pictures/events/Bitter_Peace.tga"
+    }
+    spriteType = {
+        name = "Breslau"
+        texturefile = "gfx/pictures/events/Breslau.tga"
+    }
+    spriteType = {
+        name = "BrestFortress"
+        texturefile = "gfx/pictures/events/BrestFortress.tga"
+    }
+    spriteType = {
+        name = "Budapest"
+        texturefile = "gfx/pictures/events/Budapest.tga"
+    }
+    spriteType = {
+        name = "Bzura"
+        texturefile = "gfx/pictures/events/Bzura.tga"
+    }
+    spriteType = {
+        name = "Cabanatuan"
+        texturefile = "gfx/pictures/events/Cabanatuan.tga"
+    }
+    spriteType = {
+        name = "Caen"
+        texturefile = "gfx/pictures/events/Caen.tga"
+    }
+    spriteType = {
+        name = "Calabria"
+        texturefile = "gfx/pictures/events/Calabria.tga"
+    }
+    spriteType = {
+        name = "Cape_esperance"
+        texturefile = "gfx/pictures/events/Cape_esperance.tga"
+    }
+    spriteType = {
+        name = "Carentan"
+        texturefile = "gfx/pictures/events/Carentan.tga"
+    }
+    spriteType = {
+        name = "Casablanca"
+        texturefile = "gfx/pictures/events/Casablanca.tga"
+    }
+    spriteType = {
+        name = "Cherbourg"
+        texturefile = "gfx/pictures/events/Cherbourg.tga"
+    }
+    spriteType = {
+        name = "China_librate_war10picture"
+        texturefile = "gfx/pictures/events/China_librate_war10picture.dds"
+    }
+    spriteType = {
+        name = "China_librate_war11picture"
+        texturefile = "gfx/pictures/events/China_librate_war11picture.dds"
+    }
+    spriteType = {
+        name = "China_librate_war12picture"
+        texturefile = "gfx/pictures/events/China_librate_war12picture.dds"
+    }
+    spriteType = {
+        name = "China_librate_war13picture"
+        texturefile = "gfx/pictures/events/China_librate_war13picture.dds"
+    }
+    spriteType = {
+        name = "China_librate_war14picture"
+        texturefile = "gfx/pictures/events/China_librate_war14picture.dds"
+    }
+    spriteType = {
+        name = "China_librate_war15picture"
+        texturefile = "gfx/pictures/events/China_librate_war15picture.dds"
+    }
+    spriteType = {
+        name = "China_librate_war16picture"
+        texturefile = "gfx/pictures/events/China_librate_war16picture.dds"
+    }
+    spriteType = {
+        name = "China_librate_war17picture"
+        texturefile = "gfx/pictures/events/China_librate_war17picture.dds"
+    }
+    spriteType = {
+        name = "China_librate_war1picture"
+        texturefile = "gfx/pictures/events/China_librate_war1picture.dds"
+    }
+    spriteType = {
+        name = "China_librate_war2picture"
+        texturefile = "gfx/pictures/events/China_librate_war2picture.dds"
+    }
+    spriteType = {
+        name = "China_librate_war3picture"
+        texturefile = "gfx/pictures/events/China_librate_war3picture.dds"
+    }
+    spriteType = {
+        name = "China_librate_war4picture"
+        texturefile = "gfx/pictures/events/China_librate_war4picture.dds"
+    }
+    spriteType = {
+        name = "China_librate_war5picture"
+        texturefile = "gfx/pictures/events/China_librate_war5picture.dds"
+    }
+    spriteType = {
+        name = "China_librate_war6picture"
+        texturefile = "gfx/pictures/events/China_librate_war6picture.dds"
+    }
+    spriteType = {
+        name = "China_librate_war7picture"
+        texturefile = "gfx/pictures/events/China_librate_war7picture.dds"
+    }
+    spriteType = {
+        name = "China_librate_war8picture"
+        texturefile = "gfx/pictures/events/China_librate_war8picture.dds"
+    }
+    spriteType = {
+        name = "Claymore"
+        texturefile = "gfx/pictures/events/Claymore.tga"
+    }
+    spriteType = {
+        name = "Clique_arrange2"
+        texturefile = "gfx/pictures/events/Clique_arrange2.dds"
+    }
+    spriteType = {
+        name = "Clique_arrange3"
+        texturefile = "gfx/pictures/events/Clique_arrange3.dds"
+    }
+    spriteType = {
+        name = "Colmar"
+        texturefile = "gfx/pictures/events/Colmar.tga"
+    }
+    spriteType = {
+        name = "Coralsea"
+        texturefile = "gfx/pictures/events/Coralsea.tga"
+    }
+    spriteType = {
+        name = "Demyansk"
+        texturefile = "gfx/pictures/events/Demyansk.tga"
+    }
+    spriteType = {
+        name = "Denmarkstrait"
+        texturefile = "gfx/pictures/events/Denmarkstrait.tga"
+    }
+    spriteType = {
+        name = "DutchHarbor"
+        texturefile = "gfx/pictures/events/DutchHarbor.tga"
+    }
+    spriteType = {
+        name = "EasternAsian_war_superevent"
+        texturefile = "gfx/pictures/events/EasternAsian_war_superevent.dds"
+    }
+    spriteType = {
+        name = "EastwardAttack1"
+        texturefile = "gfx/pictures/events/EastwardAttack1.dds"
+    }
+    spriteType = {
+        name = "EastwardAttack2"
+        texturefile = "gfx/pictures/events/EastwardAttack2.dds"
+    }
+    spriteType = {
+        name = "EastwardAttack3"
+        texturefile = "gfx/pictures/events/EastwardAttack3.dds"
+    }
+    spriteType = {
+        name = "ElAlamein1"
+        texturefile = "gfx/pictures/events/ElAlamein1.tga"
+    }
+    spriteType = {
+        name = "Eniwetok"
+        texturefile = "gfx/pictures/events/Eniwetok.tga"
+    }
+    spriteType = {
+        name = "EsperoConvoy"
+        texturefile = "gfx/pictures/events/EsperoConvoy.tga"
+    }
+    spriteType = {
+        name = "Event1000168"
+        texturefile = "gfx/pictures/events/Event1000168.dds"
+    }
+    spriteType = {
+        name = "Event1000171"
+        texturefile = "gfx/pictures/events/Event1000171.dds"
+    }
+    spriteType = {
+        name = "Event1000172"
+        texturefile = "gfx/pictures/events/Event1000172.dds"
+    }
+    spriteType = {
+        name = "Event1000173"
+        texturefile = "gfx/pictures/events/Event1000173.dds"
+    }
+    spriteType = {
+        name = "Event1000174"
+        texturefile = "gfx/pictures/events/Event1000174.dds"
+    }
+    spriteType = {
+        name = "Falaise"
+        texturefile = "gfx/pictures/events/Falaise.tga"
+    }
+    spriteType = {
+        name = "FirstSirte"
+        texturefile = "gfx/pictures/events/FirstSirte.tga"
+    }
+    spriteType = {
+        name = "Flying_fortress2"
+        texturefile = "gfx/pictures/events/Flying_fortress2.tga"
+    }
+    spriteType = {
+        name = "Fujian1_picture"
+        texturefile = "gfx/pictures/events/Fujian1_picture.dds"
+    }
+    spriteType = {
+        name = "Fujian2_picture"
+        texturefile = "gfx/pictures/events/Fujian2_picture.dds"
+    }
+    spriteType = {
+        name = "Great_Asian_revolution_war"
+        texturefile = "gfx/pictures/events/Great_Asian_revolution_war.dds"
+    }
+    spriteType = {
+        name = "Great_Wall_store1"
+        texturefile = "gfx/pictures/events/Great_Wall_store1.dds"
+    }
+    spriteType = {
+        name = "Great_Wall_store2"
+        texturefile = "gfx/pictures/events/Great_Wall_store2.dds"
+    }
+    spriteType = {
+        name = "Great_Wall_store3"
+        texturefile = "gfx/pictures/events/Great_Wall_store3.dds"
+    }
+    spriteType = {
+        name = "Greatwall_antijap_superevent"
+        texturefile = "gfx/pictures/events/Greatwall_antijap_superevent.dds"
+    }
+    spriteType = {
+        name = "Guadalcanal"
+        texturefile = "gfx/pictures/events/Guadalcanal.tga"
+    }
+    spriteType = {
+        name = "Guadalcanal_Naval"
+        texturefile = "gfx/pictures/events/Guadalcanal_Naval.tga"
+    }
+    spriteType = {
+        name = "Guam1"
+        texturefile = "gfx/pictures/events/Guam1.tga"
+    }
+    spriteType = {
+        name = "Guam2"
+        texturefile = "gfx/pictures/events/Guam2.tga"
+    }
+    spriteType = {
+        name = "Guangdong_event1"
+        texturefile = "gfx/pictures/events/Guangdong_event1.dds"
+    }
+    spriteType = {
+        name = "Guangdong_event2"
+        texturefile = "gfx/pictures/events/Guangdong_event2.dds"
+    }
+    spriteType = {
+        name = "Guangdong_event4"
+        texturefile = "gfx/pictures/events/Guangdong_event4.dds"
+    }
+    spriteType = {
+        name = "Guangdong_event5"
+        texturefile = "gfx/pictures/events/Guangdong_event5.dds"
+    }
+    spriteType = {
+        name = "Hailstone"
+        texturefile = "gfx/pictures/events/Hailstone.tga"
+    }
+    spriteType = {
+        name = "HendersonField"
+        texturefile = "gfx/pictures/events/HendersonField.tga"
+    }
+    spriteType = {
+        name = "Indian_Ocean_raid"
+        texturefile = "gfx/pictures/events/Indian_Ocean_raid.tga"
+    }
+    spriteType = {
+        name = "Iwo_Jima"
+        texturefile = "gfx/pictures/events/Iwo_Jima.tga"
+    }
+    spriteType = {
+        name = "Java_sea"
+        texturefile = "gfx/pictures/events/Java_sea.tga"
+    }
+    spriteType = {
+        name = "Kerch_Peninsula"
+        texturefile = "gfx/pictures/events/Kerch_Peninsula.tga"
+    }
+    spriteType = {
+        name = "Kohima"
+        texturefile = "gfx/pictures/events/Kohima.tga"
+    }
+    spriteType = {
+        name = "Kolberg"
+        texturefile = "gfx/pictures/events/Kolberg.tga"
+    }
+    spriteType = {
+        name = "Komandorski"
+        texturefile = "gfx/pictures/events/Komandorski.tga"
+    }
+    spriteType = {
+        name = "Koreanwar_superevent"
+        texturefile = "gfx/pictures/events/Koreanwar_superevent.dds"
+    }
+    spriteType = {
+        name = "Kormoran"
+        texturefile = "gfx/pictures/events/Kormoran.tga"
+    }
+    spriteType = {
+        name = "Kranji"
+        texturefile = "gfx/pictures/events/Kranji.tga"
+    }
+    spriteType = {
+        name = "Kursk"
+        texturefile = "gfx/pictures/events/Kursk.tga"
+    }
+    spriteType = {
+        name = "Kwajalein"
+        texturefile = "gfx/pictures/events/Kwajalein.tga"
+    }
+    spriteType = {
+        name = "LeyteGulf"
+        texturefile = "gfx/pictures/events/LeyteGulf.tga"
+    }
+    spriteType = {
+        name = "Luzon"
+        texturefile = "gfx/pictures/events/Luzon.tga"
+    }
+    spriteType = {
+        name = "Makassar_strait"
+        texturefile = "gfx/pictures/events/Makassar_strait.tga"
+    }
+    spriteType = {
+        name = "Malaya"
+        texturefile = "gfx/pictures/events/Malaya.tga"
+    }
+    spriteType = {
+        name = "Malta"
+        texturefile = "gfx/pictures/events/Malta.tga"
+    }
+    spriteType = {
+        name = "Marco_Polo"
+        texturefile = "gfx/pictures/events/Marco_Polo.tga"
+    }
+    spriteType = {
+        name = "Matapan"
+        texturefile = "gfx/pictures/events/Matapan.tga"
+    }
+    spriteType = {
+        name = "Meiktila2"
+        texturefile = "gfx/pictures/events/Meiktila2.tga"
+    }
+    spriteType = {
+        name = "Metz"
+        texturefile = "gfx/pictures/events/Metz.tga"
+    }
+    spriteType = {
+        name = "Midway"
+        texturefile = "gfx/pictures/events/Midway.tga"
+    }
+    spriteType = {
+        name = "Milne_bay"
+        texturefile = "gfx/pictures/events/Milne_bay.tga"
+    }
+    spriteType = {
+        name = "MonteCassino"
+        texturefile = "gfx/pictures/events/MonteCassino.tga"
+    }
+    spriteType = {
+        name = "Narvik"
+        texturefile = "gfx/pictures/events/Narvik.tga"
+    }
+    spriteType = {
+        name = "Nauru"
+        texturefile = "gfx/pictures/events/Nauru.tga"
+    }
+    spriteType = {
+        name = "NewChina_superevent"
+        texturefile = "gfx/pictures/events/NewChina_superevent.dds"
+    }
+    spriteType = {
+        name = "NorthChina_war_1940_super_event"
+        texturefile = "gfx/pictures/events/NorthChina_war_1940_super_event.dds"
+    }
+    spriteType = {
+        name = "NorthChina_war_super_event"
+        texturefile = "gfx/pictures/events/NorthChina_war_super_event.dds"
+    }
+    spriteType = {
+        name = "Okinawa_naval"
+        texturefile = "gfx/pictures/events/Okinawa_naval.tga"
+    }
+    spriteType = {
+        name = "OperationShingle"
+        texturefile = "gfx/pictures/events/OperationShingle.tga"
+    }
+    spriteType = {
+        name = "Palau"
+        texturefile = "gfx/pictures/events/Palau.tga"
+    }
+    spriteType = {
+        name = "Philippines"
+        texturefile = "gfx/pictures/events/Philippines.tga"
+    }
+    spriteType = {
+        name = "RiverPlate"
+        texturefile = "gfx/pictures/events/RiverPlate.tga"
+    }
+    spriteType = {
+        name = "Rovaniemi"
+        texturefile = "gfx/pictures/events/Rovaniemi.tga"
+    }
+    spriteType = {
+        name = "SF_AntiJapanese_Politics1"
+        texturefile = "gfx/pictures/events/SF_AntiJapanese_Politics1.dds"
+    }
+    spriteType = {
+        name = "SF_AntiJapanese_Politics2"
+        texturefile = "gfx/pictures/events/SF_AntiJapanese_Politics2.dds"
+    }
+    spriteType = {
+        name = "SF_AntiJapanese_Politics3"
+        texturefile = "gfx/pictures/events/SF_AntiJapanese_Politics3.dds"
+    }
+    spriteType = {
+        name = "SF_AntiJapanese_Politics4"
+        texturefile = "gfx/pictures/events/SF_AntiJapanese_Politics4.dds"
+    }
+    spriteType = {
+        name = "SF_AntiJapanese_Politics6"
+        texturefile = "gfx/pictures/events/SF_AntiJapanese_Politics6.dds"
+    }
+    spriteType = {
+        name = "SF_AntiJapanese_Politics7"
+        texturefile = "gfx/pictures/events/SF_AntiJapanese_Politics7.dds"
+    }
+    spriteType = {
+        name = "SF_Anti_Koumingtang1"
+        texturefile = "gfx/pictures/events/SF_Anti_Koumingtang1.dds"
+    }
+    spriteType = {
+        name = "SF_Anti_Koumingtang2"
+        texturefile = "gfx/pictures/events/SF_Anti_Koumingtang2.dds"
+    }
+    spriteType = {
+        name = "SF_Anti_Koumingtang3"
+        texturefile = "gfx/pictures/events/SF_Anti_Koumingtang3.dds"
+    }
+    spriteType = {
+        name = "SF_Anti_Koumingtang4"
+        texturefile = "gfx/pictures/events/SF_Anti_Koumingtang4.dds"
+    }
+    spriteType = {
+        name = "SF_Anti_Koumingtang5"
+        texturefile = "gfx/pictures/events/SF_Anti_Koumingtang5.dds"
+    }
+    spriteType = {
+        name = "SF_Anti_Koumingtang6"
+        texturefile = "gfx/pictures/events/SF_Anti_Koumingtang6.dds"
+    }
+    spriteType = {
+        name = "SF_ChinesePuppet1"
+        texturefile = "gfx/pictures/events/SF_ChinesePuppet1.dds"
+    }
+    spriteType = {
+        name = "SF_ChinesePuppet2"
+        texturefile = "gfx/pictures/events/SF_ChinesePuppet2.dds"
+    }
+    spriteType = {
+        name = "SF_ChinesePuppet3"
+        texturefile = "gfx/pictures/events/SF_ChinesePuppet3.dds"
+    }
+    spriteType = {
+        name = "SF_ChinesePuppet4"
+        texturefile = "gfx/pictures/events/SF_ChinesePuppet4.dds"
+    }
+    spriteType = {
+        name = "SF_Japan_Invasions1"
+        texturefile = "gfx/pictures/events/SF_Japan_Invasions1.dds"
+    }
+    spriteType = {
+        name = "SF_Japan_Invasions2"
+        texturefile = "gfx/pictures/events/SF_Japan_Invasions2.dds"
+    }
+    spriteType = {
+        name = "SF_Japan_Invasions3"
+        texturefile = "gfx/pictures/events/SF_Japan_Invasions3.dds"
+    }
+    spriteType = {
+        name = "SF_Japan_Invasions4"
+        texturefile = "gfx/pictures/events/SF_Japan_Invasions4.dds"
+    }
+    spriteType = {
+        name = "SF_Japan_Invasions5"
+        texturefile = "gfx/pictures/events/SF_Japan_Invasions5.dds"
+    }
+    spriteType = {
+        name = "SF_Japan_Invasions6"
+        texturefile = "gfx/pictures/events/SF_Japan_Invasions6.dds"
+    }
+    spriteType = {
+        name = "SF_Japan_Massacring0"
+        texturefile = "gfx/pictures/events/SF_Japan_Massacring0.dds"
+    }
+    spriteType = {
+        name = "SF_Japan_Massacring1"
+        texturefile = "gfx/pictures/events/SF_Japan_Massacring1.dds"
+    }
+    spriteType = {
+        name = "SF_Japan_Massacring2"
+        texturefile = "gfx/pictures/events/SF_Japan_Massacring2.dds"
+    }
+    spriteType = {
+        name = "SF_Japan_Massacring3"
+        texturefile = "gfx/pictures/events/SF_Japan_Massacring3.dds"
+    }
+    spriteType = {
+        name = "SF_Japan_Massacring4"
+        texturefile = "gfx/pictures/events/SF_Japan_Massacring4.dds"
+    }
+    spriteType = {
+        name = "SF_chemical_weapon"
+        texturefile = "gfx/pictures/events/SF_chemical_weapon.dds"
+    }
+    spriteType = {
+        name = "SF_independencepicture1"
+        texturefile = "gfx/pictures/events/SF_independencepicture1.dds"
+    }
+    spriteType = {
+        name = "SF_independencepicture2"
+        texturefile = "gfx/pictures/events/SF_independencepicture2.dds"
+    }
+    spriteType = {
+        name = "SF_independencepicture3"
+        texturefile = "gfx/pictures/events/SF_independencepicture3.dds"
+    }
+    spriteType = {
+        name = "SF_independencepicture4"
+        texturefile = "gfx/pictures/events/SF_independencepicture4.dds"
+    }
+    spriteType = {
+        name = "Saipan"
+        texturefile = "gfx/pictures/events/Saipan.tga"
+    }
+    spriteType = {
+        name = "Samar"
+        texturefile = "gfx/pictures/events/Samar.tga"
+    }
+    spriteType = {
+        name = "Savo_island"
+        texturefile = "gfx/pictures/events/Savo_island.tga"
+    }
+    spriteType = {
+        name = "Sevastopol"
+        texturefile = "gfx/pictures/events/Sevastopol.tga"
+    }
+    spriteType = {
+        name = "Singapore"
+        texturefile = "gfx/pictures/events/Singapore.tga"
+    }
+    spriteType = {
+        name = "Spartivento"
+        texturefile = "gfx/pictures/events/Spartivento.tga"
+    }
+    spriteType = {
+        name = "Stalingrad"
+        texturefile = "gfx/pictures/events/Stalingrad.tga"
+    }
+    spriteType = {
+        name = "SydneyHarbor"
+        texturefile = "gfx/pictures/events/SydneyHarbor.tga"
+    }
+    spriteType = {
+        name = "Tarakan"
+        texturefile = "gfx/pictures/events/Tarakan.tga"
+    }
+    spriteType = {
+        name = "Taranto"
+        texturefile = "gfx/pictures/events/Taranto.tga"
+    }
+    spriteType = {
+        name = "Tinian"
+        texturefile = "gfx/pictures/events/Tinian.tga"
+    }
+    spriteType = {
+        name = "Tornio"
+        texturefile = "gfx/pictures/events/Tornio.tga"
+    }
+    spriteType = {
+        name = "VIC"
+        texturefile = "gfx/pictures/events/VIC.tga"
+    }
+    spriteType = {
+        name = "Warsaw"
+        texturefile = "gfx/pictures/events/Warsaw.tga"
+    }
+    spriteType = {
+        name = "WestNorther_gov_superevent"
+        texturefile = "gfx/pictures/events/WestNorther_gov_superevent.dds"
+    }
+    spriteType = {
+        name = "WuHan_battle_superevent"
+        texturefile = "gfx/pictures/events/WuHan_battle_superevent.dds"
+    }
+    spriteType = {
+        name = "XIan_superevent"
+        texturefile = "gfx/pictures/events/XIan_superevent.dds"
+    }
+    spriteType = {
+        name = "aachen"
+        texturefile = "gfx/pictures/events/aachen.tga"
+    }
+    spriteType = {
+        name = "airdrop"
+        texturefile = "gfx/pictures/events/airdrop.tga"
+    }
+    spriteType = {
+        name = "aus_lebanon"
+        texturefile = "gfx/pictures/events/aus_lebanon.tga"
+    }
+    spriteType = {
+        name = "bombing_eastern"
+        texturefile = "gfx/pictures/events/bombing_eastern.tga"
+    }
+    spriteType = {
+        name = "bougainville"
+        texturefile = "gfx/pictures/events/bougainville.tga"
+    }
+    spriteType = {
+        name = "budapest2"
+        texturefile = "gfx/pictures/events/budapest2.tga"
+    }
+    spriteType = {
+        name = "bulge"
+        texturefile = "gfx/pictures/events/bulge.tga"
+    }
+    spriteType = {
+        name = "chi_gov_revolution1picture"
+        texturefile = "gfx/pictures/events/chi_gov_revolution1picture.dds"
+    }
+    spriteType = {
+        name = "chi_gov_revolution2picture"
+        texturefile = "gfx/pictures/events/chi_gov_revolution2picture.dds"
+    }
+    spriteType = {
+        name = "chi_gov_revolution3picture"
+        texturefile = "gfx/pictures/events/chi_gov_revolution3picture.dds"
+    }
+    spriteType = {
+        name = "chi_gov_revolution4picture"
+        texturefile = "gfx/pictures/events/chi_gov_revolution4picture.dds"
+    }
+    spriteType = {
+        name = "chi_gov_revolution5picture"
+        texturefile = "gfx/pictures/events/chi_gov_revolution5picture.dds"
+    }
+    spriteType = {
+        name = "chi_gov_revolution6picture"
+        texturefile = "gfx/pictures/events/chi_gov_revolution6picture.dds"
+    }
+    spriteType = {
+        name = "chi_gov_revolution7picture"
+        texturefile = "gfx/pictures/events/chi_gov_revolution7picture.dds"
+    }
+    spriteType = {
+        name = "chi_gov_revolution8picture"
+        texturefile = "gfx/pictures/events/chi_gov_revolution8picture.dds"
+    }
+    spriteType = {
+        name = "china_united_front_action1"
+        texturefile = "gfx/pictures/events/china_united_front_action1.dds"
+    }
+    spriteType = {
+        name = "china_united_front_action2"
+        texturefile = "gfx/pictures/events/china_united_front_action2.dds"
+    }
+    spriteType = {
+        name = "china_united_front_action3"
+        texturefile = "gfx/pictures/events/china_united_front_action3.dds"
+    }
+    spriteType = {
+        name = "china_united_front_action4"
+        texturefile = "gfx/pictures/events/china_united_front_action4.dds"
+    }
+    spriteType = {
+        name = "china_united_front_action5"
+        texturefile = "gfx/pictures/events/china_united_front_action5.dds"
+    }
+    spriteType = {
+        name = "cleopatra"
+        texturefile = "gfx/pictures/events/cleopatra.tga"
+    }
+    spriteType = {
+        name = "eastern4"
+        texturefile = "gfx/pictures/events/eastern4.tga"
+    }
+    spriteType = {
+        name = "eastern5"
+        texturefile = "gfx/pictures/events/eastern5.tga"
+    }
+    spriteType = {
+        name = "flyingfortress"
+        texturefile = "gfx/pictures/events/flyingfortress.tga"
+    }
+    spriteType = {
+        name = "fort_stevens"
+        texturefile = "gfx/pictures/events/fort_stevens.tga"
+    }
+    spriteType = {
+        name = "french_africa"
+        texturefile = "gfx/pictures/events/french_africa.tga"
+    }
+    spriteType = {
+        name = "groningen"
+        texturefile = "gfx/pictures/events/groningen.tga"
+    }
+    spriteType = {
+        name = "henan_famine1"
+        texturefile = "gfx/pictures/events/henan_famine1.dds"
+    }
+    spriteType = {
+        name = "hongkong"
+        texturefile = "gfx/pictures/events/hongkong.tga"
+    }
+    spriteType = {
+        name = "immigration1"
+        texturefile = "gfx/pictures/events/immigration1.dds"
+    }
+    spriteType = {
+        name = "immigration2"
+        texturefile = "gfx/pictures/events/immigration2.dds"
+    }
+    spriteType = {
+        name = "immigration3"
+        texturefile = "gfx/pictures/events/immigration3.dds"
+    }
+    spriteType = {
+        name = "immigration4"
+        texturefile = "gfx/pictures/events/immigration4.dds"
+    }
+    spriteType = {
+        name = "immigration5"
+        texturefile = "gfx/pictures/events/immigration5.dds"
+    }
+    spriteType = {
+        name = "immigration6"
+        texturefile = "gfx/pictures/events/immigration6.dds"
+    }
+    spriteType = {
+        name = "immigration7"
+        texturefile = "gfx/pictures/events/immigration7.dds"
+    }
+    spriteType = {
+        name = "immigration8"
+        texturefile = "gfx/pictures/events/immigration8.dds"
+    }
+    spriteType = {
+        name = "imphal"
+        texturefile = "gfx/pictures/events/imphal.tga"
+    }
+    spriteType = {
+        name = "invasion_taiwai_war_superevent"
+        texturefile = "gfx/pictures/events/invasion_taiwai_war_superevent.dds"
+    }
+    spriteType = {
+        name = "kiev_bombed"
+        texturefile = "gfx/pictures/events/kiev_bombed.tga"
+    }
+    spriteType = {
+        name = "konigsberg_snipers"
+        texturefile = "gfx/pictures/events/konigsberg_snipers.tga"
+    }
+    spriteType = {
+        name = "landing"
+        texturefile = "gfx/pictures/events/landing.tga"
+    }
+    spriteType = {
+        name = "liberation_war_superevent"
+        texturefile = "gfx/pictures/events/liberation_war_superevent.dds"
+    }
+    spriteType = {
+        name = "longMarch_superevent"
+        texturefile = "gfx/pictures/events/longMarch_superevent.dds"
+    }
+    spriteType = {
+        name = "lviv"
+        texturefile = "gfx/pictures/events/lviv.tga"
+    }
+    spriteType = {
+        name = "massacre_in_war1"
+        texturefile = "gfx/pictures/events/massacre_in_war1.dds"
+    }
+    spriteType = {
+        name = "massacre_in_war2"
+        texturefile = "gfx/pictures/events/massacre_in_war2.dds"
+    }
+    spriteType = {
+        name = "massacre_in_war3"
+        texturefile = "gfx/pictures/events/massacre_in_war3.dds"
+    }
+    spriteType = {
+        name = "massacre_in_war4"
+        texturefile = "gfx/pictures/events/massacre_in_war4.dds"
+    }
+    spriteType = {
+        name = "moscow_offensive"
+        texturefile = "gfx/pictures/events/moscow_offensive.tga"
+    }
+    spriteType = {
+        name = "news_picture11"
+        texturefile = "gfx/pictures/events/news_picture11.dds"
+    }
+    spriteType = {
+        name = "news_picture12"
+        texturefile = "gfx/pictures/events/news_picture12.dds"
+    }
+    spriteType = {
+        name = "nuke"
+        texturefile = "gfx/pictures/events/nuke.tga"
+    }
+    spriteType = {
+        name = "odessa"
+        texturefile = "gfx/pictures/events/odessa.tga"
+    }
+    spriteType = {
+        name = "okinawa_airbattle"
+        texturefile = "gfx/pictures/events/okinawa_airbattle.tga"
+    }
+    spriteType = {
+        name = "resupply"
+        texturefile = "gfx/pictures/events/resupply.tga"
+    }
+    spriteType = {
+        name = "silverfox"
+        texturefile = "gfx/pictures/events/silverfox.tga"
+    }
+    spriteType = {
+        name = "stalingrad2"
+        texturefile = "gfx/pictures/events/stalingrad2.tga"
+    }
+    spriteType = {
+        name = "stalingrad4"
+        texturefile = "gfx/pictures/events/stalingrad4.tga"
+    }
+    spriteType = {
+        name = "stopped_in_China_superevent"
+        texturefile = "gfx/pictures/events/stopped_in_China_superevent.dds"
+    }
+    spriteType = {
+        name = "suiyuan_battle1"
+        texturefile = "gfx/pictures/events/suiyuan_battle1.dds"
+    }
+    spriteType = {
+        name = "suiyuan_battle2"
+        texturefile = "gfx/pictures/events/suiyuan_battle2.dds"
+    }
+    spriteType = {
+        name = "suiyuan_battle3"
+        texturefile = "gfx/pictures/events/suiyuan_battle3.dds"
+    }
+}

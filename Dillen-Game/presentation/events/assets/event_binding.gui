@@ -1,0 +1,19 @@
+guiBindings = {
+    windowBinding = {
+        name = EventWindow
+        visibleWhen = event.open
+        widgetBinding = { name = Title textSource = event.fields.title localized = yes }
+        widgetBinding = { name = Description textSource = event.fields.desc localized = yes wrap = yes }
+        widgetBinding = { name = event_images spriteSource = event.fields.picture }
+        repeatBinding = {
+            name = event_options
+            template = EventOptionButton
+            stepPosition = event_option_offset
+            dataSource = event.options
+            textSource = item.fields.name
+            localized = yes
+            enabledWhen = event.interactive
+            onClick = event.choose
+        }
+    }
+}

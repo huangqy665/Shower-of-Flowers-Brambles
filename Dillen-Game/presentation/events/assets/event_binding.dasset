@@ -1,0 +1,7 @@
+presentation_asset = {
+    name = dillen.presentation.events.binding
+    kind = gui_source
+    asset = event_binding.gui
+    asset_digest = "2d2773e37f16d14210220e4bc8736243c6ff5183ecc97b4333c40cde7824332b"
+    properties = { format = clausewitz_gui_v1 load_order = 320 entry_window = EventWindow }
+}
