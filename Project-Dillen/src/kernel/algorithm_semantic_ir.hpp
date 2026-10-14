@@ -8,6 +8,8 @@
 #include <vector>
 
 #include "algorithm_registry.hpp"
+#include "mechanism_schema.hpp"
+#include "ruleset_fingerprint.hpp"
 
 namespace dillen::kernel {
 
@@ -58,7 +60,11 @@ enum class AlgorithmSemanticExpressionKind
     ScopeValue,
     Field,
     List,
-    Object
+    Object,
+    ObjectContains,
+    ObjectSet,
+    ObjectErase,
+    ObjectGet
 };
 
 enum class AlgorithmSemanticFieldKind
@@ -79,6 +85,7 @@ struct AlgorithmSemanticExpressionNode
         AlgorithmSemanticExpressionKind::Constant;
     AlgorithmSemanticType type;
     MechanismValue constant;
+    MechanismValueKind memberKind = MechanismValueKind::Null;
     AlgorithmReadPathDefinition readPath;
     AlgorithmBinaryOperator binaryOperator = AlgorithmBinaryOperator::Add;
     AlgorithmSemanticExpressionNodeId left =
@@ -189,6 +196,21 @@ struct AlgorithmSemanticScopeFilter
     AlgorithmSourceSpan sourceSpan;
 };
 
+enum class AlgorithmSemanticRoleMissingPolicy
+{
+    Missing,
+    Empty,
+    Fault
+};
+
+struct AlgorithmSemanticContextRole
+{
+    MechanismRoleSchema schema;
+    AlgorithmSemanticRoleMissingPolicy missing =
+        AlgorithmSemanticRoleMissingPolicy::Fault;
+    AlgorithmSourceSpan sourceSpan;
+};
+
 struct AlgorithmSemanticScope
 {
     // The binding is lexical. Nested blocks may start from this name, and the
@@ -201,6 +223,7 @@ struct AlgorithmSemanticScope
     AlgorithmContextSlotId sourceContextSlot;
     std::string role;
     MechanismRoleSlotId roleSlot;
+    std::optional<AlgorithmSemanticContextRole> contextRole;
     AlgorithmQueryKind queryKind = AlgorithmQueryKind::EntityType;
     std::uint64_t queryType = 0;
     StaticDefinitionId staticDefinition;
@@ -209,6 +232,7 @@ struct AlgorithmSemanticScope
     // world-object roots share queryKind/queryType because a Query names
     // them, and Static Definitions are not queried, they are selected.
     StaticDefinitionTypeId staticDefinitionType;
+    EntityTypeId requiredEntityType;
     std::vector<AlgorithmSemanticScopeStep> steps;
     std::vector<AlgorithmSemanticScopeFilter> filters;
     AlgorithmSemanticScopeSubjectKind subjectKind =
@@ -324,10 +348,25 @@ struct AlgorithmSemanticEffect
 
 struct AlgorithmSemanticEffectBlock
 {
+    enum class StepKind
+    {
+        Effect,
+        Block
+    };
+
+    struct Step
+    {
+        StepKind kind = StepKind::Effect;
+        std::size_t index = 0;
+    };
+
     AlgorithmSemanticScope scope;
     std::optional<AlgorithmSemanticPredicate> trigger;
     std::vector<AlgorithmSemanticEffect> effects;
     std::vector<AlgorithmSemanticEffectBlock> blocks;
+    std::vector<Step> sequence;
+    RngStreamId selectionStream;
+    std::vector<std::uint64_t> weights;
     AlgorithmSourceSpan sourceSpan;
 };
 
@@ -439,15 +478,62 @@ struct AlgorithmSemanticQuerySubject
         AlgorithmSemanticScopeSubjectKind::Entity;
     MechanismReferenceKind referenceKind = MechanismReferenceKind::Entity;
     std::optional<std::uint64_t> referenceType;
+    std::vector<AlgorithmSemanticContextRole> roles;
 };
+
+struct AlgorithmSemanticQueryPredicate
+{
+    AlgorithmSemanticScope subject;
+    AlgorithmSemanticPredicate predicate;
+    std::uint32_t contextSlotCount = 0;
+    bool resolved = false;
+};
+
+struct AlgorithmSemanticContextEffects
+{
+    AlgorithmSemanticEffectBlock block;
+    AlgorithmSemanticQuerySubject subject;
+    std::uint32_t contextSlotCount = 0;
+    bool resolved = false;
+};
+
+struct AlgorithmSemanticContextTransaction
+{
+    RulesetFingerprint catalogFingerprint;
+    AlgorithmSemanticQueryPredicate precondition;
+    AlgorithmSemanticContextEffects effects;
+    bool resolved = false;
+};
+
+bool ResolveContextSemanticTransaction(
+    const AlgorithmSemanticPredicate& precondition,
+    const AlgorithmSemanticEffectBlock& effects,
+    const AlgorithmSemanticQuerySubject& subject,
+    const FrozenRuntimeCatalog& catalog,
+    AlgorithmSemanticContextTransaction& output,
+    AlgorithmSemanticBuildReport& report
+);
+
+bool ResolveContextSemanticEffects(
+    const AlgorithmSemanticEffectBlock& source,
+    const AlgorithmSemanticQuerySubject& subject,
+    const FrozenRuntimeCatalog& catalog,
+    AlgorithmSemanticContextEffects& output,
+    AlgorithmSemanticBuildReport& report
+);
+
+bool ResolveQuerySemanticPredicate(
+    const AlgorithmSemanticPredicate& source,
+    const AlgorithmSemanticQuerySubject& subject,
+    const FrozenRuntimeCatalog& catalog,
+    AlgorithmSemanticQueryPredicate& output,
+    AlgorithmSemanticBuildReport& report
+);
 
 // Resolves one Scope with no Algorithm around it.
 //
 // Same resolver, same rules, same diagnostics as an Algorithm's Scopes -- see
-// SemanticQueryContext for why this shares rather than forks. What differs is
-// what the context can supply: `invocation` and `role` are rejected here,
-// `subject` is rejected in an Algorithm, and the rejection happens at resolve
-// time in both directions.
+// SemanticQueryContext for why this shares rather than forks.
 //
 // `contextSlotCount` comes back because the evaluator sizes its frame from
 // it, and the Scope's own filters may allocate slots of their own.

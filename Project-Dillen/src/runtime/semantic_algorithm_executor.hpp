@@ -7,9 +7,85 @@
 #include "bytecode_transaction.hpp"
 #include "semantic_query_context.hpp"
 
+namespace dillen::world {
+class AuthoritativeWorld;
+}
+
 namespace dillen::runtime {
 
 struct AlgorithmInvocationContext;
+
+struct SemanticPredicateResult
+{
+    kernel::AlgorithmSemanticPredicateOutcome outcome =
+        kernel::AlgorithmSemanticPredicateOutcome::Fault;
+    std::string message;
+    kernel::AlgorithmSourceSpan sourceSpan;
+    bool budgetExceeded = false;
+};
+
+SemanticPredicateResult EvaluateSemanticPredicate(
+    const kernel::AlgorithmSemanticQueryPredicate& predicate,
+    const SemanticQueryContext& context
+);
+
+SemanticPredicateResult EvaluateContextProgramPrecondition(
+    kernel::ContextProgramId program,
+    const SemanticQueryContext& context
+);
+
+SemanticPredicateResult EvaluateContextProgramPredicate(
+    kernel::ContextProgramId program,
+    kernel::ContextPredicateId predicate,
+    const SemanticQueryContext& context
+);
+
+struct SemanticEffectContext
+{
+    const world::AuthoritativeWorld& world;
+    const kernel::FrozenRuntimeCatalog& catalog;
+    AlgorithmExecutionBudget& budget;
+    std::uint64_t tick;
+    std::optional<SemanticScopeSubject> subject;
+    std::vector<std::optional<std::vector<kernel::MechanismReference>>> roles;
+};
+
+struct SemanticEffectArguments
+{
+    std::optional<SemanticScopeSubject> subject;
+    std::vector<std::optional<std::vector<kernel::MechanismReference>>> roles;
+};
+
+enum class SemanticTransactionStatus
+{
+    Unresolved,
+    CatalogMismatch,
+    TickRegression,
+    PreconditionRejected,
+    EffectsRejected,
+    CommitRejected,
+    Committed,
+    ProgramMissing,
+    EntryMissing
+};
+
+struct SemanticTransactionResult
+{
+    SemanticTransactionStatus status = SemanticTransactionStatus::Unresolved;
+    SemanticPredicateResult precondition;
+    BytecodeTransactionOutcome effects;
+    std::optional<kernel::WorldTransactionResult> commit;
+
+    explicit operator bool() const noexcept
+    {
+        return status == SemanticTransactionStatus::Committed;
+    }
+};
+
+BytecodeTransactionOutcome LowerSemanticContextEffects(
+    const kernel::AlgorithmSemanticContextEffects& effects,
+    const SemanticEffectContext& context
+);
 
 BytecodeTransactionOutcome ExecuteSemanticAlgorithmStage(
     const kernel::AlgorithmSemanticProgram& program,

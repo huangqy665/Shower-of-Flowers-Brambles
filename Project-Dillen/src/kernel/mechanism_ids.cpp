@@ -77,6 +77,23 @@ std::string NormalizeMechanismSymbol(std::string_view symbol)
     return normalized;
 }
 
+ContextProgramId StableContextProgramId(std::string_view canonicalName)
+{
+    return {HashText("context_program.v1:", canonicalName)};
+}
+
+ContextEntryId StableContextEntryId(ContextProgramId program, std::string_view name)
+{
+    return {hash_register::Finish(hash_register::MixUnsigned(
+        HashText("context_entry.v1:", name), program.value))};
+}
+
+ContextPredicateId StableContextPredicateId(ContextProgramId program, std::string_view name)
+{
+    return {hash_register::Finish(hash_register::MixUnsigned(
+        HashText("context_predicate.v1:", name), program.value))};
+}
+
 bool IsValidMechanismSymbol(std::string_view symbol) noexcept
 {
     if (symbol.empty())

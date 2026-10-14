@@ -11,6 +11,7 @@
 
 #include "algorithm_registry.hpp"
 #include "component_schema.hpp"
+#include "context_program.hpp"
 #include "entity_definition.hpp"
 #include "mechanism_definition.hpp"
 #include "mechanism_schema.hpp"
@@ -43,6 +44,18 @@ inline constexpr std::string_view SymbolDomain(MechanismSpawnDefinitionId) noexc
 inline constexpr std::string_view SymbolDomain(AlgorithmId) noexcept
 {
     return "algorithm:";
+}
+inline constexpr std::string_view SymbolDomain(ContextProgramId) noexcept
+{
+    return "context_program.v1:";
+}
+inline constexpr std::string_view SymbolDomain(ContextEntryId) noexcept
+{
+    return "context_entry.v1:";
+}
+inline constexpr std::string_view SymbolDomain(ContextPredicateId) noexcept
+{
+    return "context_predicate.v1:";
 }
 inline constexpr std::string_view SymbolDomain(PackageId) noexcept
 {
@@ -200,6 +213,8 @@ class FrozenRuntimeCatalog
 {
 public:
     bool IsFrozen() const noexcept;
+    const CompiledContextProgram* FindContextProgram(ContextProgramId id) const;
+    std::size_t ContextProgramCount() const noexcept;
     RulesetId ActiveRuleset() const noexcept;
     std::uint32_t ActiveRulesetVersion() const noexcept;
     const std::vector<AppliedRulesetExtension>& RulesetExtensions()
@@ -374,6 +389,7 @@ private:
     std::vector<CompiledRelationDefinition> relationDefinitions_;
     std::vector<CompiledMechanismSpawnDefinition> spawnDefinitions_;
     std::vector<AlgorithmDescriptor> algorithms_;
+    std::map<ContextProgramId, CompiledContextProgram> contextPrograms_;
     std::vector<CompiledAlgorithmProgram> algorithmPrograms_;
     std::vector<CompiledControlledScriptProgram> controlledScriptPrograms_;
     std::vector<RuntimeCapabilityContract> capabilities_;

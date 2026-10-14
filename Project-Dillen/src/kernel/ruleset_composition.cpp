@@ -52,6 +52,7 @@ bool IsValidContractKey(RulesetContractKey key)
     case RulesetContractKind::EntityDefinition:
     case RulesetContractKind::RelationDefinition:
     case RulesetContractKind::StaticDefinition:
+    case RulesetContractKind::ContextProgram:
     case RulesetContractKind::MechanismSpawn:
     case RulesetContractKind::Capability:
         return key.version == 0;
@@ -98,6 +99,7 @@ std::vector<RulesetContractKey> ContractKeys(
         + requirements.requiredStaticDefinitions.size()
         + requirements.requiredMechanismSpawns.size()
         + requirements.requiredAlgorithms.size()
+        + requirements.requiredContextPrograms.size()
         + requirements.requiredCapabilities.size()
     );
     for (const RulesetPackageRequirement& requirement
@@ -190,6 +192,8 @@ std::vector<RulesetContractKey> ContractKeys(
             requirement.version
         });
     }
+    for (ContextProgramId id : requirements.requiredContextPrograms)
+        keys.push_back({RulesetContractKind::ContextProgram, id.value, 0});
     for (const CapabilityRequirement& requirement
         : requirements.requiredCapabilities)
     {
@@ -262,10 +266,13 @@ void AppendRequirements(
         extension.requiredCapabilities.begin(),
         extension.requiredCapabilities.end()
     );
+    output.requiredContextPrograms.insert(output.requiredContextPrograms.end(),
+        extension.requiredContextPrograms.begin(), extension.requiredContextPrograms.end());
 }
 
 void SortRequirements(RulesetDefinition& ruleset)
 {
+    std::sort(ruleset.requiredContextPrograms.begin(), ruleset.requiredContextPrograms.end());
     std::sort(
         ruleset.packages.begin(),
         ruleset.packages.end(),

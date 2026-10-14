@@ -58,6 +58,12 @@ using MechanismSpawnDefinitionId =
     StrongId<struct MechanismSpawnDefinitionIdTag, std::uint64_t, 0>;
 using AlgorithmId =
     StrongId<struct AlgorithmIdTag, std::uint64_t, 0>;
+using ContextProgramId =
+    StrongId<struct ContextProgramIdTag, std::uint64_t, 0>;
+using ContextEntryId =
+    StrongId<struct ContextEntryIdTag, std::uint64_t, 0>;
+using ContextPredicateId =
+    StrongId<struct ContextPredicateIdTag, std::uint64_t, 0>;
 using PackageId =
     StrongId<struct PackageIdTag, std::uint64_t, 0>;
 using RulesetId =
@@ -151,6 +157,9 @@ MechanismInstanceId StableMechanismInstanceId(
     std::uint64_t creationOrdinal
 );
 AlgorithmId StableAlgorithmId(std::string_view canonicalName);
+ContextProgramId StableContextProgramId(std::string_view canonicalName);
+ContextEntryId StableContextEntryId(ContextProgramId program, std::string_view name);
+ContextPredicateId StableContextPredicateId(ContextProgramId program, std::string_view name);
 PackageId StablePackageId(std::string_view canonicalName);
 RulesetId StableRulesetId(std::string_view canonicalName);
 CapabilityId StableCapabilityId(std::string_view canonicalName);

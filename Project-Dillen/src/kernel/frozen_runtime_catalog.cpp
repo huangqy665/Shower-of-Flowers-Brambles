@@ -2,6 +2,17 @@
 
 namespace dillen::kernel {
 
+const CompiledContextProgram* FrozenRuntimeCatalog::FindContextProgram(ContextProgramId id) const
+{
+    const auto found = contextPrograms_.find(id);
+    return found == contextPrograms_.end() ? nullptr : &found->second;
+}
+
+std::size_t FrozenRuntimeCatalog::ContextProgramCount() const noexcept
+{
+    return contextPrograms_.size();
+}
+
 bool FrozenRuntimeCatalog::IsFrozen() const noexcept
 {
     return frozen_;

@@ -10,6 +10,7 @@
 #include "world_query_snapshot.hpp"
 #include "world_command_queue.hpp"
 #include "world_event.hpp"
+#include "semantic_algorithm_executor.hpp"
 
 namespace dillen::persistence {
 class RuntimePersistenceService;
@@ -31,6 +32,7 @@ public:
     );
 
     const kernel::WorldCommandQueue& Commands() const noexcept;
+    const kernel::FrozenRuntimeCatalog& Catalog() const noexcept;
     const kernel::WorldEventQueue& Events() const noexcept;
     const WorldQuerySnapshot& Query() const noexcept;
     WorldQuerySnapshotHandle AcquireQuerySnapshot() const noexcept;
@@ -56,6 +58,30 @@ public:
     kernel::WorldTransactionResult ApplyImmediate(
         const kernel::WorldTransaction& transaction,
         std::uint64_t currentTick
+    );
+    SemanticTransactionResult ApplyContextProgram(
+        kernel::ContextProgramId program,
+        std::optional<kernel::ContextEntryId> entry,
+        const SemanticEffectArguments& arguments,
+        std::uint64_t currentTick,
+        const kernel::AlgorithmExecutionPolicy& policy
+    );
+    SemanticPredicateResult CheckContextProgram(
+        kernel::ContextProgramId program,
+        const SemanticEffectArguments& arguments,
+        const kernel::AlgorithmExecutionPolicy& policy
+    ) const;
+    SemanticPredicateResult QueryContextPredicate(
+        kernel::ContextProgramId program,
+        kernel::ContextPredicateId predicate,
+        const SemanticEffectArguments& arguments,
+        const kernel::AlgorithmExecutionPolicy& policy
+    ) const;
+    SemanticTransactionResult ApplySemanticTransaction(
+        const kernel::AlgorithmSemanticContextTransaction& program,
+        const SemanticEffectArguments& arguments,
+        std::uint64_t currentTick,
+        const kernel::AlgorithmExecutionPolicy& policy
     );
     kernel::MechanismTransactionResult ApplyMechanismImmediate(
         const std::vector<kernel::MechanismCommand>& commands,

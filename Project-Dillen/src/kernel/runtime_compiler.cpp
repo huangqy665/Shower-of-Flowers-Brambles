@@ -470,7 +470,8 @@ bool BuildCompileSelection(
     const MechanismSpawnDefinitionRegistry& mechanismSpawns,
     const RuntimeCapabilityContractRegistry& capabilityContracts,
     RuntimeCompileSelection& output,
-    RuntimeCompileReport& report
+    RuntimeCompileReport& report,
+    const ContextProgramRegistry* contextPrograms
 )
 {
     for (const RulesetSchemaRequirement& requirement
@@ -657,6 +658,7 @@ bool BuildCompileSelection(
                     component.schemaVersion).second || changed;
             }
         }
+        std::vector<std::pair<std::string, AlgorithmSemanticProgram>> semanticPrograms;
         for (const auto& selectedAlgorithm
             : std::vector<std::pair<AlgorithmId, std::uint32_t>>(
                 output.algorithms.begin(), output.algorithms.end()))
@@ -690,6 +692,35 @@ bool BuildCompileSelection(
                 );
                 return false;
             }
+            semanticPrograms.emplace_back(algorithm->canonicalName, std::move(semanticProgram));
+        }
+        for (ContextProgramId id : ruleset.requiredContextPrograms)
+        {
+            const auto& definition = *contextPrograms->Find(id);
+            AlgorithmSemanticProgram program;
+            for (const auto& predicate : definition.predicates)
+            {
+                AlgorithmSemanticStatement statement;
+                statement.kind = AlgorithmSemanticStatementKind::Effect;
+                statement.effectBlock.scope.root = AlgorithmSemanticScopeRootKind::Subject;
+                statement.effectBlock.trigger = predicate.predicate;
+                program.stages[AlgorithmEntryPoint::Command].push_back(std::move(statement));
+            }
+            for (const auto& entry : definition.entries)
+            {
+                AlgorithmSemanticStatement statement;
+                statement.kind = AlgorithmSemanticStatementKind::Effect;
+                statement.effectBlock.scope.root = AlgorithmSemanticScopeRootKind::Subject;
+                statement.effectBlock.trigger = definition.precondition;
+                statement.effectBlock.blocks.push_back(entry.effects);
+                program.stages[AlgorithmEntryPoint::Command].push_back(std::move(statement));
+            }
+            semanticPrograms.emplace_back(definition.canonicalName, std::move(program));
+        }
+        for (const auto& namedProgram : semanticPrograms)
+        {
+            const auto& programName = namedProgram.first;
+            const auto& semanticProgram = namedProgram.second;
             const auto closeOverInstruction =
                 [&](const AlgorithmInstructionDefinition& instruction) -> bool
             {
@@ -703,7 +734,7 @@ bool BuildCompileSelection(
                                 report,
                                 RuntimeCompileIssueCode::
                                     AlgorithmProgramOperandInvalid,
-                                algorithm->canonicalName,
+                                programName,
                                 "selected create_entity target is missing"
                             );
                             return false;
@@ -736,7 +767,7 @@ bool BuildCompileSelection(
                                 report,
                                 RuntimeCompileIssueCode::
                                     AlgorithmProgramOperandInvalid,
-                                algorithm->canonicalName,
+                                programName,
                                 "selected set_component_field target is missing"
                             );
                             return false;
@@ -752,7 +783,7 @@ bool BuildCompileSelection(
                                 report,
                                 RuntimeCompileIssueCode::
                                     AlgorithmProgramOperandInvalid,
-                                algorithm->canonicalName,
+                                programName,
                                 "selected spawn_mechanism target is missing"
                             );
                             return false;
@@ -778,7 +809,7 @@ bool BuildCompileSelection(
                                 report,
                                 RuntimeCompileIssueCode::
                                     AlgorithmProgramOperandInvalid,
-                                algorithm->canonicalName,
+                                programName,
                                 "invoke_capability names a Capability Contract "
                                 "with no version compatible with the request"
                             );
@@ -864,7 +895,7 @@ bool BuildCompileSelection(
                                 report,
                                 RuntimeCompileIssueCode::
                                     AlgorithmProgramOperandInvalid,
-                                algorithm->canonicalName,
+                                programName,
                                 "Semantic create Entity target is missing"
                             );
                             return false;
@@ -881,7 +912,7 @@ bool BuildCompileSelection(
                                 report,
                                 RuntimeCompileIssueCode::
                                     AlgorithmProgramOperandInvalid,
-                                algorithm->canonicalName,
+                                programName,
                                 "Semantic spawn Mechanism target is missing"
                             );
                             return false;
@@ -905,7 +936,7 @@ bool BuildCompileSelection(
                                 report,
                                 RuntimeCompileIssueCode::
                                     AlgorithmProgramOperandInvalid,
-                                algorithm->canonicalName,
+                                programName,
                                 "Semantic Capability Effect has no compatible "
                                 "contract version"
                             );
@@ -1179,11 +1210,28 @@ bool RuntimeCompiler::Compile(
     const RuntimeCapabilityContractRegistry& capabilityContracts,
     FrozenRuntimeCatalog& output,
     RuntimeCompileReport& report,
-    const source::SourceMap* sourceMap
+    const source::SourceMap* sourceMap,
+    const ContextProgramRegistry* contextPrograms
 ) const
 {
     output = {};
     report = {};
+    if ((!ruleset.requiredContextPrograms.empty() && contextPrograms == nullptr)
+        || (contextPrograms && !contextPrograms->IsFrozen()))
+    {
+        AddIssue(report, RuntimeCompileIssueCode::IntegrityValidationFailed,
+            ruleset.canonicalName, "selected context programs require a frozen registry");
+        return false;
+    }
+    for (ContextProgramId id : ruleset.requiredContextPrograms)
+    {
+        if (!contextPrograms->Find(id))
+        {
+            AddIssue(report, RuntimeCompileIssueCode::AlgorithmProgramMissing,
+                std::to_string(id.value), "selected context program is not declared");
+            return false;
+        }
+    }
     if (!sourceLock.IsResolved())
     {
         AddIssue(
@@ -1302,7 +1350,8 @@ bool RuntimeCompiler::Compile(
             mechanismSpawns,
             capabilityContracts,
             selection,
-            report))
+            report,
+            contextPrograms))
     {
         return false;
     }
@@ -1440,6 +1489,17 @@ bool RuntimeCompiler::Compile(
                 selected.first, selected.second);
             if (value != nullptr)
                 intern("capability:", value->canonicalName, value->id.value);
+        }
+        for (ContextProgramId id : ruleset.requiredContextPrograms)
+        {
+            const auto& program = *contextPrograms->Find(id);
+            intern(SymbolDomain(id), program.canonicalName, id.value);
+            for (const auto& predicate : program.predicates)
+                intern(SymbolDomain(predicate.id), program.canonicalName + "::" + predicate.name,
+                    predicate.id.value);
+            for (const auto& entry : program.entries)
+                if (entry.id) intern(SymbolDomain(entry.id),
+                    program.canonicalName + "::" + entry.name, entry.id.value);
         }
         if (collided) return false;
         // Frozen with the catalog. Nothing interns after compilation -- see
@@ -4185,6 +4245,51 @@ bool RuntimeCompiler::Compile(
     );
     candidate.RebuildIndexes();
     candidate.frozen_ = true;
+    for (ContextProgramId id : ruleset.requiredContextPrograms)
+    {
+        const auto& definition = *contextPrograms->Find(id);
+        CompiledContextProgram compiled;
+        compiled.id = id;
+        compiled.sourceSpan = definition.sourceSpan;
+        AlgorithmSemanticBuildReport predicateReport;
+        if (!ResolveQuerySemanticPredicate(definition.precondition, definition.subject,
+                candidate, compiled.precondition, predicateReport))
+        {
+            for (const auto& issue : predicateReport.issues)
+                report.issues.push_back({RuntimeCompileIssueCode::AlgorithmProgramOperandInvalid,
+                    definition.canonicalName, issue.message, issue.sourceSpan});
+            return false;
+        }
+        for (const auto& predicate : definition.predicates)
+        {
+            AlgorithmSemanticQueryPredicate resolved;
+            if (!ResolveQuerySemanticPredicate(predicate.predicate, definition.subject,
+                    candidate, resolved, predicateReport))
+            {
+                for (const auto& issue : predicateReport.issues)
+                    report.issues.push_back({RuntimeCompileIssueCode::AlgorithmProgramOperandInvalid,
+                        definition.canonicalName + "::" + predicate.name, issue.message, issue.sourceSpan});
+                return false;
+            }
+            compiled.predicates.emplace(predicate.id, std::move(resolved));
+        }
+        for (const auto& entry : definition.entries)
+        {
+            CompiledContextEntry compiledEntry;
+            compiledEntry.id = entry.id;
+            AlgorithmSemanticBuildReport semanticReport;
+            if (!ResolveContextSemanticTransaction(definition.precondition, entry.effects,
+                    definition.subject, candidate, compiledEntry.transaction, semanticReport))
+            {
+                for (const auto& issue : semanticReport.issues)
+                    report.issues.push_back({RuntimeCompileIssueCode::AlgorithmProgramOperandInvalid,
+                        definition.canonicalName, issue.message, issue.sourceSpan});
+                return false;
+            }
+            compiled.entries.push_back(std::move(compiledEntry));
+        }
+        candidate.contextPrograms_.emplace(id, std::move(compiled));
+    }
     output = std::move(candidate);
     return true;
 }

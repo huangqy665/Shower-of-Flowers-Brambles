@@ -61,6 +61,11 @@ KernelRuntime::KernelRuntime(
     PublishSnapshots();
 }
 
+const kernel::FrozenRuntimeCatalog& KernelRuntime::Catalog() const noexcept
+{
+    return catalog_;
+}
+
 const kernel::WorldCommandQueue& KernelRuntime::Commands() const noexcept
 {
     return commands_;
@@ -141,6 +146,102 @@ std::uint64_t KernelRuntime::Enqueue(
         notBeforeTick,
         priority
     );
+}
+
+SemanticTransactionResult KernelRuntime::ApplyContextProgram(
+    kernel::ContextProgramId program,
+    std::optional<kernel::ContextEntryId> entry,
+    const SemanticEffectArguments& arguments,
+    std::uint64_t currentTick,
+    const kernel::AlgorithmExecutionPolicy& policy
+)
+{
+    SemanticTransactionResult result;
+    const auto* compiled = catalog_.FindContextProgram(program);
+    if (!compiled)
+    {
+        result.status = SemanticTransactionStatus::ProgramMissing;
+        return result;
+    }
+    for (const auto& candidate : compiled->entries)
+        if ((!entry && !candidate.id) || (entry && *entry && candidate.id == *entry))
+            return ApplySemanticTransaction(candidate.transaction, arguments, currentTick, policy);
+    result.status = SemanticTransactionStatus::EntryMissing;
+    return result;
+}
+
+SemanticPredicateResult KernelRuntime::CheckContextProgram(
+    kernel::ContextProgramId program,
+    const SemanticEffectArguments& arguments,
+    const kernel::AlgorithmExecutionPolicy& policy
+) const
+{
+    AlgorithmExecutionBudget budget(policy);
+    const auto snapshot = AcquireQuerySnapshot();
+    SemanticQueryContext context{*snapshot, snapshot->Mechanisms(), catalog_, budget};
+    context.subject = arguments.subject;
+    context.roles = arguments.roles;
+    return EvaluateContextProgramPrecondition(program, context);
+}
+
+SemanticPredicateResult KernelRuntime::QueryContextPredicate(
+    kernel::ContextProgramId program,
+    kernel::ContextPredicateId predicate,
+    const SemanticEffectArguments& arguments,
+    const kernel::AlgorithmExecutionPolicy& policy
+) const
+{
+    AlgorithmExecutionBudget budget(policy);
+    const auto snapshot = AcquireQuerySnapshot();
+    SemanticQueryContext context{*snapshot, snapshot->Mechanisms(), catalog_, budget};
+    context.subject = arguments.subject;
+    context.roles = arguments.roles;
+    return EvaluateContextProgramPredicate(program, predicate, context);
+}
+
+SemanticTransactionResult KernelRuntime::ApplySemanticTransaction(
+    const kernel::AlgorithmSemanticContextTransaction& program,
+    const SemanticEffectArguments& arguments,
+    std::uint64_t currentTick,
+    const kernel::AlgorithmExecutionPolicy& policy
+)
+{
+    SemanticTransactionResult result;
+    if (!program.resolved || !program.precondition.resolved || !program.effects.resolved)
+        return result;
+    if (program.catalogFingerprint != catalog_.Fingerprint())
+    {
+        result.status = SemanticTransactionStatus::CatalogMismatch;
+        return result;
+    }
+    if (currentTick < world_.Tick())
+    {
+        result.status = SemanticTransactionStatus::TickRegression;
+        return result;
+    }
+    AlgorithmExecutionBudget budget(policy);
+    WorldQueryService currentView;
+    const auto current = currentView.Publish(world_);
+    SemanticQueryContext query{*current, current->Mechanisms(), catalog_, budget};
+    query.subject = arguments.subject;
+    query.roles = arguments.roles;
+    result.precondition = EvaluateSemanticPredicate(program.precondition, query);
+    if (result.precondition.outcome != kernel::AlgorithmSemanticPredicateOutcome::Match)
+    {
+        result.status = SemanticTransactionStatus::PreconditionRejected;
+        return result;
+    }
+    result.effects = LowerSemanticContextEffects(program.effects,
+        SemanticEffectContext{world_, catalog_, budget, currentTick, arguments.subject, arguments.roles});
+    if (!result.effects)
+    {
+        result.status = SemanticTransactionStatus::EffectsRejected;
+        return result;
+    }
+    result.commit = ApplyImmediate(kernel::WorldTransaction{result.effects.commands}, currentTick);
+    result.status = *result.commit ? SemanticTransactionStatus::Committed
+        : SemanticTransactionStatus::CommitRejected;
+    return result;
 }
 
 kernel::WorldTransactionResult KernelRuntime::ApplyImmediate(

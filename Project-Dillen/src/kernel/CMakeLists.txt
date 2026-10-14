@@ -14,6 +14,8 @@ dillen_add_component(
         algorithm_inbox.hpp
         component_schema.cpp
         component_schema.hpp
+        context_program.cpp
+        context_program.hpp
         controlled_script.cpp
         controlled_script.hpp
         deterministic_rng.cpp

@@ -135,6 +135,9 @@ bool ValidateRulesetStructure(const RulesetDefinition& ruleset)
         }
     }
     std::unordered_set<std::uint64_t> capabilities;
+    std::set<ContextProgramId> contextPrograms;
+    for (ContextProgramId id : ruleset.requiredContextPrograms)
+        if (!id || !contextPrograms.insert(id).second) return false;
     for (const CapabilityRequirement& capability
         : ruleset.requiredCapabilities)
     {

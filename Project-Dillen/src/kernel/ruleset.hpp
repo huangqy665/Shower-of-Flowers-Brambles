@@ -75,6 +75,7 @@ struct RulesetRequirementSet
     bool requireAllMechanismSpawns = false;
     std::vector<MechanismSpawnDefinitionId> requiredMechanismSpawns;
     std::vector<RulesetAlgorithmRequirement> requiredAlgorithms;
+    std::vector<ContextProgramId> requiredContextPrograms;
     std::vector<CapabilityRequirement> requiredCapabilities;
 };
 

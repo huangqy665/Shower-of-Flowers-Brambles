@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <vector>
 
 #include "algorithm_execution_budget.hpp"
 #include "algorithm_semantic_ir.hpp"
@@ -60,9 +61,6 @@ struct SemanticQueryContext
     const kernel::FrozenRuntimeCatalog& catalog;
     AlgorithmExecutionBudget& budget;
 
-    // The invoking Mechanism instance. Null for a Presentation Query, which
-    // makes the Invocation and Role scope roots unavailable rather than
-    // wrong.
     const kernel::MechanismInstance* instance = nullptr;
     // The deterministic RNG. Null outside an Algorithm, which makes the
     // RngModuloEquals predicate unavailable -- correctly: a Panel that could
@@ -78,6 +76,7 @@ struct SemanticQueryContext
     // always an entity -- a panel can be bound to a Mechanism instance or a
     // Static Definition, and the Scope machinery distinguishes them.
     std::optional<SemanticScopeSubject> subject;
+    std::vector<std::optional<std::vector<kernel::MechanismReference>>> roles;
 };
 
 }

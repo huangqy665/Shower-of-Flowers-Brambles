@@ -20,7 +20,8 @@ enum class RulesetContractKind : std::uint8_t
     MechanismSpawn,
     Algorithm,
     Capability,
-    StaticDefinition
+    StaticDefinition,
+    ContextProgram
 };
 
 struct RulesetContractKey

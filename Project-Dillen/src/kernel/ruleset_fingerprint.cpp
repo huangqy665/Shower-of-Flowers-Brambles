@@ -328,6 +328,14 @@ RulesetFingerprint ComputeRulesetFingerprint(
             capability.versions.maximumExclusive.value_or(0)
         );
     }
+    if (!ruleset.requiredContextPrograms.empty())
+    {
+        writer.Text("dillen.ruleset.context_program_selection.v1");
+        auto programs = ruleset.requiredContextPrograms;
+        std::sort(programs.begin(), programs.end());
+        writer.Unsigned(programs.size());
+        for (ContextProgramId id : programs) writer.Unsigned(id.value);
+    }
     return writer.Finish();
 }
 

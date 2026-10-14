@@ -67,6 +67,7 @@ struct RuntimeCompileIssue
         RuntimeCompileIssueCode::IntegrityValidationFailed;
     std::string subject;
     std::string message;
+    AlgorithmSourceSpan sourceSpan;
 };
 
 struct RuntimeCompileReport
@@ -141,7 +142,8 @@ public:
         const RuntimeCapabilityContractRegistry& capabilityContracts,
         FrozenRuntimeCatalog& output,
         RuntimeCompileReport& report,
-        const source::SourceMap* sourceMap = nullptr
+        const source::SourceMap* sourceMap = nullptr,
+        const ContextProgramRegistry* contextPrograms = nullptr
     ) const;
 };
 
