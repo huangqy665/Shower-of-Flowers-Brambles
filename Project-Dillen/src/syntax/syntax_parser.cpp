@@ -401,13 +401,17 @@ public:
         Node root;
         root.kind = NodeKind::Block;
         root.span.begin = Peek().span.begin;
-        ParseEntries(root, false);
+        ParseEntries(root, false, Peek());
         root.span.end = Peek().span.end;
         return root;
     }
 
 private:
-    bool ParseEntries(Node& block, bool expectsClose)
+    bool ParseEntries(
+        Node& block,
+        bool expectsClose,
+        const Token& openingToken
+    )
     {
         while (true)
         {
@@ -417,9 +421,9 @@ private:
                 if (expectsClose)
                 {
                     Report(
-                        token,
+                        openingToken,
                         "syntax.unterminated_block",
-                        "unexpected end of file inside block"
+                        "block opened here is not closed before end of file"
                     );
                     return false;
                 }
@@ -485,7 +489,18 @@ private:
         }
 
         output.key = first;
-        output.relation = ToRelation(Consume().kind);
+        const Token relationToken = Consume();
+        output.relation = ToRelation(relationToken.kind);
+        if (IsScalar(Peek().kind)
+            && IsRelation(LookAhead(1).kind))
+        {
+            Report(
+                relationToken,
+                "syntax.expected_value",
+                "assignment has no value before the next relation"
+            );
+            return false;
+        }
         output.value = ParseValue();
         if (!output.value)
         {
@@ -512,7 +527,7 @@ private:
             auto node = std::make_unique<Node>();
             node->kind = NodeKind::Block;
             node->span.begin = open.span.begin;
-            if (!ParseEntries(*node, true))
+            if (!ParseEntries(*node, true, open))
             {
                 return nullptr;
             }
@@ -532,6 +547,14 @@ private:
     {
         return tokens_[position_ < tokens_.size()
             ? position_
+            : tokens_.size() - 1];
+    }
+
+    const Token& LookAhead(std::size_t distance) const
+    {
+        const std::size_t index = position_ + distance;
+        return tokens_[index < tokens_.size()
+            ? index
             : tokens_.size() - 1];
     }
 

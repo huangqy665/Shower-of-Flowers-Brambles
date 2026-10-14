@@ -1,7 +1,9 @@
 #pragma once
 
 #include <cstdint>
+#include <map>
 #include <string>
+#include <set>
 #include <vector>
 
 #include "algorithm_registry.hpp"
@@ -24,6 +26,7 @@
 #include "source_lock.hpp"
 #include "static_definition_registry.hpp"
 #include "template_registry.hpp"
+#include "initial_world_program.hpp"
 
 namespace dillen::authoring {
 
@@ -72,6 +75,7 @@ public:
     const kernel::PackageLock& LockedPackages() const noexcept;
     const kernel::SourceLock& LockedSources() const noexcept;
     const kernel::RuntimeCompileReport& CompileReport() const noexcept;
+    const std::vector<InitialWorldProgram>& InitialWorldPrograms() const noexcept;
 
     // Presentation, which is deliberately NOT part of the Runtime Catalog.
     //
@@ -105,6 +109,7 @@ private:
     kernel::ComponentSchemaRegistry componentSchemas_;
     kernel::RelationSchemaRegistry relationSchemas_;
     kernel::AlgorithmRegistry algorithms_;
+    kernel::ContextProgramRegistry contextPrograms_;
     kernel::MechanismDefinitionRegistry mechanismDefinitions_;
     kernel::EntityDefinitionRegistry entityDefinitions_;
     kernel::RelationDefinitionRegistry relationDefinitions_;
@@ -118,6 +123,8 @@ private:
     presentation_contract::PresentationFingerprint presentationFingerprint_;
     std::vector<kernel::RootRulesetDefinition> rootRulesets_;
     std::vector<kernel::ExtensionRulesetDefinition> extensionRulesets_;
+    std::set<kernel::RulesetId> allStaticDefinitionRulesets_;
+    std::map<kernel::RulesetId, std::vector<InitialWorldProgram>> initialWorldPrograms_;
     kernel::RulesetDefinition composedRuleset_;
     kernel::PackageLock packageLock_;
     kernel::SourceLock sourceLock_;

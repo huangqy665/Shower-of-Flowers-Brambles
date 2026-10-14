@@ -9,6 +9,8 @@
 #include <utility>
 
 #include "authoring_parser.hpp"
+#include "native_semantic_binding.hpp"
+#include "native_definition_binding.hpp"
 #include "package_content_digest.hpp"
 
 namespace dillen::authoring {
@@ -351,9 +353,12 @@ std::string_view PackageRoleName(PackageRole role) noexcept
 
 bool PackageRoleAllows(
     PackageRole role,
-    parser::DefinitionTypeId type
+    parser::DefinitionTypeId type,
+    bool native = false
 )
 {
+    if (native || type == parser::kSourceLayoutDocumentType)
+        return role == PackageRole::Unspecified || role == PackageRole::Content;
     if (type == kPackageManifestDocumentType)
     {
         return true;
@@ -489,7 +494,7 @@ bool AuthoringSession::Register(
         || !addTemplate(
             kPresentationAssetTemplate,
             "dillen_presentation_asset",
-            "assets/**/*.dasset",
+            "**/*.dasset",
             kPresentationAssetParser)
         || !addTemplate(
             kSpawnTableTemplate,
@@ -680,6 +685,8 @@ bool AuthoringSession::Declare(
 {
     rootRulesets_.clear();
     extensionRulesets_.clear();
+    allStaticDefinitionRulesets_.clear();
+    initialWorldPrograms_.clear();
     for (const parser::ParsedFile& file : workspace.files)
     {
         if (!file.result.success
@@ -744,6 +751,9 @@ bool AuthoringSession::Declare(
                     kernel::RootRulesetDefinition>(&document->value))
             {
                 rootRulesets_.push_back(*root);
+                initialWorldPrograms_.emplace(root->ruleset.id, document->initialWorldPrograms);
+                if (document->requireAllStaticDefinitions)
+                    allStaticDefinitionRulesets_.insert(root->ruleset.id);
             }
             else
             {
@@ -873,6 +883,26 @@ bool AuthoringSession::Resolve(
 {
     std::vector<kernel::StaticDefinitionDraft> staticDrafts;
     std::vector<StaticDraftSite> staticDraftSites;
+    struct NativeDraftOrder
+    {
+        std::size_t draftIndex = 0;
+        std::string source;
+        std::pair<std::size_t, std::size_t> position;
+    };
+    std::map<kernel::StaticDefinitionId, NativeDraftOrder> nativeDraftOrders;
+    std::map<std::string, const parser::NativeSourceDocument*> nativeDocuments;
+    std::map<std::string, std::string> nativeDocumentLayers;
+    for (const auto& file : workspace.files)
+    {
+        if (!file.result.success || file.catalog.disposition != parser::CatalogDisposition::Active) continue;
+        const auto* document = file.result.artifact.As<std::shared_ptr<parser::NativeSourceDocument>>();
+        if (document && *document)
+        {
+            nativeDocuments.emplace(parser::FileCatalog::NormalizeVirtualPath(file.source.VirtualPath()), document->get());
+            nativeDocumentLayers.emplace(parser::FileCatalog::NormalizeVirtualPath(file.source.VirtualPath()), file.catalog.sourceLayerName);
+        }
+    }
+    std::map<std::string, std::map<std::string, std::size_t>> nativeFileOrders;
     for (const parser::ParsedFile& file : workspace.files)
     {
         if (!file.result.success
@@ -886,6 +916,112 @@ bool AuthoringSession::Resolve(
         // read -- declaring as we go would make the result depend on which
         // file the workspace happened to reach first. Drafts are collected
         // now and composed once, below.
+        const auto* native = file.result.artifact.As<
+            std::shared_ptr<parser::NativeSourceDocument>>();
+        if (native && *native && !(*native)->definitionLayouts.empty())
+        {
+            std::vector<BoundNativeDefinition> bound;
+            if (!BindNativeDefinitions(**native, staticDefinitionSchemas_,
+                    bound, diagnostics, &nativeDocuments)) return false;
+            for (auto& item : bound)
+            {
+                if (!item.importedDocumentPath.empty())
+                {
+                    const auto layer = nativeDocumentLayers.find(item.importedDocumentPath);
+                    if (layer == nativeDocumentLayers.end() || layer->second != file.catalog.sourceLayerName)
+                    {
+                        diagnostics.Error("native_definition.document_external",
+                            "referenced static document must belong to the same Content Package", item.sourceSpan);
+                        return false;
+                    }
+                }
+                ApplyStaticDefinitionSource(item.draft, file, item.sourceSpan);
+                if (!item.replacementOrderSource.empty())
+                {
+                    const auto source = parser::FileCatalog::NormalizeVirtualPath(item.replacementOrderSource);
+                    const auto sourceLayer = nativeDocumentLayers.find(source);
+                    if (sourceLayer != nativeDocumentLayers.end() && sourceLayer->second != file.catalog.sourceLayerName)
+                    {
+                        diagnostics.Error("native_definition.order_source_external",
+                            "static file-order source must belong to the same Content Package", item.sourceSpan);
+                        return false;
+                    }
+                    auto order = nativeFileOrders.find(source);
+                    if (order == nativeFileOrders.end())
+                    {
+                        const auto document = nativeDocuments.find(source);
+                        if (document == nativeDocuments.end() || !document->second->structured)
+                        {
+                            diagnostics.Error("native_definition.order_source_missing",
+                                "explicit static file-order source is not loaded: " + source, item.sourceSpan);
+                            return false;
+                        }
+                        std::map<std::string, std::size_t> positions;
+                        for (const auto& entry : document->second->syntax.root.entries)
+                        {
+                            if (!entry.key || !entry.relation
+                                || *entry.relation != syntax::RelationOperator::Assign
+                                || !entry.value || entry.value->kind != syntax::NodeKind::Scalar)
+                            {
+                                diagnostics.Error("native_definition.order_source_invalid",
+                                    "file-order source requires named scalar paths", parser::ConvertSyntaxSpan(entry.span));
+                                return false;
+                            }
+                            const auto& token = entry.value->scalar;
+                            const std::string pathText = token.kind == syntax::TokenKind::QuotedString
+                                ? syntax::DecodeQuotedString(token.text) : std::string(token.text);
+                            const std::filesystem::path relative(pathText);
+                            if (relative.empty() || relative.is_absolute() || relative.has_root_name()
+                                || std::find(relative.begin(), relative.end(), std::filesystem::path("..")) != relative.end())
+                            {
+                                diagnostics.Error("native_definition.order_source_invalid",
+                                    "file-order paths must stay within their declared source", parser::ConvertSyntaxSpan(entry.span));
+                                return false;
+                            }
+                            const auto path = parser::FileCatalog::NormalizeVirtualPath(
+                                (std::filesystem::path(source).parent_path() / relative).generic_string());
+                            positions.emplace(path, positions.size());
+                        }
+                        order = nativeFileOrders.emplace(source, std::move(positions)).first;
+                    }
+                    const auto position = order->second.find(parser::FileCatalog::NormalizeVirtualPath(file.source.VirtualPath()));
+                    if (position == order->second.end())
+                    {
+                        diagnostics.Error("native_definition.order_file_missing",
+                            "static source file is not declared by its file-order source", item.sourceSpan);
+                        return false;
+                    }
+                    NativeDraftOrder candidate{staticDrafts.size(), source,
+                        {position->second, item.sourceSpan.begin.offset}};
+                    const auto previous = nativeDraftOrders.find(item.draft.definition.id);
+                    if (previous != nativeDraftOrders.end())
+                    {
+                        if (previous->second.source != source)
+                        {
+                            diagnostics.Error("native_definition.order_conflict",
+                                "duplicate static identities disagree about file-order source", item.sourceSpan);
+                            return false;
+                        }
+                        if (candidate.position == previous->second.position)
+                        {
+                            diagnostics.Error("native_definition.order_ambiguous",
+                                "duplicate static declarations have the same explicit position", item.sourceSpan);
+                            return false;
+                        }
+                        if (candidate.position > previous->second.position)
+                        {
+                            staticDrafts[previous->second.draftIndex] = std::move(item.draft);
+                            staticDraftSites[previous->second.draftIndex] = {&file, item.sourceSpan};
+                            previous->second.position = candidate.position;
+                        }
+                        continue;
+                    }
+                    nativeDraftOrders.emplace(item.draft.definition.id, std::move(candidate));
+                }
+                staticDrafts.push_back(std::move(item.draft));
+                staticDraftSites.push_back({&file, item.sourceSpan});
+            }
+        }
         const StaticDefinitionDocument* staticDocument =
             GetDocument<StaticDefinitionDocument>(
                 file,
@@ -982,6 +1118,7 @@ bool AuthoringSession::Resolve(
             {
                 continue;
             }
+            if (table->staticSource) continue;
             for (const kernel::EntityDefinition& row : table->value)
             {
                 kernel::EntityDefinition entity = row;
@@ -1059,6 +1196,10 @@ bool AuthoringSession::Resolve(
         for (const kernel::StaticDefinitionFreezeIssue& issue
             : staticFreezeReport.issues)
         {
+            const auto site = std::find_if(staticDrafts.begin(), staticDrafts.end(),
+                [&issue](const auto& draft) { return draft.definition.id == issue.definition; });
+            const auto span = site == staticDrafts.end() ? parser::SourceSpan{}
+                : staticDraftSites[static_cast<std::size_t>(site - staticDrafts.begin())].span;
             diagnostics.Error(
                 issue.code
                         == kernel::StaticDefinitionFreezeIssueCode::
@@ -1066,10 +1207,69 @@ bool AuthoringSession::Resolve(
                     ? "dillen.authoring.static_definition_reference_missing"
                     : "dillen.authoring.static_definition_reference_type_mismatch",
                 "Static Definition reference could not be resolved at "
-                    + issue.fieldPath
+                    + issue.fieldPath,
+                span
             );
         }
         return false;
+    }
+    std::map<std::string, const PackageManifestDocument*> entitySourcePackages;
+    for (const auto& file : workspace.files)
+        if (file.result.success && file.catalog.disposition == parser::CatalogDisposition::Active)
+            if (const auto* manifest = file.result.artifact.As<PackageManifestDocument>())
+                entitySourcePackages.emplace(file.catalog.sourceLayerName, manifest);
+    for (const auto& file : workspace.files)
+    {
+        if (!file.result.success || file.catalog.disposition != parser::CatalogDisposition::Active
+            || file.result.artifact.type != kEntityTableDocumentType) continue;
+        const auto* table = file.result.artifact.As<EntityTableDocument>();
+        if (!table || !table->staticSource) continue;
+        const auto& binding = *table->staticSource;
+        const auto sourcePackage = kernel::StablePackageId(binding.staticPackageName);
+        const auto owning = entitySourcePackages.find(file.catalog.sourceLayerName);
+        if (owning == entitySourcePackages.end()
+            || (owning->second->value.id != sourcePackage
+                && std::none_of(owning->second->value.dependencies.begin(), owning->second->value.dependencies.end(),
+                    [sourcePackage](const auto& dependency) { return dependency.package == sourcePackage && dependency.required; })))
+        {
+            diagnostics.Error("dillen.authoring.static_entity_source_dependency", "static Entity source Package must be explicitly required", binding.sourceSpan);
+            return false;
+        }
+        std::vector<const kernel::StaticDefinition*> definitions;
+        const auto staticType = kernel::StableStaticDefinitionTypeId(binding.staticTypeName);
+        for (const auto& definition : staticDefinitions_.All())
+        {
+            const auto source = entitySourcePackages.find(definition.source.sourceName);
+            if (definition.type == staticType && source != entitySourcePackages.end()
+                && source->second->value.id == sourcePackage) definitions.push_back(&definition);
+        }
+        if (!staticDefinitionSchemas_.Find(staticType, binding.staticSchemaVersion))
+        {
+            diagnostics.Error("dillen.authoring.static_entity_source_schema", "static Entity source Schema is absent", binding.sourceSpan);
+            return false;
+        }
+        const auto& schema = *staticDefinitionSchemas_.Find(staticType, binding.staticSchemaVersion);
+        if (std::none_of(schema.fields.begin(), schema.fields.end(), [&binding](const auto& field)
+                { return field.name == binding.identityField
+                    && (field.value.kind == kernel::MechanismValueKind::String || field.value.kind == kernel::MechanismValueKind::Integer); }))
+        {
+            diagnostics.Error("dillen.authoring.static_entity_source_schema", "static Entity identity is not declared String or Integer", binding.sourceSpan);
+            return false;
+        }
+        std::vector<kernel::EntityDefinition> entities;
+        if (!BindStaticEntityTable(binding, definitions, schema, componentSchemas_, entities, diagnostics)) return false;
+        for (auto& entity : entities)
+        {
+            entity.source.sourceName = file.catalog.sourceLayerName;
+            entity.source.virtualPath = std::string(file.source.VirtualPath());
+            entity.source.line = binding.sourceSpan.begin.line;
+            entity.source.column = binding.sourceSpan.begin.column;
+            if (entityDefinitions_.Declare(std::move(entity), componentSchemas_) != kernel::EntityDefinitionDeclareResult::Added)
+            {
+                ReportRegisterFailure(diagnostics, "dillen.authoring.entity_definition_rejected", "static Entity table row", file, binding.sourceSpan);
+                return false;
+            }
+        }
     }
     mechanismDefinitions_.Freeze();
     entityDefinitions_.Freeze();
@@ -1314,16 +1514,6 @@ bool AuthoringSession::Resolve(
         return false;
     }
     composed_ = true;
-    if (rulesets_.Register(composedRuleset_)
-        != kernel::RulesetRegisterResult::Added)
-    {
-        diagnostics.Error(
-            "dillen.authoring.ruleset_registry_rejected",
-            "composed Ruleset could not be registered"
-        );
-        return false;
-    }
-    rulesets_.Freeze();
     return true;
 }
 
@@ -1403,7 +1593,8 @@ bool AuthoringSession::ValidateAndCompile(
         {
             if (!PackageRoleAllows(
                     layer.role,
-                    file->result.artifact.type))
+                    file->result.artifact.type,
+                    file->result.artifact.As<std::shared_ptr<parser::NativeSourceDocument>>() != nullptr))
             {
                 diagnostics.Error(
                     "dillen.authoring.package_role_violation",
@@ -1648,6 +1839,26 @@ bool AuthoringSession::ValidateAndCompile(
         }
         return false;
     }
+    if (allStaticDefinitionRulesets_.count(selection_.root.id))
+    {
+        std::set<kernel::StaticDefinitionId> selected(
+            composedRuleset_.requiredStaticDefinitions.begin(), composedRuleset_.requiredStaticDefinitions.end());
+        for (const auto& definition : staticDefinitions_.All())
+        {
+            const auto layer = sourceLayers.find(definition.source.sourceName);
+            if (layer == sourceLayers.end() || !layer->second.manifest
+                || !packageLock_.Find(layer->second.manifest->id)) continue;
+            if (selected.insert(definition.id).second)
+                composedRuleset_.requiredStaticDefinitions.push_back(definition.id);
+        }
+    }
+    if (rulesets_.Register(composedRuleset_) != kernel::RulesetRegisterResult::Added)
+    {
+        diagnostics.Error("dillen.authoring.ruleset_registry_rejected",
+            "composed Ruleset could not be registered");
+        return false;
+    }
+    rulesets_.Freeze();
     std::vector<kernel::SourceLockEntry> sourceEntries;
     sourceEntries.reserve(workspace.files.size());
     std::vector<source::SourceId> authoritativeSourceIds;
@@ -1783,6 +1994,52 @@ bool AuthoringSession::ValidateAndCompile(
         );
         return false;
     }
+    std::map<std::string, const parser::NativeSourceBinding*> nativeLayouts;
+    for (const auto& file : workspace.files)
+    {
+        const auto* layouts = file.result.artifact.As<std::vector<parser::NativeSourceBinding>>();
+        if (layouts)
+            for (const auto& layout : *layouts) nativeLayouts.emplace(layout.name, &layout);
+    }
+    for (const auto& file : workspace.files)
+    {
+        const auto* artifact = file.result.artifact.As<std::shared_ptr<parser::NativeSourceDocument>>();
+        if (!artifact || !*artifact) continue;
+        auto& document = **artifact;
+        const auto declared = nativeLayouts.find(document.bindingName);
+        if (declared == nativeLayouts.end())
+        {
+            diagnostics.Error("native_binding.layout_missing", "native document layout is not loaded");
+            return false;
+        }
+        document.operators = declared->second->operators;
+        for (auto& interaction : document.interactions)
+            for (const auto& layout : declared->second->interactions)
+                if (interaction.layout.itemPath == layout.itemPath) interaction.layout = layout;
+        const bool registered = std::any_of(declared->second->interactions.begin(),
+            declared->second->interactions.end(),
+            [](const auto& layout) { return !layout.identityNamespace.empty(); });
+        if (!registered) continue;
+        std::vector<BoundNativeInteraction> bound;
+        if (!BindNativeSourceDocument(document, bound, diagnostics)) return false;
+        for (const auto& interaction : bound)
+        {
+            if (interaction.identityNamespace.empty()) continue;
+            kernel::ContextProgramDefinition definition;
+            if (!BuildNativeContextProgram(interaction, definition, diagnostics)) return false;
+            const auto* previous = contextPrograms_.Find(definition.id);
+            if (contextPrograms_.Register(definition) != kernel::ContextProgramRegisterResult::Added)
+            {
+                diagnostics.Error("native_binding.program_registration_failed",
+                    "duplicate or invalid context program: " + definition.canonicalName, definition.sourceSpan);
+                if (previous)
+                    diagnostics.Error("native_binding.program_previous_declaration",
+                        "previous declaration: " + previous->canonicalName, previous->sourceSpan);
+                return false;
+            }
+        }
+    }
+    contextPrograms_.Freeze();
     if (!kernel::RuntimeCompiler{}.Compile(
             composedRuleset_,
             packageLock_,
@@ -1800,14 +2057,15 @@ bool AuthoringSession::ValidateAndCompile(
             capabilityContracts_,
             runtimeCatalog_,
             compileReport_,
-            &authoritativeSourceMap))
+            &authoritativeSourceMap,
+            &contextPrograms_))
     {
         for (const kernel::RuntimeCompileIssue& issue
             : compileReport_.issues)
         {
             diagnostics.Error(
                 "dillen.authoring.runtime_compile_failed",
-                issue.subject + ": " + issue.message
+                issue.subject + ": " + issue.message, issue.sourceSpan
             );
         }
         for (const kernel::RulesetIntegrityIssue& issue
@@ -1819,6 +2077,19 @@ bool AuthoringSession::ValidateAndCompile(
             );
         }
         return false;
+    }
+    for (const auto& initializer : InitialWorldPrograms())
+    {
+        const auto* program = runtimeCatalog_.FindContextProgram(kernel::StableContextProgramId(initializer.programName));
+        const auto type = kernel::StableEntityTypeId(initializer.entityTypeName);
+        if (!program || program->precondition.subject.subjectKind != kernel::AlgorithmSemanticScopeSubjectKind::Entity
+            || program->precondition.subject.type.referenceType != std::optional<std::uint64_t>(type.value)
+            || std::none_of(program->entries.begin(), program->entries.end(), [](const auto& entry) { return !entry.id; })
+            || !program->entries.front().transaction.effects.subject.roles.empty())
+        {
+            diagnostics.Error("dillen.authoring.initial_world_program_invalid", "initializer requires a selected program of the declared Entity type, without choices or ambient roles", initializer.sourceSpan);
+            return false;
+        }
     }
     // After the catalog is frozen, because that is the first moment the
     // question can be answered. A Binding claims something about the Ruleset;
@@ -1837,6 +2108,13 @@ const kernel::MechanismSchemaRegistry&
 AuthoringSession::MechanismSchemas() const noexcept
 {
     return mechanismSchemas_;
+}
+
+const std::vector<InitialWorldProgram>& AuthoringSession::InitialWorldPrograms() const noexcept
+{
+    static const std::vector<InitialWorldProgram> empty;
+    const auto found = initialWorldPrograms_.find(selection_.root.id);
+    return found == initialWorldPrograms_.end() ? empty : found->second;
 }
 
 const kernel::AlgorithmRegistry&

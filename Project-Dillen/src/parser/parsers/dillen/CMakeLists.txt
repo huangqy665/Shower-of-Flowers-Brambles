@@ -3,6 +3,15 @@ dillen_add_component(
     SOURCES
         authoring_parser.cpp
         authoring_parser.hpp
+        native_semantic_binding.cpp
+        native_semantic_binding.hpp
+        native_state_binding.cpp
+        native_state_binding.hpp
+        native_definition_binding.cpp
+        native_definition_binding.hpp
+        static_entity_binding.cpp
+        static_entity_binding.hpp
+        initial_world_program.hpp
         authoring_pipeline.cpp
         authoring_pipeline.hpp
     PUBLIC_INCLUDE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}"

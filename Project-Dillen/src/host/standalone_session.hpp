@@ -2,6 +2,7 @@
 
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -10,6 +11,7 @@
 #include "initial_world_builder.hpp"
 #include "kernel_runtime.hpp"
 #include "native_source_layout.hpp"
+#include "native_semantic_binding.hpp"
 
 namespace dillen::host {
 
@@ -30,6 +32,8 @@ struct StandaloneSessionConfig
     std::string sourceLayerName = "standalone_content";
     int sourcePriority = 0;
     authoring::AuthoringLaunchSelection rulesets;
+    bool requireNativeSemanticBinding = false;
+    std::optional<parser::NativeStateDate> nativeStateDate;
 };
 
 enum class StandaloneSessionStatus
@@ -40,7 +44,11 @@ enum class StandaloneSessionStatus
     CatalogBuildFailed,
     ParseFailed,
     ResolveFailed,
-    WorldBuildFailed
+    NativeSemanticBindFailed,
+    WorldBuildFailed,
+    NativeStateBindFailed,
+    NativeStateApplyFailed,
+    InitialWorldProgramFailed
 };
 
 struct StandaloneSessionReport
@@ -72,6 +80,8 @@ public:
     const world::AuthoritativeWorld& World() const;
     const std::vector<std::shared_ptr<const parser::NativeSourceDocument>>&
     NativeSources() const;
+    const std::vector<authoring::BoundNativeInteraction>&
+    BoundNativeInteractions() const;
     const source::SourceMap& AuthoringSourceMap() const;
     runtime::KernelRuntime& Runtime();
     const runtime::KernelRuntime& Runtime() const;
@@ -80,6 +90,7 @@ private:
     std::unique_ptr<authoring::AuthoringSession> authoring_;
     std::vector<std::shared_ptr<const parser::NativeSourceDocument>>
         nativeSources_;
+    std::vector<authoring::BoundNativeInteraction> boundNativeInteractions_;
     source::SourceMap authoringSourceMap_;
     world::AuthoritativeWorld world_;
     std::unique_ptr<runtime::KernelRuntime> runtime_;

@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cerrno>
+#include <charconv>
 #include <cstdlib>
 #include <functional>
 #include <initializer_list>
@@ -562,7 +563,7 @@ bool ParseTypedScalar(
     case kernel::MechanismValueKind::Object:
         cursor.Diagnostics().Error(
             "dillen.authoring.complex_value_not_scalar",
-            "complex values require a future structured authoring form",
+            "complex values require a structured value block",
             token.span
         );
         return false;
@@ -1225,10 +1226,25 @@ bool ParseFieldSchema(
     );
     if (defaultNode != nullptr)
     {
-        Token token;
         kernel::MechanismValue value;
-        if (!RequireScalar(defaultNode, cursor, "default", token)
-            || !ParseTypedScalar(token, output.kind, value, cursor))
+        if (defaultNode->block)
+        {
+            if (!ParseStaticValue(*defaultNode, value, cursor))
+            {
+                return false;
+            }
+            if (value.Kind() != output.kind)
+            {
+                cursor.Diagnostics().Error(
+                    "dillen.authoring.typed_value_invalid",
+                    "structured default does not match the declared field kind",
+                    defaultNode->span
+                );
+                return false;
+            }
+        }
+        else if (!ParseTypedScalar(
+                defaultNode->scalar, output.kind, value, cursor))
         {
             return false;
         }
@@ -1526,6 +1542,43 @@ bool ParseScalarFieldMap(
         kernel::MechanismValue value;
         if (!InferScalarValue(valueNode.scalar, value, cursor)
             || !output.emplace(
+                std::string(node.keys[index].text),
+                std::move(value)).second)
+        {
+            cursor.Diagnostics().Error(
+                "dillen.authoring.duplicate_field",
+                "initial field appears more than once",
+                node.keys[index].span
+            );
+            return false;
+        }
+    }
+    return true;
+}
+
+bool ParseStructuredFieldMap(
+    const SyntaxNode& node,
+    std::map<std::string, kernel::MechanismValue>& output,
+    ParserCursor& cursor
+)
+{
+    if (!node.block || !node.items.empty())
+    {
+        cursor.Diagnostics().Error(
+            "dillen.authoring.field_map_required",
+            "fields must be a property block",
+            node.span
+        );
+        return false;
+    }
+    for (std::size_t index = 0; index < node.keys.size(); ++index)
+    {
+        kernel::MechanismValue value;
+        if (!ParseStaticValue(node.values[index], value, cursor))
+        {
+            return false;
+        }
+        if (!output.emplace(
                 std::string(node.keys[index].text),
                 std::move(value)).second)
         {
@@ -2562,6 +2615,57 @@ bool ParseSemanticExpression(
         root.right = AppendSemanticExpression(
             output, std::move(rightExpression));
     }
+    else if (form == "object_contains" || form == "object_set" || form == "object_erase" || form == "object_get")
+    {
+        if (!body.block || !body.items.empty())
+        {
+            cursor.Diagnostics().Error("dillen.authoring.semantic_collection_block_required",
+                "Object member expression requires named operands in a block", body.span);
+            return false;
+        }
+        if (!RejectUnknown(body,
+                form == "object_set" ? std::initializer_list<std::string_view>{"object", "key", "value"}
+                    : form == "object_get" ? std::initializer_list<std::string_view>{"object", "key", "value_kind", "default"}
+                    : std::initializer_list<std::string_view>{"object", "key"},
+                cursor, "Semantic Object member expression")) return false;
+        const auto* object = FindUnique(body, "object", cursor, true);
+        const auto* key = FindUnique(body, "key", cursor, true);
+        kernel::AlgorithmSemanticExpression objectExpression;
+        kernel::AlgorithmSemanticExpression keyExpression;
+        if (!object || !key || !ParseSemanticExpression(*object, objectExpression, cursor, depth + 1)
+            || !ParseSemanticExpression(*key, keyExpression, cursor, depth + 1)) return false;
+        root.kind = form == "object_contains" ? kernel::AlgorithmSemanticExpressionKind::ObjectContains
+            : form == "object_set" ? kernel::AlgorithmSemanticExpressionKind::ObjectSet
+                : form == "object_get" ? kernel::AlgorithmSemanticExpressionKind::ObjectGet
+                : kernel::AlgorithmSemanticExpressionKind::ObjectErase;
+        root.target = AppendSemanticExpression(output, std::move(objectExpression));
+        root.left = AppendSemanticExpression(output, std::move(keyExpression));
+        if (form == "object_get")
+        {
+            std::string kindName;
+            if (!ReadStringProperty(body, "value_kind", cursor, kindName)) return false;
+            Token kindToken;
+            kindToken.text = kindName;
+            kindToken.span = body.span;
+            const auto kind = ParseValueKind(kindToken, cursor);
+            if (!kind) return false;
+            root.memberKind = *kind;
+            const auto* fallback = FindUnique(body, "default", cursor, false);
+            if (fallback)
+            {
+                kernel::AlgorithmSemanticExpression fallbackExpression;
+                if (!ParseSemanticExpression(*fallback, fallbackExpression, cursor, depth + 1)) return false;
+                root.right = AppendSemanticExpression(output, std::move(fallbackExpression));
+            }
+        }
+        if (form == "object_set")
+        {
+            const auto* value = FindUnique(body, "value", cursor, true);
+            kernel::AlgorithmSemanticExpression valueExpression;
+            if (!value || !ParseSemanticExpression(*value, valueExpression, cursor, depth + 1)) return false;
+            root.right = AppendSemanticExpression(output, std::move(valueExpression));
+        }
+    }
     else if (form == "list" || form == "object")
     {
         if (!body.block || !body.items.empty())
@@ -2658,7 +2762,7 @@ bool ParseSemanticScope(
             node,
             {
                 "root", "name", "context", "role", "type",
-                "definition_type", "definition", "steps", "filters"
+                "definition_type", "definition", "steps", "filters", "required_entity_type"
             },
             cursor,
             "Semantic Scope"))
@@ -2671,6 +2775,13 @@ bool ParseSemanticScope(
         && !ReadStringProperty(node, "name", cursor, output.name))
     {
         return false;
+    }
+    if (FindUnique(node, "required_entity_type", cursor, false) != nullptr)
+    {
+        std::string requiredType;
+        if (!ReadStringProperty(node, "required_entity_type", cursor, requiredType)
+            || requiredType.empty()) return false;
+        output.requiredEntityType = kernel::StableEntityTypeId(requiredType);
     }
     if (root == "invocation")
         output.root = kernel::AlgorithmSemanticScopeRootKind::Invocation;
@@ -3510,7 +3621,7 @@ bool ParseSemanticEffectBlock(
         || !node.block
         || !RejectUnknown(
             node,
-            {"scope", "trigger", "effects", "blocks"},
+            {"scope", "trigger", "effects", "blocks", "sequence", "rng_stream", "weights"},
             cursor,
             "Semantic Effect Block"))
     {
@@ -3522,6 +3633,32 @@ bool ParseSemanticEffectBlock(
     {
         return false;
     }
+    const auto* weights = FindUnique(node, "weights", cursor, false);
+    const auto* stream = FindUnique(node, "rng_stream", cursor, false);
+    if (weights || stream)
+    {
+        std::string streamName;
+        if (!weights || !stream || !weights->block || !weights->keys.empty() || weights->items.empty()
+            || !ReadStringProperty(node, "rng_stream", cursor, streamName) || streamName.empty())
+        {
+            cursor.Diagnostics().Error("dillen.authoring.weighted_selection_invalid",
+                "weighted selection requires rng_stream and a nonempty list of unsigned integer weights", node.span);
+            return false;
+        }
+        output.selectionStream = kernel::StableRngStreamId(streamName);
+        for (const auto& token : weights->items)
+        {
+            std::uint64_t weight = 0;
+            const auto parsed = std::from_chars(token.text.data(), token.text.data() + token.text.size(), weight);
+            if (parsed.ec != std::errc{} || parsed.ptr != token.text.data() + token.text.size())
+            {
+                cursor.Diagnostics().Error("dillen.authoring.weight_invalid",
+                    "selection weights must be unsigned integers", token.span);
+                return false;
+            }
+            output.weights.push_back(weight);
+        }
+    }
     const SyntaxNode* trigger = FindUnique(node, "trigger", cursor, false);
     if (trigger != nullptr)
     {
@@ -3532,7 +3669,54 @@ bool ParseSemanticEffectBlock(
             return false;
         }
     }
+    const SyntaxNode* sequence = FindUnique(node, "sequence", cursor, false);
     const SyntaxNode* effects = FindUnique(node, "effects", cursor, false);
+    const SyntaxNode* blocks = FindUnique(node, "blocks", cursor, false);
+    if (sequence != nullptr && (effects != nullptr || blocks != nullptr))
+    {
+        cursor.Diagnostics().Error(
+            "dillen.authoring.semantic_effect_sequence_conflict",
+            "Semantic Effect Block sequence cannot be combined with effects or blocks",
+            node.span
+        );
+        return false;
+    }
+    if (sequence != nullptr)
+    {
+        if (!sequence->block || !sequence->items.empty()) return false;
+        for (std::size_t index = 0; index < sequence->keys.size(); ++index)
+        {
+            const std::string_view name = sequence->keys[index].text;
+            if (name == "effect_block")
+            {
+                kernel::AlgorithmSemanticEffectBlock child;
+                if (!ParseSemanticEffectBlock(
+                        sequence->values[index], child, cursor, depth + 1))
+                {
+                    return false;
+                }
+                output.sequence.push_back({
+                    kernel::AlgorithmSemanticEffectBlock::StepKind::Block,
+                    output.blocks.size()
+                });
+                output.blocks.push_back(std::move(child));
+            }
+            else
+            {
+                kernel::AlgorithmSemanticEffect effect;
+                if (!ParseSemanticEffect(
+                        name, sequence->values[index], effect, cursor))
+                {
+                    return false;
+                }
+                output.sequence.push_back({
+                    kernel::AlgorithmSemanticEffectBlock::StepKind::Effect,
+                    output.effects.size()
+                });
+                output.effects.push_back(std::move(effect));
+            }
+        }
+    }
     if (effects != nullptr)
     {
         if (!effects->block || !effects->items.empty()) return false;
@@ -3550,7 +3734,6 @@ bool ParseSemanticEffectBlock(
             output.effects.push_back(std::move(effect));
         }
     }
-    const SyntaxNode* blocks = FindUnique(node, "blocks", cursor, false);
     if (blocks != nullptr)
     {
         if (!blocks->block || !blocks->items.empty()) return false;
@@ -4658,6 +4841,8 @@ std::optional<kernel::RulesetContractKind> ParseContractKind(
         return kernel::RulesetContractKind::RelationDefinition;
     if (token.text == "static_definition")
         return kernel::RulesetContractKind::StaticDefinition;
+    if (token.text == "context_program")
+        return kernel::RulesetContractKind::ContextProgram;
     if (token.text == "mechanism_spawn")
         return kernel::RulesetContractKind::MechanismSpawn;
     if (token.text == "algorithm")
@@ -4850,6 +5035,13 @@ bool ParseStaticDefinitionRequirements(
     {
         return false;
     }
+    const auto* all = FindUnique(node, "all", cursor, false);
+    if (all != nullptr)
+    {
+        bool enabled = false;
+        if (!ReadBoolProperty(node, "all", cursor, enabled) || !enabled)
+            return false;
+    }
     for (std::size_t index : FindAll(node, "requirement"))
     {
         const SyntaxNode& requirement = node.values[index];
@@ -4881,12 +5073,11 @@ bool ParseStaticDefinitionRequirements(
             definitionName
         ));
     }
-    if (FindAll(node, "requirement").size() != node.keys.size())
+    if (FindAll(node, "requirement").size() + (all != nullptr ? 1u : 0u) != node.keys.size())
     {
         cursor.Diagnostics().Error(
             "dillen.authoring.definition_requirement_expected",
-            "static Definition requirement block only accepts requirement "
-            "entries",
+            "static Definition requirement block only accepts requirement entries and all = yes",
             node.span
         );
         return false;
@@ -5119,6 +5310,28 @@ bool ParseRulesetRequirements(
             }))
     {
         return false;
+    }
+    const SyntaxNode* contextPrograms = FindUnique(body, "required_context_programs", cursor, false);
+    if (contextPrograms)
+    {
+        if (!contextPrograms->block || !contextPrograms->keys.empty())
+        {
+            cursor.Diagnostics().Error("dillen.authoring.context_program_list_required",
+                "required_context_programs must be a list of qualified names", contextPrograms->span);
+            return false;
+        }
+        for (const auto& token : contextPrograms->items)
+        {
+            const auto name = token.kind == TokenKind::String
+                ? syntax::DecodeQuotedString(token.text) : std::string(token.text);
+            if (name.empty())
+            {
+                cursor.Diagnostics().Error("dillen.authoring.context_program_name_required",
+                    "context program name cannot be empty", token.span);
+                return false;
+            }
+            output.requiredContextPrograms.push_back(kernel::StableContextProgramId(name));
+        }
     }
     const SyntaxNode* algorithms = FindUnique(
         body,
@@ -5665,7 +5878,8 @@ bool ParseEntityDefinition(
                 false
             );
             if (fields != nullptr
-                && !ParseScalarFieldMap(*fields, component.fields, cursor))
+                && !ParseStructuredFieldMap(
+                    *fields, component.fields, cursor))
             {
                 return false;
             }
@@ -7076,6 +7290,66 @@ bool ParseEntityTable(
         );
         return false;
     }
+    if (!FindAll(root.body, "source_static_type").empty())
+    {
+        if (!root.body.items.empty() || !RejectUnknown(root.body,
+                {"entity_type", "name_prefix", "source_static_type", "source_static_package",
+                    "source_schema_version", "identity_field", "match_field", "match_value", "component"}, cursor, "static Entity table")) return false;
+        EntityTableDocument document;
+        document.declarationSpan = root.body.span;
+        document.staticSource.emplace();
+        auto& binding = *document.staticSource;
+        binding.sourceSpan = root.body.span;
+        if (!ReadStringProperty(root.body, "entity_type", cursor, binding.entityTypeName)
+            || !ReadStringProperty(root.body, "name_prefix", cursor, binding.namePrefix)
+            || !ReadStringProperty(root.body, "source_static_type", cursor, binding.staticTypeName)
+            || !ReadStringProperty(root.body, "source_static_package", cursor, binding.staticPackageName)
+            || !ReadUInt32Property(root.body, "source_schema_version", cursor, binding.staticSchemaVersion)
+            || !ReadStringProperty(root.body, "identity_field", cursor, binding.identityField)) return false;
+        if (!FindAll(root.body, "match_field").empty() || !FindAll(root.body, "match_value").empty())
+            if (!ReadStringProperty(root.body, "match_field", cursor, binding.matchField)
+                || !ReadStringProperty(root.body, "match_value", cursor, binding.matchValue)) return false;
+        for (const auto index : FindAll(root.body, "component"))
+        {
+            const auto& node = root.body.values[index];
+            if (!node.block || !node.items.empty()
+                || !RejectUnknown(node, {"type", "schema_version", "field"}, cursor, "static Entity Component")) return false;
+            StaticEntityComponentBinding component;
+            component.sourceSpan = node.span;
+            if (!ReadStringProperty(node, "type", cursor, component.typeName)
+                || !ReadUInt32Property(node, "schema_version", cursor, component.schemaVersion)) return false;
+            for (const auto fieldIndex : FindAll(node, "field"))
+            {
+                const auto& fieldNode = node.values[fieldIndex];
+                if (!fieldNode.block || !fieldNode.items.empty()
+                    || !RejectUnknown(fieldNode, {"target", "source_field", "packed_bits", "missing"}, cursor, "static Entity field")) return false;
+                StaticEntityFieldBinding field;
+                field.sourceSpan = fieldNode.span;
+                if (!ReadStringProperty(fieldNode, "target", cursor, field.target)
+                    || !ReadStringProperty(fieldNode, "source_field", cursor, field.sourceField)) return false;
+                if (!FindAll(fieldNode, "packed_bits").empty()
+                    && (!ReadUInt32Property(fieldNode, "packed_bits", cursor, field.packedBits) || field.packedBits == 0))
+                    return false;
+                if (!FindAll(fieldNode, "missing").empty())
+                {
+                    std::string missing;
+                    if (!ReadStringProperty(fieldNode, "missing", cursor, missing)
+                        || (missing != "error" && missing != "omit")) return false;
+                    field.omitMissing = missing == "omit";
+                }
+                component.fields.push_back(std::move(field));
+            }
+            binding.components.push_back(std::move(component));
+        }
+        if (binding.components.empty())
+        {
+            cursor.Diagnostics().Error("dillen.authoring.static_entity_invalid", "static Entity table requires a Component", root.body.span);
+            return false;
+        }
+        artifact.type = kEntityTableDocumentType;
+        artifact.value = std::move(document);
+        return true;
+    }
     if (!RejectUnknown(
             root.body,
             {"entity_type", "name_prefix", "component", "rows"},
@@ -7130,11 +7404,12 @@ bool ParseEntityTable(
         }
         block.type = kernel::StableComponentTypeId(typeName);
         const SyntaxNode* columns = FindUnique(node, "columns", cursor, true);
-        if (columns == nullptr || !columns->block || columns->items.empty())
+        if (columns == nullptr || !columns->block
+            || !columns->keys.empty())
         {
             cursor.Diagnostics().Error(
                 "dillen.authoring.table_columns_invalid",
-                "entity table component needs a non-empty columns list",
+                "entity table component columns must be a scalar list",
                 node.span
             );
             return false;
@@ -8446,6 +8721,7 @@ bool ParseRuleset(
         std::string_view("required_static_definitions"),
         std::string_view("required_spawns"),
         std::string_view("required_algorithms"),
+        std::string_view("required_context_programs"),
         std::string_view("required_capabilities")
     };
     for (const Token& key : root.body.keys)
@@ -8456,7 +8732,7 @@ bool ParseRuleset(
             key.text
         ) != commonKeys.end();
         const bool rootOnly = key.text == "allow_additions"
-            || key.text == "protected_contracts";
+            || key.text == "protected_contracts" || key.text == "initial_world_programs";
         const bool extensionOnly = key.text == "priority"
             || key.text == "target_root"
             || key.text == "target_minimum_version"
@@ -8476,6 +8752,41 @@ bool ParseRuleset(
 
     RulesetDocument document;
     document.declarationSpan = root.body.span;
+    if (const auto* initializers = FindUnique(root.body, "initial_world_programs", cursor, false))
+    {
+        if (!initializers->block || !initializers->items.empty()
+            || !RejectUnknown(*initializers, {"program"}, cursor, "initial world programs")) return false;
+        std::set<std::pair<std::string, std::string>> seen;
+        for (const auto index : FindAll(*initializers, "program"))
+        {
+            const auto& node = initializers->values[index];
+            if (!node.block || !node.items.empty()
+                || !RejectUnknown(node, {"name", "entity_type", "instruction_budget"}, cursor, "initial world program")) return false;
+            InitialWorldProgram initializer;
+            initializer.sourceSpan = node.span;
+            if (!ReadStringProperty(node, "name", cursor, initializer.programName)
+                || !ReadStringProperty(node, "entity_type", cursor, initializer.entityTypeName)
+                || !ReadUInt32Property(node, "instruction_budget", cursor, initializer.instructionBudget)) return false;
+            if (initializer.programName.empty() || !kernel::IsValidMechanismSymbol(initializer.entityTypeName)
+                || initializer.instructionBudget == 0
+                || !seen.emplace(initializer.programName, initializer.entityTypeName).second)
+            {
+                cursor.Diagnostics().Error("dillen.authoring.initial_world_program_invalid", "initial world program must be unique and have a positive budget", node.span);
+                return false;
+            }
+            document.initialWorldPrograms.push_back(std::move(initializer));
+        }
+    }
+    const auto* staticRequirements = FindUnique(root.body, "required_static_definitions", cursor, false);
+    if (staticRequirements && FindUnique(*staticRequirements, "all", cursor, false)
+        && !ReadBoolProperty(*staticRequirements, "all", cursor, document.requireAllStaticDefinitions))
+        return false;
+    if (isExtension && document.requireAllStaticDefinitions)
+    {
+        cursor.Diagnostics().Error("dillen.authoring.static_selection_invalid",
+            "all static Definitions may only be selected by a Root Ruleset", staticRequirements->span);
+        return false;
+    }
     if (isRoot)
     {
         kernel::RootRulesetDefinition value;

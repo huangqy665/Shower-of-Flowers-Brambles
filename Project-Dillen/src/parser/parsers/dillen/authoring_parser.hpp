@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <variant>
 
 #include "algorithm_registry.hpp"
@@ -18,6 +19,8 @@
 #include "runtime_capability_contract.hpp"
 #include "static_definition_composition.hpp"
 #include "static_definition_registry.hpp"
+#include "static_entity_binding.hpp"
+#include "initial_world_program.hpp"
 
 namespace dillen::authoring {
 
@@ -149,8 +152,12 @@ struct PackageManifestDocument
 using CapabilityContractDocument =
     AuthoringDocument<kernel::RuntimeCapabilityContract>;
 // The only documents that carry more than one kernel object.
-using EntityTableDocument =
-    AuthoringDocument<std::vector<kernel::EntityDefinition>>;
+struct EntityTableDocument
+{
+    std::vector<kernel::EntityDefinition> value;
+    parser::SourceSpan declarationSpan;
+    std::optional<StaticEntityTableBinding> staticSource;
+};
 using RelationTableDocument =
     AuthoringDocument<std::vector<kernel::RelationDefinition>>;
 using SpawnTableDocument =
@@ -169,6 +176,8 @@ using StaticDefinitionTableDocument =
 
 struct RulesetDocument
 {
+    bool requireAllStaticDefinitions = false;
+    std::vector<InitialWorldProgram> initialWorldPrograms;
     std::variant<
         kernel::RootRulesetDefinition,
         kernel::ExtensionRulesetDefinition

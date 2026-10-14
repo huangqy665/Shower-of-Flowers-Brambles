@@ -1,6 +1,7 @@
 #include "standalone_session.hpp"
 
 #include <map>
+#include <iterator>
 #include <set>
 #include <stdexcept>
 #include <utility>
@@ -8,9 +9,11 @@
 #include "diagnostic.hpp"
 #include "file_catalog.hpp"
 #include "native_source_layout.hpp"
+#include "native_state_binding.hpp"
 #include "parser_registry.hpp"
 #include "resolver.hpp"
 #include "template_registry.hpp"
+#include "world_transaction_executor.hpp"
 
 namespace dillen::host {
 
@@ -82,6 +85,13 @@ bool StandaloneSession::Start(
             "at least one Source Layer and a Root Ruleset are required";
         return false;
     }
+    if (config.nativeStateDate
+        && !parser::IsValidNativeStateDate(*config.nativeStateDate))
+    {
+        report.status = StandaloneSessionStatus::InvalidConfiguration;
+        report.message = "native state date must have positive components";
+        return false;
+    }
     std::set<std::string> sourceNames;
     for (const StandaloneSourceLayerConfig& source : sources)
     {
@@ -144,11 +154,7 @@ bool StandaloneSession::Start(
         layer.virtualPrefix = source.virtualPrefix;
         layer.includePatterns = source.includePatterns;
         parser::SourceLayer layoutLayer = layer;
-        layoutLayer.includePatterns = {"**/*.dsource"};
-        if (!layer.includePatterns.empty())
-        {
-            layer.includePatterns.push_back("**/*.dsource");
-        }
+        if (layoutLayer.includePatterns.empty()) layoutLayer.includePatterns = {"**/*.dsource"};
         if (!layoutCatalog.AddLayer(std::move(layoutLayer))
             || !fileCatalog.AddLayer(std::move(layer)))
         {
@@ -223,6 +229,46 @@ bool StandaloneSession::Start(
     }
     AppendDiagnostics(diagnostics, workspace, report.diagnostics);
 
+    if (config.requireNativeSemanticBinding)
+    {
+        parser::DiagnosticBag nativeDiagnostics;
+        bool nativeBound = true;
+        for (const parser::ParsedFile& file : workspace.files)
+        {
+            const auto* document = file.result.artifact.As<
+                std::shared_ptr<parser::NativeSourceDocument>>();
+            if (document == nullptr || !*document) continue;
+            std::vector<authoring::BoundNativeInteraction> bound;
+            if (authoring::BindNativeSourceDocument(
+                    **document, bound, nativeDiagnostics)
+                && authoring::ResolveNativeInteractionPredicates(
+                    bound, authoring_->RuntimeCatalog(), nativeDiagnostics)
+                && authoring::ResolveNativeInteractionEffects(
+                    bound, authoring_->RuntimeCatalog(), nativeDiagnostics))
+            {
+                boundNativeInteractions_.insert(
+                    boundNativeInteractions_.end(),
+                    std::make_move_iterator(bound.begin()),
+                    std::make_move_iterator(bound.end())
+                );
+            }
+            else
+            {
+                nativeBound = false;
+            }
+        }
+        AppendDiagnostics(
+            nativeDiagnostics, workspace, report.diagnostics
+        );
+        if (!nativeBound || nativeDiagnostics.HasErrors())
+        {
+            report.status = StandaloneSessionStatus::NativeSemanticBindFailed;
+            report.message = "native interaction semantic binding failed";
+            Reset();
+            return false;
+        }
+    }
+
     world::InitialWorldBuildReport worldReport;
     if (!world::InitialWorldBuilder{}.Build(
             authoring_->RuntimeCatalog(),
@@ -235,10 +281,101 @@ bool StandaloneSession::Start(
         Reset();
         return false;
     }
+    if (config.nativeStateDate)
+    {
+        parser::DiagnosticBag stateDiagnostics;
+        std::vector<authoring::BoundNativeStateWrite> writes;
+        std::vector<const parser::NativeSourceDocument*> stateDocuments;
+        for (const parser::ParsedFile& file : workspace.files)
+        {
+            const auto* document = file.result.artifact.As<
+                std::shared_ptr<parser::NativeSourceDocument>>();
+            if (document == nullptr || !*document
+                || !(*document)->stateLayout) continue;
+            stateDocuments.push_back(document->get());
+        }
+        const bool stateBound = authoring::BindNativeStateDocuments(
+            stateDocuments, authoring_->RuntimeCatalog(),
+            *config.nativeStateDate, writes, stateDiagnostics
+        );
+        AppendDiagnostics(stateDiagnostics, workspace, report.diagnostics);
+        if (!stateBound || stateDiagnostics.HasErrors())
+        {
+            report.status = StandaloneSessionStatus::NativeStateBindFailed;
+            report.message = "native state binding failed";
+            Reset();
+            return false;
+        }
+        if (!writes.empty())
+        {
+            kernel::WorldTransaction transaction;
+            transaction.commands.reserve(writes.size());
+            for (authoring::BoundNativeStateWrite& write : writes)
+            {
+                transaction.commands.push_back(std::move(write.command));
+            }
+            const kernel::WorldTransactionResult applied =
+                world::WorldTransactionExecutor{}.Apply(
+                    world_, transaction, authoring_->RuntimeCatalog(), 0
+                );
+            if (!applied)
+            {
+                if (applied.commandIndex < writes.size())
+                {
+                    stateDiagnostics.Error(
+                        "native_state.transaction_rejected",
+                        "native state write was rejected by the world",
+                        writes[applied.commandIndex].sourceSpan
+                    );
+                    AppendDiagnostics(
+                        stateDiagnostics, workspace, report.diagnostics
+                    );
+                }
+                report.status = StandaloneSessionStatus::NativeStateApplyFailed;
+                report.message = "native state transaction failed";
+                Reset();
+                return false;
+            }
+        }
+    }
     runtime_ = std::make_unique<runtime::KernelRuntime>(
         world_,
         authoring_->RuntimeCatalog()
     );
+    if (!authoring_->InitialWorldPrograms().empty() && !config.nativeStateDate)
+    {
+        report.status = StandaloneSessionStatus::InvalidConfiguration;
+        report.message = "initial world programs require an explicit native state date";
+        Reset();
+        return false;
+    }
+    for (const auto& initializer : authoring_->InitialWorldPrograms())
+    {
+        const auto type = kernel::StableEntityTypeId(initializer.entityTypeName);
+        const auto subjects = world_.Entities().FindByType(type);
+        kernel::AlgorithmExecutionPolicy policy;
+        policy.instructionBudget = initializer.instructionBudget;
+        for (const auto subject : subjects)
+        {
+            runtime::SemanticEffectArguments arguments;
+            arguments.subject = runtime::SemanticScopeSubject{
+                kernel::AlgorithmSemanticScopeSubjectKind::Entity, type.value, subject.value, {}};
+            const auto result = runtime_->ApplyContextProgram(kernel::StableContextProgramId(initializer.programName),
+                std::nullopt, arguments, 0, policy);
+            if (!result)
+            {
+                parser::DiagnosticBag initializerDiagnostics;
+                initializerDiagnostics.Error("native_state.initial_world_program_failed",
+                    "initial world program failed for Entity " + std::to_string(subject.value) + ": " + initializer.programName,
+                    initializer.sourceSpan);
+                AppendDiagnostics(initializerDiagnostics, workspace, report.diagnostics);
+                report.status = StandaloneSessionStatus::InitialWorldProgramFailed;
+                report.message = "initial world program failed; staged session discarded";
+                Reset();
+                return false;
+            }
+        }
+    }
     for (const parser::ParsedFile& file : workspace.files)
     {
         const auto* document = file.result.artifact.As<
@@ -258,6 +395,7 @@ void StandaloneSession::Reset()
 {
     runtime_.reset();
     nativeSources_.clear();
+    boundNativeInteractions_.clear();
     authoringSourceMap_ = {};
     world_ = {};
     authoring_.reset();
@@ -314,6 +452,16 @@ StandaloneSession::NativeSources() const
         throw std::logic_error("Standalone session is not ready");
     }
     return nativeSources_;
+}
+
+const std::vector<authoring::BoundNativeInteraction>&
+StandaloneSession::BoundNativeInteractions() const
+{
+    if (!IsReady())
+    {
+        throw std::logic_error("Standalone session is not ready");
+    }
+    return boundNativeInteractions_;
 }
 
 const source::SourceMap& StandaloneSession::AuthoringSourceMap() const
