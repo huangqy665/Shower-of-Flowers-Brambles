@@ -1,0 +1,104 @@
+guiTypes = {
+    windowType = {
+        name = dillen_event_test_background
+        position = { x = 0 y = 0 }
+        size = { x = 1600 y = 900 }
+        instantTextBoxType = {
+            name = test_closed_hint
+            position = { x = 40 y = 300 }
+            size = { x = 592 y = 64 }
+            font = Arial14chi
+            text = "事件面板已关闭。请点击右侧按钮打开下一项测试。
+成功提交会关闭本次面板；重复点击不能再次执行。"
+            visibleWhen = test.closed
+            wrap = yes
+        }
+    }
+    windowType = {
+        name = dillen_event_test_controls
+        position = { x = 1010 y = 84 }
+        size = { x = 550 y = 664 }
+        dataValueType = { name = locale.NEW_CORE_NATIVE_EVENT_PROBE_TITLE type = string value = "原生全局旗标测试" }
+        dataValueType = { name = locale.NEW_CORE_NATIVE_EVENT_PROBE_DESC type = string value = "调用方显式提供 world 角色。选项向其已声明 Object 字段幂等加入一个成员。
+右侧旗标读数来自实际权威世界，不是 UI 自己保存的状态。" }
+        dataValueType = { name = locale.NEW_CORE_NATIVE_EVENT_PROBE_OPTION type = string value = "执行已声明的 set_global_flag" }
+        dataValueType = { name = locale.DEMO_GUARD_TITLE type = string value = "Trigger 与事务内新值测试" }
+        dataValueType = { name = locale.DEMO_GUARD_DESC type = string value = "仅当 dissent = 10 时允许提交。
+主体 immediate 先将数值增加到 12；选项中的 ROOT / limit 必须读取事务内的 12，再将数值减少到 10。
+所以成功提交后的净值仍为 10。如果先执行 Event 400 变成 8，再打开此事件，选项应被禁用。
+这是独立测试内容，没有更改原生游戏事件或添加玩法 opcode。" }
+        dataValueType = { name = locale.DEMO_GUARD_OPTION type = string value = "执行主体 +2，再读取新值并执行选项 -2" }
+        dataValueType = { name = locale.DEMO_CHOICES_TITLE type = string value = "六选项与滚动测试" }
+        dataValueType = { name = locale.DEMO_CHOICES_DESC type = string value = "将鼠标放在底部选项列表内滚动，查看后面的选项。
+文字、点击区域和裁剪使用同一滚动状态。点击任意选项只执行其显式 option_id 对应的冻结入口。
+描述、图片、选项全部由已有 GUI 和真实字体渲染，不是浏览器或静态截图。" }
+        dataValueType = { name = locale.DEMO_CHOICE_FIRST type = string value = "选项 1：dissent -2" }
+        dataValueType = { name = locale.DEMO_CHOICE_SECOND type = string value = "选项 2：dissent +2" }
+        dataValueType = { name = locale.DEMO_CHOICE_THIRD type = string value = "选项 3：显式 dissent 0" }
+        dataValueType = { name = locale.DEMO_CHOICE_FOURTH type = string value = "选项 4：dissent -2" }
+        dataValueType = { name = locale.DEMO_CHOICE_FIFTH type = string value = "选项 5：dissent +2" }
+        dataValueType = { name = locale.DEMO_CHOICE_SIXTH type = string value = "选项 6：dissent +2" }
+        dataValueType = { name = locale.DEMO_UNDEFINED_TITLE type = string value = "未定义业务：必须拒绝" }
+        dataValueType = { name = locale.DEMO_UNDEFINED_DESC type = string value = "此测试文本故意包含没有声明的 undefined_demo_effect。
+严格绑定器应报告带源文件行号的错误；该内容不登记为可执行程序，选项不能执行，不允许用空操作冒充成功。" }
+        dataValueType = { name = locale.DEMO_UNDEFINED_OPTION type = string value = "不可执行：未声明的 Effect" }
+        instantTextBoxType = { name = test_title position = { x = 0 y = 0 } size = { x = 540 y = 28 } font = Arial14chi text = "Dillen Event 交互测试：独立测试世界" }
+        instantTextBoxType = { name = test_state position = { x = 0 y = 36 } size = { x = 540 y = 28 } font = Arial14chi textSource = test.state }
+        instantTextBoxType = { name = test_flags position = { x = 0 y = 68 } size = { x = 540 y = 24 } font = Arial14chi textSource = test.flags }
+        instantTextBoxType = { name = test_selection position = { x = 0 y = 96 } size = { x = 540 y = 24 } font = Arial14chi textSource = test.selection }
+        instantTextBoxType = { name = test_result position = { x = 0 y = 124 } size = { x = 540 y = 76 } font = Arial14chi textSource = test.result wrap = yes }
+        colorboxType = {
+            name = open400 position = { x = 0 y = 208 } size = { x = 540 y = 32 } color = { 0.16 0.26 0.38 } onClick = test.open400
+            instantTextBoxType = { name = open400_label position = { x = 12 y = 0 } size = { x = 516 y = 32 } font = Arial14chi text = "打开原生 Event 400：dissent -2" }
+        }
+        colorboxType = {
+            name = open401 position = { x = 0 y = 246 } size = { x = 540 y = 32 } color = { 0.16 0.26 0.38 } onClick = test.open401
+            instantTextBoxType = { name = open401_label position = { x = 12 y = 0 } size = { x = 516 y = 32 } font = Arial14chi text = "打开原生 Event 401：dissent +2" }
+        }
+        colorboxType = {
+            name = openguard position = { x = 0 y = 284 } size = { x = 540 y = 32 } color = { 0.16 0.26 0.38 } onClick = test.openguard
+            instantTextBoxType = { name = openguard_label position = { x = 12 y = 0 } size = { x = 516 y = 32 } font = Arial14chi text = "Trigger / ROOT / 事务内新值测试" }
+        }
+        colorboxType = {
+            name = openchoices position = { x = 0 y = 322 } size = { x = 540 y = 32 } color = { 0.16 0.26 0.38 } onClick = test.openchoices
+            instantTextBoxType = { name = openchoices_label position = { x = 12 y = 0 } size = { x = 516 y = 32 } font = Arial14chi text = "六选项测试：在左下选项列表内滚轮滚动" }
+        }
+        colorboxType = {
+            name = openflags position = { x = 0 y = 360 } size = { x = 540 y = 32 } color = { 0.16 0.26 0.38 } onClick = test.openflags
+            instantTextBoxType = { name = openflags_label position = { x = 12 y = 0 } size = { x = 516 y = 32 } font = Arial14chi text = "原生旗标测试：显式 world 角色" }
+        }
+        colorboxType = {
+            name = openundefined position = { x = 0 y = 398 } size = { x = 540 y = 32 } color = { 0.36 0.19 0.19 } onClick = test.openundefined
+            instantTextBoxType = { name = openundefined_label position = { x = 12 y = 0 } size = { x = 516 y = 32 } font = Arial14chi text = "未定义业务：查看 Source Map 错误与禁止执行" }
+        }
+        colorboxType = {
+            name = budget position = { x = 0 y = 450 } size = { x = 540 y = 32 } color = { 0.25 0.23 0.14 } onClick = test.budget
+            instantTextBoxType = { name = budget_label position = { x = 12 y = 0 } size = { x = 516 y = 32 } font = Arial14chi textSource = test.budget }
+        }
+        colorboxType = {
+            name = reset position = { x = 0 y = 494 } size = { x = 540 y = 32 } color = { 0.16 0.30 0.23 } onClick = test.reset
+            instantTextBoxType = { name = reset_label position = { x = 12 y = 0 } size = { x = 516 y = 32 } font = Arial14chi text = "重置独立测试世界：从声明恢复 dissent = 10" }
+        }
+        colorboxType = {
+            name = refresh position = { x = 0 y = 538 } size = { x = 540 y = 32 } color = { 0.16 0.26 0.38 } onClick = test.refresh
+            instantTextBoxType = { name = refresh_label position = { x = 12 y = 0 } size = { x = 516 y = 32 } font = Arial14chi text = "重新检查当前 Trigger 资格" }
+        }
+        instantTextBoxType = {
+            name = test_help position = { x = 0 y = 592 } size = { x = 540 y = 60 } font = Arial14chi wrap = yes
+            text = "点击左侧选项执行；成功后面板关闭。预算失败不会写入部分状态。
+此窗口不加载或修改地图，不改变生产游戏初始状态。
+~ opens console; event <id> opens native content. Esc closes console or exits."
+        }
+    }
+    windowType = {
+        name = dillen_debug_console
+        position = { x = 0 y = 0 }
+        size = { x = 1600 y = 266 }
+        zOrder = 10000
+        visibleWhen = console.open
+        colorboxType = { name = console_background position = { x = 0 y = 0 } size = { x = 1600 y = 266 } color = { 0.035 0.045 0.065 } }
+        instantTextBoxType = { name = console_help position = { x = 18 y = 8 } size = { x = 1564 y = 24 } font = Arial14chi text = "Dillen debug console (~) | event <id> | help | Up/Down history | Esc closes console" }
+        instantTextBoxType = { name = console_output position = { x = 18 y = 38 } size = { x = 1564 y = 188 } font = Arial14chi textSource = console.output wrap = yes }
+        instantTextBoxType = { name = console_input position = { x = 18 y = 236 } size = { x = 1564 y = 24 } font = Arial14chi textSource = console.input }
+    }
+}

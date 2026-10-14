@@ -1,17 +1,3 @@
-// apps/political_viewer/main.cpp
-//
-// The 1936 political world, on screen.
-//
-// It loads the committed map together with the country Packages the importer
-// wrote, and colours every province by whoever owns it. Nothing here knows the
-// word "HOI3": the ownership Relation, the country Entity type and the colours
-// all come out of the country_palette Presentation asset, which is why the
-// same viewer would show any political world a Package cared to declare.
-//
-// The map viewer next door shows the same geography coloured by corpus id and
-// drives a mechanism. This one has no mechanism to drive -- a 1936 snapshot is
-// state, not gameplay -- so it does not tick, and there is no panel.
-
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -37,6 +23,7 @@
 #include "presentation_view.hpp"
 #include "province_centroids.hpp"
 #include "standalone_session.hpp"
+#include "../native_world_session.hpp"
 #include "text_atlas.hpp"
 
 namespace fs = std::filesystem;
@@ -99,50 +86,19 @@ const presentation_contract::PresentationAsset* FindAsset(
 
 int main(int argc, char** argv)
 {
-    // The world root, because the political world lives wherever the importer
-    // was told to write it. Dillen-Game's own map Package carries the demo
-    // production Definition, so a Ruleset of countries alone cannot load that
-    // tree -- point this at a root produced with --with-map.
     const fs::path root = argc > 1 ? fs::path(argv[1]) : fs::path("Dillen-Game");
 
-    // Six layers, and their file names have to differ.
-    //
-    // A layer's virtual paths are relative to its own root, so a map holding
-    // packages/contracts.dpackage and a country Package holding
-    // packages/contracts.dpackage occupy THE SAME virtual path: the
-    // higher-priority layer wins and the loader reports the other as having no
-    // Package Manifest -- true, and silent about why. virtualPrefix looks like
-    // the answer and is not: the authoring file templates are anchored at the
-    // layer root (rulesets/**/*.druleset), so a prefix stops them matching at
-    // all. The emitter names its four files distinctly instead.
-    host::StandaloneSessionConfig config;
-    const auto mount = [&config, &root](
-        const char* name,
-        const char* relative,
-        int priority)
+    parser::NativeStateDate date{1936, 1, 1};
+    if (argc > 2 && !apps::ParseNativeWorldDate(argv[2], date))
     {
-        host::StandaloneSourceLayerConfig layer;
-        layer.name = name;
-        layer.root = root / relative;
-        layer.priority = priority;
-        config.sources.push_back(std::move(layer));
-    };
-    mount("world_map_contracts", "map/contracts", 0);
-    mount("country_contracts", "country/contracts", 10);
-    mount("world_map_content", "map/world", 100);
-    mount("country_content", "country/hoi3_1936", 110);
-    mount("world_map_presentation", "presentation/map_world", 200);
-    mount("country_presentation", "presentation/hoi3_1936", 210);
-    config.rulesets.root = {
-        kernel::StableRulesetId("dillen.hoi3.1936_world_root"),
-        "dillen.hoi3.1936_world_root",
-        1
-    };
-    config.rulesets.requireExplicitPackageRoles = true;
+        std::cerr << "Date must be a positive year.month.day triple\n";
+        return 1;
+    }
+    auto config = apps::NativeWorldSessionConfig(root, date);
 
     host::StandaloneSession session;
     host::StandaloneSessionReport report;
-    std::cout << "Loading the 1936 world...\n";
+    std::cout << "Loading native world at " << date.year << '.' << date.month << '.' << date.day << "...\n";
     if (!session.Start(config, report))
     {
         for (const std::string& diagnostic : report.diagnostics)

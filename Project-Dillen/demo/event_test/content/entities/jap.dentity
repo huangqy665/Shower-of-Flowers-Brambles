@@ -1,0 +1,21 @@
+entity_definition = {
+    name = sample.event.jap
+    entity_type = dillen.country
+    components = {
+        component = {
+            type = dillen.country.lifecycle
+            schema_version = 1
+            fields = { active = yes }
+        }
+        component = {
+            type = dillen.country.identity
+            schema_version = 1
+            fields = { source_tag = JAP }
+        }
+        component = {
+            type = dillen.country.sentiment
+            schema_version = 1
+            fields = { dissent = 10.0 }
+        }
+    }
+}

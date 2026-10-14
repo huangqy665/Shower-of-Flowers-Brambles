@@ -41,6 +41,7 @@
 #include "presentation_view.hpp"
 #include "province_centroids.hpp"
 #include "standalone_session.hpp"
+#include "../native_world_session.hpp"
 #include "text_atlas.hpp"
 
 namespace fs = std::filesystem;
@@ -108,34 +109,19 @@ struct PolarState
 int main(int argc, char** argv)
 {
     const fs::path root =
-        argc > 1 ? fs::path(argv[1]) : fs::path("Dillen-Game-1936");
+        argc > 1 ? fs::path(argv[1]) : fs::path("Dillen-Game");
 
-    host::StandaloneSessionConfig config;
-    const auto mount = [&config, &root](
-        const char* name, const char* relative, int priority)
+    parser::NativeStateDate date{1936, 1, 1};
+    if (argc > 2 && !apps::ParseNativeWorldDate(argv[2], date))
     {
-        host::StandaloneSourceLayerConfig layer;
-        layer.name = name;
-        layer.root = root / relative;
-        layer.priority = priority;
-        config.sources.push_back(std::move(layer));
-    };
-    mount("world_map_contracts", "map/contracts", 0);
-    mount("country_contracts", "country/contracts", 10);
-    mount("world_map_content", "map/world", 100);
-    mount("country_content", "country/hoi3_1936", 110);
-    mount("world_map_presentation", "presentation/map_world", 200);
-    mount("country_presentation", "presentation/hoi3_1936", 210);
-    config.rulesets.root = {
-        kernel::StableRulesetId("dillen.hoi3.1936_world_root"),
-        "dillen.hoi3.1936_world_root",
-        1
-    };
-    config.rulesets.requireExplicitPackageRoles = true;
+        std::cerr << "Date must be a positive year.month.day triple\n";
+        return 1;
+    }
+    auto config = apps::NativeWorldSessionConfig(root, date);
 
     host::StandaloneSession session;
     host::StandaloneSessionReport report;
-    std::cout << "Loading the 1936 world...\n";
+    std::cout << "Loading native world at " << date.year << '.' << date.month << '.' << date.day << "...\n";
     if (!session.Start(config, report))
     {
         for (const std::string& diagnostic : report.diagnostics)

@@ -1,0 +1,45 @@
+source_layout = {
+    binding = {
+        name = demo.event_test
+        pattern = interactive_events.txt
+        content_type = demo.event_text
+        mode = document
+        interaction = {
+            namespace = dillen.demo.event_test
+            item_path = country_event
+            identity = field:id
+            subject_type = dillen.country
+            predicate = trigger
+            effect = immediate
+            effect = effect
+            commit_predicate = trigger
+            unguarded_invocation_field = is_triggered_only
+            unguarded_invocation_value = yes
+            choice = option
+            choice_identity = field:option_id
+            choice_data = name
+            logical_all = and
+            logical_any = or
+            logical_not = not
+        }
+        operator = {
+            name = dissent
+            role = predicate
+            argument_type = decimal
+            field_source = component
+            component = dillen.country.sentiment
+            field = dissent
+            compare = source
+        }
+        operator = {
+            name = dissent
+            role = effect
+            argument_type = decimal
+            operation = add_component_field
+            component = dillen.country.sentiment
+            field = dissent
+        }
+        operator = { name = limit role = effect_filter }
+        operator = { name = ROOT role = effect_scope root = subject }
+    }
+}

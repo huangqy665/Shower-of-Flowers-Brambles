@@ -21,4 +21,5 @@ if(DILLEN_BUILD_MAP_RENDERER)
 
     add_subdirectory(political_viewer)
     add_subdirectory(map_mode_debug)
+    add_subdirectory(event_test)
 endif()
