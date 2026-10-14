@@ -1,0 +1,21 @@
+package_manifest = {
+    name = dillen.events.fleet
+    version_major = 1
+    version_minor = 0
+    version_patch = 0
+    role = content
+    content_digest = "8cad4c9b7dffd2c43ec3b4d66d71ce2f95e5ccb687a88a7ccd718073033f2595"
+    load_priority = 20
+    dependencies = {
+        dependency = {
+            name = dillen.country.contracts
+            minimum_major = 1
+            minimum_minor = 0
+            minimum_patch = 0
+            maximum_major = 2
+            maximum_minor = 0
+            maximum_patch = 0
+            required = yes
+        }
+    }
+}

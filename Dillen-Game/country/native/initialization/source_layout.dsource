@@ -1,0 +1,49 @@
+source_layout = {
+    binding = {
+        name = game.country.initialization
+        pattern = initialization/lifecycle.txt
+        content_type = game.country_initialization
+        mode = document
+        text_encoding = UTF-8
+        interaction = {
+            namespace = dillen.country.initialization
+            item_path = initializer
+            identity = field:id
+            subject_type = dillen.country
+            predicate = trigger
+            commit_predicate = trigger
+            unguarded_invocation_field = invoke
+            unguarded_invocation_value = explicit
+            effect = effect
+            logical_all = AND
+            logical_any = OR
+            logical_not = NOT
+        }
+        operator = {
+            name = owned_region
+            role = predicate_scope
+            root = current
+            relation = dillen.country.owns_region
+            direction = outgoing
+            scope_type = dillen.map.region
+            quantifier = exists
+        }
+        operator = {
+            name = government_in_exile
+            role = predicate
+            argument_type = boolean
+            field_source = component
+            component = dillen.country.lifecycle
+            field = government_in_exile
+            compare = eq
+        }
+        operator = {
+            name = active
+            role = effect
+            argument_type = boolean
+            operation = set_component_field
+            component = dillen.country.lifecycle
+            field = active
+        }
+    }
+}

@@ -1,0 +1,21 @@
+package_manifest = {
+    name = dillen.common.static_content
+    version_major = 1
+    version_minor = 0
+    version_patch = 0
+    role = content
+    content_digest = "19653eb30424691ec20d6e06e5b415a548db4cd6639be3479e2973c4f8f13592"
+    load_priority = 100
+    dependencies = {
+        dependency = {
+            name = dillen.common.static_contracts
+            minimum_major = 1
+            minimum_minor = 0
+            minimum_patch = 0
+            maximum_major = 2
+            maximum_minor = 0
+            maximum_patch = 0
+            required = yes
+        }
+    }
+}

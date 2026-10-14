@@ -1,0 +1,27 @@
+root_ruleset = {
+    name = dillen.native_world_root
+    version = 1
+    required_packages = {
+        requirement = { name = dillen.history.native minimum_major = 1 minimum_minor = 0 minimum_patch = 0 maximum_major = 2 maximum_minor = 0 maximum_patch = 0 }
+    }
+    required_components = {
+        dillen.map.geography = 1
+        dillen.country.identity = 1
+        dillen.country.lifecycle = 1
+        dillen.rebel.identity = 1
+    }
+    required_relations = {
+        dillen.map.borders = 1
+        dillen.country.owns_region = 1
+        dillen.country.controls_region = 1
+        dillen.country.core_on_region = 1
+        dillen.country.capital_region = 1
+    }
+    required_static_definitions = { all = yes }
+    required_entity_definitions = { all = yes }
+    required_relation_definitions = { all = yes }
+    required_context_programs = { dillen.country.initialization::lifecycle }
+    initial_world_programs = {
+        program = { name = dillen.country.initialization::lifecycle entity_type = dillen.country instruction_budget = 131072 }
+    }
+}

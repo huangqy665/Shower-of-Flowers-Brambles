@@ -7,22 +7,410 @@ source_layout = {
         interaction = {
             item_path = country_event
             identity = field:id
+            subject_type = dillen.country
+            subject_guard_component = dillen.country.lifecycle
+            subject_guard_field = active
             case_insensitive = yes
             predicate = trigger
+            effect = immediate
+            effect = effect
             choice = option
+            choice_identity = field:option_id
+            choice_data = name
+            choice_data = ai_chance
             logical_all = and
             logical_any = or
             logical_not = not
+            context_role = {
+                name = action_source
+                entity_type = dillen.country
+                cardinality = zero_or_one
+                missing = missing
+            }
+            context_role = {
+                name = action_recipient
+                entity_type = dillen.country
+                cardinality = zero_or_one
+                missing = missing
+            }
+            context_role = {
+                name = world
+                entity_type = dillen.world.state
+                cardinality = exactly_one
+                missing = fault
+            }
         }
         interaction = {
             item_path = province_event
             identity = field:id
+            subject_type = dillen.map.region
             case_insensitive = yes
             predicate = trigger
+            effect = immediate
+            effect = effect
             choice = option
+            choice_identity = field:option_id
+            choice_data = name
+            choice_data = ai_chance
             logical_all = and
             logical_any = or
             logical_not = not
+            context_role = {
+                name = action_source
+                entity_type = dillen.country
+                cardinality = zero_or_one
+                missing = missing
+            }
+            context_role = {
+                name = action_recipient
+                entity_type = dillen.country
+                cardinality = zero_or_one
+                missing = missing
+            }
+            context_role = {
+                name = world
+                entity_type = dillen.world.state
+                cardinality = exactly_one
+                missing = fault
+            }
+        }
+        operator = {
+            name = tag
+            role = predicate
+            argument_type = string
+            field_source = component
+            component = dillen.country.identity
+            field = source_tag
+            compare = source
+            guard_component = dillen.country.lifecycle
+            guard_field = active
+        }
+        operator = {
+            name = province_id
+            role = predicate
+            argument_type = integer
+            field_source = component
+            component = dillen.map.geography
+            field = source_id
+            compare = source
+        }
+        operator = {
+            name = is_core
+            role = predicate
+            argument_type = integer
+            operation = related_field
+            relation = dillen.country.core_on_region
+            direction = outgoing
+            field_source = component
+            component = dillen.map.geography
+            field = source_id
+            compare = eq
+        }
+        operator = {
+            name = controlled_by
+            role = predicate
+            argument_type = string
+            operation = related_field
+            relation = dillen.country.controls_region
+            direction = incoming
+            field_source = component
+            component = dillen.country.identity
+            field = source_tag
+            compare = eq
+        }
+        operator = {
+            name = owned_by
+            role = predicate
+            argument_type = string
+            operation = related_field
+            relation = dillen.country.owns_region
+            direction = incoming
+            field_source = component
+            component = dillen.country.identity
+            field = source_tag
+            compare = eq
+        }
+        operator = {
+            name = owns
+            role = predicate
+            argument_type = integer
+            operation = related_field
+            relation = dillen.country.owns_region
+            direction = outgoing
+            field_source = component
+            component = dillen.map.geography
+            field = source_id
+            compare = eq
+        }
+        operator = {
+            name = controls
+            role = predicate
+            argument_type = integer
+            operation = related_field
+            relation = dillen.country.controls_region
+            direction = outgoing
+            field_source = component
+            component = dillen.map.geography
+            field = source_id
+            compare = eq
+        }
+        operator = {
+            name = faction
+            role = predicate
+            argument_type = string
+            operation = related_field
+            relation = dillen.country.in_faction
+            direction = outgoing
+            field_source = component
+            component = dillen.faction.identity
+            field = identifier
+            compare = eq
+        }
+        operator = {
+            name = government
+            role = predicate
+            argument_type = string
+            field_source = component
+            component = dillen.country.government
+            field = identifier
+            compare = eq
+        }
+        operator = {
+            name = head_of_state
+            role = predicate
+            argument_type = integer
+            operation = related_field
+            relation = dillen.country.head_of_state
+            direction = outgoing
+            field_source = component
+            component = dillen.person.identity
+            field = source_id
+            compare = eq
+            scope_type = dillen.person
+        }
+        operator = {
+            name = head_of_government
+            role = predicate
+            argument_type = integer
+            operation = related_field
+            relation = dillen.country.head_of_government
+            direction = outgoing
+            field_source = component
+            component = dillen.person.identity
+            field = source_id
+            compare = eq
+            scope_type = dillen.person
+        }
+        operator = {
+            name = ai
+            role = predicate
+            argument_type = boolean
+            field_source = component
+            component = dillen.country.control
+            field = ai
+            compare = source
+        }
+        operator = {
+            name = FROM
+            role = predicate_scope
+            root = role
+            role_name = action_source
+            quantifier = exists
+            filter_component = dillen.country.lifecycle
+            filter_field = active
+        }
+        operator = {
+            name = THIS
+            role = predicate_scope
+            root = role
+            role_name = action_recipient
+            quantifier = exists
+            filter_component = dillen.country.lifecycle
+            filter_field = active
+        }
+        operator = {
+            name = controller
+            role = predicate_scope
+            root = current
+            relation = dillen.country.controls_region
+            direction = incoming
+            quantifier = exists
+            filter_component = dillen.country.lifecycle
+            filter_field = active
+        }
+        operator = { name = FROM role = effect_scope root = role role_name = action_source }
+        operator = { name = THIS role = effect_scope root = role role_name = action_recipient }
+        operator = {
+            name = dissent
+            role = predicate
+            argument_type = decimal
+            field_source = component
+            component = dillen.country.sentiment
+            field = dissent
+            compare = source
+            assignment_compare = ge
+            scope_type = dillen.country
+        }
+        operator = {
+            name = has_country_flag
+            role = predicate
+            argument_type = string
+            operation = object_contains
+            field_source = component
+            component = dillen.script.flags
+            field = flags
+            scope_type = dillen.country
+        }
+        operator = {
+            name = has_province_flag
+            role = predicate
+            argument_type = string
+            operation = object_contains
+            field_source = component
+            component = dillen.script.flags
+            field = flags
+            scope_type = dillen.map.region
+        }
+        operator = {
+            name = has_global_flag
+            role = predicate
+            argument_type = string
+            operation = object_contains
+            field_source = component
+            component = dillen.script.flags
+            field = flags
+            scope_role = world
+            scope_type = dillen.world.state
+        }
+        operator = {
+            name = check_variable
+            role = predicate
+            argument_type = string
+            argument_field = which
+            value_field = value
+            value_type = decimal
+            decimal_places = 1
+            operation = object_member
+            field_source = component
+            component = dillen.script.variables
+            field = variables
+            compare = source
+            assignment_compare = ge
+        }
+        operator = {
+            name = land_fort
+            role = predicate
+            argument_type = integer
+            operation = object_member
+            member_key = land_fort
+            field_source = component
+            component = dillen.map.buildings
+            field = levels
+            compare = source
+            assignment_compare = ge
+            scope_type = dillen.map.region
+        }
+        operator = {
+            name = set_country_flag
+            role = effect
+            argument_type = string
+            operation = set_component_object_member
+            component = dillen.script.flags
+            field = flags
+            scope_type = dillen.country
+            member_type = boolean
+            member_value = yes
+        }
+        operator = {
+            name = clr_country_flag
+            role = effect
+            argument_type = string
+            operation = erase_component_object_member
+            component = dillen.script.flags
+            field = flags
+            scope_type = dillen.country
+        }
+        operator = {
+            name = set_province_flag
+            role = effect
+            argument_type = string
+            operation = set_component_object_member
+            component = dillen.script.flags
+            field = flags
+            scope_type = dillen.map.region
+            member_type = boolean
+            member_value = yes
+        }
+        operator = {
+            name = set_global_flag
+            role = effect
+            argument_type = string
+            operation = set_component_object_member
+            component = dillen.script.flags
+            field = flags
+            scope_role = world
+            scope_type = dillen.world.state
+            member_type = boolean
+            member_value = yes
+        }
+        operator = {
+            name = clr_global_flag
+            role = effect
+            argument_type = string
+            operation = erase_component_object_member
+            component = dillen.script.flags
+            field = flags
+            scope_role = world
+            scope_type = dillen.world.state
+        }
+        operator = {
+            name = set_variable
+            role = effect
+            argument_type = string
+            argument_field = which
+            value_field = value
+            value_type = decimal
+            decimal_places = 1
+            operation = set_component_object_member
+            component = dillen.script.variables
+            field = variables
+        }
+        operator = {
+            name = government
+            role = effect
+            argument_type = string
+            operation = set_component_field
+            component = dillen.country.government
+            field = identifier
+            scope_type = dillen.country
+        }
+        operator = {
+            name = change_variable
+            role = effect
+            argument_type = string
+            argument_field = which
+            value_field = value
+            value_type = decimal
+            decimal_places = 1
+            operation = add_component_object_member
+            missing_member_value = 0
+            component = dillen.script.variables
+            field = variables
+        }
+        operator = {
+            name = random_list
+            role = effect_choice
+            rng_stream = dillen.events.effects
+            weight_type = integer
+        }
+        operator = {
+            name = dissent
+            role = effect
+            argument_type = decimal
+            operation = add_component_field
+            component = dillen.country.sentiment
+            field = dissent
+            scope_type = dillen.country
         }
     }
 }

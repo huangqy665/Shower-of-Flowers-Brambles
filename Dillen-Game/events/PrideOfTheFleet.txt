@@ -8,6 +8,7 @@ country_event = {
 	is_triggered_only = yes
 	
 	option = {
+		option_id = acknowledge
 		name = "EVTOPTA400"
 		dissent = -2
 	}
@@ -23,6 +24,7 @@ country_event = {
 	is_triggered_only = yes
 	
 	option = {
+		option_id = acknowledge
 		name = "EVTOPTA401"
 		dissent = 2
 	}

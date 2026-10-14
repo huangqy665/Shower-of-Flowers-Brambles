@@ -1,0 +1,16 @@
+entity_table = {
+    entity_type = dillen.rebel
+    name_prefix = dillen.rebel.
+    source_static_type = dillen.country.definition
+    source_static_package = dillen.common.static_content
+    source_schema_version = 1
+    identity_field = source_tag
+    match_field = actor_class
+    match_value = rebel
+    component = {
+        type = dillen.rebel.identity
+        schema_version = 1
+        field = { target = source_tag source_field = source_tag }
+        field = { target = colour source_field = color packed_bits = 8 missing = omit }
+    }
+}

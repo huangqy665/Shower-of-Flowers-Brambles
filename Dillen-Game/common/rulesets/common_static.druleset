@@ -1,0 +1,18 @@
+root_ruleset = {
+    name = dillen.common.static_root
+    version = 1
+    required_packages = {
+        requirement = {
+            name = dillen.common.static_content
+            minimum_major = 1
+            minimum_minor = 0
+            minimum_patch = 0
+            maximum_major = 2
+            maximum_minor = 0
+            maximum_patch = 0
+        }
+    }
+    required_static_definitions = {
+        all = yes
+    }
+}

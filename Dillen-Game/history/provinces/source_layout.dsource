@@ -1,0 +1,59 @@
+source_layout = {
+    binding = {
+        name = game.province_history
+        pattern = history/provinces/**/*.txt
+        pattern_alias = provinces/**/*.txt
+        content_type = game.province_history_text
+        mode = document_or_tokens
+        text_encoding = GBK
+        state = {
+            subject_type = dillen.map.region
+            identity_component = dillen.map.geography
+            identity_field = source_id
+            identity_filename_token = unsigned_integer
+            date_format = ymd_dots
+            precedence = baseline_then_chronological
+            relation_baseline = empty
+            relation = {
+                source = owner
+                type = dillen.country.owns_region
+                direction = incoming
+                operation = set
+                entity_type = dillen.country
+                identity_component = dillen.country.identity
+                identity_field = source_tag
+                case_insensitive = yes
+            }
+            relation = {
+                source = controller
+                type = dillen.country.controls_region
+                direction = incoming
+                operation = set
+                entity_type = dillen.country
+                identity_component = dillen.country.identity
+                identity_field = source_tag
+                case_insensitive = yes
+            }
+            relation = {
+                source = add_core
+                type = dillen.country.core_on_region
+                direction = incoming
+                operation = add
+                entity_type = dillen.country
+                identity_component = dillen.country.identity
+                identity_field = source_tag
+                case_insensitive = yes
+            }
+            relation = {
+                source = remove_core
+                type = dillen.country.core_on_region
+                direction = incoming
+                operation = remove
+                entity_type = dillen.country
+                identity_component = dillen.country.identity
+                identity_field = source_tag
+                case_insensitive = yes
+            }
+        }
+    }
+}

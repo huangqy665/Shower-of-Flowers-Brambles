@@ -1,0 +1,45 @@
+source_layout = {
+    binding = {
+        name = game.country_history
+        pattern = history/countries/**/*.txt
+        pattern_alias = countries/**/*.txt
+        content_type = game.country_history_text
+        mode = document_or_tokens
+        text_encoding = UTF-8
+        state = {
+            subject_type = dillen.country
+            identity_component = dillen.country.identity
+            identity_field = source_tag
+            identity_prefix_bytes = 3
+            identity_case_insensitive = yes
+            date_format = ymd_dots
+            precedence = baseline_then_chronological
+            relation_baseline = empty
+            field = {
+                source = government_in_exile
+                component = dillen.country.lifecycle
+                target = government_in_exile
+            }
+            relation = {
+                source = capital
+                type = dillen.country.capital_region
+                direction = outgoing
+                operation = set
+                entity_type = dillen.map.region
+                identity_component = dillen.map.geography
+                identity_field = source_id
+            }
+        }
+    }
+    binding = {
+        name = game.rebel_history
+        pattern = "history/countries/fll - flc.txt"
+        pattern_alias = "history/countries/rcm - romencountry.txt"
+        pattern_alias = "countries/fll - flc.txt"
+        pattern_alias = "countries/rcm - romencountry.txt"
+        priority = 20
+        content_type = game.rebel_history_text
+        mode = document
+        text_encoding = UTF-8
+    }
+}

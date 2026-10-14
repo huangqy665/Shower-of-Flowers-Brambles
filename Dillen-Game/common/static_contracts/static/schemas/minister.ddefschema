@@ -1,0 +1,23 @@
+static_definition_schema = {
+    name = dillen.person.minister_definition
+    version = 1
+    fields = {
+        field = { name = source_id kind = integer required = yes }
+        field = { name = name kind = string }
+        field = { name = ideology kind = reference reference_type = dillen.ideology.definition }
+        field = { name = loyalty kind = decimal }
+        field = { name = picture kind = string }
+        field = { name = start_date kind = string }
+        field = { name = death_date kind = string }
+        field = { name = head_of_state kind = string }
+        field = { name = head_of_government kind = string }
+        field = { name = foreign_minister kind = string }
+        field = { name = armament_minister kind = string }
+        field = { name = minister_of_security kind = string }
+        field = { name = minister_of_intelligence kind = string }
+        field = { name = chief_of_staff kind = string }
+        field = { name = chief_of_army kind = string }
+        field = { name = chief_of_navy kind = string }
+        field = { name = chief_of_air kind = string }
+    }
+}

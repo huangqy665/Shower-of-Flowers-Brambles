@@ -1,0 +1,7 @@
+relation_schema = {
+    name = dillen.country.in_faction
+    version = 1
+    source_type = dillen.country
+    target_type = dillen.faction
+    allow_self = no
+}

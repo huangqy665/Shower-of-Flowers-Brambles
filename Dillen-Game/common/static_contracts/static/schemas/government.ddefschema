@@ -1,0 +1,29 @@
+static_definition_schema = {
+    name = dillen.government.definition
+    version = 1
+    fields = {
+        field = { name = source_key kind = string required = yes }
+        field = { name = national_socialist kind = boolean }
+        field = { name = fascistic kind = boolean }
+        field = { name = paternal_autocrat kind = boolean }
+        field = { name = social_conservative kind = boolean }
+        field = { name = market_liberal kind = boolean }
+        field = { name = social_liberal kind = boolean }
+        field = { name = social_democrat kind = boolean }
+        field = { name = left_wing_radical kind = boolean }
+        field = { name = leninist kind = boolean }
+        field = { name = stalinist kind = boolean }
+        field = { name = head_of_state kind = boolean }
+        field = { name = head_of_government kind = boolean }
+        field = { name = foreign_minister kind = boolean }
+        field = { name = armament_minister kind = boolean }
+        field = { name = minister_of_security kind = boolean }
+        field = { name = minister_of_intelligence kind = boolean }
+        field = { name = chief_of_staff kind = boolean }
+        field = { name = chief_of_army kind = boolean }
+        field = { name = chief_of_navy kind = boolean }
+        field = { name = chief_of_air kind = boolean }
+        field = { name = election kind = boolean }
+        field = { name = duration kind = integer }
+    }
+}

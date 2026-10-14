@@ -1,0 +1,45 @@
+static_definition_schema = {
+    name = dillen.ideology_group.definition
+    version = 1
+    fields = {
+        field = { name = source_key kind = string required = yes }
+        field = {
+            name = position
+            kind = object
+            fields = {
+                field = { name = x kind = decimal required = yes }
+                field = { name = y kind = decimal required = yes }
+            }
+        }
+        field = {
+            name = faction
+            kind = object
+            fields = {
+                field = { name = tag kind = string required = yes }
+                field = { name = icon kind = integer }
+                field = { name = influence kind = string }
+                field = { name = neutrality kind = decimal }
+                field = {
+                    name = rule
+                    kind = object
+                    fields = {
+                        field = { name = limited_war kind = boolean }
+                        field = { name = allience_wide_guarantee kind = boolean }
+                        field = { name = free_resource_gifts kind = boolean }
+                    }
+                }
+                field = {
+                    name = modifier
+                    kind = object
+                    fields = {
+                        field = { name = territorial_pride kind = decimal }
+                        field = { name = war_consumer_goods_demand kind = decimal }
+                        field = { name = peace_consumer_goods_demand kind = decimal }
+                        field = { name = supply_consumption kind = decimal }
+                        field = { name = espionage_bonus kind = decimal }
+                    }
+                }
+            }
+        }
+    }
+}

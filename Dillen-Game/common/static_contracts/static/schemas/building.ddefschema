@@ -1,0 +1,30 @@
+static_definition_schema = {
+    name = dillen.building.definition
+    version = 1
+    fields = {
+        field = { name = source_key kind = string required = yes }
+        field = { name = source_order kind = integer required = yes }
+        field = { name = on_completion kind = string }
+        field = { name = completion_size kind = decimal }
+        field = { name = air_capacity kind = decimal }
+        field = { name = naval_capacity kind = decimal }
+        field = { name = coastal_fort_level kind = decimal }
+        field = { name = fort_level kind = decimal }
+        field = { name = local_anti_air kind = decimal }
+        field = { name = radar_level kind = decimal }
+        field = { name = local_underground kind = decimal }
+        field = { name = ic kind = decimal }
+        field = { name = infrastructure kind = decimal }
+        field = { name = capital kind = boolean }
+        field = { name = onmap kind = boolean }
+        field = { name = port kind = boolean }
+        field = { name = visibility kind = boolean }
+        field = { name = orientation kind = boolean }
+        field = { name = show_for_province kind = boolean }
+        field = { name = repair kind = boolean }
+        field = { name = cost kind = decimal required = yes }
+        field = { name = time kind = integer required = yes }
+        field = { name = max_level kind = integer required = yes }
+        field = { name = damage_factor kind = decimal }
+    }
+}

@@ -1,0 +1,9 @@
+package_manifest = {
+    name = dillen.diplomacy.contracts
+    version_major = 1
+    version_minor = 0
+    version_patch = 0
+    role = contract
+    content_digest = "d7ac00519e31c621f0605e32cfaa0262d38b704051be0a1c4118ad8417919404"
+    load_priority = 10
+}

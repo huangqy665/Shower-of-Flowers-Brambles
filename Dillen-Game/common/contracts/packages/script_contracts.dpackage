@@ -1,0 +1,9 @@
+package_manifest = {
+    name = dillen.script.contracts
+    version_major = 1
+    version_minor = 0
+    version_patch = 0
+    role = contract
+    content_digest = "061e7a3f53ace3412304a9b7c53ccebd62feecf9616d219cb9d7ba0a442288db"
+    load_priority = 10
+}

@@ -1,0 +1,7 @@
+component_schema = {
+    name = dillen.script.variables
+    version = 1
+    fields = {
+        field = { name = variables kind = object required = yes }
+    }
+}

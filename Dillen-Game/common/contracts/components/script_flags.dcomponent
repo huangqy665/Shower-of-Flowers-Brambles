@@ -1,0 +1,7 @@
+component_schema = {
+    name = dillen.script.flags
+    version = 1
+    fields = {
+        field = { name = flags kind = object required = yes }
+    }
+}

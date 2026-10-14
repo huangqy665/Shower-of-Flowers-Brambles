@@ -1,0 +1,7 @@
+static_definition_schema = {
+    name = dillen.government_position.definition
+    version = 1
+    fields = {
+        field = { name = source_key kind = string required = yes }
+    }
+}

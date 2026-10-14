@@ -1,0 +1,16 @@
+initializer = {
+    id = lifecycle
+    invoke = explicit
+    effect = {
+        active = no
+        if = {
+            limit = {
+                OR = {
+                    owned_region = {}
+                    government_in_exile = yes
+                }
+            }
+            active = yes
+        }
+    }
+}

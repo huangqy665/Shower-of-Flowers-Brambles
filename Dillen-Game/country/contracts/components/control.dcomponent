@@ -1,0 +1,7 @@
+component_schema = {
+    name = dillen.country.control
+    version = 1
+    fields = {
+        field = { name = ai kind = boolean required = yes }
+    }
+}

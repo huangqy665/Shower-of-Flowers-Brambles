@@ -1,0 +1,8 @@
+component_schema = {
+    name = dillen.country.lifecycle
+    version = 1
+    fields = {
+        field = { name = active kind = boolean required = yes default = no }
+        field = { name = government_in_exile kind = boolean required = yes default = no }
+    }
+}

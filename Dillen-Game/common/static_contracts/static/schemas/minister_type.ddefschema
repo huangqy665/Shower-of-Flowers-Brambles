@@ -1,0 +1,83 @@
+static_definition_schema = {
+    name = dillen.minister_type.definition
+    version = 1
+    fields = {
+        field = { name = source_key kind = string required = yes }
+        field = { name = air_organisation kind = decimal }
+        field = { name = attack_reinforce_chance kind = decimal }
+        field = { name = combat_movement_speed kind = decimal }
+        field = { name = counter_espionage kind = decimal }
+        field = { name = counter_intelligence kind = decimal }
+        field = { name = defence_reinforce_chance kind = decimal }
+        field = { name = defend_reinforce_chance kind = decimal }
+        field = { name = dissent kind = decimal }
+        field = { name = drift_speed kind = decimal }
+        field = { name = espionage_bonus kind = decimal }
+        field = { name = global_crude_oil kind = decimal }
+        field = { name = global_ic kind = decimal }
+        field = { name = global_leadership_modifier kind = decimal }
+        field = { name = global_manpower_modifier kind = decimal }
+        field = { name = global_money kind = decimal }
+        field = { name = global_resources kind = decimal }
+        field = { name = global_supplies kind = decimal }
+        field = { name = industrial_efficiency kind = decimal }
+        field = { name = land_build_speed kind = decimal }
+        field = { name = land_organisation kind = decimal }
+        field = { name = national_unity_effect kind = decimal }
+        field = { name = naval_base_efficiency kind = decimal }
+        field = { name = naval_organisation kind = decimal }
+        field = { name = offmap_industry_intel kind = decimal }
+        field = { name = offmap_land_intel kind = decimal }
+        field = { name = offmap_naval_intel kind = decimal }
+        field = { name = offmap_political_intel kind = decimal }
+        field = { name = org_regain kind = decimal }
+        field = { name = partisan_efficiency kind = decimal }
+        field = { name = peace_consumer_goods_demand kind = decimal }
+        field = { name = peace_offmap_intel kind = decimal }
+        field = { name = ruling_party_support kind = decimal }
+        field = { name = soft_attack kind = decimal }
+        field = { name = supply_consumption kind = decimal }
+        field = { name = supply_throughput kind = decimal }
+        field = { name = suseptibility kind = decimal }
+        field = { name = suseptibility_allies kind = decimal }
+        field = { name = suseptibility_axis kind = decimal }
+        field = { name = suseptibility_comintern kind = decimal }
+        field = { name = threat_impact kind = decimal }
+        field = { name = threat_resistance kind = decimal }
+        field = { name = war_consumer_goods_demand kind = decimal }
+        field = {
+            name = decay
+            kind = list
+            element = {
+                kind = object
+                fields = {
+                    field = { name = aeronautic_engineering kind = decimal }
+                    field = { name = armour_practical kind = decimal }
+                    field = { name = artillery_practical kind = decimal }
+                    field = { name = automotive_theory kind = decimal }
+                    field = { name = capitalship_practical kind = decimal }
+                    field = { name = carrier_practical kind = decimal }
+                    field = { name = chemical_engineering kind = decimal }
+                    field = { name = cruiser_practical kind = decimal }
+                    field = { name = destroyer_practical kind = decimal }
+                    field = { name = fighter_focus kind = decimal }
+                    field = { name = four_engine_aircraft_practical kind = decimal }
+                    field = { name = human_wave_theory kind = decimal }
+                    field = { name = infantry_practical kind = decimal }
+                    field = { name = infantry_theory kind = decimal }
+                    field = { name = jetengine_theory kind = decimal }
+                    field = { name = militia_practical kind = decimal }
+                    field = { name = militia_theory kind = decimal }
+                    field = { name = mobile_practical kind = decimal }
+                    field = { name = mobile_theory kind = decimal }
+                    field = { name = naval_engineering kind = decimal }
+                    field = { name = nuclear_physics kind = decimal }
+                    field = { name = single_engine_aircraft_practical kind = decimal }
+                    field = { name = strategic_air_focus kind = decimal }
+                    field = { name = submarine_engineering kind = decimal }
+                    field = { name = twin_engine_aircraft_practical kind = decimal }
+                }
+            }
+        }
+    }
+}

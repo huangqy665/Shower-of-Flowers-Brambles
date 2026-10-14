@@ -1,0 +1,9 @@
+static_definition_schema = {
+    name = dillen.ideology.definition
+    version = 1
+    fields = {
+        field = { name = source_key kind = string required = yes }
+        field = { name = group kind = reference reference_type = dillen.ideology_group.definition required = yes }
+        field = { name = color kind = list required = yes minimum_size = 3 maximum_size = 3 element = { kind = integer } }
+    }
+}

@@ -1,0 +1,7 @@
+component_schema = {
+    name = dillen.country.government
+    version = 1
+    fields = {
+        field = { name = identifier kind = string required = yes }
+    }
+}

@@ -1,0 +1,36 @@
+static_definition_schema = {
+    name = dillen.country.definition
+    version = 1
+    fields = {
+        field = { name = source_tag kind = string required = yes }
+        field = { name = source_file kind = string required = yes }
+        field = { name = actor_class kind = string required = yes }
+        field = { name = color kind = list minimum_size = 3 maximum_size = 3 element = { kind = integer minimum_number = 0 maximum_number = 255 } }
+        field = { name = graphical_culture kind = string }
+        field = { name = major kind = boolean }
+        field = { name = duration kind = integer }
+        field = { name = last_election kind = string }
+        field = {
+            name = default_templates
+            kind = list
+            element = {
+                kind = object
+                fields = {
+                    field = { name = name kind = string required = yes }
+                    field = { name = units kind = list required = yes element = { kind = string } }
+                }
+            }
+        }
+        field = {
+            name = unit_names
+            kind = list
+            element = {
+                kind = object
+                fields = {
+                    field = { name = type kind = string required = yes }
+                    field = { name = names kind = list required = yes element = { kind = string } }
+                }
+            }
+        }
+    }
+}

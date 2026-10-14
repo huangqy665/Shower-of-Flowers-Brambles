@@ -1,0 +1,143 @@
+source_layout = {
+    binding = {
+        name = game.static.minister_types
+        pattern = minister_types.txt
+        pattern_alias = common/minister_types.txt
+        content_type = game.minister_type_definitions
+        mode = document
+        text_encoding = UTF-8
+        definition = {
+            type = dillen.minister_type.definition
+            schema_version = 1
+            item_path = "."
+            name_prefix = dillen.minister_type.
+            duplicate_fields = reject
+            field = { target = source_key source = key }
+            field = { target = decay source = field source_field = decay repeat = collect }
+        }
+    }
+    binding = {
+        name = game.static.buildings
+        pattern = buildings.txt
+        pattern_alias = common/buildings.txt
+        content_type = game.building_definitions
+        mode = document
+        text_encoding = UTF-8
+        definition = {
+            type = dillen.building.definition
+            schema_version = 1
+            item_path = "."
+            name_prefix = dillen.building.
+            duplicate_fields = reject
+            field = { target = source_key source = key }
+            field = { target = source_order source = ordinal }
+        }
+    }
+    binding = {
+        name = game.static.ideologies
+        pattern = ideologies.txt
+        pattern_alias = common/ideologies.txt
+        content_type = game.ideology_definitions
+        mode = document
+        text_encoding = UTF-8
+        definition = {
+            type = dillen.ideology_group.definition
+            schema_version = 1
+            item_path = "."
+            name_prefix = dillen.ideology_group.
+            duplicate_fields = reject
+            excluded_fields = national_socialist,fascistic,paternal_autocrat,social_conservative,market_liberal,social_liberal,social_democrat,left_wing_radical,leninist,stalinist
+            field = { target = source_key source = key }
+        }
+        definition = {
+            type = dillen.ideology.definition
+            schema_version = 1
+            item_path = "*"
+            item_keys = national_socialist,fascistic,paternal_autocrat,social_conservative,market_liberal,social_liberal,social_democrat,left_wing_radical,leninist,stalinist
+            name_prefix = dillen.ideology.
+            duplicate_fields = reject
+            field = { target = source_key source = key }
+            field = { target = group source = parent_key reference_prefix = dillen.ideology_group. }
+        }
+    }
+    binding = {
+        name = game.static.governments
+        pattern = governments.txt
+        pattern_alias = common/governments.txt
+        content_type = game.government_definitions
+        mode = document
+        text_encoding = GBK
+        definition = {
+            type = dillen.government.definition
+            schema_version = 1
+            item_path = "."
+            name_prefix = dillen.government.
+            duplicate_fields = reject
+            field = { target = source_key source = key }
+        }
+    }
+    binding = {
+        name = game.static.government_positions
+        pattern = government_positions.txt
+        pattern_alias = common/government_positions.txt
+        content_type = game.government_position_definitions
+        mode = document
+        text_encoding = UTF-8
+        definition = {
+            type = dillen.government_position.definition
+            schema_version = 1
+            item_path = "."
+            name_prefix = dillen.government_position.
+            duplicate_fields = reject
+            field = { target = source_key source = key }
+        }
+    }
+    binding = {
+        name = game.static.country_registry
+        pattern = countries.txt
+        pattern_alias = common/countries.txt
+        content_type = game.country_definitions
+        mode = document
+        text_encoding = UTF-8
+        definition = {
+            type = dillen.country.definition
+            schema_version = 1
+            item_path = "."
+            item_excluded_keys = REB,FLL,RCM
+            name_prefix = dillen.country.
+            duplicate_fields = reject
+            document_from = value
+            document_excluded_fields = ministers
+            field = { target = source_tag source = key }
+            field = { target = source_file source = value }
+            field = { target = actor_class source = constant value = country }
+            field = { target = color source = document_field source_field = color }
+            field = { target = graphical_culture source = document_field source_field = graphical_culture }
+            field = { target = major source = document_field source_field = major }
+            field = { target = duration source = document_field source_field = duration }
+            field = { target = last_election source = document_field source_field = last_election }
+            field = { target = default_templates source = document_field source_field = default_templates entry_key_field = name entry_value_field = units }
+            field = { target = unit_names source = document_field source_field = unit_names entry_key_field = type entry_value_field = names }
+        }
+        definition = {
+            type = dillen.country.definition
+            schema_version = 1
+            item_path = "."
+            item_keys = REB,FLL,RCM
+            name_prefix = dillen.country.
+            duplicate_fields = reject
+            document_from = value
+            document_excluded_fields = ministers
+            field = { target = source_tag source = key }
+            field = { target = source_file source = value }
+            field = { target = actor_class source = constant value = rebel }
+            field = { target = color source = document_field source_field = color }
+            field = { target = graphical_culture source = document_field source_field = graphical_culture }
+            field = { target = major source = document_field source_field = major }
+            field = { target = duration source = document_field source_field = duration }
+            field = { target = last_election source = document_field source_field = last_election }
+            field = { target = default_templates source = document_field source_field = default_templates entry_key_field = name entry_value_field = units }
+            field = { target = unit_names source = document_field source_field = unit_names entry_key_field = type entry_value_field = names }
+        }
+    }
+}
