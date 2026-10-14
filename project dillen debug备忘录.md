@@ -1,6 +1,6 @@
 # Project Dillen Debug 与历史开发备忘录
 
-> 本文件保存 2026-08 至 2026-09-22 的开发过程、审查记录、故障注入、性能回归、错误方案与历史门禁数字。
+> 本文件保存 2026-08 至 2026-09-28 的开发过程、审查记录、故障注入、性能回归、错误方案与历史门禁数字。
 > 它不是当前架构或开发顺序的权威来源；当前结论统一见 `Project Dillen工程开发备忘录.md`。
 > 历史段落中的“当前”“下一步”和测试数量均按记录发生时理解，不应据此安排新工作。
 
@@ -4375,3 +4375,407 @@ Mechanism Spawn 的 `canonicalName` 是 Definition 内的局部名，而其 Stab
 5. `MechanismPanelReadout` 保留完整 `MechanismValue`、Query 状态和集合项，不再把 String、Reference、List、Object 或多值结果误判为无效面板；旧数值镜像仍保留给既有单值消费者。
 
 门禁：Relation 主体的直接身份与端点投影、作者文本解析、诊断代码、单值拒绝 `many`、列表接收 `many`、稳定行 key、empty/fault 呈现均有探针覆盖；完整 Debug 构建通过，排除独立超长且本轮未触及的 `world_map_durability_probe` 后广泛回归 **80/80 全绿**。模板化子树 Repeater、滚动和虚拟化属于后续纯 Presentation 扩展，不再是 Query 通用语义缺口。
+
+### 4.13 原生历史结构化初始化与 Trigger 查询（2026-09-28）
+
+本轮按照用户确认的 Dillen 自有规则推进，不以原引擎行为作为语义裁决：
+
+- 历史身份支持显式根字段或声明的文件名前缀；年月日按正整数三元组排序，不附加日历规则。
+- 历史 Object 递归合并、List 按源序追加、嵌套异型覆盖，从编译后的 Entity 初值开始累积；根块按字段 Schema，嵌套用显式 object/list。合并后的完整值必须满足 Schema，重复对象成员、非法结构与超限值带源位置报错。
+- 多文件写同一主体/Component/字段严格报冲突，并给出两处来源；绑定失败不返回部分命令，会话仅在全部文件绑定通过后提交一笔事务。
+- 原生 Trigger 经声明绑定到 Semantic IR 后，复用现有 Resolver 与 Evaluator 完成类型解析和只读求值，不创建虚假 Mechanism。严格会话加载接入字段解析；未知字段、主体错误、预算耗尽与普通不匹配分开，失败重绑清除旧的可执行 Query。
+- 原生 Effect Controller、FROM 角色、显式选择、调度、交互内容锁与 Save/Replay 尚未贯通。实际游戏历史布局尚无字段映射，Event/Decision 布局尚缺操作符声明，不把通用夹具通过写成完整游戏语义已实现。
+
+验证：完整 `build-dillen-standalone` Debug 构建通过；最终补充带正负号数值与带引号字段名后，历史绑定、会话、原生语义绑定、共享 Query 四项回归 **4/4 通过**。全量 CTest 共 83 项，**82 项通过，`world_map_durability_probe` 在本轮设置的 180 秒限制下超时**，总耗时约 542 秒。该项未取得正确性结论，不能写成 83/83 全绿；本轮没有修改地图渲染或耐久探针代码。`git diff --check` 通过。
+
+本轮测试夹具曾在预期启动失败后调用 `World()`，触发该接口正确的未就绪异常。已改为验证未就绪状态及失败后重新启动，不放宽宿主访问约束。夹具内容变更导致的 Package 摘要差异已同步更新；没有通过修改冻结身份黄金值绕过检查。
+
+### 4.14 显式上下文角色与字段 Effect 暂存事务（2026-09-29）
+
+用户确认：同一次交互中，主体 Effect、所选选项、后续表达式及嵌套条件读取本次事务已经写入的新值，不固定读取交互开始快照。本节推进 §4.13 的角色与 Effect 缺口，不改变迁入文本作为 Dillen 原生内容的权威设计。
+
+- `.dsource` 的 `context_role` 必须声明名称、Entity 类型、基数及 missing 策略；角色解析到 Slot，调用方显式提供类型化引用。FROM 由内容操作符绑定，不作为 Kernel 特殊词，也不从当前玩家或文件名补上下文。原生布局先支持 Entity 角色，通用 IR 可承载 Relation、Mechanism Instance、Static Definition 角色。
+- 缺失或悬空角色遵循 missing/empty/fault；显式空集合与未提供角色不同，错误类型/基数直接 Fault。集合复用稳定排序去重。声明位置在严格会话加载时接入统一 Source Map。
+- 严格加载同时解析 Trigger 与主体/选项 Effect 字段，未知字段、错误类型及暂不支持的操作阻止启动；重绑失败清除旧可执行结果，不留下部分 Effect。会话夹具已覆盖角色和两类 Effect 的加载。
+- `ResolveNativeInteractionEffectSequence` 按“全部主体字段 → 显式选项”组装一条序列；选项索引仅引用当前已加载字段，不是持久化身份。有选项但未选择、越界或选中了非选项字段均拒绝，不自动选择首项。
+- `LowerSemanticContextEffects` 复用同一 Semantic Executor，持有本次调用独有的字段暂存视图。Component Set 与 Mechanism Set/Add 对后续字段读取、嵌套条件和 Scope 过滤可见；下降生成的命令只在整段成功后返回，失败、缺失目标、溢出或预算耗尽不返回先前命令。显式 Empty Scope 与 NoMatch 跳过，原权威快照不因下降而改变。
+- 暂存视图不跨调用复用；主体与选项必须组装后一次下降。返回命令再作为一笔 World Transaction 提交，既有事务执行器保证提交拒绝时不发布部分变更。测试包含后置非法命令导致整笔回滚及成功后的值一致性。
+- 上下文入口目前严格限制为上述三种字段操作；创建、销毁、关系变更、调度、RNG 仍待暂存世界语义，不冒充已支持。原 Algorithm invocation 行为未被本轮改写；完整交互登记、稳定选项身份、提交前资格重验、调度及交互 Save/Replay 仍未完成。未追加国家、战争等领域 opcode，也未改动地图业务。
+
+验证：完整 Debug 构建通过；共享 Query/上下文 Effect、原生布局和严格会话定向探针通过。排除上一轮超时且本轮未触及的 `world_map_durability_probe` 后，CTest **82/82 通过**，并行度 4，耗时约 186 秒；该耐久项本轮未重跑，不能据此声明全量 83 项通过。`git diff --check` 通过。严格会话夹具新增原生互动文件后同步了对应 Package 摘要，没有修改全局冻结黄金值。
+
+### 4.15 显式提交条件、选项身份与完整世界暂存（2026-10-08）
+
+本节推进 §4.14 的字段暂存限制。用户已确认两条新增契约：选项身份由布局显式指定，缺失或重复拒绝；提交资格由布局显式选定条件字段，其余条件仅提供独立查询。不按旧名称推导业务，不恢复兼容或语义映射层。
+
+- `.dsource` 新增 `choice_identity = field:<name>`。身份必须为非空标量，同一交互内唯一；没有默认显示键或位置兜底。主体 Effect 仍先于显式选定的选项；换序不改变选项身份。当前是作者期身份，不是已冻结、可持久化的 Catalog ID。
+- `commit_predicate = <field>` 必须指向恰好一个声明为 Predicate 的字段；未声明的来源仍可索引或查询，但不能组装可提交事务。多个业务条件由该字段内显式逻辑树组合，不把全部 Predicate 隐式 AND。绑定只保留字段引用，不复制另一份条件树；无效引用或重绑失败清除可执行结果。
+- `ResolveNativeInteractionTransaction` 将显式条件及主体/选项序列解析为通用 `AlgorithmSemanticContextTransaction`。`KernelRuntime::ApplySemanticTransaction` 校验 Catalog 指纹和 tick，再从当前权威世界重验资格、暂存 Effect、一次原子提交；重验与 Effect 共享预算，Missing、Empty、Fault、NoMatch 和预算耗尽都不能授权写入。调用者先前缓存的资格不是授权凭据。
+- `LowerSemanticContextEffects` 从字段缓存改为本次调用独有的 COW 暂存世界，复用既有 `WorldTransactionExecutor` 校验并应用每个 Effect，再刷新同一查询视图。字段、实体/关系拓扑、Mechanism、收件箱和 RNG 变化可被后续读取观察；已销毁的主体不再由过期 Scope Frame 继续提供身份。一次迭代的候选集在入口固定，后续/嵌套 Scope 读取更新后的暂存状态。
+- 通用 Semantic IR 上下文执行已支持既有 Entity 创建/销毁、Relation 增删、Mechanism Spawn/生命周期/销毁、事件调度/取消、RNG 变更与 Capability 投递；依赖真实 Algorithm invocation 的旧指令仍拒绝。每次失败都丢弃暂存变更并返回空命令序列；源世界不因下降而改变，既有 Algorithm invocation 契约不变。
+- 这不等于原生文本声明已支持上述全部操作：当前原生标量操作符仍以字段 Set/Add 为界，非字段绑定、结构化参数及实际机制 Schema 仍待补齐。交互/选项定义尚未进入 Catalog 选择与冻结身份闭包；指纹一致不能冒充交互已登记。确定性延迟交互调用、选择/上下文的语义级 Save/Replay、AI Policy 仍未完成；已有 WorldCommand 持久化不会自动记录产生它的选项。
+
+回归覆盖：身份缺失/重复/重排/未知选择；提交条件缺失、错误角色、失效引用与失败输出清理；独立查询失败不参与提交；查询后状态变化导致重验拒绝；角色缺失、共享预算耗尽、异 Catalog 拒绝；主体和选项成功提交。暂存世界探针覆盖删除后重建、创建后读取、关系增删后的 Scope 遍历、Mechanism 生命周期与 Spawn、刚调度事件的取消、RNG 连续推进、后置失败整笔回滚和预算中断无部分命令。
+
+验证：完整 Debug 构建通过；排除既有超时的 `world_map_durability_probe` 后广泛 CTest **82/82 通过**，并行度 4，耗时约 154 秒。收尾将提交条件副本改为字段引用后，再次完整构建通过，并重跑原生布局、语义绑定、严格会话和共享 Query 四项定向探针，**4/4 通过**。地图耐久项未重跑，不能声明全量 83 项通过。`git diff --check` 通过。严格会话夹具增加身份/条件声明后同步了自身 Package 摘要，未改全局冻结黄金值或存档格式；未修改实际游戏内容、地图渲染，也未提交当前工作树。
+
+### 4.16 命名空间登记、Catalog 冻结与 ID 调用（2026-10-08）
+
+用户确认：显式命名空间＋交互身份组成稳定身份，选项身份隶属交互；文件路径仅作来源，同命名空间重名严格报错，不按扫描顺序覆盖。本轮据此推进 §4.15 留下的登记门禁，未引入 Event/Decision 专用 Kernel 类型。
+
+- `.dsource` 的 `namespace` 开启可执行登记。通用 `ContextProgramDefinition` 保存主体契约、显式提交条件与入口 Effect；无选项定义为单个无名入口，有名入口即使只有一个也必须显式选择。身份值保持大小写，`::` 为限定名分隔符，不允许出现在局部身份中。互动身份重复赋值、空身份、跨文档重名、重复选项及缺失提交条件均拒绝。
+- Ruleset 新增 `required_context_programs`，Root/Extension 的组合、禁止新增与冲突规则沿用原有流程；扩展权限名为 `context_program`。选中定义复用既有 Semantic 依赖闭包，随后解析字段、Scope、角色及整条事务；未选定义不进入 Catalog 调用表或符号表。注册表不是会话后置旁路；正常 Authoring 编译即处理显式登记，关闭可选的全量原生语义审计也不能跳过它。
+- `ContextProgramId` 与隶属其下的 `ContextEntryId` 通过统一 hash register 派生，使用独立 v1 域；仅新增两项身份黄金记录，旧记录不变。选择集合加入带版本标签的指纹扩展；无选择时保持既有指纹字节。程序正文和布局继续受 Package/Source Lock 约束。路径变化不改变程序 ID，但仍会改变原有 Source Lock，因此不能宣称移动文件后无需迁移即可继续使用旧存档。
+- `ApplyContextProgram` 仅按类型化 ID 查找冻结定义和入口，然后复用当前权威资格重验、完整暂存世界与原子提交；未知程序、缺失选择、外属入口 ID 及显式空 ID 均不能授权。底层 `ApplySemanticTransaction` 保留用于已编译 IR，不把它伪装为可供任意调用方绕过登记的内容入口。
+- 布局操作符及角色 Span 统一取最终 Authoring Workspace 的声明；移除宿主的二次 SourceId 重映射，避免发现期 ID 被重复解释。会话探针验证冻结程序来源指向互动文本、角色来源指向 `.dsource`。原生文档/布局在显式 Package Role 下属于 Content，Presentation 不能携带它们进入权威执行。
+- 新增 `context_program_probe` 覆盖编辑器对象重建和 RNG 入口，原生状态会话夹具覆盖带主体/来源的字段交互：均通过同一 Catalog/Runtime 执行。覆盖未选定义隔离、创建依赖闭包、选择重排指纹稳定、未知定义、重复选择、类型失败清理、扩展权限、显式入口、失败不改世界及注册冻结后拒绝修改。
+
+边界：尚无延迟交互调用队列、权威选择/上下文的语义级 Save/Replay、独立 Predicate 的冻结查询身份；非字段 Effect 原生声明与结构化参数仍未补齐。实际游戏布局未自动启用登记，不猜缺失机制。复验发现前文文档所写“空 AND 可作无条件授权”不符合现有 Resolver，已更正文档而未暗改语义；通用 IR 的显式 Literal 可用，原生 literal-only 操作符声明仍是缺口。
+
+本轮首遍广泛回归仅诊断契约探针失败：两条新语法诊断码未加入冻结清单。已以新增条目的方式登记，并增加非法列表/空名字触发测试，没有删除旧诊断码或放宽守卫。测试夹具 Package 摘要随声明变更同步；没有改变存档字节格式、实际游戏内容或地图渲染，没有提交工作树。
+
+最终验证：完整 Debug 构建通过；九项登记/身份/架构定向测试通过，收尾四项回归再次通过。排除既有超时且未修改的 `world_map_durability_probe` 后，广泛 CTest **83/83 通过**，并行度 4，耗时约 102 秒；总测试数因新增 `context_program_probe` 为 84，不能据此声明全量 84 项通过。构建日志无编译警告/错误，`git diff --check` 通过。
+
+### 4.17 2026-10-08：Event 优先，首个真实内容执行切片
+
+用户调整顺序为先完成 Event，再复用通路推进其他显式内容。本轮选择原生 `PrideOfTheFleet.txt` 的 400/401，用户确认 dissent 为显式主体 Decimal 状态的增量，不隐含上下限；独立新增 `option_id`，不将显示 name 偷换成身份。用户特别说明其他 Event、Decision、on_action 或脚本调用的事件可不带 trigger，这是调用型特例。
+
+实现与边界：
+- `.dsource` 的 `unguarded_invocation_field/value` 显式声明调用型标记；只在选定条件字段缺失且标记唯一匹配时构造 Literal true。已有条件不会被覆盖，空条件、未知操作符、重复/结构化标记均拒绝，Source Map 指向实际标记。没有实现扫描器或跨机制自动派发。
+- 原生 `add_component_field` 下降为同一目标上的 Field Read + Binary Add + SetComponentField，复用现有 Semantic IR、定点算术与暂存世界；Kernel/World/Runtime 没有新增游戏业务分支或 opcode。整数和 Decimal 参数、读取新值、类型拒绝及溢出回滚已有测试。
+- 新增国家 sentiment Schema，dissent required 且没有 default；没有给真实国家补零。验收主体显式初值 10.0，仅为夹具数据。国家契约 Package 摘要随 Schema 新增同步。
+- `dillen.events.fleet` 为显式文件选择的切片 Package，不代表整个 events 目录。实际两条事件直接经过严格 Authoring、Ruleset 选择、冻结 ID 调用与提交；覆盖漏选/跨事件选项、缺失主体、状态增减、负值不截断、已有 trigger 重验及世界 Save/Load 后继续调用。
+- `native_corpus_inventory --binding-prefix game.events` 只报告 Event 及其子绑定：106 份、1257 条可索引互动、5 份结构损坏；其中舰队绑定 1 份/2 条，其余 105 份/1255 条。选项身份字段按显式声明计作数据，不当 Effect；无匹配前缀返回失败。
+
+调试过程中发现首个溢出夹具用了 int64 最大值，已超出既有定点比较范围，因而在资格检查阶段失败而未到达 Effect。已将输入改为合法定点范围内、第一步可成功而第二步溢出的边界，验证整笔事务回滚，没有修改引擎数值规则。Source Layer 的包清单与路径均按正常 Authoring 契约接入，切片文件筛选在探针中显式列出，未放宽摘要或全局严格绑定规则。
+
+验证：完整 Debug 构建通过；排除既有超时的 `world_map_durability_probe` 后广泛 CTest **84/84 通过**，约 95 秒。收尾补充主体缺失用例后重新构建并复跑四项定向测试，**4/4 通过**。总测试数为 85，地图耐久项本轮未重跑。世界结果的存档恢复不等于语义级选项/调用上下文重放；仍有 1255 条已索引 Event 未纳入这个执行验收切片，五份损坏文档未猜测修复。未推进 Decision，未改地图渲染，未提交工作树。
+
+### 4.18 2026-10-09：显式 world 角色、通用 Object 操作与第三条真实 Event
+
+用户确认全局旗标为共享世界状态主体上的区分大小写字符串集合：设置/清除幂等，查询检测成员存在。world 由调用方显式提供，恰一且类型明确，缺失 Fault；不使用内置单例 ID，不从国家推断。按此规则接通真实 `events/NewCoreNativeEffectProbe.txt` 的 20990001，新增独立 option_id，继续沿用明确声明的调用型无 trigger 例外。
+
+实现：
+- Semantic IR 增加通用 `ObjectContains`、`ObjectSet`、`ObjectErase` 表达式，Authoring 可编写，Resolver 要求单值 Object 与非空 String 键。set/erase 返回新值，保留无关成员；动态键、嵌套值、类型拒绝、工作预算和失败传播走同一求值器。没有新增旗标专用 Effect opcode。
+- 原生声明的 `object_contains`、`set_component_object_member`、`erase_component_object_member` 下降到上述表达式和既有 Component 字段事务；设置值由 member_type/member_value 明示。`scope_role` 复用 Role Scope，不能与命名 target 混用；显式空角色声明拒绝，不能悄悄退回当前主体。
+- 新增 `dillen.script.flags` Object Schema 和契约 Package，没有通用默认状态；仅夹具提供世界主体与初值。严格会话共冻结并调用 400/401/20990001 三条真实事件。覆盖幂等、大小写、无关键保留、角色缺失/类型错误、查询与清除、嵌套过滤读取暂存新值、预算拒绝和世界 Save/Load。独立 Object 探针使用编辑器设置和库存容器，验证通用性及首步成功后次步失败的整笔回滚。
+
+两项来源边界修复：
+1. 宿主发现期原先无视显式 includePatterns，自动扩入同目录所有 `.dsource`，导致另一个切片的布局进入当前 Package 摘要。现在显式过滤同时约束发现期与正式解析，调用方必须主动列出所需布局；默认未过滤行为不变。§4.17 的“切片文件已显式列出”只描述配置，当时宿主仍额外加载了布局，本轮才真正闭合隔离门禁。更新的是正常计算所得切片摘要，没有放宽摘要校验。
+2. Event 和 Decision 都有 `NewCoreNativeEffectProbe.txt`，宽泛 `**/文件名` 错将 Decision 按 Event 布局分类。新增通用、显式 `pattern_alias`，两个 Event 切片仅声明包根与 events/ 路径；同名 Decision 恢复原绑定及三条互动。别名共享 Parser、沿用统一 ID 注册，重复/非法路径拒绝。新增路由与布局排除负例，不推进 Decision 业务语义。
+
+清点结果：总计 169 份、1517 条互动、9 份结构损坏；Event 为 106 份、1257 条、5 份损坏，其中舰队 1 份/2 条、全局旗标 1 份/1 条、通用 Event 104 份/1254 条。余下 1254 条已索引 Event 尚未纳入执行验收，结构损坏文本未猜测修改。世界结果 Save/Load 不等于语义级选择/上下文重放；跨事件派发、延迟调用和结构化原生参数仍待继续。
+
+验证：完整 Debug 构建通过；排除既有超时且本轮未修改的 `world_map_durability_probe` 后广泛 CTest **85/85 通过**，约 92 秒。收尾补上空 scope_role 拒绝后，再次完整构建与九项定向回归 **9/9 通过**。新增 Object 探针后总测试数为 86，不能宣称全量 86 项通过。构建无编译警告/错误，`git diff --check` 通过。工程主线、交互契约、Source Layout、Authoring 和语料审计同步更新；调试过程仅记于本节。没有修改地图或引入旧引擎兼容层，没有提交工作树。
+
+### 4.19 2026-10-09：独立条件冻结与按 ID 只读查询
+
+本轮推进已确认的“提交条件显式选定、其他条件独立查询”契约，不引入新的游戏规则。先前 Context Program 只冻结提交事务，独立 Predicate 仍须从宿主保留的 BoundNativeInteraction 取 IR；现在查询与执行都能仅依赖冻结 Catalog，但两者不混为授权。
+
+- 新增通用 `ContextPredicateId`，使用父程序 ID＋布局声明的条件字段名，经统一 hash register 的 `context_predicate.v1:` 域派生；增加一条身份黄金值，旧 ID 黄金值不变。即使源字段匹配不区分大小写，身份仍采用声明拼写；移动文本或重排字段不改 ID，改声明名会改 ID。
+- 所有已出现的声明条件随选中 Context Program 登记、类型解析、符号驻留和冻结；独立条件中的 Static Definition Scope 复用现有依赖闭包。重复/非法条件身份拒绝，不按扫描顺序覆盖；未用于提交的条件也不能逃过编译期检查。无 trigger 的调用型例外只提供提交前置条件，不捏造名为 trigger 的查询。
+- `CheckContextProgram` 只读检查提交条件，`QueryContextPredicate` 查询指定程序下的独立条件；未知/外属 ID Fault，不回退到首个条件。它们不选择入口、不执行或预演 Effect、不产生授权 token。实际提交仍重验当前权威状态，独立显示条件失败不隐式否决提交。
+- Snapshot 调用方可经 `EvaluateContextProgramPrecondition/Predicate` 使用同一 SemanticQueryContext 和共享预算，不写第二套求值器。结果保留 Match/NoMatch/Missing/Empty/Fault、Source Span 与预算信息。KernelRuntime 包装读取其已发布快照；旧快照仍可供只读查询，但不能授权较新的世界。
+
+证据：原生状态夹具改用冻结 gate/display_gate ID 验证相互独立、条件 Source Map、查询无写入、持有快照后的状态变化与提交重验；通用编辑器夹具覆盖独立查询才能到达的静态定义、非法独立条件阻断编译、重复/外属 ID、缺失与空角色、角色基数拒绝；原生绑定探针覆盖声明大小写、来源迁移与重复条件拒绝。真实 400/401 的查询前后完整存档字节相同，缺失 trigger 的命名查询严格拒绝。没有为增加验收数量而修改真实 Event 内容或猜测新状态。
+
+边界：实际 Event 验收仍为 3 条，其余 1254 条已索引互动和 5 份损坏 Event 未获得语义认可。本轮没有实现 Event 界面或新的 GUI Binding 语法，没有实现延迟派发、选择/上下文的语义级 Save/Replay；这些继续按真实 Event 的需求推进。游戏文本、Package 摘要、存档格式和地图代码均未改动，工作树未提交。
+
+验证：完整 Debug 构建通过且无编译警告/错误；五项定向测试通过，随后排除既有超时的 `world_map_durability_probe`，广泛 CTest **85/85 通过**，约 103 秒。总测试数仍为 86，地图耐久项未重跑。`git diff --check` 通过；工程主线、交互契约、Authoring、Source Layout 和语料审计已同步，不把本节调试记录混入开发顺序。
+
+### 4.20 2026-10-09：收敛 Event 基本结构、GUI 展示与选项提交
+
+用户指出先前工作过度扩展事件底座，实际 Event 首先是 id、Trigger、Effect、option、picture 与 text box；flag/var 是判定和表达式中的操作数。本轮停止逐样本补状态，直接连接已有 CST、GUI 解释器、冻结程序和原子事务入口。此后未经确认的 nuke/national_unity 等新机制提问不作为当前工作的前置条件。
+
+- `NativeInteraction::choices` 从原 CST 投影有序选项，保留显式身份、所有原始字段和逐节点来源。缺失/重复/块值/非赋值身份不能借用显示 name；预览仍可保留其数据与未知 Effect。通用及两个专用 Event 布局显式分类 immediate/effect，通用布局声明独立 option_id；不增加游戏 opcode 或第二套语法解析。
+- 可选 `adapter/interaction` 的 `NativeInteractionPanel` 持有共享源文档和显式主体/角色。GUI 字段、前缀、窗口、列表和动作由调用方声明；标量数据使用 `.fields` 路径，块、重复项和未知结构仍保留在原投影。注册身份、Source Map 文档身份/摘要及互动 Span 必须与显示源一致，未绑定语义只允许预览，不能重新编译 GUI 字符串绕过冻结入口。
+- 独立 `Dillen-Game/presentation/events` Presentation Package 提供本地化标题/描述、动态图片和选项列表。图片资源显式引用现存纹理，初始声明仅有无图片占位、Bzura 和 fleet 图片，不宣称完整美术资源已登记；缺失图片键报告 unresolved。测试使用已有本地化回调，不新增本地化解析栈或猜测文本内容。
+- 测试暴露了三个现有连接缺口：根控件 spriteSource 未进入绘制、列表文字忽略声明 dataSource、点击没有携带已经存在的 listItemId。分别让已解析的动态 sprite 进入绘制队列、按声明列表数据源读取文字、由 EventRouter 携带行身份及源列表。列表按稳定身份配对按下/释放，避免重排行偷换选择；适配器剔除未实例化模板，并保证实际行位于列表容器之上且带视口裁剪。
+- 点击只调用 `ApplyContextProgram`；检查动作阶段、窗口/列表、过期行和当前资格，成功后关闭本次面板。验证真实 400/401 点击修改已声明 dissent 状态，重复/旧点击、异动作、预算失败和主体失效均不提交。已声明主体 immediate/effect 与所选 Effect 按源顺序进入同一事务；预算中断无部分写入，Trigger 变化后重验拒绝。
+
+覆盖：整个原生 Event 语料的 **1257 条结构化互动**均可投影/预览，五份损坏 Event 继续隔离；实际可执行语义仍是此前已登记的三个 Event，不能把 GUI 展示覆盖当作未声明玩法的语义认可。选项数据、嵌套 Trigger/if/else/未知 Effect 保留原树；真实 Bzura 图片经 GUI 资源解析到现存纹理并产生绘制 quad。测试没有启动产品图形窗口，不声称做过屏幕视觉验收。跨机制派发、语义级调度/Save/Replay 及实际所需未绑定 Effect 仍待推进。
+
+验证：完整 Debug 构建通过；排除既有超时的 `world_map_durability_probe` 后，广泛 CTest **86/86 通过**，约 145 秒，总登记数 87。收尾增加异动作与来源诊断断言、统一 GUI 局部缩进后，重新构建并运行七项定向探针，**7/7 通过**。`DILLEN_BUILD_PRESENTATION=OFF` 构建宿主/原生布局/架构探针，**3/3 通过**，确认可删除边界没有倒置。地图耐久项未重跑；未更改地图或游戏 Event 正文、未新增机制 Schema、未改变存档编码或旧稳定 ID。Event 布局变化同步两个内容 Package 摘要，独立 GUI 包声明自身摘要。工作树未提交。
+
+### 4.21 2026-10-09：按明确边界收尾通用 Event
+
+用户本轮明确选择 **“完成通用 Event 闭环，未定义业务严格报错”**。因此验收对象是 id、Trigger、Effect 与 option/picture/text box 的解析、执行和展示通路，不是先补齐战争/部队等领域机制，也不以空操作让所有迁入 Event 看起来能执行。工程主线、Authoring、Source Layout、交互契约与语料审计同步此边界。
+
+- 实查发现此前生成了描述文本命令，却没有真正支持多行/折行；Event 控件也未声明字体。复用 `GuiFontSource` 和同一 glyph quad 绘制系统，补齐单词折行、长词/UTF-8 按字形分行、CRLF、空行、行距与文本框/祖先裁剪交集。普通单行标题保留原有居中基线，不另建字体解析或文本渲染器。GUI 内容显式使用现有 Arial14chi；探针通过原生字体 Presentation 声明加载实际字体与图集，验证描述确实产生不同基线的字形。
+- 选项列表运行时只计算 scrollOffset，没有自动把它作用到适配器的点击行；旧文字命令同样不会滚动。`ResolveWidgets` 对行位置施加实际夹紧偏移、裁剪可见性，新增适配器 `BuildTextCommands` 同步文字位置、行身份及 viewport clip，并移除未实例化模板文字。覆盖六选项、首尾部分可见、越界滚动夹紧与关闭后不绘制；命令身份与点击行一致。
+- 修复跨面板行 token 从 1 重启可能误认旧点击的问题：UI 临时行 token 在进程内唯一，仍不冒充冻结内容 ID，不进入权威状态或存档。测试把 Event 400 的点击提交给同时打开的 401 面板，严格拒绝且不写入。标量展示键大小写遵循 `.dsource` 布局声明，避免把通用适配器写死为大小写不敏感。
+- 修复 Effect 失败后 Refresh 可能清空诊断的问题：仍重验可重试资格，但保存本次事务错误到诊断文本框。验证资格通过后 Effect 预算耗尽返回 EffectsRejected，主体状态不变、面板不关闭、错误可见；下一次有效提交可以成功。另验证未知 Effect 严格绑定失败、输出为空且诊断携带 Source Span，不静默生成部分程序。
+- 图片资源原先仅三项。现有只读语料工具增加 `--data-field` 标量值审计，直接从统一 CST 取得实际 picture 键；371 个键中，247 个与现有事件纹理精确且唯一对应。将这些对应关系写入显式 `.gfx`，加无图片占位共 248 项，全部解析并验证原生纹理文件存在；124 个未匹配键不猜别名、不生成替代图片。GUI 和资源摘要同步到 `.dasset` / `.dpackage`。
+- 验证曾尝试给 Event Presentation 包声明字体 Presentation 依赖，被既有权威闭包门禁严格拒绝；已撤回，仍由调用方显式挂载两个 Presentation 根，不改变包图规则，不把可删除展示层引入模拟闭包。
+
+结果：1257 条结构化 Event 可查看，五份结构损坏原文继续隔离；已登记玩法仍是三个 Event，**不是宣称全部原文已可执行**。未修改游戏 Event 正文、地图、机制 Schema、Kernel/Runtime 的玩法规则或存档格式。未启动图形窗口，本轮是实际字体/资源加载、绘制几何与事务通路验收，不冒称屏幕视觉验收。
+
+验证：完整 Debug 构建通过，排除既有超时 `world_map_durability_probe` 后 **86/86 CTest 通过**，约 157 秒，总登记数仍 87。收尾强化 EffectsRejected 断言后重新构建，八项 Event/GUI/架构定向测试 **8/8 通过**。关闭 Presentation 的架构/原生布局/宿主 **3/3 通过**，且只读语料工具可独立构建。`git diff --check` 通过；地图耐久项未重跑。工作树未提交。
+
+### 4.22 2026-10-10：引擎内可点击的 Event 图形测试
+
+本节记录的是最初的手写测试面板与替代字体方案，不代表迁入 `.gui/.gfx` 的布局已接通；用户指出此问题后，该展示方案已由 §4.23 取代。
+
+按用户要求提供实际可见窗口，不再仅以 headless 探针代替人工测试。新增可选应用 `Project-Dillen/apps/event_test` 和显式测试内容 `Project-Dillen/demo/event_test`；复用现有 SDL/OpenGL 构建开关，关闭该后端时不构建此应用。没有修改地图、Kernel/Runtime 玩法规则、正式 Event 正文或存档格式。
+
+- 默认运行 `Project-Dillen/build-render/apps/event_test/Debug/dillen_event_test.exe` 打开 `Dillen Event Interactive Test`。左侧是已有 Event 面板，右侧提供场景切换、权威 dissent/world 状态、提交结果、预算失败开关、重置与资格检查；Esc 退出。测试世界由原有 fixture 和专用 Root Ruleset 显式初始化，不写正式世界默认值。
+- 原生 400/401/20990001 直接读取游戏内容并提交冻结程序；测试 Trigger/ROOT 样例验证主体 Effect 先执行、所选嵌套 Scope 读取事务新值。六选项场景允许滚轮滚动，文字和鼠标区域共用同一列表偏移。失败不部分写入、不关闭面板；禁用和重复点击不能提交。
+- 未定义样例不登记可执行命名空间，加载后仍送入严格绑定器，必须得到带原文件行号的 `native_binding.effect_undefined`。其他样例全部严格绑定并解析引用；五条冻结程序才允许进入执行入口。没有用空操作、宽松编译或显示文本重新编译来冒充业务支持。
+- 图片与字体通过实际 Presentation 声明解析、解码、上传并渲染。测试中文文案在 `.gui` 中显式声明，不冒充游戏原本的本地化。图形烟测曾发现六选项测试错误使用未登记的图片键，已改为已有明确登记的 Bzura；补充所有场景的绘制几何检查并同步内容摘要，未猜测或新增游戏图片别名。实际画面另外暴露了旧 Arial14chi 位图的 GB2312 编号被当作 Unicode 的乱码：检查现存字体的实际 cmap 覆盖后，测试包显式声明仓库内 `jap_font1.ttf` 和 `gui_style = Arial14chi`，使用同摘要字体副本生成真正的 Unicode 图集，并明确列出测试所需字形范围；正式字体包未改，旧位图编码是后续通用字体导入需单独解决的缺口。测试文案改为实际多行字符串，不依赖尚未定义的 `\n` 转义语义；绘制检查同时拒绝 missingGlyphs。
+- 窗口绘制、鼠标坐标和裁剪使用同一缩放转换；失焦取消未完成的按下状态。重置重新加载隔离测试会话，保留 GL 资源管理边界；退出先释放 renderer 再销毁 GL context。
+
+验证：Debug 应用构建通过；字体和文案修正后新增 `event_interactive_check` CTest **1/1 通过**，通过真实 EventRouter/action bridge 模拟点击，覆盖提交、Trigger 拒绝、事务新值、滚动末项、world、回滚和严格诊断。既有架构、Event 面板、GUI 文本定向回归 **3/3 通过**。`--smoke` 在实际 GL context 下绘制真实图片和字形并读取 framebuffer 像素，**通过**。随后已打开可见测试窗口并确认窗口标题与有效窗口句柄；实际窗口截图确认中文、状态读数、场景按钮和提交后关闭提示可见，不再只以几何探针代替画面检查。人工操作说明见 `Project-Dillen/demo/event_test/README.md`。`git diff --check` 通过。既有大范围 86/86 属于 §4.21 的上轮证据，本轮不重复声称已运行；地图耐久项未重跑，工作树未提交。
+
+### 4.23 2026-10-10：纠正忽略原生 .gui/.gfx 布局的 Event 展示路径
+
+用户指出此前只验证了交互、没有采用实际界面定义。问题属实：正式 Presentation Package 中的 `dillen_event_panel` 是重新手写的布局，不能代替迁入的 `EventWindow`；替换字体也掩盖了原始字形编码问题。本轮不改 Event 正文、地图、Kernel/Runtime 玩法规则与存档格式，改为直接接通原生界面资源。
+
+- 直接登记 `presentation/interface/eventwindow.gui`、`core.gfx`、`eu3dialog.gfx`，原文件 SHA256 与改动前一致。`.dasset` 的通用发现规则从固定 `assets/` 子目录改为 `**/*.dasset`，仍依赖 Source Layer 的显式选择和 Package 角色、摘要校验，不增加游戏目录特例。绑定文件位于 `presentation/events/assets/event_binding.gui`，不混入原始 interface 语料；更新相应 Package 摘要。
+- GUI 核心保留顶层 widget 模板；新增通用 `guiBindings/windowBinding/widgetBinding/repeatBinding`，只接数据、显隐、动作、文字等绑定，不允许覆盖几何、字体和静态精灵。Event 选项克隆原 `EventOptionButton`，行距取 `event_option_offset`，宽高取实际 DDS；布局、渲染、裁剪和命中共用解析几何。重复原型及错误绑定严格拒绝，失败不部分改写既有窗口。
+- 补齐此前遗漏的 `buttonText/buttonFont` 和 text box `maxWidth/maxHeight`。隐式尺寸取声明的默认精灵，不因动态图片切换而改变控件几何；尺寸确定后再进行锚点定位。原 `.gfx` 的同名 `.tga` 路径在原文件缺失且同名 `.dds` 确实存在时解析到实际 DDS，优先保留已有原文件，不引入图片语义别名。
+- 位图描述文件声明的 GB2312 字形编号是打包 GBK 字节，不能当 Unicode，也不能把编号落在 D800–DFFF 的合法字形当作 UTF-16 surrogate 丢弃。保留编码与 unicode 标志，区分 `GlyphById` 原始编号和 `Glyph` Unicode/ASCII 入口；GUI 字体提供器按编码取真实字形。Arial16chi 的真实描述包含 **24640** 个编号，修正此前误判的 23624 断言。原生标题/按钮继续使用 `.gfx` 黑色位图样式；正文的 NSimSun、13 像素、GB2312 通过 Windows 提供器按声明解析，不接受系统字体替换。额外保留 outline 字体完整声明给后端，不再只传家族名而丢失字号/charset。系统空白字形没有 bitmap payload 时保留 advance、不访问不存在的像素，避免 Debug 下断言停滞。
+- 以前的手写面板移入 `tests/fixtures/interaction_panel_gui`，仅作通用适配器 fixture；原生应用拒绝加载它。移除测试包内复制的替代 TTF，测试右侧控制栏仍是独立显式内容，不冒充 Event 原始布局。
+
+验收不是只看“能解析”：新增 `native_gui_binding_probe` 独立核对原始窗口位置、顶层按钮模板、真实纹理尺寸、正文 310×435 区域、固定图片槽、滚动稳定身份、严格绑定无部分改写、独立名称的通用模板与 outline 字体完整声明。`event_interactive_check` 经原 GUI 路由验证实际提交，并检查正文可绘制及真实中文 glyph 非空。定向 **6/6 通过**；字体/适配器分批回归 **3/3 通过**。原生背景像素对照的 GL smoke 通过，修正后已重建并打开可见窗口供用户操作。大范围回归最初发现新绑定文件误混入 interface 独立语料枚举；已把绑定归入 Event Package，未修改或放宽原 **91** 份 interface 语料验收，覆盖探针复测通过。
+
+最终验证：完整 Debug 构建通过，修正后的大范围回归 **86/86 通过**，约 218.50 秒；总登记 91 项，本轮排除 `world_map_durability_probe`、`map_renderer_smoke`、`gui_renderer_smoke`、`map_index_raster_probe`、`province_projection_probe` 五项，不将其记为通过。Event 的 `--smoke` 单独在实际 GL context 中复测通过。`git diff --check` 通过。
+
+本节当时的边界：原生 `buttonstate.fx` 状态效果、窗口拖动尚未接入，后续由 §4.24 补齐；系统 outline 字体提供器为 Windows 实现。布局/资源接通不能代替已有原生内容的完整交互实现。未提交工作树。
+
+### 4.24 2026-10-10：原生按钮状态效果与可移动窗口
+
+用户再次明确：已有游戏内容是 Dillen 原生内容，本轮是补齐实现，不是复刻原引擎；不以原进程行为定义玩法。拖动规则经用户确认：背景和标题可拖动，选项和列表等交互优先。没有改写原始 `.gui/.gfx/.fx`、Event 正文、地图或 Kernel/Runtime 玩法规则。
+
+- 原因不是缺少按钮贴图：`GFX_button_standard_511` 原文明确只有一帧，状态由其 `effectFile` 指定的 `buttonstate.fx` 提供。此前只保留了路径，draw list 没有读取当前输入状态，GL 后端也只有纹理乘色，无法执行加减色和亮度灰度化。
+- 接通稳定控件/列表行身份与四态选择；悬停 RGB 加 0.1，按下减 0.1，禁用按源码的 0.212671/0.715160/0.072169 权重灰度化，随后乘控件颜色与透明度。移出恢复正常，在别行松开不提交。颜色处理随 quad/batch 传递；同纹理不同效果必须拆批，正常批次显式复位，文字与普通图片不继承按钮效果。
+- shader 支持范围明确限定为已核对程序：加载 `.gfx` 引用的实际路径、读取源文件，以仅规范化 CRLF 的源码 SHA256 校验已实现后端程序；不依文件名选择效果，不把任意 `.fx` 当已支持。缺文件报告 `gui.effect_missing`，未知或改写后的 shader 报 `gui.effect_unsupported`。这里是 Presentation 的已实现 shader 后端与完整性校验，不是游戏业务映射或通用 HLSL 编译器。
+- `GuiWindowRuntime` 保存非权威窗口位移，在根布局阶段统一应用给控件、图片、文本、重复列表、裁剪和命中；不分别平移绘制结果，不修改作者定义。移动区域避开动作控件、列表、禁用选项与覆盖窗口；有 `dragHeight` 的窗口沿用显式高度。释放/失焦终止移动；失焦取消按钮按下；输入捕获支持拖到窗口外后释放。测试应用按 zOrder 统一输入和绘制顺序，重置回到原文位置。
+- 新增 `native_gui_interaction_probe`，验证真实 shader 源码、未知程序拒绝、四态与稳定行身份、批次隔离、通用窗口移动及文本/裁剪一致性。应用的 `--check` 另外验证真实 EventWindow 移动后滚动末项仍提交正确选项；`gui_renderer_smoke` 增加真实像素检查加减色、灰度、乘色顺序与后续状态复位。
+
+验证：完整 Debug 构建通过；常规回归 **87/87 通过**，约 251.38 秒，总登记 92 项。该批次排除 `world_map_durability_probe`、`map_renderer_smoke`、`gui_renderer_smoke`、`map_index_raster_probe`、`province_projection_probe`；其中 `gui_renderer_smoke` 另行在真实 GL context 下通过新增的效果像素验证，其余四项地图重型/图形测试未重跑，不记为通过。最终应用与新增探针再次构建后，定向 **2/2 通过**；最终 Event `--smoke` 通过，窗口位移/裁剪/文字/点击与原子提交仍正确。已重新打开可见测试窗口（PID 8484，标题 `Dillen Event Interactive Test`，有效句柄 2755674）供用户操作；这只是本次启动记录，不是固定身份。原始 `eventwindow.gui`、`core.gfx`、`eu3dialog.gfx` 与 `buttonstate.fx` 摘要保持不变。`git diff --check` 通过。工作树未提交。
+
+### 4.25 2026-10-11：原生 Event 与本地化 CSV 只读比对
+
+用户要求比对 Event 的详细本地化文本，确认先采用 CSV 第二列中文并显式声明编码；同键异文须先展示给用户，尚未批准覆盖、重命名或文件优先级。没有修改原始 CSV、Event、GUI、地图或运行时本地化入口，也没有关闭已有测试窗口。
+
+- 扩展已有 `native_corpus_inventory`，使用统一原生解析和实际布局提取 `title`、`desc`、`option.name`；新增选项数据字段与原始字节十六进制输出，防止 GBK 经控制台转换后丢失。使用 `game.events` 前缀包含专用布局，没有重复扫描：共 **106** 个物理文件，**5** 个结构异常文件隔离，剩余 **101** 个文件包含 **1257** 个完整交互。标题、描述各 **1257** 次引用，选项显示名 **1895** 次引用。
+- `debug/event_localisation_audit.ps1` 保持源文件只读，输出生成清单。扫描 **65** 份 CSV，候选数据行 **38059**、ASCII 键 **37954**；**104** 个重复键中，**73** 个第二列解码文本不同，直接影响 Event 的是 **8** 个键、**9** 个字段角色组合。全部异文 **147** 条保存在 `debug/event_localisation_conflicts.tsv`，含完整文本、CSV 行号与代表性 Event 来源，不据扫描顺序选择一个版本。`Clique_army_arrange_desc3` 同时作为描述和选项名被引用，分别对应长篇叙述与“众志成城!”，不能静默取其一。
+- 标题缺键 **11** 项、描述 **12** 项、选项名 **31** 项，合计 **54** 个字段角色/值组合；其中 **25** 项具有直接文本形态，不能全部定性为缺翻译。另有空标题/描述 `EVTNAME765`、`EVTDESC765`，以及两处空选项名。损坏文件、直接文本与测试独有键必须分别报告，不能将局部提取宣称为全量内容解析完成。
+- 严格验证显示 **3** 个文件可按 UTF-8 解码、**53** 个可按 GBK 解码、**10** 个两者都不能完整解码，审查编码问题 **52** 项。这里的逐行 GBK 候选解码仅供比对，不是正式加载的自动回退契约；后续须声明编码并处理异常，不以替换字符或批量重编码掩盖。已有解析器保留源字节，GBK 内联中文转 UTF-8 展示仍需显式内容边界处理并保持原字节 Source Map。审查脚本按分号拆列，不是已完成引号/嵌入分号语义的生产 CSV 解析器。
+- `SemperFi.csv:2422` 起的真实 400/401 六个文本键均存在，但标题与描述包含 `$PRIDE_SUNK$`、`$PRIDE_SINKER$`、`$FROMCOUNTRY_ADJ$` 等上下文占位符。当前应用仍使用测试 `locale.*` 文本，不应冒充真实内容。已引用文本中 **35** 个键含动态占位符、**585** 个键含字面 `\n`，尚需接入实际文本查询与明确的展示处理；不能凭测试世界发明舰名、国家形容词或隐含 ROOT/FROM 规则。没有发现这些引用文本使用颜色标记，不扩展未使用的富文本机制。
+
+验证范围：库存工具定向 Debug 构建通过，审查脚本运行成功；标题/描述/选项引用总数、73 个异文键/147 条来源、8 个 Event 冲突键、400/401 六个真实文本键、审阅表与重新生成结果一致性均核对通过。互斥参数拒绝验证通过，精确通用布局统计为 104 个文件/1254 个交互，证明前缀扫描额外包含两个专用布局而非重复解析。`git diff --check` 通过，原始本地化目录无修改。本轮不修改游戏运行通路，不将上一节 **87/87** 回归数字算作本轮复测。生成统计与完整冲突表用于人工审阅，正式 CSV 加载和冲突决策尚未实施。工作树未提交。
+
+### 4.26 2026-10-11：确认本地化后写覆盖及单文件屏蔽
+
+用户说明 `SemperFi.csv` 中 `civil_war_desc` 不被迁入 Event 使用，要求屏蔽这一项以避免原生内容歧义；其他重复键允许并存，同一文件以后行选文。经再次确认，跨文件按显式加载顺序采用后文件覆盖前文件。这是 Dillen 原生内容的加载规则，不是恢复旧引擎兼容层。
+
+- 新增 `Dillen-Game/localisation/excluded_entries.tsv`，只声明 `SemperFi.csv` 的 `civil_war_desc`；审查工具读取内容声明而非把该键硬编码到引擎。保留原 CSV 全部字节、编码、行号与重复项，其他文件同键仍可引用。当前选中 `SF_Super_event.csv:29` 的文本。
+- 新增 `load_order.tsv`，将上轮审查展示的 65 文件顺序显式固化为可编辑内容清单；以后实际优先级只读该清单，不在运行时按文化排序或目录枚举决定。当前 `31title` 选中 `SF_Western.csv:9`，`4option1` 选中 `SF_Western.csv:6`，`EVTOPTA524` 选中 `SF_news_event.csv:175`。缺失文件顺序声明等配置错误仍报告，但同键异文本身不报严格错误。
+- 同文件选文遵循最后一行，不跳过空文本、不用前行回退，不静默修订 Event 引用。`2224title` 选中 `SF_Event1.csv:266`；`Clique_army_arrange_desc3` 的正文与选项均选中 `SF_major_event.csv:332` 的“众志成城!”，这是确认规则的直接结果，并非擅自将其改为另一个键。未选中行仍保留供查阅。
+- 审查输出增加选中来源、实际文本与排除标记；动态占位符与换行统计只检查最终选中文本，不再合并已被覆盖版本。原始异文仍为 **73** 个键/**147** 条来源；屏蔽后参与查找的重复键 **103** 个，其中异文 **72** 个。旧异文清单已更新为标注选中/屏蔽状态的来源清单，不代表解析失败。
+
+验证：八个审阅键的最终来源核对通过，单文件排除只命中 `SemperFi.csv:2599`，65 份 CSV/38059 行及 Event 三类引用总数保持不变。反转显式文件清单后，三个跨文件重复键的选中来源随之反转，同文件最后一行和屏蔽项不受影响。原始 CSV 未改写。没有改动 Kernel、Runtime、地图或实际 Event GUI；正式 CSV 本地化尚未接入运行窗口，不把审查选文能力宣称为运行时已落地。
+
+### 4.27 2026-10-11：真实 CSV 接入、统一调试控制台与可见测试窗口
+
+用户要求先将 CSV 接入窗口，按 ~ 呼出控制台、输入 `event id` 展示原生事件，并明确 ~ 将成为后续每个系统和游戏内调试的统一热键。
+
+- 新增 Presentation `LocalisationCsvCatalog`：按显式文件/编码清单读取 65 个 CSV，当前中文为第二列；同文件后行、跨文件后文件覆盖，单文件屏蔽生效。不转写源文件、不替换非法字节、不回退被覆盖的错误/空值。处理带引号字段、内嵌分号、双引号转义及多行字段；最终值保留文件、原行号与字节位置。配置错误加载保持原 Catalog，坏数据行保留诊断。Windows 提供严格 GBK/UTF-8 转换，其他平台当前仅内建 UTF-8 校验，未宣称 GBK 全平台完成。
+- `load_order.tsv` 增加显式 Encoding 列：三个已核对的 UTF-8 文件声明 UTF-8，其余声明 GBK；异常记录继续报告，不通过重编码或替换字符掩盖。原有 PowerShell 审查工具同步使用编码声明，但仍是审查扫描器，不取代生产 CSV 字段解析。
+- 窗口本地化回调优先查询真实 CSV，移除测试 GUI 中覆盖 400/401 的六条替代文案；测试独有键仍使用明确的测试内容。字面 `\n` 只在展示阶段换行；无法取得明确国家/舰名上下文的 `$...$` 保持原样，不编造值。额外 NSimSun 字形从实际事件展示文本收集，仍使用作者指定字体与字号，不更换原生黑色位图标题/按钮字体。
+- 新增可复用 `DebugConsole`，不认识事件或任何领域业务；应用单独注册 `event <id>` 与 `help`。SDL ~ 所在物理键切换，忽略按键重复与开关字符的文本回灌；UTF-8 输入、完整字符退格、上下历史、回车、未知命令/异常诊断与输入容量均覆盖。控制台打开时捕获鼠标/键盘，不触发底下选项；Esc 先关闭控制台。界面由独立测试 GUI 声明，不改原生 EventWindow 几何。
+- 原生预览复用共享 Source Layout/FileCatalog/原生前端，保留 101 个结构有效文件中的 1257 个原生交互，五个损坏文件隔离。复用会话中已注册文档，避免同文件重复导入造成假重复 ID；真正重复 ID 报具体来源，不按目录顺序盲选。未冻结或未定义业务仅预览，选择禁用；已冻结 400/401 等仍提交原权威事务，不绕过 ROOT/world、资格或预算规则。缺图使用已有明确无图资源并报告，未添猜测的美术。
+
+验证：定向 Debug 构建通过；七项 CTest（架构守卫、原生会话、GUI 绑定/交互/面板、CSV 与控制台）全部通过。`--check` 验证真实 CSV 选文、单文件屏蔽、控制台打开 12301 原生预览/400 可执行事件、错误 ID 不破坏当前面板，并重跑既有事务/滚动/拖动/状态测试，通过。实际 `--smoke` 经 SDL 事件队列输入 ~、`event 12301`、回车、~，验证原生文本/真实字形、顶层控制台背景像素与关闭后事件仍保留，通过。没有把上一节 87/87 当作本轮全量回归；本轮未重跑地图重型测试。
+
+已打开可见窗口 `Dillen Event Interactive Test`（本次 PID 51220、句柄 4458538），启动日志无错误。这是本次启动记录，不是固定程序身份。原 CSV 字节不变，Kernel/Runtime/地图及原始 `.gui/.gfx/.fx` 未作本轮修改；测试 GUI 资源与 Package 摘要已更新。`git diff --check` 通过。工作树未提交。
+
+### 4.28 2026-10-11：原生 Event 选项居中与预览按钮状态修正
+
+用户反馈控制台打开的原生事件短选项文字靠左，按钮悬停/按下无高亮。核对原始 `EventOptionButton`：声明了 `buttonText`/`buttonFont`，但没有显式 alignment；解释器此前把缺省值落为 Left，短中文选项暴露错误。缺少高亮并非纹理或 shader 未加载，而是未登记事件的执行资格为 false，绑定将整个按钮禁用。
+
+- GUI 解释器为未声明对齐的 Button 设置 center，显式 left/right 等仍优先。继续使用真实按钮矩形和字体度量计算横向居中，沿用单行垂直居中；不改写原始 EventWindow GUI、GFX、FX 或 CSV。
+- 面板增加默认关闭的预览输入开关，并独立发布 `event.interactive`；`event.ready` 仍仅表示执行资格。测试窗口只给缺少可执行身份声明的原生预览开启视觉交互，原生绑定读取 interactive。点击仍调用严格提交入口并报告拒绝及来源，绝不将未登记业务当作空 Effect；已登记事件资格不通过时仍禁用。
+- 原生绑定探针用短中文“山雨欲来.....”检查真实按钮宽高、字体推进与双向居中坐标，同时验证显式左对齐不被覆盖。面板探针检查默认不开预览、显式预览不取得执行资格、点击不改世界，以及已登记入口预算失败仍禁用。应用检查真实 Event 22222 的居中、hover/down shader 参数及点击拒绝、revision 不变，随后重跑已登记事件/拖动/滚动/事务回归。绑定资源和 Package 摘要同步更新。
+
+验证：定向 Debug 构建通过；八项 CTest（架构守卫、原生会话、GUI 绑定/交互/面板、文字布局、CSV、控制台）全部通过，`--check` 通过。真实 SDL/OpenGL `--smoke` 通过，覆盖控制台输入/显示层级与真实原生资源绘制；预览 hover/down 的参数与点击拒绝由应用检查验证。已重新打开可见窗口（本次 PID 54552、句柄 4851730），启动日志无错误。原 CSV/原始 GUI/GFX/FX 无改写，`git diff --check` 通过。没有把历史全量测试计数当作本轮复测；Kernel/Runtime/地图未改动，工作树未提交。
+
+### 4.29 2026-10-11：内容声明的国家 Event 模板与正立竖排标题
+
+用户要求将 `$NAME$` 等动态本地化字段的含义和值留给权威世界，当前暂缓；新增 `bg_event_temp` 外层、`visible = temp_chi/temp_jap` 与 `common/event_temp.txt` 国家列表，并提供重命名后的中式背景和新日式背景。此前 GUI 虽能读到外层语法，但未消费模板选择条件、同名窗口绑定会被判为歧义，`visible` 的已有 Widget 语义仅为静态布尔值，不能把这种“读过语法”宣称为已实现选择。
+
+- GUI 解释器显式消费 `bg_event_temp`，要求单一非空 visible 条件并保留来源诊断；每个条件变体拥有独立的 Window、按钮模板与位置资源。同名窗口绑定逐变体应用，不按扫描顺序取其中一套。实际布局/文字/列表/裁剪使用条件上下文唯一选择；无匹配或多重匹配不绘制，调用端给出原因。拖动依据实际被选根 Widget，不再取逻辑名字对应的第一份声明。
+- 新增通用 `GuiConditionGroups`，复用共享 `ParseStructuredText`，不新增 Lexer 或国家业务规则。读取 `event_temp.txt` 的具名标量列表，重复列表值只做成员去重，重复定义/非赋值/嵌套赋值拒绝，加载失败不部分替换既有数据；不改写用户列表。国家 tag 在测试应用由当前主体的权威 `dillen.country.identity.source_tag` 提供，GUI 内没有 CHI/JAP 特判或其他国家默认归类。
+- `eu3dialog.gfx` 将原二号背景引用改为 `GFX_bg_event_chi` 并声明 `GFX_bg_event_jap`，均直接指向 `gfx/interface/event_bg_temp` 中对应 DDS。按实际 820×680 背景核对日式框：正文左侧 x36/y44、326×546，图片右侧左框 x388/y42、194×378 并等比例包含，标题右框 x600/y48、92×370。中式布局保留既有内容区；未改写背景 DDS 或事件/CSV 正文。
+- 新增通用 `writingMode = vertical_rl`：字形正立、从上往下，满列/显式换行后向左，保留空列并与父裁剪相交；长标题不通过将整条横排文本旋转来实现。日式标题使用 `.gfx` 声明的 NSimSun 22 像素黑字，正文保持 NSimSun 13 像素。新增独立字体请求，修正测试提供器只按字体族匹配的问题，改为字体族/字号/字符集共同唯一匹配，仍拒绝替代字体。
+- 测试内容新增显式 CHI/JAP 主体及 Root 要求，不修改正式历史状态或共享会话 fixture。控制台 `event <id> [subject_tag]` 只选择已存在的测试世界主体，未知/重复 tag 拒绝；省略沿用当前主体。实际 Event 22222 验证日式正文/图片/竖排标题、预览点击不修改 revision、拖动各控件同位移，再切回中式窗口继续原事务回归。执行权限、ROOT/world、Trigger、预算与严格未定义诊断不因换模板放宽。
+- 工程备忘录记录动态 `$字段$` 必须由权威事件上下文及统一 Query/Presentation Binding 提供；`…` 等特殊字符的富文本含义也未擅自定义。当前保留原文，既不删除控制字符，也不从名称、文件或测试常量生成变量值。此项为明确暂缓，不列为动态本地化已完成。
+
+验证：定向 Debug 构建无警告；重建相关 GUI 探针后 **16/16** CTest 通过（含实际应用检查、通用 GUI/路由/文字/资产通路、原生会话/面板、CSV/控制台与架构守卫）。实际 SDL/OpenGL smoke 经控制台输入 `event 22222 JAP`，验证顶层控制台、关闭后原生背景像素及真实资源绘制，通过；保存 `Project-Dillen/build-render/event_jap.smoke.bmp`，视觉检查确认正文左侧、图片右侧左框、标题右框正立竖排、选项居中。91 份 GUI/GFX 语料仍全部解析且无诊断；因用户新增一套真实模板/背景和本轮字体，固定计数同步为 298 窗口、1712 精灵、54 outline 字体，不放松验收。GUI/字体/Test Package 摘要同步更新，原 CSV 字节不变，`git diff --check` 通过。Kernel/Runtime/地图未改动，不把此轮 16 项定向测试当作全量基线；工作树未提交。
+
+### 4.30 2026-10-11：玩家模板上下文与测试默认 Event 接收主体修正
+
+用户反馈 `event 1000060` 仍显示中式模板，随后明确：正式模板只看玩家所游玩国家的 tag，不看事件的 tag；测试时默认玩家 tag 等于事件 tag。核对原生 `SF_Japan_Massacring.txt:39`，该事件 ROOT Trigger 明确声明 `tag = JAP`。上一轮程序省略控制台 tag 时仍沿用初始 CHI 主体，且直接用主体选择模板，两处均不符合确认规则。
+
+- 测试应用分离 Event `subject_` 与 `player_`。ROOT/Effect 参数仍绑定事件主体；GUI 条件上下文只读取玩家实体的权威 `dillen.country.identity.source_tag`，再查询既有 `event_temp.txt`。玩家与主体不同也不改变 ROOT 或放宽执行资格；GUI/Kernel 不加入事件 ID、国家或模板特判。
+- `event <id> [subject_tag] [player_tag]` 默认从已解析 Predicate 树中取 ROOT 必须成立的 AND 分支中的正向 tag 赋值作为测试主体，默认测试玩家等于该主体。NOT、OR、其他 Scope、选项 Effect、标题和文件名均不用于推断。无明确固定 tag 的显式调用事件沿用当前调用主体；冲突须显式指定。两个可选 tag 只选择已经声明的测试实体，不创建任意国家或正式玩家。正式游戏由会话提供玩家身份，不采用测试默认规则。
+- 在打开面板前验证候选主体、玩家和唯一模板；无效玩家不替换当前面板或调用上下文。控制台回显及右侧测试状态分别显示主体/玩家，便于检查二者不被混用。`event 1000060` 默认主体 JAP、玩家 JAP、日式模板；`event 1000060 JAP CHI` 保持主体 JAP、改用 CHI 玩家与中式模板。
+- 应用检查新增实际 1000060 默认选择、玩家/主体分离、无效玩家保持原面板、嵌套 AND 与 NOT/OR/其他 Scope 排除、冲突 tag 拒绝；继续执行既有预览点击拒绝、拖动、真实事务、Trigger、预算及未定义业务回归。1000060 尚未登记业务程序，仍仅预览，模板正确不代表其战争等语义已实现。
+
+验证：Debug 构建通过，无警告；**16/16** 定向 CTest 全部通过。真实 SDL/OpenGL smoke 改为经控制台输入不带 tag 的 `event 1000060`；首次运行暴露一处测试关闭控制台后的旧 22222 身份断言未同步，修正后完整重跑通过，不删除断言或降低验收。帧缓冲核对日式背景，保存 `Project-Dillen/build-render/event_jap.smoke.bmp`，视觉检查确认“南京·百人斩”在右侧框正立竖排、正文左侧、真实图片右侧左框、选项文字居中。原生 GUI/GFX/DDS/CSV 本轮未修改，工程备忘录与测试 README 同步玩家权威规则；Kernel/Runtime/地图未改动。
+
+关闭旧测试进程 26908 后重新构建；可见窗口启动曾被中断，用户要求继续后已实际重新打开并通过 Win32 验证本程序的可见标题窗口（本次 PID **6708**、句柄 **3869804**），启动 stderr 为空。只验证自己的进程/窗口，不以 .NET MainWindowHandle 为零误判未打开，也不重复启动窗口。按 ~ 输入 `event 1000060`、回车、再按 ~ 即可人工查看。工作树未提交；不将这 16 项定向回归宣称为全量基线。
+
+### 4.31 2026-10-12：CHC 模板与新版 JAP 背景布局接入
+
+用户新增 `bg_event_chc.dds`、`temp_chc = { CHC PRC }` 和 CHC GUI 变体，并调整 `bg_event_jap.dds` 的框线。进一步确认 CHC 内容位于左页下方，上方左框为图片、右框为竖排标题。核对实际两张 820×680 DDS 后，仅修改布局和资源引用，不改写纹理或事件语义；CHI 变体保持原布局。
+
+- CHC 原 GUI 仍引用 CHI 背景并复制其布局，现改为独立 `GFX_bg_event_chc`，在 `eu3dialog.gfx` 显式声明对应 `event_bg_temp/bg_event_chc.dds`。图片槽位 x32/y42、242×264，等比例包含；竖排标题 x298/y44、64×244，复用既有 NSimSun 22 像素 `EventTitleVertical`；正文 x32/y334、328×258；按钮 x72/y602、既有 250×28，步进仍为 30。右页报纸原有印刷内容不覆盖控件。
+- 新版 JAP 图片槽位由 194×378 扩大到 232×378，位置 x388/y42 不变；竖排标题右移到 x642/y48、48×348，副标题槽位改为 x642/y402、48×16。左页正文及按钮保留既有位置，标题与图片均留在新框线内。不添加字体样式、旋转图片或重画背景。
+- 测试内容显式增加 CHC 国家主体及 Root 要求，控制台 `event 22222 CHC` 可查看该模板；只扩展独立测试世界，不修改正式历史、玩家身份来源或模板选择规则。GUI 仍以玩家权威 tag 选择模板，未定义 Event 效果仍拒绝。GUI/GFX Asset 摘要和 Native/Test Package 摘要同步更新，严格校验继续开启。
+- 绑定探针核对三套模板各自图片、标题、正文、背景 DDS 和选项位置资源；应用检查 CHC 的真实本地化文字、资源绘制及点击拒绝。91 份 GUI/GFX 仍无解析诊断；因新增真实 CHC 窗口/背景，固定计数更新为 299 窗口、1713 精灵，outline 字体仍为 54，未放松计数验收。首次绑定探针错误地从动态 sprite 覆盖值检查静态背景，修正为读取原生静态定义，并继续实际 DDS 验证；没有改动 GUI 解释器行为。
+
+验证：定向 Debug 构建通过，无警告；修正探针后完整重跑 **16/16** CTest 通过。真实 SDL/OpenGL smoke 验证新版 JAP 的 `event 1000060`，再绘制 CHC 的 `event 22222 CHC`，逐帧核对背景实际像素并保存 `event_jap.smoke.bmp`、`event_chc.smoke.bmp` 到 `Project-Dillen/build-render`。实际截图检查确认 CHC 上方左图/右侧正立竖排标题、下方正文与居中选项；新版 JAP 图片填入扩大后的框、竖排标题位于右侧窄框，无叠加到固定报纸内容。两张源 DDS 的 SHA-256 在操作前后保持一致，CSV/事件正文/Kernel/Runtime/地图本轮未改动，`git diff --check` 通过。不将定向测试宣称为全量基线。
+
+已关闭旧测试进程 6708 并重新打开可见窗口（本次 PID **56280**、句柄 **9833116**），通过本进程 Win32 可见标题窗口确认，启动 stderr 为空。按 ~ 输入 `event 22222 CHC` 或 `event 1000060`、回车、再按 ~ 查看；主体和玩家回显可检查模板上下文。工程备忘录与测试 README 同步新布局和测试用法；工作树未提交。
+
+### 4.32 2026-10-12：原生 Event Trigger 严格绑定与 Effect 未定义字段盘点
+
+用户确认界面无误并自行微调 GUI，要求检查 Trigger 条件是否能全部解析，再统计未知 Effect 业务字段。本轮以统一原生前端及当前 `.dsource` 为事实源，不使用原引擎逆向推断 Dillen 规则，不修改 GUI 或源游戏文本。
+
+- 扩展只读 `native_corpus_inventory --semantic-fields`：每个 Trigger/Effect/选项字段调用真实 `BindNativeSourceDocument`，报告 Source Map 与拒绝原因。隔离检查明确不包含身份登记、Schema 解析或世界求值；保留实际选项身份检查。另用临时 CST 副本剔除布局声明的选项显示/AI/身份元数据，独立检查 Effect 正文，避免 `option_id` 缺失的短路遮住操作错误。不给真实文档补身份，也不放宽登记或提交规则。
+- Effect 原始观察增加完整父路径和位置，不把 `CHI/数字/区域名` 块全部当业务操作，不把嵌套 `name/duration/which/value` 当叶操作。非 ASCII 键的审查名以 `hex:` 保留原始字节，原文不转写；已有不带新选项的 inventory 输出逐行保持一致，空筛选仍以 exit 8 拒绝。
+- 实测 106 份 Event 文档，101 份完整结构、5 份 token-only 恢复；完整结构索引 1257 条交互定义、910 个 Trigger、1895 个选项。**0/910** Trigger 通过字段语义绑定：通用布局没有运算符声明，专用声明不会跨文件隐式生效。实际 1000060 的 tag/war_with/has_global_flag/CHI/year 都报告未定义；测试提取 tag 选择默认主体不是执行 Trigger。没有 Trigger 的三条原生执行样例不抵消此缺口。
+- 严格选项字段只有 **3/1895** 通过，其余缺独立 `option_id`；独立 Effect 正文 **136/1895** 可绑定，其中 133 条剔除元数据后为空、3 条为已确认操作，不能冒充 136 条业务已实现。未进入 Schema/运行时求值，不把这些结果作为可执行数量。
+- 汇总得到 143 个 Trigger 词项/形态、5558 次观察；Effect 598 个词项/形态、9865 次观察，只有 3 次操作在所在文档拥有声明。根级 Effect 501 个键/形态分为纯数字块 243、与现有国家身份表字面匹配的块 77、其他具名块 129、标量字段 52。52 个标量中有 3 个已有专用契约、49 个没有确认规则；具名块还混合 Scope、区域与复合操作，不当作同数量 opcode。
+- 明确通用 Native 绑定边界：参数只支持四种标量；复合 `check_variable` 参数、类型化 Reference/Enum/Object/List 参数及带标量目标的关系查询，不能仅靠为关键词增加空声明。Kernel/IR 的已有完整类型及 Scope 能力不等于 Native 参数通路完整。所有业务的比较、状态初值、缺失、单位、作用域和生命周期仍需内容契约，不按原引擎规则盲补。
+
+完整可审阅矩阵保存 `Project-Dillen/debug/native_event_semantics_20261012.tsv`，共 **741** 行，包含所有词项、形态、频次、根级/嵌套位置、声明情况与来源；逐块诊断及父路径保存在 `Project-Dillen/build-render/native_event_semantic_inventory.tsv`。`NATIVE_EVENT_DECISION_AUDIT.md` 增加本轮结论、49 个根级未知标量清单、嵌套-only 条目及高频复合操作。`cir_global_flag` 的 9 次使用保留独立拼写，未猜为 clr；133 条空正文、Scope/参数观察也没有抬高业务覆盖。工程备忘录只同步阶段验收与设计边界，统计/debug 细节留在本节及审查报告。
+
+验证：Debug 构建通过，无警告；五项定向 CTest（共享原生布局、原生语义绑定、通用交互、Object、Query/Scope）**5/5** 通过。新审查命令、旧输出逐行一致、空筛选拒绝及 741 行矩阵核对通过；`git diff --check` 通过。本轮没有重跑 GUI/地图/全量基线，也未改用户的新 GUI 布局、游戏文件、Kernel 或 Runtime；审查工具链接 Authoring 以复用真实绑定器，不增加运行期游戏机制。工作树未提交。
+
+### 4.33 2026-10-12：以用户条件词条接入原生 Trigger，未定义项先询问
+
+用户提交根目录 `条件类词条.txt`，要求按其中定义解析，未收录条件须询问。原词条和最新用户 GUI 布局保持不动；词条不是第二套词法解析栈，也不是让 Kernel 按游戏关键字分派的理由。
+
+- 完成 Event 143 个词项/形态与词条的只读对照，30 项有词条定义；标题/示例计 77 个独立拼写。对照表 `Project-Dillen/debug/native_event_trigger_glossary_20261012.tsv` 保留条件来源行、定义原文、实际来源/频次和接线状态，区分条件、Scope 候选和复合参数成员。初审的 741 行总矩阵仍作为接线前快照，不抹掉旧证据。
+- 通用绑定增加 `assignment_compare`：仅可用于 `compare = source`，使赋值号按内容声明表达阈值（如 ge），而显式 !=/< /<=/>/>= 保持自身含义；旧声明的赋值仍为相等。非法/空比较、固定比较混用、Effects/Object membership 的误用保持严格拒绝。整数阈值 3 的真实 Query 覆盖等于边界及高于边界，不只验 IR 枚举。
+- 增加通用 `related_field` 原生下降：必须明确 relation 及 incoming/outgoing，从当前 Scope 遍历已存在关系，在到达端点比较声明字段，复用已有 Exists/Relation/Compare。没有新 Kernel opcode，没有重复的所有者/控制者字段。不存在匹配关系为 NoMatch；缺失主体或字段不静默变假。整体否定用 NOT，不能把“某个不同端点存在”误当成“目标端点不存在”。关系及每个比较都保留 Event Source Map。
+- 游戏 `.dsource` 接入五个定义明确且已有权威结构的条件：tag→当前国家 identity.source_tag，province_id→当前地块 geography.source_id；is_core→outgoing core_on_region，controlled_by→incoming controls_region，owned_by→incoming owns_region，并比较端点身份。is_core/owned_by 当前 Event 未出现，但声明遵循用户词条，不凭目前频次发明业务。tag 不改为玩家模板 tag，也不永远读 ROOT。
+- 现有原生 Event Session 夹具显式增加 JAP 身份及 required Component，同步夹具包摘要为 `290572373032d433036e542ffa9b5edec173f51cde7329655b5a1ecc1120d8a1`。使用实际通用 `.dsource`、冻结 Schema 和权威世界验证 tag 的 Match/NoMatch、AND/OR/NOT、字段名大小写、Missing、Source Map 与只读性；不把测试输入当正式历史初值。原有三条执行 Event 及存档路径仍通过。
+- 关系 Query 测试在真实世界添加 front→back，分别验证 outgoing/incoming 的端点读取、完整 NOT 与无关系不匹配；移除后重新查询为 NoMatch，证明没有隐藏的第二份关系真相。临时关系在同一测试内移除，不修改后续既有夹具语义。
+- 重新执行审查：仍为 106 份文档/101 份结构化/5 份恢复、1257 条定义、910 个 Trigger、1895 个选项。Trigger 字段绑定 **5/910**（nuke_events 18051–18055），不再是 0；tag 1143、province_id 630、controlled_by 37 次拥有声明。但仍只算字段绑定，不算完整事件可执行，未定义嵌套 Scope/条件使整体拒绝。选项 3/1895、Effect 正文 136/1895 不变，空正文不冒充业务支持。
+
+已提问 owns 的核心/所有权冲突、controls/faction/government/ai 的定义及 ROOT/FROM/THIS/controller 上下文规则；另将其余 20 个未收录标量（含 is_threatend 是否为显式别名）及复合 check_variable 提交用户补充。has_global_flag 是已有确认规则的普遍接线缺口，不重复索要契约。词条里的不确定人力条目、total_offensives 示例拼写冲突不自动接受；其他已定义条件仍需权威状态/关系/参数接线，尤其不能把派生计数保存为伪权威状态或猜测世界时钟。
+
+审查报告以新增词条接入章节作为最新结论，旧 0/910 表明确标为初审快照；工程备忘录仅同步设计规则。本轮无游戏 Event 正文、CSV、GUI、地图、Kernel 或 Runtime 改动，不关闭当前测试窗口，不更改用户词条的编码/换行。
+
+验证：Debug 构建通过，无警告；九项定向 CTest（architecture_guard、native_source_layout、native_state_binding、native_event_session、native_semantic_binding、semantic_query_scope、semantic_interaction、semantic_object、semantic_scope_effect）**9/9** 通过，词条对照 143 行及 5/910 最新字段结果核对通过，`git diff --check` 通过。新增身份夹具首次按严格摘要校验拒绝，更新对应夹具包摘要后保持校验开启，原有 Event 执行和存档回归通过；不改校验策略。未重跑 GUI/地图或全量基线，未提交工作树。
+
+### 4.34 2026-10-12：确认条件及行为来源／受体接线，验证节奏改由用户决定
+
+用户确认 owns 是领土所有权、is_core 是核心，并确认 controls/faction/government/ai。核查原生 Event .txt 没有 ROOT 字段，纠正此前把内部主体称呼与文本关键字混用的表述。FROM／THIS 统一表示显式行为来源／受体，征服只是其中一种场景；THIS 不是当前 Scope，也不自动使用事件主体。用户另确认 controller 从当前省份进入实际控制国家，不取所有者，角色绑定不随之改变。
+
+- 原生 Event 布局接入上述五个叶条件及 FROM/THIS Predicate 和 Effect Scope、controller Predicate Scope。两个行为角色显式声明为国家 Entity、zero_or_one、Missing 策略，和 subject 分开传入。进入 nested FROM/THIS/controller 后普通 tag 仍读当前 Scope，角色访问只读调用上下文；没有 ROOT 运算符或国家/事件 Kernel opcode。
+- owns/controls 沿已有关系匹配 geography.source_id；faction 沿新增原生外交合同 in_faction 匹配 faction.identity.identifier，不在国家上另存阵营副本。government/control 两个必要国家 Component 只声明 String identifier/Boolean ai，均 required 且无默认值；没有伪造正式政府、AI 模式或阵营初值，没有接入完整政治/外交机制。已批准的 dissent Effect 增量也接入通用布局，Trigger 的 dissent 比较规则仍待确认。
+- Typed Relation Scope 原来没有验证遍历起点是否匹配该方向要求的端点类型，错把 country 当 province 可空匹配掩盖错误。补通用 Resolver 校验，并将 Native Scope 的关系步骤 Source Span 指向实际 Event 块，不增加游戏分支。错误类型拒绝为 Source Map 诊断；控制集合为空按声明的 Exists 为 NoMatch，来源/受体缺失为 Missing，不被 NOT 翻转成授权。
+- 现有 Native Event Session 夹具增添明确的来源 CHI、受体 CHC、省份 630、阵营 axis；JAP 是事件主体/控制国，CHI 是省份所有国，CHC 是核心国，三种事实故意不同。通过现有探针检查 owns/core/controls 不混同、阵营/政府/AI 读取、FROM/THIS 嵌套与返回当前帧、controller 与所有者区分、角色缺失/错类型/超基数、ROOT 与标量 FROM 不被当成支持。删除控制/阵营关系后查询立即变化，Save/Load 后恢复，不维护第二份真相。
+- 暂存事务覆盖主体、来源、受体分开执行：dissent 从 10/20/30 依有序主体与选项 Effect 达到 23/26/39，嵌套 THIS 后恢复来源帧；来源缺失导致整笔拒绝、前置主体写入不泄漏。复用现有绑定与事务入口，未给真实原文补身份或放宽资格；coup_by/relation/alliance_with 等业务和标量 Reference 仍严格未定义。
+- 必要原生合同与夹具包继续严格摘要校验：country_contracts 为 `5ace6726f92bd109bafa9df52930b495785a3cfd8bb7efee2df802d8a2596e17`，diplomacy_contracts 为 `d7ac00519e31c621f0605e32cfaa0262d38b704051be0a1c4118ad8417919404`，fixture 为 `2f31b43853035dcc1f670753810c974a208e24f6680cf1742857cd8c1287e6e4`。新外交合同包使用独立 diplomacy_contracts.dpackage 名，避免与零挂载前缀下的 map packages/contracts.dpackage 覆盖。夹具关系定义放入正常 relations/definitions 发现路径；不更改目录加载/摘要策略。
+- 用户调整验证节奏之前已完成 Debug 构建及现存 Native Event Session 执行；字段审查结果 Trigger **184/910**、严格选项 **3/1895**、独立 Effect 正文 **148/1895**（133 空、15 非空）。未把字段接受等价为完整 Event 可执行。143 行词条对照新增后续确认列，保留 owns 原词条核心表述的原文证据，并以用户后续规则优先；剩余 20 个标量及 check_variable 契约未确认，不再重复询问已确认项。
+
+用户现明确要求：**探针验证时机听用户安排，不要每个业务分支自行运行**。收到指示时本轮运行的探针已结束，无后台探针；此后没有继续启动探针、CTest 或集中运行验证，仅完成内容声明、Source Map 及文档静态收尾。旧 §4.33 的 9/9 属于前一版本，本轮尚无新的集中回归/全量绿色结论；不会沿用旧结果冒充当前基线。保留既有测试代码供用户指定时集中使用，不新增逐业务探针。GUI、地图、Event 正文、CSV、根目录词条均未改动，未提交工作树。
+
+### 4.35 2026-10-13：按补齐清单与效果词条接入旗标、变量及 Scope 类型约束
+
+用户已填写根目录 Trigger 清单并新增效果词条，后续确认 dissent 读当前 Scope 国家，变量按当前 Scope 归属、允许一位小数、未赋值条件为假；change_variable 遇未定义键以 0 初始化。S04 党派机制暂不接入。本轮不改词条原文或用户填写的定义，只在清单 §7 追加接线状态、后续确认及仍含糊的规则。
+
+- 通用 Event 声明 has_country_flag、has_province_flag、has_global_flag、dissent、check_variable；Effect 声明国家旗标设置／移除、省份旗标设置、全局旗标设置／移除、set_variable、change_variable、government。旗标存储复用当前主体的 dillen.script.flags，新增 dillen.script.variables 仅声明 required Object 字段，无伪造具名变量或正式历史初值。global 操作需要显式 world 角色；追加在已有行为角色之后，保留原角色序号。
+- Native 参数不再只接受根标量：argument_field/value_field/value_type 声明复合操作数，缺字段、重复、裸项、未知参数和类型错误严格给出 Source Map。键值不随运算符匹配规则大小写折叠。decimal_places 显式限制可表示的小数位，不四舍五入；尾随零、科学计数法及前导正号按数值处理，数值解析不依赖系统 locale。
+- 类型化 ObjectGet 复用已有表达式图与求值器，缺键默认 Missing，类型错误 Fault；可声明同类型默认表达式，仅缺键时求值。check_variable 下降为有序 contains AND get 比较，缺键 NoMatch 而非零；change_variable 下降为 get（内容声明 fallback=0）＋Add＋ObjectSet＋SetComponentField。已有值不重置，后续同笔 Effect 读取暂存新值，异常不部分提交。整个 Object／主体状态缺失仍严格诊断，未隐式装配 Component。
+- 新的 scope_type 通过通用 required_entity_type 进入 Semantic Scope；静态未知／不同类型拒绝解析，运行时核对真实 Entity 身份，错误类型不会变成空集合。沿当前国家／省份约束旗标归属，related_field 的叶约束作用于到达端点；不把国家或游戏关键字写入 Kernel，未改正常关系真相源。
+- 通用 dissent Predicate 的 `=` 为 ge，专用舰队布局也同步该确认规则；Effect 增量和 GUI 玩家模板选择保持各自语义。government Effect 赋值当前国家的既有 identifier 字段，不发明政府枚举或政治更新机制。
+- 严格包摘要保持开启。按既有 SHA-256 路径／长度／原始字节 framing 维护 script_contracts 为 `a8cf41d22dddebd89276b1117da1670438d641dbf7ab723248e6f7538533f1bd`，fleet_events 为 `5a3cede9993adbf953da90b2911f5061f85c111adc84da5cc393fdf57bbd43ad`。没有运行探针来获取摘要，没有转写原 Event 的编码或换行。
+- 在既有 native_semantic_binding_probe 和 semantic_object_probe 补充声明、Source Map、参数错误、精度、缺键判假、显式默认／错型拒绝、Scope 类型及同笔增量暂存用例；没有新增逐业务探针。**未构建，未运行任何探针、CTest、窗口测试或全量统计**；不沿用 9/9 或 184/910 宣称当前绿色。所有新用例等待用户指定验证时机。
+
+仍需继续的实际缺口：旗标／变量权威主体装配及 history 初始化、国家／省份／全量地区具名 Scope、关系与 Reference 参数、战斗派生状态、Modifier 时钟及随机／AI 调度。land_fort 主体、无战斗时忽略触发、random_list 总和、建筑超限、缺省 duration、vassal 方向及未收录移除／拼写列入清单 §7，未通过猜测或空操作接入。GUI、地图、CSV、原 Event 正文和当前窗口均未动，工作树未提交。
+
+### 4.36 2026-10-13：确认省份要塞与归一化权重，随机分支纳入原子事务
+
+用户确认 land_fort 为当前省份 Scope 的要塞等级，random_list 按总权重归一化，并采用显式持久化 RNG 流、选择与分支同笔事务、失败不消耗流、缺失流严格报错的契约。根目录词条原文保持不动；待定义清单保留历史填写记录，追加后续确认并将这两项标为已确认／接线，不继续重复索要定义。
+
+- land_fort 读取新增原生 dillen.map.buildings 的 levels Object，通过通用 member_key 固定成员比较及已有省份 Scope 类型断言实现 `=` 大于等于。缺键为 NoMatch，不用国家聚合或伪造 level=0；缺少完整状态仍传播诊断。required 容器无默认初值，未偷接建筑增级／截断规则或历史导入，未更动地图渲染／几何事实源。
+- Native 新增通用 effect_choice 角色，由 `.dsource` 声明 RNG 流与 integer 权重类型。任意正总和按权重归一化，重复权重保留独立顺序分支，零权重不可选；空列表、全零、负权重、非整数字面权重、错误块及总和溢出严格拒绝。每个分支仍经同一 Effect 绑定器，嵌套选择可组合，零权重也不绕过未知业务检查。当前通用 Event 显式声明流 dillen.events.effects，不依据 Event ID 或国家推断随机源，不隐式创建／设定种子。
+- Kernel 仅增加通用 Effect Block 的 selectionStream／weights；Authoring 同时可显式书写 rng_stream／weights／子块。维度、总和及与直接 effects／sequence 的互斥在解析／冻结路径校验，依赖闭包照常遍历所有子块。没有 random_list／land_fort 游戏词条或国别判断进入 Kernel。
+- Runtime 使用有预算限制的拒绝采样消除取模偏差，只执行一个正权重分支。必要时多次取样的计数与预算均被记录；先在暂存世界推进流，再运行选中分支，保证嵌套／连续抽样不重读旧计数。分支失败、计数溢出或预算耗尽不提交任何前序效果／RNG 变化。普通 Algorithm 的命令批也用局部未提交 RNG 变更记录，使显式创建／推进及后续选择、随机谓词看到同批新状态；这不是新的持久化事实源。
+- 复用既有 RNG seed／drawCount 存档和 WorldCommand 事务，不改变存档编码，也不宣称已实现交互选择的语义级 Save/Replay。错误保留本次原生分支／选择 Source Map。
+- map/contracts 内容摘要静态维护为 `aeb353108d0f6575fc31b24d37234a9b4f4f52d08b69f1c36722855287e54c47`，原摘要 framing 对照一致，严格摘要校验没有关闭。未改任何原 Event／CSV／纹理文件的编码或换行。
+- 已有 native_semantic_binding_probe 增加省份固定成员、超过 100 的总权重、零权重、嵌套、Source Map 及非法输入；semantic_object_probe 增加显式流、按权重选中、零权重不选、缺流、失败回滚、预算／计数溢出；semantic_scope_effect_probe 增加普通 Algorithm 同批创建流与连续选择计数一致性。未新增逐业务探针，**没有构建、运行探针、CTest 或窗口测试**，不更新历史 184/910 等统计，不宣称当前绿色。
+
+仍缺权威建筑状态装配／历史初始化及场景种子／流创建；具名省份 Scope、其他随机块、动态 AI 权重、建筑增级上限、战斗派生状态与交互语义重放不在此次确认中，继续严格区分“已有定义”“已接线”“数据可用”“已运行验收”。GUI、地图外观、当前窗口和用户其他工作保持不动，未提交。
+
+### 4.37 2026-10-13：纠正已定义／待实现分类，按任职关系接入人物条件
+
+用户指出国家标识、省份 ID、具名地区、owned/neighbor 集合、Modifier 与人物规则早已写明。重新逐项核对 T10—T12、S01—S03、S05—S07，确认这些不是新的定义请求；前述状态说明没有明确区分已定义与未接线，且清单顶部仍保留旧“请补定义／尚未普遍接线”描述，造成误导。
+
+- 纠正清单日期、历史计数、填写提示及小节标题，保留用户原始答复与问题来源；新增“已定义项目的实现责任”说明。完整地区列表包括 #SF-Editing、去重／重叠规则、owned 包含控制、province 邻接含海及跨海、country 邻接依控制权排除海、Modifier 过期／未初始化／缺失判假、人物稳定 ID 与任职关系，都直接作为实现输入，不再次向用户索要。
+- 本次先接入 head_of_state/head_of_government 两个人物条件，复用通用 related_field 和类型化 Scope，分别沿当前国家到当前任职人物的关系比较 dillen.person.identity.source_id。数字不是内部 Entity ID，关系不存在为 NoMatch；两种职位不混同，不以姓名或人物存在代替任职，不保存额外的国家任职者编号缓存。
+- 必要原生合同增加两种 country→person 关系和 required Integer source_id 身份字段，无默认人物、编号或正式任职初值。country_contracts 摘要静态维护为 `1a3c3afff5751ec026fa9c81a776e0f0132ccf9a31ae2c2e5616962eedcc9830`，script_contracts 为 `061e7a3f53ace3412304a9b7c53ccebd62feecf9616d219cb9d7ba0a442288db`，旧摘要 framing 对照一致，严格摘要校验保持开启。
+- 既有 native_semantic_binding_probe 增加职位关系区分、人物类型／原文 ID 比较及 Source Map 用例；没有新增探针、构建、运行验证或覆盖率统计，也没有修改 Kernel／Runtime。人物身份和任职的权威加载尚未完成，不把声明绑定当完整运行验收。
+
+国家／省份／地区及 owned/neighbor Scope、Modifier 查询仍待实现，应直接按已给清单推进，不能标作待用户定义。真正空白／明确暂缓及新增 Effect 的未给出细节单独处理。GUI、地图、CSV、原 Event 文本、原词条及当前窗口保持不动，未提交。
+
+### 4.38 2026-10-13：先接原生静态定义，封存新增事件接线
+
+用户确认先建立基础定义和历史世界状态，Event/Decision 新增业务接线暂时封存，保留既有成果。本轮只推进静态资料，未改地图、GUI、CSV、Event/Decision 文本或历史文件，也未提交。
+
+- 新增通用 native_definition_binding：`.dsource` 描述取项路径、键身份、父键引用、源序号及字段来源，使用现有递归 Static Schema 读取 Object/List 并产出相同的 Static Definition draft。沿既有合成、类型检查、引用冻结和 Runtime Catalog 管线登记；未知字段／类型不符／结构不完整继续来源诊断。没有业务关键词、国家常量或新领域 opcode 进入 Kernel。
+- common/static_contracts 声明建筑、意识形态组／成员、政府、职位、国家注册与部长 Schema；common/static_content 的两份 `.dsource` 直接读取原文件，不制作第二份源内容。建筑声明11项、意识形态3组10项、政府20项、职位10项、国家注册142项为静态文本盘点，**不是本轮运行覆盖率**。国家源文件133份，共享路径不合并国家身份；未注册的 EFgovernment.txt 不自动加入。
+- 用户确认人物重复覆盖，同记录字段／同文件重复记录采用后项；跨文件整条人物 Definition 按 countries.txt 的显式注册顺序由后文件替换，非字段递归合并。共享文件以首次引用确定顺序，只加载一次。实现与扫描先后无关，顺序源缺失／文件未列入／同优先级歧义拒绝，记录获胜原文 Source Map。
+- 新增显式 UTF-8/GBK 语法视图，GBK 在词法分析前转换，避免尾字节 0x5c 被当转义；所有 token、AST、诊断映射回原始字节偏移和行列，含 CR/CRLF。原文件编码、换行和指纹不改写。GBK 当前使用 Windows 转码，其他平台明确拒绝，不猜编码。
+- Root Ruleset 可显式 all 选择静态定义；仅在 Package Lock 确定后展开被锁定包的具体身份，再冻结最终 Ruleset。Extension 不得借 all 绕过增项策略。Kernel 数据结构和旧指纹算法未改，未选择 all 的闭包保持显式选择。
+- 本轮源包新增严格内容摘要：static_contracts 为 5497ef38a53c65f9fc01c32bad52d33dbbfddf34ff3c66f8a026ed70b22ec2d0（7源），common.static_content 为 3f4699924aa23909db035c2b18a5fcacb8f9bdacfdc5b38d679078c77dc332e8（141源）；既有包摘要未改。新静态夹具摘要为 15f576e85c3e4fe5803b9d3ef7e8283a60856e76d6f35091d9c560f0b32a8937。
+- 既有 static_definition_table_authoring_probe 增加多布局、国家共享路径／独立身份、字段后项、与目录顺序相反的文件覆盖、结构化类型和错误诊断；native_source_layout_probe 增加显式编码和 GBK 转义尾字节／原文定位用例。**没有新建逐业务探针，没有构建、运行探针、CTest、窗口或覆盖率审计**，不引用旧绿色结论。
+
+仍需分开处理：完整国家静态 profile（颜色、命名池、编制模板等）、军事人物／履历、独立政党、资源声明及完整历史初始化。部长日期只保留文本，不决定可用／任职；职位特质只保留标识，不自动施加 modifier。minister_types.txt 中重复 decay 的合并／覆盖规则已向用户询问，未猜测。加载根、include 过滤与 all 选择说明见 NATIVE_SOURCE_LAYOUT.md 的 Native static Definitions。
+
+### 4.39 2026-10-14：保留重复 decay，接入部长特质静态参数
+
+用户明确 decay 是数据加成／减成声明，不得按重复字段覆盖，不同内层科技键的多个块必须全部保留。此规则不撤销人物重复项覆盖：人物身份、职位字段的既有覆盖策略保持原样。
+
+- 原生静态字段增加通用 repeat = collect，仅适用于显式 field 来源与 List Schema。每个原文块按元素 Schema 读取，顺序追加到列表，字段级策略优先于该记录的 reject／last。单块也作为单元素列表；缺失可选字段不凭空生成容器。没有在 Parser 以 decay 拼写分支，也没有修改 Kernel／Runtime。
+- common 内容声明 minister_types.txt 的独立静态 Definition 类型，源键、42种已出现的数值参数与 decay 列表由原生 Schema 描述。decay 元素为科技键→Decimal 的对象，目前声明25个原文科技键。88个特质块是静态文本盘点数量，不是运行验收覆盖率；新科技键或参数未声明仍来源诊断，未追加通配硬编码。
+- 不合并、不覆盖、不去重、不求和：不同科技及正负值完整保存，同科技跨块也原序保留数据；同科技项最终如何组合仍不能由导入器暗定。该步只读取静态参数，尚未计算世界中的 modifier、生效时间或实际科研数值，也未改变部长职位特质的标识存储。
+- 既有 static_definition_table_authoring_probe 及其夹具增加不同键／正负值／同键跨块、单块、覆盖策略隔离、reject／last 下收集仍成立、未知科技键／非法数值／非对象等用例。**未构建、未运行任何探针、CTest 或窗口**，验证时机继续听用户安排。
+- 按原 framing 静态维护摘要：common.static_contracts 为 c10feb09da8a9813cfe4e1000c28034cbe89f0ea876ef4015806a5acc8224ebf（8源），common.static_content 为 c22c1b8ba798dd17b3e6cf9f1d5aa1574f189010b35cfc517ccb816f3b3707c1（142源），静态夹具为 414a3e5bf021db389d6e7adf1623721417f57f3ca47390d3cd25a1d9c745f8f2（7源）。原 minister_types.txt、人物文本的字节／编码／换行未动，严格摘要检查保持开启。
+
+§4.38 关于 decay 等待确认的描述是2026-10-13快照，本节与工程备忘录是其最新状态。其他静态／历史缺口仍按既定顺序推进；Event/Decision 新增接线保持封存，未提交。
+
+### 4.40 2026-10-14：国家共享资料与历史关系初始化切片
+
+- 通用 Definition 布局增加 document_from/value 与 document_field，跟随国家注册中的共享原路径读取完整已声明元数据；拒绝绝对路径、父级越界、缺失／不完整文档及跨源包引用。国家 tag 仍决定唯一身份，不按共享路径合并。未知元数据继续原文来源诊断，原 common 文本字节未改。
+- List<Object> 的 entry_key_field／entry_value_field 保留具名模板及命名池的原序、重复键与重复成员；Schema 约束颜色为三个 0—255 整数。graphical_culture、major、duration、last_election 仅为原生数据，不暗中实现政治或选举机制。
+- 历史身份支持声明的文件名 unsigned_integer 与 String／Integer Component 字段，数字省份 ID 不是内部 EntityId；国家标识查找的 ASCII 大小写规则由布局显式启用。批量共享类型化索引，零匹配／多匹配严格报错。
+- 通用 relation 布局声明方向、set/add/remove、远端类型与身份字段；国家首都、省份归属／控制／核心沿既有 Relation Schema 下降，无领域 opcode 进入 Kernel。所有权不等于控制权；重复加核心为集合幂等，未补外交、战争、部队等机制。
+- empty／catalog 为必填的关系基线，原生历史采用 empty 重建声明范围，避免旧固定1936场景关系污染其他日期。未映射关系保留；结果对编译初始世界生成稳定移除／新增差量，并与字段写入同笔事务。跨文件关系范围重叠、类型错误、未知身份或非法值拒绝，失败不返回部分命令。该入口仅用于启动，不能当运行中重载 API。
+- 用户确认 government_in_exile 是流亡政府标识；目前保留语法，尚未附着权威状态 Component，更未实现国家存续机制。dissent、energy 等未给出的基本数据不填默认值。政党／意识形态行为留最后；完整历史 Entity 装配与地图启动配置切换仍未完成，不能写成全量历史验收。
+- 既有 static_definition_table_authoring_probe 和 native_state_binding_probe 补充共享文档元数据、重复命名池、数字身份、不同日期、所有／控制关系分离、核心移除、旧基线清除、原子启动事务、扫描反序稳定性及错误拒绝用例。**未构建、未运行探针／CTest／窗口**，不宣称绿色；测试时机继续听用户安排。
+- 静态维护严格摘要：common.static_contracts 为 ac022cf670a5de5021178bef7f06f66fbbb23b78af39efc82b35bb0cd15d63cb（8源）；common.static_content 为 47d420ce66f4e0c74a46c390ff46497ad5c34b4a56219a66f400eefcf9b36827（142源）；静态夹具为 260e7802a1a1a88355a0c5c3f5a57c8e4fa09768713862272ba8725e6b0feb7e（7源）。未改原生历史／common 原文或当前地图／GUI，未提交。
+
+用户询问旧 Demo 无用则删除。静态引用检查显示 demo/dillen_demo_1_0 仍由 dillen_demo_1_0_probe 和 control_tree_probe 使用；demo/event_test 仍是当前 Event 测试程序的内容／控件来源；country/hoi3_1936 仍由 political_viewer 和 map_mode_debug 加载。上述目录不是无用文件，本轮不删除；后续实际依赖替换并验收后再清理，不能删目录并顺手删回归测试来掩盖依赖。
+
+### 4.41 2026-10-14：原生国家装配、历史启动入口与固定快照清理
+
+- 用户确认登记但当前无领土／无流亡标识的国家保留实体、标非活跃，参与国家条件判假。补齐通用 Static-backed Entity table：明确源包／类型／版本／身份字段，沿现有 Static 合成与引用冻结后生成同一 EntityDefinition，再校验／冻结。按显式 String 类别筛选国家／叛军，RGB 列表按声明 packed_bits 转为既有颜色字段；共享文件不合并身份，缺失值不由绑定器猜造。
+- 原生 country/native 与 history 包建立新的 dillen.native_world_root。身份及颜色从 common 原文生成，归属／控制／核心／首都及流亡标识按指定日期初始化；保持 Scope 的国家／省份身份类型化索引共用，避免每份文件重新扫描所有 Entity。未给出的 dissent／energy 等数据不装默认值，其他历史字段仍保留有序 CST／timeline，未冒充完整游戏业务执行。
+- 初始世界程序由 Root Ruleset 显式声明，复用已冻结 ContextProgram／Effect，不在 Kernel 增加国家 opcode。历史事务之后按稳定 Entity ID 调用，无日期、类型不匹配、非默认选项、环境角色缺失或执行失败拒绝并丢弃暂存会话。原生 lifecycle 程序只计算“拥有省份或流亡标识”为活跃；当前不提供国家存续机制、运行中自动重算或所有权更新钩子，后续领域写入须维护该状态。
+- 通用 subject guard 位于整个条件树之外，避免 inactive 被 NOT 翻成真；predicate guard 和 scope filter 复用同一 Semantic IR 布尔比较。现有 Event/Decision 条件布局、FROM／THIS／controller 条件 Scope 接入 active 门禁。无 Trigger 的显式调用仍按原先确认的特例接受，没有偷偷加主体条件；空量词 Scope 的成员条件为 literal true，但空 AND／OR Trigger 仍来源诊断。
+- 用户允许只拆连写赋值、不改值：修复35份省份文件的38处连写行，包含 CR-only 文本，仍使用原编码；另获准移除 Kotka 文件一处孤立右括号。未批量改写其他源文本编码／换行，也未改变已有数值或日期。省份资料静态编码检查为10639份 ASCII、2份 GBK；布局显式采用 GBK。国家历史102份均 ASCII，显式采用 UTF-8。
+- ALG/MAD/MOR/TUN/LBY 补最小国家登记，profile 暂空，不编造颜色、人物或政治资料；颜色缺失沿既有内容 Schema 的 completion，不由解析器生成默认数值。FLL/RCM 按用户确认只登记叛军，与既有 REB 共用静态资料但身份独立。原生 actor_class 将其与国家实体分离；两份叛军历史只结构保留，不套用国家历史初始化。国家历史当前100条国家 timeline＋2份延期叛军文本，不沿用旧102条国家 timeline 的断言。
+- 静态人物盘点发现 YUE 使用87010／87011、MID 使用804006，未找到对应记录，已询问补齐／修订；不创建占位人物、不接空任职关系。军事人物、其他任职和更多历史状态仍按既定顺序推进，政党／意识形态最后。
+- political_viewer、map_mode_debug、既有 map_mode_probe 统一采用原生历史加载配置，可在窗口入口指定年月日；不改 GPU／CPU 绘制、共享几何、界面布局或政治 Presentation 资源。country/hoi3_1936 的7份固定国家／关系场景文件已删除（34252行），确认无源代码运行引用后清理空目录。demo1.0、Event Demo 及其他仍使用的夹具保留；未删 CTest 门禁、未削减条件断言来掩盖问题。
+- 既有静态 Definition、历史会话及 Event 会话探针补充装配／RGB／共享身份、显式日期、初始化程序、非活跃条件与 NOT、无 Trigger 调用特例的用例；原国家 timeline 用例适配明确延期的叛军文本。**未构建、未运行探针／CTest／窗口**；只有静态源审查、包摘要维护与 diff-check，不宣称当前绿色，也不能把入口迁移写成已运行验证。
+- 严格摘要：common.static_contracts 62b273da1159cc2207600b7105037e81e0186d4edbbecd80aa8254dbf794cd78（8源）；common.static_content 19653eb30424691ec20d6e06e5b415a548db4cd6639be3479e2973c4f8f13592（147源）；country.contracts f564470311dd62a0ca124dbc059403d09f3a56b9e35eab0d2383e57cddb6d38c（12源）；country.native 7ad9c15d32a6cdcec65e9ab2215efdb1f624ce34fa0d95b4593b825f8a76ef38（5源）；history.native 233ddd087ce5bb9daec50f92fa02a18ed75651482ae069b92c638116bda82e27（10745源）。静态夹具／Event 夹具／Event Demo／两份特定事件包摘要同步更新，严格校验未关掉。
+
+§4.40 的“旧快照仍被窗口引用／流亡字段仅保留语法”属于先前快照，本节与工程主备忘录替代其当前状态。现有用户修改保持，不回退、不提交；三个缺失人物记录及更完整的历史机制不能凭猜测收尾。
