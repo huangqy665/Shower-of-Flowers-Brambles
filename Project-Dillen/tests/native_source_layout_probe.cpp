@@ -43,6 +43,60 @@ bool AddGameLayers(FileCatalog& catalog)
     });
 }
 
+bool CheckDeclaredEncoding()
+{
+    const auto parse = [](const std::string& bytes, const std::string& encoding,
+                          std::shared_ptr<NativeSourceDocument>& document, DiagnosticBag& diagnostics)
+    {
+        TemplateRegistry templates;
+        ParserRegistry parsers;
+        NativeSourceBinding binding;
+        binding.name = "test.encoded";
+        binding.pattern = "sample.txt";
+        binding.contentType = "test.encoded.document";
+        binding.textEncoding = encoding;
+        if (!RegisterNativeSourceBindings({binding}, templates, parsers, diagnostics)) return false;
+        templates.Freeze();
+        parsers.Freeze();
+        const auto match = templates.Match("sample.txt");
+        if (!match) return false;
+        const auto* descriptor = parsers.Find(match->parser);
+        ParseArtifact artifact;
+        SourceBuffer source(902, "sample.txt", "sample.txt", bytes);
+        if (!descriptor || !descriptor->parseSource(source, diagnostics, artifact)) return false;
+        const auto* parsed = artifact.As<std::shared_ptr<NativeSourceDocument>>();
+        if (!parsed) return false;
+        document = *parsed;
+        return true;
+    };
+    DiagnosticBag diagnostics;
+    std::shared_ptr<NativeSourceDocument> document;
+    if (!parse("item = yes\r\n", "UTF-8", document, diagnostics)
+        || !document || document->source.Bytes() != "item = yes\r\n") return false;
+    DiagnosticBag invalid;
+    std::string broken = "item = \"";
+    broken.append("\xc0\x80", 2);
+    broken += "\"";
+    if (parse(broken, "UTF-8", document, invalid) || !invalid.HasErrors()) return false;
+#ifdef _WIN32
+    std::string original = "item = { label = \"";
+    original.append("\x81\x5c", 2);
+    original += "\" number = 2 }\rsecond = 3";
+    DiagnosticBag encoded;
+    if (!parse(original, "GBK", document, encoded) || !document->structured
+        || document->source.Bytes() != original) return false;
+    const auto& item = document->syntax.root.entries.front();
+    const auto& number = item.value->entries.back();
+    const auto& second = document->syntax.root.entries.back();
+    return number.span.begin.offset == original.find("number")
+        && number.span.begin.column == original.find("number") + 1
+        && second.span.begin.line == 2 && second.span.begin.column == 1
+        && number.span.begin.source == 902;
+#else
+    return true;
+#endif
+}
+
 std::size_t CountRole(
     const NativeInteraction& interaction,
     NativeInteractionFieldRole role
@@ -73,6 +127,124 @@ bool HasPredicateKind(
         }
     }
     return false;
+}
+
+bool TestPatternAliases()
+{
+    TemplateRegistry templates;
+    ParserRegistry parsers;
+    if (!RegisterSourceLayoutFrontend(templates, parsers)) return false;
+    const auto* frontend = parsers.Find(kSourceLayoutParser);
+    const auto parse = [&](const std::string& aliases, bool expected) {
+        SourceBuffer source(508, "sample/alias.dsource", "sample/alias.dsource",
+            "source_layout = { binding = { name = sample.alias pattern = sample.txt "
+            "content_type = sample.alias " + aliases + " } }");
+        DiagnosticBag diagnostics;
+        ParseArtifact artifact;
+        const bool success = frontend->parseSource(source, diagnostics, artifact);
+        if (success != expected || diagnostics.HasErrors() == expected) return false;
+        if (!expected) return !diagnostics.All().empty()
+            && diagnostics.All().front().span.begin.source == 508;
+        const auto* bindings = artifact.As<std::vector<NativeSourceBinding>>();
+        TemplateRegistry registeredTemplates;
+        ParserRegistry registeredParsers;
+        if (!bindings || bindings->front().patternAliases.size() != 2
+            || !RegisterNativeSourceBindings(*bindings, registeredTemplates,
+                registeredParsers, diagnostics)) return false;
+        const auto root = registeredTemplates.Match("sample.txt");
+        const auto mounted = registeredTemplates.Match("events/sample.txt");
+        const auto another = registeredTemplates.Match("scripts/sample.txt");
+        return root && mounted && another && root->parser == mounted->parser
+            && root->parser == another->parser
+            && root->fileTemplate != mounted->fileTemplate
+            && !registeredTemplates.Match("decisions/sample.txt");
+    };
+    return frontend
+        && parse("pattern_alias = events/sample.txt pattern_alias = scripts/sample.txt", true)
+        && parse("pattern_alias = sample.txt", false)
+        && parse("pattern_alias = events/sample.txt pattern_alias = EVENTS/sample.txt", false)
+        && parse("pattern_alias = \"\"", false)
+        && parse("pattern_alias = /sample.txt", false)
+        && parse("pattern_alias = ../sample.txt", false)
+        && parse("pattern_alias = { sample.txt }", false)
+        && parse("pattern_alias != events/sample.txt", false);
+}
+
+bool TestInteractionIdentityLayout()
+{
+    TemplateRegistry templates;
+    ParserRegistry parsers;
+    if (!RegisterSourceLayoutFrontend(templates, parsers)) return false;
+    const auto* frontend = parsers.Find(kSourceLayoutParser);
+    const auto parse = [&](const std::string& properties, bool expected) {
+        SourceBuffer source(507, "sample/identity.dsource", "sample/identity.dsource",
+            "source_layout = { binding = { name = sample.identity pattern = sample/**/*.txt "
+            "content_type = sample.identity interaction = { item_path = scene identity = key "
+            "predicate = gate choice = option " + properties + " } } }");
+        DiagnosticBag diagnostics;
+        ParseArtifact artifact;
+        const bool success = frontend->parseSource(source, diagnostics, artifact);
+        if (success != expected || diagnostics.HasErrors() == expected) return false;
+        if (!expected) return !diagnostics.All().empty()
+            && diagnostics.All().front().span.begin.source == 507;
+        const auto* layouts = artifact.As<std::vector<NativeSourceBinding>>();
+        return layouts && layouts->front().interactions.front().choiceIdentityField == "code"
+            && layouts->front().interactions.front().commitPredicateField == "gate";
+    };
+    return frontend && parse("choice_identity = field:code commit_predicate = gate", true)
+        && parse("namespace = sample.test choice_identity = field:code commit_predicate = gate", true)
+        && parse("choice_identity = field:code commit_predicate = gate unguarded_invocation_field = direct unguarded_invocation_value = yes", true)
+        && parse("commit_predicate = gate unguarded_invocation_field = direct", false)
+        && parse("unguarded_invocation_field = direct unguarded_invocation_value = yes", false)
+        && parse("commit_predicate = gate unguarded_invocation_field = gate unguarded_invocation_value = yes", false)
+        && parse("commit_predicate = gate unguarded_invocation_field = direct unguarded_invocation_field = other unguarded_invocation_value = yes", false)
+        && parse("namespace = \"\"", false)
+        && parse("namespace = sample::test", false)
+        && parse("namespace = first namespace = second", false)
+        && parse("choice_identity = field:", false)
+        && parse("choice_identity = key", false)
+        && parse("choice_identity = field:code choice_identity = field:other", false)
+        && parse("commit_predicate = unknown", false)
+        && parse("commit_predicate = gate commit_predicate = gate", false);
+}
+
+bool TestContextRoleLayout()
+{
+    TemplateRegistry templates;
+    ParserRegistry parsers;
+    if (!RegisterSourceLayoutFrontend(templates, parsers)) return false;
+    const auto* frontend = parsers.Find(kSourceLayoutParser);
+    const std::string validRole =
+        "context_role = { name = origin entity_type = sample.actor "
+        "cardinality = zero_or_one missing = fault }";
+    const auto parse = [&](const std::string& roles, bool expected)
+    {
+        SourceBuffer source(506, "sample/roles.dsource", "sample/roles.dsource",
+            "source_layout = { binding = { name = sample.roles "
+            "pattern = sample/**/*.txt content_type = sample.roles "
+            "interaction = { item_path = scene identity = key "
+            "subject_type = sample.actor " + roles + " } } }");
+        DiagnosticBag diagnostics;
+        ParseArtifact artifact;
+        const bool success = frontend->parseSource(source, diagnostics, artifact);
+        if (success != expected || diagnostics.HasErrors() == expected) return false;
+        if (!expected)
+            return !diagnostics.All().empty()
+                && diagnostics.All().front().span.begin.source == 506;
+        const auto* bindings = artifact.As<std::vector<NativeSourceBinding>>();
+        return bindings && bindings->size() == 1
+            && bindings->front().interactions.front().contextRoles.size() == 1
+            && bindings->front().interactions.front().contextRoles.front().name == "origin";
+    };
+    return frontend && parse(validRole, true)
+        && parse(validRole + validRole, false)
+        && parse("context_role = scalar", false)
+        && parse("context_role = { name = origin entity_type = sample.actor "
+            "cardinality = zero_or_one }", false)
+        && parse("context_role = { name = origin entity_type = sample.actor "
+            "cardinality = first missing = fault }", false)
+        && parse("context_role = { name = origin entity_type = sample.actor "
+            "cardinality = many missing = guess }", false);
 }
 
 bool TestCustomInteractionLayout()
@@ -169,6 +341,18 @@ bool TestCustomInteractionLayout()
 
 int main()
 {
+    if (!CheckDeclaredEncoding())
+    {
+        std::cerr << "Native declared encoding lost text or original source locations\n";
+        return 25;
+    }
+    if (!TestPatternAliases()) return 23;
+    if (!TestInteractionIdentityLayout()) return 22;
+    if (!TestContextRoleLayout())
+    {
+        std::cerr << "Explicit context role declaration contract failed\n";
+        return 10;
+    }
     if (!TestCustomInteractionLayout())
     {
         std::cerr << "Custom interaction layout failed\n";
@@ -193,9 +377,9 @@ int main()
         PrintDiagnostics(diagnostics, layoutWorkspace);
         return 2;
     }
-    if (layoutWorkspace.files.size() != 2)
+    if (layoutWorkspace.files.size() != 4)
     {
-        std::cerr << "Expected two source layout declarations\n";
+        std::cerr << "Expected four source layout declarations\n";
         return 3;
     }
 
@@ -238,12 +422,14 @@ int main()
     bool sawEvent = false;
     bool sawDecision = false;
     bool sawBelgium = false;
+    bool sawChoiceData = false;
     bool sawAnschluss = false;
     bool sawProvinceEvent = false;
     bool sawNegation = false;
     bool sawDisjunction = false;
     bool sawUppercaseDisjunction = false;
     bool sawWrapperlessDecision = false;
+    bool sawSameNameDecision = false;
     std::size_t interactionCount = 0;
     for (const ParsedFile& file : workspace.files)
     {
@@ -270,6 +456,20 @@ int main()
         sawEvent = sawEvent || (*document)->bindingName == "game.events";
         sawDecision = sawDecision
             || (*document)->bindingName == "game.decisions";
+        const bool eventBinding = (*document)->bindingName == "game.events"
+            || (*document)->bindingName.compare(0, 12, "game.events.") == 0;
+        if ((eventBinding && file.catalog.virtualPath.compare(0, 7, "events/") != 0)
+            || ((*document)->bindingName == "game.decisions"
+                && file.catalog.virtualPath.compare(0, 10, "decisions/") != 0))
+        {
+            std::cerr << "Native layout captured an unrelated mechanism path\n";
+            return 24;
+        }
+        if (file.catalog.virtualPath == "decisions/newcorenativeeffectprobe.txt")
+        {
+            sawSameNameDecision = (*document)->bindingName == "game.decisions"
+                && (*document)->interactions.size() == 3;
+        }
         if (!(*document)->structured && !(*document)->interactions.empty())
         {
             std::cerr << "Recovered source exposes partial interactions\n";
@@ -299,6 +499,12 @@ int main()
                 return 15;
             }
             lastOffset = interaction.entry->span.begin.offset;
+            if (interaction.choices.size() != CountRole(interaction, NativeInteractionFieldRole::Choice))
+            {
+                std::cerr << "Choice projection lost a source block\n";
+                return 16;
+            }
+            std::size_t choiceIndex = 0;
             for (std::size_t index = 0; index < interaction.fields.size();
                 ++index)
             {
@@ -310,6 +516,16 @@ int main()
                 }
                 const NativeInteractionField& field =
                     interaction.fields[index];
+                if (field.role == NativeInteractionFieldRole::Choice)
+                {
+                    const auto& choice = interaction.choices[choiceIndex++];
+                    const std::size_t size = field.entry->value
+                        && field.entry->value->kind == dillen::syntax::NodeKind::Block
+                        ? field.entry->value->entries.size() : 0;
+                    if (choice.entry != field.entry || choice.fields.size() != size) return 17;
+                    for (std::size_t child = 0; child < size; ++child)
+                        if (choice.fields[child].entry != &field.entry->value->entries[child]) return 18;
+                }
                 if (field.predicate.has_value()
                     != (field.role == NativeInteractionFieldRole::Predicate)
                     || (field.predicate
@@ -326,7 +542,11 @@ int main()
                     interaction, NativeInteractionFieldRole::Predicate
                 ) == 1 && CountRole(
                     interaction, NativeInteractionFieldRole::Choice
-                ) == 2;
+                ) == 2 && interaction.layout.subjectEntityType
+                    == "dillen.country";
+                sawChoiceData = interaction.choiceDataFields.size() == 2
+                    && interaction.choiceDataFields[0] == "name"
+                    && interaction.choiceDataFields[1] == "ai_chance";
                 for (const NativeInteractionField& field :
                     interaction.fields)
                 {
@@ -346,7 +566,8 @@ int main()
                     interaction, NativeInteractionFieldRole::Predicate
                 ) == 2 && CountRole(
                     interaction, NativeInteractionFieldRole::Effect
-                ) == 1;
+                ) == 1 && interaction.layout.subjectEntityType
+                    == "dillen.country";
                 for (const NativeInteractionField& field :
                     interaction.fields)
                 {
@@ -367,7 +588,8 @@ int main()
                     interaction, NativeInteractionFieldRole::Predicate
                 ) == 1 && CountRole(
                     interaction, NativeInteractionFieldRole::Choice
-                ) == 2;
+                ) == 2 && interaction.layout.subjectEntityType
+                    == "dillen.map.region";
             }
             if (file.catalog.virtualPath == "events/airbattlelost.txt"
                 && interaction.identity == "922")
@@ -394,14 +616,15 @@ int main()
             }
         }
     }
-    if (nativeCount != 169 || recoveredCount != 10
+    if (nativeCount != 169 || recoveredCount != 9
         || diagnostics.All().size() < recoveredCount
         || !sawEvent || !sawDecision
-        || !sawBelgium || !sawAnschluss || !sawProvinceEvent
+        || !sawBelgium || !sawChoiceData
+        || !sawAnschluss || !sawProvinceEvent
         || !sawNegation || !sawDisjunction
         || !sawUppercaseDisjunction
         || !sawWrapperlessDecision
-        || interactionCount == 0)
+        || !sawSameNameDecision || interactionCount != 1517)
     {
         std::cerr << "Native source classification incomplete: "
             << nativeCount << " documents, " << recoveredCount

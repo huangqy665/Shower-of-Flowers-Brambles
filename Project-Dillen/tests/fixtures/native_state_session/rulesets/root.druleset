@@ -1,0 +1,26 @@
+root_ruleset = {
+    name = sample.native_state.root
+    version = 1
+    required_context_programs = { sample.native_state::sample }
+    required_packages = {
+        requirement = {
+            name = sample.native_state.package
+            minimum_major = 1
+            minimum_minor = 0
+            minimum_patch = 0
+            maximum_major = 2
+            maximum_minor = 0
+            maximum_patch = 0
+        }
+    }
+    required_components = {
+        sample.native_state.identity = 1
+        sample.native_state.values = 1
+    }
+    required_entity_definitions = {
+        requirement = {
+            entity_type = sample.native_state.actor
+            name = sample.native_state.first
+        }
+    }
+}

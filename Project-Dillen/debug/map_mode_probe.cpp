@@ -22,6 +22,7 @@
 #include "presentation_view.hpp"
 #include "query_evaluator.hpp"
 #include "standalone_session.hpp"
+#include "../apps/native_world_session.hpp"
 
 // The map modes, held to the world they colour.
 //
@@ -52,7 +53,7 @@ namespace
 namespace fs = std::filesystem;
 using namespace dillen;
 
-const fs::path kRoot = "Dillen-Game-1936";
+const fs::path kRoot = "Dillen-Game";
 
 // The political palette PoliticalMapProjection produced at 8649b6d1, the
 // commit before it was deleted. Captured -- not recomputed -- so this probe
@@ -101,20 +102,6 @@ std::uint32_t Pack(std::uint64_t declared)
         | ((declared & 0xFFull) << 16)
         | static_cast<std::uint32_t>(declared & 0xFF00ull)
         | static_cast<std::uint32_t>((declared >> 16) & 0xFFull);
-}
-
-void Mount(
-    host::StandaloneSessionConfig& config,
-    const char* name,
-    const char* relative,
-    int priority
-)
-{
-    host::StandaloneSourceLayerConfig layer;
-    layer.name = name;
-    layer.root = kRoot / relative;
-    layer.priority = priority;
-    config.sources.push_back(std::move(layer));
 }
 
 const presentation_contract::PresentationAsset* FindAsset(
@@ -176,19 +163,7 @@ int main()
         return 1;
     }
 
-    host::StandaloneSessionConfig config;
-    Mount(config, "world_map_contracts", "map/contracts", 0);
-    Mount(config, "country_contracts", "country/contracts", 10);
-    Mount(config, "world_map_content", "map/world", 100);
-    Mount(config, "country_content", "country/hoi3_1936", 110);
-    Mount(config, "world_map_presentation", "presentation/map_world", 200);
-    Mount(config, "country_presentation", "presentation/hoi3_1936", 210);
-    config.rulesets.root = {
-        kernel::StableRulesetId("dillen.hoi3.1936_world_root"),
-        "dillen.hoi3.1936_world_root",
-        1
-    };
-    config.rulesets.requireExplicitPackageRoles = true;
+    auto config = apps::NativeWorldSessionConfig(kRoot, {1936, 1, 1});
 
     host::StandaloneSession session;
     host::StandaloneSessionReport report;

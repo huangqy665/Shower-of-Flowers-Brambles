@@ -1,0 +1,9 @@
+relation_definition = {
+    name = sample.event.membership
+    relation = dillen.country.in_faction
+    schema_version = 1
+    source_entity_type = dillen.country
+    source_definition = sample.event.subject
+    target_entity_type = dillen.faction
+    target_definition = sample.event.faction
+}

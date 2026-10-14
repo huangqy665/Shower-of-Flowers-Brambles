@@ -1,0 +1,9 @@
+package_manifest = {
+    name = sample.event.session
+    version_major = 1
+    version_minor = 0
+    version_patch = 0
+    role = content
+    content_digest = "3006611a8512093918b97fa12d484e68ceee9586cecfab39412f7f976d6f6228"
+    load_priority = 30
+}

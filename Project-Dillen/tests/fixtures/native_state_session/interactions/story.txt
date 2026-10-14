@@ -1,0 +1,7 @@
+scene = {
+    code = sample
+    gate = { counter > 0 }
+    display_gate = { counter > 100 }
+    action = { counter = 3 FROM = { counter = 4 } }
+    option = { code = select label = "Selected explicitly" counter = 5 }
+}

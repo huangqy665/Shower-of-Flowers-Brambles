@@ -1,0 +1,64 @@
+source_layout = {
+    binding = {
+        name = sample.static.initialization
+        pattern = initialization/*.txt
+        content_type = sample.static.initialization
+        interaction = {
+            namespace = sample.static.init
+            item_path = initializer
+            identity = field:id
+            subject_type = sample.actor
+            predicate = trigger
+            commit_predicate = trigger
+            unguarded_invocation_field = invoke
+            unguarded_invocation_value = explicit
+            effect = effect
+        }
+        operator = {
+            name = ready
+            role = effect
+            argument_type = boolean
+            operation = set_component_field
+            component = sample.readiness
+            field = ready
+        }
+    }
+    binding = {
+        name = sample.static.registry
+        pattern = registry.txt
+        content_type = sample.static.registry
+        mode = document
+        text_encoding = UTF-8
+        definition = {
+            type = sample.static.country
+            schema_version = 1
+            item_path = "."
+            name_prefix = sample.country.
+            duplicate_fields = reject
+            document_from = value
+            document_excluded_fields = people
+            field = { target = tag source = key }
+            field = { target = path source = value }
+            field = { target = color source = document_field source_field = color }
+            field = { target = names source = document_field source_field = names entry_key_field = type entry_value_field = labels }
+        }
+    }
+    binding = {
+        name = sample.static.people
+        pattern = people/*.txt
+        content_type = sample.static.people
+        mode = document
+        text_encoding = UTF-8
+        definition = {
+            type = sample.static.person
+            schema_version = 1
+            item_path = people
+            name_prefix = sample.person.
+            duplicate_fields = last
+            duplicate_definitions = last
+            file_order_source = registry.txt
+            field = { target = source_id source = key }
+            field = { target = adjustments source = field source_field = adjustment repeat = collect }
+        }
+    }
+}

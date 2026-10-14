@@ -78,8 +78,6 @@ guiTypes = {
 			orientation = "UPPER_LEFT"
 		}
 
-		# Asks to wrap. Laid out on one line anyway, and counted, so the gap
-		# is visible instead of silently clipping.
 		instantTextBoxType = {
 			name = "text_wrapped"
 			position = { x = 20 y = 160 }

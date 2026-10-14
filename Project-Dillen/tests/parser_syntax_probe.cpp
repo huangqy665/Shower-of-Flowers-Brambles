@@ -163,6 +163,26 @@ bool CheckTokenStreamRecovery()
         && tokens.document.tokens.size() == 11;
 }
 
+bool CheckStructuralDiagnosticLocations()
+{
+    const dillen::syntax::ParseResult unclosed =
+        dillen::syntax::ParseStructuredText(
+            "outer = {\n inner = { value = yes\n", 6
+        );
+    const dillen::syntax::ParseResult missingValue =
+        dillen::syntax::ParseStructuredText(
+            "controls = \n controls = 1178\n", 7
+        );
+    return unclosed.diagnostics.size() == 1
+        && unclosed.diagnostics[0].code == "syntax.unterminated_block"
+        && unclosed.diagnostics[0].span.begin.line == 2
+        && unclosed.diagnostics[0].span.begin.column == 10
+        && missingValue.diagnostics.size() == 1
+        && missingValue.diagnostics[0].code == "syntax.expected_value"
+        && missingValue.diagnostics[0].span.begin.line == 1
+        && missingValue.diagnostics[0].span.begin.column == 10;
+}
+
 }
 
 int main()
@@ -191,6 +211,11 @@ int main()
     {
         std::cerr << "Token stream recovery probe failed\n";
         return 5;
+    }
+    if (!CheckStructuralDiagnosticLocations())
+    {
+        std::cerr << "Parser structural diagnostic locations failed\n";
+        return 6;
     }
     std::cout << "Parser syntax probe: passed\n";
     return 0;

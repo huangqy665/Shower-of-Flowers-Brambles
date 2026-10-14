@@ -51,7 +51,22 @@ algorithm_descriptor = {
         command = {
             effect_block = {
                 scope = { root = invocation name = self }
-                effects = {
+                sequence = {
+                    add_mechanism_field = {
+                        target = self
+                        field = accepted_commands
+                        value = 1
+                    }
+                    effect_block = {
+                        scope = { root = named context = self name = nested }
+                        effects = {
+                            set_mechanism_field = {
+                                target = self
+                                field = accepted_commands
+                                value = 10
+                            }
+                        }
+                    }
                     add_mechanism_field = {
                         target = self
                         field = accepted_commands
@@ -308,6 +323,17 @@ int main()
         std::cerr << "Semantic interaction did not use the unified IR\n";
         return 10;
     }
+    const auto& commandBlock = program->semanticProgram->stages.at(
+        AlgorithmEntryPoint::Command).front().effectBlock;
+    if (commandBlock.sequence.size() != 4
+        || commandBlock.sequence[1].kind
+            != AlgorithmSemanticEffectBlock::StepKind::Block
+        || commandBlock.sequence[2].kind
+            != AlgorithmSemanticEffectBlock::StepKind::Effect)
+    {
+        std::cerr << "Semantic interaction lost Effect source order\n";
+        return 17;
+    }
 
     world::AuthoritativeWorld world;
     world::InitialWorldBuildReport initialReport;
@@ -346,7 +372,7 @@ int main()
     if (instance == nullptr || !countSlot || !payloadSlot
         || instance->lifecycle != MechanismLifecycleState::Active
         || instance->values[countSlot->value]
-            != MechanismValue(std::int64_t{1}))
+            != MechanismValue(std::int64_t{11}))
     {
         std::cerr << "Semantic interaction state transition mismatch\n";
         return 15;

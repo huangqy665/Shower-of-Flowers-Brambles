@@ -127,6 +127,28 @@ int main()
     Pin("algorithm",
         StableAlgorithmId("dillen.golden.algorithm").value,
         0x93BC74137F9EC5EAULL);
+    Pin("context_program_v1", StableContextProgramId("editor::reset").value,
+        0x169781C7CF4F5C44ULL);
+    Pin("context_entry_v1",
+        StableContextEntryId(StableContextProgramId("editor::reset"), "explicit").value,
+        0xFE685E2D866998ABULL);
+    Pin("context_predicate_v1",
+        StableContextPredicateId(StableContextProgramId("editor::reset"), "available").value,
+        0xE41737AB151BF467ULL);
+    Check(StableContextPredicateId(StableContextProgramId("editor::reset"), "available")
+        != StableContextPredicateId(StableContextProgramId("editor::other"), "available"),
+        "context predicate identity must be scoped to its program");
+    Check(StableContextPredicateId(StableContextProgramId("editor::reset"), "available").value
+        != StableContextEntryId(StableContextProgramId("editor::reset"), "available").value,
+        "context predicate and entry identity domains must be separate");
+    Check(StableContextPredicateId(StableContextProgramId("editor::reset"), "available")
+        != StableContextPredicateId(StableContextProgramId("editor::reset"), "Available"),
+        "context predicate identity must preserve declared case");
+    Check(StableContextProgramId("editor::reset") != StableContextProgramId("editor::Reset"),
+        "context program identity must preserve authored case");
+    Check(StableContextEntryId(StableContextProgramId("editor::reset"), "explicit")
+        != StableContextEntryId(StableContextProgramId("editor::other"), "explicit"),
+        "context entry identity must be scoped to its program");
     Pin("package",
         StablePackageId("dillen.golden.package").value,
         0x3BDC0F9A29740519ULL);

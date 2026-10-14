@@ -1,0 +1,49 @@
+source_layout = {
+    binding = {
+        name = sample.native_state.interactions
+        pattern = interactions/**/*.txt
+        content_type = sample.native_state.interactions
+        interaction = {
+            namespace = sample.native_state
+            item_path = scene
+            identity = field:code
+            subject_type = sample.native_state.actor
+            predicate = gate
+            predicate = display_gate
+            commit_predicate = gate
+            effect = action
+            choice = option
+            choice_identity = field:code
+            choice_data = label
+            context_role = {
+                name = source
+                entity_type = sample.native_state.actor
+                cardinality = zero_or_one
+                missing = fault
+            }
+        }
+        operator = {
+            name = counter
+            role = predicate
+            argument_type = integer
+            field_source = component
+            component = sample.native_state.values
+            field = count
+            compare = source
+        }
+        operator = {
+            name = counter
+            role = effect
+            argument_type = integer
+            operation = set_component_field
+            component = sample.native_state.values
+            field = count
+        }
+        operator = {
+            name = FROM
+            role = effect_scope
+            root = role
+            role_name = source
+        }
+    }
+}

@@ -1,0 +1,26 @@
+entity_definition = {
+    name = sample.event.source
+    entity_type = dillen.country
+    components = {
+        component = {
+            type = dillen.country.lifecycle
+            schema_version = 1
+            fields = { active = yes }
+        }
+        component = {
+            type = dillen.country.identity
+            schema_version = 1
+            fields = { source_tag = CHI }
+        }
+        component = {
+            type = dillen.country.sentiment
+            schema_version = 1
+            fields = { dissent = 20.0 }
+        }
+        component = {
+            type = dillen.country.control
+            schema_version = 1
+            fields = { ai = yes }
+        }
+    }
+}

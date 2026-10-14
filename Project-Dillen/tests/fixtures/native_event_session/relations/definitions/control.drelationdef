@@ -1,0 +1,9 @@
+relation_definition = {
+    name = sample.event.control
+    relation = dillen.country.controls_region
+    schema_version = 1
+    source_entity_type = dillen.country
+    source_definition = sample.event.subject
+    target_entity_type = dillen.map.region
+    target_definition = sample.event.region
+}

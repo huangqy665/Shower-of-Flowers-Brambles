@@ -1,0 +1,11 @@
+presentation_asset = {
+    name = dillen.tests.interaction_panel
+    kind = gui_source
+    asset = event_panel.gui
+    asset_digest = "b9094b1d2e162f0b4b627c21b45a992f5aa6467fa5372b88c7bd37cdd91a58c4"
+    properties = {
+        format = clausewitz_gui_v1
+        load_order = 300
+        entry_window = dillen_event_panel
+    }
+}

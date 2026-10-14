@@ -1,0 +1,5 @@
+initializer = {
+    id = activate
+    invoke = explicit
+    effect = { ready = yes }
+}

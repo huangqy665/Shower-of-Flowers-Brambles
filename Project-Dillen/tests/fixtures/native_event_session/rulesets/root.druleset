@@ -1,0 +1,91 @@
+root_ruleset = {
+    name = sample.event.root
+    version = 1
+    required_packages = {
+        requirement = {
+            name = dillen.events.global_flags
+            minimum_major = 1
+            minimum_minor = 0
+            minimum_patch = 0
+            maximum_major = 2
+            maximum_minor = 0
+            maximum_patch = 0
+        }
+        requirement = {
+            name = dillen.events.fleet
+            minimum_major = 1
+            minimum_minor = 0
+            minimum_patch = 0
+            maximum_major = 2
+            maximum_minor = 0
+            maximum_patch = 0
+        }
+        requirement = {
+            name = sample.event.session
+            minimum_major = 1
+            minimum_minor = 0
+            minimum_patch = 0
+            maximum_major = 2
+            maximum_minor = 0
+            maximum_patch = 0
+        }
+        requirement = {
+            name = dillen.country.contracts
+            minimum_major = 1
+            minimum_minor = 0
+            minimum_patch = 0
+            maximum_major = 2
+            maximum_minor = 0
+            maximum_patch = 0
+        }
+        requirement = {
+            name = dillen.diplomacy.contracts
+            minimum_major = 1
+            minimum_minor = 0
+            minimum_patch = 0
+            maximum_major = 2
+            maximum_minor = 0
+            maximum_patch = 0
+        }
+        requirement = {
+            name = dillen.map.world.contracts
+            minimum_major = 1
+            minimum_minor = 0
+            minimum_patch = 0
+            maximum_major = 2
+            maximum_minor = 0
+            maximum_patch = 0
+        }
+    }
+    required_components = {
+        dillen.country.identity = 1
+        dillen.country.lifecycle = 1
+        dillen.country.sentiment = 1
+        dillen.country.government = 1
+        dillen.country.control = 1
+        dillen.script.flags = 1
+        dillen.map.geography = 1
+        dillen.faction.identity = 1
+    }
+    required_relations = {
+        dillen.country.owns_region = 1
+        dillen.country.controls_region = 1
+        dillen.country.core_on_region = 1
+        dillen.country.in_faction = 1
+    }
+    required_entity_definitions = {
+        requirement = { entity_type = dillen.country name = sample.event.subject }
+        requirement = { entity_type = dillen.country name = sample.event.source }
+        requirement = { entity_type = dillen.country name = sample.event.recipient }
+        requirement = { entity_type = dillen.map.region name = sample.event.region }
+        requirement = { entity_type = dillen.faction name = sample.event.faction }
+        requirement = { entity_type = dillen.world.state name = sample.event.world }
+    }
+    required_relation_definitions = {
+        requirement = { relation = dillen.country.owns_region name = sample.event.ownership }
+        requirement = { relation = dillen.country.controls_region name = sample.event.control }
+        requirement = { relation = dillen.country.core_on_region name = sample.event.core }
+        requirement = { relation = dillen.country.in_faction name = sample.event.membership }
+    }
+    required_context_programs = { dillen.events::400 dillen.events::401 dillen.events::20990001 }
+}

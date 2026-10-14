@@ -1,0 +1,8 @@
+component_schema = {
+    name = sample.identity
+    version = 1
+    fields = {
+        field = { name = tag kind = string required = yes }
+        field = { name = colour kind = integer required = yes }
+    }
+}

@@ -329,8 +329,7 @@ int main()
         "a string whose font could not be resolved was drawn anyway");
     Check(report.wrapped == 1u,
         "the report counted " + std::to_string(report.wrapped)
-            + " wrapping commands, expected 1 -- an unimplemented feature has "
-              "to stay visible");
+            + " wrapping commands, expected 1");
     Check(report.quads == quads.size(),
         "the report's quad count disagrees with the list");
 
@@ -430,8 +429,8 @@ int main()
                 // The OTHER table. A widget's font name may be in either, and
                 // reading only one leaves the second most used style in the
                 // corpus -- Arial12_headline, 110 uses -- unresolvable.
-                Check(real.OutlineFonts().size() == 53u,
-                    "core.gfx declares 53 outline fonts, the interpreter "
+                Check(real.OutlineFonts().size() == 54u,
+                    "core.gfx declares 54 outline fonts, the interpreter "
                     "found " + std::to_string(real.OutlineFonts().size()));
                 const gui::OutlineFontResource* headline =
                     real.FindOutlineFont("Arial12_headline");
@@ -443,7 +442,7 @@ int main()
                         "the outline font carries no family or height");
                 }
                 // The two tables are DISJOINT in this corpus: 13 bitmap
-                // styles, 53 outline, no name in both. So the layout's
+                // styles, 54 outline, no name in both. So the layout's
                 // precedence -- bitmap first -- is a decision made in advance
                 // for a case the corpus does not currently present, not a
                 // rule arbitrating a real conflict. Asserted as disjoint
@@ -464,6 +463,77 @@ int main()
                 }
             }
         }
+    }
+
+    {
+        auto command = commands.front();
+        command.rect = {10, 20, 30, 80};
+        command.wrap = true;
+        command.lineSpacing = 3;
+        command.text = "AB B";
+        auto wrappingSource = source;
+        const gui::GuiGlyphBox space{0, 0, 0, 0, 0, 0, kAdvance};
+        wrappingSource.glyph = [&](std::string_view face, char32_t codepoint) {
+            return codepoint == U' ' ? &space : source.glyph(face, codepoint);
+        };
+        gui::GuiTextLayoutReport wrappingReport;
+        auto placed = gui::BuildGuiTextQuads({command}, interpreter, wrappingSource, wrappingReport);
+        Check(placed.size() == 3 && placed[0].destination.y == 20 + kAscender - kBearingY
+            && placed[2].destination.y - placed[0].destination.y == kLineHeight + 3
+            && placed[2].destination.x == 10 + kBearingX && placed[2].hasClip,
+            "word wrapping did not preserve whole words, spacing or the text-box clip");
+        command.text = "ABABA";
+        command.rect.width = 20;
+        placed = gui::BuildGuiTextQuads({command}, interpreter, wrappingSource, wrappingReport);
+        Check(placed.size() == 5 && placed[2].destination.y > placed[1].destination.y
+            && placed[4].destination.y > placed[3].destination.y,
+            "a word wider than the box did not split at glyph boundaries");
+        command.text = "\xE5\x9B\xBD\xE5\x9B\xBD\xE5\x9B\xBD";
+        placed = gui::BuildGuiTextQuads({command}, interpreter, wrappingSource, wrappingReport);
+        Check(placed.size() == 3 && placed[2].destination.y > placed[1].destination.y,
+            "UTF-8 wrapping split bytes instead of glyphs");
+        command.wrap = false;
+        command.lineSpacing = 0;
+        command.text = "A\r\n\r\nB\n";
+        placed = gui::BuildGuiTextQuads({command}, interpreter, wrappingSource, wrappingReport);
+        Check(placed.size() == 2 && placed[1].destination.y - placed[0].destination.y == 2 * kLineHeight
+            && wrappingReport.missingGlyphs == 0, "CRLF and blank lines did not preserve baselines");
+        command.text = "A\tB";
+        command.rect.width = 100;
+        placed = gui::BuildGuiTextQuads({command}, interpreter, wrappingSource, wrappingReport);
+        Check(placed.size() == 2 && placed[1].destination.x - placed[0].destination.x == 5 * kAdvance,
+            "tab spacing did not use four space advances");
+        command.text = "AB\nAB";
+        command.wrap = true;
+        command.clipRect = {15, 25, 10, 5};
+        command.hasClipRect = true;
+        placed = gui::BuildGuiTextQuads({command}, interpreter, wrappingSource, wrappingReport);
+        Check(!placed.empty() && placed.front().hasClip && placed.front().clip.x == 15
+            && placed.front().clip.y == 25 && placed.front().clip.width == 10 && placed.front().clip.height == 5,
+            "multiline text lost the intersection with its ancestor clip");
+        command.rect.height = 0;
+        placed = gui::BuildGuiTextQuads({command}, interpreter, wrappingSource, wrappingReport);
+        Check(placed.empty(), "a zero-height wrapped text box still emitted glyphs");
+        auto verticalDefinition = *command.definition;
+        verticalDefinition.writingMode = "vertical_rl";
+        command.definition = &verticalDefinition;
+        command.text = "AB国AB";
+        command.rect = {10, 20, 64, 32};
+        command.hasClipRect = false;
+        command.alignment = gui::GuiTextAlignment::Right;
+        placed = gui::BuildGuiTextQuads({command}, interpreter, wrappingSource, wrappingReport);
+        Check(placed.size() == 5 && placed[0].destination.x == 62 && placed[0].destination.y == 25
+            && placed[1].destination.x == 62 && placed[1].destination.y == 41
+            && placed[2].destination.x == 46 && placed[2].destination.y == 25
+            && placed[4].destination.x == 30 && placed[4].hasClip,
+            "vertical text did not keep upright glyphs and wrap top-to-bottom, right-to-left");
+        command.text = "A\r\n\r\nB";
+        placed = gui::BuildGuiTextQuads({command}, interpreter, wrappingSource, wrappingReport);
+        Check(placed.size() == 2 && placed[0].destination.x - placed[1].destination.x == 32,
+            "vertical explicit newlines did not preserve blank columns");
+        command.rect.height = 0;
+        placed = gui::BuildGuiTextQuads({command}, interpreter, wrappingSource, wrappingReport);
+        Check(placed.empty(), "zero-height vertical text emitted glyphs");
     }
 
     if (failures != 0)

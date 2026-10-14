@@ -189,7 +189,7 @@ int main()
         std::size_t inked = 0;
         for (char32_t codepoint = 0; codepoint <= 0xFFFF; ++codepoint)
         {
-            const presentation::GlyphMetrics* glyph = atlas.Glyph(codepoint);
+            const presentation::GlyphMetrics* glyph = atlas.GlyphById(codepoint);
             if (glyph == nullptr)
             {
                 continue;
@@ -271,11 +271,11 @@ int main()
             + " glyphs, expected 218"
     );
     Check(
-        glyphCounts["dillen.presentation.font.arial16chi"] == 23624u,
+        glyphCounts["dillen.presentation.font.arial16chi"] == 24640u,
         "arial16chi came through the Package with "
             + std::to_string(
                 glyphCounts["dillen.presentation.font.arial16chi"])
-            + " glyphs, expected 23624"
+            + " glyphs, expected 24640"
     );
 
     // --- the digests are load-bearing, not decoration ----------------------

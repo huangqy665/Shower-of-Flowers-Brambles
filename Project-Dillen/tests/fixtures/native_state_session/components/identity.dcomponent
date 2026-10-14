@@ -1,0 +1,7 @@
+component_schema = {
+    name = sample.native_state.identity
+    version = 1
+    fields = {
+        field = { name = code kind = string required = yes }
+    }
+}

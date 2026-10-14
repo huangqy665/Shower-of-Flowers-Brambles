@@ -1,0 +1,15 @@
+entity_table = {
+    entity_type = sample.actor
+    name_prefix = sample.actor.
+    source_static_type = sample.static.country
+    source_static_package = sample.static.package
+    source_schema_version = 1
+    identity_field = tag
+    component = {
+        type = sample.identity
+        schema_version = 1
+        field = { target = tag source_field = tag }
+        field = { target = colour source_field = color packed_bits = 8 }
+    }
+    component = { type = sample.readiness schema_version = 1 }
+}

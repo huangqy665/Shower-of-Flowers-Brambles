@@ -106,7 +106,7 @@ const std::set<std::string>& Consumed()
 {
     static const std::set<std::string> consumed = {
         // Containers and element types.
-        "guitypes", "spritetypes", "bitmapfonts", "fonts",
+        "guitypes", "spritetypes", "bitmapfonts", "fonts", "bg_event_temp",
         "windowtype", "icontype", "textboxtype", "instanttextboxtype",
         "guibuttontype", "listboxtype", "progressbartype", "scrollbartype",
         "colorboxtype", "indexedmaptype", "markerlayertype",
@@ -244,12 +244,12 @@ int main()
 
     // What parsing produces, pinned so a regression shows as a drop rather
     // than as silence.
-    Check(windows == 297u,
+    Check(windows == 299u,
         "the corpus yielded " + std::to_string(windows)
-            + " windows, expected 297");
-    Check(sprites == 1711u,
+            + " windows, expected 299");
+    Check(sprites == 1713u,
         "the corpus yielded " + std::to_string(sprites)
-            + " sprites, expected 1711");
+            + " sprites, expected 1713");
 
     // --- every widget tag the documents declare produced widgets -----------
     //
@@ -265,9 +265,9 @@ int main()
     // because for five tags they are not equal and I have not established
     // why:
     //
-    //     icontype        706 declared, 629 built
-    //     guibuttontype   836 declared, 816 built
-    //     textbox+instant 929 declared, 921 built
+    //     icontype        708 declared, 631 built
+    //     guibuttontype   840 declared, 818 built
+    //     textbox+instant 935 declared, 927 built
     //     listboxtype     109 declared, 107 built
     //     scrollbartype    28 declared,  26 built
     //
@@ -285,8 +285,8 @@ int main()
             std::size_t built;
         };
         const Expectation expectations[] = {
-            {"icontype", gui::WidgetType::Image, 629},
-            {"guibuttontype", gui::WidgetType::Button, 816},
+            {"icontype", gui::WidgetType::Image, 631},
+            {"guibuttontype", gui::WidgetType::Button, 818},
             {"listboxtype", gui::WidgetType::ListBox, 107},
             {"checkboxtype", gui::WidgetType::Checkbox, 77},
             {"editboxtype", gui::WidgetType::EditBox, 17},
@@ -319,7 +319,7 @@ int main()
             (tally.count("textboxtype") ? tally.at("textboxtype") : 0u)
             + (tally.count("instanttextboxtype")
                 ? tally.at("instanttextboxtype") : 0u);
-        Check(textTags == 929u && built[gui::WidgetType::Text] == 921u,
+        Check(textTags == 935u && built[gui::WidgetType::Text] == 927u,
             "text boxes: " + std::to_string(textTags) + " declared, "
                 + std::to_string(built[gui::WidgetType::Text]) + " built");
         const std::size_t windowTags =

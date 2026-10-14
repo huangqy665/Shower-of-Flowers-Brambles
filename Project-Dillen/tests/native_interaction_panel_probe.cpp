@@ -1,0 +1,465 @@
+#include <algorithm>
+#include <filesystem>
+#include <iostream>
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "file_catalog.hpp"
+#include "gui_asset_catalog.hpp"
+#include "gui_draw_list.hpp"
+#include "gui_text_layout.hpp"
+#include "native_interaction_panel.hpp"
+#include "standalone_session.hpp"
+#include "text_atlas.hpp"
+
+namespace {
+
+using namespace dillen;
+namespace gui = presentation::gui;
+int failures = 0;
+
+void Check(bool condition, const std::string& message)
+{
+    if (!condition)
+    {
+        ++failures;
+        std::cerr << "interaction panel: " << message << '\n';
+    }
+}
+
+adapter::NativeInteractionPanelSpec PanelSpec()
+{
+    return {"event", "dillen_event_panel", "event_options", "event.options", "event.choose"};
+}
+
+gui::GuiLayoutContext Layout(const adapter::NativeInteractionPanel& panel)
+{
+    auto context = panel.Data().MakeLayoutContext();
+    context.localizationResolver = [](std::string_view key) { return "localized:" + std::string(key); };
+    return context;
+}
+
+bool Carries(const std::vector<gui::GuiTextCommand>& commands, const std::string& text)
+{
+    return std::any_of(commands.begin(), commands.end(), [&](const auto& command) {
+        return command.text == text;
+    });
+}
+
+std::shared_ptr<parser::NativeSourceDocument> Variant(
+    const parser::NativeSourceDocument& original, std::string bytes)
+{
+    parser::NativeSourceBinding binding;
+    binding.name = "sample.ui.variant";
+    binding.pattern = "sample.txt";
+    binding.contentType = "sample.ui";
+    binding.interactions = {original.interactions.front().layout};
+    binding.operators = original.operators;
+    parser::DiagnosticBag diagnostics;
+    parser::TemplateRegistry templates;
+    parser::ParserRegistry parsers;
+    if (!parser::RegisterNativeSourceBindings({binding}, templates, parsers, diagnostics)) return {};
+    parser::SourceBuffer source(910, std::string(original.source.VirtualPath()),
+        std::string(original.source.PhysicalPath()), std::move(bytes));
+    parser::ParseArtifact artifact;
+    if (!parsers.All().front().parseSource(source, diagnostics, artifact)) return {};
+    const auto* document = artifact.As<std::shared_ptr<parser::NativeSourceDocument>>();
+    return document ? *document : nullptr;
+}
+
+bool CheckCorpus(host::StandaloneSession& session, const gui::GuiWindowRuntime& window,
+    const runtime::SemanticEffectArguments& arguments, const kernel::AlgorithmExecutionPolicy& policy)
+{
+    parser::DiagnosticBag diagnostics;
+    parser::TemplateRegistry layoutTemplates;
+    parser::ParserRegistry layoutParsers;
+    parser::FileCatalog layouts;
+    parser::ParseWorkspace layoutWorkspace;
+    const auto fail = [&](const char* stage) {
+        std::cerr << "corpus stage: " << stage << '\n';
+        for (const auto& diagnostic : diagnostics.All())
+            std::cerr << parser::FormatDiagnostic(diagnostic) << '\n';
+        return false;
+    };
+    if (!parser::RegisterSourceLayoutFrontend(layoutTemplates, layoutParsers)
+        || !layouts.AddLayer({1, "events", "Dillen-Game/events", 0, {}, "events", {}})) return false;
+    layoutTemplates.Freeze();
+    layoutParsers.Freeze();
+    if (!layouts.Build(layoutTemplates, diagnostics)
+        || !layouts.Parse(layoutParsers, layoutWorkspace, diagnostics)) return fail("layouts");
+    parser::TemplateRegistry templates;
+    parser::ParserRegistry parsers;
+    for (const auto& file : layoutWorkspace.files)
+    {
+        const auto* bindings = file.result.artifact.As<std::vector<parser::NativeSourceBinding>>();
+        if (!bindings || !parser::RegisterNativeSourceBindings(*bindings, templates, parsers, diagnostics)) return fail("register");
+    }
+    parser::FileCatalog catalog;
+    parser::ParseWorkspace workspace;
+    templates.Freeze();
+    parsers.Freeze();
+    if (!catalog.AddLayer({1, "events", "Dillen-Game/events", 0, {}, "events", {}})
+        || !catalog.Build(templates, diagnostics) || !catalog.Parse(parsers, workspace, diagnostics)) return fail("parse");
+    std::size_t interactions = 0;
+    std::size_t damaged = 0;
+    bool sawPicture = false;
+    const auto revision = session.World().Revision();
+    adapter::NativeInteractionPanel panel;
+    for (const auto& file : workspace.files)
+    {
+        const auto* document = file.result.artifact.As<std::shared_ptr<parser::NativeSourceDocument>>();
+        if (!document) continue;
+        if (!(*document)->structured)
+        {
+            ++damaged;
+            std::string message;
+            Check(!panel.Open(*document, 0, PanelSpec(), arguments, message), "damaged source became a panel");
+            continue;
+        }
+        for (std::size_t index = 0; index < (*document)->interactions.size(); ++index)
+        {
+            ++interactions;
+            const auto& interaction = (*document)->interactions[index];
+            std::string message;
+            if (!panel.Open(*document, index, PanelSpec(), arguments, message)) return false;
+            const auto* options = panel.Data().FindList("event.options");
+            Check(options && options->size() == interaction.choices.size(), "preview omitted a choice");
+            for (const auto& field : interaction.fields)
+            {
+                const auto* entry = field.entry;
+                if (field.role != parser::NativeInteractionFieldRole::Data || !entry->key
+                    || !entry->value || entry->value->kind != syntax::NodeKind::Scalar) continue;
+                if (entry->key->text == "title" || entry->key->text == "desc" || entry->key->text == "picture")
+                {
+                    const auto text = entry->value->scalar.kind == syntax::TokenKind::QuotedString
+                        ? syntax::DecodeQuotedString(entry->value->scalar.text) : std::string(entry->value->scalar.text);
+                    Check(panel.Data().ResolveText("event.fields." + std::string(entry->key->text)) == text,
+                        "metadata scalar was changed during projection");
+                }
+            }
+            panel.Refresh(session.Runtime(), policy);
+            if (interaction.identity == "600")
+            {
+                const auto context = Layout(panel);
+                const auto widgets = panel.ResolveWidgets(window, context);
+                const auto commands = gui::BuildGuiRenderQueue(widgets, {});
+                gui::GuiDrawListContext draw;
+                draw.textureSize = [](std::string_view name, int& width, int& height) {
+                    if (name != "Bzura") return false;
+                    width = 320;
+                    height = 180;
+                    return true;
+                };
+                gui::GuiDrawListReport report;
+                const auto quads = gui::BuildGuiDrawList(window.Interpreter(), commands, draw, report);
+                sawPicture = std::any_of(quads.begin(), quads.end(), [](const auto& quad) {
+                    return quad.texture == "Bzura";
+                });
+                Check(std::filesystem::exists(window.Interpreter().ResolveTexture("Bzura", "Dillen-Game/presentation")),
+                    "declared picture does not resolve to the native asset");
+                Check(Carries(window.BuildTextCommands(context), "localized:EVTNAME600"), "real Event title did not localize");
+                Check(Carries(window.BuildListTextCommands("event_options", context), "localized:EVTOPTA600"),
+                    "real Event option label did not localize");
+                Check(!panel.Data().ResolveBool("event.ready"), "unbound event became executable");
+                const auto row = std::find_if(widgets.begin(), widgets.end(), [](const auto& widget) {
+                    return widget.listIndex >= 0;
+                });
+                Check(row != widgets.end() && !row->enabled, "unbound event option was not visibly disabled");
+                if (options && !options->empty())
+                {
+                    gui::GuiActionContext action;
+                    action.action = "event.choose";
+                    action.phase = "click";
+                    action.windowName = window.Name();
+                    action.listName = "event_options";
+                    action.listItemId = options->items.front().id;
+                    action.hasListItemId = true;
+                    Check(!panel.Submit(action, session.Runtime(), 0, policy), "preview bypassed semantic registration");
+                }
+            }
+        }
+    }
+    Check(interactions == 1257 && damaged == 5, "native Event corpus coverage changed");
+    Check(sawPicture && session.World().Revision() == revision, "corpus preview mutated authority or lost its picture");
+    return true;
+}
+
+}
+
+int main()
+{
+    host::StandaloneSessionConfig config;
+    config.sources = {
+        {"country_contracts", "Dillen-Game/country/contracts", 0, {}, "", {}},
+        {"events", "Dillen-Game/events", 0, {}, "",
+            {"PrideOfTheFleet.txt", "pride_of_the_fleet.dsource", "packages/fleet_events.dpackage"}},
+        {"script_contracts", "Dillen-Game/common/contracts", 0, {}, "", {}},
+        {"global_flags", "Dillen-Game/events", 0, {}, "",
+            {"NewCoreNativeEffectProbe.txt", "global_flags.dsource", "packages/global_flag_events.dpackage"}},
+        {"fixture", "Project-Dillen/tests/fixtures/native_event_session", 0, {}, "", {}},
+        {"event_gui", "Dillen-Game/presentation/events", 0, {}, "", {}},
+        {"native_interface", "Dillen-Game/presentation/interface", 0, {}, "",
+            {"core.dasset", "eu3dialog.dasset", "eventwindow.dasset", "packages/native_events.dpackage"}},
+        {"fixture_gui", "Project-Dillen/tests/fixtures/interaction_panel_gui", 0, {}, "", {}},
+        {"fonts", "Dillen-Game/presentation/fonts", 0, {}, "", {}}
+    };
+    config.requireNativeSemanticBinding = true;
+    config.rulesets.root = {kernel::StableRulesetId("sample.event.root"), "sample.event.root", 1};
+    host::StandaloneSession session;
+    host::StandaloneSessionReport report;
+    if (!session.Start(config, report))
+    {
+        std::cerr << report.message << '\n';
+        for (const auto& message : report.diagnostics) std::cerr << message << '\n';
+        return 1;
+    }
+    std::shared_ptr<const parser::NativeSourceDocument> original;
+    for (const auto& document : session.NativeSources())
+        if (document->bindingName == "game.events.fleet") original = document;
+    if (!original) return 2;
+    presentation::GuiAssetCatalog assets;
+    std::string message;
+    if (assets.Load(session.PresentationAssets(), message) != presentation::GuiAssetCatalogStatus::Ok)
+    {
+        std::cerr << message << '\n';
+        return 3;
+    }
+    gui::GuiInterpreter pictures;
+    if (!pictures.LoadFile("Dillen-Game/presentation/events/assets/event_pictures.gfx", message)) return 3;
+    Check(pictures.Sprites().size() == 248, "Event picture catalogue was not fully loaded");
+    for (const auto& sprite : pictures.Sprites())
+    {
+        Check(assets.Interpreter().FindSprite(sprite.first) != nullptr, "Event picture was not registered: " + sprite.first);
+        Check(std::filesystem::is_regular_file(assets.Interpreter().ResolveTexture(sprite.first, "Dillen-Game/presentation")),
+            "declared Event picture is missing: " + sprite.first);
+    }
+    gui::GuiWindowRuntime window;
+    if (!window.Bind(assets.Interpreter(), "dillen_event_panel")) return 4;
+    const auto type = kernel::StableEntityTypeId("dillen.country");
+    const auto entity = kernel::StableEntityId(kernel::StableEntityDefinitionId(type, "sample.event.subject"));
+    const auto component = kernel::StableComponentTypeId("dillen.country.sentiment");
+    const auto slot = session.Catalog().ResolveComponentFieldSlot(component, 1, "dissent");
+    if (!slot) return 5;
+    const auto read = [&]() {
+        return session.World().Components().Find(entity, component)->values[slot->value];
+    };
+    runtime::SemanticEffectArguments arguments;
+    arguments.subject = runtime::SemanticScopeSubject{
+        kernel::AlgorithmSemanticScopeSubjectKind::Entity, type.value, entity.value, {}};
+    kernel::AlgorithmExecutionPolicy policy;
+    policy.instructionBudget = 512;
+    adapter::NativeInteractionPanel panel;
+    Check(panel.Open(original, 0, PanelSpec(), arguments, message), "real executable Event failed to open");
+    Check(panel.Refresh(session.Runtime(), policy), "real registered Event is disabled: " + panel.Message());
+    const auto context = Layout(panel);
+    Check(Carries(window.BuildTextCommands(context), "localized:EVTNAME400")
+        && Carries(window.BuildTextCommands(context), "localized:EVTDESC400"), "Event text boxes lost their bindings");
+    Check(Carries(window.BuildListTextCommands("event_options", context), "localized:EVTOPTA400"), "option control lost its label");
+    const auto fontAsset = std::find_if(session.PresentationAssets().begin(), session.PresentationAssets().end(), [](const auto& asset) {
+        return asset.canonicalName == "dillen.presentation.font.arial14chi";
+    });
+    if (fontAsset == session.PresentationAssets().end()) return 10;
+    presentation::TextAtlas atlas;
+    if (atlas.Load(*fontAsset, message) != presentation::TextAtlasStatus::Ok) return 11;
+    std::map<char32_t, gui::GuiGlyphBox> glyphs;
+    gui::GuiFontSource fontSource;
+    fontSource.face = [&](std::string_view style, std::string& face, gui::GuiFontFace& metrics) {
+        if (style != "Arial14chi") return false;
+        face = std::string(style);
+        metrics = {atlas.LineHeight(), atlas.Ascender()};
+        return true;
+    };
+    fontSource.glyph = [&](std::string_view face, char32_t codepoint) -> const gui::GuiGlyphBox* {
+        if (face != "Arial14chi") return nullptr;
+        const auto* glyph = atlas.Glyph(codepoint);
+        if (!glyph) return nullptr;
+        const auto found = glyphs.emplace(codepoint, gui::GuiGlyphBox{glyph->atlasX, glyph->atlasY,
+            glyph->width, glyph->height, glyph->bearingX, glyph->bearingY, glyph->advance});
+        return &found.first->second;
+    };
+    auto readingContext = context;
+    readingContext.localizationResolver = [](std::string_view key) {
+        return key == "EVTDESC400" ? std::string(180, 'A') + "\nB" : "localized:" + std::string(key);
+    };
+    const auto panelText = panel.BuildTextCommands(window, readingContext);
+    gui::GuiTextLayoutReport textReport;
+    const auto textQuads = gui::BuildGuiTextQuads(panelText, assets.Interpreter(), fontSource, textReport);
+    Check(!textQuads.empty() && textReport.unresolvedFont == 0 && textReport.missingGlyphs == 0,
+        "Event controls cannot draw their declared corpus font");
+    std::vector<int> descriptionRows;
+    for (const auto& quad : textQuads)
+        if (quad.hasClip && quad.clip.y == 312 && quad.clip.height == 180)
+            descriptionRows.push_back(quad.destination.y);
+    Check(!descriptionRows.empty() && *std::max_element(descriptionRows.begin(), descriptionRows.end())
+        > *std::min_element(descriptionRows.begin(), descriptionRows.end()), "Event description still draws on one line");
+    const auto widgets = panel.ResolveWidgets(window, context);
+    const auto row = std::find_if(widgets.begin(), widgets.end(), [](const auto& widget) { return widget.listIndex >= 0; });
+    if (row == widgets.end() || !row->enabled) return 6;
+    adapter::NativeInteractionPanel otherPanel;
+    Check(otherPanel.Open(original, 1, PanelSpec(), arguments, message)
+        && otherPanel.Refresh(session.Runtime(), policy), "parallel Event panel did not open");
+    gui::GuiActionContext crossPanelAction;
+    crossPanelAction.action = "event.choose";
+    crossPanelAction.phase = "click";
+    crossPanelAction.windowName = window.Name();
+    crossPanelAction.listName = "event_options";
+    crossPanelAction.listItemId = row->listItemId;
+    crossPanelAction.hasListItemId = true;
+    Check(!otherPanel.Submit(crossPanelAction, session.Runtime(), 0, policy)
+        && read() == kernel::MechanismValue(10.0), "a click from another panel selected this Event's option");
+    otherPanel.Close();
+    Check(std::none_of(widgets.begin(), widgets.end(), [](const auto& widget) {
+        return widget.definition && widget.definition->name == "event_option" && widget.listIndex < 0;
+    }), "uninstantiated option template leaked into hit testing");
+    gui::GuiEventRouter router;
+    gui::GuiRuntimeInputState input;
+    const int mouseX = row->rect.x + 10;
+    const int mouseY = row->rect.y + 10;
+    router.ProcessPress(widgets, input, mouseX, mouseY);
+    const auto actions = router.ProcessRelease(widgets, input, mouseX, mouseY);
+    gui::GuiLuaActionBridge bridge;
+    gui::GuiActionContext captured;
+    bridge.SetFallbackInvoker([&](const auto& action) {
+        captured = action;
+        const auto result = panel.Submit(action, session.Runtime(), 0, policy);
+        if (!result) std::cerr << "GUI submission: " << action.action << '/' << action.phase << '/'
+            << action.windowName << '/' << action.listName << '/' << action.listItemId << '/'
+            << action.hasListItemId << ": " << result.precondition.message << '\n';
+        return static_cast<bool>(result);
+    });
+    Check(bridge.DispatchEvents(window.Name(), actions, mouseX, mouseY) == 1, "option click failed to submit through the GUI bridge");
+    Check(read() == kernel::MechanismValue(8.0) && !panel.Data().ResolveBool("event.open"), "click did not commit or close the invocation");
+    Check(!panel.Submit(captured, session.Runtime(), 0, policy) && read() == kernel::MechanismValue(8.0), "repeat click committed twice");
+    Check(panel.Open(original, 1, PanelSpec(), arguments, message)
+        && panel.Refresh(session.Runtime(), policy), "second Event failed to open");
+    Check(!panel.Submit(captured, session.Runtime(), 0, policy), "stale row selected a new Event option");
+    captured.listItemId = panel.Data().FindList("event.options")->items.front().id;
+    for (const auto& field : std::vector<std::string>{"action", "phase", "window", "list", "identity"})
+    {
+        auto foreign = captured;
+        if (field == "action") foreign.action = "other.choose";
+        if (field == "phase") foreign.phase = "press";
+        if (field == "window") foreign.windowName = "other_window";
+        if (field == "list") foreign.listName = "other_list";
+        if (field == "identity") foreign.hasListItemId = false;
+        Check(!panel.Submit(foreign, session.Runtime(), 0, policy) && read() == kernel::MechanismValue(8.0),
+            "foreign GUI action was accepted: " + field);
+    }
+    auto exhausted = policy;
+    exhausted.instructionBudget = 0;
+    Check(!panel.Submit(captured, session.Runtime(), 0, exhausted) && read() == kernel::MechanismValue(8.0),
+        "submission did not revalidate eligibility and budget");
+    exhausted.instructionBudget = 2;
+    const auto failedEffect = panel.Submit(captured, session.Runtime(), 0, exhausted);
+    Check(failedEffect.status == runtime::SemanticTransactionStatus::EffectsRejected && read() == kernel::MechanismValue(8.0)
+        && !panel.Message().empty() && panel.Data().ResolveText("event.reason") == panel.Message()
+        && panel.Data().ResolveBool("event.open"), "failed Event Effect lost its diagnostic or committed partial state");
+    Check(static_cast<bool>(panel.Submit(captured, session.Runtime(), 0, policy))
+        && read() == kernel::MechanismValue(10.0), "second Event used the wrong registered option");
+    auto changed = Variant(*original, std::string(original->source.Bytes()) + "\n# changed revision\n");
+    Check(changed && panel.Open(changed, 0, PanelSpec(), arguments, message)
+        && !panel.Refresh(session.Runtime(), policy), "changed source impersonated a frozen program");
+    Check(panel.Message() == "displayed interaction does not match the registered source", "source mismatch diagnostic was lost");
+    for (const auto& identity : std::vector<std::string>{"", "option_id = a option_id = b", "option_id = { a }", "option_id != a"})
+    {
+        auto invalid = Variant(*original, "country_event = { id = 400 title = TITLE desc = DESC "
+            "is_triggered_only = yes option = { " + identity + " name = CHOICE dissent = -2 } }");
+        Check(invalid && !invalid->interactions.front().choices.front().identityValid,
+            "malformed choice identity was accepted as explicit");
+        Check(invalid && panel.Open(invalid, 0, PanelSpec(), arguments, message)
+            && !panel.Refresh(session.Runtime(), policy), "malformed option cannot preview safely");
+    }
+    auto complex = Variant(*original, "country_event = { id = complex title = TITLE desc = DESC picture = prideofthefleetsunk "
+        "trigger = { or = { has_flag = a var = { name = x value = 2 } } } "
+        "immediate = { if = { limit = { a = yes } unknown = { x = 1 } } else = { b = no } } "
+        "option = { option_id = first name = CHOICE ai_chance = { factor = 1 } unknown = { x = 2 } } }");
+    Check(complex && complex->structured && complex->interactions.front().choices.front().fields.size() == 4,
+        "unknown or nested syntax was discarded from Event preview");
+    const auto previewRevision = session.World().Revision();
+    auto previewSpec = PanelSpec();
+    Check(panel.Open(complex, 0, previewSpec, arguments, message) && !panel.Refresh(session.Runtime(), policy)
+        && !panel.Data().ResolveBool("event.interactive"), "preview interaction was enabled without explicit opt-in");
+    previewSpec.allowPreviewInteraction = true;
+    Check(panel.Open(complex, 0, previewSpec, arguments, message) && !panel.Refresh(session.Runtime(), policy)
+        && panel.Data().ResolveBool("event.interactive") && !panel.Data().ResolveBool("event.ready"),
+        "preview visuals are still coupled to executable permission");
+    auto previewAction = captured;
+    previewAction.listItemId = panel.Data().FindList("event.options")->items.front().id;
+    Check(!panel.Submit(previewAction, session.Runtime(), 0, policy) && panel.Data().ResolveBool("event.open")
+        && !panel.Message().empty() && session.World().Revision() == previewRevision,
+        "preview click bypassed registration or committed state");
+    auto rejectedPreviewPolicy = policy;
+    rejectedPreviewPolicy.instructionBudget = 0;
+    Check(panel.Open(original, 1, previewSpec, arguments, message) && !panel.Refresh(session.Runtime(), rejectedPreviewPolicy)
+        && !panel.Data().ResolveBool("event.interactive") && !panel.Data().ResolveBool("event.ready"),
+        "preview policy enabled a registered invocation whose eligibility check failed");
+    parser::DiagnosticBag unknownDiagnostics;
+    std::vector<authoring::BoundNativeInteraction> unknownBound;
+    Check(complex && !authoring::BindNativeSourceDocument(*complex, unknownBound, unknownDiagnostics)
+        && unknownBound.empty() && std::any_of(unknownDiagnostics.All().begin(), unknownDiagnostics.All().end(), [](const auto& diagnostic) {
+            return diagnostic.code == "native_binding.effect_undefined" && diagnostic.span.begin.source != 0;
+        }), "undefined Event business was accepted as an empty Effect or lost its Source Map");
+    std::string choices = "country_event = { id = scroll title = TITLE desc = DESC ";
+    for (int index = 0; index < 6; ++index)
+        choices += "option = { option_id = choice" + std::to_string(index) + " name = LABEL" + std::to_string(index) + " } ";
+    auto scrolling = Variant(*original, choices + "}");
+    Check(scrolling && panel.Open(scrolling, 0, PanelSpec(), arguments, message), "scrolling Event did not open");
+    gui::GuiListRuntimeState listState;
+    listState.scrollOffset = 50;
+    const auto scrolledContext = Layout(panel);
+    const auto scrolledWidgets = panel.ResolveWidgets(window, scrolledContext, listState);
+    const auto scrolledText = panel.BuildTextCommands(window, scrolledContext, listState);
+    std::size_t visibleLabels = 0;
+    for (const auto& command : scrolledText)
+    {
+        if (command.listIndex < 0) continue;
+        ++visibleLabels;
+        const auto widget = std::find_if(scrolledWidgets.begin(), scrolledWidgets.end(), [&](const auto& row) {
+            return row.listItemId == command.listItemId && row.listIndex == command.listIndex;
+        });
+        Check(widget != scrolledWidgets.end() && widget->visible && command.rect.y == widget->rect.y + 6
+            && command.rect.x == widget->rect.x + 12 && command.hasClipRect && command.clipRect.y == 548,
+            "Event option label and its clickable row disagree after scrolling");
+    }
+    Check(visibleLabels == 4 && Carries(scrolledText, "localized:LABEL1") && Carries(scrolledText, "localized:LABEL4")
+        && !Carries(scrolledText, "localized:LABEL0") && !Carries(scrolledText, "localized:LABEL5"),
+        "Event option labels did not clip to the scrolled viewport");
+    listState.scrollOffset = 10000;
+    Check(Carries(panel.BuildTextCommands(window, scrolledContext, listState), "localized:LABEL5"),
+        "clamped scrolling cannot reach the last Event option");
+    panel.Close();
+    Check(panel.BuildTextCommands(window, scrolledContext).empty(), "closed Event still emits text");
+    auto sequence = Variant(*original, "country_event = { id = 400 trigger = { dissent = 10 } "
+        "immediate = { dissent = 2 } effect = { dissent = -1 } "
+        "option = { option_id = acknowledge name = CHOICE dissent = -2 } }");
+    parser::DiagnosticBag diagnostics;
+    std::vector<authoring::BoundNativeInteraction> bound;
+    kernel::AlgorithmSemanticContextTransaction transaction;
+    if (!sequence || !authoring::BindNativeSourceDocument(*sequence, bound, diagnostics)
+        || bound.size() != 1 || !authoring::ResolveNativeInteractionTransaction(bound.front(),
+            "acknowledge", session.Catalog(), transaction, diagnostics)) return 9;
+    auto limited = policy;
+    limited.instructionBudget = 2;
+    Check(!session.Runtime().ApplySemanticTransaction(transaction, arguments, 0, limited)
+        && read() == kernel::MechanismValue(10.0), "budget failure committed part of the Event body");
+    Check(static_cast<bool>(session.Runtime().ApplySemanticTransaction(transaction, arguments, 0, policy))
+        && read() == kernel::MechanismValue(9.0), "Event body and choice did not execute in one ordered transaction");
+    const auto revision = session.World().Revision();
+    Check(!session.Runtime().ApplySemanticTransaction(transaction, arguments, 0, policy)
+        && session.World().Revision() == revision, "changed Trigger eligibility was not revalidated");
+    if (!CheckCorpus(session, window, arguments, policy)) return 7;
+    Check(panel.Open(original, 0, PanelSpec(), arguments, message)
+        && panel.Refresh(session.Runtime(), policy), "Event cannot preview before subject removal");
+    captured.listItemId = panel.Data().FindList("event.options")->items.front().id;
+    kernel::WorldTransaction destroy;
+    destroy.commands.push_back(kernel::WorldCommand::DestroyEntity(entity));
+    Check(static_cast<bool>(session.Runtime().ApplyImmediate(destroy, 0)), "stale-subject fixture failed");
+    const auto destroyedRevision = session.World().Revision();
+    Check(!panel.Submit(captured, session.Runtime(), 0, policy)
+        && session.World().Revision() == destroyedRevision, "GUI submission trusted eligibility cached before subject removal");
+    if (failures) return 8;
+    std::cout << "Native interaction panel: passed (1257 Event previews, 248 declared pictures, real-font multiline text, scrolled choices, guarded GUI submission)\n";
+    return 0;
+}

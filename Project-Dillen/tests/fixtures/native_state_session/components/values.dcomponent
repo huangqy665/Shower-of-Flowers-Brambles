@@ -1,0 +1,15 @@
+component_schema = {
+    name = sample.native_state.values
+    version = 1
+    fields = {
+        field = { name = count kind = integer default = 0 }
+        field = {
+            name = settings kind = object
+            default = { object = { retained = yes } }
+        }
+        field = {
+            name = entries kind = list
+            default = { list = { 0 } }
+        }
+    }
+}

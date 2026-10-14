@@ -1,0 +1,15 @@
+entity_definition = {
+    name = sample.native_state.first
+    entity_type = sample.native_state.actor
+    components = {
+        component = {
+            type = sample.native_state.identity
+            schema_version = 1
+            fields = { code = "ABC" }
+        }
+        component = {
+            type = sample.native_state.values
+            schema_version = 1
+        }
+    }
+}

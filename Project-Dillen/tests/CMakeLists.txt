@@ -2,6 +2,21 @@ if(DILLEN_BUILD_STANDALONE_RUNTIME)
     dillen_add_probe(architecture_guard_probe)
     dillen_add_probe(source_provenance_probe dillen::source)
     dillen_add_probe(native_source_layout_probe dillen::parser)
+    dillen_add_probe(native_state_timeline_probe dillen::parser)
+    dillen_add_probe(native_state_binding_probe dillen::authoring dillen::world)
+    dillen_add_probe(native_state_session_probe dillen::host)
+    dillen_add_probe(native_event_session_probe dillen::host dillen::persistence)
+    dillen_add_probe(semantic_object_probe dillen::host)
+    dillen_add_probe(context_program_probe dillen::runtime dillen::world)
+    dillen_add_probe(structured_component_authoring_probe dillen::authoring)
+    add_executable(native_corpus_inventory "native_corpus_inventory.cpp")
+    dillen_configure_target(native_corpus_inventory)
+    target_link_libraries(native_corpus_inventory PRIVATE dillen::parser dillen::authoring)
+    dillen_add_probe(
+        native_semantic_binding_probe
+        dillen::authoring
+        dillen::parser
+    )
     dillen_add_probe(mechanism_ids_probe dillen::kernel)
     # The frozen identity record. Registered with only dillen::kernel so it
     # exists in every configuration; the presentation section compiles in
@@ -63,6 +78,7 @@ if(DILLEN_BUILD_STANDALONE_RUNTIME)
     )
     dillen_add_probe(
         semantic_query_scope_probe
+        dillen::authoring
         dillen::kernel
         dillen::world
         dillen::runtime
@@ -182,6 +198,14 @@ if(DILLEN_BUILD_STANDALONE_RUNTIME)
     # probes that used to sit in this file now live in debug/ instead --
     # see debug/CMakeLists.txt.
     if(DILLEN_BUILD_PRESENTATION)
+        dillen_add_probe(native_gui_binding_probe dillen::presentation)
+        dillen_add_probe(native_gui_interaction_probe dillen::presentation)
+        dillen_add_probe(
+            native_interaction_panel_probe
+            dillen::host
+            dillen::interaction_adapter
+            dillen::presentation
+        )
         # Links dillen::presentation explicitly. dillen::standalone deliberately
         # does not, so this is the only target in the tree that pulls it in.
         dillen_add_probe(
@@ -250,6 +274,8 @@ if(DILLEN_BUILD_STANDALONE_RUNTIME)
             gui_asset_catalog_probe
             dillen::presentation
         )
+        dillen_add_probe(localisation_csv_probe dillen::presentation)
+        dillen_add_probe(debug_console_probe dillen::presentation)
         dillen_add_probe(
             gui_product_path_probe
             dillen::host

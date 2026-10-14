@@ -1,0 +1,14 @@
+root_ruleset = {
+    name = sample.static.root
+    version = 1
+    required_packages = {
+        requirement = { name = sample.static.package minimum_major = 1 minimum_minor = 0 minimum_patch = 0 maximum_major = 2 maximum_minor = 0 maximum_patch = 0 }
+    }
+    required_static_definitions = { all = yes }
+    required_components = { sample.identity = 1 sample.readiness = 1 }
+    required_entity_definitions = { all = yes }
+    required_context_programs = { sample.static.init::activate }
+    initial_world_programs = {
+        program = { name = sample.static.init::activate entity_type = sample.actor instruction_budget = 512 }
+    }
+}

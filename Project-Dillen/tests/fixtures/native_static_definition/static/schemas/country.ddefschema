@@ -1,0 +1,20 @@
+static_definition_schema = {
+    name = sample.static.country
+    version = 1
+    fields = {
+        field = { name = tag kind = string required = yes }
+        field = { name = path kind = string required = yes }
+        field = { name = color kind = list minimum_size = 3 maximum_size = 3 element = { kind = integer minimum_number = 0 maximum_number = 255 } }
+        field = {
+            name = names
+            kind = list
+            element = {
+                kind = object
+                fields = {
+                    field = { name = type kind = string required = yes }
+                    field = { name = labels kind = list required = yes element = { kind = string } }
+                }
+            }
+        }
+    }
+}

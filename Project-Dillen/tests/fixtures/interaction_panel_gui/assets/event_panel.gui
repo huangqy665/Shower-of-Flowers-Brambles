@@ -1,0 +1,67 @@
+guiTypes = {
+    windowType = {
+        name = dillen_event_panel
+        position = { x = 24 y = 24 }
+        size = { x = 640 y = 660 }
+        visibleWhen = event.open
+
+        instantTextBoxType = {
+            name = event_title
+            position = { x = 16 y = 12 }
+            size = { x = 608 y = 36 }
+            textSource = event.fields.title
+            font = Arial14chi
+            localized = yes
+        }
+        iconType = {
+            name = event_picture
+            position = { x = 16 y = 56 }
+            size = { x = 608 y = 220 }
+            spriteType = dillen_event_no_image
+            spriteSource = event.fields.picture
+            scaleMode = contain
+        }
+        instantTextBoxType = {
+            name = event_description
+            position = { x = 16 y = 288 }
+            size = { x = 608 y = 180 }
+            textSource = event.fields.desc
+            font = Arial14chi
+            localized = yes
+            wrap = yes
+        }
+        instantTextBoxType = {
+            name = event_diagnostic
+            position = { x = 16 y = 476 }
+            size = { x = 608 y = 40 }
+            textSource = event.reason
+            font = Arial14chi
+            wrap = yes
+        }
+        listboxType = {
+            name = event_options
+            position = { x = 16 y = 524 }
+            size = { x = 608 y = 120 }
+            dataSource = event.options
+            itemTemplate = event_option
+            spacing = 4
+            clipChildren = yes
+        }
+        colorboxType = {
+            name = event_option
+            position = { x = 0 y = 0 }
+            size = { x = 608 y = 36 }
+            color = { 0.12 0.16 0.22 }
+            enabledWhen = event.ready
+            onClick = event.choose
+            instantTextBoxType = {
+                name = event_option_label
+                position = { x = 12 y = 6 }
+                size = { x = 584 y = 24 }
+                textSource = item.fields.name
+                font = Arial14chi
+                localized = yes
+            }
+        }
+    }
+}

@@ -1,0 +1,22 @@
+static_definition_schema = {
+    name = sample.static.person
+    version = 1
+    fields = {
+        field = { name = source_id kind = integer required = yes }
+        field = { name = label kind = string required = yes }
+        field = { name = number kind = decimal }
+        field = { name = settings kind = object fields = { field = { name = enabled kind = boolean } } }
+        field = { name = values kind = list element = { kind = integer } }
+        field = {
+            name = adjustments
+            kind = list
+            element = {
+                kind = object
+                fields = {
+                    field = { name = first kind = decimal }
+                    field = { name = second kind = decimal }
+                }
+            }
+        }
+    }
+}

@@ -51,6 +51,8 @@ const std::vector<Module>& Modules()
         {"authoring", "parser/parsers/dillen",
          {"parser", "kernel", "presentation_contract", "source"}},
         {"map_adapter", "adapter/map", {"kernel"}},
+        {"interaction_adapter", "adapter/interaction",
+         {"parser", "runtime", "kernel", "presentation_gui", "source", "syntax"}},
         // Presentation reads the authoritative layers and nothing reads it.
         //
         // The edge list is the whole boundary: because no other module names

@@ -928,6 +928,33 @@ int main()
         return 23;
     }
 
+    AlgorithmSemanticProgram invalidSequence = MakeProgram(
+        profileType,
+        linkType,
+        nodeType,
+        emptyType,
+        configurationId
+    );
+    invalidSequence.stages.at(AlgorithmEntryPoint::Tick)
+        .front().effectBlock.sequence.push_back({
+            AlgorithmSemanticEffectBlock::StepKind::Block, 0
+        });
+    AlgorithmSemanticProgram rejectedSequence;
+    AlgorithmSemanticBuildReport rejectedSequenceReport;
+    if (ResolveAlgorithmSemanticProgram(
+            invalidSequence,
+            *invocationLayout,
+            catalog,
+            rejectedSequence,
+            rejectedSequenceReport)
+        || rejectedSequenceReport.issues.empty()
+        || rejectedSequenceReport.issues.front().code
+            != AlgorithmSemanticBuildIssueCode::InvalidEffect)
+    {
+        std::cerr << "Incomplete Semantic Effect sequence was accepted\n";
+        return 26;
+    }
+
     world::AuthoritativeWorld world;
     world::InitialWorldBuildReport worldReport;
     if (!world::InitialWorldBuilder{}.Build(catalog, world, worldReport))
@@ -1120,6 +1147,50 @@ int main()
         return 22;
     }
 
+    const auto selectionStream = StableRngStreamId("sample.algorithm.selection");
+    AlgorithmSemanticEffectBlock randomStage;
+    randomStage.scope.root = AlgorithmSemanticScopeRootKind::Invocation;
+    AlgorithmSemanticEffect seed;
+    seed.kind = AlgorithmSemanticEffectKind::CreateRngStream;
+    seed.rngStream = selectionStream;
+    seed.rngSeed = 19;
+    randomStage.effects.push_back(seed);
+    AlgorithmSemanticEffectBlock choice;
+    choice.scope.root = AlgorithmSemanticScopeRootKind::Current;
+    choice.selectionStream = selectionStream;
+    choice.weights = {1, 1};
+    for (std::size_t branch = 0; branch < 2; ++branch)
+    {
+        AlgorithmSemanticEffectBlock body;
+        body.scope.root = AlgorithmSemanticScopeRootKind::Current;
+        AlgorithmSemanticEffect marker;
+        marker.kind = AlgorithmSemanticEffectKind::SetMechanismField;
+        marker.fieldName = "status";
+        marker.operand = Constant(MechanismValue("alpha"));
+        body.effects.push_back(marker);
+        choice.blocks.push_back(body);
+    }
+    randomStage.blocks = {choice, choice};
+    AlgorithmSemanticStatement randomStatement;
+    randomStatement.effectBlock = randomStage;
+    AlgorithmSemanticProgram randomProgram;
+    randomProgram.entryPoints = AlgorithmEntryPoint::Tick;
+    randomProgram.stages[AlgorithmEntryPoint::Tick].push_back(randomStatement);
+    AlgorithmSemanticProgram resolvedRandom;
+    AlgorithmSemanticBuildReport randomReport;
+    if (!ResolveAlgorithmSemanticProgram(randomProgram, *invocationLayout, catalog, resolvedRandom, randomReport)) return 25;
+    runtime::AlgorithmExecutionBudget randomBudget({1024, 1000000});
+    const runtime::AlgorithmInvocationContext randomContext{
+        runtime::AlgorithmRuntimeStage::Tick, 0, *updated, kernelRuntime.Query(), kernelRuntime.Snapshot(),
+        kernelRuntime.RngSnapshot(), catalog, bindings, nullptr, nullptr, nullptr, randomBudget};
+    auto randomValues = updated->values;
+    auto randomLifecycle = updated->lifecycle;
+    const auto randomResult = runtime::ExecuteSemanticAlgorithmStage(resolvedRandom, AlgorithmEntryPoint::Tick,
+        randomContext, randomValues, randomLifecycle);
+    if (!randomResult || randomResult.commands.size() != 5
+        || !kernelRuntime.ApplyImmediate(WorldTransaction{randomResult.commands}, 0)
+        || !kernelRuntime.RngSnapshot().Find(selectionStream)
+        || kernelRuntime.RngSnapshot().Find(selectionStream)->drawCount != 2) return 25;
     std::cout << "Semantic Scope/Trigger/Effect probe: passed\n";
     return 0;
 }

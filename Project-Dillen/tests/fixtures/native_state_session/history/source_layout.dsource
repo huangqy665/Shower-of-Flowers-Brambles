@@ -1,0 +1,31 @@
+source_layout = {
+    binding = {
+        name = sample.native_state.history
+        pattern = history/actors/**/*.txt
+        content_type = sample.native_state.history
+        mode = document_or_tokens
+        state = {
+            subject_type = sample.native_state.actor
+            identity_component = sample.native_state.identity
+            identity_field = code
+            identity_source_field = subject
+            date_format = ymd_dots
+            precedence = baseline_then_chronological
+            field = {
+                source = count
+                component = sample.native_state.values
+                target = count
+            }
+            field = {
+                source = settings
+                component = sample.native_state.values
+                target = settings
+            }
+            field = {
+                source = entries
+                component = sample.native_state.values
+                target = entries
+            }
+        }
+    }
+}

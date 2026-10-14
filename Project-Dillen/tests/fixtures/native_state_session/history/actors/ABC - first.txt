@@ -1,0 +1,9 @@
+subject = ABC
+count = 9
+settings = { nested = { object = { first = 1 } } }
+entries = { 1 }
+1936.1.1 = {
+    count = 7
+    settings = { nested = { object = { second = 2 } } }
+    entries = { 2 }
+}

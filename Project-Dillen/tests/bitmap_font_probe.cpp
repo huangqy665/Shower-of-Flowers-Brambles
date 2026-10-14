@@ -143,18 +143,14 @@ int main()
                       << cjk.message << '\n';
             return 2;
         }
-        // 24,640 char lines less the 1,016 surrogate halves the baker
-        // emitted by walking the 16-bit code unit space. Those are skipped
-        // because nothing can address them; everything else is kept.
         Check(
-            cjk.font.glyphs.size() == 23624u,
+            cjk.font.glyphs.size() == 24640u,
             "Arial16chi.fnt yielded "
                 + std::to_string(cjk.font.glyphs.size())
-                + " glyphs, expected 23624 (24640 char lines less 1016"
-                  " surrogate halves)"
+                + " glyphs, expected 24640 encoded glyph identifiers"
         );
         Check(
-            std::none_of(
+            std::any_of(
                 cjk.font.glyphs.begin(),
                 cjk.font.glyphs.end(),
                 [](const presentation::BitmapFontGlyph& glyph)
@@ -162,26 +158,11 @@ int main()
                     return glyph.codepoint >= 0xD800
                         && glyph.codepoint <= 0xDFFF;
                 }),
-            "a surrogate half survived into the glyph table"
-        );
-        // The ids are Unicode codepoints, not GB2312 internal codes, despite
-        // the descriptor saying charset="GB2312" -- that names which
-        // characters were baked, not how the ids are encoded. If this were
-        // ever wrong every CJK lookup would silently miss.
-        const auto han = std::count_if(
-            cjk.font.glyphs.begin(),
-            cjk.font.glyphs.end(),
-            [](const presentation::BitmapFontGlyph& glyph)
-            {
-                return glyph.codepoint >= 0x4E00
-                    && glyph.codepoint <= 0x9FFF;
-            }
+            "encoded GBK glyph identifiers were incorrectly discarded as Unicode surrogates"
         );
         Check(
-            han > 10000,
-            "only " + std::to_string(han)
-                + " glyphs fall in the Unicode Han block -- the char ids are"
-                  " not Unicode codepoints"
+            cjk.font.characterSet == "GB2312" && !cjk.font.unicodeGlyphIds,
+            "the descriptor's encoded glyph address space was lost"
         );
     }
 
@@ -303,48 +284,26 @@ int main()
         return 4;
     }
     Check(
-        cjk.GlyphCount() == 23624u,
+        cjk.GlyphCount() == 24640u,
         "the CJK atlas holds " + std::to_string(cjk.GlyphCount())
-            + " glyphs, expected 23624"
+            + " glyphs, expected 24640"
     );
     Check(
         cjk.Width() == 2048 && cjk.Height() == 2048,
         "the CJK atlas adopted the wrong page size"
     );
-    // Both directions, because only the pair says anything.
-    //
-    // A font bakes a selection, not a whole block: this one carries U+56FD
-    // and U+4EBA and does NOT carry U+4E2D. That is a fact about the corpus
-    // file, not a defect, and it makes the negative case free. An atlas that
-    // answered every Han codepoint would be inventing boxes; one that
-    // answered none would be broken. The contract is that it answers exactly
-    // what was baked.
-    for (const char32_t codepoint : {U'国', U'人'})
+    for (const char32_t identifier : {0xfab9, 0xcbc8, 0xd0d6})
     {
         Check(
-            cjk.Glyph(codepoint) != nullptr,
-            "the CJK atlas cannot find a codepoint the descriptor bakes"
+            cjk.GlyphById(identifier) != nullptr,
+            "the CJK atlas cannot find an encoded glyph the descriptor bakes"
         );
     }
     Check(
         cjk.Glyph(U'中') == nullptr,
-        "the CJK atlas answered U+4E2D, which this font does not bake -- it"
-        " is inventing glyphs"
+        "the CJK atlas interpreted a Unicode scalar as an encoded glyph identifier"
     );
-    // And a UTF-8 string measures as the sum of their advances -- the
-    // decoder, the lookup and the metrics all agreeing. Written as bytes so
-    // the assertion does not depend on this file's own encoding.
-    const std::int32_t measured = cjk.Measure("\xE5\x9B\xBD\xE4\xBA\xBA");
-    const presentation::GlyphMetrics* guo = cjk.Glyph(U'国');
-    const presentation::GlyphMetrics* ren = cjk.Glyph(U'人');
-    if (guo != nullptr && ren != nullptr)
-    {
-        Check(
-            measured == guo->advance + ren->advance,
-            "a two-character CJK string measured " + std::to_string(measured)
-                + ", expected the sum of its advances"
-        );
-    }
+    Check(cjk.CharacterSet() == "GB2312" && !cjk.UsesUnicodeGlyphIds(), "encoded atlas metadata was lost");
 
     if (failures != 0)
     {

@@ -250,6 +250,32 @@ int main()
         );
     }
 
+    {
+        auto shaded = quad;
+        shaded.effect.additive = {0.1f, 0.1f, 0.1f, 0.0f};
+        renderer.Draw(gui::BuildGuiVertices({shaded}, pageSize), kWidth, kHeight, report);
+        const auto over = ReadAt(kWidth / 4, kHeight / 4, kWidth, kHeight);
+        Check(Near(over.r, 255) && Near(over.g, 26) && Near(over.b, 26), "over did not add RGB before tint");
+        shaded.effect.additive = {-0.1f, -0.1f, -0.1f, 0.0f};
+        renderer.Draw(gui::BuildGuiVertices({shaded}, pageSize), kWidth, kHeight, report);
+        const auto down = ReadAt(kWidth / 4, kHeight / 4, kWidth, kHeight);
+        Check(Near(down.r, 230) && Near(down.g, 0) && Near(down.b, 0), "down did not subtract RGB");
+        shaded.effect = {};
+        shaded.effect.grayscale = true;
+        shaded.effect.grayscaleWeights = {0.212671f, 0.715160f, 0.072169f};
+        renderer.Draw(gui::BuildGuiVertices({shaded}, pageSize), kWidth, kHeight, report);
+        const auto disabled = ReadAt(kWidth / 4, kHeight / 4, kWidth, kHeight);
+        Check(Near(disabled.r, 54) && Near(disabled.g, 54) && Near(disabled.b, 54), "disabled did not compute weighted luminance");
+        shaded.effect.additive = {0.1f, 0.1f, 0.1f, 0.0f};
+        shaded.colour = 0xff808080u;
+        renderer.Draw(gui::BuildGuiVertices({shaded}, pageSize), kWidth, kHeight, report);
+        const auto tinted = ReadAt(kWidth / 4, kHeight / 4, kWidth, kHeight);
+        Check(Near(tinted.r, 40) && Near(tinted.g, 40) && Near(tinted.b, 40), "effect/tint operation order changed");
+        renderer.Draw(buffer, kWidth, kHeight, report);
+        const auto normal = ReadAt(kWidth / 4, kHeight / 4, kWidth, kHeight);
+        Check(Near(normal.r, 255) && Near(normal.g, 0) && Near(normal.b, 0), "effect leaked into a subsequent normal batch");
+    }
+
     // --- the vertex colour tints, and alpha blends -------------------------
     {
         // Half-alpha white over a cleared black framebuffer must land near

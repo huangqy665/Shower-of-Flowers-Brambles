@@ -1,0 +1,9 @@
+relation_definition = {
+    name = sample.event.ownership
+    relation = dillen.country.owns_region
+    schema_version = 1
+    source_entity_type = dillen.country
+    source_definition = sample.event.source
+    target_entity_type = dillen.map.region
+    target_definition = sample.event.region
+}

@@ -1,0 +1,18 @@
+color = { 1 2 3 }
+names = {
+    ALPHA = { "First name" "First name" }
+    ALPHA = { "Second pool" }
+}
+people = {
+    7 = {
+        label = first
+        label = final
+        number = 1
+        number = 2.5
+        settings = { enabled = no enabled = yes }
+        values = { 3 4 }
+        adjustment = { first = 0.5 }
+        adjustment = { second = -0.25 }
+        adjustment = { first = 0.75 }
+    }
+}
