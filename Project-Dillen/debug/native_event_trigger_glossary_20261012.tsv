@@ -1,0 +1,146 @@
+# source: 条件类词条.txt plus user-confirmed follow-up rules; syntax observations are not executable Event registration
+# scope: structured Event documents; original glossary text is preserved as evidence, later user confirmation takes precedence
+key	shape	occurrences	declared_here	status	glossary_source	glossary_definition	event_source	confirmed_definition
+tag	scalar	1143	1143	declared_native_predicate	条件类词条.txt:156	如果该语句的上一级的国家是该国家则返回真值	Dillen-Game/events/airbattlelost.txt:2134	
+province_id	scalar	630	630	declared_native_predicate	条件类词条.txt:278	如果该省份的省份ID是该值则返回真值	Dillen-Game/events/airbattlelost.txt:12	
+controls	scalar	490	490	declared_confirmed_predicate			Dillen-Game/events/battlelost.txt:1342	当前国家控制指定省份（用户确认）
+war_with	scalar	402	0	glossary_defined_unbound	条件类词条.txt:232	如果该国家与某国家战争中则返回真值	Dillen-Game/events/airbattlelost.txt:2138	
+from	block	330	330	declared_confirmed_scope			Dillen-Game/events/sf_surrender.txt:15	显式行为来源，征服场景为征服方；不从当前 Scope 推断（用户确认）
+faction	scalar	212	212	declared_confirmed_predicate			Dillen-Game/events/airbattlelost.txt:14	当前国家沿 in_faction 关系属于指定标识的阵营（用户确认）
+controller	block	202	202	declared_confirmed_scope			Dillen-Game/events/airbattlelost.txt:13	从当前省份逆向 controls_region 进入控制国家；不以所有者替代（用户确认）
+has_country_flag	scalar	200	0	condition_contract_pending			Dillen-Game/events/belgium.txt:18	
+last_battle_loser_losses	scalar	200	0	condition_contract_pending			Dillen-Game/events/battlelost.txt:16	
+last_battle_winner_losses	scalar	200	0	condition_contract_pending			Dillen-Game/events/battlelost.txt:15	
+has_global_flag	scalar	184	0	previously_confirmed_unbound			Dillen-Game/events/navalbattlelost.txt:1451	
+government	scalar	156	156	declared_confirmed_predicate			Dillen-Game/events/coups.txt:15	当前国家的政府类型标识相等（用户确认）
+year	scalar	134	0	glossary_defined_unbound	条件类词条.txt:299	如果年份为该年份或以后	Dillen-Game/events/annexationofalbania.txt:97	
+exists	scalar	97	0	glossary_defined_unbound	条件类词条.txt:8	如果该国家存在	Dillen-Game/events/annexationofalbania.txt:89	
+date	scalar	79	0	glossary_defined_unbound	条件类词条.txt:307	如果时间为该日期以后	Dillen-Game/events/newsevents.txt:22	
+region	scalar	65	0	glossary_defined_unbound	条件类词条.txt:282	如果该省份位于某个地区中则返回真值	Dillen-Game/events/encirclement.txt:717	
+chi	block	47	0	scope_candidate_pending			Dillen-Game/events/naturaldisasters.txt:20	
+controlled_by	scalar	37	37	declared_native_predicate	条件类词条.txt:242	如果该省份被某国家所控制则返回真值	Dillen-Game/events/belgium.txt:12	
+organisation	scalar	34	0	glossary_defined_unbound	条件类词条.txt:116	如果该国家执政党组织度等于或者超越这个数值则返回真值	Dillen-Game/events/coups.txt:12	
+chc	block	33	0	scope_candidate_pending			Dillen-Game/events/naturaldisasters.txt:30	
+usa	block	28	0	scope_candidate_pending			Dillen-Game/events/navalbattlelost.txt:260	
+ger	block	26	0	scope_candidate_pending			Dillen-Game/events/battlelost.txt:3180	
+jap	block	26	0	scope_candidate_pending			Dillen-Game/events/battlelost.txt:3448	
+war	scalar	25	0	glossary_defined_unbound	条件类词条.txt:224	如果该国家正在战争中则返回真值	Dillen-Game/events/france.txt:183	
+popularity	scalar	24	0	glossary_defined_unbound	条件类词条.txt:124	如果该国家执政党支持率等于或者超越这个数值则返回真值	Dillen-Game/events/coups.txt:13	
+has_province_flag	scalar	23	0	condition_contract_pending			Dillen-Game/events/airbattlelost.txt:1446	
+ai	scalar	22	22	declared_confirmed_predicate			Dillen-Game/events/france.txt:124	当前国家是否由 AI 控制，与 yes/no 比较（用户确认）
+sov	block	21	0	scope_candidate_pending			Dillen-Game/events/battlelost.txt:1601	
+cxb	block	19	0	scope_candidate_pending			Dillen-Game/events/naturaldisasters.txt:33	
+dissent	scalar	15	0	condition_contract_pending			Dillen-Game/events/coups.txt:10	
+units_in_province	scalar	15	0	glossary_defined_unbound	条件类词条.txt:286	如果该省份中的单位数量等于或者超越这个数值则返回真值	Dillen-Game/events/belgium.txt:15	
+hol	block	14	0	scope_candidate_pending			Dillen-Game/events/navalbattlelost.txt:1013	
+rehe_region	block	14	0	scope_candidate_pending			Dillen-Game/events/sf_anti_jap_grat_wall.txt:25	
+eng	block	13	0	scope_candidate_pending			Dillen-Game/events/annexationofalbania.txt:87	
+fra	block	13	0	scope_candidate_pending			Dillen-Game/events/battlelost.txt:3221	
+any_neighbor_province	block	12	0	scope_candidate_pending			Dillen-Game/events/belgium.txt:14	
+cgx	block	12	0	scope_candidate_pending			Dillen-Game/events/battlelost.txt:3607	
+month	scalar	12	0	glossary_defined_unbound	条件类词条.txt:303	如果月份为该月份或以后	Dillen-Game/events/changkufentincident.txt:20	
+csx	block	11	0	scope_candidate_pending			Dillen-Game/events/naturaldisasters.txt:27	
+cjc	block	10	0	scope_candidate_pending			Dillen-Game/events/sf_anti-japanese_politics.txt:195	
+csd	block	10	0	scope_candidate_pending			Dillen-Game/events/sf_anti-japanese_politics.txt:195	
+cyn	block	10	0	scope_candidate_pending			Dillen-Game/events/naturaldisasters.txt:39	
+national_unity	scalar	10	0	glossary_defined_unbound	条件类词条.txt:72	如果该国家的国家凝聚力等于或者超越这个数值则返回真值	Dillen-Game/events/austria.txt:10	
+pol	block	10	0	scope_candidate_pending			Dillen-Game/events/battlelost.txt:3174	
+por	block	10	0	scope_candidate_pending			Dillen-Game/events/navalbattlelost.txt:1088	
+cdb	block	9	0	scope_candidate_pending			Dillen-Game/events/sf_anti-japanese_politics.txt:195	
+cgd	block	9	0	scope_candidate_pending			Dillen-Game/events/sf_anti-japanese_politics.txt:195	
+cnm	block	9	0	scope_candidate_pending			Dillen-Game/events/sf_anti-japanese_politics.txt:195	
+cqm	block	9	0	scope_candidate_pending			Dillen-Game/events/sf_anti-japanese_politics.txt:195	
+csc	block	9	0	scope_candidate_pending			Dillen-Game/events/sf_anti-japanese_politics.txt:195	
+csy	block	9	0	scope_candidate_pending			Dillen-Game/events/sf_anti-japanese_politics.txt:195	
+cxk	block	9	0	scope_candidate_pending			Dillen-Game/events/sf_anti-japanese_politics.txt:195	
+sik	block	9	0	scope_candidate_pending			Dillen-Game/events/sf_anti-japanese_politics.txt:195	
+sra	block	9	0	scope_candidate_pending			Dillen-Game/events/sf_spansh.txt:14	
+tib	block	9	0	scope_candidate_pending			Dillen-Game/events/sf_anti-japanese_politics.txt:195	
+ast	block	8	0	scope_candidate_pending			Dillen-Game/events/navalbattlelost.txt:1197	
+ideology	scalar	8	0	condition_contract_pending			Dillen-Game/events/politicalevents.txt:688	
+alliance_with	scalar	7	0	condition_contract_pending			Dillen-Game/events/changkufentincident.txt:17	
+fin	block	7	0	scope_candidate_pending			Dillen-Game/events/finnishwinterwar.txt:164	
+num_of_revolts	scalar	7	0	glossary_defined_unbound	条件类词条.txt:108	如果该国家的叛乱数目等于或者超越这个数值则返回真值	Dillen-Game/events/uprisings.txt:12	
+owns	scalar	7	7	declared_confirmed_predicate	条件类词条.txt:120	如果该国家对某省份宣称主权（拥有核心）则返回真值	Dillen-Game/events/annexationofalbania.txt:90	当前国家对指定省份的领土所有权；不等于 is_core 的核心主权（用户确认）
+hebei_region	block	6	0	scope_candidate_pending			Dillen-Game/events/sf_northchina_selfgov_1936.txt:83	
+fascistic	block	5	0	scope_candidate_pending			Dillen-Game/events/coups.txt:147	
+national_socialist	block	5	0	glossary_defined_unbound	条件类词条.txt:290	如果该党派支持度和组织度等于或高于这个值则返回真值	Dillen-Game/events/coups.txt:185	
+prc	block	5	0	scope_candidate_pending			Dillen-Game/events/sf_china_librate_war.txt:180	
+biological_warfare_agent	scalar	4	0	condition_contract_pending			Dillen-Game/events/sf_chemical_weapon.txt:7	
+chemical_warfare_agents	scalar	4	0	condition_contract_pending			Dillen-Game/events/sf_chemical_weapon.txt:6	
+has_country_modifier	scalar	4	0	condition_contract_pending			Dillen-Game/events/austria.txt:13	
+head_of_state	scalar	4	0	condition_contract_pending			Dillen-Game/events/politicalevents.txt:1868	
+leninist	block	4	0	scope_candidate_pending			Dillen-Game/events/coups.txt:82	
+stalinist	block	4	0	scope_candidate_pending			Dillen-Game/events/coups.txt:114	
+vic	block	4	0	scope_candidate_pending			Dillen-Game/events/battlelost.txt:3224	
+any_owned_province	block	3	0	scope_candidate_pending			Dillen-Game/events/belgium.txt:12	
+ideology_group	scalar	3	0	condition_contract_pending			Dillen-Game/events/sf_chemical_weapon.txt:4	
+is_in_any_faction	scalar	3	0	glossary_defined_unbound	条件类词条.txt:14	如果该国家是/否处于任何阵营则返回真值	Dillen-Game/events/finnishwinterwar.txt:355	
+ita	block	3	0	scope_candidate_pending			Dillen-Game/events/navalbattlelost.txt:1280	
+vassal_of	scalar	3	0	glossary_defined_unbound	条件类词条.txt:220	如果该国家是某国家的傀儡则返回真值	Dillen-Game/events/changkufentincident.txt:13	
+4530	block	2	0	scope_candidate_pending			Dillen-Game/events/newsevents.txt:53	
+crh	block	2	0	scope_candidate_pending			Dillen-Game/events/sf_anti_jap_grat_wall.txt:143	
+finland_etela_kannas	block	2	0	scope_candidate_pending			Dillen-Game/events/finnishwinterwar.txt:153	
+finland_raja_karjala	block	2	0	scope_candidate_pending			Dillen-Game/events/finnishwinterwar.txt:154	
+government_in_exile	scalar	2	0	glossary_defined_unbound	条件类词条.txt:2	如果该国家是/否处于流亡则返回真值	Dillen-Game/events/molotovribbentroppact.txt:369	
+head_of_government	scalar	2	0	condition_contract_pending			Dillen-Game/events/unitedkingdom.txt:84	
+is_threatend	scalar	2	0	condition_contract_pending			Dillen-Game/events/politicalevents.txt:638	
+land_fort	scalar	2	0	condition_contract_pending			Dillen-Game/events/maginotsudeten.txt:23	
+lost_national	scalar	2	0	glossary_defined_unbound	条件类词条.txt:34	如果该国家丢失的核心省份数目等于或者超越这个数值则返回真值	Dillen-Game/events/belgium.txt:11	
+northeast_anti_japanese_united_army_base	block	2	0	scope_candidate_pending			Dillen-Game/events/sf_northeast_anti_japanese_united_army.txt:46	
+spr	block	2	0	scope_candidate_pending			Dillen-Game/events/sf_spansh.txt:236	
+surrender_progress	scalar	2	0	glossary_defined_unbound	条件类词条.txt:294	如果该国投降倾向等于或高于这个值则返回真值	Dillen-Game/events/finnishwinterwar.txt:164	
+unn	block	2	0	scope_candidate_pending			Dillen-Game/events/sf_korea_war_event.txt:83	
+wjw	block	2	0	scope_candidate_pending			Dillen-Game/events/sf_japan_invasion_rentland#.txt:42	
+1409	block	1	0	scope_candidate_pending			Dillen-Game/events/newsevents.txt:317	
+1861	block	1	0	scope_candidate_pending			Dillen-Game/events/newsevents.txt:383	
+1910	block	1	0	scope_candidate_pending			Dillen-Game/events/belgium.txt:83	
+1964	block	1	0	scope_candidate_pending			Dillen-Game/events/newsevents.txt:229	
+2081	block	1	0	scope_candidate_pending			Dillen-Game/events/belgium.txt:84	
+2197	block	1	0	scope_candidate_pending			Dillen-Game/events/belgium.txt:55	
+2311	block	1	0	scope_candidate_pending			Dillen-Game/events/belgium.txt:54	
+2822	block	1	0	scope_candidate_pending			Dillen-Game/events/maginotsudeten.txt:93	
+2857	block	1	0	scope_candidate_pending			Dillen-Game/events/newsevents.txt:361	
+3150	block	1	0	scope_candidate_pending			Dillen-Game/events/maginotsudeten.txt:22	
+4279	block	1	0	scope_candidate_pending			Dillen-Game/events/newsevents.txt:295	
+4694	block	1	0	scope_candidate_pending			Dillen-Game/events/newsevents.txt:471	
+5611	block	1	0	scope_candidate_pending			Dillen-Game/events/newsevents.txt:251	
+5719	block	1	0	scope_candidate_pending			Dillen-Game/events/sf_china_librate_war.txt:311	
+5728	block	1	0	scope_candidate_pending			Dillen-Game/events/sf_china_librate_war.txt:302	
+5746	block	1	0	scope_candidate_pending			Dillen-Game/events/sf_china_librate_war.txt:308	
+5757	block	1	0	scope_candidate_pending			Dillen-Game/events/sf_china_librate_war.txt:305	
+5825	block	1	0	scope_candidate_pending			Dillen-Game/events/newsevents.txt:449	
+6394	block	1	0	scope_candidate_pending			Dillen-Game/events/newsevents.txt:405	
+782	block	1	0	scope_candidate_pending			Dillen-Game/events/newsevents.txt:339	
+7989	block	1	0	scope_candidate_pending			Dillen-Game/events/newsevents.txt:427	
+any_neighbor_country	block	1	0	scope_candidate_pending			Dillen-Game/events/politicalevents.txt:1613	
+aus	block	1	0	scope_candidate_pending			Dillen-Game/events/encirclement.txt:582	
+bel	block	1	0	scope_candidate_pending			Dillen-Game/events/encirclement.txt:112	
+chb	block	1	0	scope_candidate_pending			Dillen-Game/events/sf_badnews_war.txt:45	
+check_variable	block	1	0	condition_contract_pending			Dillen-Game/events/sf_china_librate_war.txt:396	
+cjs	block	1	0	scope_candidate_pending			Dillen-Game/events/sf_japan_massacring.txt:101	
+conscription_law	scalar	1	0	condition_contract_pending			Dillen-Game/events/politicalevents.txt:536	
+cze	block	1	0	scope_candidate_pending			Dillen-Game/events/encirclement.txt:906	
+energy	scalar	1	0	condition_contract_pending			Dillen-Game/events/politicalevents.txt:1753	
+fujian_region	block	1	0	scope_candidate_pending			Dillen-Game/events/sf_fujian_event.txt:10	
+has_wargoal	scalar	1	0	condition_contract_pending			Dillen-Game/events/wargoals.txt:11	
+hun	block	1	0	scope_candidate_pending			Dillen-Game/events/encirclement.txt:214	
+lit	block	1	0	scope_candidate_pending			Dillen-Game/events/encirclement.txt:939	
+man	block	1	0	scope_candidate_pending			Dillen-Game/events/changkufentincident.txt:13	
+manchu_china_region	block	1	0	scope_candidate_pending			Dillen-Game/events/sf_northeast_anti_japanese_united_army.txt:47	
+metal	scalar	1	0	glossary_defined_unbound	条件类词条.txt:56	如果该国家的钢铁等于或者超越这个数值则返回真值	Dillen-Game/events/politicalevents.txt:1778	
+num_of_vassals	scalar	1	0	glossary_defined_unbound	条件类词条.txt:112	如果该国家的傀儡数目等于或者超越这个数值则返回真值	Dillen-Game/events/politicalevents.txt:1044	
+press_laws	scalar	1	0	condition_contract_pending			Dillen-Game/events/politicalevents.txt:779	
+rare_materials	scalar	1	0	glossary_defined_unbound	条件类词条.txt:128	如果该国家的稀有金属等于或者超越这个数值则返回真值	Dillen-Game/events/politicalevents.txt:1803	
+rocket_interceptor_tech	scalar	1	0	condition_contract_pending			Dillen-Game/events/politicalevents.txt:1834	
+social_conservative	block	1	0	scope_candidate_pending			Dillen-Game/events/coups.txt:11	
+social_democrat	block	1	0	scope_candidate_pending			Dillen-Game/events/coups.txt:46	
+spa	block	1	0	scope_candidate_pending			Dillen-Game/events/spanishcivilwar.txt:293	
+supplies	scalar	1	0	glossary_defined_unbound	条件类词条.txt:152	如果该国家的补给等于或者超越这个数值则返回真值	Dillen-Game/events/sf_china_librate_war.txt:375	
+swe	block	1	0	scope_candidate_pending			Dillen-Game/events/finnishwinterwar.txt:354	
+total_amount_of_planes	scalar	1	0	glossary_defined_unbound	条件类词条.txt:168	如果该国家的飞机等于或者超越这个数值则返回真值	Dillen-Game/events/sf_china_librate_war.txt:354	
+total_amount_of_ships	scalar	1	0	glossary_defined_unbound	条件类词条.txt:172	如果该国家的舰船等于或者超越这个数值则返回真值	Dillen-Game/events/sf_china_librate_war.txt:334	
+total_ic	scalar	1	0	glossary_defined_unbound	条件类词条.txt:180	如果该国家的总计IC等于或者超越这个数值则返回真值	Dillen-Game/events/sf_china_librate_war.txt:374	
+truce_with	scalar	1	0	glossary_defined_unbound	条件类词条.txt:208	如果与某国家有停战协议则返回真值	Dillen-Game/events/annexationofalbania.txt:86	
+value	scalar	1	0	structured_argument_member			Dillen-Game/events/sf_china_librate_war.txt:398	
+which	scalar	1	0	structured_argument_member			Dillen-Game/events/sf_china_librate_war.txt:397

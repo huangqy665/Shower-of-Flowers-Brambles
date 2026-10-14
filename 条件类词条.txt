@@ -1,0 +1,309 @@
+以下词条来自圣地钢3贴吧和个人总结：
+government_in_exile
+如果该国家是/否处于流亡则返回真值
+举例: government_in_exile = yes / no
+
+exist
+如果该国家存在
+举例: exists = 国家代码
+
+is_core
+如果该国家对该省有领土主权（核心）则返回真值
+举例: is_core = “省份代码”
+
+is_in_any_faction
+如果该国家是/否处于任何阵营则返回真值
+举例: is_in_any_faction = yes / no
+
+is_possible_vassal
+如果该国家是/否可以被释放成为傀儡国则返回真值
+举例: is_possible_vassal = yes / no
+
+is_subject
+如果该国家是/否傀儡国则返回真值
+举例: is_subject = yes / no
+
+is_threatened
+如果该国家是/否感觉被威胁则返回真值
+举例: is_threatened = yes / no
+
+lost_IC
+如果该国家的浪费IC等于或者超越这个数值则返回真值
+举例: lost_IC = x
+
+lost_national
+如果该国家丢失的核心省份数目等于或者超越这个数值则返回真值
+举例: lost_national = x
+
+manpower
+如果该国家的人力等于或者超越这个数值则返回真值
+举例: manpower = x
+
+manpower_percentage
+如果该国家的人力百分比（人力增长？）等于或者超越这个数值则返回真值
+举例: manpower_percentage = x
+
+max_manpower
+如果该国家的最大人力等于或者超越这个数值则返回真值（不确定）
+原文：Returns true if the country’s maximum manpower is equal to x or higher.
+举例: max_manpower = x
+
+max_manpower_greater_than
+如果该国家的最大人力等于或者超越这个数值则返回真值（不确定）
+原文：Returns true if the country’s maximum number of manpower is equal to x or more.
+举例: max_manpower_greater_than = x
+
+metal
+如果该国家的钢铁等于或者超越这个数值则返回真值
+举例: metal = x
+
+minister_alive
+如果存在该部长则返回真值
+举例: minister_alive = “部长序号”
+
+military_access
+如果该国家拥有某国的军事通行权则返回真值
+举例: military_access = tag
+
+money
+如果该国家的金钱等于或者超越这个数值则返回真值
+举例: money = x
+
+national_unity
+如果该国家的国家凝聚力等于或者超越这个数值则返回真值
+举例: national_unity = x
+
+neighbour
+如果该国家与某国家邻接则返回真值
+举例: neighbour = tag
+
+neutrality
+如果该国家的中立性等于或者超越这个数值则返回真值
+举例: neutrality = x
+
+non_aggression_pact
+如果该国家与某国家有互不侵犯条约则返回真值
+举例: non_aggression_pact = tag
+
+num_in_faction
+如果某阵营的国家数目等于或者超越这个数值则返回真值
+举例: num_in_faction = x
+
+num_of_allies
+如果该国家的盟友数目等于或者超越这个数值则返回真值
+举例: num_of_allies = x
+
+num_of_cities
+如果该国家的城市地形数目等于或者超越这个数值则返回真值
+举例: num_of_cities = x
+
+num_of_convoys
+如果该国家的运输舰数目等于或者超越这个数值则返回真值
+举例: num_of_convoys = x
+
+num_of_ports
+如果该国家的港口数目等于或者超越这个数值则返回真值
+举例: num_of_ports = x
+
+num_of_revolts
+如果该国家的叛乱数目等于或者超越这个数值则返回真值
+举例: num_of_revolts = x
+
+num_of_vassals
+如果该国家的傀儡数目等于或者超越这个数值则返回真值
+举例: num_of_vassals = x
+
+organisation
+如果该国家执政党组织度等于或者超越这个数值则返回真值
+举例: organisation = x
+
+owns
+如果该国家对某省份宣称主权（拥有核心）则返回真值
+举例: owns = “省份代码”
+
+popularity
+如果该国家执政党支持率等于或者超越这个数值则返回真值
+举例: popularity = x
+
+rare_materials
+如果该国家的稀有金属等于或者超越这个数值则返回真值
+举例: rare_materials = x
+
+relation
+如果该国家与某国家的关系数值等于或者超越这个数值则返回真值
+举例: relation = { who = tag value = y }
+
+revolt_percentage
+如果该国家的叛乱比例等于或者超越这个数值则返回真值
+举例: revolt_percentage = x
+
+strat_allies_impact
+如果该国家因为盟友带来的战略影响等于或者超越这个数值则返回真值
+举例: strat_allies_impact = x
+
+strat_bomb_impact
+如果该国家因为轰炸带来的战略影响等于或者超越这个数值则返回真值
+举例: strat_bomb_impact = x
+
+strat_convoy_impact
+如果该国家因为运输舰带来的战略影响等于或者超越这个数值则返回真值
+举例: strat_convoy_impact = x
+
+supplies
+如果该国家的补给等于或者超越这个数值则返回真值
+举例: supplies = x
+
+tag
+如果该语句的上一级的国家是该国家则返回真值
+举例: tag = “某某国”
+
+threat
+如果该国家的威胁等于或者超越这个数值则返回真值
+举例: threat = x
+
+total_amount_of_divisions
+如果该国家的师级单位等于或者超越这个数值则返回真值
+举例: total_amount_of_divisions = x
+
+total_amount_of_planes
+如果该国家的飞机等于或者超越这个数值则返回真值
+举例: total_amount_of_planes = x
+
+total_amount_of_ships
+如果该国家的舰船等于或者超越这个数值则返回真值
+举例: total_amount_of_ships = x
+
+total_defensives
+如果该国家正在进行的防御战役数目等于或者超越这个数值则返回真值
+举例: total_defensives = x
+
+total_ic
+如果该国家的总计IC等于或者超越这个数值则返回真值
+举例: total_ic = x
+
+total_num_of_ports
+如果该国家的港口数目等于或者超越这个数值则返回真值
+举例: total_num_of_ports = x
+
+total_offensives
+如果该国家正在进行的进攻战役数目等于或者超越这个数值则返回真值
+举例: total_defensives = x
+
+total_of_ours_sunk
+如果该国家被击沉的舰船数目等于或者超越这个数值则返回真值.
+举例: total_of_ours_sunk = x
+
+total_sea_battles
+如果该国家曾经经历的海战数目等于或者超越这个数值则返回真值
+举例: total_sea_battles = x
+
+total_sunk_by_us
+如果该国家击沉的舰船数目等于或者超越这个数值则返回真值.
+举例: total_sunk_by_us = x
+
+total_we_bomb
+如果该国家正在被轰炸的省份数目等于或者超越这个数值则返回真值
+举例: total_we_bomb = x
+
+truce_with
+如果与某国家有停战协议则返回真值
+举例: truce_with = tag / this / from
+
+unit_has_leader
+如果该国家的每一个单位都拥有将领则返回真值
+举例: unit_has_leader = yes / no
+
+unit_in_battle
+如果该国家的任意单位正在战斗则返回真值
+举例: unit_in_battle = yes / no
+
+vassal_of
+如果该国家是某国家的傀儡则返回真值
+举例: vassal_of = tag / this / from
+
+war
+如果该国家正在战争中则返回真值
+举例: war = yes / no
+
+war_exhaustion
+如果该国家的战争厌倦度（War Exhaustion）等于或者超越这个数值则返回真值
+举例: war_exhaustion = x
+
+war_with
+如果该国家与某国家战争中则返回真值
+举例: war_with = tag
+
+<Province Scope>
+
+continent
+如果该省份位于该大陆中则返回真值
+举例: continent = “name of continent”
+
+controlled_by
+如果该省份被某国家所控制则返回真值
+举例: controlled_by = tag
+
+empty
+如果该省份没有单位则返回真值
+举例: empty = yes / no
+
+has_building
+如果该省份有一种特定的建筑则返回真值
+举例: has_building = “building type”
+
+has_province_modifier
+如果该省份有一种特定的省份变量则返回真值
+举例: has_province_modifier = “name of modifer”
+
+is_blockaded
+如果该省份被封锁则返回真值
+举例: is_blockaded = yes / no
+
+is_capital
+如果该省份是首都则返回真值
+举例: is_capital = yes / no
+
+nationalism
+如果该省份的民族主义等于或者超越这个数值则返回真值
+举例: nationalism = x
+
+owned_by
+如果该省份是某国家的所属领土则返回真值
+举例: owned_by = tag
+
+port
+如果该省份是港口则返回真值
+举例: port = yes / no
+
+province_id
+如果该省份的省份ID是该值则返回真值
+举例: province_id = “省份代码”
+
+region
+如果该省份位于某个地区中则返回真值
+举例: region = “name of region”
+
+units_in_province
+如果该省份中的单位数量等于或者超越这个数值则返回真值
+举例: units_in_province = x
+
+national_socialist（举例）
+如果该党派支持度和组织度等于或高于这个值则返回真值
+举例：national_socialist = { popularity = XX  organisation = XX }  XX为数字
+
+surrender_progress
+如果该国投降倾向等于或高于这个值则返回真值
+举例：国家代码 = { surrender_progress = X },X为数字
+
+<时间>
+year
+如果年份为该年份或以后
+举例：year = 1936，即1936、37、38...直到游戏结束
+
+month
+如果月份为该月份或以后
+举例：month = 9，即本年的9月，10月，11月、12月
+
+date
+如果时间为该日期以后
+举例：date = 1937.5.6 即1937年5月6日之后（含本日）
