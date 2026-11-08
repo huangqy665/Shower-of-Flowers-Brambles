@@ -560,11 +560,14 @@ private:
         parser::ParserRegistry parsers;
         parser::FileCatalog catalog;
         Require(catalog.AddLayer({1, "events", "Dillen-Game/events", 0, {}, "events", {}}), "cannot register native Event files");
+        std::vector<parser::NativeSourceBinding> nativeBindings;
         for (const auto& file : layoutWorkspace.files)
         {
             const auto* bindings = file.result.artifact.As<std::vector<parser::NativeSourceBinding>>();
-            Require(bindings && parser::RegisterNativeSourceBindings(*bindings, templates, parsers, diagnostics), "native Event layout is invalid");
+            Require(bindings != nullptr, "native Event layout is invalid");
+            nativeBindings.insert(nativeBindings.end(), bindings->begin(), bindings->end());
         }
+        Require(parser::RegisterNativeSourceBindings(nativeBindings, templates, parsers, diagnostics), "native Event layout is invalid");
         templates.Freeze();
         parsers.Freeze();
         parser::ParseWorkspace workspace;

@@ -8,7 +8,9 @@
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
+#include <iterator>
 #include <limits>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <system_error>
@@ -405,9 +407,13 @@ void CliInspector::PrintHelp(std::ostream& output) const
         << "status\n"
         << "list entities|components|relations|mechanisms|queue|events\n"
         << "show entity <id>\n"
+        << "show static <definition-id>\n"
         << "show component <entity-id> <component-type-id>\n"
         << "show relation <id>\n"
         << "show mechanism <id>\n"
+        << "context check <program-name> <subject-entity-id> [role=entity-id ...]\n"
+        << "context predicate <program-name> <subject-entity-id> <predicate-name> [role=entity-id ...]\n"
+        << "context invoke <program-name> <subject-entity-id> <entry-name|-> [role=entity-id ...]\n"
         << "tick [count]\n"
         << "set mechanism <id> <field> <scalar-value>\n"
         << "set component <entity-id> <component-type-id> <field> <scalar-value>\n"
@@ -465,6 +471,74 @@ CliCommandResult CliInspector::ExecuteLine(
     if (command == "quit" || command == "exit")
     {
         return {true, true, CliCommandDisposition::Exit};
+    }
+    if (command == "context")
+    {
+        if (tokens.size() < 4 || (tokens[1] != "check" && tokens[1] != "predicate" && tokens[1] != "invoke"))
+            return Failure(errors, "context expects check, predicate or invoke; see help");
+        const std::size_t roleStart = tokens[1] == "check" ? 4 : 5;
+        if (tokens.size() < roleStart) return Failure(errors, "context predicate/invoke requires a predicate/entry name");
+        const auto programId = kernel::StableContextProgramId(tokens[2]);
+        const auto* program = catalog_.FindContextProgram(programId);
+        if (!program || program->entries.empty()) return Failure(errors, "context program is not registered: " + tokens[2]);
+        std::uint64_t subjectId = 0;
+        if (!ParseInteger(tokens[3], subjectId)) return Failure(errors, "invalid subject entity id");
+        const auto* subject = runtime_.Query().Entities().Find({subjectId});
+        if (!subject) return Failure(errors, "subject entity is not in the current world");
+        runtime::SemanticEffectArguments arguments;
+        arguments.subject = runtime::SemanticScopeSubject{
+            kernel::AlgorithmSemanticScopeSubjectKind::Entity, subject->type.value, subjectId, {}};
+        const auto& roles = program->entries.front().transaction.effects.subject.roles;
+        arguments.roles.resize(roles.size());
+        for (std::size_t index = roleStart; index < tokens.size(); ++index)
+        {
+            const auto separator = tokens[index].find('=');
+            if (separator == std::string::npos) return Failure(errors, "context role expects name=entity-id");
+            const auto name = tokens[index].substr(0, separator);
+            const auto role = std::find_if(roles.begin(), roles.end(),
+                [&](const auto& declared) { return declared.schema.name == name; });
+            if (role == roles.end()) return Failure(errors, "unknown context role: " + name);
+            const auto slot = static_cast<std::size_t>(std::distance(roles.begin(), role));
+            if (arguments.roles[slot]) return Failure(errors, "context role is supplied twice: " + name);
+            std::uint64_t entityId = 0;
+            if (!ParseInteger(std::string_view(tokens[index]).substr(separator + 1), entityId))
+                return Failure(errors, "invalid role entity id");
+            const auto* entity = runtime_.Query().Entities().Find({entityId});
+            if (!entity) return Failure(errors, "role entity is not in the current world");
+            arguments.roles[slot] = std::vector<kernel::MechanismReference>{
+                {kernel::MechanismReferenceKind::Entity, entity->type.value, entityId}};
+        }
+        kernel::AlgorithmExecutionPolicy policy;
+        policy.instructionBudget = 65536;
+        const auto outcomeName = [](kernel::AlgorithmSemanticPredicateOutcome outcome)
+        {
+            switch (outcome)
+            {
+            case kernel::AlgorithmSemanticPredicateOutcome::Match: return "match";
+            case kernel::AlgorithmSemanticPredicateOutcome::NoMatch: return "no_match";
+            case kernel::AlgorithmSemanticPredicateOutcome::Missing: return "missing";
+            case kernel::AlgorithmSemanticPredicateOutcome::Empty: return "empty";
+            case kernel::AlgorithmSemanticPredicateOutcome::Fault: return "fault";
+            }
+            return "unknown";
+        };
+        if (tokens[1] != "invoke")
+        {
+            const auto result = tokens[1] == "check"
+                ? runtime_.CheckContextProgram(programId, arguments, policy)
+                : runtime_.QueryContextPredicate(programId, kernel::StableContextPredicateId(programId, tokens[4]), arguments, policy);
+            output << "context=" << tokens[2] << " outcome=" << outcomeName(result.outcome) << '\n';
+            if (!result.message.empty()) output << result.message << '\n';
+            return {true, result.outcome != kernel::AlgorithmSemanticPredicateOutcome::Fault, CliCommandDisposition::Continue};
+        }
+        const auto entry = tokens[4] == "-" ? std::optional<kernel::ContextEntryId>{}
+            : std::optional<kernel::ContextEntryId>{kernel::StableContextEntryId(programId, tokens[4])};
+        const auto result = runtime_.ApplyContextProgram(programId, entry, arguments, runtime_.Query().Tick(), policy);
+        output << "context=" << tokens[2] << " committed=" << (result ? "yes" : "no")
+               << " precondition=" << outcomeName(result.precondition.outcome) << '\n';
+        if (!result) return Failure(errors, "context transaction rejected; status=" + std::to_string(static_cast<int>(result.status))
+            + " " + result.precondition.message);
+        return {};
     }
     if (command == "tick")
     {
@@ -576,6 +650,25 @@ CliCommandResult CliInspector::ExecuteLine(
         if (!ParseInteger(tokens[2], firstId))
         {
             return Failure(errors, "invalid object id");
+        }
+        if (tokens[1] == "static" && tokens.size() == 3)
+        {
+            const auto* definition = catalog_.FindStaticDefinition({firstId});
+            if (!definition) return Failure(errors, "static Definition not found");
+            const auto* layout = catalog_.FindStaticDefinitionLayout(definition->type, definition->schemaVersion);
+            if (!layout || layout->fields.size() != definition->values.size())
+                return Failure(errors, "static Definition layout is inconsistent");
+            output << "static " << catalog_.Describe(definition->id)
+                   << " type=" << catalog_.Describe(definition->type)
+                   << " schema=" << definition->schemaVersion << '\n';
+            for (std::size_t index = 0; index < definition->values.size(); ++index)
+            {
+                output << "  " << layout->fields[index].name << '=';
+                if (definition->values[index]) output << FormatValue(*definition->values[index]);
+                else output << "<missing>";
+                output << '\n';
+            }
+            return {};
         }
         if (tokens[1] == "entity" && tokens.size() == 3)
         {

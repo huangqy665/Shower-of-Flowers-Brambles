@@ -177,13 +177,12 @@ bool StandaloneSession::Start(
         Reset();
         return false;
     }
+    std::vector<parser::NativeSourceBinding> nativeBindings;
     for (const parser::ParsedFile& file : layoutWorkspace.files)
     {
         const auto* bindings = file.result.artifact.As<
             std::vector<parser::NativeSourceBinding>>();
-        if (bindings == nullptr
-            || !parser::RegisterNativeSourceBindings(
-                *bindings, templates, parsers, layoutDiagnostics))
+        if (bindings == nullptr)
         {
             AppendDiagnostics(
                 layoutDiagnostics, layoutWorkspace, report.diagnostics
@@ -193,6 +192,15 @@ bool StandaloneSession::Start(
             Reset();
             return false;
         }
+        nativeBindings.insert(nativeBindings.end(), bindings->begin(), bindings->end());
+    }
+    if (!parser::RegisterNativeSourceBindings(nativeBindings, templates, parsers, layoutDiagnostics))
+    {
+        AppendDiagnostics(layoutDiagnostics, layoutWorkspace, report.diagnostics);
+        report.status = StandaloneSessionStatus::FrontendRegistrationFailed;
+        report.message = "source layout registration failed";
+        Reset();
+        return false;
     }
     templates.Freeze();
     parsers.Freeze();
@@ -294,10 +302,15 @@ bool StandaloneSession::Start(
                 || !(*document)->stateLayout) continue;
             stateDocuments.push_back(document->get());
         }
-        const bool stateBound = authoring::BindNativeStateDocuments(
+        bool stateBound = authoring::BindNativeStateDocuments(
             stateDocuments, authoring_->RuntimeCatalog(),
-            *config.nativeStateDate, writes, stateDiagnostics
+            *config.nativeStateDate, writes, stateDiagnostics, &authoring_->StaticDefinitions()
         );
+        if (stateBound)
+        {
+            stateBound = authoring::AppendNativeAssemblyWrites(authoring_->NativeAssemblies(),
+                authoring_->RuntimeCatalog(), *config.nativeStateDate, writes, stateDiagnostics);
+        }
         AppendDiagnostics(stateDiagnostics, workspace, report.diagnostics);
         if (!stateBound || stateDiagnostics.HasErrors())
         {
