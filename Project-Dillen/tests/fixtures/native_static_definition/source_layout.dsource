@@ -1,5 +1,21 @@
 source_layout = {
     binding = {
+        name = sample.static.history
+        pattern = history/*.txt
+        content_type = sample.static.history
+        mode = document
+        state = {
+            subject_type = sample.actor
+            identity_component = sample.identity
+            identity_field = tag
+            identity_source_field = subject
+            date_format = ymd_dots
+            precedence = baseline_then_chronological
+            field = { source = chosen component = sample.identity target = selected reference_kind = static_definition
+                reference_type = sample.static.country reference_prefix = sample.country. }
+        }
+    }
+    binding = {
         name = sample.static.initialization
         pattern = initialization/*.txt
         content_type = sample.static.initialization
@@ -47,8 +63,9 @@ source_layout = {
         name = sample.static.people
         pattern = people/*.txt
         content_type = sample.static.people
-        mode = document
+        mode = document_or_tokens
         text_encoding = UTF-8
+        unavailable_structure = report
         definition = {
             type = sample.static.person
             schema_version = 1
@@ -57,8 +74,25 @@ source_layout = {
             duplicate_fields = last
             duplicate_definitions = last
             file_order_source = registry.txt
+            excluded_fields = history
             field = { target = source_id source = key }
             field = { target = adjustments source = field source_field = adjustment repeat = collect }
+        }
+        state = {
+            subject_type = sample.person
+            identity_component = sample.person.state
+            identity_field = source_id
+            item_path = people
+            identity_from_key = yes
+            timeline_field = history
+            record_definition_type = sample.static.person
+            record_definition_prefix = sample.person.
+            date_format = ymd_dots
+            precedence = baseline_then_chronological
+            provenance_component = sample.person.state
+            provenance_field = origin
+            field = { source = number component = sample.person.state target = values member = number member_kind = decimal }
+            field = { source = rank component = sample.person.state target = values member = rank member_kind = integer }
         }
     }
 }

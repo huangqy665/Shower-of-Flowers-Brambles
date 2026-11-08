@@ -45,6 +45,57 @@ bool ParseLayout(
     return true;
 }
 
+bool TestRecordTimelines()
+{
+    const std::string declaration = R"(source_layout = { binding = {
+        name = sample.records pattern = sample/*.txt content_type = sample.records
+        mode = document_or_tokens unavailable_structure = report
+        state = {
+            subject_type = sample.person identity_component = sample.identity identity_field = source_id
+            item_path = . identity_from_key = yes timeline_field = history date_format = ymd_dots
+            precedence = baseline_then_chronological
+        }
+    } })";
+    DiagnosticBag diagnostics;
+    std::vector<NativeSourceBinding> bindings;
+    TemplateRegistry templates;
+    ParserRegistry parsers;
+    if (!ParseLayout(declaration, bindings, diagnostics)
+        || !RegisterNativeSourceBindings(bindings, templates, parsers, diagnostics)) return false;
+    ParseArtifact artifact;
+    const SourceBuffer source(815, "sample/unrelated.txt", "sample/unrelated.txt", R"(
+        7 = { country = ABC history = { 1936.1.1 = { rank = 1 } 1936.1.1 = { rank = 4 } } }
+        8 = { country = XYZ }
+        7 = { country = DEF history = { 1937.1.1 = { rank = 0 } } }
+    )");
+    if (!parsers.All().front().parseSource(source, diagnostics, artifact)) return false;
+    const auto* parsed = artifact.As<std::shared_ptr<NativeSourceDocument>>();
+    if (!parsed || !*parsed || (*parsed)->state || (*parsed)->stateRecords.size() != 3) return false;
+    const auto& records = (*parsed)->stateRecords;
+    if (records[0].subjectKey != "7" || records[1].subjectKey != "8" || records[2].subjectKey != "7"
+        || records[0].sourceSpan.begin.line != 2 || records[2].sourceSpan.begin.line != 4) return false;
+    const auto first = SelectNativeStateEntries(records[0], {1936, 1, 1});
+    const auto last = SelectNativeStateEntries(records[2], {1936, 1, 1});
+    if (!first || !last || first->undated.size() != 1 || first->dated.size() != 2
+        || first->dated[1]->entry->value->scalar.text != "4" || !last->dated.empty()) return false;
+    DiagnosticBag damagedDiagnostics;
+    ParseArtifact damagedArtifact;
+    const SourceBuffer damaged(816, "sample/damaged.txt", "sample/damaged.txt", "7 = { rank = 1 } 8 = {");
+    if (!parsers.All().front().parseSource(damaged, damagedDiagnostics, damagedArtifact)) return false;
+    const auto* recovered = damagedArtifact.As<std::shared_ptr<NativeSourceDocument>>();
+    if (!recovered || !*recovered || (*recovered)->structured || !(*recovered)->stateRecords.empty()
+        || !(*recovered)->reportUnavailableStructure || (*recovered)->structuralIssues.empty()) return false;
+    for (const auto path : {"/records", "records/", "records//nested"})
+    {
+        auto invalid = declaration;
+        invalid.replace(invalid.find("item_path = ."), std::string("item_path = .").size(), "item_path = " + std::string(path));
+        DiagnosticBag rejected;
+        std::vector<NativeSourceBinding> output;
+        if (ParseLayout(invalid, output, rejected) || !rejected.HasErrors()) return false;
+    }
+    return !diagnostics.HasErrors();
+}
+
 bool TestOrderedTimeline()
 {
     DiagnosticBag diagnostics;
@@ -381,6 +432,11 @@ int main(int argc, char** argv)
     {
         std::cerr << "usage: native_state_timeline_probe [--all]\n";
         return 3;
+    }
+    if (!TestRecordTimelines())
+    {
+        std::cerr << "Record native state timelines failed\n";
+        return 5;
     }
     if (!TestOrderedTimeline())
     {

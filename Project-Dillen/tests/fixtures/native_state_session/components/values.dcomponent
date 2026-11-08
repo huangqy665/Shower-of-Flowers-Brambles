@@ -2,6 +2,9 @@ component_schema = {
     name = sample.native_state.values
     version = 1
     fields = {
+        field = { name = markers kind = object default = { object = {} } }
+        field = { name = amounts kind = object default = { object = {} } }
+        field = { name = origin kind = object default = { object = {} } }
         field = { name = count kind = integer default = 0 }
         field = {
             name = settings kind = object

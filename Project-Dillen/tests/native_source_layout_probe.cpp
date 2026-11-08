@@ -189,7 +189,7 @@ bool TestInteractionIdentityLayout()
             && diagnostics.All().front().span.begin.source == 507;
         const auto* layouts = artifact.As<std::vector<NativeSourceBinding>>();
         return layouts && layouts->front().interactions.front().choiceIdentityField == "code"
-            && layouts->front().interactions.front().commitPredicateField == "gate";
+            && layouts->front().interactions.front().commitPredicateFields == std::vector<std::string>{"gate"};
     };
     return frontend && parse("choice_identity = field:code commit_predicate = gate", true)
         && parse("namespace = sample.test choice_identity = field:code commit_predicate = gate", true)
@@ -245,6 +245,71 @@ bool TestContextRoleLayout()
             "cardinality = first missing = fault }", false)
         && parse("context_role = { name = origin entity_type = sample.actor "
             "cardinality = many missing = guess }", false);
+}
+
+bool TestOperatorSources()
+{
+    NativeSourceBinding origin;
+    origin.name = "shared";
+    NativeOperatorDeclaration predicate;
+    predicate.name = "ready";
+    predicate.role = "predicate";
+    predicate.declarationSpan.begin.source = 509;
+    origin.operators = {predicate};
+    NativeSourceBinding consumer;
+    consumer.name = "consumer";
+    consumer.operatorsFrom = "shared";
+    consumer.operatorsFromSpan.begin.source = 510;
+    std::vector<NativeSourceBinding> declarations{consumer, origin};
+    DiagnosticBag diagnostics;
+    if (!ResolveNativeSourceOperators(declarations, diagnostics)
+        || declarations.front().operators.size() != 1
+        || declarations.front().operators.front().declarationSpan.begin.source != 509
+        || declarations.front().name != "consumer") return false;
+    auto rejected = [&](std::vector<NativeSourceBinding> input, const std::string& code) {
+        DiagnosticBag errors;
+        return !ResolveNativeSourceOperators(input, errors) && errors.HasErrors()
+            && errors.All().front().code == code;
+    };
+    if (!rejected({consumer}, "source_layout.operator_source_missing")) return false;
+    auto cycle = origin;
+    cycle.operatorsFrom = "consumer";
+    if (!rejected({consumer, cycle}, "source_layout.operator_source_cycle")) return false;
+    consumer.operators = {predicate};
+    if (!rejected({consumer, origin}, "source_layout.duplicate_operator")) return false;
+    consumer.operators.front().name = "READY";
+    return rejected({consumer, origin}, "source_layout.duplicate_operator")
+        && rejected({origin, origin}, "source_layout.binding_registration_failed");
+}
+
+bool TestCommitPredicateSet()
+{
+    TemplateRegistry templates;
+    ParserRegistry parsers;
+    if (!RegisterSourceLayoutFrontend(templates, parsers)) return false;
+    const auto* frontend = parsers.Find(kSourceLayoutParser);
+    const auto parse = [&](const std::string& properties, bool expected) {
+        SourceBuffer source(511, "sample/commit.dsource", "sample/commit.dsource",
+            "source_layout = { binding = { name = sample.commit pattern = sample.txt content_type = sample.text "
+            "operators_from = sample.shared interaction = { item_path = item identity = key case_insensitive = yes "
+            "predicate = visible predicate = ready " + properties + " } } }");
+        DiagnosticBag diagnostics;
+        ParseArtifact artifact;
+        const bool success = frontend->parseSource(source, diagnostics, artifact);
+        if (success != expected || diagnostics.HasErrors() == expected) return false;
+        if (!expected) return true;
+        const auto* bindings = artifact.As<std::vector<NativeSourceBinding>>();
+        return bindings && bindings->front().operatorsFrom == "sample.shared"
+            && bindings->front().operatorsFromSpan.begin.source == 511
+            && bindings->front().interactions.front().commitPredicateFields == std::vector<std::string>{"visible", "ready"}
+            && bindings->front().interactions.front().emptyPredicateTrueFields == std::vector<std::string>{"ready"};
+    };
+    return frontend && parse("commit_predicate = visible commit_predicate = ready empty_predicate_true = ready", true)
+        && parse("commit_predicate = visible commit_predicate = VISIBLE", false)
+        && parse("commit_predicate = unknown", false)
+        && parse("empty_predicate_true = unknown", false)
+        && parse("empty_predicate_true = ready empty_predicate_true = READY", false)
+        && parse("commit_predicate = visible commit_predicate = ready unguarded_invocation_field = direct unguarded_invocation_value = yes", false);
 }
 
 bool TestCustomInteractionLayout()
@@ -341,6 +406,8 @@ bool TestCustomInteractionLayout()
 
 int main()
 {
+    if (!TestOperatorSources()) return 26;
+    if (!TestCommitPredicateSet()) return 27;
     if (!CheckDeclaredEncoding())
     {
         std::cerr << "Native declared encoding lost text or original source locations\n";
@@ -377,9 +444,9 @@ int main()
         PrintDiagnostics(diagnostics, layoutWorkspace);
         return 2;
     }
-    if (layoutWorkspace.files.size() != 4)
+    if (layoutWorkspace.files.size() != 5)
     {
-        std::cerr << "Expected four source layout declarations\n";
+        std::cerr << "Expected five source layout declarations\n";
         return 3;
     }
 
@@ -391,18 +458,19 @@ int main()
     {
         return 4;
     }
+    std::vector<NativeSourceBinding> nativeBindings;
     for (const ParsedFile& file : layoutWorkspace.files)
     {
         const auto* bindings = file.result.artifact.As<
             std::vector<NativeSourceBinding>>();
-        if (bindings == nullptr || bindings->size() != 1
-            || !RegisterNativeSourceBindings(
-                *bindings, templates, parsers, diagnostics))
+        if (bindings == nullptr || bindings->size() != 1)
         {
             PrintDiagnostics(diagnostics, layoutWorkspace);
             return 5;
         }
+        nativeBindings.insert(nativeBindings.end(), bindings->begin(), bindings->end());
     }
+    if (!RegisterNativeSourceBindings(nativeBindings, templates, parsers, diagnostics)) return 5;
     templates.Freeze();
     parsers.Freeze();
     if (!catalog.Build(templates, diagnostics))
@@ -467,8 +535,8 @@ int main()
         }
         if (file.catalog.virtualPath == "decisions/newcorenativeeffectprobe.txt")
         {
-            sawSameNameDecision = (*document)->bindingName == "game.decisions"
-                && (*document)->interactions.size() == 3;
+            sawSameNameDecision = (*document)->bindingName == "game.decisions.global_flags"
+                && (*document)->interactions.size() == 3 && !(*document)->operators.empty();
         }
         if (!(*document)->structured && !(*document)->interactions.empty())
         {

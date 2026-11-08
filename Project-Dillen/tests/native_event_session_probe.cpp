@@ -2,10 +2,12 @@
 #include <iostream>
 #include <iterator>
 #include <memory>
+#include <sstream>
 #include <string>
 #include <vector>
 
 #include "runtime_persistence.hpp"
+#include "cli_inspector.hpp"
 #include "semantic_algorithm_executor.hpp"
 #include "standalone_session.hpp"
 
@@ -121,6 +123,100 @@ bool CheckGlobalFlags(host::StandaloneSession& session, runtime::SemanticEffectA
         || !session.Runtime().ApplySemanticTransaction(transaction, arguments, 0, policy)
         || !persistence.Load(session.Runtime(), bytes) || read() != afterErase) return false;
     return true;
+}
+
+bool CheckDecisions(host::StandaloneSession& session, runtime::SemanticEffectArguments arguments,
+    const kernel::AlgorithmExecutionPolicy& policy)
+{
+    using Outcome = kernel::AlgorithmSemanticPredicateOutcome;
+    using Value = kernel::MechanismValue;
+    const parser::NativeSourceDocument* original = nullptr;
+    for (const auto& source : session.NativeSources())
+        if (source->bindingName == "game.decisions.global_flags") original = source.get();
+    if (!original || original->interactions.size() != 3 || original->operators.empty()) return false;
+    const auto* imported = session.AuthoringSourceMap().FindDocument(original->operators.front().declarationSpan.begin.source);
+    if (!imported || imported->canonicalPath.find("decisions/") != std::string::npos
+        || imported->canonicalPath.find("global_flags.dsource") == std::string::npos) return false;
+    const auto worldType = kernel::StableEntityTypeId("dillen.world.state");
+    const auto worldEntity = kernel::StableEntityId(kernel::StableEntityDefinitionId(worldType, "sample.event.world"));
+    const auto flags = kernel::StableComponentTypeId("dillen.script.flags");
+    const auto slot = session.Catalog().ResolveComponentFieldSlot(flags, 1, "flags");
+    if (!slot) return false;
+    const auto read = [&]() { return session.World().Components().Find(worldEntity, flags)->values[slot->value]; };
+    auto baseline = std::get<Value::Object>(read().data);
+    const auto write = [&](const Value::Object& members) {
+        kernel::WorldTransaction transaction;
+        transaction.commands.push_back(kernel::WorldCommand::SetComponentField(worldEntity, flags, *slot, Value(members)));
+        return session.Runtime().ApplyImmediate(transaction, 0);
+    };
+    arguments.roles = {std::vector<kernel::MechanismReference>{{kernel::MechanismReferenceKind::Entity,
+        worldType.value, worldEntity.value}}};
+    const std::string name = "dillen.decisions::new_core_native_decision_direct_probe";
+    const auto program = kernel::StableContextProgramId(name);
+    const auto potential = kernel::StableContextPredicateId(program, "potential");
+    const auto allow = kernel::StableContextPredicateId(program, "allow");
+    const auto* compiled = session.Catalog().FindContextProgram(program);
+    if (!compiled || compiled->predicates.size() != 2 || compiled->entries.size() != 1
+        || compiled->precondition.predicate.kind != kernel::AlgorithmSemanticPredicateKind::And
+        || compiled->precondition.predicate.children.size() != 2) return false;
+    persistence::RuntimePersistenceService persistence;
+    std::vector<std::uint8_t> initial;
+    if (!persistence.Save(session.Runtime(), initial)
+        || session.Runtime().QueryContextPredicate(program, potential, arguments, policy).outcome != Outcome::NoMatch
+        || session.Runtime().QueryContextPredicate(program, allow, arguments, policy).outcome != Outcome::Match
+        || session.Runtime().ApplyContextProgram(program, std::nullopt, arguments, 0, policy).status
+            != runtime::SemanticTransactionStatus::PreconditionRejected) return false;
+    auto enabled = baseline;
+    enabled["new_core_native_decision_direct_enable"] = Value(true);
+    if (!write(enabled) || session.Runtime().CheckContextProgram(program, arguments, policy).outcome != Outcome::Match
+        || !write(baseline)) return false;
+    const auto revision = session.World().Revision();
+    if (session.Runtime().ApplyContextProgram(program, std::nullopt, arguments, 0, policy).status
+            != runtime::SemanticTransactionStatus::PreconditionRejected
+        || session.World().Revision() != revision || read() != Value(baseline)) return false;
+    if (!write(enabled)) return false;
+    auto missing = arguments;
+    missing.roles.clear();
+    if (session.Runtime().ApplyContextProgram(program, std::nullopt, missing, 0, policy)
+        || read() != Value(enabled)) return false;
+    host::CliInspector inspector(session.Runtime(), session.Catalog());
+    std::ostringstream output, errors;
+    const auto subjectText = std::to_string(arguments.subject->id);
+    const auto rolesText = " world=" + std::to_string(worldEntity.value);
+    if (!inspector.ExecuteLine("context predicate " + name + " " + subjectText + " allow" + rolesText, output, errors).success
+        || !inspector.ExecuteLine("context invoke " + name + " " + subjectText + " -" + rolesText, output, errors).success) return false;
+    auto expected = enabled;
+    expected["new_core_native_decision_direct_result"] = Value(true);
+    if (read() != Value(expected)) return false;
+    const auto compile = [&](const std::string& body, kernel::AlgorithmSemanticContextTransaction& transaction) {
+        transaction = {};
+        parser::DiagnosticBag diagnostics;
+        const auto source = Variant(*original, "diplomatic_decisions = { sample = { " + body + " } }", diagnostics);
+        std::vector<authoring::BoundNativeInteraction> bound;
+        return source && authoring::BindNativeSourceDocument(*source, bound, diagnostics) && bound.size() == 1
+            && authoring::ResolveNativeInteractionTransaction(bound.front(), std::nullopt, session.Catalog(), transaction, diagnostics);
+    };
+    kernel::AlgorithmSemanticContextTransaction transaction;
+    if (!compile("potential = { has_global_flag = new_core_native_decision_direct_enable } "
+            "allow = { has_global_flag = allow_enable } effect = { set_global_flag = completed }", transaction)
+        || session.Runtime().ApplySemanticTransaction(transaction, arguments, 0, policy).status
+            != runtime::SemanticTransactionStatus::PreconditionRejected || read() != Value(expected)) return false;
+    expected["allow_enable"] = Value(true);
+    if (!write(expected) || !session.Runtime().ApplySemanticTransaction(transaction, arguments, 0, policy)) return false;
+    expected["completed"] = Value(true);
+    if (read() != Value(expected)) return false;
+    for (const auto& invalid : {
+            "potential = {} effect = {}", "allow = {} effect = {}",
+            "potential = {} potential = {} allow = {} effect = {}",
+            "potential = {} allow = { unknown = yes } effect = {}",
+            "potential = {} allow = {} effect = { unknown = yes }",
+            "potential = {} allow = { and = {} } effect = {}"})
+        if (compile(invalid, transaction) || transaction.resolved) return false;
+    std::vector<std::uint8_t> saved, restored;
+    return persistence.Save(session.Runtime(), saved) && write(baseline)
+        && persistence.Load(session.Runtime(), saved) && read() == Value(expected)
+        && persistence.Save(session.Runtime(), restored) && saved == restored
+        && persistence.Load(session.Runtime(), initial);
 }
 
 bool CheckNativeConditions(host::StandaloneSession& session, const runtime::SemanticScopeSubject& subject)
@@ -288,7 +384,7 @@ bool CheckNativeConditions(host::StandaloneSession& session, const runtime::Sema
         option = { option_id = apply name = DISPLAY THIS = { dissent = 6 } dissent = 7 }
     })", effectIssues);
     if (!effects) return false;
-    effects->interactions.front().layout.commitPredicateField = "trigger";
+    effects->interactions.front().layout.commitPredicateFields = {"trigger"};
     std::vector<authoring::BoundNativeInteraction> effectBound;
     kernel::AlgorithmSemanticContextTransaction transaction;
     if (!authoring::BindNativeSourceDocument(*effects, effectBound, effectIssues)
@@ -332,7 +428,9 @@ int main()
             {"NewCoreNativeEffectProbe.txt", "global_flags.dsource", "packages/global_flag_events.dpackage"}},
         {"fixture", "Project-Dillen/tests/fixtures/native_event_session", 0, {}, "", {}},
         {"map_contracts", "Dillen-Game/map/contracts", 0, {}, "", {}},
-        {"diplomacy_contracts", "Dillen-Game/diplomacy/contracts", 0, {}, "", {}}
+        {"diplomacy_contracts", "Dillen-Game/diplomacy/contracts", 0, {}, "", {}},
+        {"decisions", "Dillen-Game/decisions", 0, {}, "decisions",
+            {"NewCoreNativeEffectProbe.txt", "global_flags.dsource", "packages/global_flag_decisions.dpackage"}}
     };
     config.requireNativeSemanticBinding = true;
     config.rulesets.root = {kernel::StableRulesetId("sample.event.root"), "sample.event.root", 1};
@@ -356,8 +454,8 @@ int main()
     const auto higher = kernel::StableContextProgramId("dillen.events::401");
     const auto lowerChoice = kernel::StableContextEntryId(lower, "acknowledge");
     const auto higherChoice = kernel::StableContextEntryId(higher, "acknowledge");
-    if (!slot || session.Catalog().ContextProgramCount() != 3
-        || session.BoundNativeInteractions().size() != 3
+    if (!slot || session.Catalog().ContextProgramCount() != 6
+        || session.BoundNativeInteractions().size() != 6
         || read() != kernel::MechanismValue(10.0)) return 2;
     const parser::NativeSourceDocument* original = nullptr;
     for (const auto& document : session.NativeSources())
@@ -441,7 +539,7 @@ int main()
             + predicate + " " + choice + " }", diagnostics);
         std::vector<authoring::BoundNativeInteraction> bound;
         if (!document || !authoring::BindNativeSourceDocument(*document, bound, diagnostics)
-            || bound.front().unguardedInvocation || !bound.front().commitPredicateIndex) return 9;
+            || bound.front().unguardedInvocation || bound.front().commitPredicateIndices.empty()) return 9;
         kernel::AlgorithmSemanticContextTransaction transaction;
         const bool resolved = authoring::ResolveNativeInteractionTransaction(bound.front(), "acknowledge",
             session.Catalog(), transaction, diagnostics);
@@ -456,6 +554,11 @@ int main()
     {
         std::cerr << "Native global flag invocation/query/save contract failed\n";
         return 13;
+    }
+    if (!CheckDecisions(session, arguments, policy))
+    {
+        std::cerr << "Native decisions failed shared binding, two-condition revalidation or save/load\n";
+        return 25;
     }
     const auto lifecycleType = kernel::StableComponentTypeId("dillen.country.lifecycle");
     const auto activeSlot = session.Catalog().ResolveComponentFieldSlot(lifecycleType, 1, "active");
@@ -491,6 +594,6 @@ int main()
         std::cerr << "An explicitly excluded source layout was imported anyway\n";
         return 14;
     }
-    std::cout << "Native event session probe: passed (real events 400/401/20990001; world save/load, not semantic replay)\n";
+    std::cout << "Native event/decision session probe: passed (events 400/401/20990001 and three declared decisions; fixture world save/load, not native historical-world acceptance)\n";
     return 0;
 }

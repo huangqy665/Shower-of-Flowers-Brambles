@@ -5,8 +5,11 @@ root_ruleset = {
         requirement = { name = sample.static.package minimum_major = 1 minimum_minor = 0 minimum_patch = 0 maximum_major = 2 maximum_minor = 0 maximum_patch = 0 }
     }
     required_static_definitions = { all = yes }
-    required_components = { sample.identity = 1 sample.readiness = 1 }
+    required_components = { sample.identity = 1 sample.readiness = 1 sample.person.state = 1 }
     required_entity_definitions = { all = yes }
+    initial_entity_components = {
+        attach = { source_package = sample.static.package entity_type = sample.actor component = sample.readiness schema_version = 1 }
+    }
     required_context_programs = { sample.static.init::activate }
     initial_world_programs = {
         program = { name = sample.static.init::activate entity_type = sample.actor instruction_budget = 512 }

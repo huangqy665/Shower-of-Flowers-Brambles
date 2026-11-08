@@ -14,5 +14,10 @@ people = {
         adjustment = { first = 0.5 }
         adjustment = { second = -0.25 }
         adjustment = { first = 0.75 }
+        history = {
+            2.1.1 = { rank = 1 }
+            2.1.1 = { rank = 4 }
+            3.1.1 = { rank = 0 }
+        }
     }
 }

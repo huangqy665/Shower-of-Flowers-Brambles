@@ -232,7 +232,7 @@ void AuditFieldBinding(
     isolated.operators = document.operators;
     auto selected = interaction;
     selected.layout.identityNamespace.clear();
-    selected.layout.commitPredicateField.clear();
+    selected.layout.commitPredicateFields.clear();
     selected.layout.unguardedInvocationField.clear();
     selected.fields = {field};
     selected.choices.clear();
@@ -380,16 +380,22 @@ int main(int argc, char** argv)
     parser::FileCatalog catalog;
     if (!parser::RegisterSourceLayoutFrontend(templates, parsers)
         || !AddGameLayers(catalog)) return 4;
+    std::vector<parser::NativeSourceBinding> nativeBindings;
     for (const parser::ParsedFile& file : layoutWorkspace.files)
     {
         const auto* bindings = file.result.artifact.As<
             std::vector<parser::NativeSourceBinding>>();
-        if (!bindings || !parser::RegisterNativeSourceBindings(
-                *bindings, templates, parsers, diagnostics))
+        if (!bindings)
         {
             PrintDiagnostics(diagnostics, layoutWorkspace);
             return 5;
         }
+        nativeBindings.insert(nativeBindings.end(), bindings->begin(), bindings->end());
+    }
+    if (!parser::RegisterNativeSourceBindings(nativeBindings, templates, parsers, diagnostics))
+    {
+        PrintDiagnostics(diagnostics, layoutWorkspace);
+        return 5;
     }
     templates.Freeze();
     parsers.Freeze();

@@ -4,5 +4,7 @@ component_schema = {
     fields = {
         field = { name = tag kind = string required = yes }
         field = { name = colour kind = integer required = yes }
+        field = { name = profile kind = reference reference_kind = static_definition reference_type = sample.static.country required = yes }
+        field = { name = selected kind = reference reference_kind = static_definition reference_type = sample.static.country required = yes }
     }
 }

@@ -2,6 +2,7 @@ root_ruleset = {
     name = sample.event.root
     version = 1
     required_packages = {
+        requirement = { name = dillen.decisions.global_flags minimum_major = 1 minimum_minor = 0 minimum_patch = 0 maximum_major = 2 maximum_minor = 0 maximum_patch = 0 }
         requirement = {
             name = dillen.events.global_flags
             minimum_major = 1
@@ -87,5 +88,10 @@ root_ruleset = {
         requirement = { relation = dillen.country.core_on_region name = sample.event.core }
         requirement = { relation = dillen.country.in_faction name = sample.event.membership }
     }
-    required_context_programs = { dillen.events::400 dillen.events::401 dillen.events::20990001 }
+    required_context_programs = {
+        dillen.events::400 dillen.events::401 dillen.events::20990001
+        dillen.decisions::new_core_native_decision_direct_probe
+        dillen.decisions::new_core_native_decision_queue_probe
+        dillen.decisions::new_core_native_decision_cancel_probe
+    }
 }

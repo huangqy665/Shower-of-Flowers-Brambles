@@ -167,6 +167,24 @@ bool BuildCatalog(
     numbers.listElementKind = kernel::MechanismValueKind::Integer;
     numbers.defaultValue = kernel::MechanismValue(kernel::MechanismValue::List{});
     state.fields.push_back(std::move(numbers));
+    kernel::MechanismFieldSchema origin;
+    origin.name = "origin";
+    origin.kind = kernel::MechanismValueKind::Object;
+    origin.defaultValue = kernel::MechanismValue(kernel::MechanismValue::Object{});
+    state.fields.push_back(std::move(origin));
+    if (!actors.empty())
+    {
+        kernel::MechanismFieldSchema partner;
+        partner.name = "partner";
+        partner.kind = kernel::MechanismValueKind::Reference;
+        partner.referenceKind = kernel::MechanismReferenceKind::Entity;
+        partner.referenceType = kernel::StableEntityTypeId("sample.actor").value;
+        partner.defaultValue = kernel::MechanismValue(kernel::MechanismReference{
+            kernel::MechanismReferenceKind::Entity, *partner.referenceType,
+            kernel::StableEntityId(kernel::StableEntityDefinitionId(kernel::StableEntityTypeId("sample.actor"),
+                "sample.actor." + actors.front().first)).value});
+        state.fields.push_back(std::move(partner));
+    }
     if (componentSchemas.Register(std::move(state))
         != kernel::ComponentSchemaRegisterResult::Added) return false;
     componentSchemas.Freeze();
@@ -212,14 +230,14 @@ bool BuildCatalog(
     kernel::RelationDefinitionRegistry relations;
     if (withRelations)
     {
-        for (const std::string name : {"sample.owner", "sample.control", "sample.core", "sample.capital"})
+        for (const std::string name : {"sample.owner", "sample.control", "sample.core", "sample.capital", "sample.external"})
         {
             kernel::RelationSchema schema;
             schema.canonicalName = name;
             schema.type = kernel::StableRelationTypeId(name);
             schema.version = 1;
             schema.sourceType = actorType;
-            schema.targetType = actorType;
+            schema.targetType = name == "sample.external" ? kernel::StableEntityTypeId("sample.absent") : actorType;
             schema.allowSelf = true;
             ruleset.requiredRelations.push_back({schema.type, 1});
             if (relationSchemas.Register(std::move(schema))
@@ -510,9 +528,206 @@ bool TestRelationInitialization()
 
 }
 
+bool TestMembersAndUnresolvedTargets()
+{
+    using namespace dillen;
+    using Value = kernel::MechanismValue;
+    kernel::FrozenRuntimeCatalog catalog;
+    if (!BuildCatalog({{"first", "ABC"}, {"second", "DEF"}, {"third", "XYZ"}}, catalog, true)) return false;
+    const std::string absentDeclaration = R"(
+        subject_type = sample.actor identity_component = sample.identity identity_field = code
+        identity_prefix_bytes = 3 date_format = ymd_dots precedence = baseline_then_chronological
+        relation_baseline = empty provenance_component = sample.state provenance_field = origin
+        relation = { source = external type = sample.external direction = outgoing operation = set entity_type = sample.absent
+            identity_component = sample.identity identity_field = code missing_target = report }
+    )";
+    parser::DiagnosticBag absentDiagnostics;
+    const auto absent = ParseHistory("sample/ABC.txt", "external = MISSING", absentDiagnostics, absentDeclaration);
+    std::vector<authoring::BoundNativeStateWrite> absentWrites;
+    if (!absent || !authoring::BindNativeStateWrites(*absent, catalog, {1936, 1, 1}, absentWrites, absentDiagnostics)
+        || absentDiagnostics.HasErrors() || absentWrites.empty()
+        || !HasCode(absentDiagnostics, "native_state.relation_target_missing")) return false;
+    absent->state->layout.relations.front().reportMissingTarget = false;
+    parser::DiagnosticBag strictAbsentDiagnostics;
+    if (authoring::BindNativeStateWrites(*absent, catalog, {1936, 1, 1}, absentWrites, strictAbsentDiagnostics)
+        || !absentWrites.empty() || !HasCode(strictAbsentDiagnostics, "native_state.subject_type_missing")) return false;
+    const std::string declaration = R"(
+        subject_type = sample.actor identity_component = sample.identity identity_field = code
+        identity_prefix_bytes = 3 date_format = ymd_dots precedence = baseline_then_chronological
+        relation_baseline = empty provenance_component = sample.state provenance_field = origin
+        field = { source = first_value component = sample.state target = settings member = first member_kind = integer }
+        field = { source = second_value component = sample.state target = settings member = second member_kind = decimal }
+        field = { source = absent component = sample.state target = settings member = absent member_kind = decimal }
+        relation = { source = owner type = sample.owner direction = incoming operation = set entity_type = sample.actor
+            identity_component = sample.identity identity_field = code missing_target = report }
+        relation = { source = controller type = sample.control direction = incoming operation = set entity_type = sample.actor
+            identity_component = sample.identity identity_field = code }
+    )";
+    parser::DiagnosticBag diagnostics;
+    const auto document = ParseHistory("sample/ABC - first.txt",
+        "first_value = 2 second_value = 1.5 owner = DEF controller = XYZ pending = yes "
+        "1936.1.1 = { first_value = 4 owner = MISSING }", diagnostics, declaration);
+    std::vector<authoring::BoundNativeStateWrite> writes;
+    if (!document || !authoring::BindNativeStateWrites(*document, catalog, {1936, 1, 1}, writes, diagnostics)
+        || diagnostics.HasErrors() || !HasCode(diagnostics, "native_state.relation_target_missing")) return false;
+    world::AuthoritativeWorld initialized;
+    world::InitialWorldBuildReport report;
+    kernel::WorldTransaction transaction;
+    for (const auto& write : writes) transaction.commands.push_back(write.command);
+    if (!world::InitialWorldBuilder{}.Build(catalog, initialized, report)
+        || !world::WorldTransactionExecutor{}.Apply(initialized, transaction, catalog, 0)) return false;
+    const auto actorType = kernel::StableEntityTypeId("sample.actor");
+    const auto entity = [&](const std::string& name) { return kernel::StableEntityId(kernel::StableEntityDefinitionId(actorType, "sample.actor." + name)); };
+    const auto stateType = kernel::StableComponentTypeId("sample.state");
+    const auto* state = initialized.Components().Find(entity("first"), stateType);
+    const auto settingsSlot = catalog.ResolveComponentFieldSlot(stateType, 1, "settings");
+    const auto originSlot = catalog.ResolveComponentFieldSlot(stateType, 1, "origin");
+    if (!state || !settingsSlot || !originSlot) return false;
+    const auto& settings = std::get<Value::Object>(state->values[settingsSlot->value].data);
+    if (settings.at("first") != Value(std::int64_t{4}) || settings.at("second") != Value(1.5)
+        || settings.at("version") != Value(std::int64_t{1}) || settings.count("absent")) return false;
+    if (initialized.Relations().Find(kernel::StableRelationId(kernel::StableRelationTypeId("sample.owner"), entity("second"), entity("first")))
+        || !initialized.Relations().Find(kernel::StableRelationId(kernel::StableRelationTypeId("sample.control"), entity("third"), entity("first")))) return false;
+    const auto& metadata = std::get<Value::Object>(state->values[originSlot->value].data);
+    const auto& fields = std::get<Value::Object>(metadata.at("fields").data);
+    const auto& unresolved = std::get<Value::Object>(fields.at("owner").data);
+    if (unresolved.at("status") != Value("unresolved") || unresolved.at("identity") != Value("MISSING")
+        || metadata.at("path") != Value("sample/actor.txt")
+        || std::get<Value::Object>(fields.at("absent").data).at("status") != Value("missing")) return false;
+    document->state->layout.relations.front().reportMissingTarget = false;
+    parser::DiagnosticBag strictDiagnostics;
+    if (authoring::BindNativeStateWrites(*document, catalog, {1936, 1, 1}, writes, strictDiagnostics)
+        || !writes.empty() || !HasCode(strictDiagnostics, "native_state.identity_unresolved")) return false;
+    parser::DiagnosticBag invalidDiagnostics;
+    const auto invalid = ParseHistory("sample/ABC - first.txt", "first_value = 1.5", invalidDiagnostics, declaration);
+    return invalid && !authoring::BindNativeStateWrites(*invalid, catalog, {1935, 1, 1}, writes, invalidDiagnostics)
+        && writes.empty() && HasCode(invalidDiagnostics, "native_state.field_value_invalid");
+}
+
+bool TestDynamicStateMembers()
+{
+    using namespace dillen;
+    using Value = kernel::MechanismValue;
+    kernel::FrozenRuntimeCatalog catalog;
+    if (!BuildCatalog({{"first", "ABC"}}, catalog)) return false;
+    const std::string declaration = R"(
+        subject_type = sample.actor identity_component = sample.identity identity_field = code
+        identity_prefix_bytes = 3 date_format = ymd_dots precedence = baseline_then_chronological
+        provenance_component = sample.state provenance_field = origin
+        field = { source = mark component = sample.state target = settings operation = set_member member_kind = boolean member_value = yes }
+        field = { source = clear component = sample.state target = settings operation = erase_member }
+    )";
+    parser::DiagnosticBag diagnostics;
+    const auto document = ParseHistory("sample/ABC - first.txt",
+        "mark = Mixed mark = mixed mark = Mixed clear = absent "
+        "1937.1.1 = { clear = mixed } 1936.1.1 = { clear = Mixed mark = final }",
+        diagnostics, declaration);
+    if (!document) return false;
+    std::vector<authoring::BoundNativeStateWrite> writes;
+    if (!authoring::BindNativeStateWrites(*document, catalog, {1936, 1, 1}, writes, diagnostics)
+        || diagnostics.HasErrors()) return false;
+    world::AuthoritativeWorld initialized;
+    world::InitialWorldBuildReport report;
+    kernel::WorldTransaction transaction;
+    for (const auto& write : writes) transaction.commands.push_back(write.command);
+    if (!world::InitialWorldBuilder{}.Build(catalog, initialized, report)
+        || !world::WorldTransactionExecutor{}.Apply(initialized, transaction, catalog, 0)) return false;
+    const auto entity = kernel::StableEntityId(kernel::StableEntityDefinitionId(kernel::StableEntityTypeId("sample.actor"), "sample.actor.first"));
+    const auto type = kernel::StableComponentTypeId("sample.state");
+    const auto slot = catalog.ResolveComponentFieldSlot(type, 1, "settings");
+    const auto* state = initialized.Components().Find(entity, type);
+    if (!slot || !state) return false;
+    const auto& members = std::get<Value::Object>(state->values[slot->value].data);
+    if (members.count("Mixed") || members.count("absent") || members.at("mixed") != Value(true)
+        || members.at("final") != Value(true) || members.at("version") != Value(std::int64_t{1})) return false;
+    for (const auto& body : {"mark = {}", "clear = {}", "mark = \"\""})
+    {
+        parser::DiagnosticBag rejected;
+        const auto invalid = ParseHistory("sample/ABC - first.txt", body, rejected, declaration);
+        if (!invalid || authoring::BindNativeStateWrites(*invalid, catalog, {1936, 1, 1}, writes, rejected)
+            || !writes.empty() || !HasCode(rejected, "native_state.member_key_invalid")) return false;
+    }
+    parser::DiagnosticBag conflictDiagnostics;
+    const auto second = ParseHistory("sample/ABC - second.txt", "mark = other", conflictDiagnostics, declaration);
+    if (!second || authoring::BindNativeStateDocuments({document.get(), second.get()}, catalog,
+            {1936, 1, 1}, writes, conflictDiagnostics) || !writes.empty()
+        || !HasCode(conflictDiagnostics, "native_state.cross_document_conflict")) return false;
+    for (const auto& field : {
+            "field = { source = raw component = sample.state target = settings }",
+            "field = { source = bad component = sample.state target = settings operation = erase_member member_kind = boolean member_value = yes }",
+            "field = { source = bad component = sample.state target = settings operation = set_member member_kind = boolean }"})
+    {
+        parser::DiagnosticBag rejected;
+        if (ParseHistory("sample/ABC - first.txt", "mark = first", rejected, declaration + field)
+            || !rejected.HasErrors()) return false;
+    }
+    return true;
+}
+
+bool TestHistoryReferences()
+{
+    using namespace dillen;
+    using Value = kernel::MechanismValue;
+    kernel::FrozenRuntimeCatalog catalog;
+    if (!BuildCatalog({{"first", "ABC"}, {"second", "DEF"}}, catalog)) return false;
+    const std::string header =
+        "subject_type = sample.actor identity_component = sample.identity identity_field = code "
+        "identity_prefix_bytes = 3 date_format = ymd_dots precedence = baseline_then_chronological ";
+    const std::string declaration = header + R"(
+        field = { source = partner component = sample.state target = partner reference_kind = entity
+            reference_type = sample.actor identity_component = sample.identity identity_field = code case_insensitive = yes }
+        field = { source = linked component = sample.state target = settings member = linked member_kind = reference reference_kind = entity
+            reference_type = sample.actor identity_component = sample.identity identity_field = code }
+    )";
+    parser::DiagnosticBag diagnostics;
+    const auto history = ParseHistory("sample/ABC - first.txt", "partner = ABC linked = DEF 1936.1.1 = { partner = def }", diagnostics, declaration);
+    std::vector<authoring::BoundNativeStateWrite> writes;
+    if (!history || !authoring::BindNativeStateWrites(*history, catalog, {1936, 1, 1}, writes, diagnostics)
+        || diagnostics.HasErrors() || writes.size() != 3) return false;
+    const auto type = kernel::StableEntityTypeId("sample.actor");
+    const Value expected(kernel::MechanismReference{kernel::MechanismReferenceKind::Entity, type.value,
+        kernel::StableEntityId(kernel::StableEntityDefinitionId(type, "sample.actor.second")).value});
+    if (std::get<kernel::ComponentSetFieldCommand>(writes.back().command.payload).value != expected
+        || std::get<Value::Object>(std::get<kernel::ComponentSetFieldCommand>(writes[1].command.payload).value.data).at("linked") != expected) return false;
+    for (const auto& body : {"partner = UNKNOWN", "partner = {}"})
+    {
+        parser::DiagnosticBag rejected;
+        const auto invalid = ParseHistory("sample/ABC - first.txt", body, rejected, declaration);
+        if (!invalid || authoring::BindNativeStateWrites(*invalid, catalog, {1936, 1, 1}, writes, rejected)
+            || !writes.empty() || !rejected.HasErrors()) return false;
+    }
+    kernel::FrozenRuntimeCatalog ambiguousCatalog;
+    if (!BuildCatalog({{"first", "ABC"}, {"second", "DEF"}, {"third", "def"}}, ambiguousCatalog)) return false;
+    parser::DiagnosticBag ambiguous;
+    if (authoring::BindNativeStateWrites(*history, ambiguousCatalog, {1936, 1, 1}, writes, ambiguous)
+        || !writes.empty() || !HasCode(ambiguous, "native_state.identity_ambiguous")) return false;
+    parser::DiagnosticBag mismatch;
+    const auto invalid = ParseHistory("sample/ABC - first.txt", "partner = ABC", mismatch, header + R"(
+        field = { source = partner component = sample.state target = partner reference_kind = entity
+            reference_type = sample.wrong identity_component = sample.identity identity_field = code }
+    )");
+    if (!invalid || authoring::BindNativeStateWrites(*invalid, catalog, {1936, 1, 1}, writes, mismatch)
+        || !HasCode(mismatch, "native_state.reference_schema_invalid") || !writes.empty()) return false;
+    parser::DiagnosticBag invalidLayout;
+    return !ParseHistory("sample/ABC - first.txt", "partner = ABC", invalidLayout, header + R"(
+        field = { source = partner component = sample.state target = partner reference_kind = entity reference_type = sample.actor }
+    )") && invalidLayout.HasErrors();
+}
+
 int main()
 {
     parser::DiagnosticBag diagnostics;
+    if (!TestMembersAndUnresolvedTargets()) return 24;
+    if (!TestDynamicStateMembers())
+    {
+        std::cerr << "Dynamic historical member initialization failed\n";
+        return 25;
+    }
+    if (!TestHistoryReferences())
+    {
+        std::cerr << "Typed historical Reference initialization failed\n";
+        return 26;
+    }
     auto document = ParseHistory(
         "sample/ABC - actor.txt",
         "neutrality = 90 1936.1.1 = { neutrality = 80 }",
@@ -657,6 +872,15 @@ int main()
         std::cerr << "Recovered native state was not rejected strictly\n";
         return 5;
     }
+    recovered->stateLayout->itemPath = ".";
+    parser::DiagnosticBag strictRecordDiagnostics;
+    if (authoring::BindNativeStateDocuments({recovered.get()}, catalog, {1936, 1, 1}, writes, strictRecordDiagnostics)
+        || !writes.empty() || !HasCode(strictRecordDiagnostics, "native_state.structure_unavailable")) return 11;
+    recovered->reportUnavailableStructure = true;
+    parser::DiagnosticBag reportRecordDiagnostics;
+    if (!authoring::BindNativeStateDocuments({recovered.get()}, catalog, {1936, 1, 1}, writes, reportRecordDiagnostics)
+        || !writes.empty() || reportRecordDiagnostics.HasErrors()
+        || !HasCode(reportRecordDiagnostics, "native_state.structure_unavailable")) return 12;
     std::cout << "Native state binding probe: passed\n";
     return 0;
 }

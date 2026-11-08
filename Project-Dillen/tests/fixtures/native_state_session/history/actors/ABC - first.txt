@@ -1,9 +1,18 @@
 subject = ABC
+mark = first
+mark = first
+mark = retained
 count = 9
 settings = { nested = { object = { first = 1 } } }
 entries = { 1 }
+power = 1.5
+capacity = 4
+pending = yes
 1936.1.1 = {
+    unmark = first
+    mark = second
     count = 7
+    power = 2.5
     settings = { nested = { object = { second = 2 } } }
     entries = { 2 }
 }

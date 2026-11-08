@@ -1,10 +1,20 @@
 if(DILLEN_BUILD_STANDALONE_RUNTIME)
+    add_test(
+        NAME native_world_startup
+        COMMAND ${CMAKE_COMMAND}
+            "-DNATIVE_EXE=$<TARGET_FILE:dillen_native_world>"
+            "-DCONTENT_ROOT=${PROJECT_SOURCE_DIR}/../Dillen-Game"
+            "-DOUTPUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/native_world_startup"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/native_world_startup.cmake"
+    )
+    set_tests_properties(native_world_startup PROPERTIES TIMEOUT 600)
     dillen_add_probe(architecture_guard_probe)
     dillen_add_probe(source_provenance_probe dillen::source)
     dillen_add_probe(native_source_layout_probe dillen::parser)
     dillen_add_probe(native_state_timeline_probe dillen::parser)
     dillen_add_probe(native_state_binding_probe dillen::authoring dillen::world)
     dillen_add_probe(native_state_session_probe dillen::host)
+    dillen_add_probe(native_assembly_session_probe dillen::host dillen::persistence)
     dillen_add_probe(native_event_session_probe dillen::host dillen::persistence)
     dillen_add_probe(semantic_object_probe dillen::host)
     dillen_add_probe(context_program_probe dillen::runtime dillen::world)

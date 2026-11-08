@@ -5,6 +5,7 @@
 #include "mechanism_ids.hpp"
 #include "fixed_point.hpp"
 #include "standalone_session.hpp"
+#include "runtime_persistence.hpp"
 
 int main()
 {
@@ -35,7 +36,7 @@ int main()
         || !interactions.front().fields[2].resolvedPredicate
         || !interactions.front().fields[3].resolvedEffect
         || !interactions.front().fields[4].resolvedEffect
-        || interactions.front().commitPredicateIndex != std::optional<std::size_t>{1}
+        || interactions.front().commitPredicateIndices != std::vector<std::size_t>{1}
         || !interactions.front().fields[3].resolvedEffect->block.blocks.front()
             .scope.contextRole)
     {
@@ -100,7 +101,7 @@ int main()
     auto invalidGuard = interactions.front();
     for (const auto index : {std::size_t{1}, std::size_t{3}, invalidGuard.fields.size()})
     {
-        invalidGuard.commitPredicateIndex = index;
+        invalidGuard.commitPredicateIndices = {index};
         invalidGuard.fields[1].predicate.reset();
         parser::DiagnosticBag guardDiagnostics;
         auto staleProgram = invocation;
@@ -285,6 +286,36 @@ int main()
         std::cerr << "Structured native state was not merged at startup\n";
         return 6;
     }
+    const auto amountsSlot = session.Catalog().ResolveComponentFieldSlot(component, 1, "amounts");
+    const auto markersSlot = session.Catalog().ResolveComponentFieldSlot(component, 1, "markers");
+    if (!markersSlot || record->values[markersSlot->value] != Value(Value::Object{
+            {"retained", Value(true)}, {"second", Value(true)}})) return 44;
+    const auto originSlot = session.Catalog().ResolveComponentFieldSlot(component, 1, "origin");
+    if (!amountsSlot || !originSlot
+        || record->values[amountsSlot->value] != Value(Value::Object{
+            {"power", Value(2.5)}, {"capacity", Value(std::int64_t{4})}})) return 39;
+    const auto& origin = std::get<Value::Object>(record->values[originSlot->value].data);
+    const auto& originFields = std::get<Value::Object>(origin.at("fields").data);
+    const auto status = [&](const std::string& key) {
+        return std::get<std::string>(std::get<Value::Object>(originFields.at(key).data).at("status").data);
+    };
+    if (status("credit") != "missing" || status("power") != "applied" || status("pending") != "unbound"
+        || origin.at("as_of") != Value(Value::List{Value(std::int64_t{1936}), Value(std::int64_t{1}), Value(std::int64_t{1})})
+        || std::get<Value::List>(std::get<Value::Object>(originFields.at("power").data).at("assignments").data).size() != 2) return 40;
+    persistence::RuntimePersistenceService persistence;
+    std::vector<std::uint8_t> saved, restored;
+    if (!persistence.Save(session.Runtime(), saved)) return 41;
+    const auto expectedOrigin = record->values[originSlot->value];
+    host::StandaloneSession restoredSession;
+    auto restoredConfig = config;
+    restoredConfig.nativeStateDate = parser::NativeStateDate{1935, 1, 1};
+    if (!restoredSession.Start(restoredConfig, report)
+        || !persistence.Load(restoredSession.Runtime(), saved)
+        || !persistence.Save(restoredSession.Runtime(), restored) || restored != saved) return 42;
+    const auto* restoredRecord = restoredSession.World().Components().Find(kernel::StableEntityId(definition), component);
+    if (!restoredRecord || restoredRecord->values[originSlot->value] != expectedOrigin
+        || restoredRecord->values[markersSlot->value] != record->values[markersSlot->value]
+        || restoredRecord->values[amountsSlot->value] != record->values[amountsSlot->value]) return 43;
     config.nativeStateDate = parser::NativeStateDate{1937, 1, 1};
     if (session.Start(config, report) || session.IsReady()
         || report.status != host::StandaloneSessionStatus::NativeStateBindFailed)
@@ -331,15 +362,64 @@ int main()
     if (initialized.Start(generated, report) || initialized.IsReady()
         || report.status != host::StandaloneSessionStatus::InvalidConfiguration) return 34;
     generated.nativeStateDate = parser::NativeStateDate{1, 1, 1};
-    if (!initialized.Start(generated, report) || initialized.World().Entities().Size() != 3) return 35;
+    if (!initialized.Start(generated, report) || initialized.World().Entities().Size() != 5)
+    {
+        for (const auto& diagnostic : report.diagnostics) std::cerr << diagnostic << '\n';
+        return 35;
+    }
     const auto readinessType = kernel::StableComponentTypeId("sample.readiness");
     const auto readinessSlot = initialized.Catalog().ResolveComponentFieldSlot(readinessType, 1, "ready");
     if (!readinessSlot) return 36;
     for (const auto& entity : initialized.World().Entities().All())
     {
+        if (entity.second.type != kernel::StableEntityTypeId("sample.actor")) continue;
         const auto* record = initialized.World().Components().Find(entity.first, readinessType);
         if (!record || record->values[readinessSlot->value] != Value(true)) return 37;
     }
-    if (!initialized.Start(generated, report) || initialized.World().Entities().Size() != 3) return 38;
+    if (!initialized.Start(generated, report) || initialized.World().Entities().Size() != 5) return 38;
+    const auto generatedIdentityType = kernel::StableComponentTypeId("sample.identity");
+    const auto selectedSlot = initialized.Catalog().ResolveComponentFieldSlot(generatedIdentityType, 1, "selected");
+    const auto selectedActor = kernel::StableEntityId(kernel::StableEntityDefinitionId(kernel::StableEntityTypeId("sample.actor"), "sample.actor.a"));
+    const auto* selectedRecord = initialized.World().Components().Find(selectedActor, generatedIdentityType);
+    const auto staticType = kernel::StableStaticDefinitionTypeId("sample.static.country");
+    const auto expectedReference = Value(kernel::MakeStaticDefinitionReference(staticType,
+        kernel::StableStaticDefinitionId(staticType, "sample.country.shared")));
+    if (!selectedSlot || !selectedRecord || selectedRecord->values[selectedSlot->value] != expectedReference) return 45;
+    if (!persistence.Save(initialized.Runtime(), saved) || !persistence.Load(initialized.Runtime(), saved)
+        || !persistence.Save(initialized.Runtime(), restored) || restored != saved) return 46;
+    const auto personType = kernel::StableEntityTypeId("sample.person");
+    const auto personComponent = kernel::StableComponentTypeId("sample.person.state");
+    const auto personValues = initialized.Catalog().ResolveComponentFieldSlot(personComponent, 1, "values");
+    const auto personOrigin = initialized.Catalog().ResolveComponentFieldSlot(personComponent, 1, "origin");
+    if (!personValues || !personOrigin) return 47;
+    const auto readPerson = [&](const host::StandaloneSession& current, const std::string& id) {
+        return current.World().Components().Find(kernel::StableEntityId(
+            kernel::StableEntityDefinitionId(personType, "sample.person." + id)), personComponent);
+    };
+    const auto* firstPerson = readPerson(initialized, "7");
+    const auto* secondPerson = readPerson(initialized, "8");
+    if (!firstPerson || !secondPerson || readPerson(initialized, "9") || readPerson(initialized, "10")
+        || firstPerson->values[personValues->value] != Value(Value::Object{{"number", Value(2.5)}})
+        || secondPerson->values[personValues->value] != Value(Value::Object{})) return 48;
+    const auto& personSource = std::get<Value::Object>(firstPerson->values[personOrigin->value].data);
+    const auto& personFields = std::get<Value::Object>(personSource.at("fields").data);
+    if (personSource.at("path") != Value("people/a.txt")
+        || personSource.at("record_identity") != Value("7")
+        || personSource.at("record_line") != Value(std::int64_t{7})
+        || std::get<Value::Object>(personFields.at("rank").data).at("status") != Value("missing")) return 49;
+    for (const auto year : {std::uint32_t{2}, std::uint32_t{3}})
+    {
+        generated.nativeStateDate = parser::NativeStateDate{year, 1, 1};
+        if (!initialized.Start(generated, report)) return 50;
+        firstPerson = readPerson(initialized, "7");
+        secondPerson = readPerson(initialized, "8");
+        if (!firstPerson || !secondPerson || firstPerson->values[personValues->value] != Value(Value::Object{
+                {"number", Value(2.5)}, {"rank", Value(std::int64_t{year == 2 ? 4 : 0})}})
+            || secondPerson->values[personValues->value] != Value(Value::Object{})) return 51;
+    }
+    if (!persistence.Save(initialized.Runtime(), saved)) return 52;
+    generated.nativeStateDate = parser::NativeStateDate{1, 1, 1};
+    if (!initialized.Start(generated, report) || !persistence.Load(initialized.Runtime(), saved)
+        || !persistence.Save(initialized.Runtime(), restored) || restored != saved) return 53;
     return 0;
 }

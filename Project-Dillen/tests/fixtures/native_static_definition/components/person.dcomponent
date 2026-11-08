@@ -1,0 +1,9 @@
+component_schema = {
+    name = sample.person.state
+    version = 1
+    fields = {
+        field = { name = source_id kind = integer required = yes }
+        field = { name = values kind = object required = yes default = { object = {} } }
+        field = { name = origin kind = object required = yes default = { object = {} } }
+    }
+}

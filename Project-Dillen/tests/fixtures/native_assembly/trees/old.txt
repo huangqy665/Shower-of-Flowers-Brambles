@@ -1,0 +1,7 @@
+ignored = documented_only
+branch = {
+    name = same
+    target = A
+    leaf = { name = same amount = 1.5 }
+    leaf = { name = same amount = 2.5 }
+}

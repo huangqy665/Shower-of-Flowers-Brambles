@@ -1,5 +1,5 @@
 color = { 4 5 6 }
 people = {
-    7 = { label = overwritten number = 9 }
+    7 = { label = overwritten number = 9 history = { 1.1.1 = { rank = 99 } } }
     8 = { label = unique adjustment = { second = 3 } }
 }

@@ -1,7 +1,7 @@
 source_layout = {
     binding = {
         name = sample.native_state.history
-        pattern = history/actors/**/*.txt
+        pattern = "history/actors/abc - first.txt"
         content_type = sample.native_state.history
         mode = document_or_tokens
         state = {
@@ -11,6 +11,13 @@ source_layout = {
             identity_source_field = subject
             date_format = ymd_dots
             precedence = baseline_then_chronological
+            provenance_component = sample.native_state.values
+            provenance_field = origin
+            field = { source = mark component = sample.native_state.values target = markers operation = set_member member_kind = boolean member_value = yes }
+            field = { source = unmark component = sample.native_state.values target = markers operation = erase_member }
+            field = { source = power component = sample.native_state.values target = amounts member = power member_kind = decimal }
+            field = { source = capacity component = sample.native_state.values target = amounts member = capacity member_kind = integer }
+            field = { source = credit component = sample.native_state.values target = amounts member = credit member_kind = decimal }
             field = {
                 source = count
                 component = sample.native_state.values
@@ -26,6 +33,21 @@ source_layout = {
                 component = sample.native_state.values
                 target = entries
             }
+        }
+    }
+    binding = {
+        name = sample.native_state.conflicting_history
+        pattern = history/actors/conflicting.txt
+        content_type = sample.native_state.history
+        mode = document_or_tokens
+        state = {
+            subject_type = sample.native_state.actor
+            identity_component = sample.native_state.identity
+            identity_field = code
+            identity_source_field = subject
+            date_format = ymd_dots
+            precedence = baseline_then_chronological
+            field = { source = count component = sample.native_state.values target = count }
         }
     }
 }

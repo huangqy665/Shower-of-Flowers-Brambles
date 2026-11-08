@@ -1,0 +1,50 @@
+source_layout = {
+    binding = {
+        name = sample.assembly.history
+        pattern = history/*.txt
+        content_type = sample.assembly.history
+        state = {
+            subject_type = sample.assembly.actor
+            identity_component = sample.assembly.data
+            identity_field = key
+            identity_source_field = subject
+            provenance_component = sample.assembly.data
+            provenance_field = origin
+            date_format = ymd_dots
+            precedence = baseline_then_chronological
+        }
+    }
+    binding = {
+        name = sample.assembly.trees
+        pattern = trees/*.txt
+        content_type = sample.assembly.tree
+        assembly = {
+            selector_binding = sample.assembly.history
+            selector_field = file
+            directory = trees
+            name_prefix = sample.instance.
+            kind_field = kind
+            root_kind = document
+            parent_relation = sample.assembly.parent
+            subject_relation = sample.assembly.owns
+            unavailable_source = report
+            node = branch
+            node = leaf
+            component = { type = sample.assembly.data schema_version = 1 }
+            state = {
+                subject_type = sample.assembly.node
+                identity_component = sample.assembly.data
+                identity_field = key
+                identity_source_field = key
+                date_format = ymd_dots
+                precedence = baseline_then_chronological
+                relation_baseline = empty
+                provenance_component = sample.assembly.data
+                provenance_field = origin
+                field = { source = name component = sample.assembly.data target = values member = name member_kind = string }
+                field = { source = amount component = sample.assembly.data target = values member = amount member_kind = decimal }
+                relation = { source = target type = sample.assembly.target direction = outgoing operation = set entity_type = sample.assembly.actor identity_component = sample.assembly.data identity_field = key }
+            }
+        }
+    }
+}

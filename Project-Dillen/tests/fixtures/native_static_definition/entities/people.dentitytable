@@ -1,0 +1,13 @@
+entity_table = {
+    entity_type = sample.person
+    name_prefix = sample.person.
+    source_static_type = sample.static.person
+    source_static_package = sample.static.package
+    source_schema_version = 1
+    identity_field = source_id
+    component = {
+        type = sample.person.state
+        schema_version = 1
+        field = { target = source_id source_field = source_id }
+    }
+}

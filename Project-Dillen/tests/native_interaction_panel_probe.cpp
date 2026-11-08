@@ -199,6 +199,8 @@ int main()
         {"global_flags", "Dillen-Game/events", 0, {}, "",
             {"NewCoreNativeEffectProbe.txt", "global_flags.dsource", "packages/global_flag_events.dpackage"}},
         {"fixture", "Project-Dillen/tests/fixtures/native_event_session", 0, {}, "", {}},
+        {"decisions", "Dillen-Game/decisions", 0, {}, "decisions",
+            {"NewCoreNativeEffectProbe.txt", "global_flags.dsource", "packages/global_flag_decisions.dpackage"}},
         {"event_gui", "Dillen-Game/presentation/events", 0, {}, "", {}},
         {"native_interface", "Dillen-Game/presentation/interface", 0, {}, "",
             {"core.dasset", "eu3dialog.dasset", "eventwindow.dasset", "packages/native_events.dpackage"}},

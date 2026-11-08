@@ -569,15 +569,15 @@ int main()
         || !HasCode(identityDiagnostics, "native_binding.choice_identity_required")) return 9;
     for (const auto& field : {std::string("missing"), std::string("action")})
     {
-        document->interactions.front().layout.commitPredicateField = field;
+        document->interactions.front().layout.commitPredicateFields = {field};
         parser::DiagnosticBag commitDiagnostics;
         if (authoring::BindNativeSourceDocument(*document, rejected, commitDiagnostics)
             || !rejected.empty()) return 10;
     }
-    document->interactions.front().layout.commitPredicateField = "gate";
+    document->interactions.front().layout.commitPredicateFields = {"gate"};
     parser::DiagnosticBag selectedDiagnostics;
     if (!authoring::BindNativeSourceDocument(*document, bound, selectedDiagnostics)
-        || !bound.front().commitPredicateIndex) return 11;
+        || bound.front().commitPredicateIndices.empty()) return 11;
     kernel::ContextProgramDefinition program;
     parser::DiagnosticBag missingNamespace;
     if (authoring::BuildNativeContextProgram(bound.front(), program, missingNamespace)

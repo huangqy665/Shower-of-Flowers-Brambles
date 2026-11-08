@@ -98,6 +98,13 @@ bool CheckNativeDefinitions()
     const auto identity = std::find_if(actor->components.begin(), actor->components.end(), [](const auto& component)
         { return component.type == kernel::StableComponentTypeId("sample.identity"); });
     if (identity == actor->components.end() || identity->initialValues[colour->value] != kernel::MechanismValue(std::int64_t{0x010203})) return false;
+    const auto profile = session.RuntimeCatalog().ResolveComponentFieldSlot(kernel::StableComponentTypeId("sample.identity"), 1, "profile");
+    if (!profile || identity->initialValues[profile->value] != kernel::MechanismValue(
+            kernel::MakeStaticDefinitionReference(first->type, first->id))) return false;
+    const auto sharedIdentity = std::find_if(sharedActor->components.begin(), sharedActor->components.end(), [](const auto& component)
+        { return component.type == kernel::StableComponentTypeId("sample.identity"); });
+    if (sharedIdentity == sharedActor->components.end() || sharedIdentity->initialValues[profile->value] != kernel::MechanismValue(
+            kernel::MakeStaticDefinitionReference(shared->type, shared->id))) return false;
     const auto& names = std::get<kernel::MechanismValue::List>(first->fields.at("names").data);
     if (names.size() != 2) return false;
     const auto& pool = std::get<kernel::MechanismValue::Object>(names[0].data);

@@ -1,0 +1,7 @@
+entity_definition = {
+    name = sample.assembly.owner
+    entity_type = sample.assembly.actor
+    components = {
+        component = { type = sample.assembly.data schema_version = 1 fields = { key = A kind = actor } }
+    }
+}
