@@ -32,6 +32,7 @@ struct EntityDefinition
     std::string canonicalName;
     std::vector<EntityComponentDefinition> components;
     EntityDefinitionSource source;
+    bool instantiateInitially = true;
 };
 
 }

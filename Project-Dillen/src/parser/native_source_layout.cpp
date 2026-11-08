@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <charconv>
 #include <cctype>
+#include <functional>
 #include <map>
 #include <set>
 #include <string_view>
@@ -321,13 +322,12 @@ bool ReadInteractionLayout(
         }
         if (key == "commit_predicate")
         {
-            if (!layout.commitPredicateField.empty())
-            {
-                diagnostics.Error("source_layout.duplicate_property",
-                    "commit_predicate must be declared once", ConvertSyntaxSpan(property.span));
-                return false;
-            }
-            layout.commitPredicateField = value;
+            layout.commitPredicateFields.push_back(value);
+            continue;
+        }
+        if (key == "empty_predicate_true")
+        {
+            layout.emptyPredicateTrueFields.push_back(value);
             continue;
         }
         if (key == "unguarded_invocation_field" || key == "unguarded_invocation_value")
@@ -494,19 +494,22 @@ bool ReadInteractionLayout(
             }
         }
     }
-    if (!layout.commitPredicateField.empty()
-        && std::none_of(layout.predicateFields.begin(), layout.predicateFields.end(),
-            [&layout](const std::string& name) {
-                return KeyEquals(name, layout.commitPredicateField, layout.caseInsensitive);
-            }))
+    for (std::size_t index = 0; index < layout.commitPredicateFields.size(); ++index)
     {
-        diagnostics.Error("source_layout.invalid_commit_predicate",
-            "commit_predicate must name a declared predicate field", ConvertSyntaxSpan(entry.span));
-        return false;
+        const auto& field = layout.commitPredicateFields[index];
+        if (std::none_of(layout.predicateFields.begin(), layout.predicateFields.end(),
+                [&layout, &field](const auto& name) { return KeyEquals(name, field, layout.caseInsensitive); })
+            || std::any_of(layout.commitPredicateFields.begin(), layout.commitPredicateFields.begin() + index,
+                [&layout, &field](const auto& name) { return KeyEquals(name, field, layout.caseInsensitive); }))
+        {
+            diagnostics.Error("source_layout.invalid_commit_predicate",
+                "commit_predicate must name distinct declared predicate fields", ConvertSyntaxSpan(entry.span));
+            return false;
+        }
     }
     if (layout.unguardedInvocationField.empty() != layout.unguardedInvocationValue.empty()
         || (!layout.unguardedInvocationField.empty()
-            && (layout.commitPredicateField.empty()
+            && (layout.commitPredicateFields.size() != 1
                 || std::any_of(roleFields.begin(), roleFields.end(), [&layout](const auto& field) {
                     return KeyEquals(field, layout.unguardedInvocationField, layout.caseInsensitive);
                 }))))
@@ -515,6 +518,18 @@ bool ReadInteractionLayout(
             "unguarded invocation requires a declared commit predicate and a separate data field/value pair",
             ConvertSyntaxSpan(entry.span));
         return false;
+    }
+    for (std::size_t index = 0; index < layout.emptyPredicateTrueFields.size(); ++index)
+    {
+        const auto& field = layout.emptyPredicateTrueFields[index];
+        if (std::none_of(layout.predicateFields.begin(), layout.predicateFields.end(),
+                [&layout, &field](const auto& name) { return KeyEquals(name, field, layout.caseInsensitive); })
+            || std::any_of(layout.emptyPredicateTrueFields.begin(), layout.emptyPredicateTrueFields.begin() + index,
+                [&layout, &field](const auto& name) { return KeyEquals(name, field, layout.caseInsensitive); }))
+        {
+            diagnostics.Error("source_layout.invalid_empty_predicate", "empty_predicate_true must name distinct declared predicate fields", ConvertSyntaxSpan(entry.span));
+            return false;
+        }
     }
     layout.identityFromKey = identity == "key";
     if (!layout.identityFromKey)
@@ -634,7 +649,8 @@ bool ReadStateLayout(
             for (const auto& part : relationProperties)
                 if (part.first != "source" && part.first != "type" && part.first != "direction"
                     && part.first != "operation" && part.first != "entity_type"
-                    && part.first != "identity_component" && part.first != "identity_field" && part.first != "case_insensitive")
+                    && part.first != "identity_component" && part.first != "identity_field" && part.first != "case_insensitive"
+                    && part.first != "missing_target")
                 {
                     diagnostics.Error("source_layout.invalid_state_relation", "unknown state relation property: " + part.first, ConvertSyntaxSpan(property.span));
                     return false;
@@ -658,6 +674,13 @@ bool ReadStateLayout(
                 return false;
             }
             relation.caseInsensitive = caseRule == "yes";
+            const auto& missingTarget = relationProperties["missing_target"];
+            if (!missingTarget.empty() && missingTarget != "error" && missingTarget != "report")
+            {
+                diagnostics.Error("source_layout.invalid_state_relation", "missing_target must be error or report", ConvertSyntaxSpan(property.span));
+                return false;
+            }
+            relation.reportMissingTarget = missingTarget == "report";
             layout.relations.push_back(std::move(relation));
             continue;
         }
@@ -685,7 +708,17 @@ bool ReadStateLayout(
                     || part.value->kind != NodeKind::Scalar
                     || (part.key->text != "source"
                         && part.key->text != "component"
-                        && part.key->text != "target")
+                        && part.key->text != "target"
+                        && part.key->text != "member"
+                        && part.key->text != "member_kind"
+                        && part.key->text != "operation"
+                        && part.key->text != "member_value"
+                        && part.key->text != "reference_kind"
+                        && part.key->text != "reference_type"
+                        && part.key->text != "reference_prefix"
+                        && part.key->text != "identity_component"
+                        && part.key->text != "identity_field"
+                        && part.key->text != "case_insensitive")
                     || !fieldProperties.emplace(
                         std::string(part.key->text),
                         ScalarText(*part.value)).second)
@@ -709,11 +742,53 @@ bool ReadStateLayout(
                 );
                 return false;
             }
-            layout.fields.push_back({
+            const auto& member = fieldProperties["member"];
+            const auto& memberKind = fieldProperties["member_kind"];
+            const auto operation = fieldProperties.count("operation") ? fieldProperties["operation"] : "assign";
+            const bool hasValue = fieldProperties.count("member_value") != 0;
+            const auto& referenceKind = fieldProperties["reference_kind"];
+            const auto& referenceType = fieldProperties["reference_type"];
+            const auto& referencePrefix = fieldProperties["reference_prefix"];
+            const auto& identityComponent = fieldProperties["identity_component"];
+            const auto& identityField = fieldProperties["identity_field"];
+            const auto& caseRule = fieldProperties["case_insensitive"];
+            if ((!caseRule.empty() && caseRule != "yes" && caseRule != "no")
+                || (referenceKind.empty() && (!referenceType.empty() || !referencePrefix.empty()
+                    || !identityComponent.empty() || !identityField.empty() || !caseRule.empty()))
+                || (!referenceKind.empty() && (referenceType.empty() || operation != "assign"
+                    || (!member.empty() && memberKind != "reference")))
+                || (referenceKind == "entity" && (identityComponent.empty() || identityField.empty() || !referencePrefix.empty()))
+                || (referenceKind == "static_definition" && (!identityComponent.empty() || !identityField.empty() || !caseRule.empty()))
+                || (!referenceKind.empty() && referenceKind != "entity" && referenceKind != "static_definition")
+                || (memberKind == "reference" && referenceKind.empty()))
+            {
+                diagnostics.Error("source_layout.invalid_state_reference", "state Reference requires an explicit target type and compatible identity binding", ConvertSyntaxSpan(property.span));
+                return false;
+            }
+            if ((operation != "assign" && operation != "set_member" && operation != "erase_member")
+                || (!memberKind.empty() && memberKind != "integer" && memberKind != "decimal"
+                    && memberKind != "boolean" && memberKind != "string" && memberKind != "reference")
+                || (operation == "assign" && (member.empty() != memberKind.empty() || hasValue))
+                || (operation == "set_member" && (!member.empty() || memberKind.empty() || !hasValue))
+                || (operation == "erase_member" && (!member.empty() || !memberKind.empty() || hasValue)))
+            {
+                diagnostics.Error("source_layout.invalid_state_field", "invalid state field operation or member declaration", ConvertSyntaxSpan(property.span));
+                return false;
+            }
+            NativeStateLayout::Field field{
                 fieldProperties["source"],
                 fieldProperties["component"],
-                fieldProperties["target"]
-            });
+                fieldProperties["target"], member, memberKind
+            };
+            field.operation = operation;
+            if (hasValue) field.memberValue = fieldProperties["member_value"];
+            field.referenceKind = referenceKind;
+            field.referenceType = referenceType;
+            field.referencePrefix = referencePrefix;
+            field.identityComponent = identityComponent;
+            field.identityField = identityField;
+            field.identityCaseInsensitive = caseRule == "yes";
+            layout.fields.push_back(std::move(field));
             continue;
         }
         if (!property.key || !property.relation
@@ -734,6 +809,9 @@ bool ReadStateLayout(
             && key != "identity_source_field"
             && key != "identity_filename_token" && key != "identity_case_insensitive"
             && key != "relation_baseline"
+            && key != "provenance_component" && key != "provenance_field"
+            && key != "item_path" && key != "identity_from_key" && key != "timeline_field"
+            && key != "record_definition_type" && key != "record_definition_prefix"
             && key != "date_format" && key != "precedence")
         {
             diagnostics.Error(
@@ -801,12 +879,18 @@ bool ReadStateLayout(
         return false;
     }
     std::set<std::string> sourceNames;
-    std::set<std::pair<std::string, std::string>> targets;
+    std::map<std::pair<std::string, std::string>, std::set<std::string>> targets;
+    std::set<std::pair<std::string, std::string>> dynamicTargets;
     for (const NativeStateLayout::Field& field : layout.fields)
     {
+        const auto target = std::make_pair(field.componentName, field.targetName);
+        auto& members = targets[target];
+        const bool dynamic = field.operation != "assign";
         if (!sourceNames.emplace(field.sourceName).second
-            || !targets.emplace(
-                field.componentName, field.targetName).second)
+            || (dynamic && !members.empty())
+            || (!dynamic && (dynamicTargets.count(target)
+                || (!members.empty() && (field.member.empty() || members.count("")))
+                || !members.insert(field.member).second)))
         {
             diagnostics.Error(
                 "source_layout.duplicate_state_field",
@@ -815,6 +899,7 @@ bool ReadStateLayout(
             );
             return false;
         }
+        if (dynamic) dynamicTargets.insert(target);
     }
     for (const auto& relation : layout.relations)
         if (!sourceNames.emplace(relation.sourceName).second)
@@ -823,6 +908,17 @@ bool ReadStateLayout(
             return false;
         }
     layout.relationBaseline = properties["relation_baseline"];
+    layout.provenanceComponent = properties["provenance_component"];
+    layout.provenanceField = properties["provenance_field"];
+    if (layout.provenanceComponent.empty() != layout.provenanceField.empty()
+        || (!layout.provenanceComponent.empty()
+            && targets.count({layout.provenanceComponent, layout.provenanceField}))
+        || (layout.provenanceComponent.empty() && std::any_of(layout.relations.begin(), layout.relations.end(),
+            [](const auto& relation) { return relation.reportMissingTarget; })))
+    {
+        diagnostics.Error("source_layout.invalid_state_provenance", "provenance requires an unmapped component/field pair; missing_target=report requires provenance", ConvertSyntaxSpan(entry.span));
+        return false;
+    }
     if ((!layout.relations.empty() && layout.relationBaseline.empty())
         || (!layout.relationBaseline.empty() && layout.relationBaseline != "empty" && layout.relationBaseline != "catalog"))
     {
@@ -833,8 +929,24 @@ bool ReadStateLayout(
     const std::string& sourceField = properties["identity_source_field"];
     const std::string& filenameToken = properties["identity_filename_token"];
     const std::string& caseRule = properties["identity_case_insensitive"];
+    const auto& fromKey = properties["identity_from_key"];
+    layout.itemPath = properties["item_path"];
+    layout.identityFromKey = fromKey == "yes";
+    layout.timelineField = properties["timeline_field"];
+    layout.recordDefinitionType = properties["record_definition_type"];
+    layout.recordDefinitionPrefix = properties["record_definition_prefix"];
+    if ((!fromKey.empty() && fromKey != "yes" && fromKey != "no")
+        || (layout.identityFromKey != !layout.itemPath.empty())
+        || (!layout.itemPath.empty() && (layout.itemPath.front() == '/'
+            || layout.itemPath.back() == '/' || layout.itemPath.find("//") != std::string::npos))
+        || (layout.recordDefinitionType.empty() != layout.recordDefinitionPrefix.empty())
+        || (!layout.recordDefinitionType.empty() && !layout.identityFromKey))
+    {
+        diagnostics.Error("source_layout.invalid_state_records", "record state requires item_path, key identity and an optional complete Definition selector", ConvertSyntaxSpan(entry.span));
+        return false;
+    }
     if (static_cast<unsigned>(!prefix.empty()) + static_cast<unsigned>(!sourceField.empty())
-            + static_cast<unsigned>(!filenameToken.empty()) != 1
+            + static_cast<unsigned>(!filenameToken.empty()) + static_cast<unsigned>(layout.identityFromKey) != 1
         || (!filenameToken.empty() && filenameToken != "unsigned_integer")
         || (!caseRule.empty() && caseRule != "yes" && caseRule != "no"))
     {
@@ -873,6 +985,90 @@ bool ReadStateLayout(
     return true;
 }
 
+bool ReadAssemblyLayout(const Entry& entry, NativeAssemblyLayout& layout, DiagnosticBag& diagnostics)
+{
+    layout.declarationSpan = ConvertSyntaxSpan(entry.span);
+    const auto reject = [&]()
+    {
+        diagnostics.Error("source_layout.invalid_assembly", "assembly requires explicit selector, hierarchy, components and state bindings", layout.declarationSpan);
+        return false;
+    };
+    if (!entry.relation || *entry.relation != syntax::RelationOperator::Assign
+        || !entry.value || entry.value->kind != NodeKind::Block) return reject();
+    std::map<std::string, std::string> properties;
+    bool hasState = false;
+    for (const auto& part : entry.value->entries)
+    {
+        if (!part.key || !part.relation || *part.relation != syntax::RelationOperator::Assign || !part.value) return reject();
+        const std::string key(part.key->text);
+        if (key == "state")
+        {
+            if (hasState || !ReadStateLayout(part, layout.state, diagnostics)) return reject();
+            hasState = true;
+        }
+        else if (key == "component")
+        {
+            if (part.value->kind != NodeKind::Block) return reject();
+            std::map<std::string, std::string> component;
+            for (const auto& field : part.value->entries)
+                if (!field.key || !field.relation || *field.relation != syntax::RelationOperator::Assign
+                    || !field.value || field.value->kind != NodeKind::Scalar
+                    || !component.emplace(std::string(field.key->text), ScalarText(*field.value)).second) return reject();
+            std::uint32_t version = 0;
+            const auto& text = component["schema_version"];
+            const auto parsed = std::from_chars(text.data(), text.data() + text.size(), version);
+            if (component.size() != 2 || component["type"].empty() || !version
+                || parsed.ec != std::errc{} || parsed.ptr != text.data() + text.size()
+                || !layout.components.emplace(component["type"], version).second) return reject();
+        }
+        else if (key == "node")
+        {
+            if (part.value->kind != NodeKind::Scalar) return reject();
+            const auto name = ScalarText(*part.value);
+            if (name.empty() || std::find(layout.nodes.begin(), layout.nodes.end(), name) != layout.nodes.end()) return reject();
+            layout.nodes.push_back(name);
+        }
+        else
+        {
+            if (part.value->kind != NodeKind::Scalar
+                || (key != "selector_binding" && key != "selector_field" && key != "directory"
+                    && key != "name_prefix" && key != "kind_field" && key != "root_kind"
+                    && key != "parent_relation" && key != "subject_relation" && key != "unavailable_source")
+                || !properties.emplace(key, ScalarText(*part.value)).second) return reject();
+        }
+    }
+    if (properties.count("unavailable_source"))
+    {
+        const auto policy = properties.at("unavailable_source");
+        if (policy != "error" && policy != "report") return reject();
+        layout.reportUnavailableSource = policy == "report";
+        properties.erase("unavailable_source");
+    }
+    if (properties.size() != 8 || !hasState || layout.nodes.empty()
+        || !layout.components.count(layout.state.identityComponent)
+        || !layout.state.itemPath.empty() || !layout.state.timelineField.empty()
+        || layout.state.identityCaseInsensitive || !layout.state.baselineThenChronological) return reject();
+    for (const auto& property : properties) if (property.second.empty()) return reject();
+    layout.selectorBinding = properties["selector_binding"];
+    layout.selectorField = properties["selector_field"];
+    layout.directory = properties["directory"];
+    layout.namePrefix = properties["name_prefix"];
+    layout.kindField = properties["kind_field"];
+    layout.rootKind = properties["root_kind"];
+    layout.parentRelation = properties["parent_relation"];
+    layout.subjectRelation = properties["subject_relation"];
+    if (layout.kindField == layout.state.identityField) return reject();
+    for (const auto& field : layout.state.fields)
+        if (field.componentName == layout.state.identityComponent
+            && (field.targetName == layout.state.identityField || field.targetName == layout.kindField)) return reject();
+    for (const auto& node : layout.nodes)
+    {
+        for (const auto& field : layout.state.fields) if (field.sourceName == node) return reject();
+        for (const auto& relation : layout.state.relations) if (relation.sourceName == node) return reject();
+    }
+    return true;
+}
+
 bool ReadProperty(
     const Entry& entry,
     std::map<std::string, const Node*>& properties,
@@ -893,7 +1089,7 @@ bool ReadProperty(
     const std::string key(entry.key->text);
     if (key != "name" && key != "pattern"
         && key != "content_type" && key != "priority" && key != "mode"
-        && key != "text_encoding")
+        && key != "text_encoding" && key != "unavailable_structure")
     {
         diagnostics.Error(
             "source_layout.unknown_property",
@@ -1085,6 +1281,17 @@ bool ReadBinding(
             }
             continue;
         }
+        if (property.key && property.key->text == "assembly")
+        {
+            if (binding.assembly)
+            {
+                diagnostics.Error("source_layout.duplicate_assembly", "assembly layout is declared twice", ConvertSyntaxSpan(property.span));
+                return false;
+            }
+            binding.assembly.emplace();
+            if (!ReadAssemblyLayout(property, *binding.assembly, diagnostics)) return false;
+            continue;
+        }
         if (property.key && property.key->text == "state")
         {
             if (binding.state)
@@ -1146,6 +1353,16 @@ bool ReadBinding(
     binding.name = ScalarText(*name->second);
     binding.pattern = ScalarText(*pattern->second);
     binding.contentType = ScalarText(*contentType->second);
+    if (const auto imported = properties.find("operators_from"); imported != properties.end())
+    {
+        binding.operatorsFrom = ScalarText(*imported->second);
+        binding.operatorsFromSpan = ConvertSyntaxSpan(imported->second->span);
+        if (binding.operatorsFrom.empty())
+        {
+            diagnostics.Error("source_layout.invalid_operator_source", "operators_from requires a binding name", binding.operatorsFromSpan);
+            return false;
+        }
+    }
     if (binding.name.empty() || binding.pattern.empty()
         || binding.contentType.empty()
         || binding.pattern.front() == '/'
@@ -1223,7 +1440,25 @@ bool ReadBinding(
             return false;
         }
     }
-    if ((!binding.interactions.empty() || binding.state)
+    const auto unavailable = properties.find("unavailable_structure");
+    if (unavailable != properties.end())
+    {
+        const auto policy = ScalarText(*unavailable->second);
+        if ((policy != "error" && policy != "report")
+            || (policy == "report" && (binding.mode != NativeSourceMode::DocumentOrTokens
+                || !binding.interactions.empty() || binding.assembly)))
+        {
+            diagnostics.Error("source_layout.invalid_structure_policy", "structure reporting requires document_or_tokens state/Definition content, not executable interactions", binding.declarationSpan);
+            return false;
+        }
+        binding.reportUnavailableStructure = policy == "report";
+    }
+    if (binding.assembly && (binding.state || !binding.interactions.empty() || !binding.definitions.empty()))
+    {
+        diagnostics.Error("source_layout.assembly_conflict", "assembly cannot also declare top-level state, interactions or definitions", binding.declarationSpan);
+        return false;
+    }
+    if ((!binding.interactions.empty() || binding.state || binding.assembly)
         && binding.mode == NativeSourceMode::Tokens)
     {
         diagnostics.Error(
@@ -1530,14 +1765,23 @@ bool ParseStateDate(
 bool ExtractState(
     NativeSourceDocument& document,
     const NativeStateLayout& layout,
-    DiagnosticBag& diagnostics
+    DiagnosticBag& diagnostics,
+    const Entry* record = nullptr
 )
 {
     NativeStateTimeline state;
-    if (!layout.identitySourceField.empty())
+    const auto& root = record ? *record->value : document.syntax.root;
+    state.sourceSpan = ConvertSyntaxSpan(record ? record->span : root.span);
+    if (layout.identityFromKey)
+    {
+        if (!record || !record->key) return false;
+        state.subjectKey = record->key->kind == syntax::TokenKind::QuotedString
+            ? syntax::DecodeQuotedString(record->key->text) : std::string(record->key->text);
+    }
+    else if (!layout.identitySourceField.empty())
     {
         bool found = false;
-        for (const Entry& entry : document.syntax.root.entries)
+        for (const Entry& entry : root.entries)
         {
             if (!entry.key
                 || entry.key->text != layout.identitySourceField) continue;
@@ -1609,8 +1853,24 @@ bool ExtractState(
         ));
     }
     state.layout = layout;
-    for (const Entry& entry : document.syntax.root.entries)
+    std::vector<const Entry*> entries;
+    for (const auto& entry : root.entries)
     {
+        if (!layout.timelineField.empty() && entry.key && entry.key->text == layout.timelineField)
+        {
+            if (!entry.relation || *entry.relation != syntax::RelationOperator::Assign
+                || !entry.value || entry.value->kind != NodeKind::Block)
+            {
+                diagnostics.Error("native_source.state_timeline_block_required", "explicit timeline field requires an assigned block", ConvertSyntaxSpan(entry.span));
+                return false;
+            }
+            for (const auto& nested : entry.value->entries) entries.push_back(&nested);
+        }
+        else entries.push_back(&entry);
+    }
+    for (const Entry* pointer : entries)
+    {
+        const auto& entry = *pointer;
         if (!entry.key || !entry.relation
             || *entry.relation != syntax::RelationOperator::Assign
             || !entry.value)
@@ -1668,7 +1928,60 @@ bool ExtractState(
             state.entries.push_back({&entry, std::nullopt});
         }
     }
-    document.state = std::move(state);
+    if (record) document.stateRecords.push_back(std::move(state));
+    else document.state = std::move(state);
+    return true;
+}
+
+bool ExtractStates(NativeSourceDocument& document, const NativeStateLayout& layout, DiagnosticBag& diagnostics)
+{
+    if (layout.itemPath.empty()) return ExtractState(document, layout, diagnostics);
+    const auto rejectStructure = [&](const std::string& code, const std::string& message, syntax::SourceSpan span)
+    {
+        if (!document.reportUnavailableStructure)
+        {
+            diagnostics.Error(code, message, ConvertSyntaxSpan(span));
+            return false;
+        }
+        document.structured = false;
+        document.stateRecords.clear();
+        document.structuralIssues.push_back({code, message, span});
+        diagnostics.Warning(code, message + "; entire source excluded from initialization", ConvertSyntaxSpan(span));
+        return true;
+    };
+    std::vector<const Node*> containers{&document.syntax.root};
+    std::string_view path = layout.itemPath == "." ? std::string_view{} : layout.itemPath;
+    while (!path.empty())
+    {
+        const auto separator = path.find('/');
+        const auto segment = path.substr(0, separator);
+        if (segment.empty()) return false;
+        std::vector<const Node*> next;
+        for (const auto* container : containers)
+            for (const auto& entry : container->entries)
+                if (entry.key && (segment == "*" || entry.key->text == segment))
+                {
+                    if (!entry.relation || *entry.relation != syntax::RelationOperator::Assign
+                        || !entry.value || entry.value->kind != NodeKind::Block)
+                    {
+                        return rejectStructure("native_source.state_record_container_invalid", "state record path must resolve to assigned blocks", entry.span);
+                    }
+                    next.push_back(entry.value.get());
+                }
+        containers = std::move(next);
+        if (separator == std::string_view::npos) break;
+        path.remove_prefix(separator + 1);
+    }
+    for (const auto* container : containers)
+        for (const auto& entry : container->entries)
+        {
+            if (!entry.key || !entry.relation || *entry.relation != syntax::RelationOperator::Assign
+                || !entry.value || entry.value->kind != NodeKind::Block)
+            {
+                return rejectStructure("native_source.state_record_invalid", "state records require named assigned blocks", entry.span);
+            }
+            if (!ExtractState(document, layout, diagnostics, &entry)) return false;
+        }
     return true;
 }
 
@@ -1735,6 +2048,8 @@ bool ParseNativeSource(
     document->bindingName = binding.name;
     document->contentType = binding.contentType;
     document->stateLayout = binding.state;
+    document->assemblyLayout = binding.assembly;
+    document->reportUnavailableStructure = binding.reportUnavailableStructure;
     document->definitionLayouts = binding.definitions;
     document->operators = binding.operators;
     std::vector<std::size_t> originalOffsets;
@@ -1812,7 +2127,7 @@ bool ParseNativeSource(
             }
         );
         if (binding.state
-            && !ExtractState(*document, *binding.state, diagnostics))
+            && !ExtractStates(*document, *binding.state, diagnostics))
         {
             return false;
         }
@@ -1885,6 +2200,68 @@ bool RegisterSourceLayoutFrontend(
         && parsers.Register(std::move(parser));
 }
 
+bool ResolveNativeSourceOperators(
+    std::vector<NativeSourceBinding>& bindings,
+    DiagnosticBag& diagnostics
+)
+{
+    auto resolved = bindings;
+    std::map<std::string, std::size_t> names;
+    for (std::size_t index = 0; index < resolved.size(); ++index)
+    {
+        if (!names.emplace(resolved[index].name, index).second)
+        {
+            diagnostics.Error("source_layout.binding_registration_failed",
+                "duplicate source binding: " + resolved[index].name, resolved[index].declarationSpan);
+            return false;
+        }
+    }
+    std::vector<unsigned char> states(resolved.size());
+    std::function<bool(std::size_t)> resolve = [&](std::size_t index)
+    {
+        auto& binding = resolved[index];
+        if (states[index] == 2) return true;
+        if (states[index] == 1)
+        {
+            diagnostics.Error("source_layout.operator_source_cycle", "cyclic operators_from: " + binding.name, binding.operatorsFromSpan);
+            return false;
+        }
+        states[index] = 1;
+        if (!binding.operatorsFrom.empty())
+        {
+            const auto source = names.find(binding.operatorsFrom);
+            if (source == names.end())
+            {
+                diagnostics.Error("source_layout.operator_source_missing", "operator source is not loaded: " + binding.operatorsFrom, binding.operatorsFromSpan);
+                return false;
+            }
+            if (!resolve(source->second)) return false;
+            const auto& imported = resolved[source->second].operators;
+            binding.operators.insert(binding.operators.begin(), imported.begin(), imported.end());
+        }
+        std::set<std::pair<std::string, std::string>> operators;
+        for (const auto& declared : binding.operators)
+        {
+            auto name = declared.name;
+            std::transform(name.begin(), name.end(), name.begin(),
+                [](unsigned char character) { return static_cast<char>(std::tolower(character)); });
+            const auto family = declared.role == "predicate" || declared.role == "predicate_scope" ? "predicate" : "effect";
+            if (!operators.emplace(family, name).second)
+            {
+                diagnostics.Error("source_layout.duplicate_operator", "operator import conflicts with declaration: " + name, declared.declarationSpan);
+                return false;
+            }
+        }
+        binding.operatorsFrom.clear();
+        states[index] = 2;
+        return true;
+    };
+    for (std::size_t index = 0; index < resolved.size(); ++index)
+        if (!resolve(index)) return false;
+    bindings = std::move(resolved);
+    return true;
+}
+
 bool RegisterNativeSourceBindings(
     const std::vector<NativeSourceBinding>& bindings,
     TemplateRegistry& templates,
@@ -1892,7 +2269,9 @@ bool RegisterNativeSourceBindings(
     DiagnosticBag& diagnostics
 )
 {
-    for (const NativeSourceBinding& binding : bindings)
+    auto resolved = bindings;
+    if (!ResolveNativeSourceOperators(resolved, diagnostics)) return false;
+    for (const NativeSourceBinding& binding : resolved)
     {
         const TemplateId templateId = hash_register::HashSymbol(
             "native_source.template", binding.name

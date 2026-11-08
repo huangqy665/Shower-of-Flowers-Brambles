@@ -27,6 +27,7 @@
 #include "static_definition_registry.hpp"
 #include "template_registry.hpp"
 #include "initial_world_program.hpp"
+#include "native_assembly_binding.hpp"
 
 namespace dillen::authoring {
 
@@ -76,6 +77,7 @@ public:
     const kernel::SourceLock& LockedSources() const noexcept;
     const kernel::RuntimeCompileReport& CompileReport() const noexcept;
     const std::vector<InitialWorldProgram>& InitialWorldPrograms() const noexcept;
+    const std::vector<NativeAssemblySelection>& NativeAssemblies() const noexcept;
 
     // Presentation, which is deliberately NOT part of the Runtime Catalog.
     //
@@ -105,6 +107,7 @@ private:
     );
 
     AuthoringLaunchSelection selection_;
+    std::vector<NativeAssemblySelection> nativeAssemblies_;
     kernel::MechanismSchemaRegistry mechanismSchemas_;
     kernel::ComponentSchemaRegistry componentSchemas_;
     kernel::RelationSchemaRegistry relationSchemas_;
@@ -125,6 +128,7 @@ private:
     std::vector<kernel::ExtensionRulesetDefinition> extensionRulesets_;
     std::set<kernel::RulesetId> allStaticDefinitionRulesets_;
     std::map<kernel::RulesetId, std::vector<InitialWorldProgram>> initialWorldPrograms_;
+    std::map<kernel::RulesetId, std::vector<InitialEntityComponent>> initialEntityComponents_;
     kernel::RulesetDefinition composedRuleset_;
     kernel::PackageLock packageLock_;
     kernel::SourceLock sourceLock_;

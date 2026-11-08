@@ -1962,6 +1962,7 @@ bool RuntimeCompiler::Compile(
         compiled.id = definition.id;
         compiled.type = definition.type;
         compiled.components.reserve(definition.components.size());
+        compiled.instantiateInitially = definition.instantiateInitially;
         for (const EntityComponentDefinition& component
             : definition.components)
         {

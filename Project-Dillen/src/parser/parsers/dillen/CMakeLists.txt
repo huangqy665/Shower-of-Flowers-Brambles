@@ -7,6 +7,8 @@ dillen_add_component(
         native_semantic_binding.hpp
         native_state_binding.cpp
         native_state_binding.hpp
+        native_assembly_binding.cpp
+        native_assembly_binding.hpp
         native_definition_binding.cpp
         native_definition_binding.hpp
         static_entity_binding.cpp

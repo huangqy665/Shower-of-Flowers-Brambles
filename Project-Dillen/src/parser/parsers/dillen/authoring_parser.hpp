@@ -178,6 +178,7 @@ struct RulesetDocument
 {
     bool requireAllStaticDefinitions = false;
     std::vector<InitialWorldProgram> initialWorldPrograms;
+    std::vector<InitialEntityComponent> initialEntityComponents;
     std::variant<
         kernel::RootRulesetDefinition,
         kernel::ExtensionRulesetDefinition

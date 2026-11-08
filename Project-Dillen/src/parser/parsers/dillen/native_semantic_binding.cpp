@@ -987,6 +987,16 @@ bool BindPredicate(
                 source.entry->span
             );
         }
+        if (depth == 0 && source.kind == parser::NativePredicateKind::All && source.children.empty()
+            && source.entry->key && source.entry->value && source.entry->value->kind == NodeKind::Block
+            && source.entry->value->entries.empty()
+            && std::any_of(layout.emptyPredicateTrueFields.begin(), layout.emptyPredicateTrueFields.end(),
+                [&](const auto& name) { return KeyEquals(source.entry->key->text, name, layout.caseInsensitive); }))
+        {
+            output.kind = kernel::AlgorithmSemanticPredicateKind::Literal;
+            output.literal = true;
+            return true;
+        }
         output.kind = source.kind == parser::NativePredicateKind::All
             ? kernel::AlgorithmSemanticPredicateKind::And
             : source.kind == parser::NativePredicateKind::Any
@@ -1702,14 +1712,16 @@ bool BindNativeSourceDocument(
                         field.entry->span
                     ));
             }
-            if (!interaction.layout.commitPredicateField.empty() && field.entry->key
-                && KeyEquals(field.entry->key->text, interaction.layout.commitPredicateField,
-                    interaction.layout.caseInsensitive))
+            if (field.entry->key && std::any_of(interaction.layout.commitPredicateFields.begin(),
+                    interaction.layout.commitPredicateFields.end(), [&](const auto& name) {
+                        return KeyEquals(field.entry->key->text, name, interaction.layout.caseInsensitive);
+                    }))
             {
-                if (!result.predicate || item.commitPredicateIndex)
+                if (!result.predicate || std::any_of(item.commitPredicateIndices.begin(), item.commitPredicateIndices.end(),
+                        [&](std::size_t index) { return KeyEquals(item.fields[index].identity, result.identity, interaction.layout.caseInsensitive); }))
                     fieldSuccess = Error(diagnostics, "native_binding.commit_predicate_invalid",
-                        "commit_predicate must name exactly one declared predicate field", field.entry->span);
-                else item.commitPredicateIndex = item.fields.size();
+                        "each commit_predicate must name exactly one declared predicate field", field.entry->span);
+                else item.commitPredicateIndices.push_back(item.fields.size());
             }
             if (fieldSuccess && result.predicate)
                 GuardPredicate(*result.predicate, interaction.layout.subjectGuardComponent,
@@ -1735,8 +1747,8 @@ bool BindNativeSourceDocument(
                 }
                 marker = field.entry;
             }
-            if (validMarker && marker && !item.commitPredicateIndex
-                && !interaction.layout.commitPredicateField.empty())
+            if (validMarker && marker && item.commitPredicateIndices.empty()
+                && interaction.layout.commitPredicateFields.size() == 1)
             {
                 const auto& token = marker->value->scalar;
                 const std::string value = token.kind == syntax::TokenKind::QuotedString
@@ -1750,8 +1762,8 @@ bool BindNativeSourceDocument(
                 }
             }
         }
-        if (!interaction.layout.commitPredicateField.empty()
-            && !item.commitPredicateIndex && !item.unguardedInvocation)
+        if (item.commitPredicateIndices.size() != interaction.layout.commitPredicateFields.size()
+            && !item.unguardedInvocation)
             success = Error(diagnostics, "native_binding.commit_predicate_missing",
                 "declared commit_predicate field is absent from the interaction", interaction.entry->span);
         success = ValidateChoiceIdentities(item, diagnostics) && success;
@@ -1847,17 +1859,26 @@ bool ResolveNativeInteractionEffects(
     return success;
 }
 
-const kernel::AlgorithmSemanticPredicate* NativeCommitPredicate(const BoundNativeInteraction& interaction)
+std::optional<kernel::AlgorithmSemanticPredicate> NativeCommitPredicate(const BoundNativeInteraction& interaction)
 {
-    if (interaction.commitPredicateIndex)
+    if (!interaction.commitPredicateIndices.empty())
     {
-        if (interaction.unguardedInvocation || *interaction.commitPredicateIndex >= interaction.fields.size())
-            return nullptr;
-        const auto& field = interaction.fields[*interaction.commitPredicateIndex];
-        return field.role == parser::NativeInteractionFieldRole::Predicate && field.predicate
-            ? &*field.predicate : nullptr;
+        if (interaction.unguardedInvocation) return std::nullopt;
+        kernel::AlgorithmSemanticPredicate predicate;
+        predicate.kind = kernel::AlgorithmSemanticPredicateKind::And;
+        if (interaction.source) predicate.sourceSpan = parser::ConvertSyntaxSpan(interaction.source->span);
+        std::set<std::size_t> indices;
+        for (const auto index : interaction.commitPredicateIndices)
+        {
+            if (index >= interaction.fields.size() || !indices.insert(index).second) return std::nullopt;
+            const auto& field = interaction.fields[index];
+            if (field.role != parser::NativeInteractionFieldRole::Predicate || !field.predicate) return std::nullopt;
+            predicate.children.push_back(*field.predicate);
+        }
+        if (predicate.children.size() == 1) return predicate.children.front();
+        return predicate;
     }
-    return interaction.unguardedInvocation ? &*interaction.unguardedInvocation : nullptr;
+    return interaction.unguardedInvocation;
 }
 
 bool ResolveNativeInteractionTransaction(
@@ -1869,7 +1890,7 @@ bool ResolveNativeInteractionTransaction(
 )
 {
     output = {};
-    if (!interaction.commitPredicateIndex && !interaction.unguardedInvocation)
+    if (interaction.commitPredicateIndices.empty() && !interaction.unguardedInvocation)
     {
         diagnostics.Error("native_binding.commit_predicate_required",
             "executable interaction requires an explicitly selected commit_predicate",
@@ -1877,7 +1898,7 @@ bool ResolveNativeInteractionTransaction(
                 : kernel::AlgorithmSourceSpan{});
         return false;
     }
-    const auto* predicate = NativeCommitPredicate(interaction);
+    const auto predicate = NativeCommitPredicate(interaction);
     if (!predicate)
     {
         diagnostics.Error("native_binding.commit_predicate_invalid",

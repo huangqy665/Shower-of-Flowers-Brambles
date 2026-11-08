@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "mechanism_ids.hpp"
+#include "static_definition.hpp"
 #include "token.hpp"
 
 namespace dillen::authoring {
@@ -32,9 +33,11 @@ public:
 
     bool Find(const std::string& typeName, const std::string& componentName,
         const std::string& fieldName, const std::string& source, bool insensitive,
-        kernel::EntityDefinitionId& output, parser::SourceSpan span, parser::DiagnosticBag& diagnostics)
+        kernel::EntityDefinitionId& output, parser::SourceSpan span, parser::DiagnosticBag& diagnostics,
+        bool* missing = nullptr)
     {
         output = {};
+        if (missing) *missing = false;
         const auto reject = [&](const std::string& code, const std::string& message)
         {
             diagnostics.Error("native_state." + code, message, span);
@@ -82,8 +85,15 @@ public:
         }
         const auto found = foundIndex->second.values.find(key);
         if (found == foundIndex->second.values.end())
+        {
+            if (missing)
+            {
+                *missing = true;
+                return false;
+            }
             return reject(foundIndex->second.hasType ? "identity_unresolved" : "subject_type_missing",
                 "state identity cannot resolve to an Entity Definition: " + source);
+        }
         if (found->second.size() != 1)
             return reject("identity_ambiguous", "state identity matches multiple Entity Definitions: " + source);
         output = found->second.front();
@@ -340,8 +350,36 @@ struct ResolvedStateField
     kernel::ComponentTypeId component;
     kernel::ComponentFieldSlotId slot;
     const kernel::MechanismFieldSchema* schema = nullptr;
-    kernel::MechanismValue value;
+    kernel::MechanismValue* value = nullptr;
+    const parser::NativeStateLayout::Field* declaration = nullptr;
 };
+
+kernel::MechanismValue DateValue(parser::NativeStateDate date)
+{
+    return kernel::MechanismValue(kernel::MechanismValue::List{
+        kernel::MechanismValue(static_cast<std::int64_t>(date.year)),
+        kernel::MechanismValue(static_cast<std::int64_t>(date.month)),
+        kernel::MechanismValue(static_cast<std::int64_t>(date.day))});
+}
+
+kernel::MechanismValue StateOrigin(const parser::NativeStateEntry& item, const std::string& status)
+{
+    const auto span = parser::ConvertSyntaxSpan(item.entry->span);
+    kernel::MechanismValue::Object record{
+        {"status", kernel::MechanismValue(status)},
+        {"offset", kernel::MechanismValue(static_cast<std::int64_t>(span.begin.offset))},
+        {"length", kernel::MechanismValue(static_cast<std::int64_t>(span.Length()))},
+        {"line", kernel::MechanismValue(static_cast<std::int64_t>(span.begin.line))},
+        {"column", kernel::MechanismValue(static_cast<std::int64_t>(span.begin.column))}};
+    if (item.date) record.emplace("date", DateValue(*item.date));
+    return kernel::MechanismValue(std::move(record));
+}
+
+void SetOriginStatus(kernel::MechanismValue::Object& origins, const std::string& key, const std::string& status)
+{
+    auto& origin = std::get<kernel::MechanismValue::Object>(origins.at(key).data);
+    origin["status"] = kernel::MechanismValue(status);
+}
 
 }
 
@@ -397,15 +435,18 @@ bool BindNativeStateSubject(
 
 static bool BindNativeComponentWrites(
     const parser::NativeSourceDocument& document,
+    const parser::NativeStateTimeline& timeline,
     const kernel::FrozenRuntimeCatalog& catalog,
     kernel::EntityDefinitionId subjectDefinition,
     parser::NativeStateDate asOf,
     std::vector<BoundNativeStateWrite>& output,
-    parser::DiagnosticBag& diagnostics
+    parser::DiagnosticBag& diagnostics,
+    kernel::MechanismValue::Object& origins,
+    StateIdentityIndex& identities
 )
 {
     output.clear();
-    const BoundNativeStateSubject subject{subjectDefinition, &*document.state};
+    const BoundNativeStateSubject subject{subjectDefinition, &timeline};
     const auto selection = parser::SelectNativeStateEntries(
         *subject.timeline, asOf
     );
@@ -434,6 +475,7 @@ static bool BindNativeComponentWrites(
         catalog.FindEntityDefinition(subject.entityDefinition);
     if (!entity) return false;
     std::map<std::string, ResolvedStateField> fields;
+    std::map<std::pair<kernel::ComponentTypeId, kernel::ComponentFieldSlotId>, kernel::MechanismValue> values;
     for (const parser::NativeStateLayout::Field& declared
         : subject.timeline->layout.fields)
     {
@@ -473,7 +515,10 @@ static bool BindNativeComponentWrites(
         }
         const kernel::MechanismFieldSchema& schema =
             layout->fields[field->second.value];
-        if (schema.kind == kernel::MechanismValueKind::Reference)
+        const bool reference = !declared.referenceKind.empty();
+        const bool referenceTarget = declared.member.empty()
+            ? schema.kind == kernel::MechanismValueKind::Reference : declared.memberKind == "reference";
+        if (reference != referenceTarget)
         {
             diagnostics.Error(
                 "native_state.target_field_unsupported",
@@ -481,6 +526,57 @@ static bool BindNativeComponentWrites(
                 documentSpan
             );
             return false;
+        }
+        if (reference)
+        {
+            const bool entityReference = declared.referenceKind == "entity";
+            const auto kind = entityReference ? kernel::MechanismReferenceKind::Entity : kernel::MechanismReferenceKind::StaticDefinition;
+            const auto type = entityReference ? kernel::StableEntityTypeId(declared.referenceType).value
+                : kernel::StableStaticDefinitionTypeId(declared.referenceType).value;
+            if ((declared.referenceKind != "entity" && declared.referenceKind != "static_definition")
+                || declared.referenceType.empty() || declared.operation != "assign"
+                || (entityReference && (declared.identityComponent.empty() || declared.identityField.empty() || !declared.referencePrefix.empty()))
+                || (!entityReference && (!declared.identityComponent.empty() || !declared.identityField.empty() || declared.identityCaseInsensitive))
+                || (declared.member.empty() && ((schema.referenceKind && *schema.referenceKind != kind)
+                    || (schema.referenceType && *schema.referenceType != type))))
+            {
+                diagnostics.Error("native_state.reference_schema_invalid", "state Reference binding disagrees with its target Schema", documentSpan);
+                return false;
+            }
+            if (!entityReference && !catalog.FindStaticDefinitionLayout({type}))
+            {
+                diagnostics.Error("native_state.reference_type_missing", "static Reference type is absent from the selected Ruleset", documentSpan);
+                return false;
+            }
+        }
+        const bool dynamicMember = declared.operation == "set_member" || declared.operation == "erase_member";
+        if ((declared.operation != "assign" && !dynamicMember)
+            || ((!declared.member.empty() || dynamicMember) && schema.kind != kernel::MechanismValueKind::Object)
+            || (declared.operation == "assign" && (declared.member.empty() != declared.memberKind.empty() || declared.memberValue))
+            || (dynamicMember && !declared.member.empty())
+            || (declared.operation == "set_member" && (declared.memberKind.empty() || !declared.memberValue))
+            || (declared.operation == "erase_member" && (!declared.memberKind.empty() || declared.memberValue))
+            || (!declared.memberKind.empty() && declared.memberKind != "integer" && declared.memberKind != "decimal"
+                && declared.memberKind != "boolean" && declared.memberKind != "string" && declared.memberKind != "reference"))
+        {
+            diagnostics.Error("native_state.member_schema_invalid", "state member requires an Object target and explicit scalar kind", documentSpan);
+            return false;
+        }
+        if (declared.operation == "set_member")
+        {
+            kernel::MechanismFieldSchema constantSchema;
+            constantSchema.kind = declared.memberKind == "integer" ? kernel::MechanismValueKind::Integer
+                : declared.memberKind == "decimal" ? kernel::MechanismValueKind::Decimal
+                : declared.memberKind == "boolean" ? kernel::MechanismValueKind::Boolean : kernel::MechanismValueKind::String;
+            syntax::Node constant;
+            constant.kind = syntax::NodeKind::Scalar;
+            constant.scalar.text = *declared.memberValue;
+            kernel::MechanismValue parsed;
+            if (!ParseScalar(constant, constantSchema, parsed))
+            {
+                diagnostics.Error("native_state.field_value_invalid", "declared member value does not match its type", documentSpan);
+                return false;
+            }
         }
         if (field->second.value >= attached->initialValues.size())
         {
@@ -491,11 +587,13 @@ static bool BindNativeComponentWrites(
             );
             return false;
         }
+        auto& value = values.try_emplace(std::make_pair(componentType, field->second),
+            attached->initialValues[field->second.value]).first->second;
         if (!fields.emplace(
                 declared.sourceName,
                 ResolvedStateField{
                     componentType, field->second, &schema,
-                    attached->initialValues[field->second.value]
+                    &value, &declared
                 }).second)
         {
             diagnostics.Error(
@@ -505,6 +603,30 @@ static bool BindNativeComponentWrites(
             );
             return false;
         }
+        bool present = true;
+        if (!declared.member.empty() || dynamicMember)
+        {
+            const auto* members = std::get_if<kernel::MechanismValue::Object>(&value.data);
+            if (!members)
+            {
+                diagnostics.Error("native_state.member_schema_invalid", "state member target has no Object baseline", documentSpan);
+                return false;
+            }
+            if (!dynamicMember) present = members->count(declared.member) != 0;
+        }
+        if (!origins.count(declared.sourceName))
+            origins[declared.sourceName] = kernel::MechanismValue(kernel::MechanismValue::Object{
+                {"status", kernel::MechanismValue(present ? "catalog_baseline" : "missing")}});
+        auto& origin = std::get<kernel::MechanismValue::Object>(origins.at(declared.sourceName).data);
+        origin["component"] = kernel::MechanismValue(declared.componentName);
+        origin["field"] = kernel::MechanismValue(declared.targetName);
+        if (dynamicMember) origin["operation"] = kernel::MechanismValue(declared.operation);
+        if (reference)
+        {
+            origin["reference_kind"] = kernel::MechanismValue(declared.referenceKind);
+            origin["reference_type"] = kernel::MechanismValue(declared.referenceType);
+        }
+        if (!declared.member.empty()) origin["member"] = kernel::MechanismValue(declared.member);
     }
     std::vector<BoundNativeStateWrite> writes;
     const auto collect = [&](const parser::NativeStateEntry* item)
@@ -530,12 +652,94 @@ static bool BindNativeComponentWrites(
             return false;
         }
         kernel::MechanismValue value;
-        if (!ParseStateValue(
-                *item->entry->value, mapping->second.schema,
+        kernel::MechanismFieldSchema memberSchema;
+        const auto& declared = *mapping->second.declaration;
+        if (!declared.memberKind.empty())
+        {
+            memberSchema.kind = declared.memberKind == "integer" ? kernel::MechanismValueKind::Integer
+                : declared.memberKind == "decimal" ? kernel::MechanismValueKind::Decimal
+                : declared.memberKind == "boolean" ? kernel::MechanismValueKind::Boolean : kernel::MechanismValueKind::String;
+        }
+        if (declared.operation != "assign")
+        {
+            const auto& node = *item->entry->value;
+            if (node.kind != syntax::NodeKind::Scalar)
+            {
+                diagnostics.Error("native_state.member_key_invalid", "state member operation requires a scalar key", span);
+                return false;
+            }
+            const std::string member = node.scalar.kind == syntax::TokenKind::QuotedString
+                ? syntax::DecodeQuotedString(node.scalar.text) : std::string(node.scalar.text);
+            if (member.empty())
+            {
+                diagnostics.Error("native_state.member_key_invalid", "state member key cannot be empty", span);
+                return false;
+            }
+            auto* members = std::get_if<kernel::MechanismValue::Object>(&mapping->second.value->data);
+            if (!members)
+            {
+                diagnostics.Error("native_state.member_schema_invalid", "state member target has no Object baseline", span);
+                return false;
+            }
+            if (declared.operation == "set_member")
+            {
+                syntax::Node constant;
+                constant.kind = syntax::NodeKind::Scalar;
+                constant.scalar.text = *declared.memberValue;
+                if (!ParseScalar(constant, memberSchema, value))
+                {
+                    diagnostics.Error("native_state.field_value_invalid", "declared member value does not match its type", span);
+                    return false;
+                }
+                (*members)[member] = std::move(value);
+            }
+            else members->erase(member);
+        }
+        else if (!declared.referenceKind.empty())
+        {
+            const auto& node = *item->entry->value;
+            if (node.kind != syntax::NodeKind::Scalar)
+            {
+                diagnostics.Error("native_state.reference_value_invalid", "state Reference requires a scalar identity", span);
+                return false;
+            }
+            const std::string identity = node.scalar.kind == syntax::TokenKind::QuotedString
+                ? syntax::DecodeQuotedString(node.scalar.text) : std::string(node.scalar.text);
+            kernel::MechanismReference reference;
+            if (declared.referenceKind == "entity")
+            {
+                kernel::EntityDefinitionId target;
+                if (!identities.Find(declared.referenceType, declared.identityComponent, declared.identityField,
+                        identity, declared.identityCaseInsensitive, target, span, diagnostics)) return false;
+                reference = {kernel::MechanismReferenceKind::Entity,
+                    kernel::StableEntityTypeId(declared.referenceType).value, kernel::StableEntityId(target).value};
+            }
+            else
+            {
+                const auto type = kernel::StableStaticDefinitionTypeId(declared.referenceType);
+                const auto name = declared.referencePrefix + identity;
+                const auto definition = kernel::StableStaticDefinitionId(type, name);
+                const auto* target = catalog.FindStaticDefinition(definition);
+                if (identity.empty() || !kernel::IsValidMechanismSymbol(name) || !target || target->type != type)
+                {
+                    diagnostics.Error("native_state.reference_unresolved", "state Reference has no selected static Definition: " + identity, span);
+                    return false;
+                }
+                reference = kernel::MakeStaticDefinitionReference(type, definition);
+            }
+            value = kernel::MechanismValue(reference);
+            if (declared.member.empty()) *mapping->second.value = std::move(value);
+            else std::get<kernel::MechanismValue::Object>(mapping->second.value->data)[declared.member] = std::move(value);
+            auto& origin = std::get<kernel::MechanismValue::Object>(origins.at(declared.sourceName).data);
+            origin["identity"] = kernel::MechanismValue(identity);
+        }
+        else if (!ParseStateValue(
+                *item->entry->value, declared.member.empty() ? mapping->second.schema : &memberSchema,
                 value, diagnostics)) return false;
-        MergeStateValue(mapping->second.value, std::move(value));
+        else if (declared.member.empty()) MergeStateValue(*mapping->second.value, std::move(value));
+        else std::get<kernel::MechanismValue::Object>(mapping->second.value->data)[declared.member] = std::move(value);
         if (!kernel::MechanismValueMatchesSchema(
-                *mapping->second.schema, mapping->second.value))
+                *mapping->second.schema, *mapping->second.value))
         {
             diagnostics.Error(
                 "native_state.field_value_invalid",
@@ -549,10 +753,11 @@ static bool BindNativeComponentWrites(
                 kernel::StableEntityId(subject.entityDefinition),
                 mapping->second.component,
                 mapping->second.slot,
-                mapping->second.value
+                *mapping->second.value
             ),
             span
         });
+        SetOriginStatus(origins, declared.sourceName, "applied");
         return true;
     };
     for (const parser::NativeStateEntry* item : selection->undated)
@@ -567,8 +772,8 @@ static bool BindNativeComponentWrites(
     return true;
 }
 
-bool BindNativeStateDocuments(
-    const std::vector<const parser::NativeSourceDocument*>& documents,
+bool BindNativeStateInputs(
+    const std::vector<NativeStateInput>& documents,
     const kernel::FrozenRuntimeCatalog& catalog,
     parser::NativeStateDate asOf,
     std::vector<BoundNativeStateWrite>& output,
@@ -581,9 +786,9 @@ bool BindNativeStateDocuments(
     using Edge = std::tuple<kernel::RelationTypeId, kernel::EntityId, kernel::EntityId>;
     using Anchor = std::tuple<kernel::RelationTypeId, kernel::EntityId, bool>;
     std::set<kernel::RelationTypeId> selectedRelationTypes;
-    for (const auto* document : documents)
-        if (document && document->state)
-            for (const auto& relation : document->state->layout.relations)
+    for (const auto& input : documents)
+        if (input.timeline)
+            for (const auto& relation : input.timeline->layout.relations)
                 selectedRelationTypes.insert(kernel::StableRelationTypeId(relation.relationName));
     std::set<Edge> initialEdges;
     for (const auto& relation : catalog.RelationDefinitions())
@@ -622,26 +827,27 @@ bool BindNativeStateDocuments(
     for (std::size_t index = 0; index < documents.size(); ++index)
     {
         std::vector<BoundNativeStateWrite> bound;
-        if (!documents[index])
+        if (!documents[index].document)
         {
             diagnostics.Error("native_state.document_missing",
                 "state initialization received a null document");
             success = false;
             continue;
         }
-        const auto& document = *documents[index];
-        if (!document.stateLayout || !document.structured || !document.state)
+        const auto& document = *documents[index].document;
+        const auto* timeline = documents[index].timeline;
+        if (!document.structured || !timeline)
         {
             BoundNativeStateSubject rejected;
             BindNativeStateSubject(document, catalog, rejected, diagnostics);
             success = false;
             continue;
         }
-        const auto& layout = document.state->layout;
-        const auto span = parser::ConvertSyntaxSpan(document.syntax.root.span);
+        const auto& layout = timeline->layout;
+        const auto span = timeline->sourceSpan.IsKnown() ? timeline->sourceSpan : parser::ConvertSyntaxSpan(document.syntax.root.span);
         kernel::EntityDefinitionId subject;
         if (!identities.Find(layout.subjectEntityType, layout.identityComponent, layout.identityField,
-                document.state->subjectKey, layout.identityCaseInsensitive, subject, span, diagnostics))
+                timeline->subjectKey, layout.identityCaseInsensitive, subject, span, diagnostics))
         {
             success = false;
             continue;
@@ -652,8 +858,30 @@ bool BindNativeStateDocuments(
             success = false;
             continue;
         }
+        const auto selected = parser::SelectNativeStateEntries(*timeline, asOf);
+        if (!selected) { success = false; continue; }
+        kernel::MechanismValue::Object origins;
+        const auto collectOrigin = [&](const parser::NativeStateEntry* item)
+        {
+            if (!item->entry || !item->entry->key) return;
+            const auto& key = *item->entry->key;
+            const auto name = key.kind == syntax::TokenKind::QuotedString
+                ? syntax::DecodeQuotedString(key.text) : std::string(key.text);
+            auto origin = StateOrigin(*item, name == layout.identitySourceField ? "identity" : "unbound");
+            auto& record = std::get<kernel::MechanismValue::Object>(origin.data);
+            kernel::MechanismValue::List assignments;
+            const auto previous = origins.find(name);
+            if (previous != origins.end())
+                assignments = std::get<kernel::MechanismValue::List>(
+                    std::get<kernel::MechanismValue::Object>(previous->second.data).at("assignments").data);
+            assignments.push_back(StateOrigin(*item, "source"));
+            record.emplace("assignments", kernel::MechanismValue(std::move(assignments)));
+            origins[name] = std::move(origin);
+        };
+        for (const auto* item : selected->undated) collectOrigin(item);
+        for (const auto* item : selected->dated) collectOrigin(item);
         if (!layout.fields.empty() && !BindNativeComponentWrites(
-                document, catalog, subject, asOf, bound, diagnostics))
+                document, *timeline, catalog, subject, asOf, bound, diagnostics, origins, identities))
         {
             success = false;
             continue;
@@ -690,6 +918,13 @@ bool BindNativeStateDocuments(
         }
         for (const auto& declared : layout.relations)
         {
+            if (!origins.count(declared.sourceName))
+                origins[declared.sourceName] = kernel::MechanismValue(kernel::MechanismValue::Object{
+                    {"status", kernel::MechanismValue(layout.relationBaseline == "empty" ? "empty_baseline" : "catalog_baseline")}});
+            auto& origin = std::get<kernel::MechanismValue::Object>(origins.at(declared.sourceName).data);
+            origin["relation"] = kernel::MechanismValue(declared.relationName);
+            origin["direction"] = kernel::MechanismValue(declared.direction);
+            origin["operation"] = kernel::MechanismValue(declared.operation);
             const auto type = kernel::StableRelationTypeId(declared.relationName);
             const auto* relationLayout = catalog.FindRelationLayout(type);
             const bool incoming = declared.direction == "incoming";
@@ -738,8 +973,6 @@ bool BindNativeStateDocuments(
                     eraseEdge(edge);
                 }
         }
-        const auto selected = parser::SelectNativeStateEntries(*document.state, asOf);
-        if (!selected) { success = false; continue; }
         const auto applyRelation = [&](const parser::NativeStateEntry* item)
         {
             if (!item->entry || !item->entry->key) return true;
@@ -774,8 +1007,27 @@ bool BindNativeStateDocuments(
             const auto text = token.kind == syntax::TokenKind::QuotedString
                 ? syntax::DecodeQuotedString(token.text) : std::string(token.text);
             kernel::EntityDefinitionId target;
+            bool missing = false;
             if (!identities.Find(declared->entityType, declared->identityComponent, declared->identityField,
-                    text, declared->caseInsensitive, target, sourceSpan, diagnostics)) return false;
+                    text, declared->caseInsensitive, target, sourceSpan, diagnostics,
+                    declared->reportMissingTarget ? &missing : nullptr))
+            {
+                if (!missing || layout.provenanceComponent.empty()) return false;
+                const Anchor anchor{type, kernel::StableEntityId(subject), incoming};
+                if (declared->operation == "set")
+                    while (!edgeIndex[anchor].empty())
+                    {
+                        const Edge previous = *edgeIndex[anchor].begin();
+                        edgeSources[previous] = sourceSpan;
+                        eraseEdge(previous);
+                    }
+                SetOriginStatus(origins, key, "unresolved");
+                auto& origin = std::get<kernel::MechanismValue::Object>(origins.at(key).data);
+                origin["identity"] = kernel::MechanismValue(text);
+                diagnostics.Warning("native_state.relation_target_missing",
+                    "state relation target has no registered Entity: " + text, sourceSpan);
+                return true;
+            }
             const auto entity = kernel::StableEntityId(subject);
             const auto remote = kernel::StableEntityId(target);
             if (!relationLayout->allowSelf && entity == remote)
@@ -803,10 +1055,65 @@ bool BindNativeStateDocuments(
             if (declared->operation == "remove") eraseEdge(edge);
             else insertEdge(edge);
             edgeSources[edge] = sourceSpan;
+            SetOriginStatus(origins, key, "applied");
+            auto& origin = std::get<kernel::MechanismValue::Object>(origins.at(key).data);
+            origin["identity"] = kernel::MechanismValue(text);
             return true;
         };
         for (const auto* item : selected->undated) if (!applyRelation(item)) success = false;
         for (const auto* item : selected->dated) if (!applyRelation(item)) success = false;
+        if (!layout.provenanceComponent.empty())
+        {
+            const auto component = kernel::StableComponentTypeId(layout.provenanceComponent);
+            const auto* componentLayout = catalog.FindComponentLayout(component);
+            const auto* entity = catalog.FindEntityDefinition(subject);
+            if (!entity || !componentLayout)
+            {
+                diagnostics.Error("native_state.provenance_target_invalid", "state provenance requires a selected Entity and Component Schema", span);
+                success = false;
+                continue;
+            }
+            const auto attached = std::find_if(entity->components.begin(), entity->components.end(),
+                [component](const auto& candidate) { return candidate.type == component; });
+            const auto field = componentLayout->fieldSlotsByName.find(layout.provenanceField);
+            if (attached == entity->components.end()
+                || attached->schemaVersion != componentLayout->schemaVersion
+                || field == componentLayout->fieldSlotsByName.end()
+                || componentLayout->fields[field->second.value].kind != kernel::MechanismValueKind::Object)
+            {
+                diagnostics.Error("native_state.provenance_target_invalid", "state provenance requires an attached Object field", span);
+                success = false;
+                continue;
+            }
+            const Target target{kernel::StableEntityId(subject).value, component.value, field->second.value};
+            if (!owners.emplace(target, std::make_pair(index, span)).second)
+            {
+                diagnostics.Error("native_state.cross_document_conflict", "state provenance overlaps another state write", span);
+                success = false;
+                continue;
+            }
+            kernel::MechanismValue provenance(kernel::MechanismValue::Object{
+                {"as_of", DateValue(asOf)},
+                {"path", kernel::MechanismValue(std::string(document.source.VirtualPath()))},
+                {"source_id", kernel::MechanismValue(static_cast<std::int64_t>(document.source.Id()))},
+                {"digest", kernel::MechanismValue(document.source.Identity().contentDigest)},
+                {"fields", kernel::MechanismValue(std::move(origins))}});
+            if (!layout.itemPath.empty())
+            {
+                auto& metadata = std::get<kernel::MechanismValue::Object>(provenance.data);
+                metadata.emplace("record_identity", kernel::MechanismValue(timeline->subjectKey));
+                metadata.emplace("record_line", kernel::MechanismValue(static_cast<std::int64_t>(span.begin.line)));
+                metadata.emplace("record_column", kernel::MechanismValue(static_cast<std::int64_t>(span.begin.column)));
+            }
+            if (!kernel::MechanismValueMatchesSchema(componentLayout->fields[field->second.value], provenance))
+            {
+                diagnostics.Error("native_state.provenance_target_invalid", "state provenance does not match its Component Schema", span);
+                success = false;
+                continue;
+            }
+            writes.push_back({kernel::WorldCommand::SetComponentField(kernel::StableEntityId(subject), component, field->second,
+                std::move(provenance)), span});
+        }
     }
     if (success)
     {
@@ -819,6 +1126,51 @@ bool BindNativeStateDocuments(
         output = std::move(writes);
     }
     return success;
+}
+
+bool BindNativeStateDocuments(
+    const std::vector<const parser::NativeSourceDocument*>& documents,
+    const kernel::FrozenRuntimeCatalog& catalog,
+    parser::NativeStateDate asOf,
+    std::vector<BoundNativeStateWrite>& output,
+    parser::DiagnosticBag& diagnostics,
+    const kernel::StaticDefinitionRegistry* definitions
+)
+{
+    std::vector<NativeStateInput> inputs;
+    for (const auto* document : documents)
+    {
+        if (document && !document->structured && document->reportUnavailableStructure)
+        {
+            diagnostics.Warning("native_state.structure_unavailable", "incomplete source is retained but contributes no initialized records", parser::ConvertSyntaxSpan(document->syntax.root.span));
+            continue;
+        }
+        if (document && document->structured && document->stateLayout && !document->stateLayout->itemPath.empty())
+        {
+            for (const auto& timeline : document->stateRecords)
+            {
+                const auto& layout = timeline.layout;
+                if (!layout.recordDefinitionType.empty())
+                {
+                    const auto type = kernel::StableStaticDefinitionTypeId(layout.recordDefinitionType);
+                    const auto id = kernel::StableStaticDefinitionId(type, layout.recordDefinitionPrefix + timeline.subjectKey);
+                    const auto* selected = definitions ? definitions->Find(id) : nullptr;
+                    if (!selected || !catalog.FindStaticDefinition(id))
+                    {
+                        diagnostics.Error("native_state.record_definition_missing", "record selection requires its selected static Definition and source registry", timeline.sourceSpan);
+                        output.clear();
+                        return false;
+                    }
+                    if (selected->source.virtualPath != document->source.VirtualPath()
+                        || selected->source.line != timeline.sourceSpan.begin.line
+                        || selected->source.column != timeline.sourceSpan.begin.column) continue;
+                }
+                inputs.push_back({document, &timeline});
+            }
+        }
+        else inputs.push_back({document, document && document->state ? &*document->state : nullptr});
+    }
+    return BindNativeStateInputs(inputs, catalog, asOf, output, diagnostics);
 }
 
 bool BindNativeStateWrites(

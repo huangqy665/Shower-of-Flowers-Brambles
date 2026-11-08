@@ -52,6 +52,16 @@ bool BindStaticEntityTable(
         {
             const auto declared = std::find_if(schema->fields.begin(), schema->fields.end(),
                 [&field](const auto& candidate) { return candidate.name == field.target; });
+            if (field.sourceDefinition)
+            {
+                if (!field.sourceField.empty() || field.packedBits || field.omitMissing
+                    || declared == schema->fields.end() || !targets.insert(field.target).second
+                    || declared->kind != kernel::MechanismValueKind::Reference
+                    || (declared->referenceKind && *declared->referenceKind != kernel::MechanismReferenceKind::StaticDefinition)
+                    || (declared->referenceType && *declared->referenceType != sourceSchema.type.value))
+                    return reject("source Definition requires a matching Reference target", field.sourceSpan);
+                continue;
+            }
             const auto source = std::find_if(sourceSchema.fields.begin(), sourceSchema.fields.end(),
                 [&field](const auto& candidate) { return candidate.name == field.sourceField; });
             if (field.sourceField.empty() || declared == schema->fields.end()
@@ -105,6 +115,12 @@ bool BindStaticEntityTable(
             const auto* schema = schemas.Find(component.type, component.schemaVersion);
             for (const auto& field : declared.fields)
             {
+                if (field.sourceDefinition)
+                {
+                    component.fields.emplace(field.target, kernel::MechanismValue(
+                        kernel::MakeStaticDefinitionReference(definition->type, definition->id)));
+                    continue;
+                }
                 const auto source = definition->fields.find(field.sourceField);
                 if (source == definition->fields.end())
                 {

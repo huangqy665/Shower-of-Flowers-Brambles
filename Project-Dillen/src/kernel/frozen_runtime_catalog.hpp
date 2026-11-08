@@ -157,6 +157,7 @@ struct CompiledEntityDefinition
     EntityDefinitionId id;
     EntityTypeId type;
     std::vector<CompiledEntityComponentDefinition> components;
+    bool instantiateInitially = true;
 };
 
 struct CompiledRelationLayout

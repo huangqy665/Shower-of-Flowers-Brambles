@@ -30,7 +30,7 @@ struct BoundNativeInteraction
     const syntax::Entry* source = nullptr;
     std::optional<kernel::AlgorithmSemanticQuerySubject> subject;
     std::vector<BoundNativeField> fields;
-    std::optional<std::size_t> commitPredicateIndex;
+    std::vector<std::size_t> commitPredicateIndices;
     std::optional<kernel::AlgorithmSemanticPredicate> unguardedInvocation;
 };
 

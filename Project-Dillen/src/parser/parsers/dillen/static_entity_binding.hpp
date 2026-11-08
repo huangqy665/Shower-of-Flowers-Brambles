@@ -7,6 +7,7 @@
 #include "component_schema.hpp"
 #include "diagnostic.hpp"
 #include "entity_definition.hpp"
+#include "source_buffer.hpp"
 #include "static_definition.hpp"
 #include "static_definition_schema.hpp"
 
@@ -19,6 +20,7 @@ struct StaticEntityFieldBinding
     std::uint32_t packedBits = 0;
     bool omitMissing = false;
     parser::SourceSpan sourceSpan;
+    bool sourceDefinition = false;
 };
 
 struct StaticEntityComponentBinding

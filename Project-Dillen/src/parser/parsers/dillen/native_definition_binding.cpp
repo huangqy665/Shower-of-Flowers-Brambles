@@ -224,8 +224,15 @@ bool BindNativeDefinitions(
         return false;
     };
     if (!document.structured || !schemas.IsFrozen())
+    {
+        if (!document.structured && schemas.IsFrozen() && document.reportUnavailableStructure)
+        {
+            diagnostics.Warning("native_definition.structure_unavailable", "incomplete source is retained but contributes no static Definitions", parser::ConvertSyntaxSpan(document.syntax.root.span));
+            return true;
+        }
         return reject("structure_unavailable", "static binding requires complete syntax and frozen Schemas",
             parser::ConvertSyntaxSpan(document.syntax.root.span));
+    }
     std::vector<BoundNativeDefinition> bound;
     for (const auto& layout : document.definitionLayouts)
     {

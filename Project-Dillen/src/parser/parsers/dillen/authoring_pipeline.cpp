@@ -687,6 +687,7 @@ bool AuthoringSession::Declare(
     extensionRulesets_.clear();
     allStaticDefinitionRulesets_.clear();
     initialWorldPrograms_.clear();
+    initialEntityComponents_.clear();
     for (const parser::ParsedFile& file : workspace.files)
     {
         if (!file.result.success
@@ -752,6 +753,7 @@ bool AuthoringSession::Declare(
             {
                 rootRulesets_.push_back(*root);
                 initialWorldPrograms_.emplace(root->ruleset.id, document->initialWorldPrograms);
+                initialEntityComponents_.emplace(root->ruleset.id, document->initialEntityComponents);
                 if (document->requireAllStaticDefinitions)
                     allStaticDefinitionRulesets_.insert(root->ruleset.id);
             }
@@ -1270,6 +1272,65 @@ bool AuthoringSession::Resolve(
                 return false;
             }
         }
+    }
+    std::vector<NativeAssemblySource> assemblySources;
+    std::vector<NativeAssemblyDeclaration> assemblyDeclarations;
+    for (const auto& file : workspace.files)
+    {
+        if (!file.result.success || file.catalog.disposition != parser::CatalogDisposition::Active) continue;
+        const auto* document = file.result.artifact.As<std::shared_ptr<parser::NativeSourceDocument>>();
+        if (document && *document) assemblySources.push_back({file.catalog.sourceLayerName, *document});
+        const auto* bindings = file.result.artifact.As<std::vector<parser::NativeSourceBinding>>();
+        if (bindings)
+            for (const auto& binding : *bindings)
+                if (binding.assembly) assemblyDeclarations.push_back({file.catalog.sourceLayerName, binding.name, *binding.assembly});
+    }
+    if (!DeclareNativeAssemblies(assemblySources, assemblyDeclarations, componentSchemas_, entityDefinitions_, nativeAssemblies_, diagnostics)) return false;
+    const auto attachments = initialEntityComponents_.find(selection_.root.id);
+    if (attachments != initialEntityComponents_.end() && !attachments->second.empty())
+    {
+        std::vector<std::size_t> matches(attachments->second.size(), 0);
+        kernel::EntityDefinitionRegistry assembled;
+        for (const auto& original : entityDefinitions_.All())
+        {
+            auto entity = original;
+            const auto owner = entitySourcePackages.find(entity.source.sourceName);
+            for (std::size_t index = 0; index < attachments->second.size(); ++index)
+            {
+                const auto& attachment = attachments->second[index];
+                if (entity.type != kernel::StableEntityTypeId(attachment.entityTypeName)
+                    || owner == entitySourcePackages.end()
+                    || owner->second->value.id != kernel::StablePackageId(attachment.sourcePackageName)) continue;
+                const auto type = kernel::StableComponentTypeId(attachment.componentName);
+                if (!componentSchemas_.Find(type, attachment.schemaVersion)
+                    || std::any_of(entity.components.begin(), entity.components.end(),
+                        [type](const auto& component) { return component.type == type; }))
+                {
+                    diagnostics.Error("dillen.authoring.initial_entity_component_invalid",
+                        "initial component attachment names a missing Schema or an already attached Component", attachment.sourceSpan);
+                    return false;
+                }
+                kernel::EntityComponentDefinition component;
+                component.type = type;
+                component.schemaVersion = attachment.schemaVersion;
+                entity.components.push_back(std::move(component));
+                ++matches[index];
+            }
+            if (assembled.Declare(std::move(entity), componentSchemas_) != kernel::EntityDefinitionDeclareResult::Added)
+            {
+                diagnostics.Error("dillen.authoring.initial_entity_component_invalid",
+                    "initial Component requires valid Schema defaults for every required field", attachments->second.front().sourceSpan);
+                return false;
+            }
+        }
+        for (std::size_t index = 0; index < matches.size(); ++index)
+            if (matches[index] == 0)
+            {
+                diagnostics.Error("dillen.authoring.initial_entity_component_invalid",
+                    "initial component attachment matched no Entity in its explicit source Package", attachments->second[index].sourceSpan);
+                return false;
+            }
+        entityDefinitions_ = std::move(assembled);
     }
     mechanismDefinitions_.Freeze();
     entityDefinitions_.Freeze();
@@ -1839,6 +1900,15 @@ bool AuthoringSession::ValidateAndCompile(
         }
         return false;
     }
+    const auto attachments = initialEntityComponents_.find(selection_.root.id);
+    if (attachments != initialEntityComponents_.end())
+        for (const auto& attachment : attachments->second)
+            if (!packageLock_.Find(kernel::StablePackageId(attachment.sourcePackageName)))
+            {
+                diagnostics.Error("dillen.authoring.initial_entity_component_invalid",
+                    "initial component source Package is outside the selected authoritative closure", attachment.sourceSpan);
+                return false;
+            }
     if (allStaticDefinitionRulesets_.count(selection_.root.id))
     {
         std::set<kernel::StaticDefinitionId> selected(
@@ -1994,13 +2064,16 @@ bool AuthoringSession::ValidateAndCompile(
         );
         return false;
     }
-    std::map<std::string, const parser::NativeSourceBinding*> nativeLayouts;
+    std::vector<parser::NativeSourceBinding> resolvedNativeLayouts;
     for (const auto& file : workspace.files)
     {
         const auto* layouts = file.result.artifact.As<std::vector<parser::NativeSourceBinding>>();
         if (layouts)
-            for (const auto& layout : *layouts) nativeLayouts.emplace(layout.name, &layout);
+            resolvedNativeLayouts.insert(resolvedNativeLayouts.end(), layouts->begin(), layouts->end());
     }
+    if (!parser::ResolveNativeSourceOperators(resolvedNativeLayouts, diagnostics)) return false;
+    std::map<std::string, const parser::NativeSourceBinding*> nativeLayouts;
+    for (const auto& layout : resolvedNativeLayouts) nativeLayouts.emplace(layout.name, &layout);
     for (const auto& file : workspace.files)
     {
         const auto* artifact = file.result.artifact.As<std::shared_ptr<parser::NativeSourceDocument>>();
@@ -2108,6 +2181,11 @@ const kernel::MechanismSchemaRegistry&
 AuthoringSession::MechanismSchemas() const noexcept
 {
     return mechanismSchemas_;
+}
+
+const std::vector<NativeAssemblySelection>& AuthoringSession::NativeAssemblies() const noexcept
+{
+    return nativeAssemblies_;
 }
 
 const std::vector<InitialWorldProgram>& AuthoringSession::InitialWorldPrograms() const noexcept

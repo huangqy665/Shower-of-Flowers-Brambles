@@ -52,6 +52,7 @@ bool InitialWorldBuilder::Build(
     for (const kernel::CompiledEntityDefinition& definition
         : catalog.EntityDefinitions())
     {
+        if (!definition.instantiateInitially) continue;
         kernel::EntityId entity;
         if (entities.CreateFromDefinition(
                 definition.id,

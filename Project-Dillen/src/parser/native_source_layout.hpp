@@ -60,7 +60,7 @@ struct NativeInteractionLayout
     std::string identityField;
     std::string identityNamespace;
     std::string choiceIdentityField;
-    std::string commitPredicateField;
+    std::vector<std::string> commitPredicateFields;
     std::string unguardedInvocationField;
     std::string unguardedInvocationValue;
     std::string subjectEntityType;
@@ -69,6 +69,7 @@ struct NativeInteractionLayout
     std::string subjectGuardField;
     bool identityFromKey = false;
     std::vector<std::string> predicateFields;
+    std::vector<std::string> emptyPredicateTrueFields;
     std::vector<std::string> effectFields;
     std::vector<std::string> choiceFields;
     std::vector<std::string> choiceDataFields;
@@ -86,6 +87,16 @@ struct NativeStateLayout
         std::string sourceName;
         std::string componentName;
         std::string targetName;
+        std::string member;
+        std::string memberKind;
+        std::string operation = "assign";
+        std::optional<std::string> memberValue;
+        std::string referenceKind;
+        std::string referenceType;
+        std::string referencePrefix;
+        std::string identityComponent;
+        std::string identityField;
+        bool identityCaseInsensitive = false;
     };
 
     struct Relation
@@ -98,6 +109,7 @@ struct NativeStateLayout
         std::string identityComponent;
         std::string identityField;
         bool caseInsensitive = false;
+        bool reportMissingTarget = false;
     };
 
     std::string subjectEntityType;
@@ -109,8 +121,15 @@ struct NativeStateLayout
     bool identityCaseInsensitive = false;
     bool baselineThenChronological = false;
     std::string relationBaseline;
+    std::string provenanceComponent;
+    std::string provenanceField;
     std::vector<Field> fields;
     std::vector<Relation> relations;
+    std::string itemPath;
+    bool identityFromKey = false;
+    std::string timelineField;
+    std::string recordDefinitionType;
+    std::string recordDefinitionPrefix;
 };
 
 struct NativeStateDate
@@ -118,6 +137,23 @@ struct NativeStateDate
     std::uint32_t year = 0;
     std::uint32_t month = 0;
     std::uint32_t day = 0;
+};
+
+struct NativeAssemblyLayout
+{
+    std::string selectorBinding;
+    std::string selectorField;
+    std::string directory;
+    std::string namePrefix;
+    std::string kindField;
+    std::string rootKind;
+    std::string parentRelation;
+    std::string subjectRelation;
+    bool reportUnavailableSource = false;
+    std::vector<std::string> nodes;
+    std::map<std::string, std::uint32_t> components;
+    NativeStateLayout state;
+    SourceSpan declarationSpan;
 };
 
 constexpr bool IsValidNativeStateDate(NativeStateDate date) noexcept
@@ -136,6 +172,7 @@ struct NativeStateTimeline
     std::string subjectKey;
     NativeStateLayout layout;
     std::vector<NativeStateEntry> entries;
+    SourceSpan sourceSpan;
 };
 
 struct NativeStateSelection
@@ -171,7 +208,11 @@ struct NativeSourceBinding
     std::vector<NativeInteractionLayout> interactions;
     std::vector<NativeDefinitionLayout> definitions;
     std::optional<NativeStateLayout> state;
+    std::optional<NativeAssemblyLayout> assembly;
     std::vector<NativeOperatorDeclaration> operators;
+    std::string operatorsFrom;
+    SourceSpan operatorsFromSpan;
+    bool reportUnavailableStructure = false;
     SourceSpan declarationSpan;
 };
 
@@ -219,6 +260,9 @@ struct NativeSourceDocument
     std::vector<NativeDefinitionLayout> definitionLayouts;
     std::optional<NativeStateLayout> stateLayout;
     std::optional<NativeStateTimeline> state;
+    std::optional<NativeAssemblyLayout> assemblyLayout;
+    std::vector<NativeStateTimeline> stateRecords;
+    bool reportUnavailableStructure = false;
     std::vector<NativeOperatorDeclaration> operators;
 };
 
@@ -238,6 +282,11 @@ bool RegisterNativeSourceBindings(
     const std::vector<NativeSourceBinding>& bindings,
     TemplateRegistry& templates,
     ParserRegistry& parsers,
+    DiagnosticBag& diagnostics
+);
+
+bool ResolveNativeSourceOperators(
+    std::vector<NativeSourceBinding>& bindings,
     DiagnosticBag& diagnostics
 );
 

@@ -13,6 +13,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -5808,7 +5809,7 @@ bool ParseEntityDefinition(
         || root.keyword.text != "entity_definition"
         || !RejectUnknown(
             root.body,
-            {"name", "entity_type", "components"},
+            {"name", "entity_type", "components", "instantiate_initially"},
             cursor,
             "entity definition"))
     {
@@ -5816,6 +5817,8 @@ bool ParseEntityDefinition(
     }
     EntityDefinitionDocument document;
     document.declarationSpan = root.body.span;
+    if (!ReadBoolProperty(root.body, "instantiate_initially", cursor,
+            document.value.instantiateInitially, false)) return false;
     std::string entityType;
     if (!ReadStringProperty(
             root.body,
@@ -7322,11 +7325,17 @@ bool ParseEntityTable(
             {
                 const auto& fieldNode = node.values[fieldIndex];
                 if (!fieldNode.block || !fieldNode.items.empty()
-                    || !RejectUnknown(fieldNode, {"target", "source_field", "packed_bits", "missing"}, cursor, "static Entity field")) return false;
+                    || !RejectUnknown(fieldNode, {"target", "source_field", "source_definition", "packed_bits", "missing"}, cursor, "static Entity field")) return false;
                 StaticEntityFieldBinding field;
                 field.sourceSpan = fieldNode.span;
                 if (!ReadStringProperty(fieldNode, "target", cursor, field.target)
-                    || !ReadStringProperty(fieldNode, "source_field", cursor, field.sourceField)) return false;
+                    || !ReadStringProperty(fieldNode, "source_field", cursor, field.sourceField, false)
+                    || !ReadBoolProperty(fieldNode, "source_definition", cursor, field.sourceDefinition, false)) return false;
+                if (field.sourceDefinition == !field.sourceField.empty())
+                {
+                    cursor.Diagnostics().Error("dillen.authoring.static_entity_invalid", "static Entity field requires exactly one source_field or source_definition=yes", fieldNode.span);
+                    return false;
+                }
                 if (!FindAll(fieldNode, "packed_bits").empty()
                     && (!ReadUInt32Property(fieldNode, "packed_bits", cursor, field.packedBits) || field.packedBits == 0))
                     return false;
@@ -7336,6 +7345,11 @@ bool ParseEntityTable(
                     if (!ReadStringProperty(fieldNode, "missing", cursor, missing)
                         || (missing != "error" && missing != "omit")) return false;
                     field.omitMissing = missing == "omit";
+                }
+                if (field.sourceDefinition && (field.packedBits || field.omitMissing))
+                {
+                    cursor.Diagnostics().Error("dillen.authoring.static_entity_invalid", "source Definition references cannot be packed or omitted", fieldNode.span);
+                    return false;
                 }
                 component.fields.push_back(std::move(field));
             }
@@ -8732,7 +8746,8 @@ bool ParseRuleset(
             key.text
         ) != commonKeys.end();
         const bool rootOnly = key.text == "allow_additions"
-            || key.text == "protected_contracts" || key.text == "initial_world_programs";
+            || key.text == "protected_contracts" || key.text == "initial_world_programs"
+            || key.text == "initial_entity_components";
         const bool extensionOnly = key.text == "priority"
             || key.text == "target_root"
             || key.text == "target_minimum_version"
@@ -8752,6 +8767,33 @@ bool ParseRuleset(
 
     RulesetDocument document;
     document.declarationSpan = root.body.span;
+    if (const auto* attachments = FindUnique(root.body, "initial_entity_components", cursor, false))
+    {
+        if (!attachments->block || !attachments->items.empty()
+            || !RejectUnknown(*attachments, {"attach"}, cursor, "initial entity components")) return false;
+        std::set<std::tuple<std::string, std::string, std::string>> seen;
+        for (const auto index : FindAll(*attachments, "attach"))
+        {
+            const auto& node = attachments->values[index];
+            if (!node.block || !node.items.empty()
+                || !RejectUnknown(node, {"source_package", "entity_type", "component", "schema_version"}, cursor, "initial entity component")) return false;
+            InitialEntityComponent attachment;
+            attachment.sourceSpan = node.span;
+            if (!ReadStringProperty(node, "source_package", cursor, attachment.sourcePackageName)
+                || !ReadStringProperty(node, "entity_type", cursor, attachment.entityTypeName)
+                || !ReadStringProperty(node, "component", cursor, attachment.componentName)
+                || !ReadUInt32Property(node, "schema_version", cursor, attachment.schemaVersion)) return false;
+            if (!kernel::IsValidMechanismSymbol(attachment.sourcePackageName)
+                || !kernel::IsValidMechanismSymbol(attachment.entityTypeName)
+                || !kernel::IsValidMechanismSymbol(attachment.componentName) || attachment.schemaVersion == 0
+                || !seen.emplace(attachment.sourcePackageName, attachment.entityTypeName, attachment.componentName).second)
+            {
+                cursor.Diagnostics().Error("dillen.authoring.initial_entity_component_invalid", "initial component attachment must have unique, explicit identities", node.span);
+                return false;
+            }
+            document.initialEntityComponents.push_back(std::move(attachment));
+        }
+    }
     if (const auto* initializers = FindUnique(root.body, "initial_world_programs", cursor, false))
     {
         if (!initializers->block || !initializers->items.empty()
