@@ -40,6 +40,15 @@ supports a package root and an events mount without capturing
 `decisions/Sample.txt`. Avoid an unrestricted basename glob for file-specific
 semantics. Aliases do not change the interaction namespace or identity.
 
+`operators_from = <binding-name>` explicitly reuses another loaded binding's
+operator declarations, including their original Source Map spans. It imports
+only operators, not interaction layouts, roles, namespaces or source files.
+Collect all active layout bindings before `RegisterNativeSourceBindings`;
+missing sources, cycles and duplicate operator names within a role family
+(including ASCII case variants) are errors, not overrides. Import dependencies
+across packages still require explicit package dependencies. The authoring
+pipeline resolves imports again from its final, source-mapped layout artifacts.
+
 An optional `interaction` block declares how authored interaction documents
 are indexed. `item_path` follows assignment blocks from the document root;
 `*` matches any key at one level. `identity` is either `key` or
@@ -237,11 +246,42 @@ Integers left-to-right into a signed Integer's 63 non-sign bits, checking each
 member's width. `missing = omit` preserves absence and delegates completion to
 the existing Component Schema; it does not invent a numeric default.
 
+`field = { target = profile source_definition = yes }` stores a typed Reference
+to the exact composed Static Definition that generated the Entity. It is
+mutually exclusive with `source_field`, packing and omission, and must match
+the target Component's reference kind/type. Shared source files do not merge
+distinct Definition identities. Native countries and ministers use this link
+to expose their loaded profiles without duplicating mutable copies of static
+names, pictures or template pools. The headless inspector follows these direct
+references; `show static <definition-id>` prints fields and explicit missing
+values from the frozen Catalog.
+
 `match_field`/`match_value` optionally select an exact String class. Native
 declarations separate country and rebel identities this way. Blank profiles
 for ALG/MAD/MOR/TUN/LBY register identities only; their actual profile metadata
 remains to be supplied. REB/FLL/RCM share rebel metadata but remain distinct
 identities; FLL/RCM historical mechanisms are explicitly deferred.
+
+Root Rulesets may attach Schema-defaulted Components to an explicitly selected
+Entity type and source Package without editing a shared Entity table:
+
+```text
+initial_entity_components = {
+    attach = {
+        source_package = sample.geometry
+        entity_type = sample.region
+        component = sample.values
+        schema_version = 1
+    }
+}
+```
+
+Attachments apply only for the selected Root, after static Entity materialization
+and before Entity freeze. They reuse normal Entity/Component validation. Missing
+Schemas, duplicate attachments, already attached Components, no matching Entities
+or required fields without valid defaults reject assembly. This is authoring
+composition, not a runtime component-creation command; other Roots using the
+same geometry table do not gain these Components implicitly.
 
 ## Native state timelines
 
@@ -306,6 +346,87 @@ Schema's size and element-kind constraints. A failed binding returns no writes.
 Component and field through the selected date, with locations for both writes.
 It does not assign a hidden priority based on catalog scan order.
 
+Scalar source assignments may target explicitly named Object members:
+
+```text
+field = {
+    source = power component = sample.values target = amounts
+    member = power member_kind = decimal
+}
+```
+
+For ordinary assignments, `member` and `member_kind` must occur together.
+Supported kinds are `integer`, `decimal`, `boolean`, `string`, and explicitly
+bound `reference`; the destination must be an attached Object
+field. Each assignment replaces only that member, retaining sibling members and
+Schema defaults. Absent members stay absent, not numeric zero. Distinct members
+of one Object share one accumulator. Duplicate destinations and mixing whole-field
+and member mappings reject. Cross-document conflicts remain field-granular, even
+when two documents would write different members of the same Object.
+
+Scalar source identities may initialize Reference fields or explicitly named
+Object members with `member_kind = reference`. Identity resolution is declared,
+not guessed from the source key:
+
+```text
+field = {
+    source = location component = sample.location target = place
+    reference_kind = entity reference_type = sample.place
+    identity_component = sample.identity identity_field = source_id
+}
+field = {
+    source = selected_profile component = sample.profile target = definition
+    reference_kind = static_definition reference_type = sample.profile_definition
+    reference_prefix = sample.profile.
+}
+```
+
+Entity references use the existing typed identity index and optional
+`case_insensitive = yes`; static references resolve the declared prefix plus
+source identity against the selected Catalog. Target kind/type mismatches,
+missing targets and ambiguous identities reject the entire initialization.
+They store `MechanismReference`, not raw ID strings. Reference bindings are not
+recursive object-literal wrappers and do not themselves create new instances.
+
+Dynamic Object keys use explicit state operations:
+
+```text
+field = { source = mark component = sample.flags target = values
+    operation = set_member member_kind = boolean member_value = yes }
+field = { source = clear component = sample.flags target = values
+    operation = erase_member }
+```
+
+The historical scalar value supplies the key, preserving case. Set uses the
+declared typed scalar constant; erase removes the key, not writes false. Repeated
+set/erase is idempotent, and all operations share the same chronological
+accumulator. Dynamic operations may share one destination but cannot mix with
+whole-field or fixed-member assignments there. Source spans remain in the
+initialization provenance; cross-file writes to that field still conflict.
+Native country/province flags use this path and an explicitly empty initial
+container. It does not define variables, route global flags, or run Event Effects.
+
+Optional `provenance_component` and `provenance_field` name an attached Object
+field reserved for initialization provenance. They must be declared together
+and cannot overlap another mapping. The ordinary world Component stores the
+selected date (`as_of`), virtual source `path`, `source_id`, raw content `digest`
+and `fields` keyed by source assignment name. Each field records its final
+status, mapped destination and, where present, raw source offset/length,
+line/column, date and an ordered `assignments` list of contributing spans.
+Relation entries also retain the explicit target `identity`. Statuses distinguish
+`applied`, `identity`, `missing`, `unbound`, `unresolved`, `catalog_baseline` and
+`empty_baseline`. Missing members are not fabricated; defaulted building levels
+are visibly catalog-derived rather than claimed as historical assignments.
+The provenance destination obeys the same cross-document single-writer rule;
+separate documents cannot silently overwrite one shared provenance Object.
+
+This metadata describes **initialization**, not the provenance of subsequent
+gameplay mutations. It uses the existing Object save representation, so loading
+a save restores its original initialization date and metadata along with state,
+even if the host was initially opened with a different date. Catalog/source-lock
+identity checks still apply; this does not permit loading saves against changed
+content or introduce a new save format.
+
 Relations use the same startup transaction, with explicitly declared endpoint
 identity and direction:
 
@@ -326,10 +447,18 @@ relation = {
 `incoming` anchors the subject at the target endpoint; `outgoing` anchors it at
 the source. `set` replaces the anchored relation scope with one endpoint;
 `add`/`remove` operate on an edge set. Repeated additions are idempotent. Missing
-identities, endpoint type mismatches, invalid assignments and disallowed self
+identities reject by default. Endpoint type mismatches, invalid assignments and disallowed self
 relations reject. Declarations are validated even when no source assignment
 exists. Multiple documents claiming the same scope or opposite overlapping
 orientations reject rather than depend on scan order.
+
+A relation can explicitly opt into `missing_target = report` (default: `error`)
+when provenance is declared. An absent identity in an otherwise registered target
+type produces a source warning and persisted `unresolved` record, not a fabricated
+Entity or edge. A missing `set` target clears an earlier occupant in that scope;
+it never preserves a stale appointment. Missing contracts/types, malformed
+identities and ambiguous matches remain fatal. Successful entries still commit
+together in the same startup transaction.
 
 Mapped relations require `relation_baseline = empty` or `catalog`. `empty`
 rebuilds each declared subject scope from empty before applying history;
@@ -342,9 +471,20 @@ The native country/province layouts declare capital, ownership, control and
 core relations using the existing country/map contracts. A host must mount
 their history sources, select the necessary entity/relation contracts and
 definitions, and supply `nativeStateDate`. The native country layout also writes
-the Boolean `government_in_exile` marker. Missing dissent, energy and other basic
-state values are deliberately not assigned guessed defaults. Parties and
-ideology behavior remain last in the agreed sequence.
+the Boolean `government_in_exile` marker. Country histories explicitly initialize
+the stockpile members money, energy, metal, rare_materials, crude_oil, fuel,
+supplies and manpower. Province histories initialize energy, metal,
+rare_materials, crude_oil, manpower and leadership as **province base values**,
+not country stockpiles. Absent basic values stay absent. No production,
+recruitment, transfer or aggregation formula is implied.
+
+The eleven declared building types have zero Schema defaults. Explicit history
+levels replace those defaults unchanged, without construction-cap clipping.
+Static minister definitions materialize stable `dillen.person` Entities; ten
+declared appointment relations resolve numeric source identities separately
+from internal Entity IDs. Missing appointment records use the explicit report
+policy; other relation identities remain strict. Parties, ideology behavior and
+military-personnel mechanisms remain outside this slice.
 
 Root Rulesets can explicitly declare `initial_world_programs = {
 program = { name = sample.init::ready entity_type = sample.actor
@@ -377,8 +517,128 @@ the existing map-mode diagnostic use this configuration. Viewer arguments are
 The unused fixed country snapshot is removed; renderer, geometry and political
 Presentation assets are retained. Other historical fields remain ordered source
 syntax until their state contracts are declared; this is not full history
-execution. Three appointment identities (87010, 87011, 804006) still lack static
-records. No build, probe, CTest or GUI run has validated this latest slice.
+execution. A real 1936.1.1 startup reports 34 unresolved appointments referencing
+14 missing person identities; the earlier three-identity audit was incomplete.
+The native Root explicitly selects the production contracts required by existing
+map debug bindings, but no production Spawns: the initialized world contains
+zero Mechanism instances. This does not implement production behavior.
+
+On 2026-10-15, Release builds and nine targeted CTests passed, including
+`native_world_startup` against the actual native content and byte-identical
+save/load/save. The other tests cover the architecture guard, native layouts,
+dated timelines, state binding/session, structured components, static definitions
+and persistence replay. This is not a full-suite or complete-history acceptance.
+The map and headless inspection windows use the same Root and date but run
+independent sessions, not a live synchronized world.
+
+The later same-day profile/flag/reference increment was built separately in
+`build-world-acceptance` without replacing an already-running inspection app.
+Twelve of thirteen concentrated checks passed, including actual startup and
+byte-identical save/load/save. The existing `native_semantic_binding_probe`
+still fails because its identity-predicate assertion assumes the pre-lifecycle-
+guard tree shape. That test and the Event rules were not changed to hide the
+failure; the repository is not claimed fully green. The subsequent assembly
+increment is described below; it does not establish military simulation rules.
+
+### Selected-file nested assembly
+
+A source binding may declare `assembly` instead of top-level `state`,
+`definition` or `interaction`. It reuses the same syntax tree and state field /
+relation binder; it is not a second grammar or a game-specific runtime opcode.
+See `tests/fixtures/native_assembly/source_layout.dsource` for a complete example.
+
+- `selector_binding` and `selector_field` select a scalar file reference from
+  another dated history in the same source layer. Baseline, date and same-date
+  ordering choose exactly the last assignment, not a union of files.
+- `directory` restricts relative file references to the declared content tree.
+  Absolute paths, traversal and ambiguous file identities are rejected.
+- Repeated `node` declarations identify recursive child blocks. A synthetic
+  root with explicit `root_kind` represents the document, not a combat unit.
+  Other fields remain available to the ordinary state binder and provenance.
+- `name_prefix` plus an injective encoding of subject identity, canonical file
+  identity and child ordinals derives distinct Entity Definition names. Display
+  names do not identify instances. Editing/reordering the source is not a promise
+  of cross-content-version identity stability.
+- `component = { type = ... schema_version = ... }` declares attached Schemas.
+  The nested `state` declares the node Entity type, String identity field, value
+  and relation bindings, and optional initialization provenance. `kind_field`
+  names a separate String field in the identity Component. Neither generated
+  identity field may be overwritten by a state field binding.
+- `subject_relation` connects the history subject to each selected node;
+  `parent_relation` connects a child to its parent. Schemas constrain endpoints.
+  No location inheritance, commander inference, or implicit defaults are added.
+- All referenced, structurally valid trees are declared before Catalog freeze
+  with generic `instantiate_initially = no`. The World builder skips them;
+  initialization explicitly creates only the selected tree. The Catalog and
+  save identity therefore do not change merely because the startup date changes.
+  Normal Entity Definitions retain the default `instantiate_initially = yes`.
+- Creation, typed fields, relations and selector provenance commit in the same
+  initialization transaction. Failure cannot leave a partly assembled tree.
+- `unavailable_source = error` is the default. Explicit `report` requires the
+  selector history's provenance Object. A missing or structurally invalid
+  selected source then records `status = unresolved`, `assembly_status =
+  missing_source/invalid_source` and the canonical file identity, without fake
+  nodes. Complete sources record `assembled`, their node count and a typed root
+  Reference. This does not relax invalid field types or unresolved strict
+  relation targets. Unknown fields remain `unbound`, not successful no-ops.
+
+Native content now declares the ten explicit hierarchy block names and binds
+node names, type keys, historical models, reserves, numeric observations and
+explicit location/base references. Type keys are retained Strings, not asserted
+unit-type Definition references. Unbound root metadata still requires follow-up;
+military records and explicit leader references use the record-history increment
+below. On 2026-10-15 the user authorized
+starting with persisted, explicit gaps for missing/damaged selected OOB files;
+the source texts were not repaired or borrowed from the reverse-engineering tree.
+
+The headless `dillen_native_world <Dillen-Game root> <year.month.day>
+[commands-file]` entry uses the same native Root without Presentation sources.
+It accepts `country <tag>`, `province <id>`, `person <id>` and `commander <id>` to inspect Components
+and incoming/outgoing relations. `coverage` summarizes saved initialization
+metadata; `coverage missing|unresolved|unbound|no_history|invalid_provenance|all`
+lists matching records and source locations. `no_history` means no initialization
+document populated the Entity's declared provenance Component, not zero resources.
+The existing inspector provides `save <path>` and `load <path>` and generic ID
+queries. Coverage reads the current world after loading, not a stale startup
+report. Acceptance results are recorded per increment in the engineering debug
+memorandum, not inferred from a previously built inspection window.
+
+### Multiple records with individual histories
+
+A native `state` may declare `item_path = .` (root records) or a slash-separated
+container path with `*` segments, plus `identity_from_key = yes`. Each named
+assigned block becomes a separate timeline whose subject is its key, never the
+filename. `timeline_field = history` explicitly flattens that wrapper into the
+ordinary baseline/date selection; the word is content-declared, not reserved.
+Duplicate dates retain source order. Missing values remain missing, including
+records with only future assignments. The same field and relation binder builds
+one atomic initialization transaction for all selected records.
+
+When a file also contributes static Definitions with explicit replacement
+order, `record_definition_type` and `record_definition_prefix` select the frozen
+Definition for each record. Only the record at that Definition's original file,
+line and column contributes history. Earlier overwritten records cannot leak
+dated state into the winning static profile. The host supplies the same static
+registry used for compilation; a missing selected Definition is an error.
+Initialization provenance includes `record_identity`, `record_line` and
+`record_column`, in addition to the original path/digest and per-field spans.
+
+`mode = document_or_tokens` with explicit `unavailable_structure = report`
+permits a malformed source to contribute neither Definitions nor histories.
+It is an opt-in whole-file policy: lexical/brace damage and invalid record
+containers or entries are reported with source locations; already extracted
+records are discarded. It does not ignore unknown static fields, invent missing
+targets, or relax type/schema validation. Interactions and assemblies cannot use
+this binding policy; assemblies retain their separate selector-gap contract.
+Without `report`, malformed state/Definition sources remain strict failures.
+
+Native content uses these declarations for `history/leaders`: explicit
+`load_order.txt` controls cross-file precedence, military identities are separate
+from minister identities, and `country` comes from the record. Skills, loyalty
+and dated ranks are stored as declared; rank zero carries no inferred lifecycle
+or appointment eligibility. Repeated traits are retained as static data, not
+executed modifiers. OOB `leader` uses a typed Relation; missing identities are
+persisted as unresolved source references without synthesizing commanders.
 
 The mapped root block takes its type from the Component Schema. Nested
 structures use explicit `object`/`list` wrappers, as in Dillen static values:
@@ -399,11 +659,10 @@ uses the shared authoring token classification. List entries retain interleaved
 bare-value and `item` assignment order. Empty nested Objects and Lists stay
 distinct. Duplicate members within one Object literal, undeclared wrappers,
 non-assignment members, excessive nesting and non-finite numbers are rejected.
-Reference history fields still need explicit reference binding and are rejected;
-no identity is inferred from an arbitrary string or integer.
-
-The migrated country layout does not yet declare field mappings, so this
-opt-in path is not a claim that the full game history can initialize today.
+References require the explicit bindings described above; no identity is inferred
+from an arbitrary string or integer. Reference wrappers inside arbitrary nested
+Object/List literals remain unsupported. The native country layout declares
+selected state fields, not every historical business mechanism.
 
 `Dillen-Game/history/countries/source_layout.dsource` declares the current
 country-history binding. All 102 current documents now have complete timelines;
@@ -636,14 +895,20 @@ by the explicitly selected choice identity, preserving each field's authored
 order. There is no positional or first-choice fallback. This is an authoring
 assembly helper; registration below freezes the same sequence under typed IDs.
 
-`commit_predicate = <field>` must name a declared predicate field. When present,
-that field must occur exactly once; absence is rejected unless the explicit
-invocation-only exception below applies. Other predicates remain independent Queries,
-not implicitly conjoined submission guards. Combine multiple conditions with
-an explicit logical tree inside the selected field. Empty logical blocks are
-rejected by the shared resolver, not interpreted as unconditional permission.
-Generic Semantic IR supports an explicit Literal predicate; the native operator
-declaration grammar does not yet expose a literal-only predicate declaration.
+Each `commit_predicate = <field>` names a distinct declared predicate field.
+Repeated declarations explicitly conjoin the selected fields; each must occur
+exactly once in the source. The combined guard is re-evaluated against the
+current authoritative world before applying the body/choice transaction.
+All predicate fields remain independently queryable, including selected ones.
+Absent fields are rejected unless the single-field invocation-only exception
+below applies; the exception cannot bypass part of a multi-field guard.
+
+`empty_predicate_true = <field>` optionally declares that an explicitly present,
+empty root block for that predicate lowers to a true Literal. It does not
+accept a missing field, scalar, unknown clause or empty nested AND/OR/NOT.
+The Literal retains the source block's span and still receives any declared
+subject guard. With no such declaration, empty logical blocks remain rejected
+by the shared resolver. The native Event layouts do not enable this policy.
 Sources without this declaration may still be indexed or queried, but
 `ResolveNativeInteractionTransaction` rejects executable transaction assembly.
 For explicitly invoked content only, an interaction layout can declare

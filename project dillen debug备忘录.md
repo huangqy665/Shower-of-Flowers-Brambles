@@ -4779,3 +4779,104 @@ Mechanism Spawn 的 `canonicalName` 是 Definition 内的局部名，而其 Stab
 - 严格摘要：common.static_contracts 62b273da1159cc2207600b7105037e81e0186d4edbbecd80aa8254dbf794cd78（8源）；common.static_content 19653eb30424691ec20d6e06e5b415a548db4cd6639be3479e2973c4f8f13592（147源）；country.contracts f564470311dd62a0ca124dbc059403d09f3a56b9e35eab0d2383e57cddb6d38c（12源）；country.native 7ad9c15d32a6cdcec65e9ab2215efdb1f624ce34fa0d95b4593b825f8a76ef38（5源）；history.native 233ddd087ce5bb9daec50f92fa02a18ed75651482ae069b92c638116bda82e27（10745源）。静态夹具／Event 夹具／Event Demo／两份特定事件包摘要同步更新，严格校验未关掉。
 
 §4.40 的“旧快照仍被窗口引用／流亡字段仅保留语法”属于先前快照，本节与工程主备忘录替代其当前状态。现有用户修改保持，不回退、不提交；三个缺失人物记录及更完整的历史机制不能凭猜测收尾。
+
+### 4.42 2026-10-15：指定日期权威世界的建筑、基础数值、任职与初始化溯源
+
+- 用户确认省份资源／人力／领导力是省份基础值，国家历史资源是初始存量；只装载显式数值，缺失保持缺失。十一类建筑缺失等级为 0，显式等级原样载入，不套建造上限。未引入任何产出、汇总、征募、转移公式。逆向成果只作为修改版参考程序实现事实的权威证据，不成为 Dillen 同名业务的行为规范；本轮未启动 REA、未修改 hoi3／hoi3_code 或既有 .gitignore。
+- 通用历史布局增加 member／member_kind，多个标量写同一 Object 的不同成员时共享累计值，不覆盖兄弟成员；整字段与成员混用、重复成员、类型错误及跨文档同字段写入拒绝。源日期仍为用户确认的正整数三元组，不引入日历。既有 Object 递归合并、List 追加语义不变。
+- Root 可声明 initial_entity_components，按显式源包和 Entity 类型在冻结前附着 Schema 默认值；缺 Schema、重复／已有 Component、无匹配或源包不在选中闭包时拒绝。国家表附着 stockpiles 与 initialization；省份由原生 Root 附着 buildings、base_values、initialization，不改共享 map/world 几何表，也不使其他 Root 隐式获得这些状态。
+- 原生布局声明八项国家存量、六项省份基础值、十一类建筑，以及十类部长任职；静态部长 Definition 通过已有 Entity table 生成稳定人物身份。所有权与控制权仍为分离关系，不用一个推导另一个。原生任职显式 missing_target = report：目标未登记时保留来源及目标标识、产生 warning、清空该次 set 的旧任职；不建空壳人物。其他身份错误仍严格失败，历史事务失败不发布部分世界。已知缺失 87010／87011／804006 仍须用户补资料或修订。
+- provenance_component／provenance_field 指向普通 Object 字段，记录 as_of、虚拟路径、source_id、原文摘要、字段最终状态、映射目标和每次赋值原文 Span。区分 applied／identity／missing／unbound／unresolved／catalog_baseline／empty_baseline；跨文档共享同一来源字段也按单写者拒绝。来源记录属于初始化，不冒充运行中每次修改的审计日志。复用 Save v7 的 Object 表示，未改 Kernel／World／Runtime／Persistence 格式或 ABI；内容摘要变化仍受既有存档身份校验约束。
+- 新增无图形 dillen_native_world 应用，显式指定内容路径和日期，关闭 Presentation 仍使用同一原生配置；country／province／person 查看组件和双向关系，coverage 列出缺失／未解析／未绑定／无历史清单，save／load 复用既有 CLI。加载后 coverage 从恢复的权威 Component 读取，避免显示上次启动日期的旧报告；异常来源对象按 invalid_provenance 报告，不用不受检的 variant 读取导致退出。
+- 既有 native_state_binding_probe、native_state_session_probe 和静态 Definition 夹具集中补成员保留、整数拒绝小数、缺失目标策略、所有／控制分离、Root 附着、来源／缺失状态与不同启动日期保存重载后再保存字节相同用例。未为每项业务另加探针。**未构建、未运行任何探针／CTest／窗口**，验证时机继续由用户决定；仅静态审阅、摘要重算及 diff-check，不能宣称通过回归。
+- 严格包摘要同步更新：map.contracts 为 65a010a2990cb3346e23578dc11f5749922d98af22a0f1855dbc2aeb8c875257（5源）；script.contracts 为 21a40e453ad91677c61a2f922e0e97dcf5ee613a7c22fa67964056d6a31ece55（4源）；country.contracts 为 688a42532740cc9815491d890849d3951ab5e0eebed7e01f36ec37cd23b4687f（21源）；country.native 为 21033dc5c93bd1640596febbae71f606cbf50aea002745454a001c58d8628b5a（6源）；history.native 为 2c2b995f76de1d8d3e3d9ea14f3e702946332f5400730152b9a2e517c72abb50（10745源）。静态／历史会话夹具摘要同步，map/world 摘要保持原值；未关闭严格校验，未提交。
+
+后续按用户安排集中验收本切片，再根据 coverage 补缺失原生资料与独立机制声明。政党／意识形态、军事人物、战争／外交／部队等未绑定历史块、active 的运行期维护均不因本次初始化接入而被宣称完成。
+
+### 4.43 2026-10-15：真实原生世界启动、保存重载与交互桌面验收
+
+用户授权构建测试并要求给出窗口；另批准十份国家资料的最小文法修正。没有启动逆向工具、改动 hoi3_code、修改用户已有 .gitignore 或提交工作树。以下结果替代 §4.40—§4.42 的“尚未运行”状态，不扩展为全部历史业务或全仓测试通过。
+
+- 构建首先发现 static_entity_binding.hpp／initial_world_program.hpp 使用 SourceSpan 却缺少直接头文件依赖，补入 source_buffer.hpp。Release 构建原生世界 CLI、政治地图及本轮八项现有探针成功；没有改 Kernel／World／Runtime／Persistence 或地图渲染实现。
+- 用户批准后逐文件补齐 Jordan、Liberia、Luxemburg、Mengkukuo、Oman、People's Republic of Korea、Saudi Arabia、Vichy France、west_tujuesatan、xianjiang Clique 的缺失右括号；后两份 Ministers 按批准改为 ministers。八份在具体未闭合块末端补一个右括号，后两份补最终右括号；保留原 GBK 字节、CRLF、字段和值，不做批量编码转换。前八份各增加 4 字节，后两份各增加 5 字节，非 ASCII 字节未变。源文本受 -text 属性保护，diff-check 使用 core.whitespace=cr-at-eol，不为消除 CR 提示改写原文件。
+- 实际国家资料中还有合法的 Ministers 大写块。布局显式为大小写两种块各声明同一人物绑定，并从国家资料元数据中排除这两种人物块；没有全局忽略大小写或批量重写其他源文。EFgovernment.txt 未被 countries.txt 登记，单独声明为 GBK document-only，仅保留原文，不推断国家 tag、不创建未登记身份。
+- 原生启动挂载共享 map/world 时仍需解析既有生产 Definition 的 Schema／Algorithm，故显式挂载 production/map_world；现有地图调试面板亦要求相应 Definition／Capability，原生 Root 显式冻结这些声明。没有选择生产 Spawn，也没有为通过窗口验证关闭 Presentation 的严格绑定；真实世界机制实例仍为 0。这只是共享地图内容／面板的依赖，不代表生产业务完成。初始化布局补上既有 if／limit 通用操作符声明，使 lifecycle 程序可以正常绑定，没有新增领域 opcode。
+- 在既有集中探针之外新增一个真实内容集成测试 native_world_startup.cmake：指定 1936.1.1，读取当前 Dillen-Game，查询 USA、4530、6001 与 unresolved，保存、重载、再保存；启动／命令失败、意外机制实例或保存字节不一致均失败。CLI 另增加加载进度及交互 world> 提示，命令文件模式不增加提示。
+- 最新 Release 定向 CTest **9/9 通过，55.70 秒**：native_world_startup、architecture_guard_probe、native_source_layout_probe、native_state_timeline_probe、native_state_binding_probe、native_state_session_probe、structured_component_authoring_probe、static_definition_table_authoring_probe、persistence_replay_probe。没有运行全量 CTest；不沿用旧全仓通过数字。
+- 最新真实启动为 20570 个实体、63569 个 Component、76647 条 Relation、0 个机制实例，tick=0、revision=92。保存和重载后再保存均为 54578007 字节，SHA-256 同为 `5963b42296530d7f28f0f669c0844d064cb352ffa9fe9a98db480ba82b3f965d`。日志及两个存档位于 `Project-Dillen/build-render/tests/native_world_startup/`，定向测试汇总为 `Project-Dillen/build-render/native-world-acceptance.log`。存档摘要仅对应当前内容与规则集，不作为永久业务断言。
+- 当前日期 coverage 为 applied=48177、catalog_baseline=104466、empty_baseline=10809、missing=61975、no_history=3592、unbound=8526、unresolved=34；这些是初始化条目状态，不是缺失文件数量。34 项任职引用涉及 14 个缺失人物 ID：3000029、52004、513010、513009、87010、87011、87012、87013、87014、87015、87016、60001、804006、501004。替代此前只找到三个身份的静态盘点；没有造人或默补任职。SOV 历史 597:30 的未赋值条目仍保留来源 warning，未猜测修复。
+- 初次普通启动创建了隔离桌面的窗口句柄，用户实际看不到；仅检查句柄不足以证明已给出窗口。关闭本轮自己启动的隔离测试进程，改在用户交互桌面显式以 Normal 模式打开，恢复并置前地图，按实际 DPI 截图确认政治地球与小地图均显示。可见窗口标题为 `Project Dillen -- the world in 1936` 和 `Dillen Native World - 1936.1.1`；截图为 `Project-Dillen/build-render/native-world-map-visible.png`。地图与控制台使用同一 Root／内容／日期，但为独立会话，不宣传为互相实时同步，也没有把独立终端说成地图内的 ~ 控制台。
+- 最终严格摘要：common.static_content 为 `705353c27acf76bdc46b701acb05c3d96fe2893f4a80b166c00882eb64b9ab2e`（148 源），country.native 为 `77c8b30d072798af11b032c7ff0b50a99c39d053f286d6afce557bd65d7c5a2c`；其余本轮未再修改的包沿用 §4.42 的摘要。未关闭摘要校验。
+
+下一步仍按 coverage 补齐原生资料与用户明确的机制契约。资源公式、政党／意识形态、军事人物、战争／外交／部队和 active 的运行期维护没有由本次启动测试自动完成；Event/Decision 新接线保持封存。
+
+### 4.44 2026-10-15：主世界资料引用、历史旗标与类型化历史引用增量
+
+用户再次明确：首要任务是权威主世界、国家资料、历史和基本数据接线，完成后才恢复 Event/Decision 等交互业务。主备忘录 §4.6 已置顶该目标及逐轮进度汇报规则。本节是主世界增量，不是“引用和嵌套实例装配全部完成”的验收。
+
+- 静态生成 Entity 支持 `source_definition = yes`，将来源 Static Definition 作为类型化 Reference 写入声明的 Component；与字段复制、位打包及缺失省略互斥，检查目标类型，保持同文件中不同国家身份独立。原生国家及已有部长实体附着 `dillen.source.static_profile`，可访问已装载的名称、图形文化、命名池、编制模板、人物姓名／头像／资料等，不复制第二套可写静态数据。新增通用 CLI `show static <id>`；country/person 查询跟随直接静态引用，缺字段显示 `<missing>`。
+- 历史字段增加通用 `set_member`／`erase_member`：历史标量提供 Object 键名，set 使用内容声明的类型化常量，erase 删除键，大小写保留；同日源顺序及日期排序沿用既有规则，重复操作幂等、保留兄弟成员、来源及原子性。不同源字段可以共享该动态目标，但不与同目标的整体／固定成员赋值混用；跨文件同字段仍冲突。原生国家／省份的 set/clr 旗标字段接入已有 script.flags Component，空容器由内容 Schema 显式声明，不初始化任何变量或缺失资源，不借 Event 执行历史。
+- 历史 Reference 字段及具名 Object 成员可显式声明 Entity 或 Static Definition 目标。Entity 复用现有 String／Integer 身份索引及可选大小写规则；Static Definition 用声明类型／前缀解析选中目录中的身份。缺目标、歧义、错型或块值严格拒绝整批初始化，保存的是类型化 Reference 而不是待运行期猜测的字符串。引用类型及原始身份补入已有初始化来源记录。任意嵌套 Object/List 内的引用包装、Definition/Spawn 结构化初值和历史嵌套实例装配仍未完成；本批通用历史引用由夹具验收，不冒充真实 OOB 已接通。
+- 用户确认 OOB 只选择截止日期最后一次声明，不累加旧文件；实例 ID 按国家＋OOB 文件身份＋层级／同级序号确定性派生，不批量修改原文。重复名称允许并保持实例独立；相同内容与存档恢复须稳定，不承诺编辑或重排 OOB 后跨内容版本 ID 不变。上述规则已写入主备忘录，**当前没有创建部队实例**，也未引入战斗／补给／生产规则。
+- 用户授权本批集中构建验收。为不关闭正在使用的旧控制台，在独立 `Project-Dillen/build-world-acceptance` 进行 Release 无图形构建；旧 `build-render` 应用没有冒充已更新。扩展现有历史绑定／会话和静态 Definition 测试，覆盖日期、幂等／清除、大小写、冲突、空键／错型拒绝、Entity 引用歧义、静态引用及其保存重载；没有为每个业务字段新增探针。真实 native_world_startup 增加 CHI 历史旗标与国家／人物静态资料查询断言。
+- 最终集中结果为 **12/13 通过，55.41 秒**；真实世界启动用例通过，另有 architecture_guard、native_source_layout、native_state_timeline、native_state_binding、native_state_session、native_event_session、semantic_object、structured_component_authoring、static_definition_table_authoring、persistence_replay、standalone_host 通过。唯一失败为既有 `native_semantic_binding_probe` 的 `CheckNativeIdentityPredicates`：它把 `predicate.children.front()` 当身份条件，但现有 Event 布局与绑定器已经在该位置加入 `dillen.country.lifecycle.active` 门禁。这几个文件本批均未修改，属于旧断言未跟随既有条件树形状更新；没有关闭门禁、削减断言或修改 Event 规则来制造绿色。未跑全量 CTest，不能说全仓绿色。
+- 首轮还发现两处本批测试错误并已修正：单主体夹具误启用了要求三个主体的关系基线；真实 CLI 断言漏写已有 `static_definition:` 显示前缀。没有以改变业务输出迎合错误断言。最终实际 1936.1.1 为 20570 实体、84282 Component、76647 Relation、0 机制实例。CHI 的 `attack_commist_chi`、`Xian_war_ShanXi_Commist` 等已进入权威旗标容器；人物 6001 可查询姓名“富兰克林·罗斯福”、头像键 M6001 等静态资料。
+- 保存／重载／再保存均为 58312103 字节，SHA-256 同为 `c41ba3ca4416b7fc606928308d5909cfd668d78d547116b430c5e6eb66c70966`。当前 coverage：applied=48179、catalog_baseline=125946、empty_baseline=10809、missing=61975、no_history=3592、unbound=8524、unresolved=34。仍有 §4.43 列出的 14 个缺失人物身份；不造占位人物。coverage 是字段初始化状态，不是已实现业务比例。
+- 日志：`Project-Dillen/build-render/world-wiring-configure.log`、`world-wiring-build.log`、`world-wiring-acceptance.log`；真实世界日志和两个存档在 `Project-Dillen/build-world-acceptance/tests/native_world_startup/`。严格摘要：script.contracts 为 `0a4c9754e595e05a07861a042ae0482431da49b4629693ff3ef2a9c41f175280`（5 源），country.native 为 `278b01f003af4aba9cf232bf6294fb0769b9989f842e2a8849ca0b92ecc23187`（6 源），history.native 为 `b7b472ee6948ee0d4eb87439ed6f7cec4e7c0c66efba2fe2a7b558da67c539ce`（10745 源）；两份现有夹具摘要同步。diff-check 通过，Kernel／World／Runtime／Persistence 及地图渲染未修改；本批未再改写原生 txt、未操作逆向会话、未提交。
+
+下一主线为按已确认规则接入选中 OOB 的嵌套装配与引用。全局旗标的显式世界主体路由、尚未绑定历史机制、缺失人物、资源定义／公式和 active 运行期维护仍需分别完成；政党／意识形态行为继续后置。上述未完成项不能因窗口能显示、静态引用可查询或保存字节一致而打勾。
+
+### 4.45 选中 OOB 的声明式嵌套装配与持久化缺口（2026-10-15—16）
+
+- 按用户确认继续权威主世界主线，未恢复 Event/Decision 新业务。用户再次授权本批集中构建验收；发现真实编制缺失／损坏后，明确同意“完整来源装配，其他来源记录未装配并允许启动”，不得视为零部队。
+- 新增通用 `.dsource assembly`：选择绑定／字段、目录、节点名、组件、主体／父子关系及节点 state 全由内容声明。复用统一 CST、已有类型化历史字段／关系绑定和 World Transaction；没有新增 OOB／国家／部队 Kernel opcode。历史绑定增加输入视图，嵌套节点直接使用原文节点与 Source Map，不复制一套语法解析器。
+- 解决“所有 Entity Definition 都被启动器立即实例化”的约束：通用 Entity Definition／Compiled Definition 增加 `instantiateInitially`（作者形式 `instantiate_initially`），默认 true，World builder 仅跳过 false。候选编制在冻结前登记为 false，按主体身份＋规范化文件身份＋层级／同级序号派生身份，只对截止日期最后选中树发出 CreateEntity。文档根单独标为 manifest，不冒充战斗单位；重复显示名不合并；同日最后赋值获选。全部候选定义不随启动日期改变，因此可从另一启动日期的会话加载原日期存档。
+- 原生声明挂载 history/units 的 265 份文本，显式 GBK 解码并还原原字节位置。十类层级块生成节点；保存 name、type 字符串键、historical_model、is_reserve、strength、organisation、experience 的显式值，绑定 location／base 省份引用。归属关系连接国家与节点，parent 关系由子指向父。不隐式继承位置，不把 type 字符串冒充单位类型 Definition，不把军事 leader ID 当作部长 ID。
+- `unavailable_source` 默认 error；原生布局按用户决定显式 report。选中缺失／结构损坏来源时，不回退旧文件、不造空军队，国家来源 Object 中的 oob 保存 unresolved、missing_source／invalid_source、文件身份及原引用位置；完整来源保存 assembled、节点数和类型化根引用。上述记录与实例、字段及关系同笔事务，随既有 Savev7 保存；错误类型、严格目标引用失败仍拒绝整个启动。布局本身参与编译，即使没有任何可加载目标文件，也不能静默漏掉选择检查。
+- 新增 `native_assembly_session_probe` 作为本批统一装配回归，覆盖重复名称独立实例、父子／归属／显式目标关系、确定性重启、同日选择、跨日期目录一致及存档恢复、缺引用原子失败、缺失来源 report 与默认严格拒绝。真实 native_world_startup 增加 JAP 编制查询、AFG 缺失记录和 USA 损坏来源记录断言；未逐业务字段增加探针。
+- 本批集中 **11/11 通过**：native_world_startup、native_assembly_session、native_state_binding、native_state_session、native_source_layout、native_state_timeline、architecture_guard、persistence_replay、standalone_host、static_definition_table_authoring、native_event_session。没有运行全量 CTest；§4.44 的既有 native_semantic_binding 旧树形断言问题仍未处理，不宣称全仓绿色。
+- 实际 1936.1.1：73 个国家选择 OOB，28 国装配 2390 节点（含 28 个文档根）；36 个引用缺文件，9 个引用指向损坏来源（共 8 个独立文件，CRH／CTY 同引 cdb_1933）。挂载语料中另核对到共 66 个结构有误的文件，包含非当前日期选中者；完整位置及原因见 `Project-Dillen/NATIVE_WORLD_CONTENT_GAPS.md`，原始诊断不是授权修正文法的替代品。
+- 新世界为 **22960 实体、89062 Component、82210 Relation、0 机制实例**。JAP 为 640 节点，含 1 manifest、2 theatre、5 armygroup、5 army、17 corps、80 division、283 regiment、42 navy、115 ship、45 air、45 wing。数字是装配结构，不代表兵力或战斗模拟能力。
+- 保存／重载／再保存各 **63528347 字节**，SHA-256 同为 `3eb011c0eccdf756586a9a9ac2cd06ea1821bd0199a5d81b0773c8198208de19`。coverage：applied=55138、assembled=28、catalog_baseline=125946、empty_baseline=14778、missing=72557、no_history=3592、unbound=8627、unresolved=79（34 既有任职缺口＋45 OOB 选择缺口）。仍不是业务实现百分比。
+- 在独立 `Project-Dillen/build-world-acceptance` 完成 Release 无图形构建；日志为 `oob-final-build.log`、`oob-final-acceptance.log`，真实内容输出及存档仍在 tests/native_world_startup。原子失败、缺失来源策略曾使首轮真实启动拒绝；未绕过检查，而是在用户确认后由内容显式选择 report。修正本批夹具关系文件误放目录造成的摘要不匹配，以及新增根 Reference 构造的编译错误；未修改业务输出或禁用断言迎合测试。
+- 最新严格摘要：country.contracts `310828d67633990de3c06478dcec31eb27283a6b3152f9f98db7c92cfc001c22`（26 源），country.native `870674ca1d5a7be403d021b2e6631acfd802e38683c529c9361ac842374eead6`（6 源），history.native `3df6052ce659059f400dfd9d133c81bd45ed6ddfce3d879a7d71268d0b91a07e`（11011 源），新装配夹具 `083b8543649b18832b1ae26b88bf80a2e82b4307e7a053f7c06da3b2e7239e3e`（11 源）。未关闭摘要校验。
+- 新控制台支持 `forces TAG` 查看编制层级统计及来源，仍可 `country TAG`／`coverage unresolved` 查看选择缺口。没有替换正在使用的旧 build-render 应用，没有声称图形窗口已更新。未改地图渲染、原生历史 txt、逆向目录／会话或用户 `.gitignore`，未提交。
+
+下一步仍是权威世界而非 Event 新接线：军事人物静态资料及 leader 引用、单位类型定义引用、用户确认后的缺失／损坏原文处理，以及全局旗标的显式世界主体路由。资源定义、运行公式、其他未绑定历史机制、active 运行期维护和后置政党／意识形态仍未完成。
+
+### 4.46 军事人物记录历史与 OOB 人员引用（2026-10-16）
+
+- 本批仅推进权威主世界。用户确认：军事人物与部长使用独立身份空间，国家取记录 `country`；rank 只按日期初始化明确数值，缺失不补，零不解释为死亡／退役／不合格；不完整文件整份列缺口，原文不修补。重复人物按新增 `history/leaders/load_order.txt` 的显式顺序后文件覆盖，静态资料和历史一同获选。用户授权本批集中构建与验收，不逐业务分支跑探针。
+- 通用 Source Layout 的 state 增加 `item_path`、`identity_from_key`、`timeline_field` 及 `record_definition_type`／`record_definition_prefix`。多个记录共用原文 CST，各自保留主体、基线、日期、同日顺序与 Span；用冻结静态 Definition 的文件／行／列选取获胜历史，不把被覆盖记录的未来数据混进新资料。Host 向既有历史绑定器提供同一静态注册表，不新建世界、解析器或人物执行器。
+- `unavailable_structure = report` 仅显式开放给非交互、非 assembly 的 document_or_tokens 绑定。括号／词法损坏或记录容器／条目形状错误均整体排除，清空已提取记录；原文、tokens／CST 与诊断保留。未知静态字段、非法字段类型及严格引用继续报错。record 模式损坏文档默认严格拒绝的入口另补回归，不能因记录集合为空而悄悄通过。
+- 内容新增军事人物 Schema、身份／状态 Component、实体表和归属／编制任职 Relation。skills／loyalty／rank 按声明保存，重复 traits 留在静态 Definition；没有建构加成、晋升、死亡或指挥行为。OOB `leader` 使用同一类型化关系绑定，允许未登记目标报告 unresolved；目标类型在本次 Catalog 中没有任何实体时也正确走显式缺引用策略，而不是造占位人物或混用部长。
+- 真实挂载 28 份军事人物原文，27 份记录结构完整；登记 **1823 个军事人物**、**1823 条所属国家关系**和 **19 条已选 OOB 的指挥官关系**。`leaders/JAP.txt:4608:1` 的未注释星号分隔文本不符合记录块结构，整份排除；此前裸文本观察不是最终语法诊断，不能把局部括号猜测当成完整原因。该文件还存在 `maxskill`，未擅自映射为 `max_skill`。原文没有修补，其他逆向目录没有参与补数据。详细缺口见 `NATIVE_WORLD_CONTENT_GAPS.md`。
+- 1936.1.1 世界为 **24783 Entity、96354 Component、84052 Relation、0 Mechanism Instance**。先前 28 国／2390 个 OOB 节点保持不变；已装配节点本日期没有新增未解析 leader。旧 79 项 unresolved 仍为 34 个部长任职项＋45 个 OOB 选择缺口；不能据此推断未装配文件或其他日期没有人物缺失。
+- 原生入口新增 `commander <id>`，启动统计列出 commanders 和 force_commander_relations。验收查询 `501214` 的静态资料、记录来源与同日最后值 rank=4，以及 `76331` 的真实编制任职 Relation。现有通用测试扩展覆盖单文件多个记录、跨文件静态／日期获胜一致、未来 rank 缺失、显式零、结构损坏整份排除、空目标类型的 report／strict 分支与跨日期存档重载；没有逐人物／字段增加探针程序。
+- Release 集中验收最终 **11/11 通过，71.88 秒**：native_world_startup、architecture_guard、native_source_layout、native_state_timeline、native_state_binding、native_state_session、native_assembly_session、native_event_session、static_definition_table_authoring、persistence_replay、standalone_host。首轮修复新增测试的日期整型窄化编译错误，随后真实启动发现记录形状错误需要纳入用户批准的整文件缺口策略；未屏蔽 Schema／引用检查迎合测试。没有运行全量 CTest，既有 native_semantic_binding 旧树形断言仍未修，不宣称全仓绿色。
+- 保存／重载／再保存各 **69384904 字节**，SHA-256 同为 `4c24bda675bbfd3114e0a763bed54d0db1fa2e080e3dcb8ab47ab394ad6e93b7`。初始化 coverage：applied=64031、assembled=28、catalog_baseline=125946、empty_baseline=17149、missing=72798、no_history=3592、unbound=15031、unresolved=79。人物 name／picture／type／trait 已存静态资料，但未声明动态历史写入，仍计入历史 unbound；统计不是“已实现业务比例”。文件级跳过诊断也不等于生成了持久化缺口实体。
+- 严格摘要：country.contracts `97e53dffb69ced6af16f60a83f7502493da49dc121241e4a0ef5620c30f9095b`（31 源），country.native `7a707fa6a449dfb1f164b89d7cb39a2154b88ab6bfed240254d037ba40b2a4f5`（6 源），history.native `ff83fafb46eb085e9cfd9c9cdede12bed1d2a94c00b6ce77f540a31f8f21adb5`（11042 源），静态定义回归夹具 `00830a72948e28b0d0a11483d947c03179d0836aeceb8973f8c6ad52bbc26e54`（15 源）。摘要校验保持启用。
+- 构建仍在 `Project-Dillen/build-world-acceptance`，日志 `commander-build.log`、`commander-cli-build.log`、`commander-final-acceptance.log`；真实启动输出、完整诊断和存档位于 tests/native_world_startup。未替换旧图形窗口，本批未改 Kernel／World／Runtime／Persistence、地图、现有原文 txt 或 `.gitignore`；工作树中这些目录已有的旧批次更改保持原状，未提交。
+
+当前军事人物资料／日期／显式任职引用切片完成，不代表主世界所有历史已闭合。后续优先是单位类型 Definition 引用与已声明的历史状态；缺失资料、损坏文本、资源定义／公式、全局旗标世界主体、active 运行期维护及政党／意识形态业务继续分别列缺口。Event／Decision 新业务仍封存，未知机制继续询问用户，不借同名参考行为推导实现。
+
+### 4.47 权威初始世界收尾与交互接线核对（2026-10-16，仅源码与已有结果）
+
+- 用户要求圈定最小世界范围、停止随意扩展，随后指定本次只核对源码与已有结果。本次没有构建、执行测试／探针／inventory 或打开窗口，没有改生产代码、原生内容或逆向资料。§4.45—§4.46 的“下一步优先单位类型”等计划由本节与主备忘录 §4.6 的最小范围取代，不改写当时的实现／验收记录。
+- 最小范围限定为指定日期、尚未推进模拟的国家／省份身份、所有权／控制权及核心／首都、建筑、显式基本数值、已有资料的人物任职，以及初始化来源查询和存档重载。源码沿同一静态 Definition、历史绑定、初始事务和 Runtime；未发现为了本次数据接线而另造交互权威世界的必要。OOB／军事人物保留已完成切片并冻结，单位类型与军事运行机制不再是启动收尾前置条件。
+- 核对 `apps/native_world_session.hpp`、原生 Root、国家实体表和国家／省份历史布局：真实入口未挂载 events/decisions，Root 仅选择 lifecycle Context Program。Event Session 则用 `sample.event.root`，通过夹具提供 dissent=10、政府、AI 和 world；测试通过不能证明真实国家已具备这些状态，也不能证明 Event 和原生世界在同一会话完成执行。
+- 通用 Event 布局已经有身份、领土／控制／核心、任职、旗标和 land_fort 等操作符，但可执行 namespace／commit_predicate 等声明仍只在专用样本布局齐备。Decision 布局只有结构分类与逻辑树，没有复用叶条件／Effect 声明；冻结登记的严格校验不能绕过。原文基本数值已入世界不等于相应脚本操作已绑定，省份 ID／tag 也不能直接当内部 Entity ID。
+- 语义与实现须分开：具名／集合 Scope、Modifier 查询及人物条件已有用户定义，不再重复提问；没有正式初始化的状态仍缺失。启动日期与 as_of 来源尚非交互当前日期绑定，active 启动分类也不等于运行期所有权更新后的维护。只按下一条完整交互实际需求接线，不扩大为日历、政治或军事模拟工程。
+- 已有证据为 `build-world-acceptance/commander-final-acceptance.log` 的 11/11 定向通过，真实启动输出和存档位于同目录 tests/native_world_startup；本轮只读取，不重算结果。既有 `native_semantic_binding_probe` 对 children.front() 的旧树形假设与新增主体门禁不一致的问题仍未修复，且不在这 11 项内。不宣称全仓绿色、所有日期通过、全部历史解析完成或全部 Event/Decision 可执行。
+- 收尾结论：最小初始世界已具备实现和既有验证支撑，允许内容缺口显式保留；足以恢复有边界的交互接线，尚未完成真实世界与交互的集成。同步主备忘录、NATIVE_WORLD_CONTENT_GAPS、NATIVE_EVENT_DECISION_AUDIT 及根目录 Trigger 清单的实现状态；未改用户业务定义。本轮未实施新的交互接线。
+
+### 4.48 Event/Decision 声明复用与原生世界首批挂载（2026-10-16，未构建验收）
+
+- 用户批准恢复交互接线，并确认 Decision 的 potential／allow 分别用于可见／可用，提交前同时重验；两种显式空根块为 true，字段缺失报错。内容布局显式声明这些规则，不在 Kernel 按业务字段名分支，也不放宽 Event 空 trigger 或无 trigger 的特殊调用规则。
+- `.dsource` 增加 operators_from，仅导入另一已加载 binding 的操作符，保留来源 Span；缺源、环、同角色族重名（含大小写变体）拒绝。Host、盘点工具和预览入口先汇总布局，Authoring 使用最终 Source Map 对应的布局再解析导入，避免把发现阶段的临时 Source ID 冻结进去。没有建立兼容映射层或第三套解析器。
+- commit_predicate 可重复声明不同条件，绑定保存索引并下降为同一 Semantic IR 的 AND；各条件继续有独立 Query。empty_predicate_true 只允许显式空根块变 Literal，仍套用主体门禁；缺字段、重复字段、未知词条与空嵌套逻辑不放行。多条件提交不允许使用单条件缺省调用例外。
+- 通用 Decision 布局复用 game.events；本批原生世界只选择已有 Event 20990001 及三条旗标 Decision 验收样本，Decision 专用声明复用 game.events.global_flags。新增普通 Entity dillen.world.initial_state，flags 为空；不创建测试 enable 旗标，不给 dissent／政府／AI 补值。world 角色须由调用者显式提供，没有内核单例 ID。
+- 原生世界命令 world 查看该内容实体，通用 CLI 的 context check/predicate/invoke 调用冻结程序与现有 Runtime；不增加领域执行器。Decision 无选项入口用 `-`，Event 仍须提供稳定 option_id。不同程序、无效角色和未登记内容拒绝；提交重新读当前世界，不以 UI 之前的可用性授权。GUI 仍保留原有布局与独立测试会话，未声称已改为真实世界界面。
+- 扩展既有 native_source_layout、native_event_session、native_interaction_panel 及 native_world_startup 用例：共享声明、导入来源、双条件与空根块、资格变化后拒绝、显式世界角色、旗标 Effect 和保存重载；没有增加逐业务探针程序。更新使用同一结构体的既有测试源码，已知 native_semantic_binding 旧树形断言问题本批仍未修复。
+- 本批没有构建、运行任何测试／探针／盘点程序或窗口，不能援引 §4.46 的 11/11 作为本批通过证据。仅用同一摘要格式计算修改内容包的 SHA-256：country.native（7 源）`5869239ae9b5ed764ec25f7a7d78fae06611f7c85e53ad6b7f60a897fab52b8d`，decisions.global_flags（2 源）`cfbed07d13dd7c6cda4a4eea54795d357ea44d94469439cb4f051bd5be5f301a`，Event Session 夹具（11 源）`7b5859162a91ea6988216633cbeed7948fce7941264064d4f4db42eb4e05972a`。不关闭摘要校验；新 Catalog 指纹与旧内容版本不同，不保证旧存档跨版本直接加载。
+- 未修改原生 Event/Decision 的 txt、逆向资料、地图渲染或 Kernel／World／Runtime／Persistence 业务。未提交；保留此前工作树更改。当前交付是受限样本的源码接入与通用声明复用，后续按真实内容需求补已定义的 Scope／业务绑定，不以这批样本代表全部游戏交互完成。

@@ -1,5 +1,57 @@
 # Native Event/Decision semantic audit
 
+## 接线增量（2026-10-16，源码完成，未构建验收）
+
+- 用户确认恢复接线：Decision 的 potential 控制可见，allow 控制可用，提交前必须同时重验；显式空根块为 true，缺少字段仍报错。规则由布局的两条 commit_predicate 和 empty_predicate_true 声明，Kernel 不按旧字段名判断。Event 的空 trigger 与显式调用特例保持不变；未知字段和空嵌套逻辑块不因此放行。
+- 通用 Decision 布局用 `operators_from = game.events` 复用 Event 已声明操作符。导入保留原声明 Source Map；跨文件先收集全部布局，缺源、环与同角色族重名严格拒绝。没有新增解析栈、业务 opcode 或隐式覆盖顺序；尚未声明的具名／集合 Scope 和业务操作仍是缺口。
+- 原生世界配置已挂载既有旗标 Event `20990001` 与 `NewCoreNativeEffectProbe.txt` 中三条 Decision，Root 显式选择这些程序。Decision 专用布局复用 Event 的 global_flags 声明。它们是**既有验收样本，不是全部正式玩法事件**；本批不按文件扫描批量开启其余交互。
+- 原生内容新增 `dillen.world.initial_state` 实体，flags 初始为空，复用普通 Component／存档通路。调用者必须显式提供 `world` 角色，不在 Kernel 内寻找单例、不自动启用 Decision 的测试旗标、不复制夹具中的 dissent／政府等初值。
+- 无图形原生世界入口新增 `world` 查询；通用 CLI 提供 `context check`、`context predicate`、`context invoke`，按冻结程序名、主体实体 ID 和显式角色调用。`predicate potential/allow` 可独立查询，`invoke` 仍重验两者。已有图形 Event 测试仍是独立夹具，未改 GUI 布局，也不宣称 Decision 界面已接入真实世界。
+- 已在现有回归中编写导入错误、双条件重验、缺角色／未定义操作拒绝、旗标读写和保存重载用例，真实世界启动用例增加五个 Context Program 的登记检查；**没有运行任何构建、探针、测试或窗口**。只按既有摘要算法更新所改包的声明摘要；旧 11/11 不覆盖本批。既有 native_semantic_binding 的旧树形断言仍未修复。
+
+在下一次获准构建后，可先用 `country CHI` 与 `world` 查询取得实体 ID，再调用：
+
+```text
+context invoke dillen.events::20990001 <国家实体ID> acknowledge world=<世界实体ID>
+context predicate dillen.decisions::new_core_native_decision_direct_probe <国家实体ID> potential world=<世界实体ID>
+context predicate dillen.decisions::new_core_native_decision_direct_probe <国家实体ID> allow world=<世界实体ID>
+context invoke dillen.decisions::new_core_native_decision_direct_probe <国家实体ID> - world=<世界实体ID>
+```
+
+正式世界没有该 Decision 的 enable 旗标时，potential 为假、allow 可为真，但 invoke 必须拒绝；不会为演示成功而写入假初值。新的实体与程序改变 Catalog 指纹，旧内容版本存档不承诺可直接加载，不绕过校验。下一步仍按真实交互需求逐批补绑定，不扩展军事机制或将缺失值当零。
+
+## 收尾核对（2026-10-16，接线实施前，仅源码与既有结果）
+
+结论：**已有原生语料和权威初始状态足以恢复有边界的 Event/Decision 接线；尚不能直接执行全部原生交互。** 不需要先补齐单位类型、装备、战斗、补给等领域。本轮未运行下述 inventory、测试或窗口，未重新统计全量可绑定数量；后文 2026-10-12 的数字仅作历史快照。
+
+### 世界数据与交互接线分层
+
+| 范围 | 当前源码状态 | 接线边界 |
+| --- | --- | --- |
+| 国家／省份身份、active、所有／控制／核心、首都 | 同一原生世界已初始化；关系不混用 | Event 已声明身份、所有／控制／核心及 controller 等条件；首都、动态具名及集合 Scope 仍需声明与实现 |
+| 建筑与显式基本数值 | 省份建筑缺失等级为 0；省份基础值与国家存量分开，缺失数值不补零 | Event 已声明 land_fort；其余资源／建筑读写未因世界有数据就自动成为可执行操作 |
+| 人物与任职 | 部长资料与十类任职关系已装配；缺身份显式报告 | Event 的 head_of_state/head_of_government 已沿任职关系比较 source_id，不再缺整个身份／任职底座 |
+| 国家／省份旗标 | 历史 set/clr 写入实体上的同一 flags 容器 | Event 已声明条件及部分写入；不建立交互私有副本 |
+| dissent、government、ai、faction、变量及全局旗标 | 有部分 Schema／操作符声明，不等于原生世界已有对应状态、容器或 world 角色 | 按所选交互补实际初始化／角色提供；不可采用 Event 夹具中的初值冒充历史 |
+| 日期条件 | 启动日期选择历史、初始化来源保存 as_of | 尚未提供交互可读的当前日期绑定；不能把 Runtime tick 或来源日期当成已经实现的游戏日历 |
+| Modifier、战争、单位统计及政治运行机制 | 相关状态／业务接线未完整建立 | 查询语义已有用户定义的部分按定义实现；未定义行为继续拒绝，不从参考引擎补规则 |
+
+### 尚未闭合的三个接入点
+
+1. **真实会话挂载**：`apps/native_world_session.hpp` 没有 events/decisions 来源；`country/native/rulesets/native_world.druleset` 仅选择 lifecycle 初始化 Context Program。现有 `tests/native_event_session_probe.cpp` 使用 `sample.event.root` 及独立夹具，主体 dissent=10、government、ai 和 world 实体均为测试输入；它验证通用执行器，不是历史世界与交互已合流的证据。
+2. **可执行登记**：通用 Event 布局尚无 namespace、commit_predicate 及显式调用特例配置；专用 fleet/global_flags 布局已经具备相应声明。option_id 要求不等于全部原文已补齐身份。`BuildNativeContextProgram` 严格要求身份、主体和提交条件，不能把 CST 已解析当作完成登记，也不能默认无 trigger 全部可执行。
+3. **Decision 操作符与共享规则**：Decision 布局目前只分类 potential/allow/effect 与逻辑树，没有叶条件／Effect 操作符及可执行登记声明；Event 的声明不会自动供 Decision 使用。应复用同一声明式绑定／Semantic IR，不另造解析栈；提交条件仍须由内容显式选择，不按字段旧名称猜测。
+
+国家标识、省份 ID、地区与 owned/neighbor 集合、人物和 Modifier 查询的用户规则以根目录 `Trigger字段待定义清单.md` 及后续确认优先；其中多项已经定义，**不得继续称为等待用户定义**。地区必须使用完整定义，不能拿地图边界过滤结果代替 Trigger 集合。
+
+建议下一步只选择已具备状态、语义明确的完整交互接入原生世界，核对 Trigger → 主体／选项 Effect → 当前世界查询 → 保存重载。遇到未声明业务拒绝整段执行，不删条件、不空操作放行；如果涉及所有权／控制权等变更，还须维护对应不变量，现有启动 active 分类不等于已支持运行期存续更新。本轮只核对，不实施接线。
+
+### 已有证据的限制
+
+上一批 `build-world-acceptance/commander-final-acceptance.log` 为 11/11 定向通过，包含真实 1936.1.1 启动、保存重载及独立 Event Session；不代表两者已在同一会话执行，更不是全仓绿色。既有 `native_semantic_binding_probe` 的旧树形断言失败尚未修复，该项不在这 11 项内。本轮未重跑。世界缺口见 `NATIVE_WORLD_CONTENT_GAPS.md`，本次记录见工程 debug 备忘录 §4.47。
+
+## 盘点工具（按用户安排运行）
+
 Run `Project-Dillen/build-render/tests/Debug/native_corpus_inventory.exe`
 from the repository root. Add `--all` for every observed key/shape pair. The
 inventory is read-only and uses the same `.dsource` layouts, file catalog and
@@ -13,7 +65,9 @@ of a structured argument.
 scalar picture values directly from the same CST, including counts and source
 locations. It is an authoring audit, not runtime filename-based resource binding.
 
-## Trigger glossary integration (2026-10-12)
+## Trigger glossary integration (2026-10-12, historical snapshot)
+
+本节记录当时的接线与待确认项，不是当前缺口清单。后续用户已在根目录清单中定义旗标、变量、人物、建筑、具名／集合 Scope 等；当前状态以上方核对和根目录清单为准。
 
 根目录 `条件类词条.txt` 是用户指定的 Dillen 条件语义参考，不再通过原引擎行为
 推定规则。词条给出的“等于或超越”解释为包含下界的阈值，不能一律解释为相等。
@@ -80,7 +134,7 @@ Kernel opcode；仅补通用关系类型检查及块式关系步骤的来源位�
 及世界求值仍分阶段验收；嵌套未知 Scope/条件继续让整块拒绝，不保留半个可执行条件。
 此前 5/910 是第一批身份条件接线的阶段快照，不再作为最新结果。
 
-### 待用户确认，而非自行推断
+### 当时待用户确认（历史记录，勿作为当前询问清单）
 
 - 剩余 20 个未收录标量条件：`has_country_flag`、
   `last_battle_loser_losses`、`last_battle_winner_losses`、

@@ -571,6 +571,14 @@ Native Source / Authoring Text / GUI Text
 
 `*.dsource` 声明路径、互动项、身份字段、角色和逻辑词；原生文档保留未知字段、重复字段、原始顺序、结构化值与逐节点 Span。结构异常文档退回 token 保存并排除互动绑定，不由部分结构创建 Runtime 对象。详见 `NATIVE_SOURCE_LAYOUT.md`。
 
+历史初始化新增声明式 `member`／`member_kind`，将标量赋值写入 Object 指定成员而不覆盖同级数据；可用 `provenance_component`／`provenance_field` 将来源、日期及缺失／未绑定状态写入普通 Object Component，随既有存档保存。关系默认严格解析，只有显式 `missing_target = report` 且声明来源字段时才允许记录缺失目标而不建伪实体。Root 的 `initial_entity_components` 按显式源包和 Entity 类型附着 Schema 默认值，不改共享 Entity 表或 Kernel。完整语法、冲突与初始化溯源边界见 `NATIVE_SOURCE_LAYOUT.md`；2026-10-15 已通过本切片 9 项定向测试，包括真实原生世界启动与保存／重载字节一致性，不代表全部历史机制或全量回归已验收。
+
+后续同日增量：静态生成 Entity 可用 `source_definition = yes` 直接保存其来源 Definition 引用；历史 `field` 可声明 Entity／Static Definition 身份解析，或通过 `set_member`／`erase_member` 对显式 Object 容器按源值键名初始化。均复用现有值、身份和事务系统；该批尚未接入嵌套实例。验收单列于工程 debug 备忘录 §4.44，不复用前一批 9/9 结论。
+
+随后接入 `.dsource assembly`：显式历史字段选择一个文件，递归节点按主体、文件与层级序号派生身份。所有候选在冻结前登记为 `instantiate_initially = no`，只对截止日期最后选中的树提交创建／字段／关系事务；日期变化不改变 Catalog 身份。未选文件不形成世界实体。显式 `unavailable_source = report` 允许缺失或损坏源保留未装配记录并继续启动，必须写入选择主体的来源 Object，不能把未装配视为零部队。语法与边界见 `NATIVE_SOURCE_LAYOUT.md`，该批结果见 debug §4.45。单位类型定义引用及未知业务仍未自动接线。
+
+2026-10-16 军事人物增量使用通用记录历史：`state.item_path`＋`identity_from_key` 从同一文件提取独立主体，`timeline_field` 显式指定日期包装块；`record_definition_type`／`record_definition_prefix` 使日期历史只取静态 Definition 覆盖顺序中的同一获胜记录。`unavailable_structure = report` 按声明排除整个损坏文件，不装配半份人物，不放松字段类型检查。原生内容明确分离部长／军事人物身份，按记录 `country` 归属、按日期保存 `rank`，不推导死亡或任职资格；OOB `leader` 复用类型化关系与缺引用来源记录。详细验收单列于 debug §4.46。
+
 所有阶段共享 `dillen::source` 的文档身份、Span、SHA-256 摘要、诊断和 Source Map。`.dsource` 通过 `namespace` 明确登记命名空间，`choice_identity` 明确选项身份字段，`commit_predicate` 明确提交条件；Ruleset 以 `required_context_programs = { namespace::identity }` 选择定义，扩展策略对应 `context_program`。类型化入口通过 `ApplyContextProgram` 从冻结 Catalog 取得事务并重验资格后提交，文件路径不参与程序 ID。同命名空间重名报错，不能按扫描顺序覆盖。已出现的声明条件随程序冻结，`ContextPredicateId` 取父程序身份和布局中的条件字段名；`CheckContextProgram` 查询提交条件，`QueryContextPredicate` 按 ID 查询独立条件，不执行 Effect，也不把其结果当授权凭据。共享 Snapshot 求值入口保留 Source Map、类型/基数检查及预算；这不是 Event GUI 或新的 GUI 声明语法。延迟交互调用及语义级 Save/Replay 尚未完成。旧 `external`、`import_pipeline` 与 Mapping Profile 已删除。
 
 共享 Query Binding 支持 Entity、Relation、Mechanism Instance、Static Definition 与无伪造 ID 的 World 根；`scopes` 可书写词法嵌套 Scope、多跳 Relation 遍历、Relation `source` / `target` 投影、命名/Current 上下文、Filter、Predicate、稳定排序去重与 `exactly_one` / `zero_or_one` / `many` 静态基数。输入主体与终端类型分离，终端既可落到 Entity、Mechanism 或 Static Definition 字段，也可用 `result = scope_value` 直接返回 Scope 的类型化值或引用；全部结果保留 `MechanismValue` 类型，并携带产生该值的 Scope Subject 作为稳定项身份。`missing = skip|empty|fault` 在有无 Scope 两条路径使用同一语义。Mechanism Panel 与 Map Mode 使用同一 Query 编译和求值入口。
