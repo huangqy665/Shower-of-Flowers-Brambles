@@ -1,0 +1,7 @@
+relation_schema = {
+    name = dillen.commander.country
+    version = 1
+    source_type = dillen.commander
+    target_type = dillen.country
+    allow_self = no
+}

@@ -1,5 +1,13 @@
 source_layout = {
     binding = {
+        name = game.static.unregistered_country_profile
+        pattern = countries/efgovernment.txt
+        pattern_alias = common/countries/efgovernment.txt
+        content_type = game.country_profile_text
+        mode = document
+        text_encoding = GBK
+    }
+    binding = {
         name = game.static.ministers
         pattern = "countries/rebels.txt"
         pattern_alias = "countries/alg.txt"
@@ -146,6 +154,17 @@ source_layout = {
             type = dillen.person.minister_definition
             schema_version = 1
             item_path = ministers
+            name_prefix = dillen.minister.
+            duplicate_fields = last
+            duplicate_definitions = last
+            file_order_source = countries.txt
+            field = { target = source_id source = key }
+            field = { target = ideology source = field source_field = ideology reference_prefix = dillen.ideology. }
+        }
+        definition = {
+            type = dillen.person.minister_definition
+            schema_version = 1
+            item_path = Ministers
             name_prefix = dillen.minister.
             duplicate_fields = last
             duplicate_definitions = last

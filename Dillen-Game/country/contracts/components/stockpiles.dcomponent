@@ -1,0 +1,7 @@
+component_schema = {
+    name = dillen.country.stockpiles
+    version = 1
+    fields = {
+        field = { name = amounts kind = object required = yes default = { object = {} } }
+    }
+}

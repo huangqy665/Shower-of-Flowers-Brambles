@@ -14,6 +14,27 @@ source_layout = {
             date_format = ymd_dots
             precedence = baseline_then_chronological
             relation_baseline = empty
+            provenance_component = dillen.source.initialization
+            provenance_field = history
+            field = { source = set_province_flag component = dillen.script.flags target = flags operation = set_member member_kind = boolean member_value = yes }
+            field = { source = clr_province_flag component = dillen.script.flags target = flags operation = erase_member }
+            field = { source = air_base component = dillen.map.buildings target = levels member = air_base member_kind = integer }
+            field = { source = naval_base component = dillen.map.buildings target = levels member = naval_base member_kind = integer }
+            field = { source = coastal_fort component = dillen.map.buildings target = levels member = coastal_fort member_kind = integer }
+            field = { source = land_fort component = dillen.map.buildings target = levels member = land_fort member_kind = integer }
+            field = { source = anti_air component = dillen.map.buildings target = levels member = anti_air member_kind = integer }
+            field = { source = radar_station component = dillen.map.buildings target = levels member = radar_station member_kind = integer }
+            field = { source = underground component = dillen.map.buildings target = levels member = underground member_kind = integer }
+            field = { source = nuclear_reactor component = dillen.map.buildings target = levels member = nuclear_reactor member_kind = integer }
+            field = { source = rocket_test component = dillen.map.buildings target = levels member = rocket_test member_kind = integer }
+            field = { source = industry component = dillen.map.buildings target = levels member = industry member_kind = integer }
+            field = { source = infra component = dillen.map.buildings target = levels member = infra member_kind = integer }
+            field = { source = energy component = dillen.map.base_values target = amounts member = energy member_kind = decimal }
+            field = { source = metal component = dillen.map.base_values target = amounts member = metal member_kind = decimal }
+            field = { source = rare_materials component = dillen.map.base_values target = amounts member = rare_materials member_kind = decimal }
+            field = { source = crude_oil component = dillen.map.base_values target = amounts member = crude_oil member_kind = decimal }
+            field = { source = manpower component = dillen.map.base_values target = amounts member = manpower member_kind = decimal }
+            field = { source = leadership component = dillen.map.base_values target = amounts member = leadership member_kind = decimal }
             relation = {
                 source = owner
                 type = dillen.country.owns_region

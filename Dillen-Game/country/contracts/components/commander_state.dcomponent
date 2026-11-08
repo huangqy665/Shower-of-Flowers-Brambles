@@ -1,0 +1,7 @@
+component_schema = {
+    name = dillen.commander.state
+    version = 1
+    fields = {
+        field = { name = values kind = object required = yes default = { object = {} } }
+    }
+}

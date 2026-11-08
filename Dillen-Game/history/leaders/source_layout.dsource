@@ -1,0 +1,50 @@
+source_layout = {
+    binding = {
+        name = game.commander_order
+        pattern = leaders/load_order.txt
+        priority = 10
+        content_type = game.commander_order
+        mode = document
+        text_encoding = UTF-8
+    }
+    binding = {
+        name = game.commander_records
+        pattern = leaders/**/*.txt
+        content_type = game.commander_records
+        mode = document_or_tokens
+        text_encoding = GBK
+        unavailable_structure = report
+        definition = {
+            type = dillen.commander.definition
+            schema_version = 1
+            item_path = .
+            name_prefix = dillen.commander.profile.
+            duplicate_fields = last
+            duplicate_definitions = last
+            file_order_source = leaders/load_order.txt
+            excluded_fields = history
+            field = { target = source_id source = key }
+            field = { target = traits source = field source_field = add_trait repeat = collect }
+        }
+        state = {
+            subject_type = dillen.commander
+            identity_component = dillen.commander.identity
+            identity_field = source_id
+            item_path = .
+            identity_from_key = yes
+            timeline_field = history
+            record_definition_type = dillen.commander.definition
+            record_definition_prefix = dillen.commander.profile.
+            date_format = ymd_dots
+            precedence = baseline_then_chronological
+            relation_baseline = empty
+            provenance_component = dillen.source.initialization
+            provenance_field = history
+            field = { source = skill component = dillen.commander.state target = values member = skill member_kind = integer }
+            field = { source = max_skill component = dillen.commander.state target = values member = max_skill member_kind = integer }
+            field = { source = loyalty component = dillen.commander.state target = values member = loyalty member_kind = decimal }
+            field = { source = rank component = dillen.commander.state target = values member = rank member_kind = integer }
+            relation = { source = country type = dillen.commander.country direction = outgoing operation = set entity_type = dillen.country identity_component = dillen.country.identity identity_field = source_tag case_insensitive = yes missing_target = report }
+        }
+    }
+}

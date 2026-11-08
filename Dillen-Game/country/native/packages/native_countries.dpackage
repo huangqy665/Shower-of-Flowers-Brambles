@@ -4,9 +4,10 @@ package_manifest = {
     version_minor = 0
     version_patch = 0
     role = content
-    content_digest = "7ad9c15d32a6cdcec65e9ab2215efdb1f624ce34fa0d95b4593b825f8a76ef38"
+    content_digest = "5869239ae9b5ed764ec25f7a7d78fae06611f7c85e53ad6b7f60a897fab52b8d"
     load_priority = 110
     dependencies = {
+        dependency = { name = dillen.script.contracts minimum_major = 1 minimum_minor = 0 minimum_patch = 0 maximum_major = 2 maximum_minor = 0 maximum_patch = 0 required = yes }
         dependency = { name = dillen.common.static_content minimum_major = 1 minimum_minor = 0 minimum_patch = 0 maximum_major = 2 maximum_minor = 0 maximum_patch = 0 required = yes }
         dependency = { name = dillen.country.contracts minimum_major = 1 minimum_minor = 0 minimum_patch = 0 maximum_major = 2 maximum_minor = 0 maximum_patch = 0 required = yes }
         dependency = { name = dillen.map.world minimum_major = 1 minimum_minor = 0 minimum_patch = 0 maximum_major = 2 maximum_minor = 0 maximum_patch = 0 required = yes }

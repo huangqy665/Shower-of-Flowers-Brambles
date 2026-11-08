@@ -1,6 +1,7 @@
 source_layout = {
     binding = {
         name = game.decisions
+        operators_from = game.events
         pattern = decisions/**/*.txt
         content_type = game.decision_text
         mode = document_or_tokens
@@ -13,7 +14,14 @@ source_layout = {
             case_insensitive = yes
             predicate = potential
             predicate = allow
+            commit_predicate = potential
+            commit_predicate = allow
+            empty_predicate_true = potential
+            empty_predicate_true = allow
             effect = effect
+            context_role = { name = action_source entity_type = dillen.country cardinality = zero_or_one missing = missing }
+            context_role = { name = action_recipient entity_type = dillen.country cardinality = zero_or_one missing = missing }
+            context_role = { name = world entity_type = dillen.world.state cardinality = exactly_one missing = fault }
             logical_all = and
             logical_any = or
             logical_not = not
@@ -28,7 +36,14 @@ source_layout = {
             require_role = yes
             predicate = potential
             predicate = allow
+            commit_predicate = potential
+            commit_predicate = allow
+            empty_predicate_true = potential
+            empty_predicate_true = allow
             effect = effect
+            context_role = { name = action_source entity_type = dillen.country cardinality = zero_or_one missing = missing }
+            context_role = { name = action_recipient entity_type = dillen.country cardinality = zero_or_one missing = missing }
+            context_role = { name = world entity_type = dillen.world.state cardinality = exactly_one missing = fault }
             logical_all = and
             logical_any = or
             logical_not = not

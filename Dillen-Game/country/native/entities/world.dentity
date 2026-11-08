@@ -1,0 +1,10 @@
+entity_definition = {
+    name = dillen.world.initial_state
+    entity_type = dillen.world.state
+    components = {
+        component = {
+            type = dillen.script.flags
+            schema_version = 1
+        }
+    }
+}

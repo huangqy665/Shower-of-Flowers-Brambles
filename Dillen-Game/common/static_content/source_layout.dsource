@@ -107,7 +107,7 @@ source_layout = {
             name_prefix = dillen.country.
             duplicate_fields = reject
             document_from = value
-            document_excluded_fields = ministers
+            document_excluded_fields = ministers,Ministers
             field = { target = source_tag source = key }
             field = { target = source_file source = value }
             field = { target = actor_class source = constant value = country }
@@ -127,7 +127,7 @@ source_layout = {
             name_prefix = dillen.country.
             duplicate_fields = reject
             document_from = value
-            document_excluded_fields = ministers
+            document_excluded_fields = ministers,Ministers
             field = { target = source_tag source = key }
             field = { target = source_file source = value }
             field = { target = actor_class source = constant value = rebel }

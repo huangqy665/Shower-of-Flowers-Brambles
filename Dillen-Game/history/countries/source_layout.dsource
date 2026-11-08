@@ -15,6 +15,118 @@ source_layout = {
             date_format = ymd_dots
             precedence = baseline_then_chronological
             relation_baseline = empty
+            provenance_component = dillen.source.initialization
+            provenance_field = history
+            field = { source = set_country_flag component = dillen.script.flags target = flags operation = set_member member_kind = boolean member_value = yes }
+            field = { source = clr_country_flag component = dillen.script.flags target = flags operation = erase_member }
+            field = { source = money component = dillen.country.stockpiles target = amounts member = money member_kind = decimal }
+            field = { source = energy component = dillen.country.stockpiles target = amounts member = energy member_kind = decimal }
+            field = { source = metal component = dillen.country.stockpiles target = amounts member = metal member_kind = decimal }
+            field = { source = rare_materials component = dillen.country.stockpiles target = amounts member = rare_materials member_kind = decimal }
+            field = { source = crude_oil component = dillen.country.stockpiles target = amounts member = crude_oil member_kind = decimal }
+            field = { source = fuel component = dillen.country.stockpiles target = amounts member = fuel member_kind = decimal }
+            field = { source = supplies component = dillen.country.stockpiles target = amounts member = supplies member_kind = decimal }
+            field = { source = manpower component = dillen.country.stockpiles target = amounts member = manpower member_kind = decimal }
+            relation = {
+                source = head_of_state
+                type = dillen.country.head_of_state
+                direction = outgoing
+                operation = set
+                entity_type = dillen.person
+                identity_component = dillen.person.identity
+                identity_field = source_id
+                missing_target = report
+            }
+            relation = {
+                source = head_of_government
+                type = dillen.country.head_of_government
+                direction = outgoing
+                operation = set
+                entity_type = dillen.person
+                identity_component = dillen.person.identity
+                identity_field = source_id
+                missing_target = report
+            }
+            relation = {
+                source = foreign_minister
+                type = dillen.country.foreign_minister
+                direction = outgoing
+                operation = set
+                entity_type = dillen.person
+                identity_component = dillen.person.identity
+                identity_field = source_id
+                missing_target = report
+            }
+            relation = {
+                source = armament_minister
+                type = dillen.country.armament_minister
+                direction = outgoing
+                operation = set
+                entity_type = dillen.person
+                identity_component = dillen.person.identity
+                identity_field = source_id
+                missing_target = report
+            }
+            relation = {
+                source = minister_of_security
+                type = dillen.country.minister_of_security
+                direction = outgoing
+                operation = set
+                entity_type = dillen.person
+                identity_component = dillen.person.identity
+                identity_field = source_id
+                missing_target = report
+            }
+            relation = {
+                source = minister_of_intelligence
+                type = dillen.country.minister_of_intelligence
+                direction = outgoing
+                operation = set
+                entity_type = dillen.person
+                identity_component = dillen.person.identity
+                identity_field = source_id
+                missing_target = report
+            }
+            relation = {
+                source = chief_of_staff
+                type = dillen.country.chief_of_staff
+                direction = outgoing
+                operation = set
+                entity_type = dillen.person
+                identity_component = dillen.person.identity
+                identity_field = source_id
+                missing_target = report
+            }
+            relation = {
+                source = chief_of_army
+                type = dillen.country.chief_of_army
+                direction = outgoing
+                operation = set
+                entity_type = dillen.person
+                identity_component = dillen.person.identity
+                identity_field = source_id
+                missing_target = report
+            }
+            relation = {
+                source = chief_of_navy
+                type = dillen.country.chief_of_navy
+                direction = outgoing
+                operation = set
+                entity_type = dillen.person
+                identity_component = dillen.person.identity
+                identity_field = source_id
+                missing_target = report
+            }
+            relation = {
+                source = chief_of_air
+                type = dillen.country.chief_of_air
+                direction = outgoing
+                operation = set
+                entity_type = dillen.person
+                identity_component = dillen.person.identity
+                identity_field = source_id
+                missing_target = report
+            }
             field = {
                 source = government_in_exile
                 component = dillen.country.lifecycle

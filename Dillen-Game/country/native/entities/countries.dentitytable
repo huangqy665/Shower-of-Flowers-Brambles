@@ -8,6 +8,11 @@ entity_table = {
     match_field = actor_class
     match_value = country
     component = {
+        type = dillen.source.static_profile
+        schema_version = 1
+        field = { target = definition source_definition = yes }
+    }
+    component = {
         type = dillen.country.identity
         schema_version = 1
         field = { target = source_tag source_field = source_tag }
@@ -17,4 +22,7 @@ entity_table = {
         type = dillen.country.lifecycle
         schema_version = 1
     }
+    component = { type = dillen.country.stockpiles schema_version = 1 }
+    component = { type = dillen.script.flags schema_version = 1 }
+    component = { type = dillen.source.initialization schema_version = 1 }
 }

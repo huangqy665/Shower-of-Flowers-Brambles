@@ -1,0 +1,34 @@
+source_layout = {
+    binding = {
+        name = game.decisions.global_flags
+        pattern = decisions/NewCoreNativeEffectProbe.txt
+        priority = 10
+        operators_from = game.events.global_flags
+        content_type = game.decision_text
+        mode = document
+        interaction = {
+            namespace = dillen.decisions
+            item_path = diplomatic_decisions/*
+            identity = key
+            subject_type = dillen.country
+            subject_guard_component = dillen.country.lifecycle
+            subject_guard_field = active
+            predicate = potential
+            predicate = allow
+            commit_predicate = potential
+            commit_predicate = allow
+            empty_predicate_true = potential
+            empty_predicate_true = allow
+            effect = effect
+            logical_all = and
+            logical_any = or
+            logical_not = not
+            context_role = {
+                name = world
+                entity_type = dillen.world.state
+                cardinality = exactly_one
+                missing = fault
+            }
+        }
+    }
+}

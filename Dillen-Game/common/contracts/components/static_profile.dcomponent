@@ -1,0 +1,7 @@
+component_schema = {
+    name = dillen.source.static_profile
+    version = 1
+    fields = {
+        field = { name = definition kind = reference reference_kind = static_definition required = yes }
+    }
+}

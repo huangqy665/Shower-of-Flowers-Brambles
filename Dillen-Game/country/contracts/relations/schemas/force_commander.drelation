@@ -1,0 +1,7 @@
+relation_schema = {
+    name = dillen.force.commander
+    version = 1
+    source_type = dillen.force.node
+    target_type = dillen.commander
+    allow_self = no
+}

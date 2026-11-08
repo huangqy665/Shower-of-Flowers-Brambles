@@ -1,0 +1,53 @@
+source_layout = {
+    binding = {
+        name = game.force_history
+        pattern = units/**/*.txt
+        content_type = game.force_history_text
+        mode = document_or_tokens
+        text_encoding = GBK
+        assembly = {
+            selector_binding = game.country_history
+            selector_field = oob
+            directory = units
+            name_prefix = dillen.force.
+            kind_field = kind
+            root_kind = manifest
+            parent_relation = dillen.force.parent
+            subject_relation = dillen.country.force_node
+            unavailable_source = report
+            node = theatre
+            node = armygroup
+            node = army
+            node = corps
+            node = division
+            node = regiment
+            node = navy
+            node = ship
+            node = air
+            node = wing
+            component = { type = dillen.force.node schema_version = 1 }
+            component = { type = dillen.source.initialization schema_version = 1 }
+            state = {
+                subject_type = dillen.force.node
+                identity_component = dillen.force.node
+                identity_field = key
+                identity_source_field = key
+                date_format = ymd_dots
+                precedence = baseline_then_chronological
+                relation_baseline = empty
+                provenance_component = dillen.source.initialization
+                provenance_field = history
+                field = { source = name component = dillen.force.node target = values member = name member_kind = string }
+                field = { source = type component = dillen.force.node target = values member = type member_kind = string }
+                field = { source = historical_model component = dillen.force.node target = values member = historical_model member_kind = integer }
+                field = { source = is_reserve component = dillen.force.node target = values member = is_reserve member_kind = boolean }
+                field = { source = strength component = dillen.force.node target = values member = strength member_kind = decimal }
+                field = { source = organisation component = dillen.force.node target = values member = organisation member_kind = decimal }
+                field = { source = experience component = dillen.force.node target = values member = experience member_kind = decimal }
+                relation = { source = location type = dillen.force.location direction = outgoing operation = set entity_type = dillen.map.region identity_component = dillen.map.geography identity_field = source_id }
+                relation = { source = base type = dillen.force.base direction = outgoing operation = set entity_type = dillen.map.region identity_component = dillen.map.geography identity_field = source_id }
+                relation = { source = leader type = dillen.force.commander direction = outgoing operation = set entity_type = dillen.commander identity_component = dillen.commander.identity identity_field = source_id missing_target = report }
+            }
+        }
+    }
+}

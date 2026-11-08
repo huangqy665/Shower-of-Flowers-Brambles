@@ -28,6 +28,8 @@ source_layout = {
             scope_type = dillen.map.region
             quantifier = exists
         }
+        operator = { name = if role = effect_scope root = current scope_type = dillen.country }
+        operator = { name = limit role = effect_filter }
         operator = {
             name = government_in_exile
             role = predicate

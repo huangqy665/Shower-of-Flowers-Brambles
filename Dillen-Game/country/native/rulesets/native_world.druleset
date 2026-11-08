@@ -2,26 +2,74 @@ root_ruleset = {
     name = dillen.native_world_root
     version = 1
     required_packages = {
+        requirement = { name = dillen.decisions.global_flags minimum_major = 1 minimum_minor = 0 minimum_patch = 0 maximum_major = 2 maximum_minor = 0 maximum_patch = 0 }
         requirement = { name = dillen.history.native minimum_major = 1 minimum_minor = 0 minimum_patch = 0 maximum_major = 2 maximum_minor = 0 maximum_patch = 0 }
+        requirement = { name = dillen.map.production minimum_major = 1 minimum_minor = 0 minimum_patch = 0 maximum_major = 2 maximum_minor = 0 maximum_patch = 0 }
     }
     required_components = {
         dillen.map.geography = 1
         dillen.country.identity = 1
         dillen.country.lifecycle = 1
         dillen.rebel.identity = 1
+        dillen.person.identity = 1
+        dillen.source.initialization = 1
+        dillen.source.static_profile = 1
+        dillen.script.flags = 1
+        dillen.country.stockpiles = 1
+        dillen.map.buildings = 1
+        dillen.map.base_values = 1
+        dillen.force.node = 1
+        dillen.commander.identity = 1
+        dillen.commander.state = 1
+    }
+    required_schemas = { dillen.map.production_site = 1 }
+    required_algorithms = { dillen.map.production_algorithm = 1 }
+    required_definitions = {
+        requirement = { mechanism = dillen.map.production_site name = dillen.map.site }
+    }
+    required_capabilities = {
+        requirement = { name = dillen.map.site_development minimum_version = 1 }
     }
     required_relations = {
+        dillen.country.force_node = 1
+        dillen.force.parent = 1
+        dillen.force.location = 1
+        dillen.force.base = 1
+        dillen.commander.country = 1
+        dillen.force.commander = 1
         dillen.map.borders = 1
         dillen.country.owns_region = 1
         dillen.country.controls_region = 1
         dillen.country.core_on_region = 1
         dillen.country.capital_region = 1
+        dillen.country.head_of_state = 1
+        dillen.country.head_of_government = 1
+        dillen.country.foreign_minister = 1
+        dillen.country.armament_minister = 1
+        dillen.country.minister_of_security = 1
+        dillen.country.minister_of_intelligence = 1
+        dillen.country.chief_of_staff = 1
+        dillen.country.chief_of_army = 1
+        dillen.country.chief_of_navy = 1
+        dillen.country.chief_of_air = 1
     }
     required_static_definitions = { all = yes }
     required_entity_definitions = { all = yes }
     required_relation_definitions = { all = yes }
-    required_context_programs = { dillen.country.initialization::lifecycle }
+    required_context_programs = {
+        dillen.country.initialization::lifecycle
+        dillen.events::20990001
+        dillen.decisions::new_core_native_decision_direct_probe
+        dillen.decisions::new_core_native_decision_queue_probe
+        dillen.decisions::new_core_native_decision_cancel_probe
+    }
     initial_world_programs = {
         program = { name = dillen.country.initialization::lifecycle entity_type = dillen.country instruction_budget = 131072 }
+    }
+    initial_entity_components = {
+        attach = { source_package = dillen.map.world entity_type = dillen.map.region component = dillen.script.flags schema_version = 1 }
+        attach = { source_package = dillen.map.world entity_type = dillen.map.region component = dillen.map.buildings schema_version = 1 }
+        attach = { source_package = dillen.map.world entity_type = dillen.map.region component = dillen.map.base_values schema_version = 1 }
+        attach = { source_package = dillen.map.world entity_type = dillen.map.region component = dillen.source.initialization schema_version = 1 }
     }
 }

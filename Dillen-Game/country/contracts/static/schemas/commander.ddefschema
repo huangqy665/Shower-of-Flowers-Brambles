@@ -1,0 +1,16 @@
+static_definition_schema = {
+    name = dillen.commander.definition
+    version = 1
+    fields = {
+        field = { name = source_id kind = integer required = yes }
+        field = { name = name kind = string }
+        field = { name = country kind = string }
+        field = { name = type kind = string }
+        field = { name = skill kind = integer }
+        field = { name = max_skill kind = integer }
+        field = { name = loyalty kind = decimal }
+        field = { name = picture kind = string }
+        field = { name = rank kind = integer }
+        field = { name = traits kind = list element = { kind = string } }
+    }
+}

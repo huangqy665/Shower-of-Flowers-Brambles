@@ -2,6 +2,23 @@ component_schema = {
     name = dillen.map.buildings
     version = 1
     fields = {
-        field = { name = levels kind = object required = yes }
+        field = {
+            name = levels kind = object required = yes
+            default = {
+                object = {
+                    air_base = 0
+                    naval_base = 0
+                    coastal_fort = 0
+                    land_fort = 0
+                    anti_air = 0
+                    radar_station = 0
+                    underground = 0
+                    nuclear_reactor = 0
+                    rocket_test = 0
+                    industry = 0
+                    infra = 0
+                }
+            }
+        }
     }
 }

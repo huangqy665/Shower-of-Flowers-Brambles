@@ -1,0 +1,20 @@
+entity_table = {
+    entity_type = dillen.commander
+    name_prefix = dillen.commander.
+    source_static_type = dillen.commander.definition
+    source_static_package = dillen.history.native
+    source_schema_version = 1
+    identity_field = source_id
+    component = {
+        type = dillen.source.static_profile
+        schema_version = 1
+        field = { target = definition source_definition = yes }
+    }
+    component = {
+        type = dillen.commander.identity
+        schema_version = 1
+        field = { target = source_id source_field = source_id }
+    }
+    component = { type = dillen.commander.state schema_version = 1 }
+    component = { type = dillen.source.initialization schema_version = 1 }
+}

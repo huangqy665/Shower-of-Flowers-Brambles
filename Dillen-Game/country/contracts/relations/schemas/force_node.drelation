@@ -1,0 +1,7 @@
+relation_schema = {
+    name = dillen.country.force_node
+    version = 1
+    source_type = dillen.country
+    target_type = dillen.force.node
+    allow_self = no
+}
