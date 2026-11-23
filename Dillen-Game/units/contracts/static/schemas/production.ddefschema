@@ -1,0 +1,10 @@
+static_definition_schema = {
+ name = dillen.production.convoy_definition version = 1
+ fields = {
+  field = { name = convoy_cost kind = decimal required = yes }
+  field = { name = convoy_time kind = decimal required = yes }
+  field = { name = escort_cost kind = decimal required = yes }
+  field = { name = escort_time kind = decimal required = yes }
+  field = { name = batch_size kind = integer required = yes }
+ }
+}

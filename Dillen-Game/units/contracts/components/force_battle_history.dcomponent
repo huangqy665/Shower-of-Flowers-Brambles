@@ -1,0 +1,10 @@
+component_schema = {
+ name = dillen.force.battle_history version = 1
+ fields = {
+  field = { name = initialized kind = boolean required = yes default = no }
+  field = { name = latest_completed_units kind = integer required = yes default = -1 }
+  field = { name = latest_completion_sequence kind = integer required = yes default = 0 }
+  field = { name = latest_completed_battles kind = list required = yes default = { list = {} } }
+  field = { name = participations kind = list required = yes default = { list = {} } }
+ }
+}

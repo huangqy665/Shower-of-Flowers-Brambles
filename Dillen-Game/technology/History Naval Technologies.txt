@@ -1,0 +1,211 @@
+
+
+destroyer_armament = {
+	destroyer = {
+		sea_attack = 0.25
+		convoy_attack = 0.5
+	}
+
+	allow = {
+		destroyer_technology = 1
+	}
+ 
+
+	research_bonus_from = {
+		naval_engineering = 0.3
+		destroyer_practical = 0.6
+		fleet_in_being_doctrine = 0.1
+	}
+	
+	on_completion = naval_engineering
+	difficulty = 1
+	start_year = 1918
+	first_offset = 1934	#2nd model is from 1936
+	additional_offset = 2	#one new every 2 year
+	max_level = 12
+	folder = smallship_folder
+	can_upgrade = no
+}
+
+destroyer_antiaircraft = {
+	destroyer = {
+		air_attack = 1.25
+		air_defence = 1.00
+	}
+
+	allow = {
+		destroyer_technology = 1
+	}
+ 
+
+	research_bonus_from = {
+		naval_engineering = 0.3
+		destroyer_practical = 0.6
+		fleet_in_being_doctrine = 0.1
+	}
+	
+	on_completion = naval_engineering
+
+	difficulty = 1
+	start_year = 1918
+	first_offset = 1934	#2nd model is from 1936
+	additional_offset = 2	#one new every 2 year
+	max_level = 12
+	folder = smallship_folder
+}
+
+destroyer_engine = {
+	destroyer = {
+		fuel_consumption = 0.01
+		range = 400
+		maximum_speed = 2
+		sea_defence = 2.0
+	}
+
+	allow = {
+		destroyer_technology = 1
+	}
+ 
+
+	research_bonus_from = {
+		naval_engineering = 0.3
+		destroyer_practical = 0.6
+		fleet_in_being_doctrine = 0.1
+	}
+	
+	on_completion = naval_engineering
+
+	difficulty = 1
+	start_year = 1918
+	first_offset = 1934	#2nd model is from 1936
+	additional_offset = 2	#one new every 2 year
+	max_level = 12
+	folder = smallship_folder
+	can_upgrade = no
+}
+
+destroyer_armour = {
+	destroyer = {
+		hull = 0.05
+	}
+
+	allow = {
+		destroyer_technology = 1
+	}
+ 
+
+	research_bonus_from = {
+		naval_engineering = 0.3
+		destroyer_practical = 0.6
+		fleet_in_being_doctrine = 0.1
+	}
+	
+	on_completion = naval_engineering
+
+	difficulty = 1
+	start_year = 1918
+	first_offset = 1934	#2nd model is from 1936
+	additional_offset = 2	#one new every 2 year
+	max_level = 12
+	folder = smallship_folder
+	can_upgrade = no
+}
+
+lightcruiser_armament = {
+	light_cruiser = {
+		sea_attack = 0.5
+		convoy_attack = 0.5
+	}
+
+	allow = {
+		lightcruiser_technology = 1
+	}
+ 
+
+	research_bonus_from = {
+		naval_engineering = 0.3
+		cruiser_practical = 0.6
+		base_strike_doctrine = 0.1
+	}
+	
+	on_completion = naval_engineering
+	difficulty = 1
+	start_year = 1918
+	first_offset = 1934	#2nd model is from 1936
+	additional_offset = 2	#one new every 2 year
+	max_level = 12
+	folder = smallship_folder
+	can_upgrade = no
+}
+
+lightcruiser_antiaircraft = {
+	light_cruiser = {
+		air_attack = 1.50
+		air_defence = 1.50
+	}
+
+	allow = {
+		lightcruiser_technology = 1
+	}
+ 
+
+	research_bonus_from = {
+		naval_engineering = 0.3
+		cruiser_practical = 0.6
+		base_strike_doctrine = 0.1
+	}
+	
+	on_completion = naval_engineering
+
+	difficulty = 1
+	start_year = 1918
+	first_offset = 1934	#2nd model is from 1936
+	additional_offset = 2	#one new every 2 year
+	max_level = 12
+	folder = smallship_folder
+}
+
+
+
+smallwarship_asw = {
+	light_cruiser = {
+		sub_detection = 3
+		sub_attack = 1.00
+	}
+	destroyer = {
+		sub_detection = 4
+		sub_attack = 2.00
+	}
+
+	allow = {
+		OR = {
+			lightcruiser_technology = 1
+			destroyer_technology = 1
+		}
+		OR = {
+			AND = {
+				NOT = { smallwarship_asw = 3 }
+				radar = 1
+			}
+			AND = {
+				smallwarship_asw = 3
+				radar = 3
+			}
+		}
+	}
+
+	research_bonus_from = {
+		cruiser_practical = 0.25
+		destroyer_practical = 0.25
+		electornicegineering_theory  = 0.50
+	}
+
+	on_completion = electornicegineering_theory
+
+	difficulty = 3
+	start_year = 1938
+	first_offset = 1940
+	additional_offset = 2
+	max_level = 12
+	folder = smallship_folder
+}

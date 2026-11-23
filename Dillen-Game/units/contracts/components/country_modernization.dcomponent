@@ -1,0 +1,17 @@
+component_schema = {
+ name = dillen.country.modernization version = 1
+ fields = {
+  field = { name = budget_open kind = boolean required = yes default = no }
+  field = { name = budget_day kind = integer required = yes default = -1 }
+  field = { name = allocated_raw kind = integer required = yes default = 0 }
+  field = { name = remaining_raw kind = integer required = yes default = 0 }
+  field = { name = spent_raw kind = integer required = yes default = 0 }
+  field = { name = returned_raw kind = integer required = yes default = 0 }
+  field = { name = allocation_source kind = string required = yes default = uninitialized }
+  field = { name = receipts kind = list required = yes default = { list = {} } }
+  field = { name = refit_work kind = object required = yes default = { object = {} } }
+  field = { name = pricing_work kind = object required = yes default = { object = {} } }
+  field = { name = refit_completion_discarded kind = boolean required = yes default = no }
+  field = { name = refit_receipts kind = list required = yes default = { list = {} } }
+ }
+}

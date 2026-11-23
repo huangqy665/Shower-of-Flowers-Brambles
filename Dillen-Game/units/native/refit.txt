@@ -1,0 +1,2 @@
+query = { id = quoted trigger = { has_recorded_refit_quote = yes } }
+command = { id = submit trigger = { has_recorded_refit_quote = yes } effect = { submit_selected_refit = yes } }

@@ -1,0 +1,12 @@
+static_definition_schema = {
+    name = dillen.commander.post.definition
+    version = 1
+    fields = {
+        field = { name = kind kind = string required = yes }
+        field = { name = branch kind = string required = yes }
+        field = { name = rank kind = integer required = yes }
+        field = { name = minimum_subunits kind = integer required = yes }
+        field = { name = subunit_kind kind = string required = yes }
+        field = { name = organisation_retention kind = decimal required = yes }
+    }
+}

@@ -1,0 +1,8 @@
+entity_definition = {
+ name = dillen.battle.sea_air.runtime entity_type = dillen.battle instantiate_initially = no
+ components = {
+ component = { type = dillen.battle.state schema_version = 1 }
+ component = { type = dillen.battle.resolution schema_version = 1 }
+ component = { type = dillen.battle.sea_air schema_version = 1 }
+ }
+}

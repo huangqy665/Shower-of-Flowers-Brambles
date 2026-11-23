@@ -1,0 +1,5 @@
+command = { id = start trigger = { can_start = yes } effect = { start = yes } }
+command = { id = resume trigger = { can_resume = yes } effect = { resume = yes } }
+command = { id = cancel_wait trigger = { can_cancel_wait = yes } effect = { cancel_wait = yes } }
+lifecycle = { id = advance invoke = explicit effect = { advance_all = yes } }
+

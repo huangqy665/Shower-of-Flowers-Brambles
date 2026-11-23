@@ -1,0 +1,5 @@
+command = { id = enable trigger = { can_manage_upgrade = yes } effect = { set_upgrading = yes } }
+command = { id = disable trigger = { can_manage_upgrade = yes } effect = { set_upgrading = no } }
+command = { id = quote trigger = { can_manage_upgrade = yes } effect = { quote_unit_upgrade = yes } }
+command = { id = advance trigger = { can_manage_upgrade = yes upgrades_enabled = yes } effect = { advance_unit_upgrades = yes } }
+query = { id = enabled trigger = { can_manage_upgrade = yes upgrades_enabled = yes } }

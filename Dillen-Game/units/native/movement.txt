@@ -1,0 +1,2 @@
+command = { id = move trigger = { can_move = yes } effect = { move = yes } }
+order = { id = halt trigger = { can_halt = yes } effect = { halt = yes } }

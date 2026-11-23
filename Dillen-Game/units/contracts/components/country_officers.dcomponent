@@ -1,0 +1,15 @@
+component_schema = {
+    name = dillen.country.officers
+    version = 1
+    fields = {
+        field = { name = history_ratio kind = decimal required = yes default = 0.0 }
+        field = { name = initialized kind = boolean required = yes default = no }
+        field = { name = status kind = string required = yes default = uninitialized }
+        field = { name = pool kind = decimal }
+        field = { name = required kind = decimal }
+        field = { name = ratio kind = decimal }
+        field = { name = maximum_ratio kind = decimal required = yes default = 1.4 }
+        field = { name = initialization_ratio kind = decimal }
+        field = { name = sources kind = list required = yes default = { list = {} } }
+    }
+}

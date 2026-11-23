@@ -1,0 +1,54 @@
+source_layout = {
+ binding = {
+  name = dillen.combat.statistics
+  pattern = native/battle_statistics.txt content_type = game.commands mode = document text_encoding = UTF-8
+  interaction = { namespace = dillen.combat.statistics item_path = command identity = field:id subject_type = dillen.country predicate = trigger commit_predicate = trigger effect = effect }
+operator = { name = can_initialize_statistics role = predicate argument_type = boolean predicate_body = { exists = { scope = { root = current name = country } predicate = { and = { predicate = { or = { predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = land_battles_fought } } op = eq right = no } } predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = land_battles_fought value_kind = integer  } } op = gte right = 0 } } } } predicate = { or = { predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = naval_battles_fought } } op = eq right = no } } predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = naval_battles_fought value_kind = integer  } } op = gte right = 0 } } } } predicate = { or = { predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = air_battles_fought } } op = eq right = no } } predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = air_battles_fought value_kind = integer  } } op = gte right = 0 } } } } } } } } }
+  operator = { name = initialize_statistics role = effect argument_type = boolean body = {
+   scope = { root = current name = country }
+   require_trigger = yes
+   trigger = { and = { predicate = { or = { predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = land_battles_fought } } op = eq right = no } } predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = land_battles_fought value_kind = integer  } } op = gte right = 0 } } } } predicate = { or = { predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = naval_battles_fought } } op = eq right = no } } predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = naval_battles_fought value_kind = integer  } } op = gte right = 0 } } } } predicate = { or = { predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = air_battles_fought } } op = eq right = no } } predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = air_battles_fought value_kind = integer  } } op = gte right = 0 } } } } } }
+   sequence = {
+effect_block = {
+ scope = { root = current }
+ trigger = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = land_battles_fought } } op = eq right = no } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.political_values field = values value = { object_set = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = land_battles_fought value = 0 } } }
+ }
+}
+effect_block = {
+ scope = { root = current }
+ trigger = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = naval_battles_fought } } op = eq right = no } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.political_values field = values value = { object_set = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = naval_battles_fought value = 0 } } }
+ }
+}
+effect_block = {
+ scope = { root = current }
+ trigger = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = air_battles_fought } } op = eq right = no } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.political_values field = values value = { object_set = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = air_battles_fought value = 0 } } }
+ }
+}
+   }
+  } }
+ }
+ binding = {
+  name = dillen.combat.statistics.world
+  operators_from = dillen.combat.statistics
+  pattern = native/battle_statistics_world.txt content_type = game.commands mode = document text_encoding = UTF-8
+  interaction = { namespace = dillen.combat.statistics.world item_path = command identity = field:id subject_type = dillen.world.state predicate = trigger commit_predicate = trigger effect = effect }
+  operator = { name = can_initialize_world_statistics role = predicate argument_type = boolean predicate_body = { all = { scope = { root = entity_type type = dillen.country name = country } predicate = { and = { predicate = { or = { predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = land_battles_fought } } op = eq right = no } } predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = land_battles_fought value_kind = integer  } } op = gte right = 0 } } } } predicate = { or = { predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = naval_battles_fought } } op = eq right = no } } predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = naval_battles_fought value_kind = integer  } } op = gte right = 0 } } } } predicate = { or = { predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = air_battles_fought } } op = eq right = no } } predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = air_battles_fought value_kind = integer  } } op = gte right = 0 } } } } } } } } }
+  operator = { name = initialize_world_statistics role = effect argument_type = boolean body = {
+   scope = { root = current required_entity_type = dillen.world.state }
+   minimum_matches = 1 maximum_matches = 1 require_trigger = yes
+   trigger = { compare = { left = "$argument" op = eq right = yes } }
+   sequence = {
+    effect_block = {
+     scope = { root = entity_type type = dillen.country name = country }
+     sequence = { apply_effect = { library = dillen.combat.statistics operator = initialize_statistics target = country argument = yes } }
+    }
+   }
+  } }
+ }
+}

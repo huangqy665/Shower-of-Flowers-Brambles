@@ -1,0 +1,329 @@
+source_layout = {
+    binding = {
+        name = game.static.research
+        pattern = "technology/*.txt"
+        content_type = game.research_definitions
+        mode = document
+        text_encoding = UTF-8
+        interaction = {
+            namespace = dillen.technology.requirements item_path = "*" identity = key require_role = yes
+            subject_type = dillen.country predicate = allow commit_predicate = allow
+            empty_predicate_true = allow logical_all = and logical_any = or logical_not = not case_insensitive = yes
+        }
+        operator = { name = atomic_research role = predicate argument_type = integer operation = object_member member_key = atomic_research field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = battlefleet_concentration_doctrine role = predicate argument_type = integer operation = object_member member_key = battlefleet_concentration_doctrine field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = carrier_group_doctrine role = predicate argument_type = integer operation = object_member member_key = carrier_group_doctrine field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = census_tabulation_machine role = predicate argument_type = integer operation = object_member member_key = census_tabulation_machine field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = decryption_machine role = predicate argument_type = integer operation = object_member member_key = decryption_machine field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = destroyer_escort_role role = predicate argument_type = integer operation = object_member member_key = destroyer_escort_role field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = electronic_computing_machine role = predicate argument_type = integer operation = object_member member_key = electronic_computing_machine field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = electronic_mechanical_egineering role = predicate argument_type = integer operation = object_member member_key = electronic_mechanical_egineering field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = encryption_machine role = predicate argument_type = integer operation = object_member member_key = encryption_machine field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = fleet_auxiliary_carrier_doctrine role = predicate argument_type = integer operation = object_member member_key = fleet_auxiliary_carrier_doctrine field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = fleet_auxiliary_submarine_doctrine role = predicate argument_type = integer operation = object_member member_key = fleet_auxiliary_submarine_doctrine field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = isotope_seperation role = predicate argument_type = integer operation = object_member member_key = isotope_seperation field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = light_cruiser_escort_role role = predicate argument_type = integer operation = object_member member_key = light_cruiser_escort_role field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = mechnical_computing_machine role = predicate argument_type = integer operation = object_member member_key = mechnical_computing_machine field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = nuclear_research role = predicate argument_type = integer operation = object_member member_key = nuclear_research field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = rocket_tests role = predicate argument_type = integer operation = object_member member_key = rocket_tests field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = sea_lane_defence role = predicate argument_type = integer operation = object_member member_key = sea_lane_defence field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = smallwarship_asw role = predicate argument_type = integer operation = object_member member_key = smallwarship_asw field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = submarine_crew_training role = predicate argument_type = integer operation = object_member member_key = submarine_crew_training field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = trade_interdiction_submarine_doctrine role = predicate argument_type = integer operation = object_member member_key = trade_interdiction_submarine_doctrine field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = advanced_aircraft_design role = predicate argument_type = integer operation = object_member member_key = advanced_aircraft_design field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = aeroengine role = predicate argument_type = integer operation = object_member member_key = aeroengine field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = airplane_spray role = predicate argument_type = integer operation = object_member member_key = airplane_spray field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = amphibious_assault_units role = predicate argument_type = integer operation = object_member member_key = amphibious_assault_units field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = amphibious_invasion_craft role = predicate argument_type = integer operation = object_member member_key = amphibious_invasion_craft field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = amphibious_invasion_technology role = predicate argument_type = integer operation = object_member member_key = amphibious_invasion_technology field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = art_carriage_sights role = predicate argument_type = integer operation = object_member member_key = art_carriage_sights field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = bacterial_canister role = predicate argument_type = integer operation = object_member member_key = bacterial_canister field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = basic_aeroengine role = predicate argument_type = integer operation = object_member member_key = basic_aeroengine field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = basic_aircraft_machinegun role = predicate argument_type = integer operation = object_member member_key = basic_aircraft_machinegun field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = basic_bomb role = predicate argument_type = integer operation = object_member member_key = basic_bomb field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = basic_four_engine_airframe role = predicate argument_type = integer operation = object_member member_key = basic_four_engine_airframe field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = basic_medium_fueltank role = predicate argument_type = integer operation = object_member member_key = basic_medium_fueltank field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = basic_single_engine_airframe role = predicate argument_type = integer operation = object_member member_key = basic_single_engine_airframe field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = basic_small_fueltank role = predicate argument_type = integer operation = object_member member_key = basic_small_fueltank field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = basic_strategic_bomber role = predicate argument_type = integer operation = object_member member_key = basic_strategic_bomber field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = basic_twin_engine_airframe role = predicate argument_type = integer operation = object_member member_key = basic_twin_engine_airframe field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = battlecruiser_technology role = predicate argument_type = integer operation = object_member member_key = battlecruiser_technology field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = battleship_antiaircraft role = predicate argument_type = integer operation = object_member member_key = battleship_antiaircraft field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = battleship_armour role = predicate argument_type = integer operation = object_member member_key = battleship_armour field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = battleship_engine role = predicate argument_type = integer operation = object_member member_key = battleship_engine field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = battleship_technology role = predicate argument_type = integer operation = object_member member_key = battleship_technology field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = bioaerosol role = predicate argument_type = integer operation = object_member member_key = bioaerosol field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = biological_warfare_agent role = predicate argument_type = integer operation = object_member member_key = biological_warfare_agent field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = cag_development role = predicate argument_type = integer operation = object_member member_key = cag_development field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = capitalship_armament role = predicate argument_type = integer operation = object_member member_key = capitalship_armament field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = carrier_technology role = predicate argument_type = integer operation = object_member member_key = carrier_technology field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = cas_development role = predicate argument_type = integer operation = object_member member_key = cas_development field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = cavalry_at role = predicate argument_type = integer operation = object_member member_key = cavalry_at field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = cavalry_guns role = predicate argument_type = integer operation = object_member member_key = cavalry_guns field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = cavalry_smallarms role = predicate argument_type = integer operation = object_member member_key = cavalry_smallarms field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = cavalry_support role = predicate argument_type = integer operation = object_member member_key = cavalry_support field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = central_planning role = predicate argument_type = integer operation = object_member member_key = central_planning field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = chemical_engineering_foundation role = predicate argument_type = integer operation = object_member member_key = chemical_engineering_foundation field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = chemical_warfare_agents role = predicate argument_type = integer operation = object_member member_key = chemical_warfare_agents field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = civil_nuclear_research role = predicate argument_type = integer operation = object_member member_key = civil_nuclear_research field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = coastguardship_technology role = predicate argument_type = integer operation = object_member member_key = coastguardship_technology field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = da_bomb role = predicate argument_type = integer operation = object_member member_key = da_bomb field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = depth_charge role = predicate argument_type = integer operation = object_member member_key = depth_charge field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = destroyer_technology role = predicate argument_type = integer operation = object_member member_key = destroyer_technology field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = engineer_brigade_activation role = predicate argument_type = integer operation = object_member member_key = engineer_brigade_activation field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = escort_carrier_technology role = predicate argument_type = integer operation = object_member member_key = escort_carrier_technology field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = flyingbomb_development role = predicate argument_type = integer operation = object_member member_key = flyingbomb_development field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = flyingrocket_development role = predicate argument_type = integer operation = object_member member_key = flyingrocket_development field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = gun_base role = predicate argument_type = integer operation = object_member member_key = gun_base field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = heavy_ship_communications role = predicate argument_type = integer operation = object_member member_key = heavy_ship_communications field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = heavy_tank_armour role = predicate argument_type = integer operation = object_member member_key = heavy_tank_armour field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = heavy_tank_brigade role = predicate argument_type = integer operation = object_member member_key = heavy_tank_brigade field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = heavy_tank_engine role = predicate argument_type = integer operation = object_member member_key = heavy_tank_engine field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = heavy_tank_gun role = predicate argument_type = integer operation = object_member member_key = heavy_tank_gun field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = heavy_tank_reliability role = predicate argument_type = integer operation = object_member member_key = heavy_tank_reliability field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = heavycruiser_technology role = predicate argument_type = integer operation = object_member member_key = heavycruiser_technology field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = helecopters role = predicate argument_type = integer operation = object_member member_key = helecopters field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = industral_efficiency role = predicate argument_type = integer operation = object_member member_key = industral_efficiency field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = industral_production role = predicate argument_type = integer operation = object_member member_key = industral_production field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = infantry_activation role = predicate argument_type = integer operation = object_member member_key = infantry_activation field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = infantry_at role = predicate argument_type = integer operation = object_member member_key = infantry_at field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = infantry_guns role = predicate argument_type = integer operation = object_member member_key = infantry_guns field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = infantry_support role = predicate argument_type = integer operation = object_member member_key = infantry_support field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = large_airsearch_radar role = predicate argument_type = integer operation = object_member member_key = large_airsearch_radar field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = large_front role = predicate argument_type = integer operation = object_member member_key = large_front field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = largewarship_radar role = predicate argument_type = integer operation = object_member member_key = largewarship_radar field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = light_ship_communications role = predicate argument_type = integer operation = object_member member_key = light_ship_communications field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = lightcruiser_armour role = predicate argument_type = integer operation = object_member member_key = lightcruiser_armour field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = lightcruiser_engine role = predicate argument_type = integer operation = object_member member_key = lightcruiser_engine field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = lightcruiser_maingun role = predicate argument_type = integer operation = object_member member_key = lightcruiser_maingun field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = lightcruiser_secondarygun role = predicate argument_type = integer operation = object_member member_key = lightcruiser_secondarygun field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = lightcruiser_technology role = predicate argument_type = integer operation = object_member member_key = lightcruiser_technology field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = lighttank_armour role = predicate argument_type = integer operation = object_member member_key = lighttank_armour field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = lighttank_brigade role = predicate argument_type = integer operation = object_member member_key = lighttank_brigade field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = lighttank_engine role = predicate argument_type = integer operation = object_member member_key = lighttank_engine field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = lighttank_gun role = predicate argument_type = integer operation = object_member member_key = lighttank_gun field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = lighttank_reliability role = predicate argument_type = integer operation = object_member member_key = lighttank_reliability field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = marine_infantry role = predicate argument_type = integer operation = object_member member_key = marine_infantry field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = mechanized_offensive role = predicate argument_type = integer operation = object_member member_key = mechanized_offensive field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = medium_airsearch_radar role = predicate argument_type = integer operation = object_member member_key = medium_airsearch_radar field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = medium_bomb role = predicate argument_type = integer operation = object_member member_key = medium_bomb field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = militia_at role = predicate argument_type = integer operation = object_member member_key = militia_at field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = militia_guns role = predicate argument_type = integer operation = object_member member_key = militia_guns field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = militia_smallarms role = predicate argument_type = integer operation = object_member member_key = militia_smallarms field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = militia_support role = predicate argument_type = integer operation = object_member member_key = militia_support field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = mobile_warfare role = predicate argument_type = integer operation = object_member member_key = mobile_warfare field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = mortorised_infantry role = predicate argument_type = integer operation = object_member member_key = mortorised_infantry field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = nav_development role = predicate argument_type = integer operation = object_member member_key = nav_development field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = nuclear_weapon_development role = predicate argument_type = integer operation = object_member member_key = nuclear_weapon_development field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = paratrooper_infantry role = predicate argument_type = integer operation = object_member member_key = paratrooper_infantry field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = peoples_army role = predicate argument_type = integer operation = object_member member_key = peoples_army field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = poison_smoke_releaser role = predicate argument_type = integer operation = object_member member_key = poison_smoke_releaser field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = radar role = predicate argument_type = integer operation = object_member member_key = radar field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = radio_technology role = predicate argument_type = integer operation = object_member member_key = radio_technology field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = rocket_art role = predicate argument_type = integer operation = object_member member_key = rocket_art field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = rocket_engine role = predicate argument_type = integer operation = object_member member_key = rocket_engine field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = single_engine_aircraft_armament role = predicate argument_type = integer operation = object_member member_key = single_engine_aircraft_armament field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = single_engine_aircraft_design role = predicate argument_type = integer operation = object_member member_key = single_engine_aircraft_design field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = single_engine_airframe role = predicate argument_type = integer operation = object_member member_key = single_engine_airframe field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = small_airsearch_radar role = predicate argument_type = integer operation = object_member member_key = small_airsearch_radar field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = small_fueltank role = predicate argument_type = integer operation = object_member member_key = small_fueltank field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = smallarms_technology role = predicate argument_type = integer operation = object_member member_key = smallarms_technology field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = smallnaval_armour role = predicate argument_type = integer operation = object_member member_key = smallnaval_armour field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = smallnaval_engine role = predicate argument_type = integer operation = object_member member_key = smallnaval_engine field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = smallnaval_gun role = predicate argument_type = integer operation = object_member member_key = smallnaval_gun field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = smallnaval_torpedo role = predicate argument_type = integer operation = object_member member_key = smallnaval_torpedo field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = smallwarship_radar role = predicate argument_type = integer operation = object_member member_key = smallwarship_radar field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = strategic_rocket_development role = predicate argument_type = integer operation = object_member member_key = strategic_rocket_development field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = strategicrocket_engine role = predicate argument_type = integer operation = object_member member_key = strategicrocket_engine field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = strategicrocket_structure role = predicate argument_type = integer operation = object_member member_key = strategicrocket_structure field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = submarine_antiaircraft role = predicate argument_type = integer operation = object_member member_key = submarine_antiaircraft field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = submarine_engine role = predicate argument_type = integer operation = object_member member_key = submarine_engine field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = submarine_hull role = predicate argument_type = integer operation = object_member member_key = submarine_hull field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = submarine_modern_modification role = predicate argument_type = integer operation = object_member member_key = submarine_modern_modification field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = submarine_technology role = predicate argument_type = integer operation = object_member member_key = submarine_technology field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = submarine_torpedoes role = predicate argument_type = integer operation = object_member member_key = submarine_torpedoes field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = super_heavy_tank_brigade role = predicate argument_type = integer operation = object_member member_key = super_heavy_tank_brigade field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = tactical_command_structure role = predicate argument_type = integer operation = object_member member_key = tactical_command_structure field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = tank_armour role = predicate argument_type = integer operation = object_member member_key = tank_armour field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = tank_brigade role = predicate argument_type = integer operation = object_member member_key = tank_brigade field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = tank_engine role = predicate argument_type = integer operation = object_member member_key = tank_engine field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = tank_gun role = predicate argument_type = integer operation = object_member member_key = tank_gun field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = tank_reliability role = predicate argument_type = integer operation = object_member member_key = tank_reliability field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = theoretical_basis_of_microbiology role = predicate argument_type = integer operation = object_member member_key = theoretical_basis_of_microbiology field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = theorical_jet_engine role = predicate argument_type = integer operation = object_member member_key = theorical_jet_engine field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = torpedoboat_technology role = predicate argument_type = integer operation = object_member member_key = torpedoboat_technology field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = toxicology_research role = predicate argument_type = integer operation = object_member member_key = toxicology_research field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = twin_engine_aircraft_design role = predicate argument_type = integer operation = object_member member_key = twin_engine_aircraft_design field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = { name = twin_engine_airframe role = predicate argument_type = integer operation = object_member member_key = twin_engine_airframe field_source = component component = dillen.country.projects field = levels compare = source assignment_compare = ge scope_type = dillen.country }
+        operator = {
+            name = any_owned_province role = predicate_scope quantifier = exists
+            path = {
+                scope = { root = current required_entity_type = dillen.country }
+                scope = { root = current steps = { relation = { type = dillen.country.owns_region direction = outgoing } } }
+            }
+        }
+        operator = { name = has_building role = predicate argument_type = string predicate_body = { exists = { scope = { root = collection name = building collection = { field = { source = component component = dillen.map.buildings name = levels } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = building } key = key value_kind = string } } op = eq right = "$argument" } } predicate = { compare = { left = { object_get = { object = { scope_value = building } key = value value_kind = integer } } op = gt right = 0 } } } } } } }
+        operator = { name = total_ic role = predicate argument_type = integer predicate_body = { compare = { left = { field = { source = component component = dillen.country.daily name = ic } } op = gte right = { binary = { left = "$argument" op = mul right = 1.0 } } } } }
+        operator = {
+            name = num_of_ports role = predicate argument_type = integer
+            predicate_body = { compare = { left = { aggregate = { reduce = count scope = { root = current name = province steps = { relation = { type = dillen.country.owns_region direction = outgoing } } where = { exists = { scope = { root = collection name = building collection = { field = { source = component component = dillen.map.buildings name = levels context = province } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = building } key = key value_kind = string } } op = eq right = naval_base } } predicate = { compare = { left = { object_get = { object = { scope_value = building } key = value value_kind = integer } } op = gt right = 0 } } } } } } } } } op = gte right = "$argument" } }
+        }
+        definition = {
+            type = dillen.technology.definition schema_version = 1 item_path = "." item_excluded_keys = civil_nuclear_research
+            name_prefix = dillen.technology. duplicate_fields = reject
+            field = { target = source_key source = key }
+            field = { target = allow_escorts source = field source_field = allow_escorts }
+            field = { target = casualty_trickleback source = field source_field = casualty_trickleback }
+            field = { target = combat_efficiency source = field source_field = combat_efficiency }
+            field = { target = decryption source = field source_field = decryption }
+            field = { target = encryption source = field source_field = encryption }
+            field = { target = energy_production source = field source_field = energy_production }
+            field = { target = energy_to_oil_conversion source = field source_field = energy_to_oil_conversion }
+            field = { target = escort_efficiency source = field source_field = escort_efficiency }
+            field = { target = ic_efficiency source = field source_field = ic_efficiency }
+            field = { target = ic_modifier source = field source_field = ic_modifier }
+            field = { target = ic_to_supplies source = field source_field = ic_to_supplies }
+            field = { target = leadership_gain source = field source_field = leadership_gain }
+            field = { target = listening_station source = field source_field = listening_station }
+            field = { target = manpower_gain source = field source_field = manpower_gain }
+            field = { target = maximum_attrition source = field source_field = maximum_attrition }
+            field = { target = metal_production source = field source_field = metal_production }
+            field = { target = naval_base_efficiency source = field source_field = naval_base_efficiency }
+            field = { target = provincial_aa_efficiency source = field source_field = provincial_aa_efficiency }
+            field = { target = radar_efficiency source = field source_field = radar_efficiency }
+            field = { target = rares_production source = field source_field = rares_production }
+            field = { target = refinery_efficiency source = field source_field = refinery_efficiency }
+            field = { target = repair_rate source = field source_field = repair_rate }
+            field = { target = research_efficiency source = field source_field = research_efficiency }
+            field = { target = supply_throughput source = field source_field = supply_throughput }
+            field = { target = supply_transfer_cost source = field source_field = supply_transfer_cost }
+            field = { target = targeting_chance source = field source_field = targeting_chance }
+            field = { target = targeting_choice source = field source_field = targeting_choice }
+            field = { target = convoy_escort source = field source_field = convoy_escort repeat = collect }
+            field = { target = convoy_raid source = field source_field = convoy_raid repeat = collect }
+            field = { target = sortie source = field source_field = sortie repeat = collect }
+            field = { target = for_the_occasion_brigade source = field source_field = For_the_occasion_brigade repeat = collect }
+            field = { target = ger_ss source = field source_field = GER_ss repeat = collect }
+            field = { target = activate_building source = field source_field = activate_building repeat = collect }
+            field = { target = activate_unit source = field source_field = activate_unit repeat = collect }
+            field = { target = aip_submarine source = field source_field = aip_submarine repeat = collect }
+            field = { target = air_engineer_brigade source = field source_field = air_engineer_brigade repeat = collect }
+            field = { target = air_intercept source = field source_field = air_intercept repeat = collect }
+            field = { target = allow source = field source_field = allow repeat = collect key_case = lower_ascii nested_repeat = collect }
+            field = { target = alpine_artillery_brigade source = field source_field = alpine_artillery_brigade repeat = collect }
+            field = { target = alpine_artillery_brigadeb source = field source_field = alpine_artillery_brigadeB repeat = collect }
+            field = { target = alpini_brigade source = field source_field = alpini_brigade repeat = collect }
+            field = { target = alpins_brigade source = field source_field = alpins_brigade repeat = collect }
+            field = { target = amph_armour_brigade source = field source_field = amph_armour_brigade repeat = collect }
+            field = { target = anti_air_brigade source = field source_field = anti_air_brigade repeat = collect }
+            field = { target = anti_air_company source = field source_field = anti_air_company repeat = collect }
+            field = { target = anti_tank_brigade source = field source_field = anti_tank_brigade repeat = collect }
+            field = { target = armor_brigade source = field source_field = armor_brigade repeat = collect }
+            field = { target = armored_car_brigade source = field source_field = armored_car_brigade repeat = collect }
+            field = { target = artillery_brigade source = field source_field = artillery_brigade repeat = collect }
+            field = { target = artillery_brigadeb source = field source_field = artillery_brigadeB repeat = collect }
+            field = { target = assault_gun_brigade source = field source_field = assault_gun_brigade repeat = collect }
+            field = { target = assault_ship source = field source_field = assault_ship repeat = collect }
+            field = { target = battlecruiser source = field source_field = battlecruiser repeat = collect }
+            field = { target = battleship source = field source_field = battleship repeat = collect }
+            field = { target = bergsjaeger_brigade source = field source_field = bergsjaeger_brigade repeat = collect }
+            field = { target = cag source = field source_field = cag repeat = collect }
+            field = { target = camicie_nere_brigade source = field source_field = camicie_nere_brigade repeat = collect }
+            field = { target = carrier source = field source_field = carrier repeat = collect }
+            field = { target = carrier_protection source = field source_field = carrier_protection repeat = collect }
+            field = { target = cas source = field source_field = cas repeat = collect }
+            field = { target = cavalry_brigade source = field source_field = cavalry_brigade repeat = collect }
+            field = { target = chc_gundam source = field source_field = chc_gundam repeat = collect }
+            field = { target = chi_star_destroyer source = field source_field = chi_star_destroyer repeat = collect }
+            field = { target = communications_company source = field source_field = communications_company repeat = collect }
+            field = { target = destroyer source = field source_field = destroyer repeat = collect }
+            field = { target = engineer_brigade source = field source_field = engineer_brigade repeat = collect }
+            field = { target = escort_carrier source = field source_field = escort_carrier repeat = collect }
+            field = { target = field_battalion source = field source_field = field_battalion repeat = collect }
+            field = { target = flying_bomb source = field source_field = flying_bomb repeat = collect }
+            field = { target = flying_rocket source = field source_field = flying_rocket repeat = collect }
+            field = { target = foring_brigade source = field source_field = foring_brigade repeat = collect }
+            field = { target = garrison_brigade source = field source_field = garrison_brigade repeat = collect }
+            field = { target = glider_anti_tank_brigade source = field source_field = glider_anti_tank_brigade repeat = collect }
+            field = { target = glider_armor_brigade source = field source_field = glider_armor_brigade repeat = collect }
+            field = { target = ground_attack source = field source_field = ground_attack repeat = collect }
+            field = { target = guards_brigade source = field source_field = guards_brigade repeat = collect }
+            field = { target = gurkha_brigade source = field source_field = gurkha_brigade repeat = collect }
+            field = { target = heavy_armor_brigade source = field source_field = heavy_armor_brigade repeat = collect }
+            field = { target = heavy_cruiser source = field source_field = heavy_cruiser repeat = collect }
+            field = { target = hobart_armor_brigade source = field source_field = hobart_armor_brigade repeat = collect }
+            field = { target = hq_brigade source = field source_field = hq_brigade repeat = collect }
+            field = { target = imperial_brigade source = field source_field = imperial_brigade repeat = collect }
+            field = { target = infantry_brigade source = field source_field = infantry_brigade repeat = collect }
+            field = { target = installation_strike source = field source_field = installation_strike repeat = collect }
+            field = { target = interceptor source = field source_field = interceptor repeat = collect }
+            field = { target = interdiction source = field source_field = interdiction repeat = collect }
+            field = { target = invasion_transport_ship source = field source_field = invasion_transport_ship repeat = collect }
+            field = { target = light_armor_brigade source = field source_field = light_armor_brigade repeat = collect }
+            field = { target = light_cruiser source = field source_field = light_cruiser repeat = collect }
+            field = { target = logistical_strike source = field source_field = logistical_strike repeat = collect }
+            field = { target = marine_brigade source = field source_field = marine_brigade repeat = collect }
+            field = { target = mechanized_brigade source = field source_field = mechanized_brigade repeat = collect }
+            field = { target = militia_brigade source = field source_field = militia_brigade repeat = collect }
+            field = { target = monitor source = field source_field = monitor repeat = collect }
+            field = { target = mot_aa_brigade source = field source_field = mot_aa_brigade repeat = collect }
+            field = { target = motorized_anti_air_brigade source = field source_field = motorized_anti_air_brigade repeat = collect }
+            field = { target = motorized_artillery_brigade source = field source_field = motorized_artillery_brigade repeat = collect }
+            field = { target = motorized_brigade source = field source_field = motorized_brigade repeat = collect }
+            field = { target = multi_role source = field source_field = multi_role repeat = collect }
+            field = { target = naval_bomber source = field source_field = naval_bomber repeat = collect }
+            field = { target = naval_strike source = field source_field = naval_strike repeat = collect }
+            field = { target = paradrop_mission source = field source_field = paradrop_mission repeat = collect }
+            field = { target = paratrooper_brigade source = field source_field = paratrooper_brigade repeat = collect }
+            field = { target = partisan_brigade source = field source_field = partisan_brigade repeat = collect }
+            field = { target = port_strike source = field source_field = port_strike repeat = collect }
+            field = { target = ranger_brigade source = field source_field = ranger_brigade repeat = collect }
+            field = { target = research_bonus_from source = field source_field = research_bonus_from repeat = collect }
+            field = { target = rocket_artillery_brigade source = field source_field = rocket_artillery_brigade repeat = collect }
+            field = { target = rocket_interceptor source = field source_field = rocket_interceptor repeat = collect }
+            field = { target = runway_cratering source = field source_field = runway_cratering repeat = collect }
+            field = { target = sea_defence_ship source = field source_field = sea_defence_ship repeat = collect }
+            field = { target = seaplane source = field source_field = seaplane repeat = collect }
+            field = { target = seaplane_carrier source = field source_field = seaplane_carrier repeat = collect }
+            field = { target = shipborne_attack source = field source_field = shipborne_attack repeat = collect }
+            field = { target = shipborne_bomber source = field source_field = shipborne_bomber repeat = collect }
+            field = { target = sp_anti_air_brigade source = field source_field = sp_anti_air_brigade repeat = collect }
+            field = { target = sp_artillery_brigade source = field source_field = sp_artillery_brigade repeat = collect }
+            field = { target = sp_rct_artillery_brigade source = field source_field = sp_rct_artillery_brigade repeat = collect }
+            field = { target = strategic_bomb source = field source_field = strategic_bomb repeat = collect }
+            field = { target = strategic_bomber source = field source_field = strategic_bomber repeat = collect }
+            field = { target = submarine source = field source_field = submarine repeat = collect }
+            field = { target = super_heavy_armor_brigade source = field source_field = super_heavy_armor_brigade repeat = collect }
+            field = { target = super_heavy_battleship source = field source_field = super_heavy_battleship repeat = collect }
+            field = { target = tactical_bomber source = field source_field = tactical_bomber repeat = collect }
+            field = { target = tank_destroyer_brigade source = field source_field = tank_destroyer_brigade repeat = collect }
+            field = { target = torpedo_boat source = field source_field = torpedo_boat repeat = collect }
+            field = { target = transport_plane source = field source_field = transport_plane repeat = collect }
+            field = { target = transport_ship source = field source_field = transport_ship repeat = collect }
+            field = { target = waffen_brigade source = field source_field = waffen_brigade repeat = collect }
+        }
+        definition = {
+            type = dillen.technology.definition schema_version = 1 item_path = "." item_keys = civil_nuclear_research
+            name_prefix = dillen.technology. duplicate_fields = reject
+            field = { target = source_key source = key }
+            field = { target = additional_offset source = field source_field = additionaL_offset }
+            field = { target = activate_building source = field source_field = activate_building repeat = collect }
+            field = { target = allow source = field source_field = allow repeat = collect key_case = lower_ascii nested_repeat = collect }
+            field = { target = research_bonus_from source = field source_field = research_bonus_from repeat = collect }
+        }
+    }
+    binding = {
+        name = game.static.technology_categories
+        pattern = technology.txt
+        pattern_alias = common/technology.txt
+        content_type = game.technology_categories mode = document text_encoding = UTF-8
+        priority = 20
+        definition = {
+            type = dillen.technology.category_group schema_version = 1 item_path = "."
+            item_keys = theoretical,practical,folders
+            name_prefix = dillen.technology.categories. duplicate_fields = reject
+            field = { target = source_key source = key }
+            field = { target = members source = value }
+        }
+    }
+}

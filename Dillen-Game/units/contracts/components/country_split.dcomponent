@@ -1,0 +1,15 @@
+component_schema = {
+    name = dillen.country.split
+    version = 1
+    fields = {
+        field = { name = remaining kind = decimal required = yes default = 0.0 }
+        field = { name = land_remaining kind = decimal required = yes default = 0.0 }
+        field = { name = stopped kind = boolean required = yes default = no }
+        field = { name = relocated kind = boolean required = yes default = no }
+        field = { name = unit_officers kind = decimal required = yes default = 0.0 }
+        field = { name = source_ratio kind = decimal required = yes default = 0.0 }
+        field = { name = transferred_formations kind = integer required = yes default = 0 }
+        field = { name = transferred_officers kind = decimal required = yes default = 0.0 }
+        field = { name = transferred_manpower kind = decimal required = yes default = 0.0 }
+    }
+}

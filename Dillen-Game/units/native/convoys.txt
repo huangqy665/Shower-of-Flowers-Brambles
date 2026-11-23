@@ -1,0 +1,6 @@
+command = { id = create trigger = { convoy_create_ready = yes } effect = { convoy_create = yes } }
+statistics_command = { id = escorts invoke = explicit effect = { refresh_convoy_escort_requirements = yes } }
+statistics_command = { id = settle invoke = explicit effect = { apply_convoy_settlement = yes } }
+command = { id = allocate trigger = { convoy_route_exists = yes } effect = { convoy_allocate = yes } }
+command = { id = cancel trigger = { convoy_route_exists = yes } effect = { convoy_cancel = yes } }
+command = { id = configure trigger = { convoy_route_exists = yes } effect = { convoy_configure = yes } }

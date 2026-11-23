@@ -1,0 +1,5 @@
+world_command = { id = initialize trigger = { can_initialize_world_history = yes } effect = { initialize_world_history = yes } }
+force_command = { id = initialize trigger = { can_initialize_force_history = yes } effect = { initialize_force_history = yes } }
+query = { id = initialized trigger = { history_initialized = yes } }
+query = { id = empty trigger = { history_empty = yes } }
+query = { id = has_records trigger = { history_has_records = yes } }

@@ -1,0 +1,32 @@
+entity_definition = {
+    name = dillen.force.runtime_node
+    entity_type = dillen.force.node
+    instantiate_initially = no
+    components = {
+        component = {
+            type = dillen.force.node schema_version = 1
+            fields = { key = runtime kind = manifest }
+        }
+        component = { type = dillen.source.initialization schema_version = 1 }
+        component = { type = dillen.force.military schema_version = 1 }
+        component = {
+            type = dillen.force.battle_history schema_version = 1
+            fields = {
+                initialized = yes
+                latest_completed_units = -1
+                latest_completion_sequence = 0
+                latest_completed_battles = { list = {} }
+                participations = { list = {} }
+            }
+        }
+        component = { type = dillen.force.intelligence schema_version = 1 }
+        component = { type = dillen.force.movement schema_version = 1 }
+        component = { type = dillen.force.transport schema_version = 1 }
+        component = { type = dillen.force.sea_air_mission schema_version = 1 }
+        component = { type = dillen.force.sea_air_combat schema_version = 1 }
+        component = { type = dillen.force.air_supply schema_version = 1 }
+        component = { type = dillen.force.modernization schema_version = 1 }
+        component = { type = dillen.force.strategic schema_version = 1 }
+        component = { type = dillen.supply.unit schema_version = 1 }
+    }
+}

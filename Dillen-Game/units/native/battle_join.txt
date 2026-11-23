@@ -1,0 +1,2 @@
+reinforcement = { id = attacker trigger = { can_join = attacker } effect = { join_battle = attacker } }
+reinforcement = { id = defender trigger = { can_join = defender } effect = { join_battle = defender } }

@@ -1,0 +1,30 @@
+source_layout = {
+binding = {
+ name = game.military.actors.country.force operators_from = game.military.actors
+ pattern = native/military_actor_country_force.txt content_type = game.commands mode = document text_encoding = UTF-8
+ interaction = { namespace = dillen.military.actor.country.force item_path = command identity = field:id subject_type = dillen.force.node
+ context_role = { name = actor entity_type = dillen.country cardinality = exactly_one missing = fault }
+ predicate = trigger commit_predicate = trigger effect = effect }
+}
+binding = {
+ name = game.military.actors.country.controller operators_from = game.military.actors
+ pattern = native/military_actor_country_controller.txt content_type = game.commands mode = document text_encoding = UTF-8
+ interaction = { namespace = dillen.military.actor.country.controller item_path = command identity = field:id subject_type = dillen.map.region
+ context_role = { name = actor entity_type = dillen.country cardinality = exactly_one missing = fault }
+ predicate = trigger commit_predicate = trigger effect = effect }
+}
+binding = {
+ name = game.military.actors.rebel.force operators_from = game.military.actors
+ pattern = native/military_actor_rebel_force.txt content_type = game.commands mode = document text_encoding = UTF-8
+ interaction = { namespace = dillen.military.actor.rebel.force item_path = command identity = field:id subject_type = dillen.force.node
+ context_role = { name = actor entity_type = dillen.rebel cardinality = exactly_one missing = fault }
+ predicate = trigger commit_predicate = trigger effect = effect }
+}
+binding = {
+ name = game.military.actors.rebel.controller operators_from = game.military.actors
+ pattern = native/military_actor_rebel_controller.txt content_type = game.commands mode = document text_encoding = UTF-8
+ interaction = { namespace = dillen.military.actor.rebel.controller item_path = command identity = field:id subject_type = dillen.map.region
+ context_role = { name = actor entity_type = dillen.rebel cardinality = exactly_one missing = fault }
+ predicate = trigger commit_predicate = trigger effect = effect }
+}
+}

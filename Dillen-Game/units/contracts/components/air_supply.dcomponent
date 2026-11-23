@@ -1,0 +1,17 @@
+component_schema = {
+ name = dillen.force.air_supply version = 1
+ fields = {
+ field = { name = active kind = boolean required = yes default = no }
+ field = { name = phase kind = string required = yes default = idle }
+ field = { name = reason kind = string required = yes default = idle }
+ field = { name = issuer kind = reference reference_kind = entity reference_type = dillen.country }
+ field = { name = origin kind = reference reference_kind = entity reference_type = dillen.map.region }
+ field = { name = destination kind = reference reference_kind = entity reference_type = dillen.map.region }
+ field = { name = supplies kind = decimal required = yes default = 0.0 }
+ field = { name = fuel kind = decimal required = yes default = 0.0 }
+ field = { name = last_units kind = integer required = yes default = -1 }
+ field = { name = requested kind = object required = yes default = { object = {} } }
+ field = { name = delivered kind = object required = yes default = { object = {} } }
+ }
+}
+

@@ -1,0 +1,118 @@
+source_layout = {
+ binding = {
+ name = game.triggered.inputs
+ pattern = native/triggered_input_requests.txt content_type = game.triggered_input_requests mode = document text_encoding = UTF-8
+operator = {
+ name = refresh_triggered_field role = effect argument_type = string
+ body = {
+ scope = { root = current name = triggered_country required_entity_type = dillen.country }
+ minimum_matches = 1 maximum_matches = 1 require_trigger = yes
+ trigger = { and = { predicate = { compare = { left = "$argument" op = ne right = "" } } predicate = { compare = { left = { aggregate = { reduce = count missing = fault scope = { root = static_definition_type definition_type = dillen.triggered_modifier.definition } } } op = gt right = 0 } } } }
+ sequence = {
+effect_block = {
+ scope = { root = component_owners type = dillen.world.clock name = triggered_clock }
+ minimum_matches = 1 maximum_matches = 1 require_trigger = yes
+ trigger = { compare = { left = { field = { source = component component = dillen.world.clock name = initialized context = triggered_clock } } op = eq right = yes } }
+ sequence = {
+effect_block = {
+ scope = { root = entity_type type = dillen.world.state name = triggered_world }
+ minimum_matches = 1 maximum_matches = 1
+ sequence = {
+set_component_field = { target = triggered_country component = dillen.country.political_values field = triggered_work value = { object = { field = { name = recipient_factions value = { list = {} } } } } }
+effect_block = {
+ scope = { root = named context = triggered_country name = triggered_faction steps = { relation = { type = dillen.country.in_faction direction = outgoing } } }
+ maximum_matches = 1
+ sequence = {
+set_component_field = { target = triggered_country component = dillen.country.political_values field = triggered_work value = { object_set = { object = { field = { source = component component = dillen.country.political_values name = triggered_work context = triggered_country } } key = recipient_factions value = { list_append = { list = { object_get = { object = { field = { source = component component = dillen.country.political_values name = triggered_work context = triggered_country } } key = recipient_factions value_kind = list } } value = { scope_value = triggered_faction } } } } } }
+ }
+}
+effect_block = {
+ scope = { root = collection name = triggered_selection collection = { list = { item = { aggregate = { reduce = collect missing = fault scope = { root = static_definition_type definition_type = dillen.triggered_modifier.definition name = triggered_definition filters = { compare = { left = { object_contains = { object = { definition_fields = { target = { scope_value = triggered_definition } key = "$argument" numeric = decimal } } key = "$argument" } } op = eq right = yes } } } value = { scope_value = triggered_definition } } } } } }
+ minimum_matches = 1 maximum_matches = 1
+ sequence = {
+set_component_field = { target = triggered_country component = dillen.country.political_values field = triggered_fields value = { object_set = { object = { field = { source = component component = dillen.country.political_values name = triggered_fields context = triggered_country } } key = "$argument" value = { object = { field = { name = complete value = no } field = { name = country value = { scope_value = triggered_country } } field = { name = field value = "$argument" } field = { name = valid_at_units value = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = triggered_clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = triggered_clock } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = triggered_clock } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = triggered_clock } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = triggered_clock } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = triggered_clock } } } } } field = { name = day value = { floor = { binary = { left = { binary = { left = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = triggered_clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = triggered_clock } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = triggered_clock } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = triggered_clock } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = triggered_clock } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = triggered_clock } } } } op = mul right = 1.0 } } op = div right = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = triggered_clock } } } } } } } } field = { name = total value = 0.0 } field = { name = catalog_size value = { aggregate = { reduce = count missing = fault scope = { root = collection collection = { object_get = { object = { scope_value = triggered_selection } key = value value_kind = list } } } } } } field = { name = evaluations value = { object = {} } } } } } } }
+effect_block = {
+ scope = { root = collection name = triggered_definition collection = { object_get = { object = { scope_value = triggered_selection } key = value value_kind = list } } }
+ 
+ sequence = {
+set_component_field = { target = triggered_country component = dillen.country.political_values field = triggered_work value = { object_set = { object = { field = { source = component component = dillen.country.political_values name = triggered_work context = triggered_country } } key = matched value = { context_condition = { predicate = potential namespace = dillen.triggered identity = { field = { source = static_definition name = source_key target = { object_get = { object = { scope_value = triggered_definition } key = value value_kind = reference reference_kind = static_definition reference_type = dillen.triggered_modifier.definition } } } } subject = { scope_value = triggered_country } roles = { action_recipient = { scope_value = triggered_country } recipient_faction = { object_get = { object = { field = { source = component component = dillen.country.political_values name = triggered_work context = triggered_country } } key = recipient_factions value_kind = list } } world = { scope_value = triggered_world } } } } } } }
+effect_block = {
+ scope = { root = named context = triggered_country }
+ trigger = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.political_values name = triggered_work context = triggered_country } } key = matched value_kind = boolean } } op = eq right = yes } }
+ sequence = {
+set_component_field = { target = triggered_country component = dillen.country.political_values field = triggered_work value = { object_set = { object = { field = { source = component component = dillen.country.political_values name = triggered_work context = triggered_country } } key = matched value = { context_condition = { predicate = trigger namespace = dillen.triggered identity = { field = { source = static_definition name = source_key target = { object_get = { object = { scope_value = triggered_definition } key = value value_kind = reference reference_kind = static_definition reference_type = dillen.triggered_modifier.definition } } } } subject = { scope_value = triggered_country } roles = { action_recipient = { scope_value = triggered_country } recipient_faction = { object_get = { object = { field = { source = component component = dillen.country.political_values name = triggered_work context = triggered_country } } key = recipient_factions value_kind = list } } world = { scope_value = triggered_world } } } } } } }
+ }
+}
+set_component_field = { target = triggered_country component = dillen.country.political_values field = triggered_fields value = { object_set = { object = { field = { source = component component = dillen.country.political_values name = triggered_fields context = triggered_country } } key = "$argument" value = { object_set = { object = { object_get = { object = { field = { source = component component = dillen.country.political_values name = triggered_fields context = triggered_country } } key = "$argument" value_kind = object } } key = evaluations value = { object_set = { object = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.political_values name = triggered_fields context = triggered_country } } key = "$argument" value_kind = object } } key = evaluations value_kind = object } } key = { field = { source = static_definition name = source_key target = { object_get = { object = { scope_value = triggered_definition } key = value value_kind = reference reference_kind = static_definition reference_type = dillen.triggered_modifier.definition } } } } value = { object = { field = { name = matched value = { object_get = { object = { field = { source = component component = dillen.country.political_values name = triggered_work context = triggered_country } } key = matched value_kind = boolean } } } field = { name = source value = { object = { field = { name = definition value = { object_get = { object = { scope_value = triggered_definition } key = value value_kind = reference reference_kind = static_definition reference_type = dillen.triggered_modifier.definition } } } field = { name = source_key value = { field = { source = static_definition name = source_key target = { object_get = { object = { scope_value = triggered_definition } key = value value_kind = reference reference_kind = static_definition reference_type = dillen.triggered_modifier.definition } } } } } field = { name = namespace value = dillen.triggered } } } } field = { name = contribution value = { object_get = { object = { definition_fields = { target = { object_get = { object = { scope_value = triggered_definition } key = value value_kind = reference reference_kind = static_definition reference_type = dillen.triggered_modifier.definition } } key = "$argument" numeric = decimal } } key = "$argument" value_kind = decimal } } } } } } } } } } } }
+effect_block = {
+ scope = { root = named context = triggered_country }
+ trigger = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.political_values name = triggered_work context = triggered_country } } key = matched value_kind = boolean } } op = eq right = yes } }
+ sequence = {
+set_component_field = { target = triggered_country component = dillen.country.political_values field = triggered_fields value = { object_set = { object = { field = { source = component component = dillen.country.political_values name = triggered_fields context = triggered_country } } key = "$argument" value = { object_set = { object = { object_get = { object = { field = { source = component component = dillen.country.political_values name = triggered_fields context = triggered_country } } key = "$argument" value_kind = object } } key = total value = { binary = { left = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.political_values name = triggered_fields context = triggered_country } } key = "$argument" value_kind = object } } key = total value_kind = decimal } } op = add right = { object_get = { object = { definition_fields = { target = { object_get = { object = { scope_value = triggered_definition } key = value value_kind = reference reference_kind = static_definition reference_type = dillen.triggered_modifier.definition } } key = "$argument" numeric = decimal } } key = "$argument" value_kind = decimal } } } } } } } } }
+ }
+}
+ }
+}
+set_component_field = { target = triggered_country component = dillen.country.political_values field = triggered_fields value = { object_set = { object = { field = { source = component component = dillen.country.political_values name = triggered_fields context = triggered_country } } key = "$argument" value = { object_set = { object = { object_get = { object = { field = { source = component component = dillen.country.political_values name = triggered_fields context = triggered_country } } key = "$argument" value_kind = object } } key = complete value = yes } } } } }
+ }
+}
+set_component_field = { target = triggered_country component = dillen.country.political_values field = triggered_work value = { object = {} } }
+ }
+}
+ }
+}
+ }
+ }
+}
+operator = {
+ name = refresh_triggered_organisation role = effect argument_type = boolean
+ body = {
+ scope = { root = current name = triggered_country required_entity_type = dillen.country }
+ minimum_matches = 1 maximum_matches = 1 require_trigger = yes
+ trigger = { compare = { left = "$argument" op = eq right = yes } }
+ sequence = {
+effect_block = {
+ scope = { root = collection name = triggered_requested_field collection = { list = { item = land_organisation item = naval_organisation item = air_organisation } } }
+ sequence = {
+ apply_effect = { library = game.triggered.inputs operator = refresh_triggered_field target = triggered_country argument = { object_get = { object = { scope_value = triggered_requested_field } key = value value_kind = string } } }
+ }
+}
+effect_block = {
+ scope = { root = component_owners type = dillen.world.clock name = triggered_clock }
+ minimum_matches = 1 maximum_matches = 1
+ sequence = {
+set_component_field = { target = triggered_country component = dillen.country.political_values field = values value = { object_set = { object = { field = { source = component component = dillen.country.political_values name = values context = triggered_country } } key = triggered_organisation value = { object = { field = { name = complete value = yes } field = { name = country value = { scope_value = triggered_country } } field = { name = valid_at_units value = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = triggered_clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = triggered_clock } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = triggered_clock } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = triggered_clock } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = triggered_clock } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = triggered_clock } } } } } field = { name = values value = { object = { field = { name = land_organisation value = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.political_values name = triggered_fields context = triggered_country } } key = land_organisation value_kind = object } } key = total value_kind = decimal } } } field = { name = naval_organisation value = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.political_values name = triggered_fields context = triggered_country } } key = naval_organisation value_kind = object } } key = total value_kind = decimal } } } field = { name = air_organisation value = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.political_values name = triggered_fields context = triggered_country } } key = air_organisation value_kind = object } } key = total value_kind = decimal } } } } } } field = { name = missing value = { list = {} } } field = { name = evaluations value = { object = { field = { name = land_organisation value = { object_get = { object = { field = { source = component component = dillen.country.political_values name = triggered_fields context = triggered_country } } key = land_organisation value_kind = object } } } field = { name = naval_organisation value = { object_get = { object = { field = { source = component component = dillen.country.political_values name = triggered_fields context = triggered_country } } key = naval_organisation value_kind = object } } } field = { name = air_organisation value = { object_get = { object = { field = { source = component component = dillen.country.political_values name = triggered_fields context = triggered_country } } key = air_organisation value_kind = object } } } } } } } } } } }
+ }
+}
+ }
+ }
+}
+operator = {
+ name = refresh_triggered_supply role = effect argument_type = boolean
+ body = {
+ scope = { root = current name = triggered_country required_entity_type = dillen.country }
+ minimum_matches = 1 maximum_matches = 1 require_trigger = yes
+ trigger = { compare = { left = "$argument" op = eq right = yes } }
+ sequence = {
+effect_block = {
+ scope = { root = collection name = triggered_requested_field collection = { list = { item = global_supplies item = supply_consumption item = supply_throughput item = naval_base_efficiency } } }
+ sequence = {
+ apply_effect = { library = game.triggered.inputs operator = refresh_triggered_field target = triggered_country argument = { object_get = { object = { scope_value = triggered_requested_field } key = value value_kind = string } } }
+ }
+}
+set_component_field = { target = triggered_country component = dillen.country.supply field = inputs value = { object_set = { object = { field = { source = component component = dillen.country.supply name = inputs context = triggered_country } } key = triggered_global_supplies value = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.political_values name = triggered_fields context = triggered_country } } key = global_supplies value_kind = object } } key = total value_kind = decimal } } } } }
+set_component_field = { target = triggered_country component = dillen.country.supply field = inputs value = { object_set = { object = { field = { source = component component = dillen.country.supply name = inputs context = triggered_country } } key = triggered_supply_consumption value = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.political_values name = triggered_fields context = triggered_country } } key = supply_consumption value_kind = object } } key = total value_kind = decimal } } } } }
+set_component_field = { target = triggered_country component = dillen.country.supply field = inputs value = { object_set = { object = { field = { source = component component = dillen.country.supply name = inputs context = triggered_country } } key = triggered_supply_throughput value = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.political_values name = triggered_fields context = triggered_country } } key = supply_throughput value_kind = object } } key = total value_kind = decimal } } } } }
+set_component_field = { target = triggered_country component = dillen.country.supply field = inputs value = { object_set = { object = { field = { source = component component = dillen.country.supply name = inputs context = triggered_country } } key = triggered_naval_base_efficiency value = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.political_values name = triggered_fields context = triggered_country } } key = naval_base_efficiency value_kind = object } } key = total value_kind = decimal } } } } }
+effect_block = {
+ scope = { root = component_owners type = dillen.world.clock name = triggered_clock }
+ minimum_matches = 1 maximum_matches = 1
+ sequence = {
+set_component_field = { target = triggered_country component = dillen.country.supply field = inputs value = { object_set = { object = { field = { source = component component = dillen.country.supply name = inputs context = triggered_country } } key = triggered_day value = { floor = { binary = { left = { binary = { left = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = triggered_clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = triggered_clock } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = triggered_clock } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = triggered_clock } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = triggered_clock } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = triggered_clock } } } } op = mul right = 1.0 } } op = div right = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = triggered_clock } } } } } } } } } }
+ }
+}
+ }
+ }
+}
+ }
+}

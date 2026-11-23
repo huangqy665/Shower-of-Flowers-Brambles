@@ -1,0 +1,8 @@
+country_event = {
+ id = convoy_batch is_triggered_only = yes
+ option = { option_id = apply name = BUILD_CONVOY queue_convoy = 1 }
+}
+country_event = {
+ id = escort_batch is_triggered_only = yes
+ option = { option_id = apply name = BUILD_ESCORT queue_escort = 1 }
+}

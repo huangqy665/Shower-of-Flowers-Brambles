@@ -1,0 +1,19 @@
+static_definition_schema = {
+ name = dillen.modernization.rules version = 1
+ fields = {
+  field = { name = cost_factor_raw kind = integer required = yes }
+  field = { name = refit_cost_factor_raw kind = integer required = yes }
+  field = { name = refit_time_factor_raw kind = integer required = yes }
+  field = { name = refit_practical_factor_raw kind = integer required = yes }
+  field = { name = progress_multiplier_raw kind = integer required = yes }
+  field = { name = minimum_progress_raw kind = integer required = yes }
+  field = { name = land_speed_raw kind = integer required = yes }
+  field = { name = naval_speed_raw kind = integer required = yes }
+  field = { name = air_speed_raw kind = integer required = yes }
+  field = { name = minimum_time_factor_raw kind = integer required = yes }
+  field = { name = component_time_raw kind = integer required = yes }
+  field = { name = practice_negative_raw kind = integer required = yes }
+  field = { name = practice_positive_raw kind = integer required = yes }
+  field = { name = practice_cap_raw kind = integer required = yes }
+ }
+}

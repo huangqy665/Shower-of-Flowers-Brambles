@@ -1,0 +1,15 @@
+transport_command = {
+ id = naval_transport
+ trigger = { can_start_naval_transport = yes }
+ effect = { start_naval_transport = yes }
+}
+return_command = {
+ id = return_to_base
+ trigger = { can_request_return = yes }
+ effect = { request_return = yes }
+}
+lifecycle_command = {
+ id = advance
+ invoke = explicit
+ effect = { advance_all = yes }
+}

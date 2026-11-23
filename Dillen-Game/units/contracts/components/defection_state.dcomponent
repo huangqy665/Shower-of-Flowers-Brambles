@@ -1,0 +1,16 @@
+component_schema = {
+ name = dillen.defection.state version = 1
+ fields = {
+  field = { name = last_day kind = integer required = yes default = -1 }
+  field = { name = status kind = string required = yes default = uninitialized }
+  field = { name = visited kind = list required = yes default = { list = {} } }
+  field = { name = work kind = object required = yes default = { object = {} } }
+  field = { name = partition kind = object required = yes default = { object = {} } }
+  field = { name = allocations kind = object required = yes default = { object = {} } }
+  field = { name = origins kind = object required = yes default = { object = {} } }
+  field = { name = receipts kind = list required = yes default = { list = {} } }
+  field = { name = checks kind = integer required = yes default = 0 }
+  field = { name = routes_dirty kind = boolean required = yes default = yes }
+ }
+}
+

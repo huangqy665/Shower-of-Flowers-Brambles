@@ -1,0 +1,11 @@
+command = { id = request_nuclear_strike trigger = { can_request_nuclear = yes } effect = { request_nuclear = yes } }
+statistics_command = { id = record invoke = explicit effect = { record_strategic_event = yes } }
+statistics_command = { id = refresh invoke = explicit effect = { refresh_strategic_statistics = yes } }
+command = { id = request_strategic_bombing trigger = { can_request_strategic = yes } effect = { request_strategic = yes } }
+command = { id = diagnose_nuclear_strike trigger = { can_diagnose = yes } effect = { diagnose_nuclear = yes } }
+query = { id = nuclear_inventory_known trigger = { nuclear_inventory_known = yes } }
+query = { id = nuclear_technology_known trigger = { nuclear_technology_known = yes } }
+query = { id = nuclear_damage_ready trigger = { nuclear_damage_ready = yes } }
+query = { id = nuclear_ready trigger = { can_request_nuclear = yes } }
+query = { id = strategic_entry_ready trigger = { can_request_strategic = yes } }
+query = { id = strategic_resolution_ready trigger = { strategic_damage_rule_bound = yes } }

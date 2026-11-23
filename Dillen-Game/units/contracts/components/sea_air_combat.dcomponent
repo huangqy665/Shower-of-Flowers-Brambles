@@ -1,0 +1,23 @@
+component_schema = {
+ name = dillen.force.sea_air_combat version = 1
+ fields = {
+ field = { name = engagement kind = string required = yes default = "" }
+ field = { name = inputs kind = object required = yes default = { object = {} } }
+ field = { name = inputs_units kind = integer required = yes default = -1 }
+ field = { name = stack_units kind = integer required = yes default = -1 }
+ field = { name = attribute_snapshot kind = object required = yes default = { object = {} } }
+ field = { name = target kind = reference reference_kind = entity reference_type = dillen.force.node }
+ field = { name = target_units kind = integer required = yes default = -1 }
+ field = { name = opponents kind = list required = yes default = { list = {} } }
+ field = { name = opponents_units kind = integer required = yes default = -1 }
+ field = { name = candidates kind = list required = yes default = { list = {} } }
+ field = { name = work kind = object required = yes default = { object = {} } }
+ field = { name = receipt kind = object required = yes default = { object = {} } }
+ field = { name = settlement kind = object required = yes default = { object = {} } }
+ field = { name = last_fire_units kind = integer required = yes default = -1 }
+ field = { name = last_settle_units kind = integer required = yes default = -1 }
+ field = { name = destroy_pending kind = boolean required = yes default = no }
+ field = { name = loss_recorded_units kind = integer required = yes default = -1 }
+ }
+}
+

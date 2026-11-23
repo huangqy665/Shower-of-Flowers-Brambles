@@ -1,0 +1,33 @@
+post = {
+    theatre = { branch = land rank = 4 minimum_subunits = 0 subunit_kind = regiment organisation_retention = 0.5 }
+    armygroup = { branch = land rank = 4 minimum_subunits = 0 subunit_kind = regiment organisation_retention = 0.5 }
+    army = { branch = land rank = 3 minimum_subunits = 0 subunit_kind = regiment organisation_retention = 0.5 }
+    corps = { branch = land rank = 2 minimum_subunits = 0 subunit_kind = regiment organisation_retention = 0.5 }
+    division = { branch = land rank = 1 minimum_subunits = 2 subunit_kind = regiment organisation_retention = 0.5 }
+    navy = { branch = sea rank = 0 minimum_subunits = 0 subunit_kind = ship organisation_retention = 0.5 }
+    air = { branch = air rank = 0 minimum_subunits = 0 subunit_kind = wing organisation_retention = 0.5 }
+}
+assignment = {
+    id = assign
+    trigger = { can_assign_commander = yes }
+    selected = { selected_commander = yes }
+    effect = { assign_commander = yes }
+}
+dismissal = {
+    id = dismiss
+    trigger = { can_dismiss_commander = yes }
+    assigned = { force_has_commander = yes }
+    effect = { dismiss_commander = yes }
+}
+rank_command = {
+    id = promote
+    trigger = { can_change_commander_rank = 1 }
+    assigned = { commander_has_assignment = yes }
+    effect = { change_commander_rank = 1 }
+}
+rank_command = {
+    id = demote
+    trigger = { can_change_commander_rank = -1 }
+    assigned = { commander_has_assignment = yes }
+    effect = { change_commander_rank = -1 }
+}

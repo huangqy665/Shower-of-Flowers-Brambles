@@ -1,0 +1,21 @@
+source_layout = {
+    binding = {
+        name = game.force.initialization
+        pattern = native/initialization.txt
+        content_type = game.force_initialization
+        mode = document
+        text_encoding = UTF-8
+        operators_from = game.events
+        interaction = {
+            namespace = dillen.force.initialization
+            item_path = initializer
+            identity = field:id
+            subject_type = dillen.world.state
+            predicate = trigger
+            commit_predicate = trigger
+            unguarded_invocation_field = invoke
+            unguarded_invocation_value = explicit
+            effect = effect
+        }
+    }
+}

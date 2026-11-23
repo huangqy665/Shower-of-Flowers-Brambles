@@ -1,0 +1,148 @@
+static_definition_schema = {
+ name = dillen.unit.definition version = 1
+ fields = {
+  field = { name = transport kind = boolean }
+  field = { name = amphibious_invasion_speed kind = decimal }
+  field = { name = amphibious_invasion_defence kind = decimal }
+  field = { name = extra_amphibious_defence kind = object fields = {
+   field = { name = heavy_armor_brigade kind = decimal }
+   field = { name = armor_brigade kind = decimal }
+   field = { name = light_armor_brigade kind = decimal }
+   field = { name = mechanized_brigade kind = decimal }
+   field = { name = armored_car_brigade kind = decimal }
+  } }
+  field = { name = can_be_pride kind = boolean }
+  field = { name = source_key kind = string required = yes }
+  field = { name = type kind = string required = yes }
+  field = { name = sprite kind = string }
+  field = { name = unit_group kind = string }
+  field = { name = on_completion kind = string }
+  field = { name = air_attack kind = decimal }
+  field = { name = air_defence kind = decimal }
+  field = { name = air_detection kind = decimal }
+  field = { name = ap_attack kind = decimal }
+  field = { name = armor_value kind = decimal }
+  field = { name = build_cost_ic kind = decimal }
+  field = { name = build_cost_manpower kind = decimal }
+  field = { name = build_time kind = decimal }
+  field = { name = carrier_size kind = decimal }
+  field = { name = combat_width kind = decimal }
+  field = { name = completion_size kind = decimal }
+  field = { name = convoy_attack kind = decimal }
+  field = { name = default_morale kind = decimal }
+  field = { name = default_organisation kind = decimal }
+  field = { name = defensiveness kind = decimal }
+  field = { name = digin_from_tech kind = decimal }
+  field = { name = distance kind = decimal }
+  field = { name = fuel_consumption kind = decimal }
+  field = { name = hard_attack kind = decimal }
+  field = { name = hull kind = decimal }
+  field = { name = max_percentage_of_type kind = decimal }
+  field = { name = max_strength kind = decimal }
+  field = { name = maximum_speed kind = decimal }
+  field = { name = minimum_of_type kind = decimal }
+  field = { name = officers kind = decimal }
+  field = { name = priority kind = decimal }
+  field = { name = radio_strength kind = decimal }
+  field = { name = range kind = decimal }
+  field = { name = repair_cost_multiplier kind = decimal }
+  field = { name = sea_attack kind = decimal }
+  field = { name = sea_defence kind = decimal }
+  field = { name = shore_bombardment kind = decimal }
+  field = { name = soft_attack kind = decimal }
+  field = { name = softness kind = decimal }
+  field = { name = strategic_attack kind = decimal }
+  field = { name = sub_attack kind = decimal }
+  field = { name = sub_detection kind = decimal }
+  field = { name = supply_consumption kind = decimal }
+  field = { name = suppression kind = decimal }
+  field = { name = surface_defence kind = decimal }
+  field = { name = surface_detection kind = decimal }
+  field = { name = toughness kind = decimal }
+  field = { name = transport_capability kind = decimal }
+  field = { name = transport_weight kind = decimal }
+  field = { name = visibility kind = decimal }
+  field = { name = active kind = boolean }
+  field = { name = can_paradrop kind = boolean }
+  field = { name = can_upgrade kind = boolean }
+  field = { name = capital kind = boolean }
+  field = { name = is_armor kind = boolean }
+  field = { name = is_bomber kind = boolean }
+  field = { name = is_buildable kind = boolean }
+  field = { name = is_cag kind = boolean }
+  field = { name = is_mobile kind = boolean }
+  field = { name = is_rocket kind = boolean }
+  field = { name = is_sub kind = boolean }
+  field = { name = usable_by kind = list element = { kind = string } }
+  field = { name = amphibious kind = object fields = {
+   field = { name = attack kind = decimal }
+   field = { name = defence kind = decimal }
+   field = { name = movement kind = decimal }
+  } }
+  field = { name = arctic kind = object fields = {
+   field = { name = attack kind = decimal }
+   field = { name = defence kind = decimal }
+   field = { name = movement kind = decimal }
+  } }
+  field = { name = desert kind = object fields = {
+   field = { name = attack kind = decimal }
+   field = { name = defence kind = decimal }
+   field = { name = movement kind = decimal }
+  } }
+  field = { name = forest kind = object fields = {
+   field = { name = attack kind = decimal }
+   field = { name = defence kind = decimal }
+   field = { name = movement kind = decimal }
+  } }
+  field = { name = fort kind = object fields = {
+   field = { name = attack kind = decimal }
+   field = { name = defence kind = decimal }
+   field = { name = movement kind = decimal }
+  } }
+  field = { name = hills kind = object fields = {
+   field = { name = attack kind = decimal }
+   field = { name = defence kind = decimal }
+   field = { name = movement kind = decimal }
+  } }
+  field = { name = jungle kind = object fields = {
+   field = { name = attack kind = decimal }
+   field = { name = defence kind = decimal }
+   field = { name = movement kind = decimal }
+  } }
+  field = { name = marsh kind = object fields = {
+   field = { name = attack kind = decimal }
+   field = { name = defence kind = decimal }
+   field = { name = movement kind = decimal }
+  } }
+  field = { name = mountain kind = object fields = {
+   field = { name = attack kind = decimal }
+   field = { name = defence kind = decimal }
+   field = { name = movement kind = decimal }
+  } }
+  field = { name = night kind = object fields = {
+   field = { name = attack kind = decimal }
+   field = { name = defence kind = decimal }
+   field = { name = movement kind = decimal }
+  } }
+  field = { name = plains kind = object fields = {
+   field = { name = attack kind = decimal }
+   field = { name = defence kind = decimal }
+   field = { name = movement kind = decimal }
+  } }
+  field = { name = river kind = object fields = {
+   field = { name = attack kind = decimal }
+   field = { name = defence kind = decimal }
+   field = { name = movement kind = decimal }
+  } }
+  field = { name = urban kind = object fields = {
+   field = { name = attack kind = decimal }
+   field = { name = defence kind = decimal }
+   field = { name = movement kind = decimal }
+  } }
+  field = { name = woods kind = object fields = {
+   field = { name = attack kind = decimal }
+   field = { name = defence kind = decimal }
+   field = { name = movement kind = decimal }
+  } }
+ }
+}

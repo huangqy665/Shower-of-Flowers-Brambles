@@ -1,0 +1,6 @@
+component_schema = {
+ name = dillen.world.battle_history version = 1
+ fields = {
+  field = { name = next_completion_sequence kind = integer required = yes default = 0 minimum_number = 0 }
+ }
+}

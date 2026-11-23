@@ -1,0 +1,9 @@
+static_definition_schema = {
+ name = dillen.force.kind.definition version = 1
+ fields = {
+  field = { name = source_key kind = string required = yes }
+  field = { name = branch kind = string required = yes }
+  field = { name = rank kind = integer required = yes }
+  field = { name = reparentable kind = boolean required = yes }
+ }
+}

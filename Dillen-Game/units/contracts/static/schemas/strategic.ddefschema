@@ -1,0 +1,10 @@
+static_definition_schema = {
+ name = dillen.strategic.rules version = 1
+ fields = {
+  field = { name = nuke_unity_impact_raw kind = integer required = yes }
+  field = { name = window_days kind = integer required = yes }
+  field = { name = impact_limit kind = decimal required = yes }
+  field = { name = convoy_raid_impact kind = decimal required = yes }
+  field = { name = evidence kind = string required = yes }
+ }
+}

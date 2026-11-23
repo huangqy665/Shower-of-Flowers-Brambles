@@ -1,0 +1,4 @@
+combat_pipeline = { id = sea_air_hourly_resolution }
+encounter = { id = air hostility = { forces_hostile = yes } trigger = { forces_hostile = yes can_engage_air = yes } effect = { engage_air = yes } }
+lifecycle = { id = advance invoke = explicit effect = { advance_air_all = yes } }
+

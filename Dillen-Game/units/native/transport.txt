@@ -1,0 +1,3 @@
+command = { id = embark trigger = { can_embark = yes } effect = { embark = yes } }
+command = { id = disembark trigger = { can_disembark = yes } effect = { disembark = yes } }
+query = { id = inspect trigger = { can_inspect = yes } effect = { inspect = yes } }

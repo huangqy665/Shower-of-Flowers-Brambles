@@ -1,0 +1,329 @@
+source_layout = {
+binding = {
+name = dillen.commander.commands pattern = native/commanders.txt
+operators_from = dillen.commander.growth
+content_type = game.commands mode = document text_encoding = UTF-8
+definition = {
+type = dillen.commander.post.definition schema_version = 1 item_path = post
+name_prefix = dillen.commander.post. duplicate_fields = reject duplicate_definitions = reject
+field = { target = kind source = key }
+}
+interaction = {
+namespace = dillen.commander.assignment item_path = assignment identity = field:id subject_type = dillen.force.node
+context_role = { name = actor entity_type = dillen.country cardinality = exactly_one missing = fault }
+context_role = { name = commander entity_type = dillen.commander cardinality = exactly_one missing = fault }
+predicate = trigger predicate = selected commit_predicate = trigger effect = effect
+}
+interaction = {
+namespace = dillen.commander.dismissal item_path = dismissal identity = field:id subject_type = dillen.force.node
+context_role = { name = actor entity_type = dillen.country cardinality = exactly_one missing = fault }
+predicate = trigger predicate = assigned commit_predicate = trigger effect = effect
+}
+interaction = {
+namespace = dillen.commander.rank item_path = rank_command identity = field:id subject_type = dillen.commander
+context_role = { name = actor entity_type = dillen.country cardinality = exactly_one missing = fault }
+predicate = trigger predicate = assigned commit_predicate = trigger effect = effect
+}
+operator = {
+name = can_assign_commander role = predicate argument_type = boolean
+predicate_body = {
+exists = { scope = { root = current name = unit } predicate = { exists = { scope = { root = role role = actor name = actor } predicate = { exists = { scope = { root = role role = commander name = commander } predicate = { and = {
+predicate = { compare = { left = "$argument" op = eq right = yes } }
+predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = actor } } op = eq right = yes } }
+predicate = { and = {
+predicate = { and = {
+predicate = { compare = { left = { aggregate = { scope = { root = named context = unit name = owner steps = { relation = { type = dillen.country.force_node direction = incoming } } } reduce = count missing = fault } } op = eq right = 1 } }
+predicate = { exists = { scope = { root = named context = unit name = owner steps = { relation = { type = dillen.country.force_node direction = incoming } } } predicate = { compare = { left = { scope_value = owner } op = eq right = { scope_value = actor } } } } }
+} }
+predicate = { compare = { left = { aggregate = { scope = { root = named context = unit name = incumbent steps = { relation = { type = dillen.force.commander direction = outgoing } } } reduce = count missing = fault } } op = lte right = 1 } }
+predicate = { all = { scope = { root = named context = unit name = incumbent steps = { relation = { type = dillen.force.commander direction = outgoing } } } predicate = { and = {
+predicate = { and = {
+predicate = { compare = { left = { aggregate = { scope = { root = named context = incumbent name = owner steps = { relation = { type = dillen.commander.country direction = outgoing } } } reduce = count missing = fault } } op = eq right = 1 } }
+predicate = { exists = { scope = { root = named context = incumbent name = owner steps = { relation = { type = dillen.commander.country direction = outgoing } } } predicate = { compare = { left = { scope_value = owner } op = eq right = { scope_value = actor } } } } }
+} }
+predicate = { compare = { left = { aggregate = { scope = { root = named context = incumbent name = commanded steps = { relation = { type = dillen.force.commander direction = incoming } } } reduce = count missing = fault } } op = eq right = 1 } }
+} } } }
+} }
+predicate = { and = {
+predicate = { and = {
+predicate = { compare = { left = { aggregate = { scope = { root = named context = commander name = owner steps = { relation = { type = dillen.commander.country direction = outgoing } } } reduce = count missing = fault } } op = eq right = 1 } }
+predicate = { exists = { scope = { root = named context = commander name = owner steps = { relation = { type = dillen.commander.country direction = outgoing } } } predicate = { compare = { left = { scope_value = owner } op = eq right = { scope_value = actor } } } } }
+} }
+predicate = { compare = { left = { aggregate = { scope = { root = named context = commander name = commanded steps = { relation = { type = dillen.force.commander direction = incoming } } } reduce = count missing = fault } } op = lte right = 1 } }
+predicate = { all = { scope = { root = named context = commander name = commanded steps = { relation = { type = dillen.force.commander direction = incoming } } } predicate = { and = {
+predicate = { and = {
+predicate = { compare = { left = { aggregate = { scope = { root = named context = commanded name = owner steps = { relation = { type = dillen.country.force_node direction = incoming } } } reduce = count missing = fault } } op = eq right = 1 } }
+predicate = { exists = { scope = { root = named context = commanded name = owner steps = { relation = { type = dillen.country.force_node direction = incoming } } } predicate = { compare = { left = { scope_value = owner } op = eq right = { scope_value = actor } } } } }
+} }
+predicate = { compare = { left = { aggregate = { scope = { root = named context = commanded name = bound steps = { relation = { type = dillen.force.commander direction = outgoing } } } reduce = count missing = fault } } op = eq right = 1 } }
+} } } }
+} }
+predicate = { compare = { left = { aggregate = { scope = { root = static_definition_type definition_type = dillen.commander.post.definition name = post filters = { compare = { left = { field = { source = static_definition name = kind context = post } } op = eq right = { field = { source = component component = dillen.force.node name = kind context = unit } } } } } reduce = count missing = fault } } op = eq right = 1 } }
+predicate = { compare = { left = { aggregate = { scope = { root = static_definition_type definition_type = dillen.commander.definition name = profile filters = { compare = { left = { scope_value = profile } op = eq right = { field = { source = component component = dillen.source.static_profile name = definition context = commander } } } } } reduce = count missing = fault } } op = eq right = 1 } }
+predicate = { exists = { scope = { root = static_definition_type definition_type = dillen.commander.post.definition name = post filters = { compare = { left = { field = { source = static_definition name = kind context = post } } op = eq right = { field = { source = component component = dillen.force.node name = kind context = unit } } } } } predicate = { exists = { scope = { root = static_definition_type definition_type = dillen.commander.definition name = profile filters = { compare = { left = { scope_value = profile } op = eq right = { field = { source = component component = dillen.source.static_profile name = definition context = commander } } } } } predicate = { and = {
+predicate = { compare = { left = { field = { source = static_definition name = type context = profile } } op = eq right = { field = { source = static_definition name = branch context = post } } } }
+predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.commander.state name = values context = commander } } key = rank value_kind = integer } } op = ne right = 0 } }
+predicate = { or = { predicate = { compare = { left = { field = { source = static_definition name = rank context = post } } op = eq right = 0 } } predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.commander.state name = values context = commander } } key = rank value_kind = integer } } op = eq right = { field = { source = static_definition name = rank context = post } } } } } }
+predicate = { compare = { left = { aggregate = { scope = { root = named context = unit name = subunit steps = { relation = { type = dillen.force.parent direction = incoming } } filters = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = subunit } } op = eq right = { field = { source = static_definition name = subunit_kind context = post } } } } } reduce = count missing = fault } } op = gte right = { field = { source = static_definition name = minimum_subunits context = post } } } }
+predicate = { all = { scope = { root = named context = commander name = commanded steps = { relation = { type = dillen.force.commander direction = incoming } } } predicate = { compare = { left = { scope_value = commanded } op = eq right = { scope_value = unit } } } } }
+predicate = { compare = { left = { field = { source = static_definition name = organisation_retention context = post } } op = gte right = 0.0 } }
+predicate = { compare = { left = { field = { source = static_definition name = organisation_retention context = post } } op = lte right = 1.0 } }
+predicate = { or = { predicate = { exists = { scope = { root = named context = unit name = incumbent steps = { relation = { type = dillen.force.commander direction = outgoing } } } predicate = { compare = { left = { scope_value = incumbent } op = eq right = { scope_value = commander } } } } } predicate = { all = { scope = { root = named context = unit name = subunit steps = { relation = { type = dillen.force.parent direction = incoming } } filters = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = subunit } } op = eq right = { field = { source = static_definition name = subunit_kind context = post } } } } } predicate = { and = {
+predicate = { and = {
+predicate = { compare = { left = { aggregate = { scope = { root = named context = subunit name = owner steps = { relation = { type = dillen.country.force_node direction = incoming } } } reduce = count missing = fault } } op = eq right = 1 } }
+predicate = { exists = { scope = { root = named context = subunit name = owner steps = { relation = { type = dillen.country.force_node direction = incoming } } } predicate = { compare = { left = { scope_value = owner } op = eq right = { scope_value = actor } } } } }
+} }
+predicate = { compare = { left = { field = { source = component component = dillen.force.military name = initialized context = subunit } } op = eq right = yes } }
+predicate = { compare = { left = { field = { source = component component = dillen.force.military name = organisation context = subunit } } op = gte right = 0.0 } }
+} } } } } }
+} } } } } }
+} } } } } } }
+}
+}
+operator = {
+name = assign_commander role = effect argument_type = boolean
+body = {
+scope = { root = current name = unit }
+minimum_matches = 1 maximum_matches = 1 require_trigger = yes
+trigger = { exists = { scope = { root = current name = unit } predicate = { exists = { scope = { root = role role = actor name = actor } predicate = { exists = { scope = { root = role role = commander name = commander } predicate = { and = {
+predicate = { compare = { left = "$argument" op = eq right = yes } }
+predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = actor } } op = eq right = yes } }
+predicate = { and = {
+predicate = { and = {
+predicate = { compare = { left = { aggregate = { scope = { root = named context = unit name = owner steps = { relation = { type = dillen.country.force_node direction = incoming } } } reduce = count missing = fault } } op = eq right = 1 } }
+predicate = { exists = { scope = { root = named context = unit name = owner steps = { relation = { type = dillen.country.force_node direction = incoming } } } predicate = { compare = { left = { scope_value = owner } op = eq right = { scope_value = actor } } } } }
+} }
+predicate = { compare = { left = { aggregate = { scope = { root = named context = unit name = incumbent steps = { relation = { type = dillen.force.commander direction = outgoing } } } reduce = count missing = fault } } op = lte right = 1 } }
+predicate = { all = { scope = { root = named context = unit name = incumbent steps = { relation = { type = dillen.force.commander direction = outgoing } } } predicate = { and = {
+predicate = { and = {
+predicate = { compare = { left = { aggregate = { scope = { root = named context = incumbent name = owner steps = { relation = { type = dillen.commander.country direction = outgoing } } } reduce = count missing = fault } } op = eq right = 1 } }
+predicate = { exists = { scope = { root = named context = incumbent name = owner steps = { relation = { type = dillen.commander.country direction = outgoing } } } predicate = { compare = { left = { scope_value = owner } op = eq right = { scope_value = actor } } } } }
+} }
+predicate = { compare = { left = { aggregate = { scope = { root = named context = incumbent name = commanded steps = { relation = { type = dillen.force.commander direction = incoming } } } reduce = count missing = fault } } op = eq right = 1 } }
+} } } }
+} }
+predicate = { and = {
+predicate = { and = {
+predicate = { compare = { left = { aggregate = { scope = { root = named context = commander name = owner steps = { relation = { type = dillen.commander.country direction = outgoing } } } reduce = count missing = fault } } op = eq right = 1 } }
+predicate = { exists = { scope = { root = named context = commander name = owner steps = { relation = { type = dillen.commander.country direction = outgoing } } } predicate = { compare = { left = { scope_value = owner } op = eq right = { scope_value = actor } } } } }
+} }
+predicate = { compare = { left = { aggregate = { scope = { root = named context = commander name = commanded steps = { relation = { type = dillen.force.commander direction = incoming } } } reduce = count missing = fault } } op = lte right = 1 } }
+predicate = { all = { scope = { root = named context = commander name = commanded steps = { relation = { type = dillen.force.commander direction = incoming } } } predicate = { and = {
+predicate = { and = {
+predicate = { compare = { left = { aggregate = { scope = { root = named context = commanded name = owner steps = { relation = { type = dillen.country.force_node direction = incoming } } } reduce = count missing = fault } } op = eq right = 1 } }
+predicate = { exists = { scope = { root = named context = commanded name = owner steps = { relation = { type = dillen.country.force_node direction = incoming } } } predicate = { compare = { left = { scope_value = owner } op = eq right = { scope_value = actor } } } } }
+} }
+predicate = { compare = { left = { aggregate = { scope = { root = named context = commanded name = bound steps = { relation = { type = dillen.force.commander direction = outgoing } } } reduce = count missing = fault } } op = eq right = 1 } }
+} } } }
+} }
+predicate = { compare = { left = { aggregate = { scope = { root = static_definition_type definition_type = dillen.commander.post.definition name = post filters = { compare = { left = { field = { source = static_definition name = kind context = post } } op = eq right = { field = { source = component component = dillen.force.node name = kind context = unit } } } } } reduce = count missing = fault } } op = eq right = 1 } }
+predicate = { compare = { left = { aggregate = { scope = { root = static_definition_type definition_type = dillen.commander.definition name = profile filters = { compare = { left = { scope_value = profile } op = eq right = { field = { source = component component = dillen.source.static_profile name = definition context = commander } } } } } reduce = count missing = fault } } op = eq right = 1 } }
+predicate = { exists = { scope = { root = static_definition_type definition_type = dillen.commander.post.definition name = post filters = { compare = { left = { field = { source = static_definition name = kind context = post } } op = eq right = { field = { source = component component = dillen.force.node name = kind context = unit } } } } } predicate = { exists = { scope = { root = static_definition_type definition_type = dillen.commander.definition name = profile filters = { compare = { left = { scope_value = profile } op = eq right = { field = { source = component component = dillen.source.static_profile name = definition context = commander } } } } } predicate = { and = {
+predicate = { compare = { left = { field = { source = static_definition name = type context = profile } } op = eq right = { field = { source = static_definition name = branch context = post } } } }
+predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.commander.state name = values context = commander } } key = rank value_kind = integer } } op = ne right = 0 } }
+predicate = { or = { predicate = { compare = { left = { field = { source = static_definition name = rank context = post } } op = eq right = 0 } } predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.commander.state name = values context = commander } } key = rank value_kind = integer } } op = eq right = { field = { source = static_definition name = rank context = post } } } } } }
+predicate = { compare = { left = { aggregate = { scope = { root = named context = unit name = subunit steps = { relation = { type = dillen.force.parent direction = incoming } } filters = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = subunit } } op = eq right = { field = { source = static_definition name = subunit_kind context = post } } } } } reduce = count missing = fault } } op = gte right = { field = { source = static_definition name = minimum_subunits context = post } } } }
+predicate = { all = { scope = { root = named context = commander name = commanded steps = { relation = { type = dillen.force.commander direction = incoming } } } predicate = { compare = { left = { scope_value = commanded } op = eq right = { scope_value = unit } } } } }
+predicate = { compare = { left = { field = { source = static_definition name = organisation_retention context = post } } op = gte right = 0.0 } }
+predicate = { compare = { left = { field = { source = static_definition name = organisation_retention context = post } } op = lte right = 1.0 } }
+predicate = { or = { predicate = { exists = { scope = { root = named context = unit name = incumbent steps = { relation = { type = dillen.force.commander direction = outgoing } } } predicate = { compare = { left = { scope_value = incumbent } op = eq right = { scope_value = commander } } } } } predicate = { all = { scope = { root = named context = unit name = subunit steps = { relation = { type = dillen.force.parent direction = incoming } } filters = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = subunit } } op = eq right = { field = { source = static_definition name = subunit_kind context = post } } } } } predicate = { and = {
+predicate = { and = {
+predicate = { compare = { left = { aggregate = { scope = { root = named context = subunit name = owner steps = { relation = { type = dillen.country.force_node direction = incoming } } } reduce = count missing = fault } } op = eq right = 1 } }
+predicate = { exists = { scope = { root = named context = subunit name = owner steps = { relation = { type = dillen.country.force_node direction = incoming } } } predicate = { compare = { left = { scope_value = owner } op = eq right = { scope_value = actor } } } } }
+} }
+predicate = { compare = { left = { field = { source = component component = dillen.force.military name = initialized context = subunit } } op = eq right = yes } }
+predicate = { compare = { left = { field = { source = component component = dillen.force.military name = organisation context = subunit } } op = gte right = 0.0 } }
+} } } } } }
+} } } } } }
+} } } } } } } }
+sequence = {
+effect_block = {
+scope = { root = role role = commander name = commander }
+minimum_matches = 1 maximum_matches = 1
+trigger = { not = { predicate = { exists = { scope = { root = named context = unit name = incumbent steps = { relation = { type = dillen.force.commander direction = outgoing } } } predicate = { compare = { left = { scope_value = incumbent } op = eq right = { scope_value = commander } } } } } } }
+sequence = {
+effect_block = {
+scope = { root = static_definition_type definition_type = dillen.commander.post.definition name = post filters = { compare = { left = { field = { source = static_definition name = kind context = post } } op = eq right = { field = { source = component component = dillen.force.node name = kind context = unit } } } } }
+minimum_matches = 1 maximum_matches = 1
+sequence = {
+effect_block = {
+scope = { root = named context = unit name = incumbent steps = { relation = { type = dillen.force.commander direction = outgoing } } }
+maximum_matches = 1
+sequence = {
+remove_relation = { relation = dillen.force.commander source = unit target = incumbent }
+}
+}
+add_relation = { relation = dillen.force.commander source = unit target = commander }
+effect_block = {
+scope = { root = named context = unit name = subunit steps = { relation = { type = dillen.force.parent direction = incoming } } filters = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = subunit } } op = eq right = { field = { source = static_definition name = subunit_kind context = post } } } } }
+
+sequence = {
+set_component_field = { target = subunit component = dillen.force.military field = organisation value = { binary = { left = { field = { source = component component = dillen.force.military name = organisation context = subunit } } op = mul right = { field = { source = static_definition name = organisation_retention context = post } } } } }
+}
+}
+}
+}
+}
+}
+}
+}
+}
+operator = {
+name = selected_commander role = predicate argument_type = boolean
+predicate_body = {
+exists = { scope = { root = current name = unit } predicate = { exists = { scope = { root = role role = commander name = commander } predicate = { and = {
+predicate = { compare = { left = "$argument" op = eq right = yes } }
+predicate = { exists = { scope = { root = named context = unit name = incumbent steps = { relation = { type = dillen.force.commander direction = outgoing } } } predicate = { compare = { left = { scope_value = incumbent } op = eq right = { scope_value = commander } } } } }
+} } } } }
+}
+}
+operator = {
+name = can_dismiss_commander role = predicate argument_type = boolean
+predicate_body = {
+exists = { scope = { root = current name = unit } predicate = { exists = { scope = { root = role role = actor name = actor } predicate = { and = {
+predicate = { compare = { left = "$argument" op = eq right = yes } }
+predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = actor } } op = eq right = yes } }
+predicate = { and = {
+predicate = { and = {
+predicate = { compare = { left = { aggregate = { scope = { root = named context = unit name = owner steps = { relation = { type = dillen.country.force_node direction = incoming } } } reduce = count missing = fault } } op = eq right = 1 } }
+predicate = { exists = { scope = { root = named context = unit name = owner steps = { relation = { type = dillen.country.force_node direction = incoming } } } predicate = { compare = { left = { scope_value = owner } op = eq right = { scope_value = actor } } } } }
+} }
+predicate = { compare = { left = { aggregate = { scope = { root = named context = unit name = incumbent steps = { relation = { type = dillen.force.commander direction = outgoing } } } reduce = count missing = fault } } op = lte right = 1 } }
+predicate = { all = { scope = { root = named context = unit name = incumbent steps = { relation = { type = dillen.force.commander direction = outgoing } } } predicate = { and = {
+predicate = { and = {
+predicate = { compare = { left = { aggregate = { scope = { root = named context = incumbent name = owner steps = { relation = { type = dillen.commander.country direction = outgoing } } } reduce = count missing = fault } } op = eq right = 1 } }
+predicate = { exists = { scope = { root = named context = incumbent name = owner steps = { relation = { type = dillen.commander.country direction = outgoing } } } predicate = { compare = { left = { scope_value = owner } op = eq right = { scope_value = actor } } } } }
+} }
+predicate = { compare = { left = { aggregate = { scope = { root = named context = incumbent name = commanded steps = { relation = { type = dillen.force.commander direction = incoming } } } reduce = count missing = fault } } op = eq right = 1 } }
+} } } }
+} }
+predicate = { compare = { left = { aggregate = { scope = { root = named context = unit name = incumbent steps = { relation = { type = dillen.force.commander direction = outgoing } } } reduce = count missing = fault } } op = eq right = 1 } }
+} } } } }
+}
+}
+operator = {
+name = dismiss_commander role = effect argument_type = boolean
+body = {
+scope = { root = current name = unit }
+minimum_matches = 1 maximum_matches = 1 require_trigger = yes
+trigger = { exists = { scope = { root = current name = unit } predicate = { exists = { scope = { root = role role = actor name = actor } predicate = { and = {
+predicate = { compare = { left = "$argument" op = eq right = yes } }
+predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = actor } } op = eq right = yes } }
+predicate = { and = {
+predicate = { and = {
+predicate = { compare = { left = { aggregate = { scope = { root = named context = unit name = owner steps = { relation = { type = dillen.country.force_node direction = incoming } } } reduce = count missing = fault } } op = eq right = 1 } }
+predicate = { exists = { scope = { root = named context = unit name = owner steps = { relation = { type = dillen.country.force_node direction = incoming } } } predicate = { compare = { left = { scope_value = owner } op = eq right = { scope_value = actor } } } } }
+} }
+predicate = { compare = { left = { aggregate = { scope = { root = named context = unit name = incumbent steps = { relation = { type = dillen.force.commander direction = outgoing } } } reduce = count missing = fault } } op = lte right = 1 } }
+predicate = { all = { scope = { root = named context = unit name = incumbent steps = { relation = { type = dillen.force.commander direction = outgoing } } } predicate = { and = {
+predicate = { and = {
+predicate = { compare = { left = { aggregate = { scope = { root = named context = incumbent name = owner steps = { relation = { type = dillen.commander.country direction = outgoing } } } reduce = count missing = fault } } op = eq right = 1 } }
+predicate = { exists = { scope = { root = named context = incumbent name = owner steps = { relation = { type = dillen.commander.country direction = outgoing } } } predicate = { compare = { left = { scope_value = owner } op = eq right = { scope_value = actor } } } } }
+} }
+predicate = { compare = { left = { aggregate = { scope = { root = named context = incumbent name = commanded steps = { relation = { type = dillen.force.commander direction = incoming } } } reduce = count missing = fault } } op = eq right = 1 } }
+} } } }
+} }
+predicate = { compare = { left = { aggregate = { scope = { root = named context = unit name = incumbent steps = { relation = { type = dillen.force.commander direction = outgoing } } } reduce = count missing = fault } } op = eq right = 1 } }
+} } } } } }
+sequence = { effect_block = {
+scope = { root = named context = unit name = incumbent steps = { relation = { type = dillen.force.commander direction = outgoing } } }
+maximum_matches = 1
+sequence = {
+remove_relation = { relation = dillen.force.commander source = unit target = incumbent }
+}
+} }
+}
+}
+operator = {
+name = force_has_commander role = predicate argument_type = boolean
+predicate_body = {
+exists = { scope = { root = current name = unit } predicate = { and = {
+predicate = { compare = { left = "$argument" op = eq right = yes } }
+predicate = { compare = { left = { aggregate = { scope = { root = named context = unit name = incumbent steps = { relation = { type = dillen.force.commander direction = outgoing } } } reduce = count missing = fault } } op = eq right = 1 } }
+} } }
+}
+}
+operator = {
+name = can_change_commander_rank role = predicate argument_type = integer
+predicate_body = {
+exists = { scope = { root = current name = commander } predicate = { exists = { scope = { root = role role = actor name = actor } predicate = { and = {
+predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = actor } } op = eq right = yes } }
+predicate = { and = {
+predicate = { and = {
+predicate = { compare = { left = { aggregate = { scope = { root = named context = commander name = owner steps = { relation = { type = dillen.commander.country direction = outgoing } } } reduce = count missing = fault } } op = eq right = 1 } }
+predicate = { exists = { scope = { root = named context = commander name = owner steps = { relation = { type = dillen.commander.country direction = outgoing } } } predicate = { compare = { left = { scope_value = owner } op = eq right = { scope_value = actor } } } } }
+} }
+predicate = { compare = { left = { aggregate = { scope = { root = named context = commander name = commanded steps = { relation = { type = dillen.force.commander direction = incoming } } } reduce = count missing = fault } } op = lte right = 1 } }
+predicate = { all = { scope = { root = named context = commander name = commanded steps = { relation = { type = dillen.force.commander direction = incoming } } } predicate = { and = {
+predicate = { and = {
+predicate = { compare = { left = { aggregate = { scope = { root = named context = commanded name = owner steps = { relation = { type = dillen.country.force_node direction = incoming } } } reduce = count missing = fault } } op = eq right = 1 } }
+predicate = { exists = { scope = { root = named context = commanded name = owner steps = { relation = { type = dillen.country.force_node direction = incoming } } } predicate = { compare = { left = { scope_value = owner } op = eq right = { scope_value = actor } } } } }
+} }
+predicate = { compare = { left = { aggregate = { scope = { root = named context = commanded name = bound steps = { relation = { type = dillen.force.commander direction = outgoing } } } reduce = count missing = fault } } op = eq right = 1 } }
+} } } }
+} }
+predicate = { or = { predicate = { compare = { left = "$argument" op = eq right = 1 } } predicate = { compare = { left = "$argument" op = eq right = -1 } } } }
+predicate = { compare = { left = { binary = { left = { object_get = { object = { field = { source = component component = dillen.commander.state name = values context = commander } } key = rank value_kind = integer } } op = add right = "$argument" } } op = gte right = 1 } }
+predicate = { compare = { left = { binary = { left = { object_get = { object = { field = { source = component component = dillen.commander.state name = values context = commander } } key = rank value_kind = integer } } op = add right = "$argument" } } op = lte right = 4 } }
+predicate = { compare = { left = { aggregate = { scope = { root = static_definition_type definition_type = dillen.commander.definition name = profile filters = { compare = { left = { scope_value = profile } op = eq right = { field = { source = component component = dillen.source.static_profile name = definition context = commander } } } } } reduce = count missing = fault } } op = eq right = 1 } }
+predicate = { exists = { scope = { root = static_definition_type definition_type = dillen.commander.definition name = profile filters = { compare = { left = { scope_value = profile } op = eq right = { field = { source = component component = dillen.source.static_profile name = definition context = commander } } } } } predicate = { or = { predicate = { compare = { left = { field = { source = static_definition name = type context = profile } } op = eq right = land } } predicate = { compare = { left = { field = { source = static_definition name = type context = profile } } op = eq right = sea } } predicate = { compare = { left = { field = { source = static_definition name = type context = profile } } op = eq right = air } } } } } }
+} } } } }
+}
+}
+operator = {
+name = change_commander_rank role = effect argument_type = integer
+body = {
+scope = { root = current name = commander }
+minimum_matches = 1 maximum_matches = 1 require_trigger = yes
+trigger = { exists = { scope = { root = current name = commander } predicate = { exists = { scope = { root = role role = actor name = actor } predicate = { and = {
+predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = actor } } op = eq right = yes } }
+predicate = { and = {
+predicate = { and = {
+predicate = { compare = { left = { aggregate = { scope = { root = named context = commander name = owner steps = { relation = { type = dillen.commander.country direction = outgoing } } } reduce = count missing = fault } } op = eq right = 1 } }
+predicate = { exists = { scope = { root = named context = commander name = owner steps = { relation = { type = dillen.commander.country direction = outgoing } } } predicate = { compare = { left = { scope_value = owner } op = eq right = { scope_value = actor } } } } }
+} }
+predicate = { compare = { left = { aggregate = { scope = { root = named context = commander name = commanded steps = { relation = { type = dillen.force.commander direction = incoming } } } reduce = count missing = fault } } op = lte right = 1 } }
+predicate = { all = { scope = { root = named context = commander name = commanded steps = { relation = { type = dillen.force.commander direction = incoming } } } predicate = { and = {
+predicate = { and = {
+predicate = { compare = { left = { aggregate = { scope = { root = named context = commanded name = owner steps = { relation = { type = dillen.country.force_node direction = incoming } } } reduce = count missing = fault } } op = eq right = 1 } }
+predicate = { exists = { scope = { root = named context = commanded name = owner steps = { relation = { type = dillen.country.force_node direction = incoming } } } predicate = { compare = { left = { scope_value = owner } op = eq right = { scope_value = actor } } } } }
+} }
+predicate = { compare = { left = { aggregate = { scope = { root = named context = commanded name = bound steps = { relation = { type = dillen.force.commander direction = outgoing } } } reduce = count missing = fault } } op = eq right = 1 } }
+} } } }
+} }
+predicate = { or = { predicate = { compare = { left = "$argument" op = eq right = 1 } } predicate = { compare = { left = "$argument" op = eq right = -1 } } } }
+predicate = { compare = { left = { binary = { left = { object_get = { object = { field = { source = component component = dillen.commander.state name = values context = commander } } key = rank value_kind = integer } } op = add right = "$argument" } } op = gte right = 1 } }
+predicate = { compare = { left = { binary = { left = { object_get = { object = { field = { source = component component = dillen.commander.state name = values context = commander } } key = rank value_kind = integer } } op = add right = "$argument" } } op = lte right = 4 } }
+predicate = { compare = { left = { aggregate = { scope = { root = static_definition_type definition_type = dillen.commander.definition name = profile filters = { compare = { left = { scope_value = profile } op = eq right = { field = { source = component component = dillen.source.static_profile name = definition context = commander } } } } } reduce = count missing = fault } } op = eq right = 1 } }
+predicate = { exists = { scope = { root = static_definition_type definition_type = dillen.commander.definition name = profile filters = { compare = { left = { scope_value = profile } op = eq right = { field = { source = component component = dillen.source.static_profile name = definition context = commander } } } } } predicate = { or = { predicate = { compare = { left = { field = { source = static_definition name = type context = profile } } op = eq right = land } } predicate = { compare = { left = { field = { source = static_definition name = type context = profile } } op = eq right = sea } } predicate = { compare = { left = { field = { source = static_definition name = type context = profile } } op = eq right = air } } } } } }
+} } } } } }
+sequence = {
+effect_block = {
+scope = { root = static_definition_type definition_type = dillen.commander.definition name = profile filters = { compare = { left = { scope_value = profile } op = eq right = { field = { source = component component = dillen.source.static_profile name = definition context = commander } } } } }
+minimum_matches = 1 maximum_matches = 1
+trigger = { compare = { left = { field = { source = static_definition name = type context = profile } } op = eq right = land } }
+sequence = {
+effect_block = {
+scope = { root = named context = commander name = commanded steps = { relation = { type = dillen.force.commander direction = incoming } } }
+maximum_matches = 1
+sequence = {
+remove_relation = { relation = dillen.force.commander source = commanded target = commander }
+}
+}
+}
+}
+set_component_field = { target = commander component = dillen.commander.state field = values value = { object_set = { object = { field = { source = component component = dillen.commander.state name = values context = commander } } key = rank value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.commander.state name = values context = commander } } key = rank value_kind = integer } } op = add right = "$argument" } } } } }
+}
+}
+}
+operator = {
+name = commander_has_assignment role = predicate argument_type = boolean
+predicate_body = {
+exists = { scope = { root = current name = commander } predicate = { and = {
+predicate = { compare = { left = "$argument" op = eq right = yes } }
+predicate = { compare = { left = { aggregate = { scope = { root = named context = commander name = commanded steps = { relation = { type = dillen.force.commander direction = incoming } } } reduce = count missing = fault } } op = eq right = 1 } }
+} } }
+}
+}
+}
+}

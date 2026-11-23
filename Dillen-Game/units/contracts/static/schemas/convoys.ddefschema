@@ -1,0 +1,14 @@
+static_definition_schema = {
+    name = dillen.convoys.rules version = 1
+    fields = {
+        field = { name = ship_numerator kind = integer required = yes }
+        field = { name = ship_denominator kind = integer required = yes }
+        field = { name = port_efficiency kind = decimal required = yes }
+        field = { name = gates kind = list required = yes element = { kind = object fields = {
+            field = { name = key kind = string required = yes }
+            field = { name = sea kind = integer required = yes }
+            field = { name = blocker kind = integer required = yes }
+        } } }
+        field = { name = provenance kind = string required = yes }
+    }
+}

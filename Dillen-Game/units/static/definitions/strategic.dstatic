@@ -1,0 +1,10 @@
+static_definition = {
+ name = dillen.strategic.phase08 type = dillen.strategic.rules schema_version = 1
+ fields = {
+  nuke_unity_impact_raw = 1000
+  window_days = 7
+  impact_limit = 2.0
+  convoy_raid_impact = -0.5
+  evidence = "common/defines.lua NUKE_UNITY_IMPACT=1.0 STRAT_CONVOY_DAMAGE=-0.5; 00593C30,004F8B80,00530950,00530CA0,005D1250; phase15 D12 and open_items_final P08-24 closed in phase10; a742e7ff65d90c1195f437431aa5eb4fbfdc2d1fd8ddaf7e86fcc96a0eb2ec47"
+ }
+}

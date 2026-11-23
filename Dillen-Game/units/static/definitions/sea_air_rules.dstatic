@@ -1,0 +1,34 @@
+static_definition = {
+ name = dillen.sea_air.native type = dillen.sea_air.rules schema_version = 1
+ fields = {
+ air_supply_factor = 0.5
+ naval_stack_limit = 16.0
+ naval_stack_multiplier = 0.04
+ naval_stack_maximum = 0.8
+ avoid_undefended = 48
+ air_org_dice = 9
+ air_str_dice = 4
+ air_critical_chance = 10
+ air_critical_multiplier = 10.0
+ air_org_damage = 12.5
+ air_str_damage = 10.0
+ air_cag_org_damage = 0.75
+ air_cag_str_damage = 0.75
+ naval_org_dice = 1
+ naval_str_dice = 10
+ naval_critical_chance = 10
+ naval_critical_multiplier = 10.0
+ naval_org_damage = 1.0
+ naval_str_damage = 0.12
+ naval_stack_org_faces = 5.0
+ naval_stack_str_faces = 3.0
+ naval_convoy_str_divisor = 80.0
+ naval_convoy_org_multiplier = 2.0
+ pending_scale = 0.01
+ destruction_threshold = 0.1
+ defeat_strength = 0.01
+ defeat_organisation = 1.0
+ minimum_hours = 4
+ }
+}
+

@@ -1,0 +1,2 @@
+command = { id = score invoke = explicit effect = { score_pocket = yes } }
+command = { id = daily invoke = explicit effect = { daily_check = yes } }

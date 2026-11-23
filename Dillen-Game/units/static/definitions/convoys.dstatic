@@ -1,0 +1,16 @@
+static_definition = {
+    name = dillen.convoys.native type = dillen.convoys.rules schema_version = 1
+    fields = {
+        ship_numerator = 33
+        ship_denominator = 1000
+        port_efficiency = 6.0
+        gates = { list = {
+            item = { object = { key = suez sea = 11381 blocker = 5612 } }
+            item = { object = { key = panama sea = 11383 blocker = 7717 } }
+            item = { object = { key = baltic sea = 10517 blocker = 1482 } }
+            item = { object = { key = blacksea sea = 11382 blocker = 4503 } }
+            item = { object = { key = gibraltar sea = 10559 blocker = 5191 } }
+        } }
+        provenance = "HOI3 a742e7ff65d90c1195f437431aa5eb4fbfdc2d1fd8ddaf7e86fcc96a0eb2ec47; 004C7320,004A7E30,004A7F80,004C7450; phase14 Q12 and phase15 open_items_final P08-15; common/defines.lua"
+    }
+}

@@ -1,0 +1,1567 @@
+source_layout = {
+    binding = {
+        name = game.technology.model_order
+        pattern = "models/load_order.txt" pattern_alias = "units/models/load_order.txt"
+        content_type = game.technology_model_order mode = document text_encoding = UTF-8 priority = 30
+    }
+    binding = {
+        name = game.technology.models.jap.planes
+        pattern = "units/models/JAP - Planes.txt" pattern_alias = "models/JAP - Planes.txt"
+        content_type = game.technology_models mode = document text_encoding = UTF-8 priority = 30
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = interceptor.0
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = interceptor }
+            field = { target = model source = constant value = 0 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = interceptor.1
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = interceptor }
+            field = { target = model source = constant value = 1 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = interceptor.2
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = interceptor }
+            field = { target = model source = constant value = 2 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = interceptor.3
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = interceptor }
+            field = { target = model source = constant value = 3 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = interceptor.4
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = interceptor }
+            field = { target = model source = constant value = 4 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = interceptor.5
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = interceptor }
+            field = { target = model source = constant value = 5 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = interceptor.6
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = interceptor }
+            field = { target = model source = constant value = 6 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = multi_role.0
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = multi_role }
+            field = { target = model source = constant value = 0 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = multi_role.1
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = multi_role }
+            field = { target = model source = constant value = 1 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = multi_role.2
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = multi_role }
+            field = { target = model source = constant value = 2 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = cas.0
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = cas }
+            field = { target = model source = constant value = 0 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = cas.1
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = cas }
+            field = { target = model source = constant value = 1 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = cas.2
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = cas }
+            field = { target = model source = constant value = 2 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = tactical_bomber.0
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = tactical_bomber }
+            field = { target = model source = constant value = 0 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = tactical_bomber.1
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = tactical_bomber }
+            field = { target = model source = constant value = 1 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = tactical_bomber.2
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = tactical_bomber }
+            field = { target = model source = constant value = 2 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = tactical_bomber.3
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = tactical_bomber }
+            field = { target = model source = constant value = 3 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = tactical_bomber.4
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = tactical_bomber }
+            field = { target = model source = constant value = 4 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = tactical_bomber.5
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = tactical_bomber }
+            field = { target = model source = constant value = 5 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = naval_bomber.0
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = naval_bomber }
+            field = { target = model source = constant value = 0 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = naval_bomber.1
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = naval_bomber }
+            field = { target = model source = constant value = 1 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = naval_bomber.2
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = naval_bomber }
+            field = { target = model source = constant value = 2 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = naval_bomber.3
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = naval_bomber }
+            field = { target = model source = constant value = 3 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = strategic_bomber.0
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = strategic_bomber }
+            field = { target = model source = constant value = 0 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = strategic_bomber.1
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = strategic_bomber }
+            field = { target = model source = constant value = 1 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = strategic_bomber.2
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = strategic_bomber }
+            field = { target = model source = constant value = 2 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = transport_plane.0
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = transport_plane }
+            field = { target = model source = constant value = 0 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = transport_plane.1
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = transport_plane }
+            field = { target = model source = constant value = 1 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = transport_plane.2
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = transport_plane }
+            field = { target = model source = constant value = 2 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = cag.0
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = cag }
+            field = { target = model source = constant value = 0 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = cag.1
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = cag }
+            field = { target = model source = constant value = 1 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = cag.2
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = cag }
+            field = { target = model source = constant value = 2 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = cag.3
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = cag }
+            field = { target = model source = constant value = 3 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = cag.4
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = cag }
+            field = { target = model source = constant value = 4 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = seaplane.1
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = seaplane }
+            field = { target = model source = constant value = 1 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = shipborne_attack.0
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = shipborne_attack }
+            field = { target = model source = constant value = 0 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = shipborne_attack.1
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = shipborne_attack }
+            field = { target = model source = constant value = 1 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = shipborne_attack.2
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = shipborne_attack }
+            field = { target = model source = constant value = 2 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = shipborne_attack.3
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = shipborne_attack }
+            field = { target = model source = constant value = 3 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = shipborne_attack.4
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = shipborne_attack }
+            field = { target = model source = constant value = 4 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = shipborne_bomber.0
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = shipborne_bomber }
+            field = { target = model source = constant value = 0 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = shipborne_bomber.1
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = shipborne_bomber }
+            field = { target = model source = constant value = 1 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = shipborne_bomber.2
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = shipborne_bomber }
+            field = { target = model source = constant value = 2 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = shipborne_bomber.3
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = shipborne_bomber }
+            field = { target = model source = constant value = 3 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = shipborne_bomber.4
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = shipborne_bomber }
+            field = { target = model source = constant value = 4 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+    }
+    binding = {
+        name = game.technology.models.jap.ships
+        pattern = "units/models/JAP - Ships.txt" pattern_alias = "models/JAP - Ships.txt"
+        content_type = game.technology_models mode = document text_encoding = UTF-8 priority = 30
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = destroyer.0
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = destroyer }
+            field = { target = model source = constant value = 0 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = destroyer.1
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = destroyer }
+            field = { target = model source = constant value = 1 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = destroyer.2
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = destroyer }
+            field = { target = model source = constant value = 2 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = destroyer.3
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = destroyer }
+            field = { target = model source = constant value = 3 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = light_cruiser.0
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = light_cruiser }
+            field = { target = model source = constant value = 0 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = light_cruiser.1
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = light_cruiser }
+            field = { target = model source = constant value = 1 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = light_cruiser.2
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = light_cruiser }
+            field = { target = model source = constant value = 2 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = heavy_cruiser.1
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = heavy_cruiser }
+            field = { target = model source = constant value = 1 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = heavy_cruiser.2
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = heavy_cruiser }
+            field = { target = model source = constant value = 2 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = battlecruiser.0
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = battlecruiser }
+            field = { target = model source = constant value = 0 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = battlecruiser.1
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = battlecruiser }
+            field = { target = model source = constant value = 1 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = battlecruiser.2
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = battlecruiser }
+            field = { target = model source = constant value = 2 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = battlecruiser.4
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = battlecruiser }
+            field = { target = model source = constant value = 4 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = battleship.1
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = battleship }
+            field = { target = model source = constant value = 1 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = battleship.2
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = battleship }
+            field = { target = model source = constant value = 2 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = battleship.3
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = battleship }
+            field = { target = model source = constant value = 3 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = battleship.4
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = battleship }
+            field = { target = model source = constant value = 4 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = seaplane_carrier.1
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = seaplane_carrier }
+            field = { target = model source = constant value = 1 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = carrier.0
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = carrier }
+            field = { target = model source = constant value = 0 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = carrier.1
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = carrier }
+            field = { target = model source = constant value = 1 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = carrier.2
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = carrier }
+            field = { target = model source = constant value = 2 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = carrier.3
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = carrier }
+            field = { target = model source = constant value = 3 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = carrier.4
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = carrier }
+            field = { target = model source = constant value = 4 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = carrier.5
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = carrier }
+            field = { target = model source = constant value = 5 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = carrier.6
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = carrier }
+            field = { target = model source = constant value = 6 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = submarine.0
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = submarine }
+            field = { target = model source = constant value = 0 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = submarine.1
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = submarine }
+            field = { target = model source = constant value = 1 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = submarine.2
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = submarine }
+            field = { target = model source = constant value = 2 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = submarine.3
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = submarine }
+            field = { target = model source = constant value = 3 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = submarine.4
+            name_prefix = dillen.technology.model.jap. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = JAP }
+            field = { target = unit_key source = constant value = submarine }
+            field = { target = model source = constant value = 4 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+    }
+    binding = {
+        name = game.technology.models.usa.planes
+        pattern = "units/models/USA - Planes.txt" pattern_alias = "models/USA - Planes.txt"
+        content_type = game.technology_models mode = document text_encoding = UTF-8 priority = 30
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = interceptor.0
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = interceptor }
+            field = { target = model source = constant value = 0 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = interceptor.1
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = interceptor }
+            field = { target = model source = constant value = 1 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = interceptor.2
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = interceptor }
+            field = { target = model source = constant value = 2 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = interceptor.3
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = interceptor }
+            field = { target = model source = constant value = 3 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = interceptor.4
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = interceptor }
+            field = { target = model source = constant value = 4 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = interceptor.5
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = interceptor }
+            field = { target = model source = constant value = 5 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = multi_role.0
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = multi_role }
+            field = { target = model source = constant value = 0 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = multi_role.1
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = multi_role }
+            field = { target = model source = constant value = 1 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = multi_role.2
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = multi_role }
+            field = { target = model source = constant value = 2 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = multi_role.3
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = multi_role }
+            field = { target = model source = constant value = 3 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = cas.0
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = cas }
+            field = { target = model source = constant value = 0 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = cas.1
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = cas }
+            field = { target = model source = constant value = 1 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = cas.2
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = cas }
+            field = { target = model source = constant value = 2 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = cas.3
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = cas }
+            field = { target = model source = constant value = 3 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = tactical_bomber.0
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = tactical_bomber }
+            field = { target = model source = constant value = 0 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = tactical_bomber.1
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = tactical_bomber }
+            field = { target = model source = constant value = 1 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = tactical_bomber.2
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = tactical_bomber }
+            field = { target = model source = constant value = 2 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = tactical_bomber.3
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = tactical_bomber }
+            field = { target = model source = constant value = 3 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = tactical_bomber.4
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = tactical_bomber }
+            field = { target = model source = constant value = 4 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = tactical_bomber.5
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = tactical_bomber }
+            field = { target = model source = constant value = 5 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = naval_bomber.0
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = naval_bomber }
+            field = { target = model source = constant value = 0 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = naval_bomber.1
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = naval_bomber }
+            field = { target = model source = constant value = 1 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = naval_bomber.2
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = naval_bomber }
+            field = { target = model source = constant value = 2 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = naval_bomber.3
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = naval_bomber }
+            field = { target = model source = constant value = 3 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = strategic_bomber.0
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = strategic_bomber }
+            field = { target = model source = constant value = 0 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = strategic_bomber.1
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = strategic_bomber }
+            field = { target = model source = constant value = 1 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = strategic_bomber.2
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = strategic_bomber }
+            field = { target = model source = constant value = 2 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = strategic_bomber.3
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = strategic_bomber }
+            field = { target = model source = constant value = 3 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = transport_plane.0
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = transport_plane }
+            field = { target = model source = constant value = 0 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = transport_plane.1
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = transport_plane }
+            field = { target = model source = constant value = 1 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = transport_plane.2
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = transport_plane }
+            field = { target = model source = constant value = 2 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = cag.0
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = cag }
+            field = { target = model source = constant value = 0 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = cag.1
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = cag }
+            field = { target = model source = constant value = 1 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = cag.2
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = cag }
+            field = { target = model source = constant value = 2 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = cag.3
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = cag }
+            field = { target = model source = constant value = 3 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = cag.4
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = cag }
+            field = { target = model source = constant value = 4 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = shipborne_attack.0
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = shipborne_attack }
+            field = { target = model source = constant value = 0 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = shipborne_attack.1
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = shipborne_attack }
+            field = { target = model source = constant value = 1 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = shipborne_attack.2
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = shipborne_attack }
+            field = { target = model source = constant value = 2 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = shipborne_attack.3
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = shipborne_attack }
+            field = { target = model source = constant value = 3 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = shipborne_attack.4
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = shipborne_attack }
+            field = { target = model source = constant value = 4 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = shipborne_bomber.0
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = shipborne_bomber }
+            field = { target = model source = constant value = 0 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = shipborne_bomber.1
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = shipborne_bomber }
+            field = { target = model source = constant value = 1 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = shipborne_bomber.2
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = shipborne_bomber }
+            field = { target = model source = constant value = 2 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = shipborne_bomber.3
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = shipborne_bomber }
+            field = { target = model source = constant value = 3 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = shipborne_bomber.4
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = shipborne_bomber }
+            field = { target = model source = constant value = 4 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+    }
+    binding = {
+        name = game.technology.models.usa.ships
+        pattern = "units/models/USA - Ships.txt" pattern_alias = "models/USA - Ships.txt"
+        content_type = game.technology_models mode = document text_encoding = UTF-8 priority = 30
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = destroyer.0
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = destroyer }
+            field = { target = model source = constant value = 0 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = destroyer.1
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = destroyer }
+            field = { target = model source = constant value = 1 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = destroyer.2
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = destroyer }
+            field = { target = model source = constant value = 2 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = destroyer.3
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = destroyer }
+            field = { target = model source = constant value = 3 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = destroyer.4
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = destroyer }
+            field = { target = model source = constant value = 4 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = light_cruiser.1
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = light_cruiser }
+            field = { target = model source = constant value = 1 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = light_cruiser.2
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = light_cruiser }
+            field = { target = model source = constant value = 2 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = light_cruiser.3
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = light_cruiser }
+            field = { target = model source = constant value = 3 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = light_cruiser.4
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = light_cruiser }
+            field = { target = model source = constant value = 4 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = light_cruiser.5
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = light_cruiser }
+            field = { target = model source = constant value = 5 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = heavy_cruiser.1
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = heavy_cruiser }
+            field = { target = model source = constant value = 1 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = heavy_cruiser.2
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = heavy_cruiser }
+            field = { target = model source = constant value = 2 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = heavy_cruiser.3
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = heavy_cruiser }
+            field = { target = model source = constant value = 3 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = heavy_cruiser.4
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = heavy_cruiser }
+            field = { target = model source = constant value = 4 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = battlecruiser.2
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = battlecruiser }
+            field = { target = model source = constant value = 2 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = battlecruiser.4
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = battlecruiser }
+            field = { target = model source = constant value = 4 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = battleship.0
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = battleship }
+            field = { target = model source = constant value = 0 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = battleship.1
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = battleship }
+            field = { target = model source = constant value = 1 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = battleship.2
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = battleship }
+            field = { target = model source = constant value = 2 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = battleship.3
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = battleship }
+            field = { target = model source = constant value = 3 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = battleship.4
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = battleship }
+            field = { target = model source = constant value = 4 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = carrier.0
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = carrier }
+            field = { target = model source = constant value = 0 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = carrier.1
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = carrier }
+            field = { target = model source = constant value = 1 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = carrier.2
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = carrier }
+            field = { target = model source = constant value = 2 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = carrier.3
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = carrier }
+            field = { target = model source = constant value = 3 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = carrier.4
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = carrier }
+            field = { target = model source = constant value = 4 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = carrier.5
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = carrier }
+            field = { target = model source = constant value = 5 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = carrier.6
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = carrier }
+            field = { target = model source = constant value = 6 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = submarine.0
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = submarine }
+            field = { target = model source = constant value = 0 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = submarine.1
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = submarine }
+            field = { target = model source = constant value = 1 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = submarine.2
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = submarine }
+            field = { target = model source = constant value = 2 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = submarine.3
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = submarine }
+            field = { target = model source = constant value = 3 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+        definition = {
+            type = dillen.technology.unit_model schema_version = 1 item_path = "." item_keys = submarine.4
+            name_prefix = dillen.technology.model.usa. duplicate_fields = reject
+            duplicate_definitions = last file_order_source = models/load_order.txt
+            field = { target = source_key source = key }
+            field = { target = country_tag source = constant value = USA }
+            field = { target = unit_key source = constant value = submarine }
+            field = { target = model source = constant value = 4 }
+            field = { target = components source = value entry_key_field = technology entry_value_field = level }
+        }
+    }
+}

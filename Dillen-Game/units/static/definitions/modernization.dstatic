@@ -1,0 +1,19 @@
+static_definition = {
+ name = dillen.modernization.reference type = dillen.modernization.rules schema_version = 1
+ fields = {
+  cost_factor_raw = 500
+  refit_cost_factor_raw = 400
+  refit_time_factor_raw = 700
+  refit_practical_factor_raw = 900
+  progress_multiplier_raw = 2000
+  minimum_progress_raw = 1
+  land_speed_raw = 1000
+  naval_speed_raw = 4000
+  air_speed_raw = 1000
+  minimum_time_factor_raw = 50
+  component_time_raw = 10
+  practice_negative_raw = 100
+  practice_positive_raw = 50
+  practice_cap_raw = 990
+ }
+}

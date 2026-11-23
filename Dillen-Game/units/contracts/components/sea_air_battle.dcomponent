@@ -1,0 +1,15 @@
+component_schema = {
+ name = dillen.battle.sea_air version = 1
+ fields = {
+ field = { name = identity kind = string required = yes default = "" }
+ field = { name = domain kind = string required = yes default = air }
+ field = { name = phase kind = string required = yes default = uninitialized }
+ field = { name = reason kind = string required = yes default = uninitialized }
+ field = { name = attacker_owner kind = reference reference_kind = entity reference_type = dillen.country }
+ field = { name = defender_owner kind = reference reference_kind = entity reference_type = dillen.country }
+ field = { name = started_units kind = integer required = yes default = -1 }
+ field = { name = last_units kind = integer required = yes default = -1 }
+ field = { name = recorded_units kind = integer required = yes default = -1 }
+ field = { name = frame kind = object required = yes default = { object = {} } }
+ }
+}

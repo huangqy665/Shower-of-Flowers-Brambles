@@ -1,0 +1,10 @@
+static_definition = {
+ name = dillen.production.convoy_values type = dillen.production.convoy_definition schema_version = 1
+ fields = {
+  convoy_cost = 2.0
+  convoy_time = 100.0
+  escort_cost = 4.0
+  escort_time = 240.0
+  batch_size = 10
+ }
+}

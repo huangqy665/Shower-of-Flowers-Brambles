@@ -1,0 +1,5 @@
+initializer = {
+    id = military
+    invoke = explicit
+    effect = { initialize_military = yes }
+}
