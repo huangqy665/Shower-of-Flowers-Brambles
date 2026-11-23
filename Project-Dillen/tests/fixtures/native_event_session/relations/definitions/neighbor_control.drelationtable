@@ -1,0 +1,10 @@
+relation_table = {
+    relation = dillen.country.controls_region schema_version = 1 name_prefix = sample.event.neighbor_control.
+    source_entity_type = dillen.country target_entity_type = dillen.map.region
+    source_prefix = sample.event. target_prefix = sample.event.neighbor_
+    rows = {
+        row = { chi source 631 }
+        row = { chc recipient 633 }
+        row = { jap subject 634 }
+    }
+}

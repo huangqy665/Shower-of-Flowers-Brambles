@@ -4,9 +4,9 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
-#include <map>
 #include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 // Architecture guard for Demo 0.2 (Kernel Contract Freeze, memo section 4.2:
@@ -28,10 +28,9 @@ struct Module
     std::string name;
     std::string relRoot;              // relative to Project-Dillen/src
     std::set<std::string> mayInclude; // module names this one is allowed to reach
+    std::vector<std::string> includeSubdirectories = {};
 };
 
-// The allowed edges mirror the PUBLIC_LINKS in each src/<module>/CMakeLists.txt.
-// A module may always include its own headers; every other edge must be listed.
 const std::vector<Module>& Modules()
 {
     static const std::vector<Module> modules = {
@@ -52,7 +51,7 @@ const std::vector<Module>& Modules()
          {"parser", "kernel", "presentation_contract", "source"}},
         {"map_adapter", "adapter/map", {"kernel"}},
         {"interaction_adapter", "adapter/interaction",
-         {"parser", "runtime", "kernel", "presentation_gui", "source", "syntax"}},
+           {"parser", "runtime", "kernel", "presentation_gui", "presentation_contract", "source", "syntax"}},
         // Presentation reads the authoritative layers and nothing reads it.
         //
         // The edge list is the whole boundary: because no other module names
@@ -64,7 +63,8 @@ const std::vector<Module>& Modules()
         // dillen::standalone for the same reason.
         {"presentation", "presentation",
          {"hash_register", "kernel", "presentation_contract", "world",
-          "runtime", "presentation_gui", "source"}},
+          "runtime", "presentation_gui", "source", "map_adapter"},
+         {"asset", "geometry", "interaction"}},
         // The GUI interpreter reaches only the shared structured-text syntax
         // frontend, never simulation or presentation runtime state.
         //
@@ -103,10 +103,9 @@ std::string LowerCopy(std::string text)
     return text;
 }
 
-// Returns the target of a quoted #include ("foo.hpp"), or "" when the line is
-// not a quoted include (blank, code, comment, or <system> include).
-std::string QuotedIncludeTarget(const std::string& line)
+std::string IncludeTarget(const std::string& line, bool& quoted)
 {
+    quoted = false;
     std::size_t cursor = line.find_first_not_of(" \t");
     if (cursor == std::string::npos || line[cursor] != '#')
     {
@@ -117,12 +116,20 @@ std::string QuotedIncludeTarget(const std::string& line)
     {
         return {};
     }
-    const std::size_t open = line.find('"', cursor + 7);
-    if (open == std::string::npos)
+    cursor += 7;
+    if (cursor < line.size()
+        && (std::isalnum(static_cast<unsigned char>(line[cursor]))
+            || line[cursor] == '_'))
     {
-        return {}; // <system> include -- not our concern
+        return {};
     }
-    const std::size_t close = line.find('"', open + 1);
+    const std::size_t open = line.find_first_not_of(" \t", cursor);
+    if (open == std::string::npos || (line[open] != '"' && line[open] != '<'))
+    {
+        return {};
+    }
+    quoted = line[open] == '"';
+    const std::size_t close = line.find(quoted ? '"' : '>', open + 1);
     if (close == std::string::npos)
     {
         return {};
@@ -130,22 +137,181 @@ std::string QuotedIncludeTarget(const std::string& line)
     return line.substr(open + 1, close - open - 1);
 }
 
+bool IsHeader(const fs::path& path)
+{
+    const std::string ext = LowerCopy(path.extension().string());
+    return ext == ".h" || ext == ".hh" || ext == ".hpp" || ext == ".hxx"
+        || ext == ".inl" || ext == ".ipp" || ext == ".tpp" || ext == ".inc";
+}
+
 bool IsBuildableSource(const fs::path& path)
 {
-    const std::string ext = path.extension().string();
-    return ext == ".hpp" || ext == ".cpp";
+    const std::string ext = LowerCopy(path.extension().string());
+    return IsHeader(path) || ext == ".c" || ext == ".cc" || ext == ".cpp"
+        || ext == ".cxx" || ext == ".ixx";
+}
+
+const Module* OwningModule(const fs::path& src, const fs::path& path)
+{
+    const std::string relative = path.lexically_normal()
+        .lexically_relative(src.lexically_normal()).generic_string();
+    const Module* owner = nullptr;
+    for (const Module& module : Modules())
+    {
+        const std::string prefix = module.relRoot + "/";
+        if (relative.compare(0, prefix.size(), prefix) == 0
+            && (owner == nullptr || module.relRoot.size() > owner->relRoot.size()))
+        {
+            owner = &module;
+        }
+    }
+    return owner;
+}
+
+bool MayInclude(const Module& origin, const Module& target)
+{
+    return origin.name == target.name || origin.mayInclude.count(target.name) != 0;
+}
+
+bool AllCandidatesAllowed(
+    const fs::path& src,
+    const Module& origin,
+    const std::set<fs::path>& candidates
+)
+{
+    return !candidates.empty() && std::all_of(candidates.begin(), candidates.end(),
+        [&](const fs::path& candidate)
+        {
+            const Module* owner = OwningModule(src, candidate);
+            return owner != nullptr && MayInclude(origin, *owner);
+        });
+}
+
+std::set<fs::path> ResolveIncludePaths(
+    const fs::path& src,
+    const fs::path& origin,
+    std::string target,
+    bool quoted
+)
+{
+    std::replace(target.begin(), target.end(), '\\', '/');
+    const fs::path includePath(target);
+    if (quoted && fs::is_regular_file(origin.parent_path() / includePath))
+    {
+        return {fs::weakly_canonical(origin.parent_path() / includePath)};
+    }
+    const Module* originModule = OwningModule(src, origin);
+    std::set<fs::path> visible;
+    std::set<fs::path> other;
+    for (const Module& module : Modules())
+    {
+        std::vector<fs::path> roots{src / module.relRoot};
+        for (const auto& subdirectory : module.includeSubdirectories)
+        {
+            roots.push_back(src / module.relRoot / subdirectory);
+        }
+        auto& candidates = originModule != nullptr && MayInclude(*originModule, module)
+            ? visible : other;
+        for (const auto& root : roots)
+        {
+            const fs::path candidate = root / includePath;
+            if (fs::is_regular_file(candidate))
+            {
+                candidates.insert(fs::weakly_canonical(candidate));
+            }
+        }
+    }
+    return visible.empty() ? other : visible;
+}
+
+bool CheckGuardRules(const fs::path& src)
+{
+    bool quoted = false;
+    if (IncludeTarget(" # include \"source_lock.hpp\"", quoted) != "source_lock.hpp" || !quoted
+        || IncludeTarget("#include <kernel_runtime.hpp>", quoted) != "kernel_runtime.hpp" || quoted
+        || !IncludeTarget("#include_next \"kernel_runtime.hpp\"", quoted).empty()
+        || !IncludeTarget("// #include \"kernel_runtime.hpp\"", quoted).empty())
+    {
+        return false;
+    }
+    const Module* kernel = OwningModule(src, src / "kernel/detail/future.inl");
+    const Module* gui = OwningModule(src, src / "presentation/gui/future.hpp");
+    if (kernel == nullptr || kernel->name != "kernel"
+        || gui == nullptr || gui->name != "presentation_gui"
+        || OwningModule(src, src / "kernel_extra/future.hpp") != nullptr
+        || OwningModule(src, src / "../apps/future.hpp") != nullptr
+        || !IsBuildableSource("future.h") || !IsBuildableSource("future.inl")
+        || !IsBuildableSource("future.cxx") || IsBuildableSource("future.md"))
+    {
+        return false;
+    }
+    if (!AllCandidatesAllowed(src, *kernel,
+            {src / "kernel/detail/shared.hpp", src / "source/shared.hpp"})
+        || AllCandidatesAllowed(src, *kernel,
+            {src / "source/shared.hpp", src / "runtime/shared.hpp"})
+        || AllCandidatesAllowed(src, *kernel,
+            {src / "kernel/detail/shared.hpp", src / "../foreign/shared.hpp"}))
+    {
+        return false;
+    }
+    const fs::path origin = src / "kernel/source_lock.cpp";
+    for (const auto& target : {
+        std::string("../runtime/kernel_runtime.hpp"),
+        std::string("..\\runtime\\kernel_runtime.hpp"),
+        std::string("kernel_runtime.hpp")
+    })
+    {
+        for (bool useQuotes : {false, true})
+        {
+            const auto candidates = ResolveIncludePaths(src, origin, target, useQuotes);
+            if (candidates.size() != 1) return false;
+            const Module* owner = OwningModule(src, *candidates.begin());
+            if (owner == nullptr || owner->name != "runtime" || MayInclude(*kernel, *owner))
+            {
+                return false;
+            }
+        }
+    }
+    const auto sourcePaths = ResolveIncludePaths(src, origin, "../source/source_provenance.hpp", true);
+    const auto localPaths = ResolveIncludePaths(src, origin, "./source_lock.hpp", true);
+    const auto presentationPaths = ResolveIncludePaths(src,
+        src / "presentation/geometry/province_centroids.cpp", "map_index_raster.hpp", true);
+    const auto relativePaths = ResolveIncludePaths(src,
+        src / "presentation/geometry/province_centroids.cpp", "../asset/map_index_raster.hpp", true);
+    const auto adapterPaths = ResolveIncludePaths(src,
+        src / "presentation/geometry/province_centroids.cpp", "raster_province_centroids.hpp", true);
+    if (sourcePaths.size() != 1 || localPaths.size() != 1
+        || presentationPaths.size() != 1 || relativePaths != presentationPaths
+        || adapterPaths.size() != 1) return false;
+    const Module* source = OwningModule(src, *sourcePaths.begin());
+    const Module* local = OwningModule(src, *localPaths.begin());
+    const Module* presentation = OwningModule(src, *presentationPaths.begin());
+    const Module* adapter = OwningModule(src, *adapterPaths.begin());
+    return source != nullptr && MayInclude(*kernel, *source)
+        && local == kernel && MayInclude(*kernel, *local)
+        && presentation != nullptr && adapter != nullptr
+        && presentation->name == "presentation" && adapter->name == "map_adapter"
+        && MayInclude(*presentation, *adapter) && !MayInclude(*adapter, *presentation)
+        && !MayInclude(*kernel, *adapter) && !MayInclude(*gui, *adapter)
+        && ResolveIncludePaths(src, origin, "missing_boundary_guard_header.hpp", true).empty()
+        && ResolveIncludePaths(src, origin, "missing_boundary_guard/source_lock.hpp", true).empty();
 }
 
 } // namespace
 
 int main()
 {
-    const fs::path src = fs::path("Project-Dillen") / "src";
+    const fs::path src = fs::weakly_canonical(fs::path("Project-Dillen") / "src");
     if (!fs::is_directory(src))
     {
         std::cerr << "architecture guard probe: cannot find " << src.string()
                   << " -- run from the repository root\n";
         return 1;
+    }
+    if (!CheckGuardRules(src))
+    {
+        std::cerr << "architecture guard probe: include ownership regression\n";
+        return 5;
     }
 
     const fs::path project = src.parent_path();
@@ -181,9 +347,7 @@ int main()
         }
     }
 
-    // Header basename -> owning module. Every module publishes its own directory
-    // as an include root, so includes are flat and a basename must be unique.
-    std::map<std::string, std::string> headerOwner;
+    std::size_t scannedHeaders = 0;
     for (const Module& module : Modules())
     {
         const fs::path dir = src / module.relRoot;
@@ -193,30 +357,16 @@ int main()
                       << dir.string() << '\n';
             return 2;
         }
-        for (const auto& entry : fs::directory_iterator(dir))
+        for (const auto& entry : fs::recursive_directory_iterator(dir))
         {
             if (!entry.is_regular_file()
-                || entry.path().extension() != ".hpp")
+                || !IsHeader(entry.path())
+                || OwningModule(src, entry.path()) != &module)
             {
                 continue;
             }
-            const std::string base = entry.path().filename().string();
-            const auto [it, inserted] = headerOwner.emplace(base, module.name);
-            if (!inserted && it->second != module.name)
-            {
-                std::cerr << "architecture guard probe: header basename '" << base
-                          << "' exists in both '" << it->second << "' and '"
-                          << module.name
-                          << "' -- flat include roots make the include ambiguous\n";
-                return 3;
-            }
+            ++scannedHeaders;
         }
-    }
-
-    std::map<std::string, std::set<std::string>> mayInclude;
-    for (const Module& module : Modules())
-    {
-        mayInclude.emplace(module.name, module.mayInclude);
     }
 
     std::vector<std::string> violations;
@@ -226,9 +376,10 @@ int main()
     for (const Module& module : Modules())
     {
         const fs::path dir = src / module.relRoot;
-        for (const auto& entry : fs::directory_iterator(dir))
+        for (const auto& entry : fs::recursive_directory_iterator(dir))
         {
-            if (!entry.is_regular_file() || !IsBuildableSource(entry.path()))
+            if (!entry.is_regular_file() || !IsBuildableSource(entry.path())
+                || OwningModule(src, entry.path()) != &module)
             {
                 continue;
             }
@@ -239,15 +390,15 @@ int main()
                 continue;
             }
             ++scannedFiles;
-            const std::string origin = module.name + "/"
-                + entry.path().filename().string();
+            const std::string origin = entry.path().lexically_relative(src).generic_string();
 
             std::string line;
             int lineNo = 0;
             while (std::getline(input, line))
             {
                 ++lineNo;
-                const std::string target = QuotedIncludeTarget(line);
+                bool quoted = false;
+                const std::string target = IncludeTarget(line, quoted);
                 if (target.empty())
                 {
                     continue;
@@ -265,29 +416,38 @@ int main()
                     continue;
                 }
 
-                // Same-directory include: always legal, no module hop.
-                if (fs::exists(dir / target))
+                const auto candidates = ResolveIncludePaths(src, entry.path(), target, quoted);
+                if (candidates.size() > 1)
+                {
+                    std::string message = where + " has an ambiguous include \"" + target + "\":";
+                    for (const auto& candidate : candidates)
+                    {
+                        message += " " + candidate.generic_string();
+                    }
+                    const bool allowed = AllCandidatesAllowed(src, module, candidates);
+                    if (allowed) message += " (all candidates obey dependency rules)";
+                    auto& diagnostics = allowed ? warnings : violations;
+                    diagnostics.push_back(std::move(message));
+                    continue;
+                }
+                const fs::path resolved = candidates.empty() ? fs::path{} : *candidates.begin();
+                if (resolved.empty() && !quoted)
                 {
                     continue;
                 }
-
-                const std::string base = fs::path(target).filename().string();
-                const auto owner = headerOwner.find(base);
-                if (owner == headerOwner.end())
+                const Module* owner = resolved.empty() ? nullptr : OwningModule(src, resolved);
+                if (owner == nullptr)
                 {
-                    warnings.push_back(
+                    auto& diagnostics = module.name == "kernel" ? violations : warnings;
+                    diagnostics.push_back(
                         where + " includes \"" + target
                         + "\" which resolves to no standalone module");
                     continue;
                 }
-                if (owner->second == module.name)
-                {
-                    continue;
-                }
-                if (mayInclude[module.name].count(owner->second) == 0)
+                if (!MayInclude(module, *owner))
                 {
                     violations.push_back(
-                        where + " reaches module '" + owner->second
+                        where + " reaches module '" + owner->name
                         + "', which is not an allowed dependency of '"
                         + module.name + "'");
                 }
@@ -312,7 +472,7 @@ int main()
     }
 
     std::cout << "architecture guard probe: passed (" << scannedFiles
-              << " sources, " << headerOwner.size() << " headers across "
+              << " sources, " << scannedHeaders << " headers across "
               << Modules().size()
               << " native modules; no cross-layer or HOI3/oracle include"
                  " into the engine)\n";

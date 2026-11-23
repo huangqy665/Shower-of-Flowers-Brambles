@@ -1,16 +1,144 @@
 #include <iostream>
 #include <string>
+#include <algorithm>
+#include <cstdint>
+#include <vector>
 
 #include "algorithm_semantic_ir.hpp"
 #include "authoring_parser.hpp"
+#include "authoring_pipeline.hpp"
+#include "native_semantic_binding.hpp"
 #include "diagnostic.hpp"
 #include "parse_result.hpp"
 #include "parser_cursor.hpp"
 #include "source_buffer.hpp"
 
+namespace {
+
+bool CheckAlgorithmEffectImports()
+{
+    using namespace dillen;
+    const auto check = [](bool reverse, const std::string& call, const std::string& body,
+                          const std::string& ownWrites, const std::string& expected) {
+        authoring::AuthoringSession session({});
+        parser::TemplateRegistry templates;
+        parser::ParserRegistry parsers;
+        parser::Resolver resolver;
+        parser::DiagnosticBag diagnostics;
+        if (!session.Register(templates, parsers, resolver)) return false;
+        parser::ParseWorkspace workspace;
+        parser::ParsedFile algorithm;
+        algorithm.catalog.disposition = parser::CatalogDisposition::Active;
+        algorithm.catalog.sourceLayerName = "test";
+        algorithm.source = parser::SourceBuffer(801, "import.dalgorithm", "import.dalgorithm",
+            "algorithm_descriptor = { name = sample.algorithm version = 1 backend = declarative entry_points = { tick } "
+            "execution_policy = { instruction_budget = 10000 } semantic_program = { read_own_writes = " + ownWrites
+            + " tick = { effect_block = { scope = { root = invocation name = shared } sequence = { " + call + " } } } } }");
+        parser::ParserCursor cursor(algorithm.source, diagnostics);
+        if (!authoring::ParseAlgorithmDescriptor(cursor, algorithm.result.artifact)) return false;
+        algorithm.result.artifact.type = authoring::kAlgorithmDescriptorDocumentType;
+        algorithm.result.success = true;
+        if (!algorithm.result.artifact.As<authoring::AlgorithmDescriptorDocument>()->deferredSemanticProgram) return false;
+        algorithm.source = parser::SourceBuffer(801, "import.dalgorithm", "import.dalgorithm", "released source bytes");
+        workspace.files.push_back(std::move(algorithm));
+        parser::ParsedFile layout;
+        layout.catalog.disposition = parser::CatalogDisposition::Active;
+        layout.source = parser::SourceBuffer(802, "library.dsource", "library.dsource",
+            "source_layout = { binding = { name = sample.alias pattern = alias.txt content_type = sample.alias mode = document "
+            "operators_from = sample.library } binding = { name = sample.library pattern = library.txt "
+            "content_type = sample.library mode = document operator = { name = refresh role = effect argument_type = integer "
+            "body = { scope = { root = current name = shared } sequence = { " + body + " } } } } }");
+        parser::TemplateRegistry layoutTemplates;
+        parser::ParserRegistry layoutParsers;
+        if (!parser::RegisterSourceLayoutFrontend(layoutTemplates, layoutParsers)
+            || !layoutParsers.Find(parser::kSourceLayoutParser)->parseSource(layout.source, diagnostics, layout.result.artifact)) return false;
+        layout.result.success = true;
+        workspace.files.push_back(std::move(layout));
+        if (reverse) std::reverse(workspace.files.begin(), workspace.files.end());
+        bool declared = false;
+        for (const auto& pass : resolver.Passes())
+            if (pass.phase == parser::ResolutionPhase::Declare) declared = pass.run(workspace, diagnostics);
+        if (!expected.empty())
+            return !declared && std::any_of(diagnostics.All().begin(), diagnostics.All().end(),
+                [&](const auto& issue) { return issue.code == expected; });
+        if (!declared || diagnostics.HasErrors() || session.Algorithms().Size() != 1) return false;
+        const auto* document = workspace.files[reverse ? 1 : 0].result.artifact.As<authoring::AlgorithmDescriptorDocument>();
+        if (!document || document->deferredSemanticProgram || !document->value.semanticProgram) return false;
+        const auto& statements = document->value.semanticProgram->stages.at(kernel::AlgorithmEntryPoint::Tick);
+        if (statements.size() != 1) return false;
+        const auto& caller = statements.front().effectBlock;
+        if (caller.scope.root != kernel::AlgorithmSemanticScopeRootKind::Invocation || caller.scope.name != "shared"
+            || caller.sourceSpan.begin.source != 801 || caller.scope.sourceSpan.begin.source != 801
+            || !caller.effects.empty() || caller.blocks.size() != 2 || caller.sequence.size() != 2) return false;
+        for (std::size_t index = 0; index < caller.blocks.size(); ++index)
+        {
+            const auto& block = caller.blocks[index];
+            if (caller.sequence[index].kind != kernel::AlgorithmSemanticEffectBlock::StepKind::Block
+                || caller.sequence[index].index != index || !block.templateCall || !block.templateCall->definition
+                || !block.effects.empty() || !block.blocks.empty() || !block.sequence.empty()
+                || block.sourceSpan.begin.source != 801 || block.sourceSpan.end.source != 801
+                || block.scope.sourceSpan.begin.source != 801 || block.templateCall->targetContext != "shared"
+                || block.templateCall->arguments.size() != 1) return false;
+            const auto& argument = block.templateCall->arguments.front();
+            if (argument.root != 0 || argument.nodes.size() != 1
+                || argument.nodes.front().kind != kernel::AlgorithmSemanticExpressionKind::Constant
+                || argument.nodes.front().constant != kernel::MechanismValue(static_cast<std::int64_t>(index + 2))
+                || argument.nodes.front().sourceSpan.begin.source != 801
+                || argument.nodes.front().sourceSpan.end.source != 801) return false;
+        }
+        const auto& first = *caller.blocks[0].templateCall;
+        const auto& second = *caller.blocks[1].templateCall;
+        if (&first == &second || first.definition != second.definition
+            || first.arguments.data() == second.arguments.data()
+            || first.arguments.front().nodes.data() == second.arguments.front().nodes.data()
+            || caller.blocks[0].sourceSpan.begin.offset == caller.blocks[1].sourceSpan.begin.offset
+            || first.arguments.front().nodes.front().sourceSpan.begin.offset
+                == second.arguments.front().nodes.front().sourceSpan.begin.offset) return false;
+        const auto& definition = *first.definition;
+        const auto& imported = definition.body;
+        if (definition.identity != "refresh"
+            || definition.parameterTypes != std::vector<kernel::MechanismValueKind>{kernel::MechanismValueKind::Integer}
+            || imported.scope.root != kernel::AlgorithmSemanticScopeRootKind::Current || imported.scope.name != "shared"
+            || imported.sourceSpan.begin.source != 802 || imported.scope.sourceSpan.begin.source != 802
+            || imported.effects.size() != 1 || !imported.blocks.empty() || imported.sequence.size() != 1
+            || imported.sequence.front().kind != kernel::AlgorithmSemanticEffectBlock::StepKind::Effect
+            || imported.sequence.front().index != 0) return false;
+        const auto& effect = imported.effects.front();
+        if (effect.kind != kernel::AlgorithmSemanticEffectKind::AddMechanismField || effect.fieldName != "value"
+            || effect.sourceSpan.begin.source != 802 || !effect.operand
+            || effect.operand->root != 0 || effect.operand->nodes.size() != 1) return false;
+        const auto& parameter = effect.operand->nodes.front();
+        return parameter.kind == kernel::AlgorithmSemanticExpressionKind::TemplateParameter
+            && parameter.templateParameter == 0 && parameter.sourceSpan.begin.source == 802
+            && parameter.sourceSpan.end.source == 802;
+    };
+    const std::string call = "apply_effect = { library = sample.alias operator = refresh target = shared argument = 2 } ";
+    const std::string secondCall = "apply_effect = { library = sample.alias operator = refresh target = shared argument = 3 } ";
+    const std::string body = "add_mechanism_field = { field = value value = \"$argument\" }";
+    for (const bool reverse : {false, true})
+        if (!check(reverse, call + secondCall, body, "yes", {})) return false;
+    const std::vector<std::pair<std::string, std::string>> invalid = {
+        {"library = absent operator = refresh target = shared argument = 2", "native_binding.apply_effect_missing"},
+        {"library = sample.alias operator = refresh argument = 2", "native_binding.apply_effect_contract_invalid"},
+        {"library = sample.alias operator = refresh target = shared argument = yes", "native_binding.apply_effect_argument_type"},
+        {"library = sample.alias operator = refresh target = shared argument = 2 value = 1", "native_binding.apply_effect_value_invalid"}
+    };
+    for (const auto& rejected : invalid)
+        if (!check(false, "apply_effect = { " + rejected.first + " }", body, "yes", rejected.second)) return false;
+    return check(false, call, body, "no", "dillen.authoring.apply_effect_read_own_writes_required")
+        && check(false, call, call, "yes", "native_binding.apply_effect_cycle");
+}
+
+}
+
 int main()
 {
     using namespace dillen;
+    if (!CheckAlgorithmEffectImports())
+    {
+        std::cerr << "Algorithm/native effect import failed\n";
+        return 5;
+    }
     const std::string text = R"(
 algorithm_descriptor = {
     name = dillen.test.authored_semantic

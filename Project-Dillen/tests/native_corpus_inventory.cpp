@@ -81,7 +81,7 @@ bool Declared(
         || category == "interaction_data") return false;
     const bool predicate = category == "predicate";
     for (const parser::NativeOperatorDeclaration& declaration
-        : document.operators)
+        : document.Operators())
     {
         if (Lower(declaration.name) != Lower(name)) continue;
         if (predicate)
@@ -229,7 +229,7 @@ void AuditFieldBinding(
     isolated.structured = true;
     isolated.bindingName = document.bindingName;
     isolated.contentType = document.contentType;
-    isolated.operators = document.operators;
+    isolated.SetOperators(document.SharedOperators());
     auto selected = interaction;
     selected.layout.identityNamespace.clear();
     selected.layout.commitPredicateFields.clear();

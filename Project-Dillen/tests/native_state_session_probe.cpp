@@ -1,15 +1,544 @@
+#include <algorithm>
+#include <chrono>
 #include <cstdint>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
+#include <iterator>
 #include <limits>
+#include <map>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
 
 #include "mechanism_ids.hpp"
 #include "fixed_point.hpp"
+#include "package_content_digest.hpp"
 #include "standalone_session.hpp"
 #include "runtime_persistence.hpp"
+
+namespace {
+
+bool CheckResourceStockpileInitialization()
+{
+    using namespace dillen;
+    using Value = kernel::MechanismValue;
+    std::map<std::string, std::string> files;
+    const auto copySource = [&](const std::string& target, const std::string& source) {
+        std::ifstream input(source, std::ios::binary);
+        if (!input) return false;
+        files[target] = std::string(std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>());
+        return true;
+    };
+    if (!copySource("components/resource_initialization.dcomponent", "Dillen-Game/country/contracts/components/resource_initialization.dcomponent")
+        || !copySource("components/stockpiles.dcomponent", "Dillen-Game/country/contracts/components/stockpiles.dcomponent")
+        || !copySource("components/sentiment.dcomponent", "Dillen-Game/country/contracts/components/sentiment.dcomponent")
+        || !copySource("components/base_values.dcomponent", "Dillen-Game/map/contracts/components/base_values.dcomponent")
+        || !copySource("components/origin.dcomponent", "Dillen-Game/common/contracts/components/initialization.dcomponent")
+        || !copySource("components/clock.dcomponent", "Dillen-Game/common/contracts/components/clock.dcomponent")
+        || !copySource("static/schemas/calendar.ddefschema", "Dillen-Game/common/static_contracts/static/schemas/calendar.ddefschema")
+        || !copySource("static/schemas/resource_initialization.ddefschema", "Dillen-Game/country/contracts/static/schemas/resource_initialization.ddefschema")
+        || !copySource("static/definitions/resource_initialization.dstatic", "Dillen-Game/country/native/static/definitions/resource_initialization.dstatic")
+        || !copySource("initialization/resource_stockpiles.dsource", "Dillen-Game/country/native/initialization/resource_stockpiles.dsource")
+        || !copySource("initialization/resource_stockpiles.txt", "Dillen-Game/country/native/initialization/resource_stockpiles.txt")
+        || !copySource("relations/schemas/controller.drelation", "Dillen-Game/country/contracts/relations/schemas/controls_region.drelation")
+        || !copySource("relations/schemas/owner.drelation", "Dillen-Game/country/contracts/relations/schemas/owns_region.drelation")) return false;
+    files["components/identity.dcomponent"] = R"(
+        component_schema = { name = sample.resource.identity version = 1 fields = {
+            field = { name = code kind = string required = yes }
+        } }
+    )";
+    files["static/definitions/calendar.dstatic"] = R"(
+        static_definition = { name = sample.resource.calendar type = dillen.calendar.definition schema_version = 1 fields = {
+            units_per_day = 24 units_per_tick = 1 month_lengths = { list = { 31 28 31 30 31 30 31 31 30 31 30 31 } }
+        } }
+    )";
+    files["entities/world.dentity"] = R"(
+        entity_definition = { name = sample.resource.world entity_type = dillen.world.state components = {
+            component = { type = dillen.world.clock schema_version = 1 fields = {
+                calendar = { reference = { type = dillen.calendar.definition name = sample.resource.calendar } }
+            } }
+        } }
+    )";
+    for (const std::string code : {"a", "b", "c", "d"})
+        files["entities/country_" + code + ".dentity"] =
+            "entity_definition = { name = sample.resource.country_" + code + " entity_type = dillen.country components = { "
+            "component = { type = sample.resource.identity schema_version = 1 fields = { code = " + code + " } } "
+            "component = { type = dillen.country.stockpiles schema_version = 1 } "
+            "component = { type = dillen.country.sentiment schema_version = 1 } "
+            "component = { type = dillen.source.initialization schema_version = 1 } } }";
+    for (const std::string code : {"1", "2", "3", "4"})
+        files["entities/province_" + code + ".dentity"] =
+            "entity_definition = { name = sample.resource.province_" + code + " entity_type = dillen.map.region components = { "
+            "component = { type = sample.resource.identity schema_version = 1 fields = { code = \"" + code + "\" } } "
+            "component = { type = dillen.map.base_values schema_version = 1 } "
+            "component = { type = dillen.source.initialization schema_version = 1 } } }";
+    files["relations/definitions/unknown.drelationtable"] = R"(
+        relation_table = {
+            relation = dillen.country.controls_region schema_version = 1 name_prefix = sample.resource.control.
+            source_entity_type = dillen.country target_entity_type = dillen.map.region
+            source_prefix = sample.resource.country_ target_prefix = sample.resource.province_
+            rows = { row = { missing c 4 } }
+        }
+    )";
+    std::string countryFields;
+    for (const std::string resource : {"energy", "metal", "rare_materials", "crude_oil", "supplies", "fuel", "money"})
+        countryFields += "field = { source = " + resource + " component = dillen.country.stockpiles target = amounts member = "
+            + resource + " member_kind = decimal } ";
+    std::string provinceFields;
+    for (const std::string resource : {"energy", "metal", "rare_materials", "crude_oil"})
+        provinceFields += "field = { source = " + resource + " component = dillen.map.base_values target = amounts member = "
+            + resource + " member_kind = decimal } ";
+    files["history/source_layout.dsource"] = R"(
+        source_layout = {
+            binding = { name = sample.resource.country pattern = history/countries/*.txt content_type = sample.resource.country mode = document state = {
+                subject_type = dillen.country identity_component = sample.resource.identity identity_field = code identity_source_field = id
+                date_format = ymd_dots precedence = baseline_then_chronological
+                provenance_component = dillen.source.initialization provenance_field = history
+    )" + countryFields + R"(
+            } }
+            binding = { name = sample.resource.province pattern = history/provinces/*.txt content_type = sample.resource.province mode = document state = {
+                subject_type = dillen.map.region identity_component = sample.resource.identity identity_field = code identity_source_field = id
+                date_format = ymd_dots precedence = baseline_then_chronological relation_baseline = empty
+                provenance_component = dillen.source.initialization provenance_field = history
+                relation = { source = controller type = dillen.country.controls_region direction = incoming operation = set
+                    entity_type = dillen.country identity_component = sample.resource.identity identity_field = code }
+                relation = { source = owner type = dillen.country.owns_region direction = incoming operation = set
+                    entity_type = dillen.country identity_component = sample.resource.identity identity_field = code }
+    )" + provinceFields + " } } }";
+    files["history/countries/a.txt"] = "id = a energy = 0.0 supplies = 8.5 money = 2.0";
+    files["history/countries/b.txt"] = "id = b fuel = 0.0";
+    files["history/countries/c.txt"] = "id = c metal = 55.0";
+    files["history/countries/d.txt"] = "id = d";
+    files["history/provinces/1.txt"] = "id = 1 owner = a controller = b energy = 3.5 metal = 2.0 1937.1.1 = { controller = a energy = 5.0 metal = 3.0 }";
+    files["history/provinces/2.txt"] = "id = 2 owner = b controller = a energy = 4.0 metal = 1.25";
+    files["history/provinces/3.txt"] = "id = 3 owner = b controller = a";
+    files["rulesets/resources.druleset"] = R"(
+        root_ruleset = { name = sample.resource.root version = 1
+            required_packages = { requirement = { name = sample.resource.package minimum_major = 1 minimum_minor = 0 minimum_patch = 0 } }
+            required_components = { sample.resource.identity = 1 dillen.country.stockpiles = 1 dillen.country.sentiment = 1
+                dillen.map.base_values = 1 dillen.source.initialization = 1 dillen.world.clock = 1 dillen.country.resource_initialization = 1 }
+            required_relations = { dillen.country.controls_region = 1 dillen.country.owns_region = 1 }
+            required_static_definitions = { all = yes } required_entity_definitions = { all = yes } required_relation_definitions = { all = yes }
+            required_context_programs = { dillen.country.resource_initialization::initialize }
+            initial_entity_components = { attach = { source_package = sample.resource.package entity_type = dillen.country
+                component = dillen.country.resource_initialization schema_version = 1 } }
+            initial_world_programs = { program = { name = dillen.country.resource_initialization::initialize
+                entity_type = dillen.world.state instruction_budget = 200000 } }
+        }
+    )";
+    std::vector<kernel::PackageContentSource> sources;
+    for (const auto& file : files) sources.push_back({file.first, file.second});
+    files["packages/resources.dpackage"] = "package_manifest = { name = sample.resource.package version_major = 1 version_minor = 0 "
+        "version_patch = 0 load_priority = 0 content_digest = \"" + kernel::ComputePackageContentDigest(sources) + "\" }";
+    struct FixtureDirectory
+    {
+        std::filesystem::path path;
+        ~FixtureDirectory()
+        {
+            std::error_code ignored;
+            std::filesystem::remove_all(path, ignored);
+        }
+    };
+    const auto temporary = std::filesystem::temp_directory_path() / ("dillen_resource_initialization_"
+        + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    if (!std::filesystem::create_directory(temporary)) return false;
+    const FixtureDirectory fixture{temporary};
+    for (const auto& file : files)
+    {
+        const auto path = fixture.path / file.first;
+        std::filesystem::create_directories(path.parent_path());
+        std::ofstream output(path, std::ios::binary);
+        output << file.second;
+        if (!output) return false;
+    }
+    const auto country = [](const std::string& code) {
+        return kernel::StableEntityId(kernel::StableEntityDefinitionId(kernel::StableEntityTypeId("dillen.country"), "sample.resource.country_" + code));
+    };
+    const auto province = [](const std::string& code) {
+        return kernel::StableEntityId(kernel::StableEntityDefinitionId(kernel::StableEntityTypeId("dillen.map.region"), "sample.resource.province_" + code));
+    };
+    const auto world = kernel::StableEntityId(kernel::StableEntityDefinitionId(kernel::StableEntityTypeId("dillen.world.state"), "sample.resource.world"));
+    std::vector<std::string> progressPhases;
+    host::StandaloneSessionConfig config;
+    config.progress = [&](const std::string& phase) { progressPhases.push_back(phase); };
+    config.contentRoot = fixture.path;
+    config.rulesets.root = {kernel::StableRulesetId("sample.resource.root"), "sample.resource.root", 1};
+    config.nativeStateDate = parser::NativeStateDate{1936, 1, 1};
+    config.requireNativeSemanticBinding = true;
+    config.worldClock = host::WorldClockConfiguration{
+        {world, kernel::StableComponentTypeId("dillen.world.clock"), 1, "calendar", "origin_units", "origin_tick", "initialized",
+            "units_per_day", "units_per_tick", "month_lengths"}, {1936, 1, 1, 0}};
+    host::StandaloneSession session;
+    host::StandaloneSessionReport report;
+    const auto start = [&] {
+        progressPhases.clear();
+        if (session.Start(config, report))
+        {
+            auto position = progressPhases.cbegin();
+            for (const std::string phase : {"source_layouts", "parse_content", "resolve_and_freeze", "build_world",
+                    "initialize_history", "initialize_program: dillen.country.resource_initialization::initialize"})
+            {
+                position = std::find(position, progressPhases.cend(), phase);
+                if (position == progressPhases.cend())
+                {
+                    std::cerr << "Missing or out-of-order resource initialization progress: " << phase << '\n';
+                    return false;
+                }
+                ++position;
+            }
+            return true;
+        }
+        std::cerr << report.message << '\n';
+        for (const auto& diagnostic : report.diagnostics) std::cerr << diagnostic << '\n';
+        return false;
+    };
+    if (!start()) return false;
+    const auto read = [&](kernel::EntityId entity, const std::string& component, const std::string& field) -> const Value& {
+        const auto type = kernel::StableComponentTypeId(component);
+        const auto slot = session.Catalog().ResolveComponentFieldSlot(type, 1, field);
+        const auto* record = session.World().Components().Find(entity, type);
+        if (!slot || !record) throw std::runtime_error("Missing resource initialization test field");
+        return record->values.at(slot->value);
+    };
+    const auto stock = [&](const std::string& code) -> const Value::Object& {
+        return std::get<Value::Object>(read(country(code), "dillen.country.stockpiles", "amounts").data);
+    };
+    const auto records = [&](const std::string& code) -> const Value::Object& {
+        return std::get<Value::Object>(read(country(code), "dillen.country.resource_initialization", "records").data);
+    };
+    if (session.World().Tick() != 0 || stock("a").at("energy") != Value(0.0)
+        || stock("a").at("metal") != Value(37.5) || stock("b").at("energy") != Value(105.0)
+        || stock("b").at("metal") != Value(60.0) || stock("b").at("fuel") != Value(0.0)
+        || stock("a").at("supplies") != Value(8.5) || stock("a").at("money") != Value(2.0)
+        || stock("a").at("manpower") != Value(0.0)
+        || read(country("a"), "dillen.country.sentiment", "dissent") != Value(0.0)
+        || stock("c").count("energy") || stock("c").at("metal") != Value(55.0)
+        || stock("d").at("energy") != Value(0.0) || stock("d").at("crude_oil") != Value(0.0)) return false;
+    for (const std::string resource : {"supplies", "fuel", "money"})
+    {
+        const auto& missing = std::get<Value::Object>(records("d").at(resource).data);
+        if (stock("d").count(resource) || missing.count("amount")
+            || missing.at("status") != Value("missing_country_startup_production")
+            || std::get<std::string>(missing.at("reason").data).empty()) return false;
+    }
+    const auto& metal = std::get<Value::Object>(records("a").at("metal").data);
+    if (metal.at("base_total") != Value(1.25) || std::get<Value::List>(metal.at("provinces").data).size() != 2
+        || std::get<Value::Object>(records("c").at("energy").data).at("status") != Value("missing_province_sources")) return false;
+    for (const auto& entry : std::get<Value::List>(metal.at("provinces").data))
+    {
+        const auto& trace = std::get<Value::Object>(entry.data);
+        const auto& reference = std::get<kernel::MechanismReference>(trace.at("province").data);
+        if (trace.size() != 2 || !trace.count("amount") || reference.kind != kernel::MechanismReferenceKind::Entity
+            || reference.type != kernel::StableEntityTypeId("dillen.map.region").value
+            || (reference.value != province("2").value && reference.value != province("3").value)) return false;
+        const auto& history = std::get<Value::Object>(read(kernel::EntityId{reference.value}, "dillen.source.initialization", "history").data);
+        const auto& fields = std::get<Value::Object>(history.at("fields").data);
+        const auto& resourceSource = std::get<Value::Object>(fields.at("metal").data);
+        if (history.at("as_of") != Value(Value::List{Value(std::int64_t{1936}), Value(std::int64_t{1}), Value(std::int64_t{1})})
+            || std::get<std::string>(history.at("path").data).empty() || std::get<std::string>(history.at("digest").data).empty()
+            || std::get<Value::Object>(fields.at("controller").data).at("status") != Value("applied")
+            || resourceSource.at("status") != Value(reference.value == province("2").value ? "applied" : "missing")
+            || trace.at("amount") != Value(reference.value == province("2").value ? 1.25 : 0.0)) return false;
+    }
+    const auto& missingEnergy = std::get<Value::Object>(records("c").at("energy").data);
+    const auto& missingProvinces = std::get<Value::List>(missingEnergy.at("missing").data);
+    if (missingProvinces.size() != 1 || missingEnergy.count("amount")) return false;
+    const auto& missingTrace = std::get<Value::Object>(missingProvinces.front().data);
+    if (missingTrace.size() != 2 || missingTrace.at("province") != Value(kernel::MechanismReference{
+            kernel::MechanismReferenceKind::Entity, kernel::StableEntityTypeId("dillen.map.region").value, province("4").value})
+        || missingTrace.at("reason") != Value("missing_or_inconsistent_selected_history")) return false;
+    persistence::RuntimePersistenceService persistence;
+    std::vector<std::uint8_t> baseline, altered, restored, unchanged;
+    if (!persistence.Save(session.Runtime(), baseline)) return false;
+    runtime::SemanticEffectArguments arguments;
+    arguments.subject = runtime::SemanticScopeSubject{kernel::AlgorithmSemanticScopeSubjectKind::Entity,
+        kernel::StableEntityTypeId("dillen.world.state").value, world.value, {}};
+    kernel::AlgorithmExecutionPolicy policy;
+    policy.instructionBudget = 200000;
+    const auto invoke = [&] {
+        return session.Runtime().ApplyContextProgram(kernel::StableContextProgramId("dillen.country.resource_initialization::initialize"),
+            std::nullopt, arguments, session.World().Tick(), policy);
+    };
+    const auto initialRevision = session.World().Revision();
+    const auto repeated = invoke();
+    if (!repeated || !repeated.effects.commands.empty() || session.World().Revision() != initialRevision
+        || !persistence.Load(session.Runtime(), baseline)) return false;
+    const auto write = [&](kernel::WorldTransaction& transaction, kernel::EntityId entity, const std::string& component,
+                           const std::string& field, Value value) {
+        const auto type = kernel::StableComponentTypeId(component);
+        const auto slot = session.Catalog().ResolveComponentFieldSlot(type, 1, field);
+        if (!slot) throw std::runtime_error("Missing resource initialization write slot");
+        transaction.commands.push_back(kernel::WorldCommand::SetComponentField(entity, type, *slot, std::move(value)));
+    };
+    std::size_t contributionCommandCount = 0;
+    for (const bool singleProvince : {false, true})
+    {
+        if (!persistence.Load(session.Runtime(), baseline)) return false;
+        auto missingStock = stock("a");
+        missingStock.erase("metal");
+        kernel::WorldTransaction reset;
+        write(reset, country("a"), "dillen.country.resource_initialization", "initialized", Value(false));
+        write(reset, country("a"), "dillen.country.stockpiles", "amounts", Value(missingStock));
+        if (singleProvince)
+            reset.commands.push_back(kernel::WorldCommand::RemoveRelation(kernel::StableRelationId(
+                kernel::StableRelationTypeId("dillen.country.controls_region"), country("a"), province("3"))));
+        if (!session.Runtime().ApplyImmediate(reset, 0)) return false;
+        const auto result = invoke();
+        if (!result || stock("a").at("metal") != Value(37.5)) return false;
+        const auto& rebuilt = std::get<Value::Object>(records("a").at("metal").data);
+        if (std::get<Value::List>(rebuilt.at("provinces").data).size() != (singleProvince ? 1u : 2u)
+            || !std::get<Value::List>(rebuilt.at("missing").data).empty()) return false;
+        if (!singleProvince) contributionCommandCount = result.effects.commands.size();
+        else if (result.effects.commands.size() != contributionCommandCount) return false;
+    }
+    std::size_t missingCommandCount = 0;
+    for (const bool additionalMissing : {false, true})
+    {
+        if (!persistence.Load(session.Runtime(), baseline)) return false;
+        kernel::WorldTransaction reset;
+        write(reset, country("c"), "dillen.country.resource_initialization", "initialized", Value(false));
+        if (additionalMissing)
+        {
+            reset.commands.push_back(kernel::WorldCommand::RemoveRelation(kernel::StableRelationId(
+                kernel::StableRelationTypeId("dillen.country.controls_region"), country("a"), province("3"))));
+            reset.commands.push_back(kernel::WorldCommand::AddRelation(kernel::StableRelationTypeId("dillen.country.controls_region"),
+                country("c"), province("3")));
+            write(reset, province("3"), "dillen.source.initialization", "history", Value(Value::Object{}));
+        }
+        if (!session.Runtime().ApplyImmediate(reset, 0)) return false;
+        const auto result = invoke();
+        if (!result || stock("c").count("energy")) return false;
+        const auto& rebuilt = std::get<Value::Object>(records("c").at("energy").data);
+        const auto& missing = std::get<Value::List>(rebuilt.at("missing").data);
+        if (missing.size() != (additionalMissing ? 2u : 1u) || rebuilt.count("amount")) return false;
+        for (const auto& entry : missing)
+        {
+            const auto& trace = std::get<Value::Object>(entry.data);
+            const auto& reference = std::get<kernel::MechanismReference>(trace.at("province").data);
+            if (trace.size() != 2 || trace.at("reason") != Value("missing_or_inconsistent_selected_history")
+                || reference.kind != kernel::MechanismReferenceKind::Entity
+                || reference.type != kernel::StableEntityTypeId("dillen.map.region").value
+                || (reference.value != province("4").value && (!additionalMissing || reference.value != province("3").value))) return false;
+        }
+        if (!additionalMissing) missingCommandCount = result.effects.commands.size();
+        else if (result.effects.commands.size() != missingCommandCount) return false;
+    }
+    if (!persistence.Load(session.Runtime(), baseline)) return false;
+    auto spent = stock("b");
+    spent["energy"] = Value(1.0);
+    kernel::WorldTransaction spendAndTransfer;
+    write(spendAndTransfer, country("b"), "dillen.country.stockpiles", "amounts", Value(spent));
+    spendAndTransfer.commands.push_back(kernel::WorldCommand::RemoveRelation(kernel::StableRelationId(
+        kernel::StableRelationTypeId("dillen.country.controls_region"), country("b"), province("1"))));
+    spendAndTransfer.commands.push_back(kernel::WorldCommand::AddRelation(kernel::StableRelationTypeId("dillen.country.controls_region"), country("a"), province("1")));
+    if (!session.Runtime().ApplyImmediate(spendAndTransfer, 0)) return false;
+    const auto spentRevision = session.World().Revision();
+    const auto afterTransfer = invoke();
+    if (!afterTransfer || !afterTransfer.effects.commands.empty() || session.World().Revision() != spentRevision
+        || stock("b").at("energy") != Value(1.0) || stock("a").at("metal") != Value(37.5)
+        || !persistence.Save(session.Runtime(), altered) || !persistence.Load(session.Runtime(), altered)
+        || !persistence.Save(session.Runtime(), restored) || restored != altered) return false;
+    for (const Value invalid : {Value("not_a_decimal"), Value(100000000000000.0)})
+    {
+        if (!persistence.Load(session.Runtime(), baseline)) return false;
+        auto missingStock = stock("b");
+        missingStock.erase("energy");
+        auto corrupted = std::get<Value::Object>(read(province("1"), "dillen.map.base_values", "amounts").data);
+        corrupted["energy"] = invalid;
+        kernel::WorldTransaction corrupt;
+        write(corrupt, country("b"), "dillen.country.resource_initialization", "initialized", Value(false));
+        write(corrupt, country("b"), "dillen.country.stockpiles", "amounts", Value(missingStock));
+        write(corrupt, province("1"), "dillen.map.base_values", "amounts", Value(corrupted));
+        if (!session.Runtime().ApplyImmediate(corrupt, 0) || !persistence.Save(session.Runtime(), altered)
+            || invoke() || !persistence.Save(session.Runtime(), unchanged) || unchanged != altered) return false;
+    }
+    config.nativeStateDate = parser::NativeStateDate{1937, 1, 1};
+    config.worldClock->initialDate = {1937, 1, 1, 0};
+    if (!start() || stock("a").at("metal") != Value(127.5) || stock("b").at("energy") != Value(0.0)
+        || !persistence.Load(session.Runtime(), baseline)
+        || !persistence.Save(session.Runtime(), restored) || restored != baseline) return false;
+    const auto afterLoad = invoke();
+    if (!afterLoad || !afterLoad.effects.commands.empty() || stock("b").at("energy") != Value(105.0)) return false;
+    std::cout << "Resource initialization: dated control, source gaps, explicit stocks, overflow rollback and reload passed\n";
+    return true;
+}
+
+// Interactions retention keeps only interaction documents, detaches every
+// operator table and drops all state documents once history is bound -- and
+// the world it builds, and what an interaction does to it, is byte for byte
+// the world of a session that kept everything.
+bool CheckInteractionRetention(dillen::host::StandaloneSessionConfig config)
+{
+    using namespace dillen;
+    config.nativeStateDate = parser::NativeStateDate{1936, 1, 1};
+    const auto run = [&](host::NativeSourceRetention retention, host::StandaloneSession& session,
+                         std::vector<std::uint8_t>& saved, std::vector<std::string>& phases) {
+        auto current = config;
+        current.nativeSourceRetention = retention;
+        current.progress = [&](const std::string& phase) { phases.push_back(phase); };
+        host::StandaloneSessionReport report;
+        if (!session.Start(current, report))
+        {
+            std::cerr << "retention session failed: " << report.message << '\n';
+            for (const auto& diagnostic : report.diagnostics) std::cerr << diagnostic << '\n';
+            return false;
+        }
+        const auto& interactions = session.BoundNativeInteractions();
+        parser::DiagnosticBag diagnostics;
+        kernel::AlgorithmSemanticContextTransaction invocation;
+        // Dereferences the bound interaction's syntax pointers.
+        if (interactions.size() != 1 || !authoring::ResolveNativeInteractionTransaction(
+                interactions.front(), "select", session.Catalog(), invocation, diagnostics)) return false;
+        const auto actorType = kernel::StableEntityTypeId("sample.native_state.actor");
+        const auto actor = kernel::StableEntityId(kernel::StableEntityDefinitionId(actorType, "sample.native_state.first"));
+        runtime::SemanticEffectArguments arguments;
+        arguments.subject = runtime::SemanticScopeSubject{
+            kernel::AlgorithmSemanticScopeSubjectKind::Entity, actorType.value, actor.value, {}};
+        arguments.roles = {std::vector<kernel::MechanismReference>{
+            {kernel::MechanismReferenceKind::Entity, actorType.value, actor.value}}};
+        kernel::AlgorithmExecutionPolicy policy;
+        policy.instructionBudget = 512;
+        const auto programId = kernel::StableContextProgramId("sample.native_state::sample");
+        session.Runtime().ApplyContextProgram(programId, kernel::StableContextEntryId(programId, "select"),
+            arguments, 0, policy);
+        persistence::RuntimePersistenceService persistence;
+        return static_cast<bool>(persistence.Save(session.Runtime(), saved));
+    };
+    host::StandaloneSession all, retained;
+    std::vector<std::uint8_t> allSaved, retainedSaved;
+    std::vector<std::string> allPhases, retainedPhases;
+    if (!run(host::NativeSourceRetention::All, all, allSaved, allPhases)
+        || !run(host::NativeSourceRetention::Interactions, retained, retainedSaved, retainedPhases))
+    {
+        std::cerr << "retention: a session did not start or its interaction did not resolve\n";
+        return false;
+    }
+    bool stateKept = false;
+    for (const auto& document : all.NativeSources()) stateKept = stateKept || (document && document->stateLayout);
+    if (!stateKept)
+    {
+        std::cerr << "retention: the All session kept no state document, so the check below is vacuous\n";
+        return false;
+    }
+    if (retained.NativeSources().empty() || retained.NativeSources().size() >= all.NativeSources().size())
+    {
+        std::cerr << "retention: Interactions kept " << retained.NativeSources().size() << " of "
+                  << all.NativeSources().size() << " documents\n";
+        return false;
+    }
+    for (const auto& document : retained.NativeSources())
+    {
+        if (!document || document->interactions.empty() || document->stateLayout)
+        {
+            std::cerr << "retention: kept a document that is not an interaction document\n";
+            return false;
+        }
+        if (document->SharedOperators())
+        {
+            std::cerr << "retention: a kept document still holds its operator table\n";
+            return false;
+        }
+    }
+    if (std::find_if(retainedPhases.begin(), retainedPhases.end(), [](const std::string& phase) {
+            return phase.rfind("native_sources_released: stage=history", 0) == 0; }) == retainedPhases.end()
+        || std::find_if(allPhases.begin(), allPhases.end(), [](const std::string& phase) {
+            return phase.rfind("native_sources_released", 0) == 0; }) != allPhases.end())
+    {
+        std::cerr << "retention: release progress does not match the policy\n";
+        return false;
+    }
+    if (retainedSaved != allSaved)
+    {
+        std::cerr << "retention: the world differs from a session that kept every document\n";
+        return false;
+    }
+    return true;
+}
+
+bool CheckClock(dillen::host::StandaloneSessionConfig config)
+{
+    using namespace dillen;
+    const auto entity = kernel::StableEntityId(kernel::StableEntityDefinitionId(
+        kernel::StableEntityTypeId("sample.native_state.actor"), "sample.native_state.first"));
+    const auto component = kernel::StableComponentTypeId("sample.clock");
+    const host::WorldClockBinding binding{entity, component, 1, "profile", "epoch", "started_at", "ready", "day_units", "step_units", "periods"};
+    host::StandaloneSession session;
+    host::StandaloneSessionReport report;
+    host::WorldClockReading reading;
+    std::string message;
+    std::uint64_t completed = 0;
+    if (!session.Start(config, report) || host::ReadWorldClock(session.Runtime(), binding, reading, message)
+        || host::AdvanceWorldClock(session.Runtime(), binding, 1, completed, message) || session.World().Tick()) return false;
+    config.worldClock = host::WorldClockConfiguration{binding, {2, 1, 2, 0}};
+    if (!session.Start(config, report)) { std::cerr << report.message << '\n'; return false; }
+    if (!host::ReadWorldClock(session.Runtime(), binding, reading, message)
+        || reading.date.year != 2 || reading.date.month != 1 || reading.date.day != 2 || reading.date.unit != 0
+        || host::InitializeWorldClock(session.Runtime(), *config.worldClock, message)) return false;
+    const auto countComponent = kernel::StableComponentTypeId("sample.native_state.values");
+    const auto countSlot = session.Catalog().ResolveComponentFieldSlot(countComponent, 1, "count");
+    if (!countSlot) return false;
+    kernel::WorldTransaction delayed;
+    delayed.commands.push_back(kernel::WorldCommand::SetComponentField(entity, countComponent, *countSlot, kernel::MechanismValue(std::int64_t{42})));
+    session.Runtime().Enqueue(delayed, 4);
+    if (!host::AdvanceWorldClock(session.Runtime(), binding, 3, completed, message) || completed != 3
+        || !host::ReadWorldClock(session.Runtime(), binding, reading, message) || reading.date.unit != 9
+        || session.Runtime().Commands().Size() != 1) return false;
+    persistence::RuntimePersistenceService persistence;
+    std::vector<std::uint8_t> saved, after, replayed;
+    if (!persistence.Save(session.Runtime(), saved)
+        || !host::AdvanceWorldClock(session.Runtime(), binding, 1, completed, message)
+        || !host::ReadWorldClock(session.Runtime(), binding, reading, message)
+        || reading.tick != 4 || reading.date.year != 2 || reading.date.month != 2 || reading.date.day != 1 || reading.date.unit != 2
+        || session.World().Components().Find(entity, countComponent)->values[countSlot->value] != kernel::MechanismValue(std::int64_t{42})
+        || session.Runtime().Commands().Size() != 0 || !persistence.Save(session.Runtime(), after)) return false;
+    config.worldClock->initialDate = {7, 2, 3, 1};
+    if (!session.Start(config, report) || !persistence.Load(session.Runtime(), saved)
+        || !host::ReadWorldClock(session.Runtime(), binding, reading, message) || reading.date.year != 2 || reading.tick != 3
+        || !host::AdvanceWorldClock(session.Runtime(), binding, 1, completed, message)
+        || !persistence.Save(session.Runtime(), replayed) || replayed != after) return false;
+    const auto tick = session.World().Tick();
+    const auto revision = session.World().Revision();
+    if (host::AdvanceWorldClock(session.Runtime(), binding, std::numeric_limits<std::uint64_t>::max(), completed, message)
+        || completed || session.World().Tick() != tick || session.World().Revision() != revision) return false;
+    auto invalidBinding = binding;
+    invalidBinding.originUnitsField = invalidBinding.originTickField;
+    if (host::ReadWorldClock(session.Runtime(), invalidBinding, reading, message)) return false;
+    const auto originTick = session.Catalog().ResolveComponentFieldSlot(component, 1, binding.originTickField);
+    if (!originTick) return false;
+    kernel::WorldTransaction corrupt;
+    corrupt.commands.push_back(kernel::WorldCommand::SetComponentField(entity, component, *originTick, kernel::MechanismValue(std::int64_t{100})));
+    if (!session.Runtime().ApplyImmediate(corrupt, tick) || host::ReadWorldClock(session.Runtime(), binding, reading, message)) return false;
+    config.worldClock->initialDate = {2, 1, 3, 0};
+    if (session.Start(config, report) || report.status != host::StandaloneSessionStatus::ClockInitializationFailed || session.IsReady()) return false;
+    host::FixedCalendar calendar{24, 1, {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31}};
+    std::uint64_t units = 0;
+    host::CalendarDate date;
+    if (!calendar.Encode({1936, 2, 28, 23}, units, message) || !calendar.Decode(units + 1, date, message)
+        || date.year != 1936 || date.month != 3 || date.day != 1 || date.unit != 0
+        || calendar.Encode({1936, 2, 29, 0}, units, message)
+        || !calendar.Encode({1936, 12, 31, 23}, units, message) || !calendar.Decode(units + 1, date, message)
+        || date.year != 1937 || date.month != 1 || date.day != 1 || date.unit != 0
+        || calendar.Encode({0, 1, 1, 0}, units, message)
+        || calendar.Encode({std::numeric_limits<std::uint64_t>::max(), 1, 1, 0}, units, message)) return false;
+    calendar.monthLengths = {0};
+    if (calendar.Decode(0, date, message)) return false;
+    std::cout << "World clock: content calendar, typed source, saved anchor, queued transaction replay and date boundaries passed\n";
+    return true;
+}
+
+}
 
 int main()
 {
     using namespace dillen;
+    if (!CheckResourceStockpileInitialization())
+    {
+        std::cerr << "Resource stockpile initialization contract failed\n";
+        return 55;
+    }
     host::StandaloneSessionConfig config;
     config.contentRoot =
         "Project-Dillen/tests/fixtures/native_state_session";
@@ -18,6 +547,8 @@ int main()
         kernel::StableRulesetId("sample.native_state.root"),
         "sample.native_state.root", 1
     };
+    if (!CheckClock(config)) { std::cerr << "World clock contract failed\n"; return 54; }
+    if (!CheckInteractionRetention(config)) { std::cerr << "Native source retention contract failed\n"; return 56; }
     host::StandaloneSession session;
     host::StandaloneSessionReport report;
     if (!session.Start(config, report))
@@ -82,7 +613,7 @@ int main()
     const auto* registered = session.Catalog().FindContextProgram(programId);
     if (session.Catalog().ContextProgramCount() != 1 || !registered
         || registered->entries.size() != 1 || registered->entries.front().id != entryId
-        || registered->predicates.size() != 2 || !registered->precondition.resolved
+        || registered->predicates.size() != 2 || !registered->Precondition().resolved
         || session.Catalog().Describe(displayId) != "context_predicate.v1:sample.native_state::sample::display_gate"
         || registered->entries.front().transaction.catalogFingerprint != session.Catalog().Fingerprint()
         || session.Catalog().Describe(programId) != "context_program.v1:sample.native_state::sample"
@@ -160,7 +691,7 @@ int main()
     runtime::SemanticQueryContext query{
         session.Runtime().Query(), session.Runtime().Snapshot(), session.Catalog(), queryBudget};
     query.subject = arguments.subject;
-    const auto initiallyEligible = runtime::EvaluateSemanticPredicate(invocation.precondition, query);
+    const auto initiallyEligible = runtime::EvaluateSemanticPredicate(invocation.Precondition(), query);
     const auto independent = runtime::EvaluateSemanticPredicate(
         *interactions.front().fields[2].resolvedPredicate, query);
     if (initiallyEligible.outcome != kernel::AlgorithmSemanticPredicateOutcome::Match
@@ -207,10 +738,11 @@ int main()
         parser::NativeSourceDocument incrementSource;
         incrementSource.structured = source->structured;
         incrementSource.interactions = source->interactions;
-        incrementSource.operators = source->operators;
-        for (auto& declaration : incrementSource.operators)
+        auto operators = source->Operators();
+        for (auto& declaration : operators)
             if (declaration.name == "counter" && declaration.role == "effect")
                 declaration.properties["operation"] = "add_component_field";
+        incrementSource.SetOperators(std::make_shared<const parser::NativeOperatorTable>(operators));
         std::vector<authoring::BoundNativeInteraction> incrementInteractions;
         parser::DiagnosticBag incrementDiagnostics;
         kernel::AlgorithmSemanticContextTransaction incrementTransaction;
@@ -232,9 +764,10 @@ int main()
             || overflowed.commit || !overflowed.effects.commands.empty()
             || session.World().Revision() != overflowRevision
             || *readCount() != kernel::MechanismValue(beforeOverflow)) return 28;
-        for (auto& declaration : incrementSource.operators)
+        for (auto& declaration : operators)
             if (declaration.name == "counter" && declaration.role == "effect")
                 declaration.properties["field"] = "settings";
+        incrementSource.SetOperators(std::make_shared<const parser::NativeOperatorTable>(operators));
         parser::DiagnosticBag invalidDiagnostics;
         if (!authoring::BindNativeSourceDocument(incrementSource, incrementInteractions, invalidDiagnostics)
             || authoring::ResolveNativeInteractionTransaction(incrementInteractions.front(), "select",

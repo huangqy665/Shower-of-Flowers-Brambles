@@ -394,6 +394,7 @@ int main()
     const EntityId aEntity = StableEntityId(aDefinition);
     const EntityId bEntity = StableEntityId(bDefinition);
     const EntityId cEntity = StableEntityId(cDefinition);
+    const EntityId dEntity = StableEntityId(dDefinition);
 
     RelationSchema link;
     link.type = linkType;
@@ -532,6 +533,98 @@ int main()
             compiled, kernelRuntime.Query(), catalog, value, budget);
         return true;
     };
+
+    {
+        const std::string prefix = "presentation_asset = { name = dillen.test.aggregate kind = ui_binding queries = { query = { "
+            "name = total subject = entity result = expression cardinality = exactly_one expression = { aggregate = { "
+            "scope = { root = subject name = neighbor steps = { relation = { type = dillen.test.author_link direction = outgoing } } } "
+            "reduce = sum value = { field = { source = component component = dillen.test.author_profile name = rank context = neighbor } } } } ";
+        PresentationAsset expressionAsset;
+        Check(ParseAsset(prefix + "} } }", "assets/aggregate.dasset", expressionAsset), "expression Query did not parse");
+        const auto* expressionQuery = FindQuery(expressionAsset, "total");
+        runtime::QueryEvaluationResult result;
+        Check(expressionQuery && ask(expressionQuery->binding, aEntity, result)
+            && result.status == runtime::QueryEvaluationStatus::Ok
+            && Ranks(result) == std::vector<std::int64_t>{5}, "expression Query did not sum real neighbor ranks");
+        PresentationAsset invalid;
+        Check(!ParseAsset(prefix + "field = rank } } }", "assets/invalid_expression.dasset", invalid, false),
+            "expression Query accepted a second field terminal");
+        Check(!ParseAsset(prefix + "scope = { root = subject } } } }", "assets/invalid_expression.dasset", invalid, false),
+            "expression Query accepted an outer scope");
+        auto changed = prefix;
+        const auto reducer = changed.find("reduce = sum");
+        changed.replace(reducer, std::string("reduce = sum").size(), "reduce = max");
+        PresentationAsset maximum;
+        Check(ParseAsset(changed + "} } }", "assets/aggregate.dasset", maximum)
+            && ComputePresentationFingerprint({expressionAsset}) != ComputePresentationFingerprint({maximum}),
+            "expression Query change did not affect presentation fingerprint");
+    }
+
+    {
+        const std::string graphSource = R"(
+presentation_asset = {
+    name = dillen.test.graph_distances kind = ui_binding
+    queries = { query = {
+        name = distances subject = entity result = graph_distance cardinality = many
+        scopes = {
+            scope = { root = entity_type type = dillen.test.author_node name = start
+                filters = { compare = {
+                    left = { field = { source = component component = dillen.test.author_profile name = rank } }
+                    op = eq right = { constant = 1 }
+                } }
+            }
+            scope = { root = graph name = route_node graph = {
+                start = { scope_value = start } from = origin node_limit = 4 include_start = yes order = distance_desc
+                neighbors = { root = current steps = { relation = { type = dillen.test.author_link direction = outgoing } } }
+                cost = { field = { source = component component = dillen.test.author_profile name = rank } }
+            } filters = { compare = { left = { graph_distance = route_node } op = gte right = { constant = 0.0 } } } }
+            scope = { root = current
+                filters = { compare = { left = { graph_distance = current } op = gte right = { constant = 0.0 } } }
+            }
+        }
+    } }
+})";
+        PresentationAsset graphAsset;
+        Check(ParseAsset(graphSource, "assets/graph.dasset", graphAsset), "authored graph distance Query did not parse");
+        const auto* graphQuery = FindQuery(graphAsset, "distances");
+        runtime::QueryEvaluationResult result;
+        const bool evaluated = graphQuery && ask(graphQuery->binding, aEntity, result);
+        Check(evaluated && result.status == runtime::QueryEvaluationStatus::Ok
+            && result.items.size() == 4 && result.valueKind == MechanismValueKind::Decimal,
+            "authored graph distance Query did not evaluate");
+        const std::vector<std::uint64_t> descending{dEntity.value, cEntity.value, bEntity.value, aEntity.value};
+        const std::vector<double> distances{6.0, 3.0, 2.0, 0.0};
+        for (std::size_t index = 0; index < std::min(result.items.size(), descending.size()); ++index)
+            Check(result.items[index].subject.id == descending[index]
+                && result.items[index].value == MechanismValue(distances[index]),
+                "authored graph Query lost named/current distance or descending order");
+        auto ascendingSource = graphSource;
+        ascendingSource.replace(ascendingSource.find("distance_desc"), std::string("distance_desc").size(), "distance_asc");
+        PresentationAsset ascendingAsset;
+        Check(ParseAsset(ascendingSource, "assets/graph.dasset", ascendingAsset)
+            && ComputePresentationFingerprint({graphAsset}) != ComputePresentationFingerprint({ascendingAsset}),
+            "graph order did not participate in the presentation fingerprint");
+        const auto* ascendingQuery = FindQuery(ascendingAsset, "distances");
+        result = {};
+        Check(ascendingQuery && ask(ascendingQuery->binding, aEntity, result)
+            && result.status == runtime::QueryEvaluationStatus::Ok && result.items.size() == 4,
+            "authored ascending graph Query failed");
+        for (std::size_t index = 0; index < std::min(result.items.size(), descending.size()); ++index)
+            Check(result.items[index].subject.id == descending[descending.size() - 1 - index],
+                "authored ascending graph Query did not preserve order");
+        for (const auto* invalidOrder : {"nearest", "distance_asc order = distance_desc"})
+        {
+            auto invalidSource = graphSource;
+            invalidSource.replace(invalidSource.find("distance_desc"), std::string("distance_desc").size(), invalidOrder);
+            PresentationAsset invalid;
+            Check(!ParseAsset(invalidSource, "assets/invalid_graph.dasset", invalid, false),
+                "graph parser accepted invalid or duplicate ordering");
+        }
+        PresentationAsset unscoped;
+        Check(!ParseAsset("presentation_asset = { name = dillen.test.invalid_graph kind = ui_binding queries = { "
+            "query = { name = invalid subject = entity result = graph_distance } } }",
+            "assets/invalid_graph.dasset", unscoped, false), "graph distance Query parser accepted no Scope");
+    }
 
     // --- the authored Scope answers -----------------------------------------
     {

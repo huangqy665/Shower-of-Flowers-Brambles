@@ -2,6 +2,9 @@ entity_definition = {
     name = sample.native_state.first
     entity_type = sample.native_state.actor
     components = {
+        component = { type = sample.clock schema_version = 1
+            fields = { profile = { reference = { type = sample.cycle name = sample.cycle.short } } }
+        }
         component = {
             type = sample.native_state.identity
             schema_version = 1

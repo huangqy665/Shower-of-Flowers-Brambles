@@ -25,6 +25,14 @@ namespace {
 
 using namespace dillen;
 
+template <class Edit>
+void EditLayout(std::shared_ptr<const parser::NativeStateLayout>& original, Edit edit)
+{
+    auto replacement = std::make_shared<parser::NativeStateLayout>(*original);
+    edit(*replacement);
+    original = std::move(replacement);
+}
+
 std::shared_ptr<parser::NativeSourceDocument> ParseHistory(
     std::string physicalPath,
     std::string body,
@@ -508,7 +516,7 @@ bool TestRelationInitialization()
     if (!empty || !authoring::BindNativeStateWrites(*empty, catalog, {1935, 1, 1}, writes, emptyDiagnostics)
         || writes.size() != 2) return false;
     parser::DiagnosticBag catalogDiagnostics;
-    empty->state->layout.relationBaseline = "catalog";
+    EditLayout(empty->state->layout, [](auto& layout) { layout.relationBaseline = "catalog"; });
     if (!authoring::BindNativeStateWrites(*empty, catalog, {1935, 1, 1}, writes, catalogDiagnostics)
         || !writes.empty()) return false;
     parser::DiagnosticBag conflictDiagnostics;
@@ -547,7 +555,7 @@ bool TestMembersAndUnresolvedTargets()
     if (!absent || !authoring::BindNativeStateWrites(*absent, catalog, {1936, 1, 1}, absentWrites, absentDiagnostics)
         || absentDiagnostics.HasErrors() || absentWrites.empty()
         || !HasCode(absentDiagnostics, "native_state.relation_target_missing")) return false;
-    absent->state->layout.relations.front().reportMissingTarget = false;
+    EditLayout(absent->state->layout, [](auto& layout) { layout.relations.front().reportMissingTarget = false; });
     parser::DiagnosticBag strictAbsentDiagnostics;
     if (authoring::BindNativeStateWrites(*absent, catalog, {1936, 1, 1}, absentWrites, strictAbsentDiagnostics)
         || !absentWrites.empty() || !HasCode(strictAbsentDiagnostics, "native_state.subject_type_missing")) return false;
@@ -594,7 +602,7 @@ bool TestMembersAndUnresolvedTargets()
     if (unresolved.at("status") != Value("unresolved") || unresolved.at("identity") != Value("MISSING")
         || metadata.at("path") != Value("sample/actor.txt")
         || std::get<Value::Object>(fields.at("absent").data).at("status") != Value("missing")) return false;
-    document->state->layout.relations.front().reportMissingTarget = false;
+    EditLayout(document->state->layout, [](auto& layout) { layout.relations.front().reportMissingTarget = false; });
     parser::DiagnosticBag strictDiagnostics;
     if (authoring::BindNativeStateWrites(*document, catalog, {1936, 1, 1}, writes, strictDiagnostics)
         || !writes.empty() || !HasCode(strictDiagnostics, "native_state.identity_unresolved")) return false;
@@ -688,7 +696,7 @@ bool TestHistoryReferences()
     const Value expected(kernel::MechanismReference{kernel::MechanismReferenceKind::Entity, type.value,
         kernel::StableEntityId(kernel::StableEntityDefinitionId(type, "sample.actor.second")).value});
     if (std::get<kernel::ComponentSetFieldCommand>(writes.back().command.payload).value != expected
-        || std::get<Value::Object>(std::get<kernel::ComponentSetFieldCommand>(writes[1].command.payload).value.data).at("linked") != expected) return false;
+        || std::get<Value::Object>(std::get<kernel::ComponentSetFieldCommand>(writes[1].command.payload).value.Read().data).at("linked") != expected) return false;
     for (const auto& body : {"partner = UNKNOWN", "partner = {}"})
     {
         parser::DiagnosticBag rejected;
@@ -696,6 +704,34 @@ bool TestHistoryReferences()
         if (!invalid || authoring::BindNativeStateWrites(*invalid, catalog, {1936, 1, 1}, writes, rejected)
             || !writes.empty() || !rejected.HasErrors()) return false;
     }
+    const auto referencePolicy = header + R"(
+        provenance_component = sample.state provenance_field = origin
+        field = { source = linked component = sample.state target = settings member = linked member_kind = reference
+            reference_kind = entity reference_type = sample.actor identity_component = sample.identity identity_field = code missing_target = report }
+    )";
+    parser::DiagnosticBag missingReference;
+    const auto replaced = ParseHistory("sample/ABC - first.txt",
+        "linked = DEF 1936.1.1 = { linked = UNKNOWN }", missingReference, referencePolicy);
+    if (!replaced || !authoring::BindNativeStateWrites(*replaced, catalog, {1936, 1, 1}, writes, missingReference)
+        || missingReference.HasErrors()) return false;
+    const auto settingsSlot = catalog.ResolveComponentFieldSlot(kernel::StableComponentTypeId("sample.state"), 1, "settings");
+    const auto originSlot = catalog.ResolveComponentFieldSlot(kernel::StableComponentTypeId("sample.state"), 1, "origin");
+    if (!settingsSlot || !originSlot) return false;
+    bool sawMissing = false, sawOrigin = false;
+    for (const auto& write : writes)
+    {
+        const auto& command = std::get<kernel::ComponentSetFieldCommand>(write.command.payload);
+        const auto& object = std::get<Value::Object>(command.value.Read().data);
+        if (command.field == *settingsSlot) sawMissing = object.count("linked") == 0;
+        if (command.field == *originSlot)
+        {
+            const auto& origins = std::get<Value::Object>(object.at("fields").data);
+            const auto& linked = std::get<Value::Object>(origins.at("linked").data);
+            sawOrigin = linked.at("status") == Value(std::string("unresolved"))
+                && linked.at("identity") == Value(std::string("UNKNOWN"));
+        }
+    }
+    if (!sawMissing || !sawOrigin) return false;
     kernel::FrozenRuntimeCatalog ambiguousCatalog;
     if (!BuildCatalog({{"first", "ABC"}, {"second", "DEF"}, {"third", "def"}}, ambiguousCatalog)) return false;
     parser::DiagnosticBag ambiguous;
@@ -820,7 +856,7 @@ int main()
         return 10;
     }
     parser::DiagnosticBag fieldDiagnostics;
-    document->state->layout.identityField = "missing";
+    EditLayout(document->state->layout, [](auto& layout) { layout.identityField = "missing"; });
     if (authoring::BindNativeStateSubject(
             *document, catalog, bound, fieldDiagnostics)
         || !HasCode(
@@ -830,7 +866,7 @@ int main()
         std::cerr << "Invalid native state identity field was accepted\n";
         return 6;
     }
-    document->state->layout.identityField = "code";
+    EditLayout(document->state->layout, [](auto& layout) { layout.identityField = "code"; });
     parser::DiagnosticBag missingDiagnostics;
     auto missing = ParseHistory(
         "sample/XYZ - actor.txt", "neutrality = 90",
@@ -872,7 +908,7 @@ int main()
         std::cerr << "Recovered native state was not rejected strictly\n";
         return 5;
     }
-    recovered->stateLayout->itemPath = ".";
+    EditLayout(recovered->stateLayout, [](auto& layout) { layout.itemPath = "."; });
     parser::DiagnosticBag strictRecordDiagnostics;
     if (authoring::BindNativeStateDocuments({recovered.get()}, catalog, {1936, 1, 1}, writes, strictRecordDiagnostics)
         || !writes.empty() || !HasCode(strictRecordDiagnostics, "native_state.structure_unavailable")) return 11;

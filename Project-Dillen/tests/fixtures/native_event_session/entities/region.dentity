@@ -2,6 +2,7 @@ entity_definition = {
     name = sample.event.region
     entity_type = dillen.map.region
     components = {
+        component = { type = dillen.map.buildings schema_version = 1 fields = {} }
         component = {
             type = dillen.map.geography
             schema_version = 1

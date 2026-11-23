@@ -2,6 +2,7 @@
 #include <iostream>
 #include <string>
 #include <variant>
+#include <vector>
 
 #include "algorithm_registry.hpp"
 #include "algorithm_runtime.hpp"
@@ -18,6 +19,77 @@
 
 namespace {
 
+bool CheckFactPublication()
+{
+    using namespace dillen::kernel;
+    const MechanismValue previous(MechanismValue::Object{
+        {"receipt", MechanismValue(MechanismValue::List(128, MechanismValue(std::int64_t{7})))}
+    });
+    auto current = previous;
+    std::get<MechanismValue::Object>(current.data).emplace("total", MechanismValue(0.01));
+    auto final = current;
+    std::get<MechanismValue::Object>(final.data).emplace("status", MechanismValue("complete"));
+    WorldTransactionResult committed;
+    committed.mechanism.changedInstances = 2;
+    committed.changes.emplace_back(ComponentFieldChange{
+        EntityId{1}, ComponentTypeId{2}, ComponentFieldSlotId{1}, previous, current
+    });
+    committed.changes.emplace_back(ComponentFieldChange{
+        EntityId{1}, ComponentTypeId{2}, ComponentFieldSlotId{1}, current, final
+    });
+    WorldEventQueue retained;
+    WorldEventQueue explicitRetained;
+    WorldEventQueue sequenceOnly;
+    retained.PublishTransactionResult(3, 7, committed);
+    explicitRetained.PublishTransactionResult(3, 7, committed, true);
+    sequenceOnly.PublishTransactionResult(3, 7, committed, false);
+    if (retained.Size() != 3 || explicitRetained.Size() != 3 || !sequenceOnly.Empty()
+        || retained.NextSequence() != 4 || explicitRetained.NextSequence() != 4
+        || sequenceOnly.NextSequence() != 4) return false;
+    for (const auto* queue : {&retained, &explicitRetained})
+    {
+        const auto& events = queue->Pending();
+        const auto& summary = std::get<WorldTransactionCommittedEvent>(events[0].payload);
+        const auto& first = std::get<ComponentFieldChange>(events[1].payload);
+        const auto& second = std::get<ComponentFieldChange>(events[2].payload);
+        if (summary.changedInstances != 2 || summary.changedObjects != 2
+            || first.previousValue != previous || first.currentValue != current
+            || second.previousValue != current || second.currentValue != final) return false;
+        for (std::size_t index = 0; index < events.size(); ++index)
+            if (events[index].sequence != index + 1 || events[index].tick != 3
+                || events[index].transactionSequence != 7) return false;
+    }
+    if (std::get<ComponentFieldChange>(committed.changes[0]).currentValue != current
+        || std::get<ComponentFieldChange>(committed.changes[1]).currentValue != final) return false;
+    WorldTransactionResult rejected = committed;
+    rejected.status = WorldTransactionStatus::ComponentRejected;
+    rejected.commandIndex = 5;
+    rejected.subject = 9;
+    for (auto* queue : {&retained, &explicitRetained, &sequenceOnly})
+    {
+        queue->PublishTransactionResult(3, 8, rejected, queue != &sequenceOnly);
+        queue->PublishTransactionResult(3, 9, {}, queue != &sequenceOnly);
+        if (queue->NextSequence() != 6) return false;
+    }
+    if (!sequenceOnly.Empty() || retained.Size() != 5 || explicitRetained.Size() != 5) return false;
+    const auto& rejection = std::get<WorldTransactionRejectedEvent>(retained.Pending()[3].payload);
+    if (rejection.status != rejected.status || rejection.commandIndex != 5
+        || rejection.subject != 9 || retained.Pending()[3].sequence != 4
+        || retained.Pending()[4].sequence != 5) return false;
+    WorldEventQueue mixed;
+    mixed.PublishTransactionResult(3, 6, {});
+    mixed.PublishTransactionResult(3, 7, committed, false);
+    if (mixed.Size() != 1 || mixed.Pending().front().sequence != 1
+        || mixed.NextSequence() != 5) return false;
+    sequenceOnly.PublishTransactionResult(3, 10, {});
+    if (sequenceOnly.Size() != 1 || sequenceOnly.Pending().front().sequence != 6
+        || sequenceOnly.NextSequence() != 7) return false;
+    const auto drained = retained.Drain();
+    if (drained.size() != 5 || !retained.Empty() || retained.NextSequence() != 6) return false;
+    retained.Clear();
+    return retained.NextSequence() == 1 && retained.Empty();
+}
+
 struct StageCounts
 {
     std::size_t create = 0;
@@ -33,6 +105,12 @@ int main()
 {
     using namespace dillen;
     using namespace dillen::kernel;
+
+    if (!CheckFactPublication())
+    {
+        std::cerr << "Fact publication payload or sequence mismatch\n";
+        return 21;
+    }
 
     const std::string capabilityName = "dillen.world.transaction";
     const CapabilityId capabilityId = StableCapabilityId(capabilityName);
@@ -245,12 +323,13 @@ int main()
     const MechanismFieldSlotId counterSlot =
         *catalog.ResolveDefinitionFieldSlot(definition.id, "counter");
     StageCounts counts;
+    std::vector<std::uint64_t> eventSequences;
     runtime::AlgorithmExecutorRegistry executors;
     runtime::AlgorithmExecutorBinding executor;
     executor.algorithm = algorithmId;
     executor.version = 1;
     executor.backend = AlgorithmBackend::Native;
-    executor.execute = [&counts, capabilityId, counterSlot](
+    executor.execute = [&counts, &eventSequences, capabilityId, counterSlot](
         const runtime::AlgorithmInvocationContext& context,
         runtime::AlgorithmExecutionOutput& output)
     {
@@ -295,6 +374,7 @@ int main()
         }
         case runtime::AlgorithmRuntimeStage::Event:
             ++counts.event;
+            if (context.event != nullptr) eventSequences.push_back(context.event->sequence);
             if (context.scheduledEvent != nullptr)
             {
                 ++counts.scheduledEvent;
@@ -401,6 +481,47 @@ int main()
         return 13;
     }
 
+    const auto originalCounts = counts;
+    StageCounts retainedCounts;
+    std::vector<std::uint64_t> retainedSequences;
+    for (const auto retention : {runtime::WorldEventRetention::Retained,
+                                 runtime::WorldEventRetention::DispatchOnly})
+    {
+        world::AuthoritativeWorld retentionWorld;
+        if (!world::InitialWorldBuilder{}.Build(catalog, retentionWorld, worldReport)) return 14;
+        runtime::KernelRuntime retentionRuntime(retentionWorld, catalog, executors, retention);
+        counts = {};
+        eventSequences.clear();
+        if (!retentionRuntime.RunTick(1)) return 15;
+        for (std::int64_t value = 2; value <= 4; ++value)
+        {
+            const auto committed = retentionRuntime.ApplyImmediate(WorldTransaction::FromMechanismCommands({
+                MechanismCommand::SetField(instanceId, counterSlot, MechanismValue(value))
+            }), 1);
+            if (!committed || retentionRuntime.PendingAlgorithmEventCount() == 0) return 16;
+        }
+        if (retentionRuntime.Events().Empty()
+            != (retention == runtime::WorldEventRetention::DispatchOnly)) return 17;
+        retentionRuntime.DrainEvents();
+        if (!retentionRuntime.RunTick(2) || !retentionRuntime.RunTick(3)) return 18;
+        if (retentionRuntime.Snapshot().Find(instanceId)->values[counterSlot.value]
+            != MechanismValue(std::int64_t{6})) return 19;
+        if (retention == runtime::WorldEventRetention::Retained)
+        {
+            retainedCounts = counts;
+            retainedSequences = eventSequences;
+        }
+        else if (!retentionRuntime.Events().Empty()
+            || counts.create != retainedCounts.create || counts.tick != retainedCounts.tick
+            || counts.event != retainedCounts.event || counts.command != retainedCounts.command
+            || counts.scheduledEvent != retainedCounts.scheduledEvent
+            || eventSequences != retainedSequences)
+        {
+            std::cerr << "Fact retention changed algorithm delivery or ordering\n";
+            return 20;
+        }
+    }
+    counts = originalCounts;
     std::cout
         << "Versioned Capability and Algorithm Runtime: passed (create "
         << counts.create

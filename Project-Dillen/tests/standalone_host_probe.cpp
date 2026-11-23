@@ -1,8 +1,10 @@
+#include <algorithm>
 #include <cstdint>
 #include <filesystem>
 #include <iostream>
 #include <sstream>
 #include <string>
+#include <vector>
 
 #include "cli_inspector.hpp"
 #include "mechanism_ids.hpp"
@@ -16,6 +18,80 @@ std::string Hex(std::uint64_t value)
     std::ostringstream output;
     output << "0x" << std::hex << value;
     return output.str();
+}
+
+bool CheckInitializerRuntimeLifetime()
+{
+    using namespace dillen;
+    host::StandaloneSession session;
+    host::StandaloneSessionConfig config;
+    config.contentRoot = "Project-Dillen/tests/fixtures/native_static_definition";
+    config.rulesets.root = {kernel::StableRulesetId("sample.static.root"), "sample.static.root", 1};
+    config.nativeStateDate = parser::NativeStateDate{1, 1, 1};
+    bool buildDataReleased = false;
+    bool initializerObserved = false;
+    bool valid = true;
+    std::vector<std::string> memoryRecords;
+    config.memoryProfile = [&](const std::string& record) { memoryRecords.push_back(record); };
+    const kernel::FrozenRuntimeCatalog* catalog = nullptr;
+    const kernel::StaticDefinitionRegistry* definitions = nullptr;
+    config.progress = [&](const std::string& phase) {
+        if (phase == "build_data_released") buildDataReleased = true;
+        if (phase == "build_world" || phase == "initialize_history") valid = valid && buildDataReleased;
+        if (phase.rfind("initialize_program:", 0) != 0) return;
+        initializerObserved = true;
+        if (!buildDataReleased || !session.IsReady())
+        {
+            valid = false;
+            return;
+        }
+        if (!catalog)
+        {
+            catalog = &session.Catalog();
+            definitions = &session.StaticDefinitions();
+        }
+        valid = valid && catalog == &session.Catalog()
+            && catalog == &session.Runtime().Catalog()
+            && definitions == &session.StaticDefinitions()
+            && definitions->Size() != 0 && definitions->IsFrozen()
+            && !session.NativeSources().empty()
+            && !session.AuthoringSourceMap().Documents().empty();
+        for (const auto& document : session.NativeSources())
+            valid = valid && document && session.AuthoringSourceMap().FindDocument(document->source.Id());
+    };
+    host::StandaloneSessionReport report;
+    if (!session.Start(config, report) || !valid || !initializerObserved
+        || catalog != &session.Catalog() || definitions != &session.StaticDefinitions())
+    {
+        std::cerr << "Initializer lifetime: " << report.message << " valid=" << valid
+            << " initializer=" << initializerObserved << '\n';
+        for (const auto& diagnostic : report.diagnostics) std::cerr << diagnostic << '\n';
+        return false;
+    }
+    for (const auto* prefix : {"owner=catalog.total ", "owner=world.total phase=world_built ",
+            "owner=world.total phase=history_loaded ", "owner=source_map ", "owner=static_registry "})
+        if (std::none_of(memoryRecords.begin(), memoryRecords.end(), [&](const auto& record) {
+            return record.rfind(prefix, 0) == 0;
+        }))
+        {
+            std::cerr << "Missing memory accounting record: " << prefix << '\n';
+            return false;
+        }
+    session.Reset();
+    if (session.IsReady()) return false;
+    catalog = nullptr;
+    definitions = nullptr;
+    buildDataReleased = false;
+    initializerObserved = false;
+    const bool restarted = session.Start(config, report);
+    if (!restarted || !valid || !initializerObserved)
+    {
+        std::cerr << "Restart lifetime: " << report.message << " valid=" << valid
+            << " initializer=" << initializerObserved << '\n';
+        for (const auto& diagnostic : report.diagnostics) std::cerr << diagnostic << '\n';
+        return false;
+    }
+    return catalog == &session.Catalog() && definitions == &session.StaticDefinitions();
 }
 
 }
@@ -50,6 +126,8 @@ int main()
     });
 
     host::StandaloneSession session;
+    std::vector<std::string> phases;
+    config.progress = [&](const std::string& phase) { phases.push_back(phase); };
     host::StandaloneSessionReport startReport;
     if (!session.Start(config, startReport)
         || !session.IsReady()
@@ -59,6 +137,17 @@ int main()
     {
         std::cerr << "Standalone Host session bootstrap failed\n";
         return 1;
+    }
+    const auto parsed = std::find(phases.begin(), phases.end(), "parse_workspace_released");
+    const auto built = std::find(phases.begin(), phases.end(), "build_world");
+    const auto released = std::find(phases.begin(), phases.end(), "build_data_released");
+    const auto* catalog = &session.Catalog();
+    if (parsed == phases.end() || built == phases.end() || released == phases.end()
+        || !(parsed < released && released < built)
+        || catalog != &session.Runtime().Catalog())
+    {
+        std::cerr << "Standalone Host build data lifetime boundary failed\n";
+        return 10;
     }
 
     const kernel::MechanismTypeId counterType =
@@ -178,6 +267,13 @@ int main()
     {
         std::cerr << "Standalone Host unknown command isolation failed\n";
         return 9;
+    }
+
+    if (catalog != &session.Catalog() || catalog != &session.Runtime().Catalog()
+        || !CheckInitializerRuntimeLifetime())
+    {
+        std::cerr << "Standalone Host runtime ownership changed across initialization or reload\n";
+        return 10;
     }
 
     std::cout

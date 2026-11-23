@@ -76,5 +76,31 @@ int main()
     parser::DiagnosticBag diagnostics;
     if (authoring::AppendNativeAssemblyWrites({strict}, session.Catalog(), *config.nativeStateDate, rejected, diagnostics)
         || !diagnostics.HasErrors() || !rejected.empty()) return 15;
+    runtime::SemanticEffectArguments arguments;
+    const auto actorType = kernel::StableEntityTypeId("sample.assembly.actor");
+    arguments.subject = runtime::SemanticScopeSubject{kernel::AlgorithmSemanticScopeSubjectKind::Entity, actorType.value, owner.value};
+    arguments.roles = {std::vector<kernel::MechanismReference>{{kernel::MechanismReferenceKind::Entity, actorType.value, owner.value}}};
+    kernel::AlgorithmExecutionPolicy policy;
+    policy.instructionBudget = 10000;
+    const auto invoke = [&](const char* name) {
+        return session.Runtime().ApplyContextProgram(kernel::StableContextProgramId(std::string("sample.assembly.commands::") + name),
+            std::nullopt, arguments, 0, policy);
+    };
+    if (invoke("fail") || session.World().Entities().Size() != 1
+        || !persistence.Save(session.Runtime(), restored) || saved != restored) return 16;
+    if (!invoke("load") || !invoke("load") || session.World().Entities().Size() != 5
+        || session.World().Relations().FindByType(kernel::StableRelationTypeId("sample.assembly.target")).size() != 2
+        || !persistence.Save(session.Runtime(), restored)) return 17;
+    std::vector<std::uint8_t> continued, replayed;
+    for (const auto node : session.World().Entities().FindByType(kernel::StableEntityTypeId("sample.assembly.node")))
+    {
+        const auto* state = session.World().Components().Find(node, component);
+        const auto* members = state ? std::get_if<Value::Object>(&state->values[values->value].data) : nullptr;
+        if (!members || members->find("initialized") == members->end() || members->at("initialized") != Value(true)) return 19;
+    }
+    if (!invoke("load") || session.World().Entities().Size() != 7 || !persistence.Save(session.Runtime(), continued)
+        || !persistence.Load(session.Runtime(), restored) || !invoke("load")
+        || !persistence.Save(session.Runtime(), replayed) || replayed != continued) return 18;
+    std::cout << "Native assembly: initialization, repeated transactional instantiation, rollback and reload passed\n";
     return 0;
 }

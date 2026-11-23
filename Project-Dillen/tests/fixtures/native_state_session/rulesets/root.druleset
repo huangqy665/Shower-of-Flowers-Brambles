@@ -14,6 +14,7 @@ root_ruleset = {
         }
     }
     required_components = {
+        sample.clock = 1
         sample.native_state.identity = 1
         sample.native_state.values = 1
     }

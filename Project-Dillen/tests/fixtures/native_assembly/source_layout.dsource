@@ -1,5 +1,40 @@
 source_layout = {
     binding = {
+        name = sample.assembly.commands pattern = commands.txt content_type = sample.commands
+        interaction = {
+            namespace = sample.assembly.commands item_path = command identity = field:id
+            subject_type = sample.assembly.actor effect = effect predicate = trigger commit_predicate = trigger
+            context_role = { name = allocator entity_type = sample.assembly.actor cardinality = exactly_one missing = fault }
+        }
+        operator = {
+            name = ready role = predicate argument_type = boolean
+            predicate_body = { compare = { left = "$argument" op = eq right = yes } }
+        }
+        operator = {
+            name = import_tree role = effect argument_type = string operation = instantiate_assembly
+            assembly_binding = sample.assembly.trees prototype = sample.assembly.prototype
+            counter_role = allocator counter_component = sample.assembly.data counter_field = counter
+            after_assembly = { mark_import = yes }
+        }
+        operator = {
+            name = mark_import role = effect argument_type = boolean
+            body = {
+                scope = { root = current }
+                blocks = {
+                    effect_block = {
+                        scope = { root = current steps = { relation = { type = sample.assembly.owns } } }
+                        effects = {
+                            set_component_field = {
+                                component = sample.assembly.data field = values
+                                value = { object_set = { object = { field = { source = component component = sample.assembly.data name = values } } key = initialized value = "$argument" } }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    binding = {
         name = sample.assembly.history
         pattern = history/*.txt
         content_type = sample.assembly.history

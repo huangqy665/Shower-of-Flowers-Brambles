@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <iostream>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <variant>
@@ -9,6 +10,7 @@
 
 #include "algorithm_semantic_ir.hpp"
 #include "component_schema.hpp"
+#include "context_program.hpp"
 #include "declarative_algorithm_vm.hpp"
 #include "entity_definition_registry.hpp"
 #include "initial_world_builder.hpp"
@@ -26,6 +28,7 @@
 #include "semantic_algorithm_executor.hpp"
 #include "semantic_query_context.hpp"
 #include "source_lock.hpp"
+#include "source_provenance.hpp"
 #include "static_definition_registry.hpp"
 
 namespace {
@@ -527,6 +530,677 @@ RelationDefinition MakeRelation(
     return relation;
 }
 
+AlgorithmSemanticExpression Parameter(std::uint32_t index)
+{
+    auto expression = Constant(MechanismValue{});
+    expression.nodes.front().kind = AlgorithmSemanticExpressionKind::TemplateParameter;
+    expression.nodes.front().templateParameter = index;
+    return expression;
+}
+
+AlgorithmSemanticEffectBlock TemplateCall(
+    std::shared_ptr<const AlgorithmSemanticEffectTemplate> definition,
+    std::string target,
+    std::vector<AlgorithmSemanticExpression> arguments = {})
+{
+    AlgorithmSemanticEffectBlock block;
+    block.scope.root = AlgorithmSemanticScopeRootKind::Current;
+    block.templateCall = std::make_shared<AlgorithmSemanticTemplateCall>();
+    block.templateCall->definition = std::move(definition);
+    block.templateCall->targetContext = std::move(target);
+    block.templateCall->arguments = std::move(arguments);
+    return block;
+}
+
+AlgorithmSourceSpan TemplateSpan(std::uint32_t source)
+{
+    return {{source, 0, 1, 1}, {source, 8, 1, 9}};
+}
+
+bool ProbeTemplates(
+    const FrozenRuntimeCatalog& catalog,
+    dillen::world::AuthoritativeWorld& world,
+    dillen::runtime::KernelRuntime& runtime,
+    const CompiledMechanismLayout& invocationLayout,
+    ComponentTypeId profile,
+    EntityTypeId entityType,
+    EntityId callerEntity,
+    EntityId otherEntity)
+{
+    using namespace dillen;
+    const auto stream = StableRngStreamId("sample.template.locals");
+    auto inner = std::make_shared<AlgorithmSemanticEffectTemplate>();
+    inner->identity = "template.inner";
+    inner->parameterTypes = {MechanismValueKind::String};
+    inner->body.scope.root = AlgorithmSemanticScopeRootKind::Current;
+    inner->body.effects.push_back(SetComponent(profile, "label", Parameter(0)));
+    inner->body.sourceSpan = TemplateSpan(30);
+    auto shared = std::make_shared<AlgorithmSemanticEffectTemplate>();
+    shared->identity = "template.shared";
+    shared->parameterTypes = {MechanismValueKind::String, MechanismValueKind::Integer,
+        MechanismValueKind::Decimal, MechanismValueKind::Boolean};
+    shared->body.scope.root = AlgorithmSemanticScopeRootKind::Current;
+    shared->body.sourceSpan = TemplateSpan(20);
+    shared->body.blocks.push_back(TemplateCall(inner, {}, {Constant(MechanismValue("inner"))}));
+    shared->body.blocks.front().sourceSpan = TemplateSpan(21);
+    shared->body.effects.push_back(SetComponent(profile, "label", Parameter(0)));
+    shared->body.effects.push_back(SetComponent(profile, "enabled", Parameter(3)));
+    shared->body.effects.push_back(SetComponent(profile, "metadata",
+        Structured(AlgorithmSemanticExpressionKind::Object, {{"integer", Parameter(1)}, {"decimal", Parameter(2)}})));
+    shared->body.effects.push_back(SetComponent(profile, "owner", ScopeValue("caller")));
+    AlgorithmSemanticEffect sample;
+    sample.kind = AlgorithmSemanticEffectKind::SampleInteger;
+    sample.rngStream = stream;
+    sample.resultContext = "caller";
+    sample.operand = Constant(MechanismValue(std::int64_t{1}));
+    shared->body.effects.push_back(sample);
+    shared->body.sequence.push_back({AlgorithmSemanticEffectBlock::StepKind::Block, 0});
+    for (std::size_t index = 0; index < shared->body.effects.size(); ++index)
+        shared->body.sequence.push_back({AlgorithmSemanticEffectBlock::StepKind::Effect, index});
+
+    AlgorithmSemanticEffectBlock source;
+    source.scope.root = AlgorithmSemanticScopeRootKind::Subject;
+    source.scope.name = "caller";
+    AlgorithmSemanticEffect seed;
+    seed.kind = AlgorithmSemanticEffectKind::CreateRngStream;
+    seed.rngStream = stream;
+    seed.rngSeed = 17;
+    source.effects.push_back(seed);
+    AlgorithmSemanticEffectBlock destination;
+    destination.scope.root = AlgorithmSemanticScopeRootKind::Role;
+    destination.scope.role = "destination";
+    destination.scope.name = "destination";
+    destination.blocks.push_back(TemplateCall(shared, "caller", {
+        Field({}, AlgorithmSemanticFieldKind::Component, "label", profile),
+        Constant(MechanismValue(std::int64_t{7})), Constant(MechanismValue(1.25)), Constant(MechanismValue(false))}));
+    destination.blocks.push_back(TemplateCall(shared, {}, {
+        Constant(MechanismValue("second")), Constant(MechanismValue(std::int64_t{8})),
+        Constant(MechanismValue(2.5)), Constant(MechanismValue(true))}));
+    destination.blocks.push_back(TemplateCall(shared, "current", {
+        Field({}, AlgorithmSemanticFieldKind::Component, "label", profile),
+        Constant(MechanismValue(std::int64_t{9})), Constant(MechanismValue(3.5)), Constant(MechanismValue(false))}));
+    for (std::size_t index = 0; index < destination.blocks.size(); ++index)
+        destination.blocks[index].sourceSpan = TemplateSpan(static_cast<std::uint32_t>(11 + index));
+    destination.effects.push_back(SetComponent(profile, "owner", ScopeValue("caller")));
+    destination.sequence = {{AlgorithmSemanticEffectBlock::StepKind::Block, 0},
+        {AlgorithmSemanticEffectBlock::StepKind::Block, 1}, {AlgorithmSemanticEffectBlock::StepKind::Block, 2},
+        {AlgorithmSemanticEffectBlock::StepKind::Effect, 0}};
+    source.blocks.push_back(destination);
+    AlgorithmSemanticQuerySubject subject;
+    subject.referenceType = entityType.value;
+    AlgorithmSemanticContextRole role;
+    role.schema.name = "destination";
+    role.schema.referenceKind = MechanismReferenceKind::Entity;
+    role.schema.referenceType = entityType.value;
+    role.schema.minimumCount = 1;
+    role.schema.maximumCount = 1;
+    subject.roles.push_back(role);
+    AlgorithmSemanticContextTransaction resolved;
+    AlgorithmSemanticBuildReport report;
+    const auto resolutionCache = CreateAlgorithmSemanticResolutionCache();
+    if (!ResolveContextSemanticTransaction(Literal(true), source, subject, catalog, resolved, report, resolutionCache.get())) return false;
+    const auto& calls = resolved.effects.block.blocks.front().blocks;
+    const auto program = calls[0].templateCall->program;
+    if (!program || program != calls[1].templateCall->program || program != calls[2].templateCall->program
+        || calls[0].scope.contextSlot == calls[1].scope.contextSlot
+        || calls[0].templateCall == source.blocks.front().blocks.front().templateCall
+        || source.blocks.front().blocks.front().templateCall->program
+        || program->body.sourceSpan.begin.source != 20 || calls[0].sourceSpan.begin.source != 11
+        || program->body.scope.sourceContextSlot.value != 0
+        || calls[0].templateCall->captures.size() != 1
+        || calls[0].templateCall->legacyLocalCount != 2 || program->contextSlotCount != 5
+        || !program->body.blocks.front().templateCall->captures.empty()
+        || program->body.blocks.front().templateCall->legacyLocalCount != 0
+        || program->body.effects.back().resultContextSlot.value < 3) return false;
+    auto shiftedSource = source;
+    shiftedSource.blocks.push_back(destination);
+    AlgorithmSemanticContextEffects shifted;
+    if (!ResolveContextSemanticEffects(shiftedSource, subject, catalog, shifted, report, resolutionCache.get())) return false;
+    const auto& firstFrame = *shifted.block.blocks[0].blocks.front().templateCall;
+    const auto& secondFrame = *shifted.block.blocks[1].blocks.front().templateCall;
+    if (firstFrame.program != program || firstFrame.program != secondFrame.program
+        || firstFrame.captures != secondFrame.captures
+        || firstFrame.legacyLocalCount != 2 || secondFrame.legacyLocalCount != 2) return false;
+    AlgorithmSemanticContextTransaction another;
+    auto otherCatalog = catalog;
+    if (!ResolveContextSemanticTransaction(Literal(true), source, subject, otherCatalog, another, report, resolutionCache.get())
+        || another.effects.block.blocks.front().blocks.front().templateCall->program == program) return false;
+    auto differentRoles = subject;
+    differentRoles.roles.front().missing = AlgorithmSemanticRoleMissingPolicy::Empty;
+    if (!ResolveContextSemanticTransaction(Literal(true), source, differentRoles, catalog, another, report, resolutionCache.get())
+        || another.effects.block.blocks.front().blocks.front().templateCall->program == program) return false;
+
+    runtime::SemanticEffectArguments arguments;
+    arguments.subject = runtime::SemanticScopeSubject{AlgorithmSemanticScopeSubjectKind::Entity,
+        entityType.value, callerEntity.value};
+    arguments.roles.push_back(std::vector<MechanismReference>{{MechanismReferenceKind::Entity,
+        entityType.value, otherEntity.value}});
+    const auto labelSlot = catalog.ResolveComponentFieldSlot(profile, 1, "label");
+    const auto metadataSlot = catalog.ResolveComponentFieldSlot(profile, 1, "metadata");
+    const auto ownerSlot = catalog.ResolveComponentFieldSlot(profile, 1, "owner");
+    if (!labelSlot || !metadataSlot || !ownerSlot) return false;
+    const auto originalLabel = *runtime.Query().Components().FindField(otherEntity, profile, *labelSlot);
+    if (!runtime.ApplySemanticTransaction(resolved, arguments, 0, {4096, 1000000})) return false;
+    const auto* caller = runtime.Query().Components().Find(callerEntity, profile);
+    const auto* other = runtime.Query().Components().Find(otherEntity, profile);
+    if (!caller || !other || caller->values[labelSlot->value] != originalLabel
+        || other->values[labelSlot->value] != MechanismValue("second")
+        || other->values[ownerSlot->value] != MechanismValue(MechanismReference{
+            MechanismReferenceKind::Entity, entityType.value, callerEntity.value})
+        || caller->values[metadataSlot->value] != MechanismValue(MechanismValue::Object{
+            {"integer", MechanismValue(std::int64_t{7})}, {"decimal", MechanismValue(1.25)}})
+        || other->values[metadataSlot->value] != MechanismValue(MechanismValue::Object{
+            {"integer", MechanismValue(std::int64_t{9})}, {"decimal", MechanismValue(3.5)}})
+        || !runtime.RngSnapshot().Find(stream) || runtime.RngSnapshot().Find(stream)->drawCount != 3) return false;
+
+    auto failingInner = std::make_shared<AlgorithmSemanticEffectTemplate>(*inner);
+    failingInner->identity = "template.failing";
+    AlgorithmSemanticEffectBlock failure;
+    failure.scope.root = AlgorithmSemanticScopeRootKind::Current;
+    failure.trigger = Literal(false);
+    failure.requireTrigger = true;
+    failure.sourceSpan = TemplateSpan(31);
+    failingInner->body.blocks.push_back(failure);
+    auto failingOuter = std::make_shared<AlgorithmSemanticEffectTemplate>(*shared);
+    failingOuter->identity = "template.outer_failure";
+    failingOuter->body.blocks.front() = TemplateCall(failingInner, {}, {Parameter(0)});
+    failingOuter->body.blocks.front().sourceSpan = TemplateSpan(21);
+    auto rollbackSource = source;
+    rollbackSource.effects.front().kind = AlgorithmSemanticEffectKind::AdvanceRngStream;
+    rollbackSource.effects.front().rngCount = 1;
+    rollbackSource.blocks.front().blocks.front() = TemplateCall(failingOuter, "caller", {
+        Constant(MechanismValue("rollback")), Constant(MechanismValue(std::int64_t{1})),
+        Constant(MechanismValue(1.0)), Constant(MechanismValue(true))});
+    rollbackSource.blocks.front().blocks.front().sourceSpan = TemplateSpan(11);
+    AlgorithmSemanticContextTransaction rollback;
+    if (!ResolveContextSemanticTransaction(Literal(true), rollbackSource, subject, catalog, rollback, report)) return false;
+    const auto revision = world.Revision();
+    const auto rejected = runtime.ApplySemanticTransaction(rollback, arguments, 0, {4096, 1000000});
+    if (rejected || !rejected.effects.commands.empty() || rejected.effects.sourceSpan.begin.source != 31
+        || rejected.effects.message.find("11:1:1@0") == std::string::npos
+        || rejected.effects.message.find("21:1:1@0") == std::string::npos
+        || rejected.effects.message.find("30:1:1@0") == std::string::npos
+        || world.Revision() != revision || runtime.RngSnapshot().Find(stream)->drawCount != 3
+        || *runtime.Query().Components().FindField(callerEntity, profile, *labelSlot) != originalLabel) return false;
+    source::SourceMap provenance;
+    for (const auto sourceId : {11u, 20u, 21u, 30u, 31u})
+    {
+        source::SourceDocumentIdentity document;
+        document.id = sourceId;
+        document.kind = source::SourceDocumentKind::Authored;
+        document.canonicalPath = "template/" + std::to_string(sourceId) + ".dsource";
+        document.revision = "1";
+        document.contentDigest = source::ComputeSourceContentDigest("template");
+        document.byteSize = 8;
+        if (provenance.RegisterDocument(document) != source::SourceDocumentRegisterResult::Added) return false;
+    }
+    if (provenance.TraceToRoots(rejected.effects.sourceSpan).empty()
+        || provenance.TraceToRoots(calls[0].sourceSpan).empty()
+        || provenance.TraceToRoots(program->body.sourceSpan).empty()) return false;
+
+    auto invalidSource = source;
+    invalidSource.blocks.front().blocks.front().templateCall =
+        std::make_shared<AlgorithmSemanticTemplateCall>(*invalidSource.blocks.front().blocks.front().templateCall);
+    invalidSource.blocks.front().blocks.front().templateCall->arguments[1] = Constant(MechanismValue(7.0));
+    AlgorithmSemanticContextEffects invalid;
+    if (ResolveContextSemanticEffects(invalidSource, subject, catalog, invalid, report)) return false;
+    auto invalidDefinition = std::make_shared<AlgorithmSemanticEffectTemplate>(*shared);
+    invalidDefinition->body.effects.front().operand = Parameter(4);
+    invalidDefinition->body.effects.front().operand->nodes.front().sourceSpan = TemplateSpan(22);
+    invalidSource = source;
+    invalidSource.blocks.front().blocks.front().templateCall =
+        std::make_shared<AlgorithmSemanticTemplateCall>(*source.blocks.front().blocks.front().templateCall);
+    invalidSource.blocks.front().blocks.front().templateCall->definition = invalidDefinition;
+    if (ResolveContextSemanticEffects(invalidSource, subject, catalog, invalid, report)
+        || report.issues.size() < 2 || report.issues.front().sourceSpan.begin.source != 22
+        || report.issues.back().sourceSpan.begin.source != 11) return false;
+    auto noRoles = subject;
+    noRoles.roles.clear();
+    if (ResolveContextSemanticEffects(source, noRoles, catalog, invalid, report)) return false;
+    auto missing = resolved.effects;
+    missing.block.effects.clear();
+    missing.block.blocks.front().blocks.front().templateCall =
+        std::make_shared<AlgorithmSemanticTemplateCall>(*missing.block.blocks.front().blocks.front().templateCall);
+    missing.block.blocks.front().blocks.front().templateCall->arguments.clear();
+    runtime::AlgorithmExecutionBudget missingBudget({4096, 1000000});
+    const runtime::SemanticEffectContext missingContext{world, catalog, missingBudget, 0, arguments.subject, arguments.roles};
+    const auto missingResult = runtime::LowerSemanticContextEffects(missing, missingContext);
+    if (missingResult || !missingResult.commands.empty() || missingResult.sourceSpan.begin.source != 11) return false;
+    missing.block.blocks.front().blocks.front().templateCall->arguments = calls[0].templateCall->arguments;
+    missing.block.blocks.front().blocks.front().templateCall->arguments[1].nodes.front().constant = MechanismValue(7.0);
+    const auto wrongTypeResult = runtime::LowerSemanticContextEffects(missing, missingContext);
+    if (wrongTypeResult || !wrongTypeResult.commands.empty() || wrongTypeResult.sourceSpan.begin.source != 11) return false;
+    AlgorithmSemanticQueryExpression unresolvedParameter;
+    if (ResolveQuerySemanticExpression(Parameter(0), subject, catalog, unresolvedParameter, report)) return false;
+    if (!ResolveQuerySemanticExpression(Constant(MechanismValue("unused")), subject, catalog, unresolvedParameter, report)) return false;
+    unresolvedParameter.expression.nodes.front().kind = AlgorithmSemanticExpressionKind::TemplateParameter;
+    runtime::AlgorithmExecutionBudget parameterBudget({4096, 1000000});
+    runtime::SemanticQueryContext parameterContext{runtime.Query(), runtime.Snapshot(), catalog, parameterBudget};
+    parameterContext.subject = arguments.subject;
+    if (runtime::EvaluateSemanticExpression(unresolvedParameter, parameterContext).status != runtime::SemanticExpressionStatus::Fault) return false;
+
+    auto layoutTemplate = std::make_shared<AlgorithmSemanticEffectTemplate>();
+    layoutTemplate->identity = "template.layout";
+    layoutTemplate->body.scope.root = AlgorithmSemanticScopeRootKind::Current;
+    layoutTemplate->body.effects.push_back(SetMechanism({}, "status", Constant(MechanismValue("layout"))));
+    AlgorithmSemanticEffectBlock roleBlock;
+    roleBlock.scope.root = AlgorithmSemanticScopeRootKind::Role;
+    roleBlock.scope.role = "origin";
+    roleBlock.effects.push_back(SetComponent(profile, "label", Constant(MechanismValue("role"))));
+    layoutTemplate->body.blocks.push_back(roleBlock);
+    AlgorithmSemanticStatement statement;
+    statement.effectBlock.scope.root = AlgorithmSemanticScopeRootKind::Invocation;
+    statement.effectBlock.blocks.push_back(TemplateCall(layoutTemplate, {}));
+    AlgorithmSemanticProgram layoutSource;
+    layoutSource.entryPoints = AlgorithmEntryPoint::Tick;
+    layoutSource.stages[AlgorithmEntryPoint::Tick].push_back(statement);
+    AlgorithmSemanticProgram layoutResolved;
+    if (!ResolveAlgorithmSemanticProgram(layoutSource, invocationLayout, catalog, layoutResolved, report, resolutionCache.get())) return false;
+    const auto layoutProgram = layoutResolved.stages.at(AlgorithmEntryPoint::Tick).front().effectBlock.blocks.front().templateCall->program;
+    auto secondAlgorithm = layoutSource;
+    secondAlgorithm.canonicalName = "sample.template.second_algorithm";
+    secondAlgorithm.algorithm = StableAlgorithmId(secondAlgorithm.canonicalName);
+    auto sameLayout = invocationLayout;
+    if (!ResolveAlgorithmSemanticProgram(secondAlgorithm, sameLayout, catalog, layoutResolved, report, resolutionCache.get())
+        || layoutResolved.stages.at(AlgorithmEntryPoint::Tick).front().effectBlock.blocks.front().templateCall->program != layoutProgram) return false;
+    secondAlgorithm.readOwnWrites = true;
+    if (!ResolveAlgorithmSemanticProgram(secondAlgorithm, sameLayout, catalog, layoutResolved, report, resolutionCache.get())
+        || layoutResolved.stages.at(AlgorithmEntryPoint::Tick).front().effectBlock.blocks.front().templateCall->program == layoutProgram) return false;
+    ++sameLayout.schemaVersion;
+    if (!ResolveAlgorithmSemanticProgram(layoutSource, sameLayout, catalog, layoutResolved, report, resolutionCache.get())
+        || layoutResolved.stages.at(AlgorithmEntryPoint::Tick).front().effectBlock.blocks.front().templateCall->program == layoutProgram) return false;
+    auto wrongLayout = invocationLayout;
+    wrongLayout.fieldSlotsByName.erase("status");
+    if (ResolveAlgorithmSemanticProgram(layoutSource, wrongLayout, catalog, layoutResolved, report, resolutionCache.get())) return false;
+    wrongLayout = invocationLayout;
+    wrongLayout.roleSlotsByName.erase("origin");
+    if (ResolveAlgorithmSemanticProgram(layoutSource, wrongLayout, catalog, layoutResolved, report, resolutionCache.get())) return false;
+
+    auto leaf = std::make_shared<AlgorithmSemanticEffectTemplate>();
+    leaf->identity = "template.leaf";
+    leaf->body.scope.root = AlgorithmSemanticScopeRootKind::Current;
+    leaf->body.effects.push_back(SetComponent(profile, "label", Constant(MechanismValue("leaf"))));
+    AlgorithmSemanticEffectBlock depthSource;
+    depthSource.scope.root = AlgorithmSemanticScopeRootKind::Subject;
+    auto chain = leaf;
+    for (std::size_t depth = 1; depth < 32; ++depth)
+    {
+        auto parent = std::make_shared<AlgorithmSemanticEffectTemplate>();
+        parent->identity = "template.depth" + std::to_string(depth);
+        parent->body = TemplateCall(chain, {});
+        chain = parent;
+    }
+    depthSource.blocks = {TemplateCall(chain, {})};
+    if (!ResolveContextSemanticEffects(depthSource, subject, catalog, invalid, report)) return false;
+    runtime::AlgorithmExecutionBudget depthBudget({4096, 1000000});
+    const runtime::SemanticEffectContext depthContext{world, catalog, depthBudget, 0, arguments.subject, arguments.roles};
+    const auto depthResult = runtime::LowerSemanticContextEffects(invalid, depthContext);
+    if (!depthResult || depthResult.commands.size() != 1 || world.Revision() != revision) return false;
+    auto contextBody = std::make_shared<AlgorithmSemanticEffectTemplate>();
+    contextBody->identity = "template.context_body";
+    contextBody->contextProgramBody = true;
+    contextBody->body = TemplateCall(chain, {});
+    depthSource.blocks = {TemplateCall(contextBody, {}), TemplateCall(contextBody, {})};
+    if (!ResolveContextSemanticEffects(depthSource, subject, catalog, invalid, report)
+        || invalid.block.blocks[0].templateCall->program != invalid.block.blocks[1].templateCall->program) return false;
+    runtime::AlgorithmExecutionBudget wrappedBudget({4096, 1000000});
+    const runtime::SemanticEffectContext wrappedContext{world, catalog, wrappedBudget, 0, arguments.subject, arguments.roles};
+    const auto wrappedResult = runtime::LowerSemanticContextEffects(invalid, wrappedContext);
+    if (!wrappedResult || wrappedResult.commands.size() != 2 || world.Revision() != revision) return false;
+    runtime::AlgorithmExecutionBudget sharedBudget({10, 1000000});
+    const runtime::SemanticEffectContext budgetContext{world, catalog, sharedBudget, 0, arguments.subject, arguments.roles};
+    const auto budgetResult = runtime::LowerSemanticContextEffects(invalid, budgetContext);
+    if (budgetResult || budgetResult.status != runtime::BytecodeTransactionStatus::InstructionBudgetExceeded
+        || !budgetResult.commands.empty() || world.Revision() != revision) return false;
+    auto tooDeep = std::make_shared<AlgorithmSemanticEffectTemplate>();
+    tooDeep->identity = "template.too_deep";
+    tooDeep->body = TemplateCall(chain, {});
+    auto overLimitBody = std::make_shared<AlgorithmSemanticEffectTemplate>(*contextBody);
+    overLimitBody->body = TemplateCall(tooDeep, {});
+    depthSource.blocks.push_back(TemplateCall(overLimitBody, {}));
+    if (ResolveContextSemanticEffects(depthSource, subject, catalog, invalid, report)) return false;
+    auto cycle = std::make_shared<AlgorithmSemanticEffectTemplate>();
+    cycle->identity = "template.cycle";
+    cycle->body = TemplateCall(cycle, {});
+    depthSource.blocks = {TemplateCall(cycle, {})};
+    const bool acceptedCycle = ResolveContextSemanticEffects(depthSource, subject, catalog, invalid, report);
+
+    AlgorithmDescriptor descriptor;
+    descriptor.canonicalName = "sample.template.budget";
+    descriptor.id = StableAlgorithmId(descriptor.canonicalName);
+    descriptor.version = 1;
+    descriptor.backend = AlgorithmBackend::Declarative;
+    descriptor.entryPoints = AlgorithmEntryPoint::Tick;
+    descriptor.executionPolicy.instructionBudget = 1;
+    descriptor.source.sourceName = "semantic_scope_effect_probe";
+    descriptor.semanticProgram = std::make_shared<AlgorithmSemanticProgram>();
+    descriptor.semanticProgram->entryPoints = AlgorithmEntryPoint::Tick;
+    statement.effectBlock = depthSource;
+    descriptor.semanticProgram->stages[AlgorithmEntryPoint::Tick] = {statement};
+    AlgorithmRegistry registry;
+    const bool registeredCycle = registry.Register(descriptor) == AlgorithmRegisterResult::Added;
+    cycle->body.templateCall.reset();
+    if (acceptedCycle || registeredCycle) return false;
+    statement.effectBlock.blocks = {TemplateCall(tooDeep, {})};
+    descriptor.semanticProgram->stages[AlgorithmEntryPoint::Tick] = {statement};
+    if (registry.Register(descriptor) == AlgorithmRegisterResult::Added) return false;
+    statement.effectBlock.blocks = {TemplateCall(leaf, {}), TemplateCall(leaf, {})};
+    descriptor.semanticProgram->stages[AlgorithmEntryPoint::Tick] = {statement};
+    if (registry.Register(descriptor) == AlgorithmRegisterResult::Added) return false;
+    descriptor.executionPolicy.instructionBudget = 2;
+    if (registry.Register(descriptor) != AlgorithmRegisterResult::Added) return false;
+    return true;
+}
+
+// Template calls whose callers bind names the templates never read. A call
+// is charged one instruction per visible caller context, captured or not, at
+// every nesting level, and a name a template binds again counts once.
+bool ProbeTemplateCaptures(
+    const FrozenRuntimeCatalog& catalog,
+    dillen::world::AuthoritativeWorld& world,
+    ComponentTypeId profile,
+    EntityTypeId entityType,
+    RelationTypeId relation,
+    EntityId callerEntity,
+    EntityId otherEntity)
+{
+    using namespace dillen;
+    auto reader = std::make_shared<AlgorithmSemanticEffectTemplate>();
+    reader->identity = "template.capture.reader";
+    reader->body.scope.root = AlgorithmSemanticScopeRootKind::Current;
+    reader->body.effects.push_back(SetComponent(profile, "owner", ScopeValue("caller")));
+    const auto wrap = [](std::string identity, std::string binds,
+        std::shared_ptr<const AlgorithmSemanticEffectTemplate> called) {
+        auto output = std::make_shared<AlgorithmSemanticEffectTemplate>();
+        output->identity = std::move(identity);
+        output->body.scope.root = AlgorithmSemanticScopeRootKind::Current;
+        output->body.scope.name = std::move(binds);
+        output->body.blocks.push_back(TemplateCall(std::move(called), {}));
+        return output;
+    };
+    const auto binder = wrap("template.capture.binder", "spare", reader);
+    const auto outer = wrap("template.capture.outer", "middle", binder);
+    const auto shadow = wrap("template.capture.shadow", "caller", reader);
+
+    AlgorithmSemanticQuerySubject subject;
+    subject.referenceType = entityType.value;
+    AlgorithmSemanticContextRole role;
+    role.schema.name = "destination";
+    role.schema.referenceKind = MechanismReferenceKind::Entity;
+    role.schema.referenceType = entityType.value;
+    role.schema.minimumCount = 1;
+    role.schema.maximumCount = 1;
+    subject.roles.push_back(role);
+    runtime::SemanticEffectArguments arguments;
+    arguments.subject = runtime::SemanticScopeSubject{AlgorithmSemanticScopeSubjectKind::Entity,
+        entityType.value, callerEntity.value};
+    arguments.roles.push_back(std::vector<MechanismReference>{{MechanismReferenceKind::Entity,
+        entityType.value, otherEntity.value}});
+    const auto cache = CreateAlgorithmSemanticResolutionCache();
+    const auto revision = world.Revision();
+    // The caller binds `caller` (its subject) and `roleName` (its role
+    // Scope); `extra` named Current Scopes nest around the call.
+    const auto resolve = [&](std::shared_ptr<const AlgorithmSemanticEffectTemplate> called,
+        const std::string& roleName, std::size_t extra, AlgorithmSemanticContextEffects& resolved) {
+        AlgorithmSemanticEffectBlock call = TemplateCall(std::move(called), {});
+        for (std::size_t index = extra; index-- > 0;)
+        {
+            AlgorithmSemanticEffectBlock wrapper;
+            wrapper.scope.root = AlgorithmSemanticScopeRootKind::Current;
+            wrapper.scope.name = "extra" + std::to_string(index);
+            wrapper.blocks.push_back(std::move(call));
+            call = std::move(wrapper);
+        }
+        AlgorithmSemanticEffectBlock destination;
+        destination.scope.root = AlgorithmSemanticScopeRootKind::Role;
+        destination.scope.role = "destination";
+        destination.scope.name = roleName;
+        destination.blocks.push_back(std::move(call));
+        AlgorithmSemanticEffectBlock source;
+        source.scope.root = AlgorithmSemanticScopeRootKind::Subject;
+        source.scope.name = "caller";
+        source.blocks.push_back(std::move(destination));
+        AlgorithmSemanticBuildReport report;
+        return ResolveContextSemanticEffects(source, subject, catalog, resolved, report, cache.get());
+    };
+    const auto measure = [&](std::shared_ptr<const AlgorithmSemanticEffectTemplate> called,
+        const std::string& roleName, std::size_t extra, AlgorithmSemanticContextEffects& resolved)
+        -> std::optional<std::uint64_t> {
+        if (!resolve(std::move(called), roleName, extra, resolved)) return std::nullopt;
+        runtime::AlgorithmExecutionBudget budget({4096, 1000000});
+        const runtime::SemanticEffectContext context{world, catalog, budget, 0, arguments.subject, arguments.roles};
+        const auto lowered = runtime::LowerSemanticContextEffects(resolved, context);
+        if (!lowered || lowered.commands.size() != 1 || world.Revision() != revision) return std::nullopt;
+        return budget.Report().instructionsConsumed;
+    };
+    // The call inside `extra` wrappers of the caller's role block.
+    const auto callIn = [](const AlgorithmSemanticContextEffects& resolved, std::size_t extra)
+        -> const AlgorithmSemanticTemplateCall& {
+        const auto* block = &resolved.block.blocks.front().blocks.front();
+        for (std::size_t index = 0; index < extra; ++index) block = &block->blocks.front();
+        return *block->templateCall;
+    };
+    AlgorithmSemanticContextEffects readerPlain, readerOne, readerTwo, binderPlain, binderRebinds,
+        outerPlain, outerRebindsInner, outerRebindsOuter, outerExtra, shadowed;
+    // What each call cost when it captured every visible caller context.
+    const std::vector<std::pair<std::optional<std::uint64_t>, std::uint64_t>> counts{
+        {measure(reader, "destination", 0, readerPlain), 14},
+        {measure(reader, "destination", 1, readerOne), 16},
+        {measure(reader, "destination", 2, readerTwo), 18},
+        {measure(binder, "destination", 0, binderPlain), 23},
+        {measure(binder, "spare", 0, binderRebinds), 22},
+        {measure(outer, "destination", 0, outerPlain), 33},
+        {measure(outer, "spare", 0, outerRebindsInner), 32},
+        {measure(outer, "middle", 0, outerRebindsOuter), 31},
+        {measure(outer, "destination", 2, outerExtra), 41},
+        {measure(shadow, "destination", 0, shadowed), 22}};
+    for (const auto& [count, expected] : counts)
+        if (count != expected) return false;
+    // Unread caller names neither enter the frame nor split the variant.
+    const auto& readerCall = callIn(readerPlain, 0);
+    if (readerCall.captures.size() != 1 || readerCall.legacyLocalCount != 2
+        || callIn(readerOne, 1).program != readerCall.program || callIn(readerOne, 1).legacyLocalCount != 3
+        || callIn(readerTwo, 2).program != readerCall.program || callIn(readerTwo, 2).legacyLocalCount != 4)
+        return false;
+    // A context a template binds counts once more for the calls it makes,
+    // unless its caller already had that name; the variant records which.
+    const auto& binderCall = callIn(binderPlain, 0);
+    const auto& binderNested = *binderCall.program->body.blocks.front().templateCall;
+    const auto& rebindCall = callIn(binderRebinds, 0);
+    const auto& rebindNested = *rebindCall.program->body.blocks.front().templateCall;
+    if (binderCall.captures.size() != 1 || binderCall.legacyLocalCount != 2
+        || binderNested.captures.size() != 1 || binderNested.legacyLocalCount != 1
+        || binderNested.program != readerCall.program
+        || rebindCall.program == binderCall.program || rebindNested.legacyLocalCount != 0) return false;
+    const auto& shadowCall = callIn(shadowed, 0);
+    const auto& shadowNested = *shadowCall.program->body.blocks.front().templateCall;
+    if (shadowCall.captures.size() != 1 || shadowNested.captures.size() != 1
+        || shadowNested.captures.front().value <= shadowCall.captures.size()
+        || shadowNested.legacyLocalCount != 0) return false;
+    // Two levels down, the outermost caller's contexts still count.
+    const auto& outerCall = callIn(outerExtra, 2);
+    const auto& outerMiddle = *outerCall.program->body.blocks.front().templateCall;
+    const auto& outerInner = *outerMiddle.program->body.blocks.front().templateCall;
+    if (outerCall.legacyLocalCount != 4 || outerMiddle.legacyLocalCount != 1 || outerInner.legacyLocalCount != 1
+        || outerCall.program != callIn(outerPlain, 0).program
+        || callIn(outerRebindsOuter, 0).program == outerCall.program) return false;
+    // Callers that keep the context it reads in different slots share one
+    // program and differ only in what they capture.
+    auto roleReader = std::make_shared<AlgorithmSemanticEffectTemplate>();
+    roleReader->identity = "template.capture.role_reader";
+    roleReader->body.scope.root = AlgorithmSemanticScopeRootKind::Current;
+    roleReader->body.effects.push_back(SetComponent(profile, "owner", ScopeValue("destination")));
+    AlgorithmSemanticEffectBlock siblings;
+    siblings.scope.root = AlgorithmSemanticScopeRootKind::Subject;
+    siblings.scope.name = "caller";
+    for (std::size_t index = 0; index < 2; ++index)
+    {
+        auto& destination = siblings.blocks.emplace_back();
+        destination.scope.root = AlgorithmSemanticScopeRootKind::Role;
+        destination.scope.role = "destination";
+        destination.scope.name = "destination";
+        destination.blocks.push_back(TemplateCall(roleReader, {}));
+    }
+    AlgorithmSemanticContextEffects siblingEffects;
+    AlgorithmSemanticBuildReport siblingReport;
+    if (!ResolveContextSemanticEffects(siblings, subject, catalog, siblingEffects, siblingReport, cache.get()))
+        return false;
+    const auto& firstSibling = *siblingEffects.block.blocks[0].blocks.front().templateCall;
+    const auto& secondSibling = *siblingEffects.block.blocks[1].blocks.front().templateCall;
+    if (firstSibling.program != secondSibling.program || firstSibling.captures.size() != 1
+        || firstSibling.captures == secondSibling.captures) return false;
+    // Each way a body can name a caller context makes the call capture it.
+    auto labeled = std::make_shared<AlgorithmSemanticEffectTemplate>();
+    labeled->identity = "template.capture.labeled";
+    labeled->parameterTypes = {MechanismValueKind::String};
+    labeled->body.scope.root = AlgorithmSemanticScopeRootKind::Current;
+    labeled->body.effects.push_back(SetComponent(profile, "label", Parameter(0)));
+    const auto label = [&](std::string target) {
+        auto effect = SetComponent(profile, "label", Constant(MechanismValue("named")));
+        effect.targetContext = std::move(target);
+        return effect;
+    };
+    AlgorithmSemanticExpression count;
+    count.nodes.emplace_back().kind = AlgorithmSemanticExpressionKind::Aggregate;
+    count.nodes.front().aggregate = std::make_shared<AlgorithmSemanticAggregate>();
+    count.nodes.front().aggregate->scope.root = AlgorithmSemanticScopeRootKind::Named;
+    count.nodes.front().aggregate->scope.contextName = "caller";
+    count.nodes.front().aggregate->reducer = AlgorithmReduce::Count;
+    count.root = 0;
+    std::vector<std::pair<const char*, AlgorithmSemanticEffectBlock>> bodies(8);
+    for (auto& body : bodies) body.second.scope.root = AlgorithmSemanticScopeRootKind::Current;
+    bodies[0].first = "named_root";
+    bodies[0].second.blocks.emplace_back().scope.root = AlgorithmSemanticScopeRootKind::Named;
+    bodies[0].second.blocks.back().scope.contextName = "caller";
+    bodies[0].second.blocks.back().effects.push_back(label({}));
+    bodies[1].first = "effect_target";
+    bodies[1].second.effects.push_back(label("caller"));
+    bodies[2].first = "relation_source";
+    bodies[2].second.effects.push_back(AddRelation(relation, "caller", {}));
+    bodies[3].first = "call_target";
+    bodies[3].second.blocks.push_back(TemplateCall(labeled, "caller", {Constant(MechanismValue("x"))}));
+    bodies[4].first = "call_argument";
+    bodies[4].second.blocks.push_back(TemplateCall(labeled, {},
+        {Field("caller", AlgorithmSemanticFieldKind::Component, "label", profile)}));
+    bodies[5].first = "aggregate";
+    bodies[5].second.trigger = Compare(count, AlgorithmCompareOperator::Equal, Constant(MechanismValue(std::int64_t{1})));
+    bodies[5].second.effects.push_back(label({}));
+    bodies[6].first = "filter";
+    bodies[6].second.blocks.emplace_back().scope.root = AlgorithmSemanticScopeRootKind::Current;
+    bodies[6].second.blocks.back().scope.filters.push_back(
+        {ScopeValue("caller"), ScopeValue(), AlgorithmCompareOperator::NotEqual, {}});
+    bodies[6].second.blocks.back().effects.push_back(label({}));
+    bodies[7].first = "quantified";
+    bodies[7].second.trigger = Quantified(AlgorithmSemanticPredicateKind::Exists, NamedTraversal("caller", {}, relation, 1));
+    bodies[7].second.effects.push_back(label({}));
+    for (auto& [name, body] : bodies)
+    {
+        auto called = std::make_shared<AlgorithmSemanticEffectTemplate>();
+        called->identity = std::string("template.capture.") + name;
+        called->body = std::move(body);
+        AlgorithmSemanticContextEffects resolved;
+        if (!resolve(called, "destination", 0, resolved) || callIn(resolved, 0).captures.size() != 1)
+        {
+            std::cerr << "template capture lookup failed: " << name << "\n";
+            return false;
+        }
+    }
+    return true;
+}
+
+bool ProbeStaticTemplateCalls(
+    const FrozenRuntimeCatalog& catalog,
+    dillen::runtime::KernelRuntime& runtime,
+    ComponentTypeId profile,
+    EntityTypeId entityType,
+    EntityId entity)
+{
+    using namespace dillen;
+    auto leaf = std::make_shared<AlgorithmSemanticEffectTemplate>();
+    leaf->identity = "template.static_call";
+    leaf->parameterTypes = {MechanismValueKind::String, MechanismValueKind::Integer};
+    leaf->body.scope.root = AlgorithmSemanticScopeRootKind::Current;
+    AlgorithmSemanticEffect call;
+    call.kind = AlgorithmSemanticEffectKind::CallContext;
+    call.contextNamespace = "template.calls";
+    call.operand = Parameter(0);
+    leaf->body.effects.push_back(call);
+    leaf->body.effects.push_back(SetComponent(profile, "metadata",
+        Structured(AlgorithmSemanticExpressionKind::Object, {{"value", Parameter(1)}})));
+    auto forwarded = std::make_shared<AlgorithmSemanticEffectTemplate>();
+    forwarded->identity = "template.static_forward";
+    forwarded->parameterTypes = {MechanismValueKind::Integer, MechanismValueKind::String};
+    forwarded->body = TemplateCall(leaf, {}, {Parameter(1), Parameter(0)});
+    auto outer = std::make_shared<AlgorithmSemanticEffectTemplate>();
+    outer->identity = "template.static_outer";
+    outer->parameterTypes = leaf->parameterTypes;
+    outer->body = TemplateCall(forwarded, {}, {Parameter(1), Parameter(0)});
+    AlgorithmSemanticEffectBlock source;
+    source.scope.root = AlgorithmSemanticScopeRootKind::Subject;
+    source.blocks.push_back(TemplateCall(outer, {}, {
+        Constant(MechanismValue("first")), Constant(MechanismValue(std::int64_t{1}))}));
+    source.blocks.push_back(TemplateCall(outer, {}, {
+        Constant(MechanismValue("first")), Constant(MechanismValue(std::int64_t{2}))}));
+    source.blocks.push_back(TemplateCall(outer, {}, {
+        Constant(MechanismValue("second")), Constant(MechanismValue(std::int64_t{3}))}));
+    AlgorithmSemanticQuerySubject subject;
+    subject.referenceType = entityType.value;
+    const auto cache = CreateAlgorithmSemanticResolutionCache();
+    AlgorithmSemanticBuildReport report;
+    AlgorithmSemanticContextTransaction transaction;
+    if (!ResolveContextSemanticTransaction(Literal(true), source, subject, catalog, transaction, report, cache.get())) return false;
+    const auto& calls = transaction.effects.block.blocks;
+    const auto first = calls[0].templateCall->program;
+    const auto second = calls[2].templateCall->program;
+    if (!first || !second || first != calls[1].templateCall->program || first == second) return false;
+    const auto firstLeaf = first->body.templateCall->program->body.templateCall->program;
+    const auto secondLeaf = second->body.templateCall->program->body.templateCall->program;
+    const auto firstId = StableContextProgramId("template.calls::first");
+    const auto secondId = StableContextProgramId("template.calls::second");
+    if (firstLeaf == secondLeaf || firstLeaf->body.effects.front().contextProgram != firstId
+        || secondLeaf->body.effects.front().contextProgram != secondId
+        || firstLeaf->body.effects.front().operand->nodes.front().kind != AlgorithmSemanticExpressionKind::Constant
+        || firstLeaf->body.effects.front().operand->nodes.front().constant != MechanismValue("first")
+        || firstLeaf->body.effects.back().operand->nodes.front().kind != AlgorithmSemanticExpressionKind::TemplateParameter
+        || leaf->body.effects.front().operand->nodes.front().kind != AlgorithmSemanticExpressionKind::TemplateParameter) return false;
+    auto directSource = source;
+    directSource.blocks = {TemplateCall(leaf, {}, {
+        Constant(MechanismValue("first")), Constant(MechanismValue(std::int64_t{4}))})};
+    AlgorithmSemanticContextEffects direct;
+    if (!ResolveContextSemanticEffects(directSource, subject, catalog, direct, report, cache.get())
+        || direct.block.blocks.front().templateCall->program != firstLeaf) return false;
+    auto repeated = source;
+    repeated.blocks = {TemplateCall(outer, {}, {
+        Constant(MechanismValue("first")), Constant(MechanismValue(std::int64_t{5}))})};
+    if (!ResolveContextSemanticEffects(repeated, subject, catalog, direct, report, cache.get())
+        || direct.block.blocks.front().templateCall->program != first) return false;
+    auto invalid = source;
+    invalid.blocks = {TemplateCall(outer, {}, {
+        Constant(MechanismValue("unknown")), Constant(MechanismValue(std::int64_t{6}))})};
+    if (ResolveContextSemanticEffects(invalid, subject, catalog, direct, report, cache.get())
+        || std::none_of(report.issues.begin(), report.issues.end(), [](const auto& issue) {
+            return issue.message.find("not in the frozen ruleset: template.calls::unknown") != std::string::npos;
+        })) return false;
+    invalid.blocks = {TemplateCall(outer, {}, {
+        Field({}, AlgorithmSemanticFieldKind::Component, "label", profile), Constant(MechanismValue(std::int64_t{6}))})};
+    if (ResolveContextSemanticEffects(invalid, subject, catalog, direct, report, cache.get())) return false;
+    invalid.blocks = {TemplateCall(outer, {}, {
+        Constant(MechanismValue("")), Constant(MechanismValue(std::int64_t{6}))})};
+    if (ResolveContextSemanticEffects(invalid, subject, catalog, direct, report, cache.get())) return false;
+    runtime::SemanticEffectArguments arguments;
+    arguments.subject = runtime::SemanticScopeSubject{AlgorithmSemanticScopeSubjectKind::Entity, entityType.value, entity.value};
+    const auto pendingBefore = runtime.PendingContextCalls().size();
+    const auto result = runtime.ApplySemanticTransaction(transaction, arguments, 0, {4096, 1000000});
+    if (!result) return false;
+    const auto pending = runtime.PendingContextCalls();
+    if (pending.size() != pendingBefore + 3 || pending[pendingBefore].program != firstId
+        || pending[pendingBefore + 1].program != firstId || pending[pendingBefore + 2].program != secondId) return false;
+    const auto metadata = catalog.ResolveComponentFieldSlot(profile, 1, "metadata");
+    if (!metadata) return false;
+    const auto* value = runtime.Query().Components().FindField(entity, profile, *metadata);
+    return value && *value == MechanismValue(MechanismValue::Object{{"value", MechanismValue(std::int64_t{3})}});
+}
+
 }
 
 int main()
@@ -814,6 +1488,20 @@ int main()
     };
     ruleset.requiredRelationDefinitions = relationDefinitions;
     ruleset.requiredMechanismSpawns.push_back(spawnId);
+    ContextProgramRegistry contextPrograms;
+    for (const std::string name : {"first", "second"})
+    {
+        ContextProgramDefinition target;
+        target.canonicalName = "template.calls::" + name;
+        target.id = StableContextProgramId(target.canonicalName);
+        target.subject.referenceType = nodeType.value;
+        target.precondition = Literal(true);
+        target.entries.emplace_back();
+        target.entries.front().effects.scope.root = AlgorithmSemanticScopeRootKind::Subject;
+        if (contextPrograms.Register(std::move(target)) != ContextProgramRegisterResult::Added) return 27;
+    }
+    contextPrograms.Freeze();
+    ruleset.requiredContextNamespaces.push_back("template.calls");
 
     PackageManifestRegistry manifests;
     manifests.Freeze();
@@ -852,7 +1540,9 @@ int main()
             spawns,
             capabilities,
             catalog,
-            compileReport))
+            compileReport,
+            nullptr,
+            &contextPrograms))
     {
         std::cerr << "Semantic Runtime Catalog compilation failed";
         if (!compileReport.issues.empty())
@@ -1191,6 +1881,22 @@ int main()
         || !kernelRuntime.ApplyImmediate(WorldTransaction{randomResult.commands}, 0)
         || !kernelRuntime.RngSnapshot().Find(selectionStream)
         || kernelRuntime.RngSnapshot().Find(selectionStream)->drawCount != 2) return 25;
+    if (!ProbeTemplateCaptures(catalog, world, profileType, nodeType, linkType, alphaEntity, deltaEntity))
+    {
+        std::cerr << "EffectTemplate capture probe failed\n";
+        return 28;
+    }
+    if (!ProbeTemplates(catalog, world, kernelRuntime, *invocationLayout,
+            profileType, nodeType, alphaEntity, deltaEntity))
+    {
+        std::cerr << "Shared EffectTemplate probe failed\n";
+        return 26;
+    }
+    if (!ProbeStaticTemplateCalls(catalog, kernelRuntime, profileType, nodeType, alphaEntity))
+    {
+        std::cerr << "Static EffectTemplate identity specialization probe failed\n";
+        return 27;
+    }
     std::cout << "Semantic Scope/Trigger/Effect probe: passed\n";
     return 0;
 }

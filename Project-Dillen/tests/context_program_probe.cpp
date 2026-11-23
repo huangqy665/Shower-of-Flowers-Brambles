@@ -1,5 +1,7 @@
 #include <algorithm>
 #include <iostream>
+#include <memory>
+#include <set>
 
 #include "context_program.hpp"
 #include "initial_world_builder.hpp"
@@ -13,9 +15,11 @@ using namespace dillen;
 using namespace dillen::kernel;
 
 bool Compile(const RulesetDefinition& ruleset, const ContextProgramRegistry* programs,
-    FrozenRuntimeCatalog& output, RuntimeCompileReport& report)
+    FrozenRuntimeCatalog& output, RuntimeCompileReport& report,
+    const std::vector<SourceLockEntry>& sourceEntries = {}, const ComponentSchema* componentSchema = nullptr)
 {
     ComponentSchemaRegistry components;
+    if (componentSchema && components.Register(*componentSchema) != ComponentSchemaRegisterResult::Added) return false;
     components.Freeze();
     EntityDefinitionRegistry entities;
     EntityDefinition item;
@@ -23,6 +27,7 @@ bool Compile(const RulesetDefinition& ruleset, const ContextProgramRegistry* pro
     item.canonicalName = "editor.first";
     item.source.sourceName = "context_program_probe";
     item.id = StableEntityDefinitionId(item.type, item.canonicalName);
+    if (componentSchema) item.components.push_back({componentSchema->type, componentSchema->version, {}});
     if (entities.Declare(item, components) != EntityDefinitionDeclareResult::Added) return false;
     entities.Freeze();
     MechanismSchemaRegistry schemas;
@@ -67,11 +72,451 @@ bool Compile(const RulesetDefinition& ruleset, const ContextProgramRegistry* pro
     PackageLockReport packageReport;
     SourceLock sources;
     std::string message;
-    if (!PackageLockBuilder{}.Resolve(manifests, ruleset, packages, packageReport)
-        || !SourceLockBuilder{}.Build({}, sources, message)) return false;
+    auto lockRuleset = ruleset;
+    lockRuleset.requiredContextPrograms.clear();
+    lockRuleset.requiredContextNamespaces.clear();
+    if (!PackageLockBuilder{}.Resolve(manifests, lockRuleset, packages, packageReport)
+        || !SourceLockBuilder{}.Build(sourceEntries, sources, message)) return false;
     return RuntimeCompiler{}.Compile(ruleset, packages, sources, schemas, components,
         relationSchemas, staticSchemas, algorithms, definitions, entities, relations,
         staticDefinitions, spawns, capabilities, output, report, nullptr, programs);
+}
+
+bool CheckCallClosure()
+{
+    const auto type = StableEntityTypeId("editor.item");
+    ContextProgramDefinition first;
+    first.canonicalName = "editor::chain_a";
+    first.id = StableContextProgramId(first.canonicalName);
+    first.subject.referenceType = type.value;
+    first.precondition.kind = AlgorithmSemanticPredicateKind::Literal;
+    first.entries.emplace_back();
+    first.entries.front().effects.scope.root = AlgorithmSemanticScopeRootKind::Subject;
+    AlgorithmSemanticEffect call;
+    call.kind = AlgorithmSemanticEffectKind::CallContext;
+    call.contextNamespace = "editor";
+    call.dueTickOffset = 0;
+    call.operand.emplace();
+    call.operand->nodes.emplace_back();
+    call.operand->root = 0;
+    call.operand->nodes.front().constant = MechanismValue("chain_b");
+    first.entries.front().effects.effects.push_back(call);
+    auto second = first;
+    second.canonicalName = "editor::chain_b";
+    second.id = StableContextProgramId(second.canonicalName);
+    second.entries.front().effects.effects.front().operand->nodes.front().constant = MechanismValue("chain_a");
+    ContextProgramRegistry programs;
+    if (programs.Register(first) != ContextProgramRegisterResult::Added
+        || programs.Register(second) != ContextProgramRegisterResult::Added) return false;
+    programs.Freeze();
+    RulesetDefinition ruleset;
+    ruleset.id = StableRulesetId("editor.call_closure");
+    ruleset.canonicalName = "editor.call_closure";
+    ruleset.version = 1;
+    const auto definition = StableEntityDefinitionId(type, "editor.first");
+    ruleset.requiredEntityDefinitions = {definition};
+    ruleset.requiredContextPrograms = {first.id, second.id};
+    FrozenRuntimeCatalog catalog;
+    RuntimeCompileReport report;
+    if (!Compile(ruleset, &programs, catalog, report)) return false;
+    world::AuthoritativeWorld world;
+    world::InitialWorldBuildReport initial;
+    if (!world::InitialWorldBuilder{}.Build(catalog, world, initial)) return false;
+    runtime::KernelRuntime runtime(world, catalog);
+    runtime::SemanticEffectArguments arguments;
+    arguments.subject = runtime::SemanticScopeSubject{AlgorithmSemanticScopeSubjectKind::Entity, type.value, StableEntityId(definition).value, {}};
+    AlgorithmExecutionPolicy policy;
+    policy.instructionBudget = 128;
+    if (!runtime.ApplyContextProgram(first.id, std::nullopt, arguments, 0, policy)) return false;
+    const auto calls = runtime.PendingContextCalls();
+    if (calls.size() != 1 || calls.front().program != second.id
+        || !runtime.ApplyContextCall(calls.front().sequence, std::nullopt, policy)) return false;
+    const auto next = runtime.PendingContextCalls();
+    if (next.size() != 1 || next.front().program != first.id || next.front().sequence <= calls.front().sequence) return false;
+    ruleset.requiredContextPrograms = {first.id};
+    FrozenRuntimeCatalog rejected;
+    RuntimeCompileReport missing;
+    return !Compile(ruleset, &programs, rejected, missing) && !missing.issues.empty() && !rejected.IsFrozen();
+}
+
+bool CheckNamespaceSelection()
+{
+    const auto type = StableEntityTypeId("editor.item");
+    const auto makeProgram = [type](std::string name)
+    {
+        ContextProgramDefinition program;
+        program.canonicalName = std::move(name);
+        program.id = StableContextProgramId(program.canonicalName);
+        program.subject.referenceType = type.value;
+        program.precondition.kind = AlgorithmSemanticPredicateKind::Literal;
+        program.precondition.literal = true;
+        program.entries.emplace_back();
+        program.entries.front().effects.scope.root = AlgorithmSemanticScopeRootKind::Subject;
+        AlgorithmSemanticEffect create;
+        create.kind = AlgorithmSemanticEffectKind::CreateEntity;
+        create.entityDefinition = StableEntityDefinitionId(type, "editor.first");
+        program.entries.front().effects.effects.push_back(create);
+        return program;
+    };
+    const auto first = makeProgram("tools::first");
+    const auto second = makeProgram("tools::second");
+    auto excluded = makeProgram("tools.extra::unresolved");
+    excluded.entries.front().effects.effects.front().entityDefinition = StableEntityDefinitionId(type, "editor.absent");
+    ContextProgramRegistry registry;
+    if (registry.Register(first) != ContextProgramRegisterResult::Added
+        || registry.Register(second) != ContextProgramRegisterResult::Added
+        || registry.Register(excluded) != ContextProgramRegisterResult::Added
+        || registry.Register(first) != ContextProgramRegisterResult::Duplicate) return false;
+    registry.Freeze();
+    RulesetDefinition ruleset;
+    ruleset.canonicalName = "editor.namespaces";
+    ruleset.id = StableRulesetId(ruleset.canonicalName);
+    ruleset.version = 1;
+    ruleset.requiredContextNamespaces = {"tools"};
+    FrozenRuntimeCatalog catalog;
+    RuntimeCompileReport report;
+    if (!Compile(ruleset, &registry, catalog, report)
+        || catalog.ContextProgramCount() != 2 || catalog.EntityDefinitionCount() != 1
+        || !catalog.FindContextProgram(first.id) || !catalog.FindContextProgram(second.id)
+        || catalog.FindContextProgram(excluded.id) || !ruleset.requiredContextPrograms.empty()) return false;
+    auto overlap = ruleset;
+    overlap.requiredContextPrograms = {first.id};
+    FrozenRuntimeCatalog overlapping;
+    if (!Compile(overlap, &registry, overlapping, report)
+        || overlapping.ContextProgramCount() != 2
+        || overlapping.Fingerprint() != catalog.Fingerprint()) return false;
+    ContextProgramRegistry reordered;
+    if (reordered.Register(excluded) != ContextProgramRegisterResult::Added
+        || reordered.Register(second) != ContextProgramRegisterResult::Added
+        || reordered.Register(first) != ContextProgramRegisterResult::Added) return false;
+    reordered.Freeze();
+    FrozenRuntimeCatalog reorderedCatalog;
+    if (!Compile(ruleset, &reordered, reorderedCatalog, report)
+        || reorderedCatalog.Fingerprint() != catalog.Fingerprint()) return false;
+    const auto third = makeProgram("tools::third");
+    ContextProgramRegistry expanded;
+    if (expanded.Register(first) != ContextProgramRegisterResult::Added
+        || expanded.Register(second) != ContextProgramRegisterResult::Added
+        || expanded.Register(third) != ContextProgramRegisterResult::Added) return false;
+    expanded.Freeze();
+    FrozenRuntimeCatalog expandedCatalog;
+    if (!Compile(ruleset, &expanded, expandedCatalog, report)
+        || expandedCatalog.ContextProgramCount() != 3
+        || expandedCatalog.Fingerprint() == catalog.Fingerprint()) return false;
+    const auto expectFailure = [&](RulesetDefinition invalid, const ContextProgramRegistry* programs,
+                                   RuntimeCompileIssueCode code)
+    {
+        FrozenRuntimeCatalog rejected = catalog;
+        RuntimeCompileReport failure;
+        return !Compile(invalid, programs, rejected, failure) && !rejected.IsFrozen()
+            && !failure.issues.empty() && failure.issues.front().code == code;
+    };
+    auto invalid = ruleset;
+    invalid.requiredContextNamespaces = {""};
+    if (IsValidRulesetDefinition(invalid)
+        || !expectFailure(invalid, &registry, RuntimeCompileIssueCode::ContextProgramNamespaceInvalid)) return false;
+    invalid.requiredContextNamespaces = {"tools::first"};
+    if (!expectFailure(invalid, &registry, RuntimeCompileIssueCode::ContextProgramNamespaceInvalid)) return false;
+    invalid.requiredContextNamespaces = {"tool"};
+    if (!expectFailure(invalid, &registry, RuntimeCompileIssueCode::ContextProgramNamespaceMissing)) return false;
+    invalid.requiredContextNamespaces = {"tools", "tools"};
+    if (IsValidRulesetDefinition(invalid)
+        || !expectFailure(invalid, &registry, RuntimeCompileIssueCode::ContextProgramSelectionDuplicate)) return false;
+    invalid = ruleset;
+    invalid.requiredContextPrograms = {first.id, first.id};
+    if (!expectFailure(invalid, &registry, RuntimeCompileIssueCode::ContextProgramSelectionDuplicate)
+        || !expectFailure(ruleset, nullptr, RuntimeCompileIssueCode::IntegrityValidationFailed)) return false;
+    ContextProgramRegistry unfrozen;
+    if (!expectFailure(ruleset, &unfrozen, RuntimeCompileIssueCode::IntegrityValidationFailed)) return false;
+    invalid = ruleset;
+    invalid.requiredContextNamespaces = {"tools.extra"};
+    FrozenRuntimeCatalog rejected;
+    if (Compile(invalid, &registry, rejected, report) || rejected.IsFrozen() || report.issues.empty()) return false;
+    ContextProgramRegistry malformed;
+    if (malformed.Register(makeProgram("tools::")) != ContextProgramRegisterResult::Added) return false;
+    malformed.Freeze();
+    if (!expectFailure(ruleset, &malformed, RuntimeCompileIssueCode::ContextProgramNamespaceInvalid)) return false;
+    RootRulesetDefinition root;
+    root.ruleset = ruleset;
+    RulesetDefinition composed;
+    RulesetCompositionReport composition;
+    if (!RulesetComposer{}.Compose(root, {}, composed, composition)
+        || composed.requiredContextNamespaces != ruleset.requiredContextNamespaces) return false;
+    SourceLockEntry source;
+    source.package = StablePackageId("editor.content");
+    source.packageVersion = {1, 0, 0};
+    source.sourceLayer = "editor";
+    source.virtualPath = "programs.txt";
+    source.fingerprint = 100;
+    source.size = 40;
+    FrozenRuntimeCatalog locked;
+    if (!Compile(ruleset, &registry, locked, report, {source})) return false;
+    ++source.fingerprint;
+    FrozenRuntimeCatalog changed;
+    if (!Compile(ruleset, &registry, changed, report, {source})
+        || changed.Fingerprint() == locked.Fingerprint()) return false;
+    return true;
+}
+
+bool CheckSharedContextTransactions()
+{
+    const auto span = [](std::uint32_t source, std::size_t offset = 0) -> AlgorithmSourceSpan {
+        return {{source, offset, 1, 1}, {source, offset + 8, 1, 9}};
+    };
+    const auto constant = [](MechanismValue value, AlgorithmSourceSpan source) {
+        AlgorithmSemanticExpression expression;
+        expression.root = 0;
+        expression.nodes.emplace_back();
+        expression.nodes.front().constant = std::move(value);
+        expression.nodes.front().sourceSpan = source;
+        return expression;
+    };
+    ComponentSchema state;
+    state.type = StableComponentTypeId("editor.shared_state");
+    state.canonicalName = "editor.shared_state";
+    state.version = 1;
+    MechanismFieldSchema enabled;
+    enabled.name = "enabled";
+    enabled.kind = MechanismValueKind::Boolean;
+    enabled.defaultValue = MechanismValue(true);
+    state.fields.push_back(enabled);
+    MechanismFieldSchema count;
+    count.name = "count";
+    count.kind = MechanismValueKind::Integer;
+    count.defaultValue = MechanismValue(std::int64_t{0});
+    state.fields.push_back(count);
+    const auto field = [&](const std::string& name, AlgorithmSourceSpan source) {
+        auto expression = constant(MechanismValue{}, source);
+        expression.nodes.front().kind = AlgorithmSemanticExpressionKind::ScopeValue;
+        AlgorithmSemanticExpressionNode read;
+        read.kind = AlgorithmSemanticExpressionKind::Field;
+        read.fieldKind = AlgorithmSemanticFieldKind::Component;
+        read.component = state.type;
+        read.fieldName = name;
+        read.target = 0;
+        read.sourceSpan = source;
+        expression.nodes.push_back(std::move(read));
+        expression.root = 1;
+        return expression;
+    };
+    const auto update = [&](AlgorithmBinaryOperator operation, std::int64_t amount, AlgorithmSourceSpan source) {
+        AlgorithmSemanticEffect effect;
+        effect.kind = AlgorithmSemanticEffectKind::SetComponentField;
+        effect.component = state.type;
+        effect.fieldName = "count";
+        effect.sourceSpan = source;
+        effect.operand = field("count", source);
+        effect.operand->nodes.push_back(constant(MechanismValue(amount), source).nodes.front());
+        AlgorithmSemanticExpressionNode binary;
+        binary.kind = AlgorithmSemanticExpressionKind::Binary;
+        binary.binaryOperator = operation;
+        binary.left = 1;
+        binary.right = 2;
+        binary.sourceSpan = source;
+        effect.operand->nodes.push_back(std::move(binary));
+        effect.operand->root = 3;
+        return effect;
+    };
+    const auto call = [](std::shared_ptr<const AlgorithmSemanticEffectTemplate> definition, AlgorithmSourceSpan source) {
+        AlgorithmSemanticEffectBlock block;
+        block.scope.root = AlgorithmSemanticScopeRootKind::Current;
+        block.sourceSpan = source;
+        block.templateCall = std::make_shared<AlgorithmSemanticTemplateCall>();
+        block.templateCall->definition = std::move(definition);
+        return block;
+    };
+    auto chain = std::make_shared<AlgorithmSemanticEffectTemplate>();
+    chain->identity = "editor.macro0";
+    chain->body.scope.root = AlgorithmSemanticScopeRootKind::Current;
+    chain->body.sourceSpan = span(920);
+    chain->body.effects.push_back(update(AlgorithmBinaryOperator::Add, 1, span(920)));
+    for (std::size_t index = 1; index < 10; ++index)
+    {
+        auto parent = std::make_shared<AlgorithmSemanticEffectTemplate>();
+        parent->identity = "editor.macro" + std::to_string(index);
+        parent->body.scope.root = AlgorithmSemanticScopeRootKind::Current;
+        parent->body.sourceSpan = span(920, index * 16);
+        parent->body.blocks = {call(chain, span(920, index * 16)), call(chain, span(920, index * 16 + 8))};
+        chain = std::move(parent);
+    }
+    auto common = std::make_shared<AlgorithmSemanticEffectTemplate>();
+    common->identity = "editor::shared::common_effect";
+    common->contextProgramBody = true;
+    common->body = call(chain, span(921));
+    ContextProgramDefinition definition;
+    definition.canonicalName = "editor::shared";
+    definition.id = StableContextProgramId(definition.canonicalName);
+    definition.subject.referenceType = StableEntityTypeId("editor.item").value;
+    definition.sourceSpan = span(921);
+    definition.precondition.kind = AlgorithmSemanticPredicateKind::And;
+    definition.precondition.sourceSpan = span(911);
+    AlgorithmSemanticPredicate eligible;
+    eligible.kind = AlgorithmSemanticPredicateKind::Compare;
+    eligible.left = field("enabled", span(911));
+    eligible.right = constant(MechanismValue(true), span(911));
+    eligible.compare = AlgorithmCompareOperator::Equal;
+    eligible.sourceSpan = span(911);
+    definition.precondition.children.push_back(eligible);
+    AlgorithmSemanticPredicate library;
+    library.kind = AlgorithmSemanticPredicateKind::Exists;
+    library.scope.emplace();
+    library.scope->root = AlgorithmSemanticScopeRootKind::StaticDefinitionType;
+    library.scope->staticDefinitionType = StableStaticDefinitionTypeId("editor.filter");
+    library.sourceSpan = span(911, 8);
+    definition.precondition.children.push_back(library);
+    for (std::size_t index = 0; index < 16; ++index)
+    {
+        ContextEntryDefinition entry;
+        entry.name = "choice" + std::to_string(index);
+        entry.id = StableContextEntryId(definition.id, entry.name);
+        entry.effects.scope.root = AlgorithmSemanticScopeRootKind::Subject;
+        entry.effects.sourceSpan = definition.sourceSpan;
+        entry.effects.blocks.push_back(call(common, span(912, index * 16)));
+        AlgorithmSemanticEffectBlock choice;
+        choice.scope.root = AlgorithmSemanticScopeRootKind::Current;
+        choice.sourceSpan = span(913, index * 16);
+        choice.effects.push_back(update(index == 1 ? AlgorithmBinaryOperator::Divide : AlgorithmBinaryOperator::Multiply,
+            index == 1 ? 0 : static_cast<std::int64_t>(index + 2), choice.sourceSpan));
+        entry.effects.blocks.push_back(std::move(choice));
+        entry.effects.sequence = {{AlgorithmSemanticEffectBlock::StepKind::Block, 0},
+            {AlgorithmSemanticEffectBlock::StepKind::Block, 1}};
+        definition.entries.push_back(std::move(entry));
+    }
+    ContextProgramDefinition nested;
+    nested.canonicalName = "editor::nested_shared";
+    nested.id = StableContextProgramId(nested.canonicalName);
+    nested.subject = definition.subject;
+    nested.precondition.kind = AlgorithmSemanticPredicateKind::Literal;
+    nested.precondition.literal = true;
+    nested.entries.emplace_back();
+    auto& nestedEffects = nested.entries.front().effects;
+    nestedEffects.scope.root = AlgorithmSemanticScopeRootKind::Subject;
+    AlgorithmSemanticEffect disable;
+    disable.kind = AlgorithmSemanticEffectKind::SetComponentField;
+    disable.component = state.type;
+    disable.fieldName = "enabled";
+    disable.operand = constant(MechanismValue(false), span(914));
+    nestedEffects.effects.push_back(disable);
+    AlgorithmSemanticEffect invoke;
+    invoke.kind = AlgorithmSemanticEffectKind::InvokeContext;
+    invoke.contextNamespace = "editor";
+    invoke.invocationEntry = "choice0";
+    invoke.operand = constant(MechanismValue("shared"), span(914, 8));
+    nestedEffects.effects.push_back(invoke);
+    ContextProgramRegistry registry;
+    if (registry.Register(definition) != ContextProgramRegisterResult::Added
+        || registry.Register(nested) != ContextProgramRegisterResult::Added) return false;
+    registry.Freeze();
+    RulesetDefinition ruleset;
+    ruleset.canonicalName = "editor.shared";
+    ruleset.id = StableRulesetId(ruleset.canonicalName);
+    ruleset.version = 1;
+    const auto entityDefinition = StableEntityDefinitionId(StableEntityTypeId("editor.item"), "editor.first");
+    ruleset.requiredEntityDefinitions = {entityDefinition};
+    ruleset.requiredContextPrograms = {definition.id, nested.id};
+    FrozenRuntimeCatalog catalog;
+    RuntimeCompileReport report;
+    if (!Compile(ruleset, &registry, catalog, report, {}, &state)
+        || catalog.EntityDefinitionCount() != 1 || catalog.StaticDefinitionCount() != 1) return false;
+    const auto* compiled = catalog.FindContextProgram(definition.id);
+    if (!compiled || !compiled->sharedPrecondition || !compiled->Precondition().resolved
+        || compiled->precondition.resolved || compiled->Precondition().predicate.sourceSpan.begin.source != 911) return false;
+    std::shared_ptr<const AlgorithmSemanticResolvedTemplate> sharedProgram;
+    for (const auto& entry : compiled->entries)
+    {
+        const auto& transaction = entry.transaction;
+        const auto& invocation = transaction.effects.block.blocks.front().templateCall;
+        if (!invocation || !invocation->program || transaction.precondition.resolved
+            || transaction.sharedPrecondition != compiled->sharedPrecondition
+            || &transaction.Precondition() != &compiled->Precondition()) return false;
+        if (!sharedProgram) sharedProgram = invocation->program;
+        // A resolved call keeps a runtime header of the shared body, not the
+        // authored body: one header per definition, carrying its identity.
+        if (invocation->program != sharedProgram || !invocation->definition
+            || !invocation->definition->runtimeHeader || invocation->definition == common
+            || invocation->definition->identity != common->identity
+            || !invocation->definition->body.blocks.empty() || !invocation->definition->body.effects.empty()
+            || invocation->definition->body.sourceSpan.begin.offset != common->body.sourceSpan.begin.offset
+            || invocation->definition != compiled->entries.front().transaction.effects.block.blocks.front()
+                .templateCall->definition) return false;
+    }
+    std::set<const AlgorithmSemanticResolvedTemplate*> programs;
+    std::size_t templateCalls = 0;
+    const auto visit = [&](const auto& self, const AlgorithmSemanticEffectBlock& block) -> bool {
+        if (block.templateCall)
+        {
+            ++templateCalls;
+            const auto& program = block.templateCall->program;
+            if (!program || (programs.insert(program.get()).second && !self(self, program->body))) return false;
+        }
+        for (const auto& child : block.blocks)
+            if (!self(self, child)) return false;
+        return true;
+    };
+    for (const auto& entry : compiled->entries)
+        if (!visit(visit, entry.transaction.effects.block)) return false;
+    if (programs.size() != 11 || templateCalls != 35) return false;
+    AlgorithmSemanticContextTransaction legacy;
+    legacy.precondition = compiled->Precondition();
+    if (&legacy.Precondition() != &legacy.precondition) return false;
+    auto copiedCatalog = catalog;
+    if (&copiedCatalog.FindContextProgram(definition.id)->Precondition() != &compiled->Precondition()) return false;
+    world::AuthoritativeWorld world;
+    world::InitialWorldBuildReport initial;
+    if (!world::InitialWorldBuilder{}.Build(catalog, world, initial)) return false;
+    runtime::KernelRuntime runtime(world, catalog);
+    runtime::SemanticEffectArguments arguments;
+    const auto entity = StableEntityId(entityDefinition);
+    arguments.subject = runtime::SemanticScopeSubject{AlgorithmSemanticScopeSubjectKind::Entity,
+        *definition.subject.referenceType, entity.value, {}};
+    const auto countSlot = catalog.ResolveComponentFieldSlot(state.type, 1, "count");
+    const auto enabledSlot = catalog.ResolveComponentFieldSlot(state.type, 1, "enabled");
+    if (!countSlot || !enabledSlot) return false;
+    const auto read = [&] { return world.Components().Find(entity, state.type)->values[countSlot->value]; };
+    const auto setEnabled = [&](bool value) {
+        WorldTransaction transaction;
+        transaction.commands.push_back(WorldCommand::SetComponentField(entity, state.type, *enabledSlot, MechanismValue(value)));
+        return runtime.ApplyImmediate(transaction, 0);
+    };
+    AlgorithmExecutionPolicy policy;
+    policy.instructionBudget = 1000000;
+    const auto choice = definition.entries[0].id;
+    const auto rejectedChoice = definition.entries[1].id;
+    const auto revision = world.Revision();
+    if (runtime.CheckContextProgram(definition.id, arguments, policy).outcome != AlgorithmSemanticPredicateOutcome::Match) return false;
+    const auto failed = runtime.ApplyContextProgram(definition.id, rejectedChoice, arguments, 0, policy);
+    if (failed.status != runtime::SemanticTransactionStatus::EffectsRejected || failed.commit
+        || read() != MechanismValue(std::int64_t{0}) || world.Revision() != revision
+        || failed.effects.sourceSpan.begin.source != 913 || failed.effects.sourceSpan.begin.offset != 16) return false;
+    const auto nestedFailure = runtime.ApplyContextProgram(nested.id, std::nullopt, arguments, 0, policy);
+    if (nestedFailure.status != runtime::SemanticTransactionStatus::EffectsRejected || nestedFailure.commit
+        || world.Revision() != revision || read() != MechanismValue(std::int64_t{0})
+        || runtime.CheckContextProgram(definition.id, arguments, policy).outcome != AlgorithmSemanticPredicateOutcome::Match) return false;
+    if (!setEnabled(false)) return false;
+    const auto changedRevision = world.Revision();
+    const auto rechecked = runtime.ApplyContextProgram(definition.id, choice, arguments, 0, policy);
+    if (rechecked.status != runtime::SemanticTransactionStatus::PreconditionRejected || rechecked.commit
+        || world.Revision() != changedRevision || read() != MechanismValue(std::int64_t{0})) return false;
+    if (!setEnabled(true)) return false;
+    WorldCommand request;
+    if (!runtime.PrepareContextCall(definition.id, arguments, 0, request)
+        || !runtime.ApplyImmediate(WorldTransaction{{request}}, 0)) return false;
+    const auto pending = runtime.PendingContextCalls();
+    if (pending.size() != 1 || !setEnabled(false)) return false;
+    if (runtime.ApplyContextCall(pending.front().sequence, choice, policy).status
+            != runtime::SemanticTransactionStatus::PreconditionRejected
+        || runtime.PendingContextCalls().size() != 1 || !setEnabled(true)) return false;
+    const auto pendingRevision = world.Revision();
+    if (runtime.ApplyContextCall(pending.front().sequence, rejectedChoice, policy).status
+            != runtime::SemanticTransactionStatus::EffectsRejected
+        || runtime.PendingContextCalls().size() != 1 || world.Revision() != pendingRevision
+        || read() != MechanismValue(std::int64_t{0})) return false;
+    if (!runtime.ApplyContextCall(pending.front().sequence, choice, policy)
+        || !runtime.PendingContextCalls().empty() || world.Revision() != pendingRevision + 1
+        || read() != MechanismValue(std::int64_t{1024})) return false;
+    const auto successRevision = world.Revision();
+    return runtime.ApplyContextProgram(definition.id, definition.entries[2].id, arguments, 0, policy)
+        && world.Revision() == successRevision + 1 && read() == MechanismValue(std::int64_t{6144});
 }
 
 }
@@ -271,6 +716,23 @@ int main()
     const auto revision = world.Revision();
     if (runtime.ApplyContextProgram(random.id, random.entries.front().id, arguments, 0, policy)
         || world.Revision() != revision) return 17;
+    if (!CheckCallClosure()) return 27;
+    if (!CheckNamespaceSelection()) return 28;
+    if (!CheckSharedContextTransactions())
+    {
+        std::cerr << "Shared context storage, binary template size, atomicity or revalidation failed\n";
+        return 32;
+    }
+    if (catalog.HasAlgorithmEntryPoint(AlgorithmEntryPoint::Event)
+        || runtime.PendingAlgorithmEventCount() != 0 || runtime.Events().Empty()) return 29;
+    world::AuthoritativeWorld dispatchWorld;
+    if (!world::InitialWorldBuilder{}.Build(catalog, dispatchWorld, initial)) return 30;
+    runtime::KernelRuntime dispatchRuntime(dispatchWorld, catalog, runtime::WorldEventRetention::DispatchOnly);
+    for (int iteration = 0; iteration < 128; ++iteration)
+    {
+        if (!dispatchRuntime.ApplyContextProgram(reset.id, std::nullopt, arguments, 0, policy)
+            || !dispatchRuntime.Events().Empty() || dispatchRuntime.PendingAlgorithmEventCount() != 0) return 31;
+    }
     std::cout << "Context program probe: passed\n";
     return 0;
 }

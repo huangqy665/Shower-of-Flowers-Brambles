@@ -1,5 +1,7 @@
 #include <filesystem>
 #include <iostream>
+#include <memory>
+#include <stdexcept>
 
 #include "authoring_pipeline.hpp"
 #include "diagnostic.hpp"
@@ -28,12 +30,21 @@ int main()
         extensionName,
         1
     });
-    authoring::AuthoringSession session(std::move(selection));
+    auto session = std::make_unique<authoring::AuthoringSession>(std::move(selection));
+    try
+    {
+        session->ReleaseRuntimeData();
+        std::cerr << "Unfrozen runtime data was released\n";
+        return 7;
+    }
+    catch (const std::logic_error&)
+    {
+    }
 
     parser::TemplateRegistry templates;
     parser::ParserRegistry parsers;
     parser::Resolver resolver;
-    if (!session.Register(templates, parsers, resolver))
+    if (!session->Register(templates, parsers, resolver))
     {
         std::cerr << "Dillen Authoring frontend registration failed\n";
         return 1;
@@ -41,6 +52,21 @@ int main()
     templates.Freeze();
     parsers.Freeze();
     resolver.Freeze();
+
+    const auto rootManifest = templates.Match("packages/content.dpackage");
+    const auto singleMountManifest = templates.Match("mounted/packages/content.dpackage");
+    const auto mountedManifest = templates.Match("mounted/content/packages/content.dpackage");
+    if (!rootManifest || !singleMountManifest || !mountedManifest
+        || rootManifest->fileTemplate == mountedManifest->fileTemplate
+        || singleMountManifest->fileTemplate != mountedManifest->fileTemplate
+        || rootManifest->parser != mountedManifest->parser
+        || singleMountManifest->parser != mountedManifest->parser
+        || templates.Match("content.dpackage")
+        || templates.Find(rootManifest->fileTemplate)->pattern != "packages/**/*.dpackage")
+    {
+        std::cerr << "Mounted package manifest classification differs from root manifest\n";
+        return 1;
+    }
 
     parser::DiagnosticBag diagnostics;
     parser::FileCatalog fileCatalog;
@@ -79,7 +105,7 @@ int main()
         return 3;
     }
 
-    const kernel::FrozenRuntimeCatalog& catalog = session.RuntimeCatalog();
+    const kernel::FrozenRuntimeCatalog& catalog = session->RuntimeCatalog();
     const kernel::MechanismTypeId counterType =
         kernel::StableMechanismTypeId("dillen.demo.counter");
     const kernel::MechanismDefinitionId counterDefinition =
@@ -107,18 +133,18 @@ int main()
         );
 
     if (diagnostics.HasErrors()
-        || session.MechanismSchemas().Size() != 1
-        || session.Algorithms().Size() != 2
-        || session.MechanismDefinitions().Size() != 1
-        || session.MechanismSpawns().Size() != 1
-        || session.RelationSchemas().Size() != 1
-        || session.RelationDefinitions().Size() != 1
-        || session.LockedPackages().Size() != 2
-        || session.LockedSources().Size() != 14
-        || session.Rulesets().Size() != 1
-        || session.ComposedRuleset() == nullptr
-        || session.ComposedRuleset()->appliedExtensions.size() != 1
-        || session.ComposedRuleset()->appliedExtensions.front().id
+        || session->MechanismSchemas().Size() != 1
+        || session->Algorithms().Size() != 2
+        || session->MechanismDefinitions().Size() != 1
+        || session->MechanismSpawns().Size() != 1
+        || session->RelationSchemas().Size() != 1
+        || session->RelationDefinitions().Size() != 1
+        || session->LockedPackages().Size() != 2
+        || session->LockedSources().Size() != 14
+        || session->Rulesets().Size() != 1
+        || session->ComposedRuleset() == nullptr
+        || session->ComposedRuleset()->appliedExtensions.size() != 1
+        || session->ComposedRuleset()->appliedExtensions.front().id
             != kernel::StableRulesetId(extensionName)
         || !catalog.IsFrozen()
         || catalog.LayoutCount() != 1
@@ -159,6 +185,77 @@ int main()
     {
         std::cerr << "External Authoring Frozen Catalog mismatch\n";
         return 4;
+    }
+
+    const auto* staticDefinitions = &session->StaticDefinitions();
+    const auto* presentationAssets = &session->PresentationAssets();
+    const auto fingerprint = catalog.Fingerprint();
+    const auto presentationFingerprint = session->PresentationFingerprint();
+    const auto assemblyCount = session->NativeAssemblies().size();
+    auto assemblies = session->ReleaseNativeAssemblies();
+    if (assemblies.size() != assemblyCount || !session->NativeAssemblies().empty()) return 7;
+    auto runtimeData = session->ReleaseRuntimeData();
+    if (!runtimeData || &runtimeData->catalog != &catalog
+        || &runtimeData->staticDefinitions != staticDefinitions
+        || &runtimeData->presentationAssets != presentationAssets
+        || runtimeData->presentationFingerprint != presentationFingerprint)
+    {
+        std::cerr << "Runtime ownership transfer changed borrowed data addresses\n";
+        return 7;
+    }
+    try
+    {
+        session->ReleaseRuntimeData();
+        std::cerr << "Runtime data was released twice\n";
+        return 7;
+    }
+    catch (const std::logic_error&)
+    {
+    }
+    try
+    {
+        session->ReleaseNativeAssemblies();
+        std::cerr << "Released Authoring Session accepted assembly transfer\n";
+        return 7;
+    }
+    catch (const std::logic_error&)
+    {
+    }
+    try
+    {
+        session->RuntimeCatalog();
+        std::cerr << "Released Authoring Session exposed invalid runtime data\n";
+        return 7;
+    }
+    catch (const std::logic_error&)
+    {
+    }
+    if (session->Register(templates, parsers, resolver))
+    {
+        std::cerr << "Released Authoring Session accepted frontend registration\n";
+        return 7;
+    }
+    parser::DiagnosticBag releasedDiagnostics;
+    if (resolver.Resolve(workspace, releasedDiagnostics)
+        || releasedDiagnostics.All().size() != 1
+        || releasedDiagnostics.All().front().code != "dillen.authoring.runtime_data_released")
+    {
+        std::cerr << "Released Authoring Session did not report its lifecycle diagnostic\n";
+        return 7;
+    }
+    resolver = parser::Resolver{};
+    parsers = parser::ParserRegistry{};
+    templates = parser::TemplateRegistry{};
+    fileCatalog = parser::FileCatalog{};
+    workspace = parser::ParseWorkspace{};
+    session.reset();
+    if (catalog.Fingerprint() != fingerprint || !catalog.IsFrozen()
+        || catalog.FindAlgorithm(counterAlgorithm->id, counterAlgorithm->version) != counterAlgorithm
+        || catalog.FindDefinition(counterDefinition) != compiledDefinition
+        || !catalog.SourceProvenance().FindDocument(counterAlgorithm->source.declarationSpan.begin.source))
+    {
+        std::cerr << "Runtime data did not survive Authoring destruction\n";
+        return 7;
     }
 
     world::AuthoritativeWorld world;

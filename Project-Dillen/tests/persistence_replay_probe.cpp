@@ -1,6 +1,10 @@
+#include <algorithm>
 #include <cstdint>
 #include <iostream>
+#include <limits>
+#include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -13,9 +17,11 @@
 #include "mechanism_schema_registry.hpp"
 #include "mechanism_spawn_definition_registry.hpp"
 #include "package_manifest.hpp"
+#include "package_content_digest.hpp"
 #include "ruleset.hpp"
 #include "runtime_compiler.hpp"
 #include "runtime_persistence.hpp"
+#include "world_memory.hpp"
 
 namespace {
 
@@ -524,6 +530,7 @@ bool CheckFrozenCommandEncoding()
     };
 
     persistence::RuntimeSaveImage image;
+    image.identity.formatVersion = 7;
     image.worldTick = 42;
     image.worldRevision = 7;
     image.commandQueue.push_back({1, 5, 0, std::move(all)});
@@ -633,6 +640,501 @@ bool CheckFrozenCommandEncoding()
     return true;
 }
 
+bool CheckEntityInstanceEncoding()
+{
+    using namespace dillen;
+    using namespace dillen::kernel;
+    const std::uint64_t ordinal = 0x0102030405060708ULL;
+    const EntityDefinitionId definition{0x2222ULL};
+    persistence::RuntimeSaveImage image;
+    image.entities.push_back({EntityId{0x1111ULL}, definition,
+        EntityTypeId{0x3333ULL}, ordinal});
+    image.commandQueue.push_back({1, 5, 0, {{
+        WorldCommand::CreateEntity(definition),
+        WorldCommand::InstantiateEntity(definition, ordinal)
+    }}});
+    image.nextCommandSequence = 2;
+    const persistence::RuntimeSaveCodec codec;
+    std::vector<std::uint8_t> bytes;
+    persistence::RuntimeSaveImage decoded;
+    constexpr std::size_t kV8GoldenBytes = 218;
+    constexpr std::uint64_t kV8GoldenChecksum = 9307636825100956352ULL;
+    if (!codec.Encode(image, bytes)
+        || bytes.size() != kV8GoldenBytes
+        || persistence::StableRuntimeChecksum(bytes) != kV8GoldenChecksum
+        || !codec.Decode(bytes, decoded)
+        || decoded.identity.formatVersion != 8
+        || decoded.entities.size() != 1
+        || decoded.entities.front().creationOrdinal != ordinal
+        || decoded.commandQueue.size() != 1
+        || decoded.commandQueue.front().transaction.commands.size() != 2)
+    {
+        std::cerr << "V8 entity instance encoding golden or round trip failed\n";
+        return false;
+    }
+    const auto& commands = decoded.commandQueue.front().transaction.commands;
+    const auto* instantiate =
+        std::get_if<EntityInstantiateCommand>(&commands[1].payload);
+    std::vector<std::uint8_t> roundTrip;
+    if (commands[0].payload.index() != 0
+        || commands[1].payload.index() != 12
+        || instantiate == nullptr
+        || instantiate->definition != definition
+        || instantiate->ordinal != ordinal
+        || !codec.Encode(decoded, roundTrip)
+        || roundTrip != bytes)
+    {
+        std::cerr << "V8 command tags or ordinal payload changed\n";
+        return false;
+    }
+
+    persistence::RuntimeSaveImage legacy = image;
+    legacy.identity.formatVersion = 7;
+    legacy.commandQueue.clear();
+    std::vector<std::uint8_t> untouched{0xA5};
+    if (codec.Encode(legacy, untouched).status
+            != persistence::RuntimeSaveCodecStatus::InvalidImage
+        || untouched != std::vector<std::uint8_t>{0xA5})
+    {
+        std::cerr << "V7 encoding silently discarded an entity ordinal\n";
+        return false;
+    }
+    legacy.entities.clear();
+    legacy.commandQueue.push_back({1, 5, 0, {{
+        WorldCommand::InstantiateEntity(definition, 0)
+    }}});
+    if (codec.Encode(legacy, untouched).status
+            != persistence::RuntimeSaveCodecStatus::InvalidImage
+        || untouched != std::vector<std::uint8_t>{0xA5})
+    {
+        std::cerr << "V7 encoding accepted the V8 command tag\n";
+        return false;
+    }
+    legacy.identity.formatVersion = 8;
+    if (!codec.Encode(legacy, bytes)) return false;
+    bytes[8] = 7;
+    bytes.resize(bytes.size() - sizeof(std::uint64_t));
+    const std::uint64_t checksum = persistence::StableRuntimeChecksum(bytes);
+    for (unsigned shift = 0; shift < 64; shift += 8)
+    {
+        bytes.push_back(static_cast<std::uint8_t>(checksum >> shift));
+    }
+    decoded.worldTick = 99;
+    if (codec.Decode(bytes, decoded).status
+            != persistence::RuntimeSaveCodecStatus::InvalidValue
+        || decoded.worldTick != 99)
+    {
+        std::cerr << "V7 decoding accepted tag 12 or changed output on failure\n";
+        return false;
+    }
+    return true;
+}
+
+bool CheckEntityInstancePersistence(const ProbeCatalog& probe)
+{
+    using namespace dillen;
+    using namespace dillen::kernel;
+    const std::uint64_t maximumOrdinal =
+        std::numeric_limits<std::uint64_t>::max();
+    const EntityId first = StableEntityId(probe.firstDefinition, 1);
+    const EntityId second = StableEntityId(probe.firstDefinition, maximumOrdinal);
+    const EntityId queued = StableEntityId(probe.firstDefinition, 2);
+    world::AuthoritativeWorld world;
+    world::InitialWorldBuildReport build;
+    if (!world::InitialWorldBuilder{}.Build(probe.catalog, world, build))
+        return false;
+    runtime::KernelRuntime runtime(world, probe.catalog);
+    if (!runtime.ApplyImmediate({{
+            WorldCommand::InstantiateEntity(probe.firstDefinition, 1),
+            WorldCommand::InstantiateEntity(probe.firstDefinition, maximumOrdinal),
+            WorldCommand::SetComponentField(first, probe.componentType,
+                probe.populationSlot, MechanismValue(std::int64_t{456})),
+            WorldCommand::AddRelation(probe.relationType, first, second)
+        }}, 0))
+    {
+        std::cerr << "Dynamic entity persistence setup failed\n";
+        return false;
+    }
+    runtime.Enqueue({{WorldCommand::InstantiateEntity(probe.firstDefinition, 2)}}, 1, 0);
+    const persistence::RuntimePersistenceService persistence;
+    persistence::RuntimeSaveImage captured;
+    std::vector<std::uint8_t> saved;
+    if (!persistence.Capture(runtime, captured)
+        || !persistence.Save(runtime, saved))
+        return false;
+
+    world::AuthoritativeWorld restoredWorld;
+    runtime::KernelRuntime restored(restoredWorld, probe.catalog);
+    std::vector<std::uint8_t> restoredBytes;
+    if (!persistence.Load(restored, saved)
+        || !persistence.Save(restored, restoredBytes)
+        || restoredBytes != saved
+        || restoredWorld.Entities().Size() != 4
+        || restoredWorld.Components().Size() != 4
+        || restoredWorld.Entities().Find(first) == nullptr
+        || restoredWorld.Entities().Find(second) == nullptr
+        || restoredWorld.Entities().Find(first)->creationOrdinal != 1
+        || restoredWorld.Entities().Find(second)->creationOrdinal != maximumOrdinal
+        || restoredWorld.Relations().Find(
+            StableRelationId(probe.relationType, first, second)) == nullptr
+        || restored.Query().Entities().FindByDefinition(probe.firstDefinition)
+            != world.Entities().FindByDefinition(probe.firstDefinition)
+        || restored.Query().Entities().FindByType(probe.entityType)
+            != world.Entities().FindByType(probe.entityType)
+        || restored.Query().Components().FindField(
+            first, probe.componentType, probe.populationSlot) == nullptr
+        || *restored.Query().Components().FindField(
+            first, probe.componentType, probe.populationSlot)
+            != MechanismValue(std::int64_t{456}))
+    {
+        std::cerr << "Dynamic entity reload or rebuilt indexes failed\n";
+        return false;
+    }
+    const auto firstRecord = std::find_if(
+        captured.entities.begin(), captured.entities.end(),
+        [first](const world::EntityRecord& record) { return record.id == first; });
+    if (firstRecord == captured.entities.end()) return false;
+    const std::size_t firstIndex =
+        static_cast<std::size_t>(firstRecord - captured.entities.begin());
+    const auto rejects = [&](const persistence::RuntimeSaveImage& invalid)
+    {
+        std::vector<std::uint8_t> after;
+        return persistence.Restore(restored, invalid).status
+                == persistence::RuntimePersistenceStatus::InvalidWorldState
+            && persistence.Save(restored, after)
+            && after == saved;
+    };
+    persistence::RuntimeSaveImage invalid = captured;
+    invalid.entities[firstIndex].creationOrdinal = 0;
+    if (!rejects(invalid)) return false;
+    invalid = captured;
+    invalid.entities[firstIndex].id.value ^= 1;
+    if (!rejects(invalid)) return false;
+    invalid = captured;
+    invalid.entities[firstIndex].type = {};
+    if (!rejects(invalid)) return false;
+    invalid = captured;
+    invalid.entities.push_back(invalid.entities[firstIndex]);
+    if (!rejects(invalid)) return false;
+    invalid = captured;
+    invalid.components.erase(std::remove_if(
+        invalid.components.begin(), invalid.components.end(),
+        [first](const world::ComponentRecord& record) { return record.owner == first; }),
+        invalid.components.end());
+    if (!rejects(invalid)) return false;
+    invalid = captured;
+    invalid.commandQueue.front().transaction.commands.front() =
+        WorldCommand::InstantiateEntity({}, 2);
+    if (!rejects(invalid)) return false;
+
+    if (restored.ApplyImmediate({{
+            WorldCommand::InstantiateEntity(probe.firstDefinition, 1)}}, 0)
+            .status != WorldTransactionStatus::EntityRejected
+        || !persistence.Load(restored, saved)
+        || !restored.RunTick(1)
+        || restoredWorld.Entities().Find(queued) == nullptr
+        || restoredWorld.Entities().Find(queued)->creationOrdinal != 2
+        || !restored.Commands().Empty()
+        || !runtime.RunTick(1)
+        || !persistence.Save(runtime, saved)
+        || !persistence.Save(restored, restoredBytes)
+        || saved != restoredBytes)
+    {
+        std::cerr << "Dynamic entity queued command reload diverged\n";
+        return false;
+    }
+    return true;
+}
+
+bool CheckV7EntityMigration(
+    const ProbeCatalog& probe,
+    const dillen::persistence::RuntimeSaveImage& captured
+)
+{
+    using namespace dillen;
+    using namespace dillen::kernel;
+    const persistence::RuntimePersistenceService persistence;
+    const persistence::RuntimeSaveCodec codec;
+    persistence::RuntimeSaveImage legacy = captured;
+    legacy.identity.formatVersion = 7;
+    std::vector<std::uint8_t> bytes;
+    persistence::RuntimeSaveImage decoded;
+    if (!codec.Encode(legacy, bytes)
+        || !codec.Decode(bytes, decoded)
+        || decoded.identity.formatVersion != 7
+        || decoded.entities.size() != captured.entities.size()
+        || !std::all_of(decoded.entities.begin(), decoded.entities.end(),
+            [](const world::EntityRecord& record)
+            {
+                return record.creationOrdinal == 0
+                    && record.id == StableEntityId(record.definition, 0);
+            }))
+    {
+        std::cerr << "V7 entity decoding did not preserve ordinal-zero identities\n";
+        return false;
+    }
+    world::AuthoritativeWorld world;
+    runtime::KernelRuntime runtime(world, probe.catalog);
+    if (!persistence.Restore(runtime, captured)) return false;
+    std::vector<std::uint8_t> baseline;
+    if (!persistence.Save(runtime, baseline)) return false;
+    const auto unchanged = [&]()
+    {
+        std::vector<std::uint8_t> after;
+        return persistence.Save(runtime, after) && after == baseline;
+    };
+    if (persistence.Load(runtime, bytes).status
+            != persistence::RuntimePersistenceStatus::IdentityMismatch
+        || !unchanged())
+    {
+        std::cerr << "V7 save bypassed explicit migration or changed authority\n";
+        return false;
+    }
+    persistence::RuntimeMigrationRegistry missing;
+    missing.Freeze();
+    const auto noPath = persistence.Load(runtime, bytes, &missing);
+    if (noPath.status != persistence::RuntimePersistenceStatus::MigrationFailed
+        || noPath.migration.status != persistence::RuntimeMigrationStatus::PathMissing
+        || !unchanged())
+        return false;
+
+    persistence::RuntimeMigrationStep step;
+    step.canonicalName = "dillen.test.persistence.entity.v7_to_v8";
+    step.source = legacy.identity;
+    step.target = captured.identity;
+    step.migrate = [](persistence::RuntimeSaveImage& image, std::string& message)
+    {
+        for (const world::EntityRecord& record : image.entities)
+        {
+            if (record.creationOrdinal != 0
+                || record.id != StableEntityId(record.definition, 0))
+            {
+                message = "V7 entity identity is not ordinal zero";
+                return false;
+            }
+        }
+        return true;
+    };
+    persistence::RuntimeMigrationRegistry migrations;
+    if (migrations.Register(std::move(step))
+            != persistence::RuntimeMigrationRegisterResult::Added)
+        return false;
+    migrations.Freeze();
+    const auto migrated = persistence.Load(runtime, bytes, &migrations);
+    if (!migrated
+        || migrated.migration.status != persistence::RuntimeMigrationStatus::Migrated
+        || migrated.migration.appliedSteps
+            != std::vector<std::string>{"dillen.test.persistence.entity.v7_to_v8"}
+        || !unchanged())
+    {
+        std::cerr << "Explicit V7 to V8 entity migration failed\n";
+        return false;
+    }
+    legacy.entities.front().id.value ^= 1;
+    if (!codec.Encode(legacy, bytes)) return false;
+    const auto invalidEntity = persistence.Load(runtime, bytes, &migrations);
+    if (invalidEntity.status != persistence::RuntimePersistenceStatus::MigrationFailed
+        || invalidEntity.migration.status
+            != persistence::RuntimeMigrationStatus::StepRejected
+        || !unchanged())
+    {
+        std::cerr << "V7 migration accepted a forged entity identity\n";
+        return false;
+    }
+    legacy = captured;
+    legacy.identity.formatVersion = 7;
+    legacy.identity.sourceMapDigest += "changed";
+    const auto invalidIdentity = persistence.Restore(runtime, legacy, &migrations);
+    if (invalidIdentity.status != persistence::RuntimePersistenceStatus::MigrationFailed
+        || invalidIdentity.migration.status
+            != persistence::RuntimeMigrationStatus::PathMissing
+        || !unchanged())
+    {
+        std::cerr << "V7 migration weakened launch identity matching\n";
+        return false;
+    }
+    return true;
+}
+
+bool CheckFactPublicationBoundary(
+    const ProbeCatalog& probe,
+    const dillen::persistence::RuntimeSaveImage& captured
+)
+{
+    using namespace dillen;
+    using namespace dillen::kernel;
+    persistence::RuntimePersistenceService persistence;
+    WorldTransactionResult committed;
+    committed.changes.emplace_back(ComponentFieldChange{
+        probe.firstEntity, probe.componentType, probe.populationSlot,
+        MechanismValue(std::int64_t{1}), MechanismValue(std::int64_t{2})
+    });
+    for (std::uint64_t remaining : {0ULL, 1ULL, 2ULL, 3ULL})
+    {
+        auto image = captured;
+        image.nextFactSequence = std::numeric_limits<std::uint64_t>::max() - remaining;
+        world::AuthoritativeWorld boundaryWorld;
+        runtime::KernelRuntime boundaryRuntime(boundaryWorld, probe.catalog);
+        if (!persistence.Restore(boundaryRuntime, image)) return false;
+        auto retained = boundaryRuntime.Events();
+        auto sequenceOnly = boundaryRuntime.Events();
+        for (auto* queue : {&retained, &sequenceOnly})
+        {
+            bool exhausted = false;
+            try
+            {
+                queue->PublishTransactionResult(3, 7, committed, queue == &retained);
+            }
+            catch (const std::overflow_error& error)
+            {
+                exhausted = std::string(error.what()) == "world event sequence exhausted";
+            }
+            if (exhausted != (remaining < 2)) return false;
+        }
+        const auto expected = image.nextFactSequence + std::min<std::uint64_t>(remaining, 2);
+        if (retained.NextSequence() != expected || sequenceOnly.NextSequence() != expected) return false;
+        if (remaining >= 2)
+        {
+            if (retained.Size() != 2 || !sequenceOnly.Empty()) return false;
+        }
+        else
+        {
+            std::vector<std::uint8_t> retainedFacts;
+            std::vector<std::uint8_t> sequenceOnlyFacts;
+            if (retained.Size() != remaining || sequenceOnly.Size() != remaining
+                || !persistence::RuntimeSaveCodec{}.EncodeFactStream(retained.Pending(), retainedFacts)
+                || !persistence::RuntimeSaveCodec{}.EncodeFactStream(sequenceOnly.Pending(), sequenceOnlyFacts)
+                || retainedFacts != sequenceOnlyFacts) return false;
+        }
+    }
+    return true;
+}
+
+bool CheckUnsubscribedFactPersistence(const ProbeCatalog& probe)
+{
+    using namespace dillen;
+    using namespace dillen::kernel;
+    if (probe.catalog.HasAlgorithmEntryPoint(AlgorithmEntryPoint::Event)) return false;
+    persistence::RuntimePersistenceService persistence;
+    std::vector<std::uint8_t> retainedSave;
+    std::vector<std::uint8_t> retainedFinalSave;
+    for (const auto retention : {runtime::WorldEventRetention::Retained,
+                                 runtime::WorldEventRetention::DispatchOnly})
+    {
+        world::AuthoritativeWorld world;
+        world::InitialWorldBuildReport report;
+        if (!world::InitialWorldBuilder{}.Build(probe.catalog, world, report)) return false;
+        runtime::KernelRuntime runtime(world, probe.catalog, retention);
+        if (!runtime.ApplyImmediate({}, 4)
+            || !runtime.ApplyImmediate(SetPopulation(probe, 200), 4)) return false;
+        const auto nextSequence = runtime.Events().NextSequence();
+        const auto revision = world.Revision();
+        WorldTransaction invalid;
+        invalid.commands.push_back(WorldCommand::SetComponentField(
+            probe.firstEntity, probe.componentType, probe.populationSlot, MechanismValue("invalid")));
+        if (runtime.ApplyImmediate(invalid, 4).status != WorldTransactionStatus::ComponentRejected
+            || runtime.Events().NextSequence() != nextSequence + 1
+            || runtime.ApplyImmediate(SetPopulation(probe, 999), 3).status != WorldTransactionStatus::TickRegression
+            || runtime.Events().NextSequence() != nextSequence + 2
+            || world.Revision() != revision || world.Tick() != 4
+            || runtime.PendingAlgorithmEventCount() != 0) return false;
+        if (retention == runtime::WorldEventRetention::DispatchOnly)
+        {
+            if (!runtime.Events().Empty()) return false;
+        }
+        else
+        {
+            const auto& facts = runtime.Events().Pending();
+            if (facts.size() < 2) return false;
+            const auto& rejected = facts[facts.size() - 2];
+            const auto& regression = facts.back();
+            if (rejected.sequence != nextSequence || regression.sequence != nextSequence + 1
+                || std::get<WorldTransactionRejectedEvent>(rejected.payload).status
+                    != WorldTransactionStatus::ComponentRejected
+                || std::get<WorldTransactionRejectedEvent>(regression.payload).status
+                    != WorldTransactionStatus::TickRegression) return false;
+        }
+        persistence::RuntimeSaveImage image;
+        std::vector<std::uint8_t> saved;
+        if (!persistence.Capture(runtime, image) || !persistence.Save(runtime, saved)
+            || image.nextFactSequence != nextSequence + 2) return false;
+        if (retention == runtime::WorldEventRetention::Retained) retainedSave = saved;
+        else if (saved != retainedSave) return false;
+        world::AuthoritativeWorld loadedWorld;
+        runtime::KernelRuntime loaded(loadedWorld, probe.catalog, retention);
+        std::vector<std::uint8_t> loadedSave;
+        if (!persistence.Load(loaded, saved) || !persistence.Save(loaded, loadedSave)
+            || loadedSave != saved || !loaded.Events().Empty()
+            || loaded.Events().NextSequence() != image.nextFactSequence
+            || loaded.PendingAlgorithmEventCount() != 0) return false;
+        runtime.DrainEvents();
+        if (!runtime.ApplyImmediate(SetPopulation(probe, 201), 4)
+            || !loaded.ApplyImmediate(SetPopulation(probe, 201), 4)
+            || runtime.Events().NextSequence() != image.nextFactSequence + 2
+            || loaded.Events().NextSequence() != runtime.Events().NextSequence()
+            || !persistence.Save(runtime, saved) || !persistence.Save(loaded, loadedSave)
+            || loadedSave != saved) return false;
+        if (retention == runtime::WorldEventRetention::Retained)
+        {
+            if (runtime.Events().Size() != 2 || loaded.Events().Size() != 2
+                || runtime.Events().Pending().front().sequence != image.nextFactSequence
+                || loaded.Events().Pending().front().sequence != image.nextFactSequence) return false;
+            retainedFinalSave = saved;
+        }
+        else if (!runtime.Events().Empty() || !loaded.Events().Empty()
+            || saved != retainedFinalSave) return false;
+    }
+    return true;
+}
+
+bool CheckSharedInitialValuesPersistence(const ProbeCatalog& probe)
+{
+    using namespace dillen;
+    using namespace dillen::kernel;
+    world::AuthoritativeWorld world;
+    world::InitialWorldBuildReport buildReport;
+    if (!world::InitialWorldBuilder{}.Build(probe.catalog, world, buildReport)) return false;
+    runtime::KernelRuntime runtime(world, probe.catalog);
+    const auto extra = StableEntityId(probe.firstDefinition, 1);
+    if (!runtime.ApplyImmediate(
+            {{WorldCommand::InstantiateEntity(probe.firstDefinition, 1)}}, 0)) return false;
+    const auto& initial = probe.catalog.FindEntityDefinition(probe.firstDefinition)->components.front().initialValues;
+    const void* identity = initial.StorageIdentity();
+    if (identity == nullptr
+        || world.Components().Find(probe.firstEntity, probe.componentType)->values.StorageIdentity() != identity
+        || world.Components().Find(extra, probe.componentType)->values.StorageIdentity() != identity)
+        return false;
+    persistence::RuntimePersistenceService persistence;
+    std::vector<std::uint8_t> original;
+    if (!persistence.Save(runtime, original)) return false;
+    const auto snapshot = runtime.AcquireQuerySnapshot();
+    if (!runtime.ApplyImmediate(SetPopulation(probe, 101), 0)
+        || world.Components().Find(probe.firstEntity, probe.componentType)->values.StorageIdentity() == identity
+        || world.Components().Find(extra, probe.componentType)->values[probe.populationSlot.value]
+            != MechanismValue(std::int64_t{100})
+        || initial[probe.populationSlot.value] != MechanismValue(std::int64_t{100})
+        || *snapshot->Components().FindField(probe.firstEntity, probe.componentType, probe.populationSlot)
+            != MechanismValue(std::int64_t{100})) return false;
+    std::vector<std::uint8_t> modified;
+    if (!persistence.Save(runtime, modified) || modified == original) return false;
+    world::AuthoritativeWorld restoredWorld;
+    runtime::KernelRuntime restored(restoredWorld, probe.catalog);
+    std::vector<std::uint8_t> restoredBytes;
+    if (!persistence.Load(restored, modified) || !persistence.Save(restored, restoredBytes)
+        || restoredBytes != modified
+        || persistence::StableRuntimeChecksum(restoredBytes) != persistence::StableRuntimeChecksum(modified)
+        || restoredWorld.Components().Find(extra, probe.componentType)->values[probe.populationSlot.value]
+            != MechanismValue(std::int64_t{100})) return false;
+    if (!restored.ApplyImmediate(SetPopulation(probe, 102), 0)
+        || restoredWorld.Components().Find(extra, probe.componentType)->values[probe.populationSlot.value]
+            != MechanismValue(std::int64_t{100})
+        || world.Components().Find(probe.firstEntity, probe.componentType)->values[probe.populationSlot.value]
+            != MechanismValue(std::int64_t{101})
+        || !persistence.Load(restored, original) || !persistence.Save(restored, restoredBytes)
+        || restoredBytes != original) return false;
+    return true;
+}
+
 int main()
 {
     using namespace dillen;
@@ -642,6 +1144,12 @@ int main()
     {
         std::cerr << "Persistence probe Runtime Catalog failed\n";
         return 1;
+    }
+
+    if (!CheckSharedInitialValuesPersistence(probe))
+    {
+        std::cerr << "Shared Catalog initial values changed snapshot or save/reload behavior\n";
+        return 30;
     }
 
     world::AuthoritativeWorld world;
@@ -710,6 +1218,40 @@ int main()
     {
         std::cerr << "Complete Runtime Save capture failed\n";
         return 4;
+    }
+
+    const auto saveDigest = [](const std::vector<std::uint8_t>& bytes) {
+        return ComputeContentDigest(std::string_view(
+            reinterpret_cast<const char*>(bytes.data()), bytes.size()));
+    };
+    const auto beforeMeasurementHash = saveDigest(saved);
+    const auto* beforeMeasurementComponent = world.Components().Find(
+        probe.firstEntity, probe.componentType);
+    const auto beforeMeasurementSequence = runtime.Events().NextSequence();
+    {
+        const auto measurementSnapshot = world;
+        for (int repeat = 0; repeat < 3; ++repeat)
+        {
+            const auto report = world::MeasureWorldMemory(world);
+            const auto snapshotReport = world::MeasureWorldMemory(measurementSnapshot);
+            if (report.TotalEstimatedBytes() != snapshotReport.TotalEstimatedBytes()
+                || report.EstimatedStorageBytes().exclusive != 0
+                || report.EstimatedStorageBytes().shared == 0
+                || world.Components().Find(probe.firstEntity, probe.componentType)
+                    != beforeMeasurementComponent)
+            {
+                std::cerr << "World memory measurement changed storage or shared classification\n";
+                return 28;
+            }
+        }
+    }
+    std::vector<std::uint8_t> afterMeasurement;
+    if (!persistence.Save(runtime, afterMeasurement)
+        || afterMeasurement != saved || saveDigest(afterMeasurement) != beforeMeasurementHash
+        || runtime.Events().NextSequence() != beforeMeasurementSequence)
+    {
+        std::cerr << "World memory measurement changed save bytes or state hash\n";
+        return 29;
     }
 
     if (!runtime.RunTick(1)
@@ -887,24 +1429,36 @@ int main()
     //     provide a migration, update memo section 4.2, then update these.
     // Silently re-baselining a golden defeats the entire freeze.
     // ─────────────────────────────────────────────────────────────────────
+    persistence::RuntimeSaveImage v7Captured = captured;
+    v7Captured.identity.formatVersion = 7;
+    persistence::RuntimeSaveImage v7ReplayFinal = replayFinal;
+    v7ReplayFinal.identity.formatVersion = 7;
+    std::vector<std::uint8_t> v7Saved;
+    std::vector<std::uint8_t> v7FinalSaved;
+    if (!persistence::RuntimeSaveCodec{}.Encode(v7Captured, v7Saved)
+        || !persistence::RuntimeSaveCodec{}.Encode(v7ReplayFinal, v7FinalSaved))
+    {
+        std::cerr << "V7 golden fixture encoding failed\n";
+        return 13;
+    }
     constexpr std::size_t kGoldenSaveBytes = 692;
     constexpr std::uint64_t kGoldenSaveChecksum = 6290769945900638804ULL;
     constexpr std::uint64_t kGoldenFinalStateChecksum =
         6629684180091306325ULL;
     constexpr std::uint64_t kGoldenFactStreamChecksum =
         14511951199989717232ULL;
-    if (saved.size() != kGoldenSaveBytes
-        || persistence::StableRuntimeChecksum(saved) != kGoldenSaveChecksum
-        || firstReplay.finalStateChecksum != kGoldenFinalStateChecksum
+    if (v7Saved.size() != kGoldenSaveBytes
+        || persistence::StableRuntimeChecksum(v7Saved) != kGoldenSaveChecksum
+        || persistence::StableRuntimeChecksum(v7FinalSaved) != kGoldenFinalStateChecksum
         || firstReplay.factStreamChecksum != kGoldenFactStreamChecksum)
     {
         std::cerr << "Frozen save format drifted -- see the note above.\n"
-                  << "  save bytes    : " << saved.size()
+                  << "  save bytes    : " << v7Saved.size()
                   << " (expected " << kGoldenSaveBytes << ")\n"
                   << "  save checksum : "
-                  << persistence::StableRuntimeChecksum(saved)
+                  << persistence::StableRuntimeChecksum(v7Saved)
                   << " (expected " << kGoldenSaveChecksum << ")\n"
-                  << "  final state   : " << firstReplay.finalStateChecksum
+                  << "  final state   : " << persistence::StableRuntimeChecksum(v7FinalSaved)
                   << " (expected " << kGoldenFinalStateChecksum << ")\n"
                   << "  fact stream   : " << firstReplay.factStreamChecksum
                   << " (expected " << kGoldenFactStreamChecksum << ")\n";
@@ -918,6 +1472,29 @@ int main()
     if (!CheckMigrationChain(probe))
     {
         return 15;
+    }
+
+    if (captured.identity.formatVersion != 8
+        || saved.size() != v7Saved.size() + captured.entities.size() * 8
+        || !CheckEntityInstanceEncoding())
+    {
+        return 16;
+    }
+    if (!CheckEntityInstancePersistence(probe))
+    {
+        std::cerr << "Dynamic entity persistence validation failed\n";
+        return 17;
+    }
+    if (!CheckV7EntityMigration(probe, captured))
+    {
+        return 18;
+    }
+
+    if (!CheckFactPublicationBoundary(probe, captured)
+        || !CheckUnsubscribedFactPersistence(probe))
+    {
+        std::cerr << "Fact publication sequence or persistence mismatch\n";
+        return 19;
     }
 
     std::cout

@@ -1,0 +1,4 @@
+static_definition = {
+    name = sample.cycle.short type = sample.cycle schema_version = 1
+    fields = { day_units = 10 step_units = 3 periods = { list = { 2 3 } } }
+}

@@ -1,0 +1,6 @@
+relation_table = {
+    relation = dillen.map.land_connection schema_version = 1 name_prefix = sample.event.land_connection.
+    source_entity_type = dillen.map.region target_entity_type = dillen.map.region
+    source_prefix = sample.event. target_prefix = sample.event.
+    rows = { row = { river neighbor_631 neighbor_633 } }
+}

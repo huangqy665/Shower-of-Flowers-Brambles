@@ -5,7 +5,7 @@
 // every Package root, so nothing in the repository could reach them and no
 // declaration existed to be wrong. This probe drives the declarations --
 // Dillen-Game/presentation/fonts, mounted as a real Presentation Package --
-// and loads every face the Package declares.
+// and validates every face the Package declares.
 //
 // The property worth defending is that the declaration and the bytes agree,
 // for all of them, not for the one a probe happened to pick. A digest that
@@ -19,11 +19,14 @@
 // collision or a role mistake would show up.
 #include <cstdint>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
+#include <iterator>
 #include <map>
 #include <string>
 #include <vector>
 
+#include "package_content_digest.hpp"
 #include "standalone_session.hpp"
 #include "text_atlas.hpp"
 
@@ -100,12 +103,30 @@ int main()
 
     // --- what the Package declares ----------------------------------------
     std::vector<const presentation_contract::PresentationAsset*> fonts;
+    std::vector<const presentation_contract::PresentationAsset*> systemFonts;
     const presentation_contract::PresentationAsset* mapFont = nullptr;
     for (const presentation_contract::PresentationAsset& asset : session.PresentationAssets())
     {
         if (asset.canonicalName.rfind(kFontPrefix, 0) == 0)
         {
-            fonts.push_back(&asset);
+            Check(asset.kind == "font", asset.canonicalName + " is not declared as a font");
+            const auto format = asset.properties.find("format");
+            if (format == asset.properties.end())
+            {
+                Check(false, asset.canonicalName + " has no declared font format");
+            }
+            else if (format->second == "bitmap")
+            {
+                fonts.push_back(&asset);
+            }
+            else if (format->second == "system")
+            {
+                systemFonts.push_back(&asset);
+            }
+            else
+            {
+                Check(false, asset.canonicalName + " has unexpected font format: " + format->second);
+            }
         }
         else if (asset.canonicalName == "dillen.map.ui_font")
         {
@@ -118,8 +139,45 @@ int main()
     Check(
         fonts.size() == 44u,
         "the Package declares " + std::to_string(fonts.size())
-            + " faces, expected 44 -- one per descriptor in the corpus"
+            + " bitmap faces, expected 44 -- one per descriptor in the corpus"
     );
+    Check(systemFonts.size() == 2u,
+        "the Package declares " + std::to_string(systemFonts.size())
+            + " system font requests, expected 2");
+    std::map<std::string, std::string> systemSizes = {
+        {"dillen.presentation.font.event_body", "13"},
+        {"dillen.presentation.font.event_title_vertical", "22"}
+    };
+    for (const auto* asset : systemFonts)
+    {
+        const auto expected = systemSizes.find(asset->canonicalName);
+        Check(expected != systemSizes.end(), asset->canonicalName + " is an unexpected or duplicate system font request");
+        if (expected == systemSizes.end()) continue;
+        const auto matches = [&](const std::string& property, const std::string& value) {
+            const auto found = asset->properties.find(property);
+            return found != asset->properties.end() && found->second == value;
+        };
+        Check(matches("family", "NSimSun"), asset->canonicalName + " does not request the declared NSimSun family");
+        Check(matches("charset", "GB2312"), asset->canonicalName + " does not request the declared GB2312 charset");
+        Check(matches("pixel_size", expected->second), asset->canonicalName + " does not request pixel_size " + expected->second);
+        systemSizes.erase(expected);
+        const fs::path request = fs::path(asset->source.physicalDirectory) / asset->assetPath;
+        Check(fs::weakly_canonical(request) == fs::weakly_canonical(kFontRoot / "assets/system_font.request"),
+            asset->canonicalName + " does not use the native font Package request payload");
+        std::ifstream stream(request, std::ios::binary);
+        if (!stream)
+        {
+            Check(false, asset->canonicalName + " cannot open its system font request: " + request.string());
+            continue;
+        }
+        const std::string bytes((std::istreambuf_iterator<char>(stream)), std::istreambuf_iterator<char>());
+        Check(!stream.bad() && !bytes.empty(), asset->canonicalName + " has an unreadable or empty system font request");
+        Check(kernel::ComputeContentDigest(bytes) == asset->assetDigest,
+            asset->canonicalName + " system font request content does not match its declared digest");
+        Check(bytes == "dillen.system-font-request.v1\n" || bytes == "dillen.system-font-request.v1\r\n",
+            asset->canonicalName + " has an invalid system font request payload");
+    }
+    Check(systemSizes.empty(), "native Event body or vertical title system font request is missing");
     // The map Package's own font is untouched by the new one, and still the
     // other format. Both formats coexisting in one asset table is the thing
     // the two-path design claims.
@@ -334,7 +392,8 @@ int main()
         std::cerr << "font package: " << failures << " failure(s)\n";
         return 3;
     }
-    std::cout << "font package: passed (" << fonts.size() << " faces, "
+    std::cout << "font package: passed (" << fonts.size() << " bitmap faces, "
+              << systemFonts.size() << " system font requests, "
               << fromTga << " TGA pages and " << fromDds << " DDS, "
               << totalGlyphs << " glyphs total)\n";
     return 0;

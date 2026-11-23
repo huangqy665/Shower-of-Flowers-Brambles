@@ -1,0 +1,11 @@
+entity_table = {
+    entity_type = dillen.map.region
+    name_prefix = sample.event.neighbor_
+    component = { type = dillen.map.geography schema_version = 1 columns = { source_id is_sea } }
+    rows = {
+        row = { 631 631 0 }
+        row = { 632 632 1 }
+        row = { 633 633 0 }
+        row = { 634 634 0 }
+    }
+}

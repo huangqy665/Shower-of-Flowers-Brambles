@@ -1,0 +1,7 @@
+entity_definition = {
+    name = sample.event.rebel
+    entity_type = dillen.rebel
+    components = {
+        component = { type = dillen.rebel.identity schema_version = 1 fields = { source_tag = REB } }
+    }
+}

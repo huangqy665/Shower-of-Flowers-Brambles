@@ -16,7 +16,7 @@ if(DILLEN_BUILD_STANDALONE_RUNTIME)
     dillen_add_probe(native_state_session_probe dillen::host)
     dillen_add_probe(native_assembly_session_probe dillen::host dillen::persistence)
     dillen_add_probe(native_event_session_probe dillen::host dillen::persistence)
-    dillen_add_probe(semantic_object_probe dillen::host)
+    dillen_add_probe(semantic_object_probe dillen::host dillen::persistence)
     dillen_add_probe(context_program_probe dillen::runtime dillen::world)
     dillen_add_probe(structured_component_authoring_probe dillen::authoring)
     add_executable(native_corpus_inventory "native_corpus_inventory.cpp")
@@ -28,6 +28,7 @@ if(DILLEN_BUILD_STANDALONE_RUNTIME)
         dillen::parser
     )
     dillen_add_probe(mechanism_ids_probe dillen::kernel)
+    dillen_add_probe(persistent_collections_probe dillen::kernel)
     # The frozen identity record. Registered with only dillen::kernel so it
     # exists in every configuration; the presentation section compiles in
     # when that closure is built.
@@ -209,12 +210,19 @@ if(DILLEN_BUILD_STANDALONE_RUNTIME)
     # see debug/CMakeLists.txt.
     if(DILLEN_BUILD_PRESENTATION)
         dillen_add_probe(native_gui_binding_probe dillen::presentation)
+        dillen_add_probe(native_topbar_flag_probe dillen::presentation dillen::authoring)
         dillen_add_probe(native_gui_interaction_probe dillen::presentation)
         dillen_add_probe(
             native_interaction_panel_probe
             dillen::host
             dillen::interaction_adapter
             dillen::presentation
+        )
+        dillen_add_probe(
+            gui_query_publisher_probe
+            dillen::interaction_adapter
+            dillen::presentation_contract
+            dillen::world
         )
         # Links dillen::presentation explicitly. dillen::standalone deliberately
         # does not, so this is the only target in the tree that pulls it in.

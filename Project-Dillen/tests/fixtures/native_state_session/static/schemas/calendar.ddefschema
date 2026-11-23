@@ -1,0 +1,8 @@
+static_definition_schema = {
+    name = sample.cycle version = 1
+    fields = {
+        field = { name = day_units kind = integer required = yes }
+        field = { name = step_units kind = integer required = yes }
+        field = { name = periods kind = list required = yes element = { kind = integer } }
+    }
+}

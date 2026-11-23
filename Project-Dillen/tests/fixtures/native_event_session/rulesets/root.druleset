@@ -2,6 +2,8 @@ root_ruleset = {
     name = sample.event.root
     version = 1
     required_packages = {
+        requirement = { name = dillen.common.static_contracts minimum_major = 1 minimum_minor = 0 minimum_patch = 0 }
+        requirement = { name = dillen.map.area.contracts minimum_major = 1 minimum_minor = 0 minimum_patch = 0 }
         requirement = { name = dillen.decisions.global_flags minimum_major = 1 minimum_minor = 0 minimum_patch = 0 maximum_major = 2 maximum_minor = 0 maximum_patch = 0 }
         requirement = {
             name = dillen.events.global_flags
@@ -59,7 +61,11 @@ root_ruleset = {
         }
     }
     required_components = {
+        dillen.world.clock = 1
+        dillen.person.identity = 1
+        dillen.map.area.identity = 1
         dillen.country.identity = 1
+        dillen.rebel.identity = 1
         dillen.country.lifecycle = 1
         dillen.country.sentiment = 1
         dillen.country.government = 1
@@ -69,12 +75,36 @@ root_ruleset = {
         dillen.faction.identity = 1
     }
     required_relations = {
+        dillen.map.area.member = 1
+        dillen.map.connection = 1
+        dillen.map.land_connection = 1
+        dillen.map.borders = 1
         dillen.country.owns_region = 1
         dillen.country.controls_region = 1
+        dillen.rebel.controls_region = 1
         dillen.country.core_on_region = 1
         dillen.country.in_faction = 1
+        dillen.country.head_of_state = 1
+        dillen.country.head_of_government = 1
+        dillen.country.foreign_minister = 1
+        dillen.country.armament_minister = 1
+        dillen.country.minister_of_security = 1
+        dillen.country.minister_of_intelligence = 1
+        dillen.country.chief_of_staff = 1
+        dillen.country.chief_of_army = 1
+        dillen.country.chief_of_navy = 1
+        dillen.country.chief_of_air = 1
     }
     required_entity_definitions = {
+        requirement = { entity_type = dillen.rebel name = sample.event.rebel }
+        requirement = { entity_type = dillen.map.area name = dillen.map.area.sample_all }
+        requirement = { entity_type = dillen.map.area name = dillen.map.area.sample_overlap }
+        requirement = { entity_type = dillen.map.area name = dillen.map.area.sample_mixed }
+        requirement = { entity_type = dillen.map.area name = dillen.map.area.sample_empty }
+        requirement = { entity_type = dillen.map.region name = sample.event.neighbor_631 }
+        requirement = { entity_type = dillen.map.region name = sample.event.neighbor_632 }
+        requirement = { entity_type = dillen.map.region name = sample.event.neighbor_633 }
+        requirement = { entity_type = dillen.map.region name = sample.event.neighbor_634 }
         requirement = { entity_type = dillen.country name = sample.event.subject }
         requirement = { entity_type = dillen.country name = sample.event.source }
         requirement = { entity_type = dillen.country name = sample.event.recipient }
@@ -83,6 +113,21 @@ root_ruleset = {
         requirement = { entity_type = dillen.world.state name = sample.event.world }
     }
     required_relation_definitions = {
+        requirement = { relation = dillen.map.connection name = sample.event.connection.sea }
+        requirement = { relation = dillen.map.connection name = sample.event.connection.river }
+        requirement = { relation = dillen.map.land_connection name = sample.event.land_connection.river }
+        requirement = { relation = dillen.map.area.member name = sample.event.area_member.first }
+        requirement = { relation = dillen.map.area.member name = sample.event.area_member.second }
+        requirement = { relation = dillen.map.area.member name = sample.event.area_member.overlap }
+        requirement = { relation = dillen.map.area.member name = sample.event.area_member.mixed_first }
+        requirement = { relation = dillen.map.area.member name = sample.event.area_member.mixed_second }
+        requirement = { relation = dillen.map.borders name = sample.event.neighbor_border.land }
+        requirement = { relation = dillen.map.borders name = sample.event.neighbor_border.sea }
+        requirement = { relation = dillen.map.borders name = sample.event.neighbor_border.other_land }
+        requirement = { relation = dillen.map.borders name = sample.event.neighbor_border.internal }
+        requirement = { relation = dillen.country.controls_region name = sample.event.neighbor_control.chi }
+        requirement = { relation = dillen.country.controls_region name = sample.event.neighbor_control.chc }
+        requirement = { relation = dillen.country.controls_region name = sample.event.neighbor_control.jap }
         requirement = { relation = dillen.country.owns_region name = sample.event.ownership }
         requirement = { relation = dillen.country.controls_region name = sample.event.control }
         requirement = { relation = dillen.country.core_on_region name = sample.event.core }

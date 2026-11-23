@@ -164,6 +164,8 @@ int main()
     Pin("capability_delivery_event",
         CapabilityDeliveryEventType("dillen.golden.capability").value,
         0x0C9EFAB4DA1ECEEFULL);
+    Pin("context_call_event_v1", ContextCallEventType().value,
+        0x4DBDCBB1393151A8ULL);
     Pin("rng_stream",
         StableRngStreamId("dillen.golden.rng").value,
         0x9A2375D3DC4DC2D9ULL);

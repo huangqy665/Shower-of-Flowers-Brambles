@@ -20,6 +20,8 @@
 // the font more than the layout.
 //
 // Links only dillen::presentation::gui.
+#include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <filesystem>
 #include <iostream>
@@ -534,6 +536,156 @@ int main()
         command.rect.height = 0;
         placed = gui::BuildGuiTextQuads({command}, interpreter, wrappingSource, wrappingReport);
         Check(placed.empty(), "zero-height vertical text emitted glyphs");
+    }
+
+    {
+        gui::GuiInterpreter colored;
+        std::string message;
+        const bool loaded = colored.LoadSource("inline_colors.gfx", R"(
+bitmapfonts = {
+ bitmapfont = {
+  name = inline_palette fontname = probe_face color = 0xff204060
+  color_override = {
+   B = { 31 47 63 } G = { 17 34 51 } R = { 65 81 97 } W = { 201 202 203 }
+   Y = { 113 129 145 } b = { 9 10 11 } g = { 73 74 75 } r = { 137 138 139 }
+   Q = { 161 177 193 }
+  }
+ }
+ bitmapfont = { name = no_inline_palette fontname = probe_face color = 0xff204060 }
+}
+)", message);
+        Check(loaded, "inline colour declaration failed: " + message);
+        const auto* palette = colored.FindBitmapFont("inline_palette");
+        Check(palette != nullptr && palette->colorOverrides.size() == 9, "inline palette was not declared");
+        if (palette && !commands.empty())
+        {
+            const std::string section = "\xC2\xA7";
+            const std::string green = section + "G";
+            const std::string whiteAlias = "\xEE\x9C\x9D";
+            const std::string otherPua = "\xEE\x9C\x80";
+            const auto pack = [](const gui::GuiRgbaColor& color) {
+                const auto channel = [](float value) { return static_cast<std::uint32_t>(std::lround(value * 255.0f)); };
+                return channel(color.r) | channel(color.g) << 8 | channel(color.b) << 16 | channel(color.a) << 24;
+            };
+            const auto sameRect = [](const gui::GuiRect& first, const gui::GuiRect& second) {
+                return first.x == second.x && first.y == second.y && first.width == second.width && first.height == second.height;
+            };
+            const auto sameGeometry = [&](const auto& plain, const auto& marked) {
+                if (plain.size() != marked.size()) return false;
+                for (std::size_t index = 0; index < plain.size(); ++index)
+                    if (!sameRect(plain[index].destination, marked[index].destination)
+                        || !sameRect(plain[index].source, marked[index].source)
+                        || plain[index].texture != marked[index].texture || plain[index].zOrder != marked[index].zOrder
+                        || plain[index].hasClip != marked[index].hasClip
+                        || (plain[index].hasClip && !sameRect(plain[index].clip, marked[index].clip))) return false;
+                return true;
+            };
+            std::vector<char32_t> requested;
+            auto inlineSource = source;
+            const gui::GuiGlyphBox space{0, 0, 0, 0, 0, 0, kAdvance};
+            inlineSource.glyph = [&](std::string_view face, char32_t codepoint) {
+                requested.push_back(codepoint);
+                return codepoint == U' ' ? &space : source.glyph(face, codepoint);
+            };
+            const std::string original = "A" + green + "B" + whiteAlias + "国\r\n\tA";
+            Check(gui::GuiTextGlyphRepertoire(original, colored) == "AB国\r\n\tA"
+                && original == "A" + green + "B" + whiteAlias + "国\r\n\tA",
+                "glyph repertoire changed visible text, whitespace or the original source");
+            const std::string preserved = section + "Z" + otherPua + "@icon" + section + "\x80";
+            Check(gui::GuiTextGlyphRepertoire(preserved, colored) == preserved
+                && gui::GuiTextGlyphRepertoire(section, colored) == section,
+                "glyph repertoire swallowed undeclared controls, other PUA, icons or malformed text");
+            gui::GuiInterpreter emptyPalette;
+            Check(gui::GuiTextGlyphRepertoire(original, emptyPalette) == original,
+                "glyph repertoire removed controls without a declared palette");
+            Check(gui::GuiTextGlyphRepertoire(section + "Q" + "A", colored) == "A",
+                "explicit colour codes were limited to a hardcoded palette");
+            auto command = commands.front();
+            command.font = "inline_palette";
+            command.rect = {10, 20, 100, 128};
+            command.hasClipRect = false;
+            command.wrap = false;
+            gui::GuiTextLayoutReport inlineReport;
+            const auto place = [&](const std::string& text) {
+                command.text = text;
+                requested.clear();
+                return gui::BuildGuiTextQuads({command}, colored, inlineSource, inlineReport);
+            };
+            for (const auto alignment : {gui::GuiTextAlignment::Left, gui::GuiTextAlignment::Center, gui::GuiTextAlignment::Right})
+            {
+                command.alignment = alignment;
+                const auto plain = place("AB国");
+                const auto marked = place("A" + green + "B" + whiteAlias + "国");
+                Check(sameGeometry(plain, marked) && marked.size() == 3 && inlineReport.missingGlyphs == 0,
+                    "inline colours changed horizontal geometry or requested control glyphs");
+                Check(requested == std::vector<char32_t>{U'A', U'B', U'国'}, "colour controls reached the glyph provider");
+                if (marked.size() == 3)
+                    Check(marked[0].colour == pack(palette->color)
+                        && marked[1].colour == pack(palette->colorOverrides.at('G'))
+                        && marked[2].colour == pack(palette->colorOverrides.at('W')),
+                        "inline glyph colours did not come from the selected font declaration");
+            }
+            struct Alias { const char* text; char code; };
+            for (const auto& alias : {Alias{"\xEE\x9C\x88", 'B'}, Alias{"\xEE\x9C\x8D", 'G'},
+                Alias{"\xEE\x9C\x98", 'R'}, Alias{"\xEE\x9C\x9D", 'W'}, Alias{"\xEE\x9C\x9F", 'Y'},
+                Alias{"\xEE\x9C\xA8", 'b'}, Alias{"\xEE\x9C\xAD", 'g'}, Alias{"\xEE\x9C\xB8", 'r'}})
+            {
+                const auto plain = place("AB");
+                const std::string markedText = std::string("A") + alias.text + "B";
+                const auto marked = place(markedText);
+                Check(sameGeometry(plain, marked) && marked.size() == 2
+                    && marked[1].colour == pack(palette->colorOverrides.at(alias.code)),
+                    "GBK PUA alias did not consume exactly one declared colour control");
+                Check(gui::GuiTextGlyphRepertoire(markedText, colored) == "AB"
+                    && gui::MeasureGuiText(markedText, "probe_face", inlineSource, palette->colorOverrides) == 2 * kAdvance,
+                    "glyph repertoire and measurement disagree on GBK colour control width");
+                const auto canonical = place("A" + section + alias.code + "B");
+                Check(sameGeometry(marked, canonical) && canonical.size() == 2
+                    && canonical[1].colour == marked[1].colour, "canonical and GBK colour controls disagree");
+            }
+            requested.clear();
+            Check(gui::MeasureGuiText("A" + green + "B", "probe_face", inlineSource, palette->colorOverrides) == 2 * kAdvance
+                && requested == std::vector<char32_t>{U'A', U'B'}, "measuring canonical controls requested glyphs");
+            command.wrap = true;
+            command.rect.width = 30;
+            command.lineSpacing = 3;
+            const auto plainWrapped = place("AB B");
+            const auto markedWrapped = place("A" + green + "B B");
+            Check(sameGeometry(plainWrapped, markedWrapped) && markedWrapped.size() == 3
+                && markedWrapped[2].colour == pack(palette->colorOverrides.at('G')),
+                "inline colour runs changed word wrapping or lost their colour at a wrapped line");
+            command.wrap = false;
+            command.rect.width = 100;
+            const auto plainLines = place("A\r\n\tB");
+            const auto markedLines = place(green + "A\r\n\t" + whiteAlias + "B");
+            Check(sameGeometry(plainLines, markedLines) && markedLines.size() == 2
+                && markedLines[1].colour == pack(palette->colorOverrides.at('W')),
+                "inline colours changed CRLF, tabs or multiline baselines");
+            auto verticalDefinition = *command.definition;
+            verticalDefinition.writingMode = "vertical_rl";
+            command.definition = &verticalDefinition;
+            command.wrap = true;
+            command.rect = {10, 20, 64, 32};
+            command.lineSpacing = 0;
+            const auto plainVertical = place("AB国AB");
+            const auto markedVertical = place("A" + section + "R" + "B国" + whiteAlias + "AB");
+            Check(sameGeometry(plainVertical, markedVertical) && markedVertical.size() == 5
+                && markedVertical[2].colour == pack(palette->colorOverrides.at('R'))
+                && markedVertical[3].colour == pack(palette->colorOverrides.at('W')),
+                "inline colours changed vertical cells, column wrapping, clipping or run colours");
+            command.definition = commands.front().definition;
+            command.wrap = false;
+            command.font = "no_inline_palette";
+            place(green + "A");
+            Check(requested == std::vector<char32_t>{U'\u00A7', U'G', U'A'},
+                "layout consumed another font's declared colour control");
+            command.font = "inline_palette";
+            place(otherPua + "A");
+            Check(requested == std::vector<char32_t>{U'\uE700', U'A'}, "layout swallowed an unrelated private-use glyph");
+            place(green + whiteAlias);
+            Check(inlineReport.quads == 0 && inlineReport.missingGlyphs == 0 && requested.empty(),
+                "control-only text generated glyphs or layout errors");
+        }
     }
 
     if (failures != 0)

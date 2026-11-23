@@ -70,6 +70,12 @@ const std::vector<std::string>& FrozenCodes()
     "dillen.authoring.complex_value_not_scalar",
     "dillen.authoring.component_owner_ambiguous",
     "dillen.authoring.component_schema_rejected",
+    "dillen.authoring.context_condition_predicate_invalid",
+    "dillen.authoring.context_condition_role_duplicate",
+    "dillen.authoring.context_condition_roles_invalid",
+    "dillen.authoring.context_namespace_duplicate",
+    "dillen.authoring.context_namespace_invalid",
+    "dillen.authoring.context_namespace_list_required",
     "dillen.authoring.context_program_list_required",
     "dillen.authoring.context_program_name_required",
     "dillen.authoring.controlled_script_backend_invalid",
@@ -80,6 +86,7 @@ const std::vector<std::string>& FrozenCodes()
     "dillen.authoring.controlled_script_stage_duplicate",
     "dillen.authoring.controlled_script_state_duplicate",
     "dillen.authoring.controlled_script_terminator_invalid",
+    "dillen.authoring.definition_fields_numeric_invalid",
     "dillen.authoring.definition_rejected",
     "dillen.authoring.definition_requirement_expected",
     "dillen.authoring.definition_root_expected",
@@ -95,6 +102,8 @@ const std::vector<std::string>& FrozenCodes()
     "dillen.authoring.field_instruction_operand_conflict",
     "dillen.authoring.field_instruction_payload_conflict",
     "dillen.authoring.field_map_required",
+    "dillen.authoring.initial_entity_component_invalid",
+    "dillen.authoring.initial_world_program_invalid",
     "dillen.authoring.integrity_failed",
     "dillen.authoring.invoke_capability_payload_invalid",
     "dillen.authoring.invoke_capability_version_invalid",
@@ -156,11 +165,14 @@ const std::vector<std::string>& FrozenCodes()
     "dillen.authoring.ruleset_registry_rejected",
     "dillen.authoring.ruleset_root_expected",
     "dillen.authoring.runtime_compile_failed",
+    "dillen.authoring.runtime_data_released",
     "dillen.authoring.scalar_field_required",
     "dillen.authoring.scalar_required",
+    "dillen.authoring.semantic_aggregate_invalid",
     "dillen.authoring.semantic_collection_block_required",
     "dillen.authoring.semantic_effect_block_empty",
     "dillen.authoring.semantic_effect_block_expected",
+    "dillen.authoring.semantic_effect_block_too_deep",
     "dillen.authoring.semantic_effect_sequence_conflict",
     "dillen.authoring.semantic_effect_unknown",
     "dillen.authoring.semantic_event_payload_invalid",
@@ -169,8 +181,14 @@ const std::vector<std::string>& FrozenCodes()
     "dillen.authoring.semantic_expression_unknown",
     "dillen.authoring.semantic_field_component_invalid",
     "dillen.authoring.semantic_field_source_unknown",
+    "dillen.authoring.semantic_graph_binding_duplicate",
+    "dillen.authoring.semantic_graph_nodes_invalid",
+    "dillen.authoring.semantic_graph_order_invalid",
+    "dillen.authoring.semantic_graph_too_deep",
     "dillen.authoring.semantic_list_item_expected",
     "dillen.authoring.semantic_object_field_duplicate",
+    "dillen.authoring.semantic_object_field_expected",
+    "dillen.authoring.semantic_parse_failed",
     "dillen.authoring.semantic_program_backend_invalid",
     "dillen.authoring.semantic_rng_modulo_invalid",
     "dillen.authoring.semantic_scope_definition_unexpected",
@@ -196,13 +214,18 @@ const std::vector<std::string>& FrozenCodes()
     "dillen.authoring.static_definition_reference_type_mismatch",
     "dillen.authoring.static_definition_rejected",
     "dillen.authoring.static_definition_schema_rejected",
+    "dillen.authoring.static_entity_invalid",
+    "dillen.authoring.static_entity_source_dependency",
+    "dillen.authoring.static_entity_source_schema",
     "dillen.authoring.static_list_item_expected",
     "dillen.authoring.static_object_field_duplicate",
     "dillen.authoring.static_object_field_expected",
+    "dillen.authoring.static_relation_invalid",
     "dillen.authoring.static_schema_allowed_values_invalid",
     "dillen.authoring.static_schema_block_required",
     "dillen.authoring.static_schema_field_expected",
     "dillen.authoring.static_schema_fields_invalid",
+    "dillen.authoring.static_selection_invalid",
     "dillen.authoring.static_table_column_duplicate",
     "dillen.authoring.static_table_column_invalid",
     "dillen.authoring.static_table_column_list_size_invalid",
@@ -224,6 +247,8 @@ const std::vector<std::string>& FrozenCodes()
     "dillen.authoring.unterminated_block",
     "dillen.authoring.value_kind_unknown",
     "dillen.authoring.versioned_map_required",
+    "dillen.authoring.weight_invalid",
+    "dillen.authoring.weighted_selection_invalid",
     };
     return codes;
 }
@@ -324,17 +349,77 @@ int main()
     struct Case
     {
         const char* code;
-        const char* source;
+        std::string source;
         // Which front-end parses this case. Defaults to the algorithm parser,
         // which is what every case used before the grammar grew roots of its
         // own. It is stated per case rather than sniffed from the source
         // because a case that checks "wrong root keyword" has, by
         // construction, a root keyword that says nothing about which parser
         // should have been handed it.
-        enum Front { Algorithm = 0, Spawn, EntityTable, Asset, SpawnTable };
+        enum Front { Algorithm = 0, Spawn, EntityTable, Asset, SpawnTable, Ruleset };
         Front front = Algorithm;
+        std::string_view expectedSpan;
     };
+    const std::string deepestEffectBlock =
+        "{\n scope = { root = invocation name = deepest_scope }\n"
+        " effects = { set_component_field = { component = a.c field = f value = 1 } }\n}";
+    std::string nestedEffectBlocks = deepestEffectBlock;
+    for (std::size_t depth = 0; depth < 65; ++depth)
+    {
+        nestedEffectBlocks = "{\n scope = { root = invocation }\n blocks = { effect_block = "
+            + nestedEffectBlocks + "\n }\n}";
+    }
     const Case cases[] = {
+        {"dillen.authoring.semantic_effect_block_too_deep",
+         "algorithm_descriptor = { name = a.b version = 1 backend = declarative entry_points = { tick }\n"
+         " semantic_program = { tick = { effect_block = " + nestedEffectBlocks + " } } }",
+         Case::Algorithm, deepestEffectBlock},
+        {"dillen.authoring.semantic_parse_failed",
+         "algorithm_descriptor = { name = a.b version = 1 backend = declarative entry_points = { tick }\n"
+         " semantic_program = { tick = { effect_block = { scope = { root = invocation }\n"
+         " blocks = { effect_block = rejected_block } } } } }",
+         Case::Algorithm, "rejected_block"},
+        {"dillen.authoring.required_property_missing",
+         "algorithm_descriptor = { name = a.b version = 1 backend = declarative entry_points = { tick }\n"
+         " semantic_program = { tick = { effect_block = { scope = { root = invocation }\n"
+         " minimum_matches = 1 maximum_matches = 1 require_trigger = yes\n"
+         " effects = { set_component_field = { component = a.c field = f value = 1 } } } } } }",
+         Case::Algorithm, "yes"},
+        {"dillen.authoring.context_namespace_list_required",
+         "root_ruleset = { name = a.root version = 1 required_context_namespaces = a.content }", Case::Ruleset},
+        {"dillen.authoring.context_namespace_list_required",
+         "root_ruleset = { name = a.root version = 1 required_context_namespaces = { } }", Case::Ruleset},
+        {"dillen.authoring.context_namespace_invalid",
+         "root_ruleset = { name = a.root version = 1 required_context_namespaces = { \"\" } }", Case::Ruleset},
+        {"dillen.authoring.context_namespace_invalid",
+         "root_ruleset = { name = a.root version = 1 required_context_namespaces = { a::item } }", Case::Ruleset},
+        {"dillen.authoring.context_namespace_duplicate",
+         "root_ruleset = { name = a.root version = 1 required_context_namespaces = { a.content a.content } }", Case::Ruleset},
+        {"dillen.authoring.unknown_property",
+         "extension_ruleset = { name = a.extension version = 1 required_context_namespaces = { a.content } }", Case::Ruleset},
+        {"dillen.authoring.context_condition_predicate_invalid",
+         "algorithm_descriptor = { name = a.b version = 1 backend = declarative entry_points = { tick } "
+         "semantic_program = { tick = { effect_block = { scope = { root = invocation } effects = { "
+         "set_component_field = { component = a.c field = f value = { context_condition = { namespace = a "
+         "identity = b subject = { scope_value = { } } predicate = \"\" } } } } } } } }"},
+        {"dillen.authoring.context_condition_role_duplicate",
+         "algorithm_descriptor = { name = a.b version = 1 backend = declarative entry_points = { tick } "
+         "semantic_program = { tick = { effect_block = { scope = { root = invocation } effects = { "
+         "set_component_field = { component = a.c field = f value = { context_condition = { namespace = a "
+         "identity = b subject = { scope_value = { } } roles = { source = 1 source = 2 } } } } } } } } }"},
+        {"dillen.authoring.context_condition_roles_invalid",
+         "algorithm_descriptor = { name = a.b version = 1 backend = declarative entry_points = { tick } "
+         "semantic_program = { tick = { effect_block = { scope = { root = invocation } effects = { "
+         "set_component_field = { component = a.c field = f value = { context_condition = { namespace = a "
+         "identity = b subject = { scope_value = { } } roles = wrong } } } } } } } }"},
+        {"dillen.authoring.semantic_aggregate_invalid",
+         "algorithm_descriptor = { name = a.b version = 1 backend = declarative entry_points = { tick } "
+         "semantic_program = { tick = { effect_block = { scope = { root = invocation } effects = { "
+         "set_component_field = { component = a.c field = f value = { aggregate = { scope = { root = subject } reduce = count value = 1 } } } } } } } }"},
+        {"dillen.authoring.semantic_object_field_expected",
+         "algorithm_descriptor = { name = a.b version = 1 backend = declarative entry_points = { tick } "
+         "semantic_program = { tick = { effect_block = { scope = { root = invocation } effects = { "
+         "set_component_field = { component = a.c field = f value = { object = { member = { key = wrong value = 1 } } } } } } } } }"},
         {"dillen.authoring.unterminated_block",
          "algorithm_descriptor = { name = a.b"},
         {"dillen.authoring.unknown_property",
@@ -570,7 +655,9 @@ int main()
         parser::DiagnosticBag diagnostics;
         parser::ParserCursor cursor(source, diagnostics);
         parser::ParseArtifact artifact;
-        const bool parsed = isSpawn
+        const bool parsed = probe.front == Case::Ruleset
+            ? authoring::ParseRuleset(cursor, artifact)
+            : isSpawn
             ? authoring::ParseMechanismSpawn(cursor, artifact)
             : (isEntityTable
                 ? authoring::ParseEntityTable(cursor, artifact)
@@ -587,6 +674,31 @@ int main()
             if (diagnostic.code == probe.code)
             {
                 sawCode = true;
+                if (!probe.expectedSpan.empty())
+                {
+                    const auto expectedOffset = probe.source.find(probe.expectedSpan);
+                    const auto matchesLocation = [&](const parser::SourceLocation& location,
+                        std::size_t expectedPosition) {
+                        if (location.source != source.Id() || location.offset != expectedPosition
+                            || expectedPosition > probe.source.size()) return false;
+                        const std::string_view prefix(probe.source.data(), expectedPosition);
+                        const auto lastNewline = prefix.rfind('\n');
+                        return location.line == 1 + std::count(prefix.begin(), prefix.end(), '\n')
+                            && location.column == expectedPosition + 1
+                                - (lastNewline == std::string_view::npos ? 0 : lastNewline + 1);
+                    };
+                    if (parsed || diagnostics.ErrorCount() != 1
+                        || diagnostic.severity != parser::DiagnosticSeverity::Error
+                        || expectedOffset == std::string::npos
+                        || !matchesLocation(diagnostic.span.begin, expectedOffset)
+                        || !matchesLocation(diagnostic.span.end, expectedOffset + probe.expectedSpan.size())
+                        || source.Slice(diagnostic.span) != probe.expectedSpan)
+                    {
+                        std::cerr << "diagnostic contract: expected one rejection at the exact source span for "
+                                  << probe.code << '\n';
+                        ++failures;
+                    }
+                }
             }
         }
         if (parsed && !sawCode)
@@ -605,6 +717,32 @@ int main()
             }
             std::cerr << '\n';
             ++failures;
+        }
+    }
+
+    {
+        parser::SourceBuffer source(1, "diagnostics/namespaces.druleset", {},
+            "root_ruleset = { name = a.root version = 1 required_context_namespaces = { a.content a.other } }",
+            parser::SourceEncoding::Utf8);
+        parser::DiagnosticBag diagnostics;
+        parser::ParserCursor cursor(source, diagnostics);
+        parser::ParseArtifact artifact;
+        if (!authoring::ParseRuleset(cursor, artifact))
+        {
+            std::cerr << "diagnostic contract: valid namespace selection rejected\n";
+            ++failures;
+        }
+        else
+        {
+            const auto* document = artifact.As<authoring::RulesetDocument>();
+            const auto* root = document == nullptr ? nullptr
+                : std::get_if<kernel::RootRulesetDefinition>(&document->value);
+            if (root == nullptr || root->ruleset.requiredContextNamespaces
+                    != std::vector<std::string>{"a.content", "a.other"})
+            {
+                std::cerr << "diagnostic contract: namespace selection was not retained\n";
+                ++failures;
+            }
         }
     }
 

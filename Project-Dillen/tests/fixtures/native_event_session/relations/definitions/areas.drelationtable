@@ -1,0 +1,12 @@
+relation_table = {
+    relation = dillen.map.area.member schema_version = 1 name_prefix = sample.event.area_member.
+    source_entity_type = dillen.map.area target_entity_type = dillen.map.region
+    source_prefix = dillen.map.area. target_prefix = sample.event.
+    rows = {
+        row = { first sample_all region }
+        row = { second sample_all neighbor_634 }
+        row = { overlap sample_overlap neighbor_634 }
+        row = { mixed_first sample_mixed region }
+        row = { mixed_second sample_mixed neighbor_631 }
+    }
+}

@@ -1,0 +1,11 @@
+relation_table = {
+    relation = dillen.map.borders schema_version = 1 name_prefix = sample.event.neighbor_border.
+    source_entity_type = dillen.map.region target_entity_type = dillen.map.region
+    source_prefix = sample.event. target_prefix = sample.event.
+    rows = {
+        row = { land region neighbor_631 }
+        row = { sea neighbor_632 region }
+        row = { other_land neighbor_633 neighbor_632 }
+        row = { internal neighbor_634 region }
+    }
+}

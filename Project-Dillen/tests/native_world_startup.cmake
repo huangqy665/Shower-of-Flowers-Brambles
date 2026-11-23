@@ -10,7 +10,8 @@ set(output_log "${OUTPUT_DIR}/output.log")
 set(error_log "${OUTPUT_DIR}/errors.log")
 file(WRITE "${commands}"
     "coverage unresolved\ncountry USA\ncountry CHI\nprovince 4530\nperson 6001\ncommander 501214\ncommander 76331\nforces JAP\nworld\n"
-    "save \"${first_save}\"\nload \"${first_save}\"\nsave \"${second_save}\"\ncoverage\nquit\n")
+    "area rehe_region\narea SF_Shanghai\narea france_mondane\narea finland_etela_kannas\n"
+    "clock\ntick 25\nsave \"${first_save}\"\ntick 24\nload \"${first_save}\"\nclock\narea SF_Shanghai\nsave \"${second_save}\"\ncoverage\nquit\n")
 execute_process(
     COMMAND "${NATIVE_EXE}" "${CONTENT_ROOT}" "1936.1.1" "${commands}"
     WORKING_DIRECTORY "${CONTENT_ROOT}/.."
@@ -32,10 +33,26 @@ if(NOT first_digest STREQUAL second_digest)
     message(FATAL_ERROR "Native world save/load/save is not byte-stable")
 endif()
 file(READ "${output_log}" output)
-if(NOT output MATCHES "mechanisms=0([\r\n]|$)" OR NOT output MATCHES "loaded bytes=")
+if(NOT output MATCHES "clock=1936.1.1 hour=0 tick=0" OR NOT output MATCHES "clock=1936.1.3 hour=1 tick=49")
+    message(FATAL_ERROR "Native clock did not advance from its declared epoch")
+endif()
+string(REGEX MATCHALL "clock=1936.1.2 hour=1 tick=25" reloaded_clock "${output}")
+list(LENGTH reloaded_clock reloaded_clock_count)
+if(NOT reloaded_clock_count EQUAL 2)
+    message(FATAL_ERROR "Native clock did not restore its saved tick and epoch")
+endif()
+if(NOT output MATCHES "area=rehe_region members=[1-9][0-9]*"
+    OR NOT output MATCHES "area=SF_Shanghai members=4([\r\n]|$)"
+    OR NOT output MATCHES "area=france_mondane members=4([\r\n]|$)"
+    OR NOT output MATCHES "area=finland_etela_kannas members=3([\r\n]|$)"
+    OR NOT output MATCHES "\"peace\"" OR NOT output MATCHES "\"ai_prio\""
+    OR NOT output MATCHES "source/region.txt")
+    message(FATAL_ERROR "Full native area Definitions, post-SF-Editing membership or source provenance were not loaded")
+endif()
+if(NOT output MATCHES "mechanisms=2([\r\n]|$)" OR NOT output MATCHES "loaded bytes=")
     message(FATAL_ERROR "Native world instantiated undeclared mechanisms or did not reload")
 endif()
-if(NOT output MATCHES "world_context_programs=5([\r\n]|$)")
+if(NOT output MATCHES "world_context_programs=14([\r\n]|$)" OR NOT output MATCHES "event_modifier_definitions=696([\r\n]|$)")
     message(FATAL_ERROR "Native world did not register the declared initialization, Event and Decision programs")
 endif()
 if(NOT output MATCHES "attack_commist_chi: true" OR NOT output MATCHES "Xian_war_ShanXi_Commist: true"

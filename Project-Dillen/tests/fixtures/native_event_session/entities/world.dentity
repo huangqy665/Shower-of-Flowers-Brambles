@@ -3,6 +3,10 @@ entity_definition = {
     entity_type = dillen.world.state
     components = {
         component = {
+            type = dillen.world.clock schema_version = 1
+            fields = { calendar = { reference = { type = dillen.calendar.definition name = sample.event.calendar } } }
+        }
+        component = {
             type = dillen.script.flags
             schema_version = 1
             fields = { flags = { object = { retained = yes } } }

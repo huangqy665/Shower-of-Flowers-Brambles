@@ -83,6 +83,286 @@ constexpr int kSliderY = 110 + 10;
 constexpr int kEmptyX = 180;
 constexpr int kEmptyY = 180;
 
+void CheckKeyboardInput()
+{
+    gui::GuiInterpreter interpreter;
+    std::string error;
+    const bool loaded = interpreter.LoadSource("keyboard.gui", R"(
+guiTypes = {
+    windowType = {
+        name = "keyboard_window"
+        size = { x = 400 y = 300 }
+        editBoxType = {
+            name = "first_edit"
+            text = "seed"
+            position = { x = 10 y = 10 }
+            size = { x = 120 y = 25 }
+        }
+        editBoxType = {
+            name = "second_edit"
+            position = { x = 10 y = 50 }
+            size = { x = 120 y = 25 }
+        }
+        editBoxType = {
+            name = "disabled_edit"
+            enabled = no
+            position = { x = 10 y = 90 }
+            size = { x = 120 y = 25 }
+        }
+        guiButtonType = {
+            name = "accept_button"
+            position = { x = 10 y = 130 }
+            size = { x = 120 y = 25 }
+            onClick = "accept"
+        }
+    }
+}
+)", error);
+    Check(loaded, "keyboard fixture was refused: " + error);
+    if (!loaded) return;
+    auto widgets = interpreter.ResolveWindowLayout("keyboard_window", {});
+    const auto find = [&](const std::string& name) -> const gui::GuiResolvedWidget* {
+        const auto found = std::find_if(widgets.begin(), widgets.end(), [&](const auto& widget) {
+            return widget.definition && widget.definition->name == name;
+        });
+        return found == widgets.end() ? nullptr : &*found;
+    };
+    const auto* first = find("first_edit");
+    const auto* second = find("second_edit");
+    const auto* button = find("accept_button");
+    Check(first && second && button, "actual parsed EditBox/Button controls are missing");
+    if (!first || !second || !button) return;
+    gui::GuiEventRouter router;
+    gui::GuiRuntimeInputState state;
+    const std::string chinese = "\xE4\xB8\xAD";
+    const std::string emoji = "\xF0\x9F\x98\x80";
+    const std::string mixed = "A" + chinese + emoji + "B";
+    const auto key = [&](gui::GuiKey value, bool shift = false, bool repeat = false) {
+        return router.ProcessKey(widgets, state, {value, shift, false, false, repeat});
+    };
+    const auto text = [&]() {
+        const auto* edit = router.FocusedText(state);
+        return edit ? edit->Text() : std::string{};
+    };
+    const auto caret = [&]() {
+        const auto* edit = router.FocusedText(state);
+        return edit ? edit->Caret() : std::size_t{9999};
+    };
+
+    Check(!router.ProcessTextInput(widgets, state, "console").consumed,
+        "unfocused GUI swallowed text intended for the host");
+    Check(!key(gui::GuiKey::Escape).consumed && !key(gui::GuiKey::Enter).consumed,
+        "unfocused GUI swallowed host Escape/Enter");
+    router.ProcessPress(widgets, state, first->rect.x + 2, first->rect.y + 2);
+    router.ProcessRelease(widgets, state, first->rect.x + 2, first->rect.y + 2);
+    Check(state.focusedKey == gui::GuiInputWidgetKey(*first) && router.WantsTextInput(state),
+        "an actionless real EditBox did not receive mouse focus");
+    Check(text() == "seed" && caret() == 4, "EditBox did not initialize its authored text");
+    Check(key(gui::GuiKey::Text).consumed && key(gui::GuiKey::Space).consumed && text() == "seed",
+        "printable key-down leaked to game hotkeys or inserted text before TEXT_INPUT");
+    Check(router.SetEditText(widgets, state, *first, mixed), "valid UTF-8 seed was rejected");
+    Check(caret() == 4, "caret counts UTF-8 bytes instead of codepoints");
+    key(gui::GuiKey::Left);
+    Check(caret() == 3, "left did not move by one codepoint");
+    Check(key(gui::GuiKey::Backspace).textChanged && text() == "A" + chinese + "B" && caret() == 2,
+        "backspace split a four-byte codepoint");
+    key(gui::GuiKey::Home);
+    key(gui::GuiKey::Right);
+    key(gui::GuiKey::Delete);
+    Check(text() == "AB" && caret() == 1, "delete split a three-byte codepoint");
+    key(gui::GuiKey::Home);
+    Check(!key(gui::GuiKey::Backspace).textChanged, "backspace underflowed at start");
+    key(gui::GuiKey::End);
+    Check(!key(gui::GuiKey::Delete).textChanged, "delete overflowed at end");
+
+    router.SetEditText(widgets, state, *first, mixed);
+    key(gui::GuiKey::Left, true);
+    key(gui::GuiKey::Left, true);
+    Check(router.FocusedText(state)->Anchor() == 4 && caret() == 2,
+        "shift-left failed to preserve the selection anchor");
+    const auto replacement = router.ProcessTextInput(widgets, state, chinese);
+    Check(replacement.textChanged && replacement.widgetKey == state.focusedKey
+        && replacement.text == "A" + chinese + chinese && caret() == 3,
+        "text input did not replace the Unicode selection");
+    router.SetTextSelection(widgets, state, 3, 1);
+    key(gui::GuiKey::Right);
+    Check(caret() == 3 && router.FocusedText(state)->Anchor() == 3,
+        "right failed to collapse a reversed selection");
+    router.SetTextSelection(widgets, state, 1, 3);
+    key(gui::GuiKey::Left);
+    Check(caret() == 1 && router.FocusedText(state)->Anchor() == 1,
+        "left failed to collapse a forward selection");
+    key(gui::GuiKey::SelectAll);
+    key(gui::GuiKey::Backspace);
+    Check(text().empty() && caret() == 0, "select-all/backspace failed");
+    Check(router.ProcessTextInput(widgets, state, mixed).textChanged, "Unicode insertion failed");
+    router.SetTextSelection(widgets, state, 999, 999);
+    Check(caret() == 4 && router.FocusedText(state)->Anchor() == 4, "selection did not clamp codepoint bounds");
+
+    for (const std::string invalid : {std::string("\xC0\xAF"), std::string("\xED\xA0\x80"),
+        std::string("\xF4\x90\x80\x80"), std::string("\xE4\xB8"), std::string("\x80"),
+        std::string("\n"), std::string("\t"), std::string(1, '\0')})
+    {
+        const auto rejected = router.ProcessTextInput(widgets, state, invalid);
+        Check(rejected.consumed && !rejected.error.empty() && !rejected.textChanged && text() == mixed,
+            "malformed UTF-8/control input changed committed text");
+        Check(!router.SetEditText(widgets, state, *first, invalid) && text() == mixed,
+            "binding API accepted malformed text");
+    }
+
+    router.SetTextSelection(widgets, state, 1, 3);
+    const auto editing = router.ProcessTextEditing(widgets, state, chinese + emoji, 1, 50);
+    Check(editing.consumed && !editing.textChanged && text() == mixed
+        && router.FocusedText(state)->PreeditStart() == 1 && router.FocusedText(state)->PreeditLength() == 1,
+        "IME preedit mutated committed text or used byte offsets");
+    const auto visuals = gui::BuildGuiTextEditVisuals(widgets, state);
+    const auto visual = std::find_if(visuals.begin(), visuals.end(), [&](const auto& candidate) {
+        return candidate.widgetKey == state.focusedKey;
+    });
+    Check(visual != visuals.end(), "focused EditBox did not produce a text command");
+    if (visual != visuals.end())
+    {
+        Check(visual->focused && visual->command.text == mixed && visual->caretCodepoint == 2
+            && visual->preeditStartCodepoint == 1 && visual->preeditLengthCodepoints == 2
+            && visual->selectionStartCodepoint == 2 && visual->selectionLengthCodepoints == 1,
+            "preedit projection appended to the tail or used committed selection/byte coordinates");
+        Check(visual->command.definition == first->definition && visual->command.hasClipRect
+            && visual->command.rect.x == first->rect.x && visual->command.rect.y == first->rect.y,
+            "edit text projection lost its native definition/placement/clip");
+        Check(text() == mixed && router.FocusedText(state)->Anchor() == 1 && caret() == 3,
+            "drawing the IME preview mutated the edit draft");
+    }
+    Check(key(gui::GuiKey::Enter).consumed && !key(gui::GuiKey::Enter).submitted,
+        "IME confirmation submitted the EditBox");
+    key(gui::GuiKey::Backspace);
+    key(gui::GuiKey::Left);
+    Check(text() == mixed && caret() == 3, "IME candidate editing changed the committed selection");
+    Check(!key(gui::GuiKey::Unknown).consumed, "IME swallowed a host-reserved key");
+    const auto cancelled = key(gui::GuiKey::Escape);
+    Check(cancelled.cancelComposition && !cancelled.focusChanged && router.WantsTextInput(state)
+        && router.FocusedText(state)->Preedit().empty(), "first Escape did not only cancel composition");
+    router.ProcessTextEditing(widgets, state, emoji, -1, -1);
+    Check(router.FocusedText(state)->PreeditStart() == 0 && router.FocusedText(state)->PreeditLength() == 0,
+        "negative preedit offsets were not clamped");
+    const auto replacementVisuals = gui::BuildGuiTextEditVisuals(widgets, state);
+    const auto replacementVisual = std::find_if(replacementVisuals.begin(), replacementVisuals.end(), [&](const auto& candidate) {
+        return candidate.widgetKey == state.focusedKey;
+    });
+    Check(replacementVisual != replacementVisuals.end() && replacementVisual->command.text == "A" + emoji + "B",
+        "preedit rendering failed to replace only the selected middle range");
+    const auto committed = router.ProcessTextInput(widgets, state, chinese);
+    Check(committed.textChanged && text() == "A" + chinese + "B"
+        && router.FocusedText(state)->Preedit().empty(), "IME commit did not replace the original selection once");
+    router.ProcessTextEditing(widgets, state, emoji, 0, 1);
+    router.ProcessTextEditing(widgets, state, {}, 0, 0);
+    Check(text() == "A" + chinese + "B" && router.FocusedText(state)->Preedit().empty(),
+        "empty composition notification changed text");
+    Check(key(gui::GuiKey::Enter).submitted && !key(gui::GuiKey::Enter, false, true).submitted,
+        "Enter submission is missing or repeats");
+    Check(!router.ProcessKey(widgets, state, {gui::GuiKey::Left, false, true}).consumed,
+        "unsupported modified key was swallowed");
+
+    router.ProcessTextEditing(widgets, state, chinese, 0, 1);
+    const auto tab = key(gui::GuiKey::Tab);
+    Check(tab.consumed && tab.focusChanged && tab.cancelComposition
+        && state.focusedKey == gui::GuiInputWidgetKey(*second), "Tab did not move/cancel IME");
+    Check(state.textEdits.at(gui::GuiInputWidgetKey(*first)).Preedit().empty(), "old focus kept preedit");
+    key(gui::GuiKey::Tab);
+    Check(state.focusedKey == gui::GuiInputWidgetKey(*button) && !router.WantsTextInput(state),
+        "Tab did not skip the disabled EditBox");
+    Check(Has(key(gui::GuiKey::Enter).actions, "accept"), "Enter did not activate the declared click action");
+    Check(key(gui::GuiKey::Enter, false, true).actions.empty(), "repeating Enter activated a button again");
+    Check(Has(key(gui::GuiKey::Space).actions, "accept"), "Space did not activate the focused button");
+    Check(!router.ProcessTextInput(widgets, state, "not-editable").consumed, "button swallowed text input");
+    key(gui::GuiKey::Tab);
+    Check(state.focusedKey == gui::GuiInputWidgetKey(*first), "Tab did not wrap in the supplied active window");
+    key(gui::GuiKey::Tab, true);
+    Check(state.focusedKey == gui::GuiInputWidgetKey(*button), "Shift-Tab did not wrap backwards");
+    key(gui::GuiKey::Escape);
+    Check(state.focusedKey.empty() && !key(gui::GuiKey::Escape).consumed, "Escape did not release GUI focus to host");
+
+    router.SetFocus(widgets, state, first);
+    router.ProcessTextEditing(widgets, state, chinese, 0, 1);
+    auto relayout = widgets;
+    router.SynchronizeInput(relayout, state);
+    Check(router.WantsTextInput(state) && text() == "A" + chinese + "B", "layout rebuild lost the edit draft");
+    for (auto& widget : relayout)
+        if (gui::GuiInputWidgetKey(widget) == state.focusedKey) widget.enabled = false;
+    Check(router.SynchronizeInput(relayout, state) && state.focusedKey.empty()
+        && state.textEdits.find(gui::GuiInputWidgetKey(*first)) == state.textEdits.end(),
+        "disabling focused control did not clear draft/composition/focus");
+    Check(!router.ProcessTextInput(relayout, state, "late IME").consumed, "disabled control accepted late IME text");
+
+    router.SetFocus(widgets, state, first);
+    router.ProcessPress(widgets, state, button->rect.x + 1, button->rect.y + 1);
+    auto disabledButton = widgets;
+    for (auto& widget : disabledButton)
+        if (widget.definition == button->definition) widget.enabled = false;
+    const auto staleRelease = router.ProcessRelease(disabledButton, state, button->rect.x + 1, button->rect.y + 1);
+    Check(staleRelease.empty() && state.pressedKey.empty() && state.focusedKey.empty(),
+        "disabled control retained mouse capture or fired a late click");
+    router.SetFocus(widgets, state, first);
+    router.ProcessTextEditing(widgets, state, chinese, 0, 1);
+    Check(router.SynchronizeInput({}, state) && state.focusedKey.empty() && state.textEdits.empty(),
+        "closed window retained edit/focus/composition state");
+    for (const int invalidation : {0, 1, 2})
+    {
+        router.SetFocus(widgets, state, first);
+        router.ProcessTextEditing(widgets, state, chinese, 0, 1);
+        auto hidden = widgets;
+        for (auto& widget : hidden)
+        {
+            if (widget.definition != first->definition) continue;
+            if (invalidation == 0) widget.visible = false;
+            if (invalidation == 1) widget.opacity = 0.0f;
+            if (invalidation == 2)
+            {
+                widget.hasClipRect = true;
+                widget.clipRect = {500, 500, 20, 20};
+            }
+        }
+        Check(router.SynchronizeInput(hidden, state) && state.focusedKey.empty() && state.textEdits.empty(),
+            "hidden/transparent/clipped focus did not clear its editing state");
+    }
+    router.SetFocus(widgets, state, first);
+    auto replacementDefinition = *first->definition;
+    auto replaced = widgets;
+    for (auto& widget : replaced)
+        if (widget.definition == first->definition) widget.definition = &replacementDefinition;
+    Check(router.SynchronizeInput(replaced, state) && state.textEdits.empty(),
+        "a reloaded control with the same name inherited the old edit/focus state");
+    router.SetFocus(widgets, state, first);
+    router.ResetInput(state);
+    Check(!router.WantsTextInput(state) && !router.ProcessTextInput(widgets, state, "console").consumed
+        && !key(gui::GuiKey::Unknown).consumed, "console/window-focus reset retained input ownership");
+
+    auto rows = std::vector<gui::GuiResolvedWidget>{*first, *first};
+    rows[0].listName = rows[1].listName = "editable_rows";
+    rows[0].listItemId = 41;
+    rows[1].listItemId = 42;
+    rows[0].listIndex = 0;
+    rows[1].listIndex = 1;
+    router.SetFocus(rows, state, &rows[0]);
+    router.SetEditText(rows, state, rows[0], "row41");
+    router.SetFocus(rows, state, &rows[1]);
+    router.SetEditText(rows, state, rows[1], "row42");
+    std::swap(rows[0], rows[1]);
+    rows[0].listIndex = 0;
+    rows[1].listIndex = 1;
+    router.SynchronizeInput(rows, state);
+    Check(text() == "row42", "list reorder moved focus/draft to a different stable item");
+    const auto rowVisuals = gui::BuildGuiTextEditVisuals(rows, state);
+    Check(rowVisuals.size() == 2 && rowVisuals[0].command.text == "row42"
+        && rowVisuals[0].command.listItemId == 42 && rowVisuals[0].focused
+        && rowVisuals[1].command.text == "row41" && !rowVisuals[1].focused,
+        "edit text projection lost list item identity after reorder");
+    rows.erase(rows.begin());
+    Check(router.SynchronizeInput(rows, state) && state.focusedKey.empty(),
+        "removed list item transferred focus to its replacement row");
+    Check(state.textEdits.size() == 1 && state.textEdits.begin()->second.Text() == "row41",
+        "removing a row destroyed an unrelated draft or leaked the removed draft");
+}
+
 }
 
 int main()
@@ -307,6 +587,8 @@ int main()
             "a press event is not tagged as a press");
     }
 
+    CheckKeyboardInput();
+
     if (failures != 0)
     {
         std::cerr << "gui event router: " << failures << " failure(s)\n";
@@ -314,6 +596,6 @@ int main()
     }
     std::cout << "gui event router: passed (hover crossings, press/release "
                  "pairing, cancel-by-moving-off, and a drag that suppresses "
-                 "its click)\n";
+                 "its click; keyboard focus, UTF-8 editing, selection, IME, and lifecycle cleanup)\n";
     return 0;
 }

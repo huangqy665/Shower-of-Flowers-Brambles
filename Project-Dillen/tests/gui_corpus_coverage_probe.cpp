@@ -244,12 +244,12 @@ int main()
 
     // What parsing produces, pinned so a regression shows as a drop rather
     // than as silence.
-    Check(windows == 299u,
+    Check(windows == 300u,
         "the corpus yielded " + std::to_string(windows)
-            + " windows, expected 299");
-    Check(sprites == 1713u,
+            + " windows, expected 300");
+    Check(sprites == 1714u,
         "the corpus yielded " + std::to_string(sprites)
-            + " sprites, expected 1713");
+            + " sprites, expected 1714");
 
     // --- every widget tag the documents declare produced widgets -----------
     //
@@ -265,9 +265,9 @@ int main()
     // because for five tags they are not equal and I have not established
     // why:
     //
-    //     icontype        708 declared, 631 built
-    //     guibuttontype   840 declared, 818 built
-    //     textbox+instant 935 declared, 927 built
+    //     icontype        709 declared, 632 built
+    //     guibuttontype   842 declared, 819 built
+    //     textbox+instant 938 declared, 930 built
     //     listboxtype     109 declared, 107 built
     //     scrollbartype    28 declared,  26 built
     //
@@ -285,8 +285,8 @@ int main()
             std::size_t built;
         };
         const Expectation expectations[] = {
-            {"icontype", gui::WidgetType::Image, 631},
-            {"guibuttontype", gui::WidgetType::Button, 818},
+            {"icontype", gui::WidgetType::Image, 632},
+            {"guibuttontype", gui::WidgetType::Button, 819},
             {"listboxtype", gui::WidgetType::ListBox, 107},
             {"checkboxtype", gui::WidgetType::Checkbox, 77},
             {"editboxtype", gui::WidgetType::EditBox, 17},
@@ -313,13 +313,12 @@ int main()
                     + std::to_string(resolved) + ", expected "
                     + std::to_string(expectation.built));
         }
-        // Text boxes and windows come from two tags each, and both match
-        // their declarations exactly.
+        // Text boxes and windows come from two tags each.
         const std::size_t textTags =
             (tally.count("textboxtype") ? tally.at("textboxtype") : 0u)
             + (tally.count("instanttextboxtype")
                 ? tally.at("instanttextboxtype") : 0u);
-        Check(textTags == 935u && built[gui::WidgetType::Text] == 927u,
+        Check(textTags == 938u && built[gui::WidgetType::Text] == 930u,
             "text boxes: " + std::to_string(textTags) + " declared, "
                 + std::to_string(built[gui::WidgetType::Text]) + " built");
         const std::size_t windowTags =

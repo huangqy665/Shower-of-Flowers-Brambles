@@ -56,7 +56,7 @@ std::shared_ptr<parser::NativeSourceDocument> Variant(
     binding.pattern = "sample.txt";
     binding.contentType = "sample.ui";
     binding.interactions = {original.interactions.front().layout};
-    binding.operators = original.operators;
+    binding.operators = original.Operators();
     parser::DiagnosticBag diagnostics;
     parser::TemplateRegistry templates;
     parser::ParserRegistry parsers;
@@ -67,6 +67,77 @@ std::shared_ptr<parser::NativeSourceDocument> Variant(
     if (!parsers.All().front().parseSource(source, diagnostics, artifact)) return {};
     const auto* document = artifact.As<std::shared_ptr<parser::NativeSourceDocument>>();
     return document ? *document : nullptr;
+}
+
+bool CheckDirectSubmission(host::StandaloneSession& session, runtime::SemanticEffectArguments arguments,
+    const kernel::AlgorithmExecutionPolicy& policy)
+{
+    std::shared_ptr<const parser::NativeSourceDocument> source;
+    for (const auto& document : session.NativeSources())
+        if (document->bindingName == "game.decisions.global_flags") source = document;
+    if (!source) return false;
+    const auto type = kernel::StableEntityTypeId("dillen.world.state");
+    const auto world = kernel::StableEntityId(kernel::StableEntityDefinitionId(type, "sample.event.world"));
+    const auto flags = kernel::StableComponentTypeId("dillen.script.flags");
+    const auto slot = session.Catalog().ResolveComponentFieldSlot(flags, 1, "flags");
+    if (!slot) return false;
+    const auto read = [&]() { return session.World().Components().Find(world, flags)->values[slot->value]; };
+    const auto baseline = read();
+    auto enabled = std::get<kernel::MechanismValue::Object>(baseline.data);
+    enabled["new_core_native_decision_direct_enable"] = kernel::MechanismValue(true);
+    const auto write = [&](const kernel::MechanismValue& value) {
+        kernel::WorldTransaction transaction;
+        transaction.commands.push_back(kernel::WorldCommand::SetComponentField(world, flags, *slot, value));
+        return session.Runtime().ApplyImmediate(transaction, 0);
+    };
+    arguments.roles = {std::vector<kernel::MechanismReference>{{kernel::MechanismReferenceKind::Entity, type.value, world.value}}};
+    auto spec = PanelSpec();
+    spec.submitWithoutChoice = true;
+    spec.visibilityPredicate = "potential";
+    adapter::NativeInteractionPanel panel;
+    std::string message;
+    Check(panel.Open(source, 0, spec, arguments, message) && !panel.Refresh(session.Runtime(), policy)
+        && !panel.Data().ResolveBool("event.visible"), "direct interaction ignores declared visibility");
+    if (!write(kernel::MechanismValue(enabled))) return false;
+    Check(panel.Refresh(session.Runtime(), policy) && panel.Data().ResolveBool("event.visible")
+        && source->interactions.front().choices.empty(), "direct interaction fabricated an option or lost visibility");
+    const auto* rows = panel.Data().FindList("event.options");
+    if (!rows || rows->size() != 1) return false;
+    gui::GuiActionContext action;
+    action.action = spec.choiceAction;
+    action.phase = "click";
+    action.windowName = spec.windowName;
+    action.listName = spec.choiceListName;
+    action.hasListItemId = true;
+    action.listItemId = rows->items.front().id;
+    if (!write(baseline)) return false;
+    const auto rejectedRevision = session.World().Revision();
+    Check(panel.Submit(action, session.Runtime(), 0, policy).status == runtime::SemanticTransactionStatus::PreconditionRejected
+        && session.World().Revision() == rejectedRevision && read() == baseline,
+        "direct submission trusted visibility cached before state changed");
+    if (!write(kernel::MechanismValue(enabled))) return false;
+    Check(panel.Open(source, 0, spec, arguments, message) && panel.Refresh(session.Runtime(), policy),
+        "direct interaction failed to reopen");
+    const auto reopenedRevision = session.World().Revision();
+    Check(!panel.Submit(action, session.Runtime(), 0, policy) && session.World().Revision() == reopenedRevision,
+        "old row identity submitted a different panel invocation");
+    action.listItemId = panel.Data().FindList("event.options")->items.front().id;
+    auto limited = policy;
+    limited.instructionBudget = 0;
+    Check(!panel.Submit(action, session.Runtime(), 0, limited) && session.World().Revision() == reopenedRevision,
+        "direct submission bypassed query budget");
+    Check(static_cast<bool>(panel.Submit(action, session.Runtime(), 0, policy))
+        && !panel.Data().ResolveBool("event.open")
+        && std::get<kernel::MechanismValue::Object>(read().data).count("new_core_native_decision_direct_result") == 1,
+        "unnamed frozen entry was not submitted atomically");
+    const auto committedRevision = session.World().Revision();
+    Check(!panel.Submit(action, session.Runtime(), 0, policy) && session.World().Revision() == committedRevision,
+        "direct submission repeated a closed invocation");
+    spec.visibilityPredicate = "undeclared_visibility";
+    Check(panel.Open(source, 0, spec, arguments, message) && !panel.Refresh(session.Runtime(), policy)
+        && !panel.Data().ResolveBool("event.visible") && !panel.Message().empty(),
+        "unknown visibility predicate became a visible executable action");
+    return static_cast<bool>(write(baseline));
 }
 
 bool CheckCorpus(host::StandaloneSession& session, const gui::GuiWindowRuntime& window,
@@ -84,18 +155,23 @@ bool CheckCorpus(host::StandaloneSession& session, const gui::GuiWindowRuntime& 
         return false;
     };
     if (!parser::RegisterSourceLayoutFrontend(layoutTemplates, layoutParsers)
-        || !layouts.AddLayer({1, "events", "Dillen-Game/events", 0, {}, "events", {}})) return false;
+        || !layouts.AddLayer({1, "events", "Dillen-Game/events", 0, {}, "events", {}})
+        || !layouts.AddLayer({2, "event_operator_libraries", "Dillen-Game/units/native", 0, {}, "native",
+            {"officers.dsource", "operations.dsource"}})) return false;
     layoutTemplates.Freeze();
     layoutParsers.Freeze();
     if (!layouts.Build(layoutTemplates, diagnostics)
         || !layouts.Parse(layoutParsers, layoutWorkspace, diagnostics)) return fail("layouts");
     parser::TemplateRegistry templates;
     parser::ParserRegistry parsers;
+    std::vector<parser::NativeSourceBinding> nativeBindings;
     for (const auto& file : layoutWorkspace.files)
     {
         const auto* bindings = file.result.artifact.As<std::vector<parser::NativeSourceBinding>>();
-        if (!bindings || !parser::RegisterNativeSourceBindings(*bindings, templates, parsers, diagnostics)) return fail("register");
+        if (!bindings) return fail("register");
+        nativeBindings.insert(nativeBindings.end(), bindings->begin(), bindings->end());
     }
+    if (!parser::RegisterNativeSourceBindings(nativeBindings, templates, parsers, diagnostics)) return fail("register");
     parser::FileCatalog catalog;
     parser::ParseWorkspace workspace;
     templates.Freeze();
@@ -193,9 +269,13 @@ int main()
     host::StandaloneSessionConfig config;
     config.sources = {
         {"country_contracts", "Dillen-Game/country/contracts", 0, {}, "", {}},
+        {"map_contracts", "Dillen-Game/map/contracts", 0, {}, "", {}},
+        {"area_contracts", "Dillen-Game/map/area_contracts", 0, {}, "", {}},
+        {"diplomacy_contracts", "Dillen-Game/diplomacy/contracts", 0, {}, "", {}},
         {"events", "Dillen-Game/events", 0, {}, "",
             {"PrideOfTheFleet.txt", "pride_of_the_fleet.dsource", "packages/fleet_events.dpackage"}},
         {"script_contracts", "Dillen-Game/common/contracts", 0, {}, "", {}},
+        {"calendar_contracts", "Dillen-Game/common/static_contracts", 0, {}, "", {}},
         {"global_flags", "Dillen-Game/events", 0, {}, "",
             {"NewCoreNativeEffectProbe.txt", "global_flags.dsource", "packages/global_flag_events.dpackage"}},
         {"fixture", "Project-Dillen/tests/fixtures/native_event_session", 0, {}, "", {}},
@@ -355,7 +435,11 @@ int main()
         "submission did not revalidate eligibility and budget");
     exhausted.instructionBudget = 2;
     const auto failedEffect = panel.Submit(captured, session.Runtime(), 0, exhausted);
-    Check(failedEffect.status == runtime::SemanticTransactionStatus::EffectsRejected && read() == kernel::MechanismValue(8.0)
+    Check((failedEffect.status == runtime::SemanticTransactionStatus::EffectsRejected
+            || (failedEffect.status == runtime::SemanticTransactionStatus::PreconditionRejected
+                && failedEffect.precondition.outcome == kernel::AlgorithmSemanticPredicateOutcome::Fault))
+        && (failedEffect.precondition.message + failedEffect.effects.message).find("budget") != std::string::npos
+        && read() == kernel::MechanismValue(8.0)
         && !panel.Message().empty() && panel.Data().ResolveText("event.reason") == panel.Message()
         && panel.Data().ResolveBool("event.open"), "failed Event Effect lost its diagnostic or committed partial state");
     Check(static_cast<bool>(panel.Submit(captured, session.Runtime(), 0, policy))
@@ -451,6 +535,7 @@ int main()
     const auto revision = session.World().Revision();
     Check(!session.Runtime().ApplySemanticTransaction(transaction, arguments, 0, policy)
         && session.World().Revision() == revision, "changed Trigger eligibility was not revalidated");
+    if (!CheckDirectSubmission(session, arguments, policy)) return 12;
     if (!CheckCorpus(session, window, arguments, policy)) return 7;
     Check(panel.Open(original, 0, PanelSpec(), arguments, message)
         && panel.Refresh(session.Runtime(), policy), "Event cannot preview before subject removal");

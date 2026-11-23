@@ -2,6 +2,7 @@ component_schema = {
     name = sample.assembly.data
     version = 1
     fields = {
+        field = { name = counter kind = integer required = yes default = 0 }
         field = { name = key kind = string required = yes }
         field = { name = kind kind = string required = yes }
         field = { name = values kind = object required = yes default = { object = {} } }

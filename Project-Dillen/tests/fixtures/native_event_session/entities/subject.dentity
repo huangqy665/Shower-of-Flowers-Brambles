@@ -2,6 +2,8 @@ entity_definition = {
     name = sample.event.subject
     entity_type = dillen.country
     components = {
+        component = { type = dillen.country.political_values schema_version = 1 fields = { values = { object = { neutrality = 50.0 national_unity = 60.0 } } } }
+        component = { type = dillen.country.stockpiles schema_version = 1 fields = { amounts = { object = { energy = 5.5 } } } }
         component = {
             type = dillen.country.lifecycle
             schema_version = 1

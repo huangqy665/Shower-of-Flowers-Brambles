@@ -1,0 +1,7 @@
+static_definition = {
+    name = sample.event.calendar type = dillen.calendar.definition schema_version = 1
+    fields = {
+        units_per_day = 10 units_per_tick = 3
+        month_lengths = { list = { 2 3 } }
+    }
+}

@@ -29,7 +29,7 @@ void UseSemanticExecution(
             effect.kind =
                 AlgorithmSemanticEffectKind::CompatibilityInstruction;
             effect.targetContextSlot = AlgorithmContextSlotId{0};
-            effect.compiledOperation = instruction;
+            effect.compiledOperation = std::make_shared<const AlgorithmBytecodeInstruction>(instruction);
             effect.resolved = true;
             AlgorithmSemanticEffectBlock block;
             block.scope.root = AlgorithmSemanticScopeRootKind::Invocation;

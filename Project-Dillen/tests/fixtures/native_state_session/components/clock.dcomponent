@@ -1,0 +1,9 @@
+component_schema = {
+    name = sample.clock version = 1
+    fields = {
+        field = { name = profile kind = reference reference_kind = static_definition required = yes }
+        field = { name = epoch kind = integer required = yes default = 0 }
+        field = { name = started_at kind = integer required = yes default = 0 }
+        field = { name = ready kind = boolean required = yes default = no }
+    }
+}

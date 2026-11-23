@@ -140,8 +140,8 @@ void CheckRejection()
         "max * max must be rejected");
     Check(FixedDivide(1, 0).status == FixedPointStatus::DivideByZero,
         "division by zero must be rejected");
-    Check(FixedMultiply(kMin, -1).status == FixedPointStatus::Overflow,
-        "min * -1 must be rejected");
+    Check(FixedMultiply(kMin, -kDecimalInternalScale).status == FixedPointStatus::Overflow,
+        "negating the minimum scaled value must be rejected");
 
     const double infinity = std::numeric_limits<double>::infinity();
     const double nan = std::numeric_limits<double>::quiet_NaN();
@@ -153,15 +153,6 @@ void CheckRejection()
         "1e30 exceeds the fixed-point range");
 }
 
-// Extreme-value vectors around int64's edges.
-//
-// Every one of these once reached a `-value` on an operand that had not been
-// tested for kMin yet. Negating kMin has no representable result, so those
-// were undefined behaviour on the way to the very check meant to prevent the
-// overflow -- a sanitiser build would trap, and an optimiser is entitled to
-// assume it cannot happen and delete the check.
-//
-// A rejection here is the correct answer; a wrong number or a crash is not.
 void CheckExtremes()
 {
     constexpr std::int64_t kMin = std::numeric_limits<std::int64_t>::min();
@@ -186,10 +177,12 @@ void CheckExtremes()
         "kMax - (-1) overflows");
 
     // Multiply: the absolute values were taken before the kMin test.
-    Check(FixedMultiply(kMin, 1).status == FixedPointStatus::Overflow,
-        "kMin * 1 must be rejected rather than negate kMin");
-    Check(FixedMultiply(1, kMin).status == FixedPointStatus::Overflow,
-        "1 * kMin must be rejected rather than negate kMin");
+    Check(FixedMultiply(kMin, 1).status == FixedPointStatus::Ok
+            && FixedMultiply(kMin, 1).scaled == -922337203685478LL,
+        "minimum times one scaled quantum is representable");
+    Check(FixedMultiply(1, kMin).status == FixedPointStatus::Ok
+            && FixedMultiply(1, kMin).scaled == -922337203685478LL,
+        "commuted minimum product is representable");
     Check(FixedMultiply(kMin, 0).status == FixedPointStatus::Ok,
         "anything * 0 is zero without touching the magnitudes");
     Check(FixedMultiply(kMax, kMax).status == FixedPointStatus::Overflow,
@@ -201,12 +194,9 @@ void CheckExtremes()
         "kMin / 1 must be rejected rather than negate kMin");
     Check(FixedDivide(1, kMin).status == FixedPointStatus::Ok,
         "1 / kMin is representable and must not negate the denominator");
-    // Rejected because FixedDivide pre-scales the numerator by the internal
-    // scale, so a numerator anywhere near kMax cannot survive regardless of
-    // the denominator. The point of the vector is that it is rejected rather
-    // than negating kMin on the way.
-    Check(FixedDivide(kMax, kMin).status == FixedPointStatus::Overflow,
-        "kMax / kMin is rejected on the numerator, without negating kMin");
+    Check(FixedDivide(kMax, kMin).status == FixedPointStatus::Ok
+            && FixedDivide(kMax, kMin).scaled == -kDecimalInternalScale,
+        "large quotient operands round to negative one without intermediate overflow");
     Check(FixedDivide(1, 0).status == FixedPointStatus::DivideByZero,
         "division by zero is rejected");
 
@@ -231,6 +221,36 @@ void CheckExtremes()
 
 int main()
 {
+    const auto production = dillen::kernel::FixedMultiply(5255280000LL, 2293760000LL);
+    Check(production && production.scaled == 1205435105280000LL,
+        "startup production product must not fail on an oversized intermediate");
+    constexpr auto maximum = std::numeric_limits<std::int64_t>::max();
+    constexpr auto minimum = std::numeric_limits<std::int64_t>::min();
+    for (const auto operand : {minimum, maximum, -maximum, std::int64_t{0}, std::int64_t{1}})
+    {
+        const auto multiplied = dillen::kernel::FixedMultiply(operand, dillen::kernel::kDecimalInternalScale);
+        const auto divided = dillen::kernel::FixedDivide(operand, dillen::kernel::kDecimalInternalScale);
+        Check(multiplied && multiplied.scaled == operand, "wide multiply identity");
+        Check(divided && divided.scaled == operand, "wide divide identity");
+    }
+    Check(dillen::kernel::FixedDivide(minimum, -dillen::kernel::kDecimalInternalScale).status
+            == dillen::kernel::FixedPointStatus::Overflow,
+        "wide quotient final overflow remains rejected");
+    const auto positiveTie = dillen::kernel::FixedDivide(maximum - 6, 20000);
+    const auto negativeTie = dillen::kernel::FixedDivide(-(maximum - 6), 20000);
+    Check(positiveTie && positiveTie.scaled == 4611686018427387901LL,
+        "wide positive tie rounds away from zero");
+    Check(negativeTie && negativeTie.scaled == -4611686018427387901LL,
+        "wide negative tie rounds away from zero");
+    const auto negativeProduction = dillen::kernel::FixedMultiply(-5255280000LL, 2293760000LL);
+    Check(negativeProduction && negativeProduction.scaled == -1205435105280000LL,
+        "wide production product preserves sign");
+    const auto productTie = dillen::kernel::FixedMultiply(maximum - 6, 5000);
+    const auto negativeProductTie = dillen::kernel::FixedMultiply(-(maximum - 6), 5000);
+    Check(productTie && productTie.scaled == positiveTie.scaled,
+        "wide product and quotient agree on positive rounding");
+    Check(negativeProductTie && negativeProductTie.scaled == negativeTie.scaled,
+        "wide product and quotient agree on negative rounding");
     CheckRepresentation();
     CheckArithmetic();
     CheckAssociativity();

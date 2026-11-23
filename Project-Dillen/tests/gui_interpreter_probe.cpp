@@ -335,6 +335,113 @@ int main()
         " depend on the data callbacks"
     );
 
+    {
+        gui::GuiInterpreter nativeAlignment;
+        nativeAlignment.SetStrictLegacyFiles(true);
+        std::string alignmentError;
+        Check(nativeAlignment.LoadSource("native_alignment.gui", R"(
+            guiTypes = {
+                windowType = {
+                    name = native_alignment size = { x = 300 y = 100 }
+                    instantTextBoxType = {
+                        name = native_center text = Centered
+                        size = { x = 200 y = 20 } format = centre
+                    }
+                    instantTextBoxType = {
+                        name = explicit_alignment text = Explicit
+                        position = { x = 0 y = 30 } size = { x = 200 y = 20 }
+                        format = centre alignment = right
+                    }
+                }
+            }
+        )", alignmentError), "native format alias rejected by strict schema: " + alignmentError);
+        Check(nativeAlignment.LoadDiagnostics().empty(),
+            "native format alias generated schema diagnostics");
+        const auto alignedText = nativeAlignment.BuildTextCommands("native_alignment", {});
+        const auto hasAlignment = [&](const char* name, gui::GuiTextAlignment alignment) {
+            return std::any_of(alignedText.begin(), alignedText.end(), [&](const auto& command) {
+                return command.definition && command.definition->name == name && command.alignment == alignment;
+            });
+        };
+        Check(hasAlignment("native_center", gui::GuiTextAlignment::Center),
+            "native format=centre did not center the text command");
+        Check(hasAlignment("explicit_alignment", gui::GuiTextAlignment::Right),
+            "native format overrode explicit alignment");
+        Check(nativeAlignment.LoadSource("invalid_alignment.gui", R"(
+            guiTypes = {
+                windowType = {
+                    name = invalid_alignment
+                    instantTextBoxType = { name = invalid_format text = Invalid format = diagonal }
+                }
+            }
+        )", alignmentError), "schema diagnostics changed the LoadSource return contract");
+        Check(std::any_of(nativeAlignment.LoadDiagnostics().begin(), nativeAlignment.LoadDiagnostics().end(),
+            [](const std::string& diagnostic) {
+                return diagnostic.find("invalid_alignment.gui") != std::string::npos
+                    && diagnostic.find("format") != std::string::npos
+                    && diagnostic.find("diagonal") != std::string::npos;
+            }), "strict schema did not diagnose an invalid native format alignment");
+    }
+
+    {
+        gui::GuiInterpreter fonts;
+        std::string fontError;
+        Check(fonts.LoadSource("font_colorcodes.gfx", R"(
+            bitmapfonts = {
+                bitmapfont = {
+                    name = native_codes fontname = declared_face
+                    colorcodes = {
+                        Q = { 17 33 129 } R = { 255 0 17 } r = { 0 255 31 }
+                        A = { 1 2 } B = { 1 2 3 4 } C = { -1 2 3 }
+                        D = { 256 2 3 } E = { 1.5 2 3 } F = { nan 2 3 }
+                        G = { inf 2 3 } H = { invalid 2 3 }
+                        I = { red = 1 green = 2 blue = 3 }
+                        J = { { 1 } 2 3 } K = {} L = 1
+                        XX = { 1 2 3 }
+                        otherkey = { W = { 1 2 3 } }
+                    }
+                }
+                bitmapfont = {
+                    name = alias_codes fontname = declared_face
+                    color_override = { Q = { 3 5 7 } Z = { 0 0 256 } }
+                }
+                bitmapfont = {
+                    name = mixed_codes fontname = declared_face
+                    color_override = { Q = { 9 11 13 } }
+                    colorcodes = { Q = { 17 19 23 } U = { 1 2 3 } }
+                }
+                bitmapfont = { name = no_codes fontname = declared_face }
+            }
+        )", fontError), "font color declarations were refused: " + fontError);
+        const auto matchesColor = [](const gui::BitmapFontResource* font, char code,
+            int red, int green, int blue) {
+            if (font == nullptr) return false;
+            const auto found = font->colorOverrides.find(code);
+            return found != font->colorOverrides.end()
+                && found->second.r == static_cast<float>(red) / 255.0f
+                && found->second.g == static_cast<float>(green) / 255.0f
+                && found->second.b == static_cast<float>(blue) / 255.0f
+                && found->second.a == 1.0f;
+        };
+        const auto* native = fonts.FindBitmapFont("native_codes");
+        Check(native != nullptr && native->colorOverrides.size() == 3,
+            "invalid colorcodes entries were accepted or default codes were invented");
+        Check(matchesColor(native, 'Q', 17, 33, 129), "native RGB declaration was not preserved");
+        Check(matchesColor(native, 'R', 255, 0, 17) && matchesColor(native, 'r', 0, 255, 31),
+            "color code case or RGB byte boundaries were lost");
+        const auto* alias = fonts.FindBitmapFont("alias_codes");
+        Check(alias != nullptr && alias->colorOverrides.size() == 1
+                && matchesColor(alias, 'Q', 3, 5, 7),
+            "color_override alias lost compatibility or bypassed RGB validation");
+        const auto* mixed = fonts.FindBitmapFont("mixed_codes");
+        Check(mixed != nullptr && mixed->colorOverrides.size() == 2
+                && matchesColor(mixed, 'Q', 9, 11, 13) && matchesColor(mixed, 'U', 1, 2, 3),
+            "color_override must override matching native codes without discarding other codes");
+        const auto* plain = fonts.FindBitmapFont("no_codes");
+        Check(plain != nullptr && plain->colorOverrides.empty(),
+            "undeclared font colors must remain empty");
+    }
+
     if (failures != 0)
     {
         std::cerr << "gui interpreter: " << failures << " failure(s)\n";

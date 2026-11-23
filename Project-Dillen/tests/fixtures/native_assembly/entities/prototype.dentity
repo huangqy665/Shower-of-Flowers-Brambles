@@ -1,0 +1,8 @@
+entity_definition = {
+    name = sample.assembly.prototype
+    entity_type = sample.assembly.node
+    instantiate_initially = no
+    components = {
+        component = { type = sample.assembly.data schema_version = 1 fields = { key = prototype kind = node } }
+    }
+}

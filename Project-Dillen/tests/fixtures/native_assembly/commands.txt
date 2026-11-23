@@ -1,0 +1,2 @@
+command = { id = load trigger = { ready = yes } effect = { import_tree = new.txt } }
+command = { id = fail trigger = { ready = yes } effect = { import_tree = new.txt import_tree = broken_reference.txt } }

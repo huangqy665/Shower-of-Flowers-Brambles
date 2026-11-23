@@ -1,8 +1,14 @@
+#include <algorithm>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
+#include <iterator>
 #include <memory>
 #include <set>
 #include <string>
+#include <string_view>
+#include <type_traits>
+#include <utility>
 #include <vector>
 
 #include "file_catalog.hpp"
@@ -12,6 +18,10 @@ namespace {
 
 namespace fs = std::filesystem;
 using namespace dillen::parser;
+
+static_assert(std::is_same_v<decltype(std::declval<NativeSourceDocument&>().Operators()),
+    const NativeOperatorTable&>);
+static_assert(std::is_same_v<NativeOperatorTableRef::element_type, const NativeOperatorTable>);
 
 void PrintDiagnostics(
     const DiagnosticBag& diagnostics,
@@ -41,6 +51,47 @@ bool AddGameLayers(FileCatalog& catalog)
     }) && catalog.AddLayer({
         2, "decisions", game / "decisions", 0, {}, "decisions", {}
     });
+}
+
+bool CheckInvalidDatePolicy()
+{
+    for (const bool report : {false, true})
+    {
+        TemplateRegistry templates;
+        ParserRegistry parsers;
+        DiagnosticBag diagnostics;
+        NativeSourceBinding binding;
+        binding.name = "sample.date_policy";
+        binding.pattern = "sample.txt";
+        binding.contentType = "sample.history";
+        binding.state = NativeStateLayout{};
+        binding.state->subjectEntityType = "sample.actor";
+        binding.state->baselineThenChronological = true;
+        binding.state->identityComponent = "sample.identity";
+        binding.state->identityField = "key";
+        binding.state->identityPrefixBytes = 6;
+        binding.state->reportInvalidDates = report;
+        if (!RegisterNativeSourceBindings({binding}, templates, parsers, diagnostics)) return false;
+        SourceBuffer source(903, "sample.txt", "sample.txt",
+            "value = 1\n1935.2 = { value = 99 }\n1935.2.1 = { value = 2 }\n1937.1.1 = { value = 3 }");
+        ParseArtifact artifact;
+        const bool success = parsers.All().front().parseSource(source, diagnostics, artifact);
+        if (!report)
+        {
+            if (success || !diagnostics.HasErrors()) return false;
+            continue;
+        }
+        const auto* parsed = artifact.As<std::shared_ptr<NativeSourceDocument>>();
+        if (!success || diagnostics.HasErrors() || !parsed || !(*parsed)->state) return false;
+        const auto& timeline = *(*parsed)->state;
+        const auto selected = SelectNativeStateEntries(timeline, NativeStateDate{1936, 1, 1});
+        if (!selected || selected->undated.size() != 1 || selected->dated.size() != 1
+            || selected->dated.front()->entry->value->scalar.text != "2") return false;
+        const auto invalid = std::find_if(timeline.entries.begin(), timeline.entries.end(), [](const auto& entry) { return entry.invalidDate; });
+        if (invalid == timeline.entries.end() || invalid->entry->span.begin.line != 2
+            || invalid->entry->span.begin.source != 903) return false;
+    }
+    return true;
 }
 
 bool CheckDeclaredEncoding()
@@ -192,6 +243,8 @@ bool TestInteractionIdentityLayout()
             && layouts->front().interactions.front().commitPredicateFields == std::vector<std::string>{"gate"};
     };
     return frontend && parse("choice_identity = field:code commit_predicate = gate", true)
+        && parse("choice_identity = field:code commit_predicate = gate select_identity = first select_identity = second", true)
+        && parse("select_identity = first select_identity = first", false)
         && parse("namespace = sample.test choice_identity = field:code commit_predicate = gate", true)
         && parse("choice_identity = field:code commit_predicate = gate unguarded_invocation_field = direct unguarded_invocation_value = yes", true)
         && parse("commit_predicate = gate unguarded_invocation_field = direct", false)
@@ -280,6 +333,166 @@ bool TestOperatorSources()
     consumer.operators.front().name = "READY";
     return rejected({consumer, origin}, "source_layout.duplicate_operator")
         && rejected({origin, origin}, "source_layout.binding_registration_failed");
+}
+
+bool TestOperatorSnapshots()
+{
+    NativeSourceBinding binding;
+    NativeOperatorDeclaration declaration;
+    declaration.name = "original";
+    declaration.role = "effect";
+    binding.operators.push_back(declaration);
+    binding.FreezeOperators();
+    const auto snapshot = binding.SharedOperators();
+    NativeSourceDocument first;
+    NativeSourceDocument second;
+    if (!first.Operators().empty() || first.SharedOperators()) return false;
+    first.SetOperators(snapshot);
+    second.SetOperators(binding.SharedOperators());
+    if (!snapshot || snapshot.get() == &binding.operators
+        || first.operatorTable != snapshot || second.SharedOperators() != snapshot
+        || &first.Operators() != snapshot.get() || &second.Operators() != snapshot.get()) return false;
+    binding.operators.front().name = "updated";
+    if (first.Operators().front().name != "original"
+        || binding.SharedOperators() != snapshot) return false;
+    binding.FreezeOperators();
+    if (binding.SharedOperators() == snapshot || snapshot->front().name != "original") return false;
+    first.SetOperators(binding.SharedOperators());
+    if (first.Operators().front().name != "updated"
+        || second.Operators().front().name != "original") return false;
+    auto copied = binding;
+    if (copied.SharedOperators() != binding.SharedOperators()) return false;
+    copied.operators.clear();
+    copied.FreezeOperators();
+    second.SetOperators(copied.SharedOperators());
+    if (!second.SharedOperators() || !second.Operators().empty()
+        || first.Operators().front().name != "updated") return false;
+    first.SetOperators({});
+    return !first.SharedOperators() && first.Operators().empty();
+}
+
+bool TestSharedOperatorLifetime()
+{
+    std::vector<std::shared_ptr<NativeSourceDocument>> documents;
+    std::weak_ptr<const NativeOperatorTable> tableLifetime;
+    std::weak_ptr<const NativeOperatorLibraries> libraryLifetime;
+    std::weak_ptr<const NativeLayoutSyntax> importedSyntaxLifetime;
+    std::weak_ptr<const NativeLayoutSyntax> localSyntaxLifetime;
+    std::weak_ptr<const NativeStateLayout> stateLayoutLifetime;
+    {
+        TemplateRegistry layoutTemplates;
+        ParserRegistry layoutParsers;
+        DiagnosticBag diagnostics;
+        if (!RegisterSourceLayoutFrontend(layoutTemplates, layoutParsers)) return false;
+        const auto* frontend = layoutParsers.Find(kSourceLayoutParser);
+        if (!frontend) return false;
+        std::vector<NativeSourceBinding> bindings;
+        const auto addLayout = [&](SourceId sourceId, const std::string& bytes)
+        {
+            SourceBuffer source(sourceId, "sample/operators.dsource", "sample/operators.dsource", bytes);
+            ParseArtifact artifact;
+            if (!frontend->parseSource(source, diagnostics, artifact)) return false;
+            const auto* parsed = artifact.As<std::vector<NativeSourceBinding>>();
+            if (!parsed || parsed->size() != 1) return false;
+            bindings.push_back(parsed->front());
+            return true;
+        };
+        if (!addLayout(512, R"(source_layout = { binding = {
+                name = sample.shared pattern = library.txt content_type = sample.text
+                operator = { name = emit role = effect body = { scope = { root = current } } }
+                operator = { name = ready role = predicate predicate_body = { value = yes } }
+                operator = { name = within role = effect_scope
+                    path = { scope = { root = current } }
+                    after_assembly = { scope = { root = current } }
+                }
+            } })")
+            || !addLayout(513, R"(source_layout = { binding = {
+                name = sample.consumer pattern = sample.txt content_type = sample.text
+                operators_from = sample.shared
+                state = { subject_type = sample.actor identity_component = sample.identity
+                    identity_field = code identity_prefix_bytes = 3 date_format = ymd_dots
+                    precedence = baseline_then_chronological }
+                operator = { name = local role = effect body = { scope = { root = current } } }
+            } })")) return false;
+        if (!ResolveNativeSourceOperators(bindings, diagnostics)) return false;
+        const auto frozen = bindings.back().SharedOperators();
+        if (!frozen || frozen->size() != 4 || !frozen->front().effectLibraries
+            || !frozen->front().syntaxOwner || !frozen->back().syntaxOwner) return false;
+        NativeSourceDocument rebound;
+        rebound.SetOperators(frozen);
+        if (&rebound.Operators() != frozen.get()) return false;
+        TemplateRegistry templates;
+        ParserRegistry parsers;
+        if (!RegisterNativeSourceBindings(bindings, templates, parsers, diagnostics)) return false;
+        const auto descriptor = std::find_if(parsers.All().begin(), parsers.All().end(),
+            [](const auto& parser) { return parser.name == "sample.consumer"; });
+        if (descriptor == parsers.All().end()) return false;
+        for (SourceId sourceId : {514, 515})
+        {
+            SourceBuffer source(sourceId, "sample.txt", "sample.txt", "sample = retained");
+            ParseArtifact artifact;
+            if (!descriptor->parseSource(source, diagnostics, artifact)) return false;
+            const auto* parsed = artifact.As<std::shared_ptr<NativeSourceDocument>>();
+            if (!parsed || !*parsed) return false;
+            documents.push_back(*parsed);
+        }
+        if (diagnostics.HasErrors() || !documents.front()->SharedOperators()
+            || documents.front()->SharedOperators() != documents.back()->SharedOperators()
+            || &documents.front()->Operators() != &documents.back()->Operators()) return false;
+        if (!documents.front()->stateLayout || !documents.front()->state || !documents.back()->state
+            || documents.front()->stateLayout != documents.back()->stateLayout
+            || documents.front()->state->layout != documents.front()->stateLayout
+            || documents.back()->state->layout != documents.back()->stateLayout) return false;
+        stateLayoutLifetime = documents.front()->stateLayout;
+        tableLifetime = documents.front()->SharedOperators();
+        libraryLifetime = documents.front()->Operators().front().effectLibraries;
+        importedSyntaxLifetime = documents.front()->Operators().front().syntaxOwner;
+        localSyntaxLifetime = documents.front()->Operators().back().syntaxOwner;
+    }
+    if (stateLayoutLifetime.expired() || tableLifetime.expired() || libraryLifetime.expired()
+        || importedSyntaxLifetime.expired() || localSyntaxLifetime.expired()) return false;
+    {
+        const auto& operators = documents.front()->Operators();
+        if (!operators.front().syntaxOwner->document.tokens.empty()
+            || !operators.back().syntaxOwner->document.tokens.empty()
+            || documents.front()->syntax.tokens.empty()) return false;
+        const auto scopeRetained = [](const dillen::syntax::Node* body)
+        {
+            if (!body || body->entries.size() != 1 || !body->entries.front().value) return false;
+            const auto& scope = *body->entries.front().value;
+            return scope.entries.size() == 1 && scope.entries.front().value
+                && scope.entries.front().value->scalar.text == "current";
+        };
+        if (operators.size() != 4 || !scopeRetained(operators[0].effectBody)
+            || !operators[1].predicateBody || operators[1].predicateBody->entries.size() != 1
+            || !operators[1].predicateBody->entries.front().value
+            || operators[1].predicateBody->entries.front().value->scalar.text != "yes"
+            || operators[2].scopePaths.size() != 1 || operators[2].scopePaths.front().size() != 1
+            || !operators[2].scopePaths.front().front()
+            || operators[2].scopePaths.front().front()->entries.size() != 1
+            || !operators[2].scopePaths.front().front()->entries.front().value
+            || operators[2].scopePaths.front().front()->entries.front().value->scalar.text != "current"
+            || !scopeRetained(operators[2].afterAssembly) || !scopeRetained(operators[3].effectBody)
+            || operators.front().syntaxOwner->source.Id() != 512
+            || operators.back().syntaxOwner->source.Id() != 513
+            || operators.front().syntaxOwner->source.Bytes().find("name = emit") == std::string_view::npos
+            || operators.back().syntaxOwner->source.Bytes().find("name = local") == std::string_view::npos)
+            return false;
+        const auto library = operators.front().effectLibraries->declarations.find("sample.shared");
+        if (library == operators.front().effectLibraries->declarations.end()
+            || library->second.size() != 3 || library->second.front().effectLibraries
+            || library->second.front().syntaxOwner != operators.front().syntaxOwner
+            || library->second.front().effectBody != operators.front().effectBody) return false;
+        for (const auto& document : documents)
+            if (document->source.Bytes() != "sample = retained" || document->syntax.root.entries.size() != 1
+                || !document->syntax.root.entries.front().value
+                || document->syntax.root.entries.front().value->scalar.text != "retained") return false;
+    }
+    documents.front().reset();
+    if (tableLifetime.expired() || importedSyntaxLifetime.expired()) return false;
+    documents.clear();
+    return stateLayoutLifetime.expired() && tableLifetime.expired() && libraryLifetime.expired()
+        && importedSyntaxLifetime.expired() && localSyntaxLifetime.expired();
 }
 
 bool TestCommitPredicateSet()
@@ -406,6 +619,9 @@ bool TestCustomInteractionLayout()
 
 int main()
 {
+    if (!CheckInvalidDatePolicy()) { std::cerr << "Invalid date rejection/report policy failed\n"; return 28; }
+    if (!TestOperatorSnapshots()) { std::cerr << "Native operator snapshot isolation failed\n"; return 29; }
+    if (!TestSharedOperatorLifetime()) { std::cerr << "Shared operator table or source lifetime failed\n"; return 30; }
     if (!TestOperatorSources()) return 26;
     if (!TestCommitPredicateSet()) return 27;
     if (!CheckDeclaredEncoding())
@@ -444,9 +660,9 @@ int main()
         PrintDiagnostics(diagnostics, layoutWorkspace);
         return 2;
     }
-    if (layoutWorkspace.files.size() != 5)
+    if (layoutWorkspace.files.size() != 8)
     {
-        std::cerr << "Expected five source layout declarations\n";
+        std::cerr << "Expected eight source layout declarations including the formal Events and Decision\n";
         return 3;
     }
 
@@ -470,7 +686,32 @@ int main()
         }
         nativeBindings.insert(nativeBindings.end(), bindings->begin(), bindings->end());
     }
-    if (!RegisterNativeSourceBindings(nativeBindings, templates, parsers, diagnostics)) return 5;
+    SourceId librarySource = 950;
+    for (const auto& path : {"Dillen-Game/units/native/officers.dsource", "Dillen-Game/units/native/operations.dsource"})
+    {
+        std::ifstream input(path, std::ios::binary);
+        if (!input)
+        {
+            std::cerr << "Missing native operator dependency: " << path << '\n';
+            return 5;
+        }
+        SourceBuffer source(librarySource++, path, path,
+            std::string(std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()));
+        ParseArtifact artifact;
+        if (!layoutParsers.Find(kSourceLayoutParser)->parseSource(source, diagnostics, artifact))
+        {
+            PrintDiagnostics(diagnostics, layoutWorkspace);
+            return 5;
+        }
+        const auto* bindings = artifact.As<std::vector<NativeSourceBinding>>();
+        if (!bindings) return 5;
+        nativeBindings.insert(nativeBindings.end(), bindings->begin(), bindings->end());
+    }
+    if (!RegisterNativeSourceBindings(nativeBindings, templates, parsers, diagnostics))
+    {
+        PrintDiagnostics(diagnostics, layoutWorkspace);
+        return 5;
+    }
     templates.Freeze();
     parsers.Freeze();
     if (!catalog.Build(templates, diagnostics))
@@ -498,6 +739,8 @@ int main()
     bool sawUppercaseDisjunction = false;
     bool sawWrapperlessDecision = false;
     bool sawSameNameDecision = false;
+    bool sawFormalDecision = false;
+    bool sawSelectedProvince = false;
     std::size_t interactionCount = 0;
     for (const ParsedFile& file : workspace.files)
     {
@@ -536,7 +779,24 @@ int main()
         if (file.catalog.virtualPath == "decisions/newcorenativeeffectprobe.txt")
         {
             sawSameNameDecision = (*document)->bindingName == "game.decisions.global_flags"
-                && (*document)->interactions.size() == 3 && !(*document)->operators.empty();
+                && (*document)->interactions.size() == 3 && !(*document)->Operators().empty();
+        }
+        if (file.catalog.virtualPath == "decisions/usa.txt")
+        {
+            sawFormalDecision = (*document)->bindingName == "game.decisions.new_deal"
+                && (*document)->interactions.size() == 1
+                && (*document)->interactions.front().identity == "new_deal"
+                && (*document)->interactions.front().layout.commitPredicateFields.size() == 2
+                && std::any_of((*document)->syntax.tokens.begin(), (*document)->syntax.tokens.end(),
+                    [](const auto& token) { return token.text == "gear_up_for_war"; });
+        }
+        if (file.catalog.virtualPath == "events/nuke_events.txt")
+        {
+            sawSelectedProvince = (*document)->bindingName == "game.events.province_notification"
+                && (*document)->interactions.size() == 6 && (*document)->interactions.front().identity == "18050"
+                && (*document)->interactions.front().choices.front().identity == "acknowledge"
+                && std::any_of((*document)->syntax.tokens.begin(), (*document)->syntax.tokens.end(),
+                    [](const auto& token) { return token.text == "18055"; });
         }
         if (!(*document)->structured && !(*document)->interactions.empty())
         {
@@ -548,6 +808,13 @@ int main()
         for (const NativeInteraction& interaction : (*document)->interactions)
         {
             ++interactionCount;
+            if (file.catalog.virtualPath == "events/reoccupationoftherhineland.txt"
+                && (interaction.layout.identityNamespace != "dillen.events" || interaction.choices.size() != 1
+                    || interaction.choices.front().identity != "acknowledge" || (*document)->Operators().empty()))
+            {
+                std::cerr << "Rhineland Event lost executable identity or shared operators\n";
+                return 25;
+            }
             if (!interaction.entry || !interaction.entry->value
                 || interaction.entry->span.begin.source != file.source.Id()
                 || interaction.fields.size()
@@ -692,7 +959,7 @@ int main()
         || !sawNegation || !sawDisjunction
         || !sawUppercaseDisjunction
         || !sawWrapperlessDecision
-        || !sawSameNameDecision || interactionCount != 1517)
+        || !sawSameNameDecision || !sawFormalDecision || !sawSelectedProvince || interactionCount != 1516)
     {
         std::cerr << "Native source classification incomplete: "
             << nativeCount << " documents, " << recoveredCount

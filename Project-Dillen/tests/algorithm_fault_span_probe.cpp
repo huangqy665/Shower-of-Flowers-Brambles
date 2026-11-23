@@ -106,7 +106,7 @@ std::uint32_t LineOfField(const std::string& text, const std::string& field)
     while (std::getline(stream, line))
     {
         ++at;
-        if (line.find("add_field") != std::string::npos
+        if ((line.find("add_field") != std::string::npos || line.find("add_mechanism_field") != std::string::npos)
             && line.find("field = " + field) != std::string::npos)
         {
             return at;
@@ -115,13 +115,13 @@ std::uint32_t LineOfField(const std::string& text, const std::string& field)
     return 0;
 }
 
-kernel::AlgorithmDescriptor ParseAlgorithm()
+kernel::AlgorithmDescriptor ParseAlgorithm(const std::string& text = kText)
 {
     parser::SourceBuffer source(
         kProbeSource,
         "tests/algorithm_fault_span.dalgorithm",
         "tests/algorithm_fault_span.dalgorithm",
-        kText
+        text
     );
     parser::DiagnosticBag diagnostics;
     parser::ParserCursor cursor(source, diagnostics);
@@ -286,6 +286,33 @@ int main()
 
     FrozenRuntimeCatalog catalog;
     RuntimeCompileReport compileReport;
+    const std::string invalidText = R"(
+algorithm_descriptor = {
+    name = dillen.test.fault_span version = 1 backend = declarative deterministic = yes
+    entry_points = { create tick }
+    semantic_program = {
+        create = { effect_block = { scope = { root = invocation } effects = { transition_lifecycle = { state = active } } } }
+        tick = { effect_block = { scope = { root = invocation name = self } effects = {
+            add_mechanism_field = { target = self field = missing value = 1 }
+        } } }
+    }
+}
+)";
+    AlgorithmRegistry invalidAlgorithms;
+    if (invalidAlgorithms.Register(ParseAlgorithm(invalidText)) != AlgorithmRegisterResult::Added) return 10;
+    invalidAlgorithms.Freeze();
+    FrozenRuntimeCatalog rejectedCatalog;
+    RuntimeCompileReport rejectedReport;
+    if (RuntimeCompiler{}.Compile(ruleset, packageLock, sourceLock, mechanismSchemas,
+            components, relationSchemas, staticSchemas, invalidAlgorithms, definitions,
+            entities, relations, staticDefinitions, spawns, capabilities, rejectedCatalog, rejectedReport)
+        || rejectedReport.issues.empty()
+        || rejectedReport.issues.front().sourceSpan.begin.source != kProbeSource
+        || rejectedReport.issues.front().sourceSpan.begin.line != LineOfField(invalidText, "missing"))
+    {
+        std::cerr << "algorithm fault span: compile rejection lost the offending source location\n";
+        return 10;
+    }
     if (!RuntimeCompiler{}.Compile(
             ruleset,
             packageLock,
