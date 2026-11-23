@@ -1,0 +1,91 @@
+presentation_asset = {
+    name = dillen.presentation.player_province.view
+    kind = native_province_panel
+    properties = {
+        window = province_view
+        title_path = text_title
+        close_path = close_button
+        close_action = province.close
+        name_prefix = PROV
+        picture_path = terrain
+        picture_directory = gfx/interface/prov_pictures
+        picture_prefix = provimg_
+        picture_extension = .dds
+        picture_fit = cover
+        terrain_query = province.terrain
+        terrain_sprite_prefix = GFX_terrainimg_
+        building_template = building_member
+        building_sprite_source = item.sprite
+        core_template = prov_claims_entry
+        cores_path = claims
+        adjacent_template = adj_member
+        adjacent_path = adj
+        adjacent_text = adj_text
+        adjacent_icon = adj_icon
+        adjacent_sprite_source = item.adjacent_sprite
+        adjacent_action = province.select
+        adjacency_source = map/source/cache/adjacencies.bin
+        adjacency_source_digest = eb8c3118d2c6d6d76d2848013ac947da53e3072d252b71989ffdf0e5d18cf3f8
+        adjacency_source_format = counted_adjacency_le32_v1
+        flag_directory = gfx/flags/
+        flag_extension = .tga
+        hide_controller_when_owner = yes
+        owner_label = "所有权"
+        controller_label = "控制权"
+        core_label = "核心"
+        adjacent_label = "邻接省份"
+        adjacent_type_gap = "缺少可核实的地理连接类型，不以相邻关系代替可通行判定"
+        missing_text = "—"
+        empty_core_text = "无"
+        building_command_gap = "建设命令尚未绑定稳定项目参数，不能执行"
+        empty_level_frame = 3
+        empty_level_visible = no
+        filled_level_frame = 1
+    }
+    content = {
+        adjacency_type = { value = 0 surface = land sprite = GFX_provinceview_passable title = PV_PASSABLE description = PV_PASSABLE_DESC }
+        adjacency_type = { value = 0 surface = sea sprite = GFX_provinceview_ocean title = PV_OCEAN description = PV_OCEAN_DESC }
+        adjacency_type = { value = 1 sprite = GFX_provinceview_strait title = PV_STRAIT description = PV_STRAIT_DESC }
+        adjacency_type = { value = 2 sprite = GFX_provinceview_river title = PV_RIVER description = PV_RIVER_DESC }
+        adjacency_type = { value = 3 sprite = GFX_provinceview_impassable }
+        value = { path = text_energy query = province.energy }
+        value = { path = text_metal query = province.metal }
+        value = { path = text_raremat query = province.rare_materials }
+        value = { path = text_oil query = province.crude_oil }
+        value = { path = text_manpower query = province.manpower }
+        value = { path = text_leadership query = province.leadership }
+        flag = { path = owner_flag role = owner }
+        flag = { path = occupier_flag role = controller }
+        hidden = { path = underground }
+        hidden = { path = cov_ops }
+        hidden = { path = open_cov_ops }
+        hidden = { path = covert_ops_icon }
+        hidden = { path = cov_ops_points }
+        hidden = { path = allied_cooperation }
+        hidden = { path = set_cooperation }
+        hidden = { path = cooperation_bg }
+        hidden = { path = coop_label }
+        hidden = { path = cooperation_list }
+        hidden = { path = espionage }
+        hidden = { path = text_espionage }
+        hidden = { path = partisans_icon }
+        hidden = { path = text_partisans }
+        hidden = { path = strategic_resource }
+        hidden = { path = day_night }
+        hidden = { path = weather_icon }
+        hidden = { path = temperature_txt }
+        hidden = { path = wind_icon }
+        hidden = { path = wind_status }
+        hidden = { path = ground_status_icon }
+        building = { key = air_base column = buildings_left sprite = GFX_provinceview_air_base }
+        building = { key = naval_base column = buildings_left sprite = GFX_provinceview_naval_base }
+        building = { key = coastal_fort column = buildings_left sprite = GFX_provinceview_coastal_fort }
+        building = { key = land_fort column = buildings_left sprite = GFX_provinceview_land_fort }
+        building = { key = anti_air column = buildings_left sprite = GFX_provinceview_anti_air }
+        building = { key = radar_station column = buildings_right sprite = GFX_provinceview_radar_station }
+        building = { key = nuclear_reactor column = buildings_right sprite = GFX_provinceview_nuclear_reactor }
+        building = { key = rocket_test column = buildings_right sprite = GFX_provinceview_rocket_test }
+        building = { key = industry column = buildings_right sprite = GFX_provinceview_industry }
+        building = { key = infra column = buildings_right sprite = GFX_provinceview_infra }
+    }
+}

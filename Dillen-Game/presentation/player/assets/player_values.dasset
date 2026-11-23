@@ -1,0 +1,25 @@
+presentation_asset = {
+ name = dillen.presentation.player.values
+ kind = gui_query_binding
+ properties = { subject_role = player }
+ queries = {
+  query = { name = player.ic_complete subject = entity component = dillen.country.daily component_version = 1 component_field = capacity_complete cardinality = exactly_one missing = fault }
+  query = { name = player.ic_base subject = entity component = dillen.country.daily component_version = 1 component_field = base_ic cardinality = zero_or_one missing = empty scope = { root = subject name = subject filters = { compare = { left = { field = { source = component component = dillen.country.daily name = base_ic_known context = subject } } op = eq right = yes } } } }
+  query = { name = player.ic_available subject = entity component = dillen.country.daily component_version = 1 component_field = available_ic cardinality = zero_or_one missing = empty scope = { root = subject name = subject filters = { compare = { left = { field = { source = component component = dillen.country.daily name = capacity_known context = subject } } op = eq right = yes } } } }
+  query = { name = player.diplomacy subject = entity result = expression cardinality = exactly_one missing = empty expression = { object_get = { object = { field = { source = component component = dillen.country.stockpiles name = amounts context = subject } } key = diplo_influence value_kind = decimal } } }
+  query = { name = player.espionage subject = entity result = expression cardinality = exactly_one missing = empty expression = { object_get = { object = { field = { source = component component = dillen.country.stockpiles name = amounts context = subject } } key = spies value_kind = decimal } } }
+  query = { name = player.officers_ratio subject = entity component = dillen.country.officers component_version = 1 component_field = ratio cardinality = exactly_one missing = empty }
+  query = { name = player.completed_projects subject = entity result = expression cardinality = exactly_one missing = fault expression = { aggregate = { scope = { root = collection name = project collection = { field = { source = component component = dillen.country.projects name = completed context = subject } } } reduce = count missing = fault } } }
+  query = { name = player.energy subject = entity result = expression cardinality = exactly_one missing = empty expression = { object_get = { object = { field = { source = component component = dillen.country.stockpiles name = amounts context = subject } } key = energy value_kind = decimal } } }
+  query = { name = player.metal subject = entity result = expression cardinality = exactly_one missing = empty expression = { object_get = { object = { field = { source = component component = dillen.country.stockpiles name = amounts context = subject } } key = metal value_kind = decimal } } }
+  query = { name = player.rare_materials subject = entity result = expression cardinality = exactly_one missing = empty expression = { object_get = { object = { field = { source = component component = dillen.country.stockpiles name = amounts context = subject } } key = rare_materials value_kind = decimal } } }
+  query = { name = player.crude_oil subject = entity result = expression cardinality = exactly_one missing = empty expression = { object_get = { object = { field = { source = component component = dillen.country.stockpiles name = amounts context = subject } } key = crude_oil value_kind = decimal } } }
+  query = { name = player.supplies subject = entity result = expression cardinality = exactly_one missing = empty expression = { object_get = { object = { field = { source = component component = dillen.country.stockpiles name = amounts context = subject } } key = supplies value_kind = decimal } } }
+  query = { name = player.fuel subject = entity result = expression cardinality = exactly_one missing = empty expression = { object_get = { object = { field = { source = component component = dillen.country.stockpiles name = amounts context = subject } } key = fuel value_kind = decimal } } }
+  query = { name = player.money subject = entity result = expression cardinality = exactly_one missing = empty expression = { object_get = { object = { field = { source = component component = dillen.country.stockpiles name = amounts context = subject } } key = money value_kind = decimal } } }
+  query = { name = player.manpower subject = entity result = expression cardinality = exactly_one missing = empty expression = { object_get = { object = { field = { source = component component = dillen.country.stockpiles name = amounts context = subject } } key = manpower value_kind = decimal } } }
+  query = { name = player.dissent subject = entity component = dillen.country.sentiment component_version = 1 component_field = dissent cardinality = exactly_one missing = empty }
+  query = { name = player.national_unity subject = entity result = expression cardinality = exactly_one missing = empty expression = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = subject } } key = national_unity value_kind = decimal } } }
+ }
+}
+

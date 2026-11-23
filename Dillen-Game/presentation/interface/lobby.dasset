@@ -1,0 +1,7 @@
+presentation_asset = {
+ name = dillen.presentation.native.lobby
+ kind = gui_source
+ asset = lobby.gui
+ asset_digest = "6a32fb0a98ae91b7439d3dfab19f4fa72aa7e82ed94bfa2abbc8b9ecbc368267"
+ properties = { format = clausewitz_gui_v1 load_order = 236 window_name = lobby }
+}

@@ -1,0 +1,8 @@
+guiBindings = {
+    windowBinding = {
+        name = diplomatic_decision_entry
+        visibleWhen = event.visible
+        widgetBinding = { name = name textSource = event.identity localized = yes }
+        widgetBinding = { name = select_button enabledWhen = event.interactive onClick = event.choose }
+    }
+}

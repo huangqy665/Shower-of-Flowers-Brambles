@@ -1,0 +1,10 @@
+guiBindings = {
+    windowBinding = {
+        name = building_member
+        widgetBinding = { name = building_icon spriteSource = item.sprite spriteSizing = selected }
+    }
+    windowBinding = {
+        name = adj_member
+        widgetBinding = { name = adj_icon spriteSource = item.adjacent_sprite }
+    }
+}

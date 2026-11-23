@@ -1,0 +1,7 @@
+presentation_asset = {
+    name = dillen.presentation.native.diplomacy_layout
+    kind = gui_source
+    asset = country_diplomacy.gui
+    asset_digest = "0ad8fa7b5bbd9c35d94162fa7d5259c9c6002f035ea4671d8aad60d271965ea4"
+    properties = { format = clausewitz_gui_v1 load_order = 223 entry_window = diplomatic_decision_entry }
+}

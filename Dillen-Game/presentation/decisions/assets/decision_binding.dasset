@@ -1,0 +1,5 @@
+presentation_asset = {
+    name = dillen.presentation.decisions.binding
+    kind = gui_source asset = decision_binding.gui asset_digest = "7069cb5a295eaef86cb7b931d9a31aeee090af6814b496f25990a24132a640e8"
+    properties = { format = clausewitz_gui_v1 load_order = 321 entry_window = diplomatic_decision_entry }
+}

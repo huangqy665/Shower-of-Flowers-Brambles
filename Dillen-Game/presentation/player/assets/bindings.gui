@@ -1,0 +1,104 @@
+guiBindings = {
+ windowBinding = {
+  name = topbar visibleWhen = app.world
+  widgetBinding = { name = energy_number textSource = topbar.energy tooltipSource = topbar.energy.tooltip localized = no }
+  widgetBinding = { name = metal_number textSource = topbar.metal tooltipSource = topbar.metal.tooltip localized = no }
+  widgetBinding = { name = raremat_number textSource = topbar.rare_materials tooltipSource = topbar.rare_materials.tooltip localized = no }
+  widgetBinding = { name = oil_number textSource = topbar.crude_oil tooltipSource = topbar.crude_oil.tooltip localized = no }
+  widgetBinding = { name = supplies_number textSource = topbar.supplies tooltipSource = topbar.supplies.tooltip localized = no }
+  widgetBinding = { name = fuel_number textSource = topbar.fuel tooltipSource = topbar.fuel.tooltip localized = no }
+  widgetBinding = { name = money_number textSource = topbar.money tooltipSource = topbar.money.tooltip localized = no }
+  widgetBinding = { name = manpower_number textSource = topbar.manpower tooltipSource = topbar.manpower.tooltip localized = no }
+  widgetBinding = { name = dissent_number textSource = topbar.dissent tooltipSource = topbar.dissent.tooltip localized = no }
+  widgetBinding = { name = national_unity_number textSource = topbar.national_unity tooltipSource = topbar.national_unity.tooltip localized = no }
+  widgetBinding = { name = DateText textSource = app.date }
+  widgetBinding = { name = CountryName textSource = app.player_name localized = no }
+  widgetBinding = { name = ic_number textSource = topbar.ic tooltipSource = topbar.ic.tooltip localized = no }
+  widgetBinding = { name = diplomacy_number textSource = topbar.diplomacy tooltipSource = topbar.diplomacy.tooltip localized = no }
+  widgetBinding = { name = espionage_number textSource = topbar.espionage tooltipSource = topbar.espionage.tooltip localized = no }
+  widgetBinding = { name = leadership_number textSource = topbar.officers tooltipSource = topbar.officers.tooltip localized = no }
+  widgetBinding = { name = icon_energy_small tooltipSource = topbar.energy.tooltip }
+  widgetBinding = { name = icon_metal_small tooltipSource = topbar.metal.tooltip }
+  widgetBinding = { name = icon_raremat_small tooltipSource = topbar.rare_materials.tooltip }
+  widgetBinding = { name = icon_oil_small tooltipSource = topbar.crude_oil.tooltip }
+  widgetBinding = { name = icon_supplies_small tooltipSource = topbar.supplies.tooltip }
+  widgetBinding = { name = icon_fuel_small tooltipSource = topbar.fuel.tooltip }
+  widgetBinding = { name = icon_money_small tooltipSource = topbar.money.tooltip }
+  widgetBinding = { name = icon_manpower tooltipSource = topbar.manpower.tooltip }
+  widgetBinding = { name = icon_dissent tooltipSource = topbar.dissent.tooltip }
+  widgetBinding = { name = icon_national_unity tooltipSource = topbar.national_unity.tooltip }
+  widgetBinding = { name = icon_ic_small tooltipSource = topbar.ic.tooltip }
+  widgetBinding = { name = icon_diplomacy tooltipSource = topbar.diplomacy.tooltip }
+  widgetBinding = { name = icon_espionage tooltipSource = topbar.espionage.tooltip }
+  widgetBinding = { name = icon_leadership tooltipSource = topbar.officers.tooltip }
+  widgetBinding = { name = pause_bg onClick = app.pause }
+  widgetBinding = { name = speed_indicator onClick = app.pause }
+  widgetBinding = { name = button_speedup onClick = app.faster }
+  widgetBinding = { name = button_speeddown onClick = app.slower }
+  widgetBinding = { name = topbar_menubutton onClick = app.menu }
+  widgetBinding = { name = topbar_outlinerbutton onClick = app.country }
+  widgetBinding = { name = topbarbutton_diplo onClick = app.decisions }
+  widgetBinding = { name = topbarbutton_prod onClick = panel.prod }
+  widgetBinding = { name = topbarbutton_tech onClick = panel.tech }
+  widgetBinding = { name = topbarbutton_politics onClick = panel.politics }
+  widgetBinding = { name = topbarbutton_intelligence onClick = panel.intelligence }
+  widgetBinding = { name = topbarbutton_theatre onClick = panel.theatre }
+  widgetBinding = { name = topbarbutton_statistics onClick = panel.statistics }
+ }
+ windowBinding = {
+  name = country_selection_panel visibleWhen = "app.menu && !app.world"
+  widgetBinding = { name = version_label textSource = app.frontend_status localized = no }
+  widgetBinding = { name = multiplayer_menu visibleWhen = no }
+  widgetBinding = { name = multiplayer_connect_menu visibleWhen = no }
+  widgetBinding = { name = easymode_panel visibleWhen = no }
+  widgetBinding = { name = tutorial_panel visibleWhen = no }
+  widgetBinding = { name = settings visibleWhen = no }
+  widgetBinding = { name = mainmenu_panel visibleWhen = yes }
+  widgetBinding = { name = single_player_button enabledWhen = app.idle onClick = app.start }
+  widgetBinding = { name = exit_button path = mainmenu_panel/exit_button onClick = app.quit }
+  widgetBinding = { name = multi_player_button enabledWhen = no }
+  widgetBinding = { name = nudge_button visibleWhen = no }
+  widgetBinding = { name = tutorial_button path = mainmenu_panel/tutorial_button enabledWhen = no }
+  widgetBinding = { name = settings_button enabledWhen = no }
+  widgetBinding = { name = credits_button enabledWhen = no }
+  widgetBinding = { name = gg_micro_button enabledWhen = no }
+  widgetBinding = { name = homepage_button enabledWhen = no }
+  widgetBinding = { name = forum_button enabledWhen = no }
+  widgetBinding = { name = facebook_button enabledWhen = no }
+  widgetBinding = { name = twitter_button enabledWhen = no }
+  widgetBinding = { name = toggle_quick_normal path = mainmenu_panel/toggle_quick_normal enabledWhen = no }
+ }
+ windowBinding = {
+  name = menu visibleWhen = "app.menu && app.world"
+  widgetBinding = { name = menu_panel visibleWhen = "!app.save_page" }
+  widgetBinding = { name = menu_save visibleWhen = app.save_page }
+  widgetBinding = { name = menu_message_settings visibleWhen = no }
+  widgetBinding = { name = menu_save_button enabledWhen = app.command onClick = app.save_page }
+  widgetBinding = { name = menu_options_button enabledWhen = no }
+  widgetBinding = { name = menu_resign_button enabledWhen = no }
+  widgetBinding = { name = menu_message_button enabledWhen = no }
+  widgetBinding = { name = menu_quit_button onClick = app.quit }
+  widgetBinding = { name = menu_close_button onClick = app.resume }
+  widgetBinding = { name = game_name textSource = input.save localized = no }
+  widgetBinding = { name = games enabledWhen = no }
+  widgetBinding = { name = save enabledWhen = app.command onClick = app.save }
+  widgetBinding = { name = cancel onClick = app.save_page_close }
+ }
+ windowBinding = {
+  name = DefaultConfirm visibleWhen = app.overwrite
+  widgetBinding = { name = Title textSource = app.confirm_title localized = no }
+  widgetBinding = { name = Description textSource = app.confirm_description localized = no }
+  widgetBinding = { name = AgreeButton enabledWhen = app.command onClick = app.save_confirm }
+  widgetBinding = { name = DeclineButton onClick = app.save_cancel }
+ }
+ windowBinding = {
+  name = console_wnd visibleWhen = app.console
+  widgetBinding = { name = console_edit textSource = console.input localized = no }
+  widgetBinding = { name = console_list dataSource = console.lines template = console_entry_wnd }
+ }
+ windowBinding = {
+  name = console_entry_wnd
+  widgetBinding = { name = console_text textSource = item.text localized = no }
+ }
+}
+

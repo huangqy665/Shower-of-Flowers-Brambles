@@ -1,0 +1,56 @@
+presentation_asset = {
+    name = dillen.presentation.player_province.values
+    kind = gui_query_binding
+    properties = { subject_role = province }
+    queries = {
+        query = { name = province.source_id subject = entity component = dillen.map.geography component_version = 1 component_field = source_id missing = fault }
+        query = { name = province.terrain subject = entity component = dillen.map.geography component_version = 1 component_field = terrain missing = fault }
+        query = { name = province.levels subject = entity component = dillen.map.buildings component_version = 1 component_field = levels missing = skip }
+        query = {
+            name = province.adjacent_borders subject = entity cardinality = many missing = fault
+            scope = { root = subject name = adjacent steps = { relation = { type = dillen.map.borders direction = both } } }
+            component = dillen.map.geography component_version = 1 component_field = source_id
+        }
+        query = {
+            name = province.adjacent_connections subject = entity cardinality = many missing = fault
+            scope = { root = subject name = adjacent steps = { relation = { type = dillen.map.connection direction = both } } }
+            component = dillen.map.geography component_version = 1 component_field = source_id
+        }
+        query = {
+            name = province.owner subject = entity cardinality = zero_or_one missing = fault
+            scope = { root = subject name = owner steps = { relation = { type = dillen.country.owns_region direction = incoming } } }
+            component = dillen.country.identity component_version = 1 component_field = source_tag
+        }
+        query = {
+            name = province.adjacent_border_surfaces subject = entity cardinality = many missing = fault
+            scope = { root = subject name = adjacent steps = { relation = { type = dillen.map.borders direction = both } } }
+            component = dillen.map.geography component_version = 1 component_field = is_sea
+        }
+        query = {
+            name = province.adjacent_connection_surfaces subject = entity cardinality = many missing = fault
+            scope = { root = subject name = adjacent steps = { relation = { type = dillen.map.connection direction = both } } }
+            component = dillen.map.geography component_version = 1 component_field = is_sea
+        }
+        query = {
+            name = province.country_controller subject = entity cardinality = zero_or_one missing = fault
+            scope = { root = subject name = controller steps = { relation = { type = dillen.country.controls_region direction = incoming } } }
+            component = dillen.country.identity component_version = 1 component_field = source_tag
+        }
+        query = {
+            name = province.rebel_controller subject = entity cardinality = zero_or_one missing = fault
+            scope = { root = subject name = controller steps = { relation = { type = dillen.rebel.controls_region direction = incoming } } }
+            component = dillen.rebel.identity component_version = 1 component_field = source_tag
+        }
+        query = {
+            name = province.cores subject = entity cardinality = many missing = fault
+            scope = { root = subject name = core_holder steps = { relation = { type = dillen.country.core_on_region direction = incoming } } }
+            component = dillen.country.identity component_version = 1 component_field = source_tag
+        }
+        query = { name = province.energy subject = entity result = expression missing = skip expression = { object_get = { object = { field = { source = component component = dillen.map.base_values name = amounts context = subject } } key = energy value_kind = decimal } } }
+        query = { name = province.metal subject = entity result = expression missing = skip expression = { object_get = { object = { field = { source = component component = dillen.map.base_values name = amounts context = subject } } key = metal value_kind = decimal } } }
+        query = { name = province.rare_materials subject = entity result = expression missing = skip expression = { object_get = { object = { field = { source = component component = dillen.map.base_values name = amounts context = subject } } key = rare_materials value_kind = decimal } } }
+        query = { name = province.crude_oil subject = entity result = expression missing = skip expression = { object_get = { object = { field = { source = component component = dillen.map.base_values name = amounts context = subject } } key = crude_oil value_kind = decimal } } }
+        query = { name = province.manpower subject = entity result = expression missing = skip expression = { object_get = { object = { field = { source = component component = dillen.map.base_values name = amounts context = subject } } key = manpower value_kind = decimal } } }
+        query = { name = province.leadership subject = entity result = expression missing = skip expression = { object_get = { object = { field = { source = component component = dillen.map.base_values name = amounts context = subject } } key = leadership value_kind = decimal } } }
+    }
+}

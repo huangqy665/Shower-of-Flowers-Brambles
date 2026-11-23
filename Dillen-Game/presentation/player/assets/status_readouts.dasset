@@ -1,0 +1,86 @@
+presentation_asset = {
+ name = dillen.presentation.player.status_readouts
+ kind = gui_status_readouts
+ properties = {
+  notice_window = alerticon_window
+  notice_icon = alerticon
+  notice_start = alerticon_startposition
+  notice_offset = alerticon_offset
+  missing_text = "—"
+ }
+ content = {
+  reading = { name = topbar.energy widget = energy_number icon = icon_energy_small
+   tooltip = { key = ENERGY_IRO } tooltip = { key = ENERGY_DRO }
+   part = { query = player.energy }
+  }
+  reading = { name = topbar.metal widget = metal_number icon = icon_metal_small
+   tooltip = { key = METAL_IRO } tooltip = { key = METAL_DRO }
+   part = { query = player.metal }
+  }
+  reading = { name = topbar.rare_materials widget = raremat_number icon = icon_raremat_small
+   tooltip = { key = RAREMAT_IRO } tooltip = { key = RAREMAT_DRO }
+   part = { query = player.rare_materials }
+  }
+  reading = { name = topbar.crude_oil widget = oil_number icon = icon_oil_small
+   tooltip = { key = CRUDE_OIL_IRO } tooltip = { key = CRUDE_OIL_DRO }
+   part = { query = player.crude_oil }
+  }
+  reading = { name = topbar.supplies widget = supplies_number icon = icon_supplies_small
+   tooltip = { key = SUPPLIES_IRO } tooltip = { key = SUPPLIES_DRO }
+   part = { query = player.supplies diagnostic = "缺少历史库存或已定义的开局产量；不以零替代。" }
+  }
+  reading = { name = topbar.fuel widget = fuel_number icon = icon_fuel_small
+   tooltip = { key = FUEL_IRO } tooltip = { key = FUEL_DRO }
+   part = { query = player.fuel diagnostic = "首次缺省采用无库存门禁炼油能力×30；原油、IC、科技或修正输入不完整时仍未知。" }
+  }
+  reading = { name = topbar.money widget = money_number icon = icon_money_small
+   tooltip = { key = MONEY_IRO } tooltip = { key = MONEY_DRO }
+   part = { query = player.money precision = 1 diagnostic = "缺少历史库存或完整的国家开局货币产量；基础IC与修正缺口不能以零替代。" }
+  }
+  reading = { name = topbar.manpower widget = manpower_number icon = icon_manpower
+   tooltip = { key = MANPOWER_IRO } tooltip = { key = MANPOWER_DRO }
+   tooltip = { key = MANPOWER_DETAILS_IRO } tooltip = { key = MANPOWER_DETAILS_DRO }
+   part = { query = player.manpower }
+  }
+  reading = { name = topbar.dissent widget = dissent_number icon = icon_dissent
+   tooltip = { key = DISSENT_IRO } tooltip = { key = DISSENT_DRO } tooltip = { key = DISSENTV_IRO }
+   part = { query = player.dissent precision = 1 suffix = "%" }
+  }
+  reading = { name = topbar.national_unity widget = national_unity_number icon = icon_national_unity
+   tooltip = { key = NATIONAL_UNITY_IRO } tooltip = { key = NATIONAL_UNITY_DRO }
+   part = { query = player.national_unity precision = 1 suffix = "%" }
+  }
+  reading = { name = topbar.ic widget = ic_number icon = icon_ic_small separator = "/"
+   tooltip = { key = IC_IRO } tooltip = { key = IC_DRO }
+   tooltip = { key = IC_NUMBER_IRO
+    binding = { token = BASE query = player.ic_base }
+    binding = { token = AVAILABLE query = player.ic_available }
+   }
+   diagnostic = "可用IC为当前已接入机制的实际计算值。完整全国修正、资源预留和租借到账尚有缺口，不等同参考版本的完整经济模型。"
+   part = { query = player.ic_available diagnostic = "必须先完成工业来源和资源约束计算。" }
+   part = { query = player.ic_base }
+  }
+  reading = { name = topbar.diplomacy widget = diplomacy_number icon = icon_diplomacy
+   tooltip = { key = DIPLOINF_IRO } tooltip = { key = DIPLOINF_DRO } tooltip = { key = DIPDETAILS_IRO }
+   part = { query = player.diplomacy diagnostic = "尚缺明确的外交影响力初始化／生产来源。" }
+  }
+  reading = { name = topbar.espionage widget = espionage_number icon = icon_espionage
+   tooltip = { key = ESPIONAGE_IRO } tooltip = { key = ESPIONAGE_DRO }
+   part = { query = player.espionage diagnostic = "尚缺明确的间谍池初始化／生产来源。" }
+  }
+  reading = { name = topbar.officers widget = leadership_number icon = icon_leadership
+   tooltip = { key = OFFICERS_IRO } tooltip = { key = OFFICERS_DRO } tooltip = { key = OFFICER_NUMBER2_IRO }
+   part = { query = player.officers_ratio scale = 100 suffix = "%" diagnostic = "编制、军官需求或历史比例来源不完整；不能默认100%。" }
+  }
+  diagnostic = { name = stock_sources_missing condition = "!topbar.energy.available || !topbar.metal.available || !topbar.rare_materials.available || !topbar.crude_oil.available || !topbar.supplies.available || !topbar.fuel.available || !topbar.money.available" diagnostic = "资源初始化存在缺口；不可用库存不会以零替代。" }
+  diagnostic = { name = industrial_sources_missing condition = "!topbar.ic.available || !player.ic_complete" diagnostic = "工业能力来源尚不完整：可见数值仅覆盖当前已接机制；缺失项不当作已完成。" detail = topbar.ic }
+  diagnostic = { name = officer_sources_missing condition = "!topbar.officers.available" diagnostic = "军官比例尚不能确定。" detail = topbar.officers }
+  diagnostic = { name = political_sources_missing condition = "!topbar.diplomacy.available || !topbar.espionage.available" diagnostic = "外交影响力或间谍池初始化缺失；没有在客户端补零。" }
+  diagnostic = { name = pending_choices condition = "player.pending_choices != 0" diagnostic = "有已送达的交互等待玩家选择；时间不会自动暂停。" }
+  diagnostic = { name = completed_projects condition = "player.completed_projects.available && player.completed_projects != 0" diagnostic = "已完工项目总数不等于可部署部队数；内部生产面板尚待接线。" }
+  notice = { name = national_decisions condition = player.decisions_available frame = 13 action = app.decisions
+   tooltip = { key = alert_national_decisions_instant }
+   tooltip = { key = alert_national_decisions_delayed binding = { token = LIST source = player.decisions_list } }
+  }
+ }
+}

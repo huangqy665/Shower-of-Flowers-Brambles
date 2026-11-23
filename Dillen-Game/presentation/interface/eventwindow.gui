@@ -243,3 +243,64 @@ guiTypes = {
 	    }
     }
 }
+bg_event_temp = {
+	name = temp_generic
+	default = yes
+	guiTypes = {
+		windowType = {
+			name = "EventWindow"
+			backGround = "Background"
+			position = { x = 112 y = 84 }
+			size = { x = 464 y = 556 }
+			moveable = 1
+			fullScreen = no
+			guiButtonType = {
+				name = "Background"
+				quadTextureSprite = "GFX_bg_event_generic"
+			}
+			textBoxType = {
+				name = "Title"
+				position = { x = 40 y = 24 }
+				font = "Arial16_black"
+				maxWidth = 392
+				maxHeight = 36
+				alignment = center
+			}
+			textBoxType = {
+				name = "Subtitle"
+				position = { x = 40 y = 62 }
+				font = "Arial14_black"
+				maxWidth = 392
+				maxHeight = 16
+				alignment = center
+			}
+			iconType = {
+				name = "event_images"
+				spriteType = "GFX_event_no_image"
+				position = { x = 40 y = 86 }
+				size = { x = 392 y = 156 }
+				scaleMode = contain
+				Orientation = "UPPER_LEFT"
+			}
+			instantTextBoxType = {
+				name = "Description"
+				position = { x = 40 y = 252 }
+				font = "Arial14_black"
+				maxWidth = 392
+				maxHeight = 220
+				format = left
+			}
+		}
+		guiButtonType = {
+			name = "EventOptionButton"
+			position = { x = 107 y = 482 }
+			quadTextureSprite = "GFX_button_standard_511"
+			buttonFont = "Arial12_black"
+			alignment = center
+		}
+		positionType = {
+			name = "event_option_offset"
+			position = { x = 107 y = 30 }
+		}
+	}
+}

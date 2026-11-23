@@ -1,0 +1,12 @@
+presentation_asset = {
+    name = dillen.presentation.player_province.building_definitions
+    kind = gui_query_binding
+    properties = { subject_role = world }
+    queries = {
+        query = {
+            name = province.building_keys subject = world result = static_definition cardinality = many missing = fault
+            scope = { root = static_definition_type definition_type = dillen.building.definition name = building }
+            definition_type = dillen.building.definition field = source_key
+        }
+    }
+}

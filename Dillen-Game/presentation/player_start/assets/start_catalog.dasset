@@ -1,0 +1,10 @@
+presentation_asset = {
+ name = dillen.presentation.player_start.catalog
+ kind = player_start_catalog
+ properties = {
+  bookmarks = common/bookmarks.txt
+  countries = common/countries.txt
+  flag_directory = presentation/gfx/flags
+  flag_extension = .tga
+ }
+}

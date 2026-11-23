@@ -1,0 +1,35 @@
+guiBindings = {
+    windowBinding = {
+        name = country_diplomacy
+        visibleWhen = decisions.open
+        widgetBinding = { name = close_button onClick = player.decisions.close }
+        widgetBinding = { name = decisions_listbox dataSource = player.decisions.rows }
+        widgetBinding = { name = headline_diplo localized = yes }
+        widgetBinding = { name = cgm_diplo_bg visibleWhen = no }
+        widgetBinding = { name = country_info visibleWhen = no }
+        widgetBinding = { name = automation_setting visibleWhen = no }
+        widgetBinding = { name = mode_arrow_left enabledWhen = no }
+        widgetBinding = { name = mode_arrow_right enabledWhen = no }
+        widgetBinding = { name = alignment enabledWhen = no }
+        widgetBinding = { name = country_listbox enabledWhen = no }
+        widgetBinding = { name = drift_list enabledWhen = no }
+        widgetBinding = { name = diploaction_list enabledWhen = no }
+        widgetBinding = { name = trade_automate_checkbox enabledWhen = no }
+        widgetBinding = { name = sortby_name_button enabledWhen = no }
+        widgetBinding = { name = sortby_threat_button enabledWhen = no }
+        widgetBinding = { name = sortby_energy_button enabledWhen = no }
+        widgetBinding = { name = sortby_metal_button enabledWhen = no }
+        widgetBinding = { name = sortby_raremet_button enabledWhen = no }
+        widgetBinding = { name = sortby_oil_button enabledWhen = no }
+        widgetBinding = { name = sortby_supplies_button enabledWhen = no }
+        widgetBinding = { name = sortby_fuel_button enabledWhen = no }
+        widgetBinding = { name = sortby_money_button enabledWhen = no }
+    }
+    windowBinding = {
+        name = diplomatic_decision_entry
+        visibleWhen = decision.visible
+        widgetBinding = { name = name textSource = decision.title localized = no onClick = player.decisions.inspect }
+        widgetBinding = { name = info_icon onClick = player.decisions.inspect }
+        widgetBinding = { name = select_button enabledWhen = event.interactive onClick = player.decisions.submit }
+    }
+}

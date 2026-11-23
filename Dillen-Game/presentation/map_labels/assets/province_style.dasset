@@ -1,0 +1,29 @@
+presentation_asset = {
+    name = dillen.presentation.map_labels.province
+    kind = map_text_layer
+    properties = {
+        rows_asset = dillen.presentation.map_labels.province_values
+        rows_query = map_labels.province_ids
+        subject_role = map_labels_world
+        font_asset = dillen.presentation.font.arial45chi
+        font_style = tahoma_60
+        font_filter = linear
+        visibility = flat_map
+        fade_milliseconds = 1500
+        localization_prefix = PROV
+        anchor = entity_centroid
+        collision = stable_id
+        priority = 10
+        z_order = -100
+        query_budget = 2000000
+    }
+    content = {
+        band = {
+            distance_min = 0.0
+            distance_max = 100.0
+            font_pixels = 24
+            padding_pixels = 4
+            max_labels = 512
+        }
+    }
+}

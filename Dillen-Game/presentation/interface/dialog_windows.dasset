@@ -1,0 +1,7 @@
+presentation_asset = {
+    name = dillen.presentation.native.dialog_windows
+    kind = gui_source
+    asset = eu3dialog.gui
+    asset_digest = "bbb89905f187466648633947c45be4f508a55bcf0f90da14c3baac73de8c44ed"
+    properties = { format = clausewitz_gui_v1 load_order = 234 window_name = DefaultConfirm }
+}

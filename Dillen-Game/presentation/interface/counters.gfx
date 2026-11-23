@@ -473,7 +473,7 @@ spriteType = {
 spriteType = {
 	norefcount = yes
 	  name = "GFX_counter_size"
-	  texturefile = "gfx\\mapitems\\counterarmysize.tga"
+	  texturefile = "gfx\\mapitems\\counterarmysize.dds"
 	  noOfFrames = 6
 	  norefcount = yes
 		transparencecheck = yes
@@ -1357,7 +1357,7 @@ spriteType = {
 spriteType = {
 	norefcount = yes
 	  name = "GFX_counter_mountain_gun_brigade"
-	  texturefile = "gfx/mapitems/counters/mountain_gun_brigade.dds"
+	  texturefile = "gfx/mapitems/counters/alpine_artillery_brigade.dds"
 	  noOfFrames = 1
 	  norefcount = yes
 }
@@ -1365,14 +1365,14 @@ spriteType = {
 spriteType = {
 	norefcount = yes
 	  name = "GFX_map_counter_mountain_gun_brigade"
-	  texturefile = "gfx/mapitems/mapcounters/mountain_gun_brigade.dds"
+	  texturefile = "gfx/mapitems/mapcounters/alpine_artillery_brigade.dds"
 	  noOfFrames = 1
 	  norefcount = yes
 }
 spriteType = {
 	norefcount = yes
 	  name = "GFX_small_counter_mountain_gun_brigade"
-	  texturefile = "gfx/mapitems/smallcounters/mountain_gun_brigade.dds"
+	  texturefile = "gfx/mapitems/smallcounters/alpine_artillery_brigade.dds"
 	  noOfFrames = 1
 	  norefcount = yes
 }

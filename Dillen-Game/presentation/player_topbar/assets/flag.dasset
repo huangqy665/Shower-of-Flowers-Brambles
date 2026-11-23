@@ -1,0 +1,24 @@
+presentation_asset = {
+    name = dillen.presentation.player_topbar.flag
+    kind = gui_query_binding
+    properties = {
+        subject_role = player
+        flag_window = topbar
+        flag_widget = player_flag
+        flag_sprite = GFX_topbarflag
+        flag_query = player.topbar_flag_tag
+        flag_directory = gfx/flags
+        flag_extension = .tga
+    }
+    queries = {
+        query = {
+            name = player.topbar_flag_tag
+            subject = entity
+            component = dillen.country.identity
+            component_version = 1
+            component_field = source_tag
+            cardinality = exactly_one
+            missing = fault
+        }
+    }
+}

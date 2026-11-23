@@ -1,0 +1,7 @@
+presentation_asset = {
+    name = dillen.presentation.player_province.native_layout
+    kind = gui_source
+    asset = "province_interface.gui"
+    asset_digest = "773da8c66624968c51ba82189baf0bc04db82b8373438556167156bafd417e16"
+    properties = { format = clausewitz_gui_v1 load_order = 270 entry_window = province_view }
+}

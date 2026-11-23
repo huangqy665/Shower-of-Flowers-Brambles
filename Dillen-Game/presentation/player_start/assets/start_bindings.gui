@@ -1,0 +1,43 @@
+guiBindings = {
+ windowBinding = {
+  name = country_selection_panel visibleWhen = "app.menu && !app.world && !app.start_page"
+  widgetBinding = { name = single_player_button enabledWhen = app.idle onClick = app.start_setup }
+ }
+ windowBinding = {
+  name = lobby visibleWhen = app.start_page
+  widgetBinding = { name = multiplayer visibleWhen = no }
+  widgetBinding = { name = save_games visibleWhen = no }
+  widgetBinding = { name = scenarios visibleWhen = no }
+  widgetBinding = { name = cgm_bookmarks visibleWhen = no }
+  widgetBinding = { name = frontend_chat_bg visibleWhen = app.start_page }
+  widgetBinding = { name = lobby_chat_edit visibleWhen = no }
+  widgetBinding = { name = chatlog visibleWhen = app.start_page }
+  widgetBinding = { name = scenario_tab enabledWhen = no }
+  widgetBinding = { name = cgm_tab enabledWhen = no }
+  widgetBinding = { name = savedgame_tab enabledWhen = no }
+  widgetBinding = { name = victoryconditions_button enabledWhen = no }
+  widgetBinding = { name = newgame_tab enabledWhen = app.idle onClick = app.start_preview }
+  widgetBinding = { name = bookmarks_list path = bookmarks/bookmarks_list enabledWhen = app.idle dataSource = start.bookmarks }
+  widgetBinding = { name = year_label textSource = start.heading localized = no }
+  widgetBinding = { name = select_label textSource = start.status localized = no }
+  widgetBinding = { name = selected_nation_label textSource = start.country_title localized = no }
+  widgetBinding = { name = selected_fog textSource = start.country_status localized = no }
+  widgetBinding = { name = player_shield enabledWhen = yes }
+  widgetBinding = { name = head_of_state textSource = start.head_of_state localized = no }
+  widgetBinding = { name = photo_head_of_state visibleWhen = no }
+  widgetBinding = { name = icon_factions visibleWhen = no }
+  widgetBinding = { name = wars_label visibleWhen = no }
+  widgetBinding = { name = play_button enabledWhen = start.ready onClick = app.start }
+  widgetBinding = { name = back_button enabledWhen = app.idle onClick = app.start_back }
+ }
+ windowBinding = {
+  name = chat_entry_other
+  widgetBinding = { name = text textSource = start.description localized = no wrap = yes }
+ }
+ windowBinding = {
+  name = bookmark_entry
+  widgetBinding = { name = bookmark spriteSource = item.icon spriteSizing = selected onClick = app.start_bookmark }
+  widgetBinding = { name = title textSource = item.title localized = no }
+  widgetBinding = { name = date textSource = item.date localized = no }
+ }
+}
