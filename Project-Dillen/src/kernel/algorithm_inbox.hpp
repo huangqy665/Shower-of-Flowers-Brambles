@@ -12,6 +12,10 @@ namespace dillen::persistence {
 class RuntimePersistenceService;
 }
 
+namespace dillen::world {
+struct WorldMemoryInspector;
+}
+
 namespace dillen::kernel {
 
 struct ScheduledAlgorithmEvent
@@ -58,6 +62,7 @@ public:
 
 private:
     friend class persistence::RuntimePersistenceService;
+    friend struct world::WorldMemoryInspector;
 
     void SortPending();
 

@@ -1,12 +1,26 @@
 #include "world_transaction_executor.hpp"
+#include "context_call.hpp"
 
 #include <algorithm>
 #include <set>
+#include <stdexcept>
 #include <utility>
 
 namespace dillen::world {
 
 namespace {
+
+struct WorldCommandRange
+{
+    const std::vector<kernel::WorldCommand>& commands;
+    std::size_t first;
+    std::size_t count;
+
+    const kernel::WorldCommand& operator[](std::size_t index) const
+    {
+        return commands[first + index];
+    }
+};
 
 kernel::WorldTransactionResult Failure(
     kernel::WorldTransactionStatus status,
@@ -114,6 +128,58 @@ bool IsMechanismInstanceReferenced(
     return false;
 }
 
+bool ValidateCallReferences(
+    const kernel::MechanismValue& value,
+    const EntityRegistry& entities,
+    const RelationIndex& relations,
+    const kernel::MechanismInstanceStore& mechanisms,
+    const kernel::FrozenRuntimeCatalog& catalog,
+    std::size_t depth = 0
+)
+{
+    if (depth > 64) return false;
+    if (const auto* reference = std::get_if<kernel::MechanismReference>(&value.data))
+    {
+        if (!reference->value || !reference->type) return false;
+        switch (reference->kind)
+        {
+        case kernel::MechanismReferenceKind::Entity:
+        {
+            const auto* entity = entities.Find(kernel::EntityId{reference->value});
+            return entity && (!reference->type || entity->type.value == reference->type);
+        }
+        case kernel::MechanismReferenceKind::MechanismInstance:
+        {
+            const auto* instance = mechanisms.Find(kernel::MechanismInstanceId{reference->value});
+            return instance && (!reference->type || instance->type.value == reference->type);
+        }
+        case kernel::MechanismReferenceKind::MechanismDefinition:
+            return catalog.FindDefinition(kernel::MechanismDefinitionId{reference->value}) != nullptr;
+        case kernel::MechanismReferenceKind::Relation:
+        {
+            const auto* relation = relations.Find(kernel::RelationId{reference->value});
+            return relation && (!reference->type || relation->type.value == reference->type);
+        }
+        case kernel::MechanismReferenceKind::StaticDefinition:
+        {
+            const auto* definition = catalog.FindStaticDefinition(kernel::StaticDefinitionId{reference->value});
+            return definition && (!reference->type || definition->type.value == reference->type);
+        }
+        case kernel::MechanismReferenceKind::Resource:
+        case kernel::MechanismReferenceKind::Custom:
+            return reference->type != 0;
+        }
+        return false;
+    }
+    if (const auto* list = std::get_if<kernel::MechanismValue::List>(&value.data))
+        for (const auto& member : *list)
+            if (!ValidateCallReferences(member, entities, relations, mechanisms, catalog, depth + 1)) return false;
+    if (const auto* object = std::get_if<kernel::MechanismValue::Object>(&value.data))
+        for (const auto& member : *object)
+            if (!ValidateCallReferences(member.second, entities, relations, mechanisms, catalog, depth + 1)) return false;
+    return true;
+}
+
 bool IsEntityReferenced(
     kernel::EntityId target,
     const kernel::MechanismInstanceStore& mechanisms
@@ -150,9 +216,10 @@ kernel::WorldTransactionResult ApplyToStores(
     kernel::MechanismInstanceStore& mechanisms,
     kernel::AlgorithmInbox& algorithmInbox,
     kernel::DeterministicRngRegistry& rngStreams,
-    const kernel::WorldTransaction& transaction,
+    const WorldCommandRange& commands,
     const kernel::FrozenRuntimeCatalog& catalog,
-    std::uint64_t currentTick
+    std::uint64_t currentTick,
+    bool recordChanges = true
 )
 {
     using namespace kernel;
@@ -160,38 +227,48 @@ kernel::WorldTransactionResult ApplyToStores(
     result.mechanism.status = MechanismTransactionStatus::Committed;
     std::set<MechanismInstanceId> changedMechanisms;
 
-    for (std::size_t index = 0; index < transaction.commands.size(); ++index)
+    for (std::size_t index = 0; index < commands.count; ++index)
     {
-        const WorldCommand& command = transaction.commands[index];
-        if (const auto* operation =
-            std::get_if<EntityCreateCommand>(&command.payload))
+        const WorldCommand& command = commands[index];
+        const auto* create = std::get_if<EntityCreateCommand>(&command.payload);
+        const auto* instantiate =
+            std::get_if<EntityInstantiateCommand>(&command.payload);
+        if (create != nullptr || instantiate != nullptr)
         {
+            const EntityDefinitionId definitionId = create != nullptr
+                ? create->definition : instantiate->definition;
+            const std::uint64_t ordinal = create != nullptr
+                ? 0 : instantiate->ordinal;
             EntityId entity;
             if (entities.CreateFromDefinition(
-                    operation->definition,
+                    definitionId,
                     catalog,
-                    entity) != EntityCreateResult::Created)
+                    entity,
+                    ordinal) != EntityCreateResult::Created)
             {
                 return Failure(
                     WorldTransactionStatus::EntityRejected,
                     index,
-                    operation->definition.value
+                    definitionId.value
                 );
             }
             const CompiledEntityDefinition* definition =
-                catalog.FindEntityDefinition(operation->definition);
+                catalog.FindEntityDefinition(definitionId);
             if (definition == nullptr)
             {
                 return Failure(
                     WorldTransactionStatus::EntityRejected,
                     index,
-                    operation->definition.value
+                    definitionId.value
                 );
             }
-            result.changes.emplace_back(EntityCreatedChange{
-                entity,
-                operation->definition
-            });
+            if (recordChanges)
+            {
+                result.changes.emplace_back(EntityCreatedChange{
+                    entity,
+                    definitionId
+                });
+            }
             for (const CompiledEntityComponentDefinition& component
                 : definition->components)
             {
@@ -204,10 +281,13 @@ kernel::WorldTransactionResult ApplyToStores(
                         component.type.value
                     );
                 }
-                result.changes.emplace_back(ComponentAttachedChange{
-                    entity,
-                    component.type
-                });
+                if (recordChanges)
+                {
+                    result.changes.emplace_back(ComponentAttachedChange{
+                        entity,
+                        component.type
+                    });
+                }
             }
             continue;
         }
@@ -227,20 +307,26 @@ kernel::WorldTransactionResult ApplyToStores(
             for (RelationRecord& removed
                 : relations.RemoveConnected(operation->entity))
             {
-                result.changes.emplace_back(RelationRemovedChange{
-                    removed.id,
-                    removed.type,
-                    removed.source,
-                    removed.target
-                });
+                if (recordChanges)
+                {
+                    result.changes.emplace_back(RelationRemovedChange{
+                        removed.id,
+                        removed.type,
+                        removed.source,
+                        removed.target
+                    });
+                }
             }
             for (ComponentRecord& removed
                 : components.RemoveOwner(operation->entity))
             {
-                result.changes.emplace_back(ComponentDetachedChange{
-                    removed.owner,
-                    removed.type
-                });
+                if (recordChanges)
+                {
+                    result.changes.emplace_back(ComponentDetachedChange{
+                        removed.owner,
+                        removed.type
+                    });
+                }
             }
             EntityRecord removed;
             if (entities.Remove(operation->entity, removed)
@@ -252,16 +338,19 @@ kernel::WorldTransactionResult ApplyToStores(
                     operation->entity.value
                 );
             }
-            result.changes.emplace_back(EntityDestroyedChange{
-                removed.id,
-                removed.definition
-            });
+            if (recordChanges)
+            {
+                result.changes.emplace_back(EntityDestroyedChange{
+                    removed.id,
+                    removed.definition
+                });
+            }
             continue;
         }
         if (const auto* operation =
             std::get_if<ComponentSetFieldCommand>(&command.payload))
         {
-            MechanismValue previous;
+            SharedMechanismValue previous;
             const ComponentFieldSetResult updated = components.SetField(
                 operation->owner,
                 operation->component,
@@ -269,7 +358,8 @@ kernel::WorldTransactionResult ApplyToStores(
                 operation->value,
                 entities,
                 catalog,
-                previous
+                previous,
+                recordChanges
             );
             if (updated != ComponentFieldSetResult::Updated
                 && updated != ComponentFieldSetResult::Unchanged)
@@ -280,7 +370,7 @@ kernel::WorldTransactionResult ApplyToStores(
                     operation->owner.value
                 );
             }
-            if (updated == ComponentFieldSetResult::Updated)
+            if (recordChanges && updated == ComponentFieldSetResult::Updated)
             {
                 result.changes.emplace_back(ComponentFieldChange{
                     operation->owner,
@@ -310,12 +400,15 @@ kernel::WorldTransactionResult ApplyToStores(
                     operation->type.value
                 );
             }
-            result.changes.emplace_back(RelationAddedChange{
-                relation,
-                operation->type,
-                operation->source,
-                operation->target
-            });
+            if (recordChanges)
+            {
+                result.changes.emplace_back(RelationAddedChange{
+                    relation,
+                    operation->type,
+                    operation->source,
+                    operation->target
+                });
+            }
             continue;
         }
         if (const auto* operation =
@@ -331,12 +424,15 @@ kernel::WorldTransactionResult ApplyToStores(
                     operation->relation.value
                 );
             }
-            result.changes.emplace_back(RelationRemovedChange{
-                removed.id,
-                removed.type,
-                removed.source,
-                removed.target
-            });
+            if (recordChanges)
+            {
+                result.changes.emplace_back(RelationRemovedChange{
+                    removed.id,
+                    removed.type,
+                    removed.source,
+                    removed.target
+                });
+            }
             continue;
         }
         if (const auto* operation =
@@ -368,10 +464,13 @@ kernel::WorldTransactionResult ApplyToStores(
                 );
             }
             changedMechanisms.insert(instance);
-            result.changes.emplace_back(MechanismSpawnedChange{
-                instance,
-                operation->spawn
-            });
+            if (recordChanges)
+            {
+                result.changes.emplace_back(MechanismSpawnedChange{
+                    instance,
+                    operation->spawn
+                });
+            }
             continue;
         }
         if (const auto* operation =
@@ -411,16 +510,19 @@ kernel::WorldTransactionResult ApplyToStores(
                 result.mechanism = std::move(mechanism);
                 return result;
             }
-            for (const MechanismChange& change : mechanism.changes)
+            if (recordChanges)
             {
-                result.mechanism.changes.push_back(change);
-                std::visit(
-                    [&result](const auto& value)
-                    {
-                        result.changes.emplace_back(value);
-                    },
-                    change
-                );
+                for (const MechanismChange& change : mechanism.changes)
+                {
+                    result.mechanism.changes.push_back(change);
+                    std::visit(
+                        [&result](const auto& value)
+                        {
+                            result.changes.emplace_back(value);
+                        },
+                        change
+                    );
+                }
             }
             if (!mechanism.changes.empty())
             {
@@ -432,9 +534,12 @@ kernel::WorldTransactionResult ApplyToStores(
                 for (ScheduledAlgorithmEvent& removed
                     : algorithmInbox.CancelTarget(operation->target))
                 {
-                    result.changes.emplace_back(
-                        ScheduledEventCancelledChange{std::move(removed)}
-                    );
+                    if (recordChanges)
+                    {
+                        result.changes.emplace_back(
+                            ScheduledEventCancelledChange{std::move(removed)}
+                        );
+                    }
                 }
             }
             continue;
@@ -442,7 +547,12 @@ kernel::WorldTransactionResult ApplyToStores(
         if (const auto* operation =
             std::get_if<ScheduledEventScheduleCommand>(&command.payload))
         {
-            if (operation->dueTick <= currentTick
+            const bool contextCall = operation->type == ContextCallEventType();
+            if ((contextCall && (operation->dueTick < currentTick
+                    || !ValidateCallReferences(operation->payload, entities, relations, mechanisms, catalog)
+                    || !ValidateContextCall(
+                    ScheduledAlgorithmEvent{0, operation->type, operation->target, operation->dueTick, operation->priority, operation->payload}, catalog)))
+                || (!contextCall && operation->dueTick <= currentTick)
                 || (operation->target
                     && mechanisms.Find(operation->target) == nullptr))
             {
@@ -483,9 +593,12 @@ kernel::WorldTransactionResult ApplyToStores(
                     operation->type.value
                 );
             }
-            result.changes.emplace_back(
-                ScheduledEventAddedChange{*scheduled}
-            );
+            if (recordChanges)
+            {
+                result.changes.emplace_back(
+                    ScheduledEventAddedChange{*scheduled}
+                );
+            }
             continue;
         }
         if (const auto* operation =
@@ -500,9 +613,12 @@ kernel::WorldTransactionResult ApplyToStores(
                     operation->sequence
                 );
             }
-            result.changes.emplace_back(ScheduledEventCancelledChange{
-                std::move(removed)
-            });
+            if (recordChanges)
+            {
+                result.changes.emplace_back(ScheduledEventCancelledChange{
+                    std::move(removed)
+                });
+            }
             continue;
         }
         if (const auto* operation =
@@ -560,9 +676,12 @@ kernel::WorldTransactionResult ApplyToStores(
                     delivered = false;
                     return;
                 }
-                result.changes.emplace_back(
-                    ScheduledEventAddedChange{*scheduled}
-                );
+                if (recordChanges)
+                {
+                    result.changes.emplace_back(
+                        ScheduledEventAddedChange{*scheduled}
+                    );
+                }
             };
 
             if (operation->targetInstance)
@@ -619,10 +738,13 @@ kernel::WorldTransactionResult ApplyToStores(
                     operation->stream.value
                 );
             }
-            result.changes.emplace_back(RngStreamCreatedChange{
-                operation->stream,
-                operation->seed
-            });
+            if (recordChanges)
+            {
+                result.changes.emplace_back(RngStreamCreatedChange{
+                    operation->stream,
+                    operation->seed
+                });
+            }
             continue;
         }
 
@@ -640,15 +762,18 @@ kernel::WorldTransactionResult ApplyToStores(
                 operation.stream.value
             );
         }
-        result.changes.emplace_back(RngStreamAdvancedChange{
-            operation.stream,
-            operation.expectedDrawCount,
-            operation.expectedDrawCount + operation.count
-        });
+        if (recordChanges)
+        {
+            result.changes.emplace_back(RngStreamAdvancedChange{
+                operation.stream,
+                operation.expectedDrawCount,
+                operation.expectedDrawCount + operation.count
+            });
+        }
     }
 
-    result.commandIndex = transaction.commands.size();
-    result.mechanism.commandIndex = transaction.commands.size();
+    result.commandIndex = commands.count;
+    result.mechanism.commandIndex = commands.count;
     result.mechanism.changedInstances = changedMechanisms.size();
     return result;
 }
@@ -662,7 +787,59 @@ kernel::WorldTransactionResult WorldTransactionExecutor::Apply(
     std::uint64_t currentTick
 ) const
 {
+    return ApplyInternal(world, transaction.commands, 0, transaction.commands.size(),
+        catalog, currentTick, true);
+}
+
+StagedWorldTransactionResult WorldTransactionExecutor::ApplyStaged(
+    AuthoritativeWorld& world,
+    const kernel::WorldTransaction& transaction,
+    const kernel::FrozenRuntimeCatalog& catalog,
+    std::uint64_t currentTick
+) const
+{
+    return ApplyStaged(world, transaction.commands, 0, transaction.commands.size(),
+        catalog, currentTick);
+}
+
+StagedWorldTransactionResult WorldTransactionExecutor::ApplyStaged(
+    AuthoritativeWorld& world,
+    const std::vector<kernel::WorldCommand>& commands,
+    std::size_t first,
+    std::size_t count,
+    const kernel::FrozenRuntimeCatalog& catalog,
+    std::uint64_t currentTick
+) const
+{
+    const auto result = ApplyInternal(world, commands, first, count, catalog, currentTick, false);
+    return {
+        result.status,
+        result.commandIndex,
+        result.subject,
+        {
+            result.mechanism.status,
+            result.mechanism.commandIndex,
+            result.mechanism.target,
+            result.mechanism.changedInstances
+        }
+    };
+}
+
+kernel::WorldTransactionResult WorldTransactionExecutor::ApplyInternal(
+    AuthoritativeWorld& world,
+    const std::vector<kernel::WorldCommand>& commands,
+    std::size_t first,
+    std::size_t count,
+    const kernel::FrozenRuntimeCatalog& catalog,
+    std::uint64_t currentTick,
+    bool recordChanges
+) const
+{
     using namespace kernel;
+    if (first > commands.size() || count > commands.size() - first)
+    {
+        throw std::out_of_range("world transaction command range is out of bounds");
+    }
     if (!catalog.IsFrozen())
     {
         return Failure(WorldTransactionStatus::RuntimeCatalogNotFrozen, 0, 0);
@@ -686,9 +863,10 @@ kernel::WorldTransactionResult WorldTransactionExecutor::Apply(
         mechanisms,
         algorithmInbox,
         rngStreams,
-        transaction,
+        WorldCommandRange{commands, first, count},
         catalog,
-        currentTick
+        currentTick,
+        recordChanges
     );
     if (!result)
     {
@@ -760,7 +938,7 @@ kernel::WorldTransactionResult WorldTransactionBatch::Apply(
         mechanisms_,
         algorithmInbox_,
         rngStreams_,
-        transaction,
+        WorldCommandRange{transaction.commands, 0, transaction.commands.size()},
         catalog_,
         currentTick_
     );

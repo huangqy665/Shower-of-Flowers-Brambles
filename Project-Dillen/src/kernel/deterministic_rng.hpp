@@ -12,6 +12,12 @@ namespace dillen::persistence {
 class RuntimePersistenceService;
 }
 
+namespace dillen::world {
+struct WorldMemoryInspector;
+}
+
+namespace dillen::runtime { class WorldQuerySnapshot; }
+
 namespace dillen::kernel {
 
 struct DeterministicRngStream
@@ -57,6 +63,7 @@ public:
 
 private:
     friend class persistence::RuntimePersistenceService;
+    friend struct world::WorldMemoryInspector;
 
     // Copy-on-write. Copying the registry shares the payload and costs a
     // refcount bump; the first write through a shared handle clones it. The
@@ -103,6 +110,7 @@ public:
     std::uint64_t Preview(RngStreamId stream, std::uint64_t offset) const;
 
 private:
+    friend class runtime::WorldQuerySnapshot;
     DeterministicRngRegistry registry_;
     std::uint64_t tick_ = 0;
     std::uint64_t revision_ = 0;

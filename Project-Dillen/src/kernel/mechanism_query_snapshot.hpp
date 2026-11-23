@@ -7,6 +7,8 @@
 
 #include "mechanism_instance_store.hpp"
 
+namespace dillen::runtime { class WorldQuerySnapshot; }
+
 namespace dillen::kernel {
 
 // Holds the store by value. The store is copy-on-write, so publishing is a
@@ -45,6 +47,7 @@ public:
     const MechanismInstanceStore::InstanceMap& All() const noexcept;
 
 private:
+    friend class runtime::WorldQuerySnapshot;
     MechanismInstanceStore instances_;
     std::uint64_t tick_ = 0;
     std::uint64_t revision_ = 0;

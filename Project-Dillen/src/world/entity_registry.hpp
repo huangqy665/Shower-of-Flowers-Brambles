@@ -1,11 +1,12 @@
 #pragma once
 
 #include <cstddef>
-#include <map>
+#include <cstdint>
 #include <vector>
 #include <memory>
 
 #include "frozen_runtime_catalog.hpp"
+#include "ordered_shared_map.hpp"
 
 namespace dillen::persistence {
 class RuntimePersistenceService;
@@ -13,11 +14,14 @@ class RuntimePersistenceService;
 
 namespace dillen::world {
 
+struct WorldMemoryInspector;
+
 struct EntityRecord
 {
     kernel::EntityId id;
     kernel::EntityDefinitionId definition;
     kernel::EntityTypeId type;
+    std::uint64_t creationOrdinal = 0;
 };
 
 enum class EntityCreateResult
@@ -37,12 +41,13 @@ enum class EntityRemoveResult
 class EntityRegistry
 {
 public:
-    using EntityMap = std::map<kernel::EntityId, EntityRecord>;
+    using EntityMap = kernel::OrderedSharedMap<kernel::EntityId, EntityRecord>;
 
     EntityCreateResult CreateFromDefinition(
         kernel::EntityDefinitionId definition,
         const kernel::FrozenRuntimeCatalog& catalog,
-        kernel::EntityId& outputId
+        kernel::EntityId& outputId,
+        std::uint64_t creationOrdinal = 0
     );
     EntityRemoveResult Remove(
         kernel::EntityId entity,
@@ -62,27 +67,14 @@ public:
 
 private:
     friend class persistence::RuntimePersistenceService;
+    friend struct WorldMemoryInspector;
 
-    // Copy-on-write. Copying the store shares the payload and costs a
-    // refcount bump; the first write through a shared handle clones it. The
-    // World Transaction executor copies all six stores to stage a transaction,
-    // so this turns "stage a transaction" from O(world) into O(what it
-    // touches). Reads go through Read(), writes through Mutable() -- taking a
-    // non-const reference out of Read() would mutate a payload someone else
-    // may still be holding.
-    //
-    // use_count() is only meaningful because commit is single-threaded by
-    // contract (memo section 3.9): worker threads may run algorithm dispatch,
-    // never the store writes below.
-    // Both secondary indexes are kept ascending by entity id (see
-    // kernel/sorted_id_index.hpp) so the Query Snapshot can share this payload
-    // instead of rebuilding them.
     struct Data
     {
         EntityMap entities;
-        std::map<kernel::EntityDefinitionId, std::vector<kernel::EntityId>>
+        kernel::OrderedSharedMap<kernel::EntityDefinitionId, std::vector<kernel::EntityId>>
             entitiesByDefinition;
-        std::map<kernel::EntityTypeId, std::vector<kernel::EntityId>>
+        kernel::OrderedSharedMap<kernel::EntityTypeId, std::vector<kernel::EntityId>>
             entitiesByType;
     };
 

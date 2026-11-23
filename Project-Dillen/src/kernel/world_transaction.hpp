@@ -9,6 +9,7 @@
 #include "mechanism_change.hpp"
 #include "mechanism_command.hpp"
 #include "mechanism_transaction.hpp"
+#include "shared_mechanism_value.hpp"
 
 namespace dillen::kernel {
 
@@ -22,12 +23,18 @@ struct EntityDestroyCommand
     EntityId entity;
 };
 
+struct EntityInstantiateCommand
+{
+    EntityDefinitionId definition;
+    std::uint64_t ordinal = 0;
+};
+
 struct ComponentSetFieldCommand
 {
     EntityId owner;
     ComponentTypeId component;
     ComponentFieldSlotId field;
-    MechanismValue value;
+    SharedMechanismValue value;
 };
 
 struct RelationAddCommand
@@ -107,7 +114,8 @@ using WorldCommandPayload = std::variant<
     RngStreamAdvanceCommand,
     InvokeCapabilityCommand,
     // Appended: existing save tags remain unchanged.
-    EntityDestroyCommand
+    EntityDestroyCommand,
+    EntityInstantiateCommand
 >;
 
 struct WorldCommand
@@ -115,12 +123,16 @@ struct WorldCommand
     WorldCommandPayload payload;
 
     static WorldCommand CreateEntity(EntityDefinitionId definition);
+    static WorldCommand InstantiateEntity(
+        EntityDefinitionId definition,
+        std::uint64_t ordinal
+    );
     static WorldCommand DestroyEntity(EntityId entity);
     static WorldCommand SetComponentField(
         EntityId owner,
         ComponentTypeId component,
         ComponentFieldSlotId field,
-        MechanismValue value
+        SharedMechanismValue value
     );
     static WorldCommand AddRelation(
         RelationTypeId type,
@@ -198,8 +210,8 @@ struct ComponentFieldChange
     EntityId owner;
     ComponentTypeId component;
     ComponentFieldSlotId field;
-    MechanismValue previousValue;
-    MechanismValue currentValue;
+    SharedMechanismValue previousValue;
+    SharedMechanismValue currentValue;
 };
 
 struct RelationAddedChange

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 #include "algorithm_runtime.hpp"
@@ -18,17 +19,33 @@ class RuntimePersistenceService;
 
 namespace dillen::runtime {
 
+enum class WorldEventRetention
+{
+    Retained,
+    DispatchOnly
+};
+
+struct PendingContextCall
+{
+    std::uint64_t sequence = 0;
+    std::uint64_t dueTick = 0;
+    kernel::ContextProgramId program;
+    SemanticEffectArguments arguments;
+};
+
 class KernelRuntime
 {
 public:
     KernelRuntime(
         world::AuthoritativeWorld& world,
-        const kernel::FrozenRuntimeCatalog& catalog
+        const kernel::FrozenRuntimeCatalog& catalog,
+        WorldEventRetention eventRetention = WorldEventRetention::Retained
     );
     KernelRuntime(
         world::AuthoritativeWorld& world,
         const kernel::FrozenRuntimeCatalog& catalog,
-        const AlgorithmExecutorRegistry& executors
+        const AlgorithmExecutorRegistry& executors,
+        WorldEventRetention eventRetention = WorldEventRetention::Retained
     );
 
     const kernel::WorldCommandQueue& Commands() const noexcept;
@@ -66,6 +83,19 @@ public:
         std::uint64_t currentTick,
         const kernel::AlgorithmExecutionPolicy& policy
     );
+    bool PrepareContextCall(
+        kernel::ContextProgramId program,
+        const SemanticEffectArguments& arguments,
+        std::uint64_t dueTick,
+        kernel::WorldCommand& command
+    ) const;
+    std::vector<PendingContextCall> PendingContextCalls() const;
+    bool FindContextCall(std::uint64_t sequence, PendingContextCall& call) const;
+    SemanticTransactionResult ApplyContextCall(
+        std::uint64_t sequence,
+        std::optional<kernel::ContextEntryId> entry,
+        const kernel::AlgorithmExecutionPolicy& policy
+    );
     SemanticPredicateResult CheckContextProgram(
         kernel::ContextProgramId program,
         const SemanticEffectArguments& arguments,
@@ -91,6 +121,7 @@ public:
         std::uint64_t nextTick
     );
     std::vector<kernel::WorldEvent> DrainEvents();
+    std::size_t PendingAlgorithmEventCount() const noexcept;
 
 private:
     friend class persistence::RuntimePersistenceService;
@@ -101,6 +132,14 @@ private:
         CompleteCreate,
         DestroyInstance
     };
+
+    SemanticTransactionResult ApplySemanticTransactionCore(
+        const kernel::AlgorithmSemanticContextTransaction& program,
+        const SemanticEffectArguments& arguments,
+        std::uint64_t currentTick,
+        const kernel::AlgorithmExecutionPolicy& policy,
+        std::uint64_t consumeContextCall
+    );
 
     kernel::WorldTransactionResult ApplyImmediateCore(
         const kernel::WorldTransaction& transaction,
@@ -130,6 +169,18 @@ private:
         AlgorithmInvocationResult& invocation,
         std::uint64_t currentTick
     );
+    // The invocation's transaction plus the lifecycle command its stage
+    // appends, or nothing when the stage appends none and the transaction can
+    // be applied where it is.
+    static std::optional<kernel::WorldTransaction> WithLifecycleCommand(
+        const AlgorithmInvocationResult& invocation,
+        AlgorithmCommitMode mode
+    );
+    // After a commit the stage report keeps status, budget and source span;
+    // the applied commands are dropped instead of living until the next tick.
+    static void ReleaseCommittedTransaction(
+        AlgorithmInvocationResult& invocation
+    ) noexcept;
     void CaptureAlgorithmEvents(bool dispatch = true);
     void PublishSnapshots();
 
@@ -149,6 +200,8 @@ private:
     AlgorithmStageReport lastDestroyAlgorithms_;
     std::vector<kernel::WorldEvent> pendingAlgorithmEvents_;
     std::uint64_t lastAlgorithmEventSequence_ = 0;
+    WorldEventRetention eventRetention_ = WorldEventRetention::Retained;
+    bool hasEventAlgorithms_ = false;
 };
 
 }

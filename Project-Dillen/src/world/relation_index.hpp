@@ -1,12 +1,12 @@
 #pragma once
 
 #include <cstddef>
-#include <map>
 #include <utility>
 #include <vector>
 #include <memory>
 
 #include "entity_registry.hpp"
+#include "ordered_shared_map.hpp"
 
 namespace dillen::persistence {
 class RuntimePersistenceService;
@@ -45,7 +45,7 @@ enum class RelationRemoveResult
 class RelationIndex
 {
 public:
-    using RelationMap = std::map<kernel::RelationId, RelationRecord>;
+    using RelationMap = kernel::OrderedSharedMap<kernel::RelationId, RelationRecord>;
 
     RelationAddResult Add(
         kernel::RelationTypeId type,
@@ -86,30 +86,17 @@ public:
 
 private:
     friend class persistence::RuntimePersistenceService;
+    friend struct WorldMemoryInspector;
 
     using TypedEntityKey = std::pair<kernel::RelationTypeId, kernel::EntityId>;
 
-    // Copy-on-write. Copying the store shares the payload and costs a
-    // refcount bump; the first write through a shared handle clones it. The
-    // World Transaction executor copies all six stores to stage a transaction,
-    // so this turns "stage a transaction" from O(world) into O(what it
-    // touches). Reads go through Read(), writes through Mutable() -- taking a
-    // non-const reference out of Read() would mutate a payload someone else
-    // may still be holding.
-    //
-    // use_count() is only meaningful because commit is single-threaded by
-    // contract (memo section 3.9): worker threads may run algorithm dispatch,
-    // never the store writes below.
-    // All three secondary indexes are kept ascending by relation id (see
-    // kernel/sorted_id_index.hpp) so the Query Snapshot can share this payload
-    // instead of rebuilding them.
     struct Data
     {
         RelationMap relations;
-        std::map<kernel::RelationTypeId, std::vector<kernel::RelationId>>
+        kernel::OrderedSharedMap<kernel::RelationTypeId, std::vector<kernel::RelationId>>
             relationsByType;
-        std::map<TypedEntityKey, std::vector<kernel::RelationId>> outgoing;
-        std::map<TypedEntityKey, std::vector<kernel::RelationId>> incoming;
+        kernel::OrderedSharedMap<TypedEntityKey, std::vector<kernel::RelationId>> outgoing;
+        kernel::OrderedSharedMap<TypedEntityKey, std::vector<kernel::RelationId>> incoming;
     };
 
     const Data& Read() const noexcept { return *data_; }

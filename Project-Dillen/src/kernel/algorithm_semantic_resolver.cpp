@@ -5,11 +5,89 @@
 #include <limits>
 #include <map>
 #include <set>
+#include <tuple>
 #include <utility>
 
 #include "frozen_runtime_catalog.hpp"
 
 namespace dillen::kernel {
+
+class AlgorithmSemanticResolutionCache
+{
+public:
+    using BindingSignature = std::tuple<
+        AlgorithmSemanticScopeSubjectKind, AlgorithmSemanticTypeClass,
+        MechanismValueKind, AlgorithmSemanticCardinality,
+        std::optional<MechanismReferenceKind>, std::optional<std::uint64_t>, bool>;
+    using StaticArguments = std::map<std::uint32_t, std::string>;
+    // Target, captured contexts, static arguments, and the caller names the
+    // body may bind again (they decide what each nested call is charged).
+    using TemplateSignature = std::tuple<BindingSignature,
+        std::vector<std::pair<std::string, BindingSignature>>, StaticArguments,
+        std::set<std::string>>;
+    using FieldSignature = std::tuple<std::string, MechanismValueKind,
+        std::optional<MechanismValueKind>, std::optional<MechanismReferenceKind>,
+        std::optional<std::uint64_t>>;
+    using RoleSignature = std::tuple<std::string, MechanismReferenceKind,
+        std::optional<std::uint64_t>, std::size_t, std::optional<std::size_t>>;
+    using SpanSignature = std::tuple<std::uint32_t, std::size_t, std::uint32_t, std::uint32_t,
+        std::uint32_t, std::size_t, std::uint32_t, std::uint32_t>;
+    using ContextRoleSignature = std::tuple<RoleSignature, AlgorithmSemanticRoleMissingPolicy, SpanSignature>;
+    using SubjectSignature = std::tuple<AlgorithmSemanticScopeSubjectKind,
+        MechanismReferenceKind, std::optional<std::uint64_t>>;
+
+    struct Environment
+    {
+        bool hasInvocation = false;
+        bool stagedReads = false;
+        std::uint64_t fingerprintHigh = 0;
+        std::uint64_t fingerprintLow = 0;
+        std::uint64_t layoutType = 0;
+        std::uint32_t layoutVersion = 0;
+        std::vector<FieldSignature> fields;
+        std::vector<RoleSignature> roles;
+        std::map<std::string, MechanismFieldSlotId> fieldSlots;
+        std::map<std::string, MechanismRoleSlotId> roleSlots;
+        std::optional<SubjectSignature> subject;
+        std::vector<ContextRoleSignature> contextRoles;
+
+        bool operator<(const Environment& other) const
+        {
+            return std::tie(hasInvocation, stagedReads, fingerprintHigh, fingerprintLow,
+                layoutType, layoutVersion, fields, roles, fieldSlots, roleSlots, subject, contextRoles)
+                < std::tie(other.hasInvocation, other.stagedReads, other.fingerprintHigh, other.fingerprintLow,
+                    other.layoutType, other.layoutVersion, other.fields, other.roles,
+                    other.fieldSlots, other.roleSlots, other.subject, other.contextRoles);
+        }
+    };
+
+    struct Resolved
+    {
+        std::shared_ptr<const AlgorithmSemanticResolvedTemplate> program;
+        std::size_t depth = 0;
+    };
+
+    struct Definition
+    {
+        std::shared_ptr<const AlgorithmSemanticEffectTemplate> source;
+        std::map<TemplateSignature, Resolved> variants;
+        std::optional<std::set<std::uint32_t>> staticParameters;
+        std::size_t definitionDepth = 0;
+        // Every context name the body or a template it calls may look up,
+        // and every name it may bind. Over-approximations; set together with
+        // staticParameters.
+        std::set<std::string> referencedNames;
+        std::set<std::string> localNames;
+    };
+
+    using Definitions = std::map<const AlgorithmSemanticEffectTemplate*, Definition>;
+    std::map<const FrozenRuntimeCatalog*, std::map<Environment, Definitions>> catalogs;
+};
+
+std::shared_ptr<AlgorithmSemanticResolutionCache> CreateAlgorithmSemanticResolutionCache()
+{
+    return std::make_shared<AlgorithmSemanticResolutionCache>();
+}
 
 namespace {
 
@@ -19,9 +97,86 @@ struct ContextBinding
     AlgorithmSemanticScopeSubjectKind subjectKind =
         AlgorithmSemanticScopeSubjectKind::Value;
     AlgorithmSemanticType type;
+    bool graphDistanceAvailable = false;
 };
 
 using ContextBindings = std::map<std::string, ContextBinding>;
+
+using BindingSignature = AlgorithmSemanticResolutionCache::BindingSignature;
+using TemplateSignature = AlgorithmSemanticResolutionCache::TemplateSignature;
+
+BindingSignature Signature(const ContextBinding& binding)
+{
+    return {binding.subjectKind, binding.type.typeClass, binding.type.valueKind,
+        binding.type.cardinality, binding.type.referenceKind,
+        binding.type.referenceType, binding.graphDistanceAvailable};
+}
+
+// Context names a template body can look up in its lexical frames, and names
+// it can bind into them. Over-approximate both: a name looked up that is
+// missing here would leave the body unable to see a caller context, and a
+// bound name missing here would miscount what a nested call is charged.
+struct TemplateNameUse
+{
+    std::set<std::string> referenced;
+    std::set<std::string> local;
+};
+
+void CollectTemplateNames(const AlgorithmSemanticScope& scope, TemplateNameUse& use);
+void CollectTemplateNames(const AlgorithmSemanticPredicate& predicate, TemplateNameUse& use);
+
+void CollectTemplateNames(const AlgorithmSemanticExpression& expression, TemplateNameUse& use)
+{
+    for (const auto& node : expression.nodes)
+    {
+        if (!node.contextName.empty()) use.referenced.insert(node.contextName);
+        if (node.aggregate)
+        {
+            CollectTemplateNames(node.aggregate->scope, use);
+            CollectTemplateNames(node.aggregate->value, use);
+        }
+    }
+}
+
+void CollectTemplateNames(const AlgorithmSemanticScope& scope, TemplateNameUse& use)
+{
+    if (!scope.contextName.empty()) use.referenced.insert(scope.contextName);
+    if (!scope.name.empty()) use.local.insert(scope.name);
+    if (!scope.graphFrom.empty()) use.local.insert(scope.graphFrom);
+    for (const auto* expression : {&scope.collection, &scope.graphStart, &scope.graphGoal, &scope.graphCost})
+        if (*expression) CollectTemplateNames(**expression, use);
+    for (const auto& neighbor : scope.graphNeighbors) CollectTemplateNames(neighbor, use);
+    for (const auto& filter : scope.filters)
+    {
+        CollectTemplateNames(filter.left, use);
+        CollectTemplateNames(filter.right, use);
+    }
+    for (const auto& predicate : scope.predicates) CollectTemplateNames(predicate, use);
+}
+
+void CollectTemplateNames(const AlgorithmSemanticPredicate& predicate, TemplateNameUse& use)
+{
+    for (const auto& child : predicate.children) CollectTemplateNames(child, use);
+    if (predicate.scope) CollectTemplateNames(*predicate.scope, use);
+    CollectTemplateNames(predicate.left, use);
+    CollectTemplateNames(predicate.right, use);
+}
+
+void CollectTemplateNames(const AlgorithmSemanticEffect& effect, TemplateNameUse& use)
+{
+    if (!effect.targetContext.empty()) use.referenced.insert(effect.targetContext);
+    if (!effect.sourceContext.empty()) use.referenced.insert(effect.sourceContext);
+    if (!effect.resultContext.empty()) use.local.insert(effect.resultContext);
+    if (effect.operand) CollectTemplateNames(*effect.operand, use);
+    for (const auto& role : effect.invocationRoles) CollectTemplateNames(role.second, use);
+}
+
+bool IsTemplateParameterType(MechanismValueKind kind)
+{
+    return kind == MechanismValueKind::Integer || kind == MechanismValueKind::Decimal
+        || kind == MechanismValueKind::String
+        || kind == MechanismValueKind::Boolean;
+}
 
 bool IsNumeric(MechanismValueKind kind) noexcept
 {
@@ -148,11 +303,13 @@ public:
     SemanticResolver(
         const CompiledMechanismLayout& invocationLayout,
         const FrozenRuntimeCatalog& catalog,
-        AlgorithmSemanticBuildReport& report
+        AlgorithmSemanticBuildReport& report,
+        AlgorithmSemanticResolutionCache* cache = nullptr
     )
         : invocationLayout_(invocationLayout),
           catalog_(catalog),
-          report_(report)
+          report_(report),
+          cache_(cache ? *cache : localCache_)
     {
     }
 
@@ -160,13 +317,15 @@ public:
     SemanticResolver(
         const AlgorithmSemanticQuerySubject& subject,
         const FrozenRuntimeCatalog& catalog,
-        AlgorithmSemanticBuildReport& report
+        AlgorithmSemanticBuildReport& report,
+        AlgorithmSemanticResolutionCache* cache = nullptr
     )
         : invocationLayout_(NoInvocation()),
           catalog_(catalog),
           report_(report),
           hasInvocation_(false),
-          subject_(subject)
+          subject_(subject),
+          cache_(cache ? *cache : localCache_)
     {
     }
 
@@ -206,6 +365,23 @@ public:
         return nextContextSlot_;
     }
 
+    bool ResolveStandaloneExpression(AlgorithmSemanticQueryExpression& query)
+    {
+        nextContextSlot_ = 0;
+        if (!ValidateContextRoles()) return false;
+        ContextBindings bindings;
+        ContextBinding current;
+        query.subject.root = AlgorithmSemanticScopeRootKind::Subject;
+        query.subject.name = "subject";
+        if (query.expression.root < query.expression.nodes.size())
+            query.subject.sourceSpan = query.expression.nodes[query.expression.root].sourceSpan;
+        if (!ResolveScope(query.subject, bindings, std::nullopt, current)
+            || !ResolveExpression(query.expression, bindings, current, query.subject.sourceSpan)) return false;
+        query.contextSlotCount = nextContextSlot_;
+        query.resolved = true;
+        return true;
+    }
+
     bool ResolveStandalonePredicate(AlgorithmSemanticQueryPredicate& query)
     {
         nextContextSlot_ = 0;
@@ -235,6 +411,7 @@ public:
 
     bool Resolve(AlgorithmSemanticProgram& program)
     {
+        stagedReads_ = program.readOwnWrites;
         nextContextSlot_ = 0;
         for (auto& stage : program.stages)
         {
@@ -322,8 +499,13 @@ private:
         AlgorithmSourceSpan span
     )
     {
-        const AlgorithmReadPathDefinition& source = node.readPath;
-        CompiledAlgorithmReadPath& output = node.compiledReadPath;
+        if (!node.readPath)
+            return Reject(AlgorithmSemanticBuildIssueCode::InvalidExpression, span,
+                "ReadPath source is missing");
+        const AlgorithmReadPathDefinition& source = *node.readPath;
+        auto compiled = std::make_shared<CompiledAlgorithmReadPath>();
+        node.compiledReadPath = compiled;
+        CompiledAlgorithmReadPath& output = *compiled;
         output = {};
         output.root = source.root;
         output.constant = source.constant;
@@ -505,6 +687,10 @@ private:
         AlgorithmSourceSpan ownerSpan
     )
     {
+        if (expressionDepth_ >= 64)
+            return Reject(AlgorithmSemanticBuildIssueCode::InvalidExpression, ownerSpan, "Nested expression exceeds depth limit");
+        struct DepthGuard { std::size_t& depth; ~DepthGuard() { --depth; } } guard{expressionDepth_};
+        ++expressionDepth_;
         if (expression.root == kInvalidAlgorithmSemanticExpressionNode
             || expression.root >= expression.nodes.size())
         {
@@ -543,6 +729,26 @@ private:
                 node.type = TypeForValue(node.constant);
                 node.resolved = true;
                 break;
+            case AlgorithmSemanticExpressionKind::TemplateParameter:
+                if (!templateParameterTypes_
+                    || node.templateParameter >= templateParameterTypes_->size())
+                    return Reject(AlgorithmSemanticBuildIssueCode::InvalidExpression,
+                        node.sourceSpan, "template parameter is unavailable or out of range");
+                node.type = {};
+                node.type.valueKind = (*templateParameterTypes_)[node.templateParameter];
+                node.type.typeClass = IsNumeric(node.type.valueKind)
+                    ? AlgorithmSemanticTypeClass::Numeric : AlgorithmSemanticTypeClass::ExactValue;
+                if (templateStaticArguments_)
+                {
+                    const auto found = templateStaticArguments_->find(node.templateParameter);
+                    if (found != templateStaticArguments_->end())
+                    {
+                        node.kind = AlgorithmSemanticExpressionKind::Constant;
+                        node.constant = MechanismValue(found->second);
+                    }
+                }
+                node.resolved = true;
+                break;
             case AlgorithmSemanticExpressionKind::EventPayload:
                 if (!hasInvocation_)
                 {
@@ -557,10 +763,33 @@ private:
                     AlgorithmSemanticCardinality::ExactlyOne;
                 node.resolved = true;
                 break;
+            case AlgorithmSemanticExpressionKind::Calendar:
+            case AlgorithmSemanticExpressionKind::CalendarDate:
+            {
+                const bool reading = node.kind == AlgorithmSemanticExpressionKind::Calendar;
+                if (node.elements.size() != (reading ? 6 : 4)
+                    || (reading && node.calendarPart != "year" && node.calendarPart != "month"
+                        && node.calendarPart != "day" && node.calendarPart != "unit" && node.calendarPart != "units"
+                        && node.calendarPart != "days_in_month"))
+                    return Reject(AlgorithmSemanticBuildIssueCode::InvalidExpression, node.sourceSpan, "invalid calendar expression shape or part");
+                for (std::size_t index = 0; index < node.elements.size(); ++index)
+                {
+                    if (!self(self, node.elements[index])) return false;
+                    const auto& type = expression.nodes[node.elements[index]].type;
+                    const auto expected = index == 2 ? MechanismValueKind::List
+                        : index == 3 ? (reading ? MechanismValueKind::Boolean : MechanismValueKind::String) : MechanismValueKind::Integer;
+                    if (type.valueKind != expected || type.cardinality != AlgorithmSemanticCardinality::ExactlyOne)
+                        return Reject(AlgorithmSemanticBuildIssueCode::TypeMismatch, node.sourceSpan, "calendar operand has the wrong type or cardinality");
+                }
+                node.type = TypeForValue(MechanismValue(std::int64_t{0}));
+                node.resolved = true;
+                break;
+            }
             case AlgorithmSemanticExpressionKind::ReadPath:
                 if (!ResolveReadPath(node, node.sourceSpan)) return false;
                 break;
             case AlgorithmSemanticExpressionKind::ScopeValue:
+            case AlgorithmSemanticExpressionKind::GraphDistance:
             {
                 std::optional<ContextBinding> binding;
                 if (node.contextName.empty())
@@ -582,8 +811,83 @@ private:
                 }
                 node.contextSlot = binding->slot;
                 node.type = binding->type;
+                if (node.kind == AlgorithmSemanticExpressionKind::GraphDistance)
+                {
+                    if (!binding->graphDistanceAvailable)
+                        return Reject(AlgorithmSemanticBuildIssueCode::InvalidExpression, node.sourceSpan,
+                            "graph_distance requires a Graph result context without further traversal");
+                    node.type = TypeForValue(MechanismValue(0.0));
+                }
                 node.type.cardinality =
                     AlgorithmSemanticCardinality::ExactlyOne;
+                node.resolved = true;
+                break;
+            }
+            case AlgorithmSemanticExpressionKind::ContextCondition:
+            {
+                if (node.contextNamespace.empty() || node.contextNamespace.find("::") != std::string::npos
+                    || node.contextPredicate.find("::") != std::string::npos
+                    || node.objectKeys.size() != node.elements.size())
+                    return Reject(AlgorithmSemanticBuildIssueCode::InvalidExpression, node.sourceSpan,
+                        "context_condition requires an explicit namespace, an unqualified predicate name and named roles");
+                if (!self(self, node.left) || !self(self, node.target)) return false;
+                const auto& identity = expression.nodes[node.left].type;
+                const auto& subject = expression.nodes[node.target].type;
+                if (identity.valueKind != MechanismValueKind::String
+                    || identity.cardinality != AlgorithmSemanticCardinality::ExactlyOne
+                    || subject.typeClass != AlgorithmSemanticTypeClass::Reference
+                    || subject.referenceKind != MechanismReferenceKind::Entity
+                    || !subject.referenceType || *subject.referenceType == 0
+                    || subject.cardinality != AlgorithmSemanticCardinality::ExactlyOne)
+                    return Reject(AlgorithmSemanticBuildIssueCode::TypeMismatch, node.sourceSpan,
+                        "context_condition requires one String identity and one typed Entity subject");
+                std::set<std::string> names;
+                for (std::size_t index = 0; index < node.elements.size(); ++index)
+                {
+                    if (node.objectKeys[index].empty() || !names.insert(node.objectKeys[index]).second)
+                        return Reject(AlgorithmSemanticBuildIssueCode::InvalidExpression, node.sourceSpan,
+                            "context_condition role names must be distinct and nonempty");
+                    if (!self(self, node.elements[index])) return false;
+                    const auto& role = expression.nodes[node.elements[index]].type;
+                    if (role.cardinality != AlgorithmSemanticCardinality::ExactlyOne
+                        || (role.valueKind != MechanismValueKind::List
+                            && (role.typeClass != AlgorithmSemanticTypeClass::Reference
+                                || role.referenceKind != MechanismReferenceKind::Entity
+                                || !role.referenceType || *role.referenceType == 0)))
+                        return Reject(AlgorithmSemanticBuildIssueCode::TypeMismatch, node.sourceSpan,
+                            "context_condition roles require typed Entity references or Lists of Entity references");
+                }
+                node.type = TypeForValue(MechanismValue(false));
+                node.resolved = true;
+                break;
+            }
+            case AlgorithmSemanticExpressionKind::DefinitionFields:
+            {
+                if (!self(self, node.target)) return false;
+                const auto& target = expression.nodes[node.target].type;
+                if (target.typeClass != AlgorithmSemanticTypeClass::Reference
+                    || target.referenceKind != MechanismReferenceKind::StaticDefinition
+                    || !target.referenceType || *target.referenceType == 0
+                    || target.cardinality != AlgorithmSemanticCardinality::ExactlyOne)
+                    return Reject(AlgorithmSemanticBuildIssueCode::TypeMismatch,
+                        node.sourceSpan, "definition_fields requires one typed Static Definition reference");
+                if (!catalog_.FindStaticDefinitionLayout(StaticDefinitionTypeId{*target.referenceType}))
+                    return Reject(AlgorithmSemanticBuildIssueCode::InvalidExpression,
+                        node.sourceSpan, "definition_fields target type is not in the frozen Catalog");
+                if (node.definitionNumeric != AlgorithmSemanticDefinitionNumeric::Preserve
+                    && node.definitionNumeric != AlgorithmSemanticDefinitionNumeric::Decimal)
+                    return Reject(AlgorithmSemanticBuildIssueCode::InvalidExpression,
+                        node.sourceSpan, "definition_fields has an invalid numeric mode");
+                if (node.left != kInvalidAlgorithmSemanticExpressionNode)
+                {
+                    if (!self(self, node.left)) return false;
+                    const auto& key = expression.nodes[node.left].type;
+                    if (key.valueKind != MechanismValueKind::String
+                        || key.cardinality != AlgorithmSemanticCardinality::ExactlyOne)
+                        return Reject(AlgorithmSemanticBuildIssueCode::TypeMismatch,
+                            node.sourceSpan, "definition_fields key requires one String");
+                }
+                node.type = TypeForValue(MechanismValue(MechanismValue::Object{}));
                 node.resolved = true;
                 break;
             }
@@ -712,7 +1016,7 @@ private:
                         return Reject(
                             AlgorithmSemanticBuildIssueCode::InvalidExpression,
                             node.sourceSpan,
-                            "unknown Static Definition field in expression"
+                            "unknown Static Definition field in expression: " + node.fieldName
                         );
                     }
                     node.staticDefinitionField = field->second;
@@ -792,6 +1096,87 @@ private:
                     AlgorithmSemanticCardinality::ExactlyOne;
                 node.resolved = true;
                 break;
+            case AlgorithmSemanticExpressionKind::IntegerRange:
+                if (!self(self, node.left) || !self(self, node.right)) return false;
+                if (expression.nodes[node.left].type.valueKind != MechanismValueKind::Integer
+                    || expression.nodes[node.right].type.valueKind != MechanismValueKind::Integer
+                    || expression.nodes[node.left].type.cardinality != AlgorithmSemanticCardinality::ExactlyOne
+                    || expression.nodes[node.right].type.cardinality != AlgorithmSemanticCardinality::ExactlyOne)
+                    return Reject(AlgorithmSemanticBuildIssueCode::TypeMismatch, node.sourceSpan,
+                        "Integer range requires single Integer begin and exclusive end");
+                node.type = TypeForValue(MechanismValue(MechanismValue::List{}));
+                node.resolved = true;
+                break;
+            case AlgorithmSemanticExpressionKind::ListAppend:
+                if (!self(self, node.left) || !self(self, node.right)) return false;
+                if (expression.nodes[node.left].type.valueKind != MechanismValueKind::List
+                    || expression.nodes[node.left].type.cardinality != AlgorithmSemanticCardinality::ExactlyOne
+                    || expression.nodes[node.right].type.cardinality != AlgorithmSemanticCardinality::ExactlyOne)
+                    return Reject(AlgorithmSemanticBuildIssueCode::TypeMismatch, node.sourceSpan,
+                        "List append requires one List and one value");
+                node.type = TypeForValue(MechanismValue(MechanismValue::List{}));
+                node.resolved = true;
+                break;
+            case AlgorithmSemanticExpressionKind::Aggregate:
+            {
+                if (!node.aggregate)
+                    return Reject(AlgorithmSemanticBuildIssueCode::InvalidExpression, node.sourceSpan, "Aggregate has no scope");
+                node.aggregate = std::make_shared<AlgorithmSemanticAggregate>(*node.aggregate);
+                auto& aggregate = *node.aggregate;
+                auto nested = bindings;
+                ContextBinding selected;
+                if (!ResolveScope(aggregate.scope, nested, current, selected)) return false;
+                if (aggregate.reducer == AlgorithmReduce::Count)
+                    node.type = TypeForValue(MechanismValue(std::int64_t{0}));
+                else
+                {
+                    if (!ResolveExpression(aggregate.value, nested, selected, node.sourceSpan)) return false;
+                    node.type = aggregate.value.nodes[aggregate.value.root].type;
+                    if (node.type.cardinality != AlgorithmSemanticCardinality::ExactlyOne
+                        || (aggregate.reducer != AlgorithmReduce::RequireOne
+                            && aggregate.reducer != AlgorithmReduce::Collect && !IsNumeric(node.type.valueKind)))
+                        return Reject(AlgorithmSemanticBuildIssueCode::TypeMismatch, node.sourceSpan, "Aggregate requires single numeric values, or require_one");
+                    if (aggregate.reducer != AlgorithmReduce::Sum && aggregate.reducer != AlgorithmReduce::Minimum
+                        && aggregate.reducer != AlgorithmReduce::Maximum && aggregate.reducer != AlgorithmReduce::RequireOne
+                        && aggregate.reducer != AlgorithmReduce::Collect)
+                        return Reject(AlgorithmSemanticBuildIssueCode::InvalidExpression, node.sourceSpan, "Unknown aggregate reducer");
+                    if (aggregate.reducer == AlgorithmReduce::Collect)
+                        node.type = TypeForValue(MechanismValue(MechanismValue::List{}));
+                }
+                node.resolved = true;
+                break;
+            }
+            case AlgorithmSemanticExpressionKind::Floor:
+                if (!self(self, node.left)) return false;
+                if (!IsNumeric(expression.nodes[node.left].type.valueKind)
+                    || expression.nodes[node.left].type.cardinality != AlgorithmSemanticCardinality::ExactlyOne)
+                    return Reject(AlgorithmSemanticBuildIssueCode::TypeMismatch, node.sourceSpan, "Floor requires one numeric value");
+                node.type = TypeForValue(MechanismValue(std::int64_t{0}));
+                node.resolved = true;
+                break;
+            case AlgorithmSemanticExpressionKind::SquareRoot:
+                if (!self(self, node.left)) return false;
+                if ((expression.nodes[node.left].type.valueKind != MechanismValueKind::Integer
+                        && expression.nodes[node.left].type.valueKind != MechanismValueKind::Decimal)
+                    || expression.nodes[node.left].type.cardinality != AlgorithmSemanticCardinality::ExactlyOne)
+                    return Reject(AlgorithmSemanticBuildIssueCode::TypeMismatch, node.sourceSpan,
+                        "Square root requires one numeric value");
+                node.type = TypeForValue(MechanismValue(0.0));
+                node.resolved = true;
+                break;
+            case AlgorithmSemanticExpressionKind::ObjectFilter:
+            {
+                if (!self(self, node.target) || !self(self, node.left)) return false;
+                const auto& object = expression.nodes[node.target].type;
+                const auto& value = expression.nodes[node.left].type;
+                if (node.fieldName.empty() || object.valueKind != MechanismValueKind::Object
+                    || object.cardinality != AlgorithmSemanticCardinality::ExactlyOne
+                    || value.cardinality != AlgorithmSemanticCardinality::ExactlyOne)
+                    return Reject(AlgorithmSemanticBuildIssueCode::TypeMismatch, node.sourceSpan, "Object filter requires one Object, one value and a member field");
+                node.type = object;
+                node.resolved = true;
+                break;
+            }
             case AlgorithmSemanticExpressionKind::ObjectContains:
             case AlgorithmSemanticExpressionKind::ObjectSet:
             case AlgorithmSemanticExpressionKind::ObjectErase:
@@ -823,9 +1208,15 @@ private:
                     case MechanismValueKind::String: sample = MechanismValue(""); break;
                     case MechanismValueKind::List: sample = MechanismValue(MechanismValue::List{}); break;
                     case MechanismValueKind::Object: sample = MechanismValue(MechanismValue::Object{}); break;
+                    case MechanismValueKind::Reference:
+                        if (!node.memberReferenceKind || !node.memberReferenceType || *node.memberReferenceType == 0)
+                            return Reject(AlgorithmSemanticBuildIssueCode::TypeMismatch, node.sourceSpan,
+                                "Object Reference reads require a declared reference kind and type");
+                        sample = MechanismValue(MechanismReference{*node.memberReferenceKind, *node.memberReferenceType, 1});
+                        break;
                     default:
                         return Reject(AlgorithmSemanticBuildIssueCode::TypeMismatch, node.sourceSpan,
-                            "Object member reads require a declared non-Reference value kind");
+                            "Object member reads require a supported declared value kind");
                     }
                     node.type = TypeForValue(sample);
                     if (node.right != kInvalidAlgorithmSemanticExpressionNode)
@@ -833,7 +1224,9 @@ private:
                         if (!self(self, node.right)) return false;
                         const auto& fallback = expression.nodes[node.right].type;
                         if (fallback.cardinality != AlgorithmSemanticCardinality::ExactlyOne
-                            || fallback.valueKind != node.memberKind)
+                            || fallback.valueKind != node.memberKind
+                            || fallback.referenceKind != node.type.referenceKind
+                            || fallback.referenceType != node.type.referenceType)
                             return Reject(AlgorithmSemanticBuildIssueCode::TypeMismatch, node.sourceSpan,
                                 "Object member default must match its declared value kind");
                     }
@@ -918,9 +1311,12 @@ private:
         AlgorithmSemanticScope& scope,
         ContextBindings& bindings,
         const std::optional<ContextBinding>& current,
-        ContextBinding& output
+        ContextBinding& output,
+        std::size_t graphDepth = 0
     )
     {
+        if (graphDepth > 64)
+            return Reject(AlgorithmSemanticBuildIssueCode::InvalidScope, scope.sourceSpan, "Graph Scope nesting exceeds the supported depth");
         if (!AllocateContext(scope.contextSlot))
         {
             return Reject(
@@ -930,8 +1326,83 @@ private:
             );
         }
         output.slot = scope.contextSlot;
+        output.graphDistanceAvailable = false;
+        if (scope.root != AlgorithmSemanticScopeRootKind::Graph
+            && scope.graphOrder != AlgorithmSemanticGraphOrder::Default)
+            return Reject(AlgorithmSemanticBuildIssueCode::InvalidScope, scope.sourceSpan,
+                "Graph ordering requires a Graph Scope");
         switch (scope.root)
         {
+        case AlgorithmSemanticScopeRootKind::Graph:
+        {
+            if (scope.graphOrder != AlgorithmSemanticGraphOrder::Default
+                && scope.graphOrder != AlgorithmSemanticGraphOrder::DistanceAscending
+                && scope.graphOrder != AlgorithmSemanticGraphOrder::DistanceDescending)
+                return Reject(AlgorithmSemanticBuildIssueCode::InvalidScope, scope.sourceSpan,
+                    "Unknown Graph ordering");
+            if (!scope.graphStart || scope.graphNeighbors.size() != 1 || scope.graphNodeLimit == 0
+                || scope.graphFrom.empty() || !scope.steps.empty()
+                || (scope.graphGoal && (!scope.filters.empty() || !scope.predicates.empty())))
+                return Reject(AlgorithmSemanticBuildIssueCode::InvalidScope, scope.sourceSpan,
+                    "Graph requires start, one neighbor Scope, a positive node limit and a from binding; goal paths cannot be postfiltered");
+            if (!ResolveExpression(*scope.graphStart, bindings, current, scope.sourceSpan)) return false;
+            const auto startType = scope.graphStart->nodes[scope.graphStart->root].type;
+            if (startType.referenceKind != MechanismReferenceKind::Entity || !startType.referenceType
+                || startType.cardinality != AlgorithmSemanticCardinality::ExactlyOne)
+                return Reject(AlgorithmSemanticBuildIssueCode::InvalidScope, scope.sourceSpan,
+                    "Graph start must be one typed Entity reference");
+            if (scope.graphGoal)
+            {
+                if (!ResolveExpression(*scope.graphGoal, bindings, current, scope.sourceSpan)) return false;
+                const auto goalType = scope.graphGoal->nodes[scope.graphGoal->root].type;
+                if (goalType.referenceKind != startType.referenceKind || goalType.referenceType != startType.referenceType
+                    || goalType.cardinality != AlgorithmSemanticCardinality::ExactlyOne)
+                    return Reject(AlgorithmSemanticBuildIssueCode::InvalidScope, scope.sourceSpan,
+                        "Graph goal and start must have the same Entity type");
+            }
+            if (!AllocateContext(scope.graphFromSlot))
+                return Reject(AlgorithmSemanticBuildIssueCode::InvalidScope, scope.sourceSpan, "Graph context capacity exceeded");
+            ContextBinding origin;
+            origin.slot = scope.graphFromSlot;
+            origin.subjectKind = AlgorithmSemanticScopeSubjectKind::Entity;
+            origin.type = startType;
+            auto nested = bindings;
+            nested[scope.graphFrom] = origin;
+            auto& neighbors = scope.graphNeighbors.front();
+            if (neighbors.name == scope.graphFrom)
+                return Reject(AlgorithmSemanticBuildIssueCode::InvalidScope, scope.sourceSpan, "Graph neighbor binding shadows from");
+            ContextBinding candidate;
+            if (!ResolveScope(neighbors, nested, origin, candidate, graphDepth + 1)) return false;
+            if (candidate.subjectKind != origin.subjectKind || candidate.type.referenceType != startType.referenceType)
+                return Reject(AlgorithmSemanticBuildIssueCode::InvalidScope, scope.sourceSpan,
+                    "Graph neighbors must preserve the start Entity type");
+            if (scope.graphCost)
+            {
+                candidate.type.cardinality = AlgorithmSemanticCardinality::ExactlyOne;
+                if (!neighbors.name.empty()) nested[neighbors.name] = candidate;
+                if (!ResolveExpression(*scope.graphCost, nested, candidate, scope.sourceSpan)) return false;
+                const auto costType = scope.graphCost->nodes[scope.graphCost->root].type;
+                if (!IsNumeric(costType.valueKind) || costType.cardinality != AlgorithmSemanticCardinality::ExactlyOne)
+                    return Reject(AlgorithmSemanticBuildIssueCode::InvalidScope, scope.sourceSpan,
+                        "Graph edge cost must be one numeric value");
+            }
+            output.subjectKind = origin.subjectKind;
+            output.type = startType;
+            output.type.cardinality = AlgorithmSemanticCardinality::Many;
+            output.graphDistanceAvailable = true;
+            break;
+        }
+        case AlgorithmSemanticScopeRootKind::Collection:
+            if (!scope.collection || !ResolveExpression(*scope.collection, bindings, current, scope.sourceSpan)) return false;
+            if (const auto& type = scope.collection->nodes[scope.collection->root].type;
+                (type.valueKind != MechanismValueKind::List && type.valueKind != MechanismValueKind::Object)
+                || type.cardinality != AlgorithmSemanticCardinality::ExactlyOne)
+                return Reject(AlgorithmSemanticBuildIssueCode::InvalidScope, scope.sourceSpan,
+                    "Collection Scope requires one List or Object");
+            output.subjectKind = AlgorithmSemanticScopeSubjectKind::Value;
+            output.type = TypeForValue(MechanismValue(MechanismValue::Object{}));
+            output.type.cardinality = AlgorithmSemanticCardinality::Many;
+            break;
         case AlgorithmSemanticScopeRootKind::Invocation:
             if (!hasInvocation_)
             {
@@ -1161,8 +1632,12 @@ private:
         }
         for (AlgorithmSemanticScopeStep& step : scope.steps)
         {
+            output.graphDistanceAvailable = false;
             if (step.kind == AlgorithmSemanticScopeStepKind::RelationEndpoint)
             {
+                if (!step.additionalRelations.empty() || step.bidirectional)
+                    return Reject(AlgorithmSemanticBuildIssueCode::InvalidScope, step.sourceSpan,
+                        "Relation endpoint projection cannot declare alternative traversals");
                 if (output.subjectKind
                         != AlgorithmSemanticScopeSubjectKind::Relation
                     || !output.type.referenceType)
@@ -1224,6 +1699,9 @@ private:
                 step.direction == AlgorithmRelationDirection::Outgoing
                     ? relation->sourceType
                     : relation->targetType;
+            if (step.bidirectional && (!relation->sourceType || relation->sourceType != relation->targetType))
+                return Reject(AlgorithmSemanticBuildIssueCode::InvalidScope, step.sourceSpan,
+                    "Bidirectional traversal requires identical typed Relation endpoints");
             if (origin && output.type.referenceType
                 && origin->value != *output.type.referenceType)
             {
@@ -1237,6 +1715,14 @@ private:
                 step.direction == AlgorithmRelationDirection::Outgoing
                     ? relation->targetType
                     : relation->sourceType;
+            for (const auto alternateType : step.additionalRelations)
+            {
+                const auto* alternate = catalog_.FindRelationLayout(alternateType);
+                if (!alternate || alternate->sourceType != relation->sourceType
+                    || alternate->targetType != relation->targetType)
+                    return Reject(AlgorithmSemanticBuildIssueCode::InvalidScope, step.sourceSpan,
+                        "Relation alternatives must exist and have identical endpoint types");
+            }
             output.type = ReferenceType(
                 MechanismReferenceKind::Entity,
                 reached
@@ -1259,7 +1745,8 @@ private:
         }
         scope.subjectKind = output.subjectKind;
         scope.type = output.type;
-        if (!scope.filters.empty()
+        scope.graphDistanceAvailable = output.graphDistanceAvailable;
+        if ((!scope.filters.empty() || !scope.predicates.empty())
             && scope.type.cardinality
                 == AlgorithmSemanticCardinality::ExactlyOne)
         {
@@ -1286,6 +1773,10 @@ private:
                 return false;
             }
         }
+        for (auto& predicate : scope.predicates)
+        {
+            if (!ResolvePredicate(predicate, filterBindings, filterCurrent, graphDepth + 1)) return false;
+        }
         if (!scope.name.empty()) bindings[scope.name] = output;
         return true;
     }
@@ -1293,9 +1784,12 @@ private:
     bool ResolvePredicate(
         AlgorithmSemanticPredicate& predicate,
         const ContextBindings& bindings,
-        const std::optional<ContextBinding>& current
+        const std::optional<ContextBinding>& current,
+        std::size_t depth = 0
     )
     {
+        if (depth > 64)
+            return Reject(AlgorithmSemanticBuildIssueCode::InvalidPredicate, predicate.sourceSpan, "Predicate nesting exceeds the supported depth");
         switch (predicate.kind)
         {
         case AlgorithmSemanticPredicateKind::Literal:
@@ -1346,12 +1840,12 @@ private:
             }
             for (AlgorithmSemanticPredicate& child : predicate.children)
             {
-                if (!ResolvePredicate(child, bindings, current)) return false;
+                if (!ResolvePredicate(child, bindings, current, depth + 1)) return false;
             }
             return true;
         case AlgorithmSemanticPredicateKind::Not:
             return predicate.children.size() == 1
-                ? ResolvePredicate(predicate.children.front(), bindings, current)
+                ? ResolvePredicate(predicate.children.front(), bindings, current, depth + 1)
                 : Reject(
                     AlgorithmSemanticBuildIssueCode::InvalidPredicate,
                     predicate.sourceSpan,
@@ -1398,13 +1892,13 @@ private:
             }
             ContextBindings nested = bindings;
             ContextBinding quantified;
-            if (!ResolveScope(*predicate.scope, nested, current, quantified))
+            if (!ResolveScope(*predicate.scope, nested, current, quantified, depth + 1))
             {
                 return false;
             }
             for (AlgorithmSemanticPredicate& child : predicate.children)
             {
-                if (!ResolvePredicate(child, nested, quantified)) return false;
+                if (!ResolvePredicate(child, nested, quantified, depth + 1)) return false;
             }
             return true;
         }
@@ -1414,7 +1908,7 @@ private:
 
     bool ResolveEffect(
         AlgorithmSemanticEffect& effect,
-        const ContextBindings& bindings,
+        ContextBindings& bindings,
         const ContextBinding& current
     )
     {
@@ -1620,7 +2114,45 @@ private:
                 );
             }
         }
-        else if (effect.kind == AlgorithmSemanticEffectKind::AddRelation)
+        else if (effect.kind == AlgorithmSemanticEffectKind::SampleInteger)
+        {
+            if (!effect.rngStream || !effect.operand || effect.resultContext.empty()
+                || HasLocalBinding(bindings, effect.resultContext))
+                return Reject(AlgorithmSemanticBuildIssueCode::InvalidEffect, effect.sourceSpan,
+                    "integer sampling requires a stream, upper bound and unique bind name");
+            if (!ResolveExpression(*effect.operand, bindings, current, effect.sourceSpan)) return false;
+            const auto& type = effect.operand->nodes[effect.operand->root].type;
+            if (type.valueKind != MechanismValueKind::Integer || type.cardinality != AlgorithmSemanticCardinality::ExactlyOne)
+                return Reject(AlgorithmSemanticBuildIssueCode::TypeMismatch, effect.sourceSpan,
+                    "integer sampling upper bound must be one Integer");
+            if (!AllocateContext(effect.resultContextSlot)) return false;
+            ContextBinding result;
+            result.slot = effect.resultContextSlot;
+            result.type = TypeForValue(MechanismValue(std::int64_t{0}));
+            bindings.insert_or_assign(effect.resultContext, result);
+        }
+        else if (effect.kind == AlgorithmSemanticEffectKind::InstantiateEntity)
+        {
+            const auto* definition = catalog_.FindEntityDefinition(effect.entityDefinition);
+            if (!definition || !effect.operand || effect.resultContext.empty()
+                || HasLocalBinding(bindings, effect.resultContext) || (hasInvocation_ && !stagedReads_))
+                return Reject(AlgorithmSemanticBuildIssueCode::InvalidEffect, effect.sourceSpan,
+                    "instantiate Entity requires a known Definition, ordinal, unique bind name and staged world reads");
+            if (!ResolveExpression(*effect.operand, bindings, current, effect.sourceSpan)) return false;
+            const auto& type = effect.operand->nodes[effect.operand->root].type;
+            if (type.valueKind != MechanismValueKind::Integer || type.cardinality != AlgorithmSemanticCardinality::ExactlyOne)
+                return Reject(AlgorithmSemanticBuildIssueCode::TypeMismatch, effect.sourceSpan,
+                    "instantiate Entity ordinal must be one Integer");
+            if (!AllocateContext(effect.resultContextSlot)) return false;
+            ContextBinding result;
+            result.slot = effect.resultContextSlot;
+            result.subjectKind = AlgorithmSemanticScopeSubjectKind::Entity;
+            result.type = ReferenceType(MechanismReferenceKind::Entity, definition->type.value,
+                AlgorithmSemanticCardinality::ExactlyOne);
+            bindings.insert_or_assign(effect.resultContext, result);
+        }
+        else if (effect.kind == AlgorithmSemanticEffectKind::AddRelation
+            || (effect.kind == AlgorithmSemanticEffectKind::RemoveRelation && effect.relationType))
         {
             ContextBinding source;
             if (!resolveContext(
@@ -1687,6 +2219,83 @@ private:
                     effect.sourceSpan,
                     "spawn Mechanism Effect names an unknown Definition"
                 );
+            }
+        }
+        else if (effect.kind == AlgorithmSemanticEffectKind::InvokeContext)
+        {
+            if (effect.contextNamespace.empty() || effect.contextNamespace.find("::") != std::string::npos
+                || effect.invocationEntry.find("::") != std::string::npos || !effect.operand
+                || !ResolveExpression(*effect.operand, bindings, current, effect.sourceSpan))
+                return Reject(AlgorithmSemanticBuildIssueCode::InvalidEffect, effect.sourceSpan,
+                    "Context invocation requires an explicit namespace and unqualified entry");
+            const auto& identity = effect.operand->nodes[effect.operand->root];
+            if (identity.type.valueKind != MechanismValueKind::String
+                || identity.type.cardinality != AlgorithmSemanticCardinality::ExactlyOne)
+                return Reject(AlgorithmSemanticBuildIssueCode::TypeMismatch, effect.sourceSpan,
+                    "Context invocation identity requires one String");
+            for (auto& role : effect.invocationRoles)
+            {
+                if (role.first.empty() || !ResolveExpression(role.second, bindings, current, effect.sourceSpan)) return false;
+                const auto& type = role.second.nodes[role.second.root].type;
+                if (type.cardinality != AlgorithmSemanticCardinality::ExactlyOne
+                    || (type.valueKind != MechanismValueKind::List
+                        && (type.typeClass != AlgorithmSemanticTypeClass::Reference || !type.referenceType)))
+                    return Reject(AlgorithmSemanticBuildIssueCode::TypeMismatch, effect.sourceSpan,
+                        "Context invocation roles require typed references or Lists of references");
+            }
+        }
+        else if (effect.kind == AlgorithmSemanticEffectKind::CallContext)
+        {
+            if (!subject_ || effect.contextNamespace.empty() || !effect.operand
+                || !ResolveExpression(*effect.operand, bindings, current, effect.sourceSpan))
+                return Reject(AlgorithmSemanticBuildIssueCode::InvalidEffect, effect.sourceSpan,
+                    "context call requires an explicit namespace and identity in a context program");
+            const auto& identity = effect.operand->nodes[effect.operand->root];
+            const auto* name = std::get_if<std::string>(&identity.constant.data);
+            if (identity.kind != AlgorithmSemanticExpressionKind::Constant || !name || name->empty())
+                return Reject(AlgorithmSemanticBuildIssueCode::InvalidEffect, effect.sourceSpan,
+                    "context call identity must be a nonempty constant string");
+            effect.contextProgram = StableContextProgramId(effect.contextNamespace + "::" + *name);
+            const auto* program = catalog_.FindContextProgram(effect.contextProgram);
+            if (!program || program->entries.empty())
+                return Reject(AlgorithmSemanticBuildIssueCode::InvalidEffect, effect.sourceSpan,
+                    "context call target is not in the frozen ruleset: " + effect.contextNamespace + "::" + *name);
+            const auto& expected = program->entries.front().transaction.effects.subject;
+            if (target.subjectKind != expected.kind
+                || (expected.referenceType && target.type.referenceType != expected.referenceType))
+                return Reject(AlgorithmSemanticBuildIssueCode::TypeMismatch, effect.sourceSpan,
+                    "context call subject does not match the target program");
+            effect.callRoleSlots.assign(expected.roles.size(), {});
+            for (const auto& mapping : effect.callRoles)
+            {
+                const auto destination = std::find_if(expected.roles.begin(), expected.roles.end(),
+                    [&](const auto& role) { return role.schema.name == mapping.first; });
+                const auto source = std::find_if(subject_->roles.begin(), subject_->roles.end(),
+                    [&](const auto& role) { return role.schema.name == mapping.second; });
+                const bool conditionalSubject = mapping.second == "@subject_if_type_matches";
+                const bool fromSubject = mapping.second == "@subject" || conditionalSubject;
+                if (destination != expected.roles.end() && (fromSubject || mapping.second == "@target"))
+                {
+                    const auto referenceKind = fromSubject ? std::optional<MechanismReferenceKind>(subject_->referenceKind) : target.type.referenceKind;
+                    const auto referenceType = fromSubject ? subject_->referenceType : target.type.referenceType;
+                    if ((fromSubject && subject_->kind == AlgorithmSemanticScopeSubjectKind::Value)
+                        || referenceKind != destination->schema.referenceKind
+                        || (destination->schema.referenceType && referenceType != destination->schema.referenceType))
+                    {
+                        if (conditionalSubject) continue;
+                        return Reject(AlgorithmSemanticBuildIssueCode::TypeMismatch, effect.sourceSpan, "context call role context type does not match");
+                    }
+                    auto& role = effect.callRoleSlots[static_cast<std::size_t>(destination - expected.roles.begin())];
+                    role.source = fromSubject ? AlgorithmSemanticEffect::CallRole::Source::Subject : AlgorithmSemanticEffect::CallRole::Source::Target;
+                    continue;
+                }
+                if (destination == expected.roles.end() || source == subject_->roles.end()
+                    || destination->schema.referenceKind != source->schema.referenceKind
+                    || destination->schema.referenceType != source->schema.referenceType)
+                    return Reject(AlgorithmSemanticBuildIssueCode::TypeMismatch, effect.sourceSpan,
+                        "context call role mapping is unknown or has incompatible types");
+                effect.callRoleSlots[static_cast<std::size_t>(destination - expected.roles.begin())]
+                    = {AlgorithmSemanticEffect::CallRole::Source::Role, MechanismRoleSlotId{static_cast<std::uint32_t>(source - subject_->roles.begin())}};
             }
         }
         else if (effect.kind == AlgorithmSemanticEffectKind::ScheduleEvent
@@ -1870,12 +2479,310 @@ private:
         return true;
     }
 
+    bool HasLocalBinding(const ContextBindings& bindings, const std::string& name) const
+    {
+        const auto found = bindings.find(name);
+        return found != bindings.end()
+            && (found->second.slot.value == 0
+                || found->second.slot.value > templateCaptureCount_);
+    }
+
+    AlgorithmSemanticResolutionCache::Definitions& TemplateDefinitions()
+    {
+        if (!templateDefinitions_)
+        {
+            AlgorithmSemanticResolutionCache::Environment environment;
+            environment.hasInvocation = hasInvocation_;
+            environment.stagedReads = stagedReads_;
+            environment.fingerprintHigh = catalog_.Fingerprint().high;
+            environment.fingerprintLow = catalog_.Fingerprint().low;
+            environment.layoutType = invocationLayout_.type.value;
+            environment.layoutVersion = invocationLayout_.schemaVersion;
+            environment.fieldSlots = invocationLayout_.fieldSlotsByName;
+            environment.roleSlots = invocationLayout_.roleSlotsByName;
+            for (const auto& field : invocationLayout_.fields)
+                environment.fields.emplace_back(field.name, field.kind, field.listElementKind,
+                    field.referenceKind, field.referenceType);
+            const auto roleSignature = [](const MechanismRoleSchema& role) {
+                return AlgorithmSemanticResolutionCache::RoleSignature{role.name, role.referenceKind,
+                    role.referenceType, role.minimumCount, role.maximumCount};
+            };
+            for (const auto& role : invocationLayout_.roles)
+                environment.roles.push_back(roleSignature(role));
+            if (subject_)
+            {
+                environment.subject = AlgorithmSemanticResolutionCache::SubjectSignature{
+                    subject_->kind, subject_->referenceKind, subject_->referenceType};
+                for (const auto& role : subject_->roles)
+                {
+                    const auto& span = role.sourceSpan;
+                    environment.contextRoles.emplace_back(roleSignature(role.schema), role.missing,
+                        AlgorithmSemanticResolutionCache::SpanSignature{
+                            span.begin.source, span.begin.offset, span.begin.line, span.begin.column,
+                            span.end.source, span.end.offset, span.end.line, span.end.column});
+                }
+            }
+            templateDefinitions_ = &cache_.catalogs[&catalog_][std::move(environment)];
+        }
+        return *templateDefinitions_;
+    }
+
+    bool AnalyzeStaticTemplateParameters(
+        const std::shared_ptr<const AlgorithmSemanticEffectTemplate>& definition,
+        AlgorithmSourceSpan callSpan,
+        std::vector<const AlgorithmSemanticEffectTemplate*>& active
+    )
+    {
+        if (!definition)
+            return Reject(AlgorithmSemanticBuildIssueCode::InvalidEffect, callSpan,
+                "template call requires a definition");
+        std::size_t activeDepth = 0;
+        for (const auto* parent : active) activeDepth += parent->CallDepthCost();
+        if (activeDepth + definition->CallDepthCost() > 32
+            || std::find(active.begin(), active.end(), definition.get()) != active.end())
+            return Reject(AlgorithmSemanticBuildIssueCode::InvalidEffect, callSpan,
+                "template call contains a cycle or exceeds depth limit (32)");
+        auto& cached = TemplateDefinitions()[definition.get()];
+        cached.source = definition;
+        if (cached.staticParameters)
+        {
+            if (activeDepth + cached.definitionDepth > 32)
+                return Reject(AlgorithmSemanticBuildIssueCode::InvalidEffect, callSpan,
+                    "template call exceeds depth limit (32)");
+            return true;
+        }
+        active.push_back(definition.get());
+        struct AnalysisGuard
+        {
+            std::vector<const AlgorithmSemanticEffectTemplate*>& active;
+            ~AnalysisGuard() { active.pop_back(); }
+        } guard{active};
+        std::set<std::uint32_t> required;
+        std::size_t depth = definition->CallDepthCost();
+        const auto requireParameter = [&](const AlgorithmSemanticExpressionNode& node) {
+            if (node.templateParameter >= definition->parameterTypes.size()
+                || definition->parameterTypes[node.templateParameter] != MechanismValueKind::String)
+                return Reject(AlgorithmSemanticBuildIssueCode::TypeMismatch, node.sourceSpan,
+                    "template context-call identity parameter must have String type");
+            required.insert(node.templateParameter);
+            return true;
+        };
+        TemplateNameUse names;
+        const auto visit = [&](const auto& self, const AlgorithmSemanticEffectBlock& block) -> bool {
+            CollectTemplateNames(block.scope, names);
+            if (block.trigger) CollectTemplateNames(*block.trigger, names);
+            for (const auto& effect : block.effects) CollectTemplateNames(effect, names);
+            for (const auto& effect : block.effects)
+            {
+                if (effect.kind != AlgorithmSemanticEffectKind::CallContext || !effect.operand
+                    || effect.operand->root >= effect.operand->nodes.size()) continue;
+                const auto& identity = effect.operand->nodes[effect.operand->root];
+                if (identity.kind == AlgorithmSemanticExpressionKind::TemplateParameter
+                    && !requireParameter(identity)) return false;
+            }
+            if (block.templateCall)
+            {
+                const auto& call = *block.templateCall;
+                if (!AnalyzeStaticTemplateParameters(call.definition, block.sourceSpan, active)) return false;
+                const auto& nested = TemplateDefinitions().at(call.definition.get());
+                depth = std::max(depth, nested.definitionDepth + definition->CallDepthCost());
+                if (!call.targetContext.empty()) names.referenced.insert(call.targetContext);
+                for (const auto& argument : call.arguments) CollectTemplateNames(argument, names);
+                names.referenced.insert(nested.referencedNames.begin(), nested.referencedNames.end());
+                names.local.insert(nested.localNames.begin(), nested.localNames.end());
+                for (const auto parameter : *nested.staticParameters)
+                {
+                    if (parameter >= call.arguments.size()
+                        || call.arguments[parameter].root >= call.arguments[parameter].nodes.size())
+                        return Reject(AlgorithmSemanticBuildIssueCode::InvalidExpression, block.sourceSpan,
+                            "template context-call identity argument is missing");
+                    const auto& argument = call.arguments[parameter];
+                    const auto& root = argument.nodes[argument.root];
+                    if (root.kind == AlgorithmSemanticExpressionKind::TemplateParameter
+                        && !requireParameter(root)) return false;
+                }
+            }
+            for (const auto& nested : block.blocks)
+                if (!self(self, nested)) return false;
+            return true;
+        };
+        if (!visit(visit, definition->body)) return false;
+        cached.referencedNames = std::move(names.referenced);
+        cached.localNames = std::move(names.local);
+        cached.staticParameters = std::move(required);
+        cached.definitionDepth = depth;
+        return true;
+    }
+
+    bool ResolveTemplateCall(
+        AlgorithmSemanticEffectBlock& block,
+        const ContextBindings& bindings,
+        const ContextBinding& current
+    )
+    {
+        block.templateCall = std::make_shared<AlgorithmSemanticTemplateCall>(*block.templateCall);
+        auto& call = *block.templateCall;
+        call.program.reset();
+        call.captures.clear();
+        if (!call.definition || call.definition->identity.empty())
+            return Reject(AlgorithmSemanticBuildIssueCode::InvalidEffect, block.sourceSpan,
+                "template call requires an identified definition");
+        if (call.definition->runtimeHeader)
+            return Reject(AlgorithmSemanticBuildIssueCode::InvalidEffect, block.sourceSpan,
+                "template call comes from a frozen Runtime Catalog; resolve from its authored IR");
+        const auto& definition = *call.definition;
+        if (definition.contextProgramBody && !definition.parameterTypes.empty())
+            return Reject(AlgorithmSemanticBuildIssueCode::InvalidEffect, block.sourceSpan,
+                "shared context body requires a zero-parameter template");
+        std::size_t activeDepth = 0;
+        for (const auto& active : activeTemplates_) activeDepth += active.first->CallDepthCost();
+        if (activeDepth + definition.CallDepthCost() > 32
+            || std::any_of(activeTemplates_.begin(), activeTemplates_.end(),
+                [&definition](const auto& active) { return active.first == &definition; }))
+            return Reject(AlgorithmSemanticBuildIssueCode::InvalidEffect, block.sourceSpan,
+                "template call contains a cycle or exceeds depth limit (32)");
+        if (call.arguments.size() != definition.parameterTypes.size())
+            return Reject(AlgorithmSemanticBuildIssueCode::InvalidEffect, block.sourceSpan,
+                "template argument count does not match its parameters");
+        for (std::size_t index = 0; index < call.arguments.size(); ++index)
+        {
+            const auto expected = definition.parameterTypes[index];
+            if (!IsTemplateParameterType(expected))
+                return Reject(AlgorithmSemanticBuildIssueCode::TypeMismatch, block.sourceSpan,
+                    "template parameters require Integer, Decimal, String or Boolean types");
+            auto& argument = call.arguments[index];
+            if (!ResolveExpression(argument, bindings, current, block.sourceSpan)) return false;
+            const auto& type = argument.nodes[argument.root].type;
+            if (type.typeClass == AlgorithmSemanticTypeClass::Unresolved
+                || type.valueKind != expected
+                || type.cardinality != AlgorithmSemanticCardinality::ExactlyOne)
+                return Reject(AlgorithmSemanticBuildIssueCode::TypeMismatch, block.sourceSpan,
+                    "template argument must exactly match its parameter type and cardinality");
+        }
+        std::vector<const AlgorithmSemanticEffectTemplate*> analysisStack;
+        if (!AnalyzeStaticTemplateParameters(call.definition, block.sourceSpan, analysisStack))
+            return Reject(AlgorithmSemanticBuildIssueCode::InvalidEffect, block.sourceSpan,
+                "while analyzing template call '" + definition.identity + "'");
+        auto& cachedDefinition = TemplateDefinitions().at(&definition);
+        if (activeDepth + cachedDefinition.definitionDepth > 32)
+            return Reject(AlgorithmSemanticBuildIssueCode::InvalidEffect, block.sourceSpan,
+                "template call exceeds depth limit (32)");
+        AlgorithmSemanticResolutionCache::StaticArguments staticArguments;
+        for (const auto parameter : *cachedDefinition.staticParameters)
+        {
+            const auto& argument = call.arguments[parameter];
+            const auto& root = argument.nodes[argument.root];
+            const auto* value = std::get_if<std::string>(&root.constant.data);
+            if (root.kind != AlgorithmSemanticExpressionKind::Constant || !value || value->empty())
+                return Reject(AlgorithmSemanticBuildIssueCode::InvalidEffect, block.sourceSpan,
+                    "template context-call identity argument must be a nonempty constant string");
+            staticArguments.emplace(parameter, *value);
+        }
+        ContextBinding target = current;
+        if (!call.targetContext.empty() && call.targetContext != "current")
+        {
+            const auto found = bindings.find(call.targetContext);
+            if (found == bindings.end())
+                return Reject(AlgorithmSemanticBuildIssueCode::InvalidScope, block.sourceSpan,
+                    "template target names an unknown caller context");
+            target = found->second;
+        }
+        call.targetContextSlot = target.slot;
+        target.slot = AlgorithmContextSlotId{0};
+        target.type.cardinality = AlgorithmSemanticCardinality::ExactlyOne;
+        TemplateSignature signature{Signature(target), {}, staticArguments, {}};
+        ContextBindings captured;
+        if (bindings.size() >= std::numeric_limits<std::uint32_t>::max() - 1)
+            return Reject(AlgorithmSemanticBuildIssueCode::InvalidScope, block.sourceSpan,
+                "template captures exceed context slot capacity");
+        // A caller's local contexts are the ones it bound rather than
+        // captured. Those an enclosing call already counted are in
+        // templateColliding_; the others are new at this call site. The body
+        // may bind any of either kind again, which the variant must record.
+        auto& colliding = std::get<3>(signature);
+        if (templateColliding_)
+            for (const auto& name : *templateColliding_)
+                if (cachedDefinition.localNames.count(name) != 0) colliding.insert(name);
+        std::uint32_t legacyLocalCount = 0;
+        for (const auto& [name, binding] : bindings)
+        {
+            if (binding.slot.value == 0 || binding.slot.value > templateCaptureCount_)
+            {
+                if (!templateColliding_ || templateColliding_->count(name) == 0) ++legacyLocalCount;
+                if (cachedDefinition.localNames.count(name) != 0) colliding.insert(name);
+            }
+            if (cachedDefinition.referencedNames.count(name) == 0) continue;
+            std::get<1>(signature).emplace_back(name, Signature(binding));
+            call.captures.push_back(binding.slot);
+            auto local = binding;
+            local.slot = AlgorithmContextSlotId{static_cast<std::uint32_t>(call.captures.size())};
+            captured.emplace(name, local);
+        }
+        call.legacyLocalCount = legacyLocalCount;
+        auto& variants = cachedDefinition.variants;
+        const auto cached = variants.find(signature);
+        if (cached != variants.end())
+        {
+            if (activeDepth + cached->second.depth > 32)
+                return Reject(AlgorithmSemanticBuildIssueCode::InvalidEffect, block.sourceSpan,
+                    "template call exceeds depth limit (32)");
+            call.program = cached->second.program;
+            if (!activeTemplates_.empty())
+                activeTemplates_.back().second = std::max(activeTemplates_.back().second,
+                    cached->second.depth + activeTemplates_.back().first->CallDepthCost());
+            return true;
+        }
+        auto program = std::make_shared<AlgorithmSemanticResolvedTemplate>();
+        program->body = definition.body;
+        const auto callerSlots = nextContextSlot_;
+        const auto* callerParameters = templateParameterTypes_;
+        const auto* callerStaticArguments = templateStaticArguments_;
+        const auto callerCaptureCount = templateCaptureCount_;
+        const auto* callerColliding = templateColliding_;
+        templateCaptureCount_ = static_cast<std::uint32_t>(call.captures.size());
+        nextContextSlot_ = templateCaptureCount_ + 1;
+        templateParameterTypes_ = &definition.parameterTypes;
+        templateStaticArguments_ = &staticArguments;
+        templateColliding_ = &colliding;
+        activeTemplates_.emplace_back(&definition, definition.CallDepthCost());
+        const bool resolved = ResolveBlock(program->body, std::move(captured), target);
+        program->contextSlotCount = nextContextSlot_;
+        const auto depth = activeTemplates_.back().second;
+        activeTemplates_.pop_back();
+        nextContextSlot_ = callerSlots;
+        templateParameterTypes_ = callerParameters;
+        templateStaticArguments_ = callerStaticArguments;
+        templateCaptureCount_ = callerCaptureCount;
+        templateColliding_ = callerColliding;
+        if (!resolved)
+            return Reject(AlgorithmSemanticBuildIssueCode::InvalidEffect, block.sourceSpan,
+                "while resolving template call '" + definition.identity + "'");
+        if (!activeTemplates_.empty())
+            activeTemplates_.back().second = std::max(activeTemplates_.back().second,
+                depth + activeTemplates_.back().first->CallDepthCost());
+        call.program = program;
+        variants.emplace(std::move(signature), AlgorithmSemanticResolutionCache::Resolved{std::move(program), depth});
+        return true;
+    }
+
     bool ResolveBlock(
         AlgorithmSemanticEffectBlock& block,
         ContextBindings bindings,
         const std::optional<ContextBinding>& parent
     )
     {
+        if (block.templateCall
+            && (block.scope.root != AlgorithmSemanticScopeRootKind::Current
+                || !block.effects.empty() || !block.blocks.empty() || !block.sequence.empty()
+                || block.selectionStream || !block.weights.empty()))
+            return Reject(AlgorithmSemanticBuildIssueCode::InvalidEffect, block.sourceSpan,
+                "template call requires a current-scope stub without other effects");
+        if (block.requireTrigger && !block.trigger)
+            return Reject(AlgorithmSemanticBuildIssueCode::InvalidEffect, block.sourceSpan,
+                "Required Trigger is missing");
+        if (block.maximumMatches && block.minimumMatches > *block.maximumMatches)
+            return Reject(AlgorithmSemanticBuildIssueCode::InvalidEffect, block.sourceSpan,
+                "Effect Scope minimum_matches exceeds maximum_matches");
         if (block.selectionStream || !block.weights.empty())
         {
             if (!block.selectionStream || block.weights.empty()
@@ -1937,13 +2844,20 @@ private:
         {
             return false;
         }
-        for (AlgorithmSemanticEffect& effect : block.effects)
+        if (block.templateCall) return ResolveTemplateCall(block, bindings, current);
+        if (!block.sequence.empty())
         {
-            if (!ResolveEffect(effect, bindings, current)) return false;
+            for (const auto& step : block.sequence)
+                if (step.kind == AlgorithmSemanticEffectBlock::StepKind::Effect
+                    ? !ResolveEffect(block.effects[step.index], bindings, current)
+                    : !ResolveBlock(block.blocks[step.index], bindings, current)) return false;
         }
-        for (AlgorithmSemanticEffectBlock& nested : block.blocks)
+        else
         {
-            if (!ResolveBlock(nested, bindings, current)) return false;
+            for (auto& effect : block.effects)
+                if (!ResolveEffect(effect, bindings, current)) return false;
+            for (auto& nested : block.blocks)
+                if (!ResolveBlock(nested, bindings, current)) return false;
         }
         return true;
     }
@@ -1961,10 +2875,60 @@ private:
     const FrozenRuntimeCatalog& catalog_;
     AlgorithmSemanticBuildReport& report_;
     bool hasInvocation_ = true;
+    bool stagedReads_ = false;
     std::optional<AlgorithmSemanticQuerySubject> subject_;
     std::uint32_t nextContextSlot_ = 0;
+    std::size_t expressionDepth_ = 0;
+    AlgorithmSemanticResolutionCache localCache_;
+    AlgorithmSemanticResolutionCache& cache_;
+    AlgorithmSemanticResolutionCache::Definitions* templateDefinitions_ = nullptr;
+    std::vector<std::pair<const AlgorithmSemanticEffectTemplate*, std::size_t>> activeTemplates_;
+    const std::vector<MechanismValueKind>* templateParameterTypes_ = nullptr;
+    const AlgorithmSemanticResolutionCache::StaticArguments* templateStaticArguments_ = nullptr;
+    std::uint32_t templateCaptureCount_ = 0;
+    // Inside a template: the caller names, counted by the call that entered
+    // it, which the body may bind again. Null outside templates.
+    const std::set<std::string>* templateColliding_ = nullptr;
 };
 
+}
+
+bool ResolveQuerySemanticExpression(
+    const AlgorithmSemanticExpression& source,
+    const AlgorithmSemanticQuerySubject& subject,
+    const FrozenRuntimeCatalog& catalog,
+    AlgorithmSemanticQueryExpression& output,
+    AlgorithmSemanticBuildReport& report)
+{
+    output = {};
+    output.expression = source;
+    report = {};
+    if (!catalog.IsFrozen())
+    {
+        report.issues.push_back({AlgorithmSemanticBuildIssueCode::InvalidSourceProgram, {},
+            "Query expression requires a frozen Catalog"});
+        output = {};
+        return false;
+    }
+    const bool validSubject =
+        (subject.kind == AlgorithmSemanticScopeSubjectKind::Entity && subject.referenceKind == MechanismReferenceKind::Entity)
+        || (subject.kind == AlgorithmSemanticScopeSubjectKind::Relation && subject.referenceKind == MechanismReferenceKind::Relation)
+        || (subject.kind == AlgorithmSemanticScopeSubjectKind::MechanismInstance && subject.referenceKind == MechanismReferenceKind::MechanismInstance)
+        || (subject.kind == AlgorithmSemanticScopeSubjectKind::StaticDefinition && subject.referenceKind == MechanismReferenceKind::StaticDefinition)
+        || (subject.kind == AlgorithmSemanticScopeSubjectKind::Value && subject.referenceKind == MechanismReferenceKind::Custom);
+    if (!validSubject || (subject.referenceType && *subject.referenceType == 0))
+    {
+        report.issues.push_back({AlgorithmSemanticBuildIssueCode::InvalidScope, {},
+            "Query expression subject requires a consistent reference kind and type"});
+        output = {};
+        return false;
+    }
+    if (!SemanticResolver(subject, catalog, report).ResolveStandaloneExpression(output))
+    {
+        output = {};
+        return false;
+    }
+    return true;
 }
 
 bool ResolveAlgorithmSemanticProgram(
@@ -1972,13 +2936,14 @@ bool ResolveAlgorithmSemanticProgram(
     const CompiledMechanismLayout& invocationLayout,
     const FrozenRuntimeCatalog& catalog,
     AlgorithmSemanticProgram& output,
-    AlgorithmSemanticBuildReport& report
+    AlgorithmSemanticBuildReport& report,
+    AlgorithmSemanticResolutionCache* cache
 )
 {
     output = source;
     report = {};
     output.resolved = false;
-    if (!SemanticResolver(invocationLayout, catalog, report).Resolve(output))
+    if (!SemanticResolver(invocationLayout, catalog, report, cache).Resolve(output))
     {
         output = {};
         return false;
@@ -2083,13 +3048,14 @@ bool ResolveContextSemanticTransaction(
     const AlgorithmSemanticQuerySubject& subject,
     const FrozenRuntimeCatalog& catalog,
     AlgorithmSemanticContextTransaction& output,
-    AlgorithmSemanticBuildReport& report
+    AlgorithmSemanticBuildReport& report,
+    AlgorithmSemanticResolutionCache* cache
 )
 {
     output = {};
     AlgorithmSemanticContextTransaction resolved;
     if (!ResolveQuerySemanticPredicate(precondition, subject, catalog, resolved.precondition, report)
-        || !ResolveContextSemanticEffects(effects, subject, catalog, resolved.effects, report))
+        || !ResolveContextSemanticEffects(effects, subject, catalog, resolved.effects, report, cache))
         return false;
     resolved.catalogFingerprint = catalog.Fingerprint();
     resolved.resolved = true;
@@ -2102,7 +3068,8 @@ bool ResolveContextSemanticEffects(
     const AlgorithmSemanticQuerySubject& subject,
     const FrozenRuntimeCatalog& catalog,
     AlgorithmSemanticContextEffects& output,
-    AlgorithmSemanticBuildReport& report
+    AlgorithmSemanticBuildReport& report,
+    AlgorithmSemanticResolutionCache* cache
 )
 {
     output = {};
@@ -2114,7 +3081,7 @@ bool ResolveContextSemanticEffects(
             resolvedCheck, report)) return false;
     output.subject = subject;
     output.block = source;
-    if (!SemanticResolver(subject, catalog, report).ResolveStandaloneEffects(output))
+    if (!SemanticResolver(subject, catalog, report, cache).ResolveStandaloneEffects(output))
     {
         output = {};
         return false;

@@ -24,6 +24,22 @@ struct SemanticPredicateResult
     bool budgetExceeded = false;
 };
 
+enum class SemanticExpressionStatus { Ok, Missing, Empty, Fault };
+
+struct SemanticExpressionResult
+{
+    SemanticExpressionStatus status = SemanticExpressionStatus::Fault;
+    kernel::MechanismValue value;
+    std::string message;
+    bool budgetExceeded = false;
+    kernel::AlgorithmSourceSpan sourceSpan;
+};
+
+SemanticExpressionResult EvaluateSemanticExpression(
+    const kernel::AlgorithmSemanticQueryExpression& expression,
+    const SemanticQueryContext& context
+);
+
 SemanticPredicateResult EvaluateSemanticPredicate(
     const kernel::AlgorithmSemanticQueryPredicate& predicate,
     const SemanticQueryContext& context
@@ -66,7 +82,9 @@ enum class SemanticTransactionStatus
     CommitRejected,
     Committed,
     ProgramMissing,
-    EntryMissing
+    EntryMissing,
+    CallMissing,
+    CallNotReady
 };
 
 struct SemanticTransactionResult
@@ -74,6 +92,7 @@ struct SemanticTransactionResult
     SemanticTransactionStatus status = SemanticTransactionStatus::Unresolved;
     SemanticPredicateResult precondition;
     BytecodeTransactionOutcome effects;
+    AlgorithmBudgetReport budget;
     std::optional<kernel::WorldTransactionResult> commit;
 
     explicit operator bool() const noexcept

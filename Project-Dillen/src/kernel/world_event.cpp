@@ -9,9 +9,21 @@ namespace dillen::kernel {
 void WorldEventQueue::PublishTransactionResult(
     std::uint64_t tick,
     std::uint64_t transactionSequence,
-    const WorldTransactionResult& result
+    const WorldTransactionResult& result,
+    bool retainPayload
 )
 {
+    if (!retainPayload)
+    {
+        const auto available = std::numeric_limits<std::uint64_t>::max()
+            - nextSequence_;
+        if (available != 0 && (!result || result.changes.size() < available))
+        {
+            nextSequence_ += result
+                ? static_cast<std::uint64_t>(result.changes.size()) + 1 : 1;
+            return;
+        }
+    }
     if (result)
     {
         Publish(
@@ -68,6 +80,11 @@ bool WorldEventQueue::Empty() const noexcept
 std::size_t WorldEventQueue::Size() const noexcept
 {
     return pending_.size();
+}
+
+std::uint64_t WorldEventQueue::NextSequence() const noexcept
+{
+    return nextSequence_;
 }
 
 const std::vector<WorldEvent>& WorldEventQueue::Pending() const noexcept

@@ -75,6 +75,13 @@ std::size_t FrozenRuntimeCatalog::AlgorithmCount() const noexcept
     return algorithms_.size();
 }
 
+bool FrozenRuntimeCatalog::HasAlgorithmEntryPoint(AlgorithmEntryPoint entry) const noexcept
+{
+    for (const auto& algorithm : algorithms_)
+        if (kernel::HasAlgorithmEntryPoint(algorithm.entryPoints, entry)) return true;
+    return false;
+}
+
 std::size_t FrozenRuntimeCatalog::ComponentLayoutCount() const noexcept
 {
     return componentLayouts_.size();
@@ -383,6 +390,18 @@ const CompiledStaticDefinition* FrozenRuntimeCatalog::FindStaticDefinition(
         : &staticDefinitions_[iterator->second];
 }
 
+const std::vector<std::size_t>&
+FrozenRuntimeCatalog::StaticDefinitionIndexesOfType(
+    StaticDefinitionTypeId type
+) const
+{
+    static const std::vector<std::size_t> empty;
+    const auto iterator = staticDefinitionTypeIndex_.find(type.value);
+    return iterator == staticDefinitionTypeIndex_.end()
+        ? empty
+        : iterator->second;
+}
+
 std::optional<MechanismFieldSlotId> FrozenRuntimeCatalog::ResolveFieldSlot(
     MechanismTypeId type,
     std::uint32_t schemaVersion,
@@ -519,22 +538,13 @@ std::string_view FrozenRuntimeCatalog::FieldName(
         : std::string_view{};
 }
 
-void FrozenRuntimeCatalog::RebuildIndexes()
+// One index per table (two for Static Definitions), each derived from that
+// table alone. The compiler rebuilds an index right after the step that
+// writes its table, so every lookup between steps sees what a full rebuild
+// would have given it, without re-deriving the indexes of unchanged tables.
+void FrozenRuntimeCatalog::RebuildMechanismLayoutIndex()
 {
     layoutIndex_.clear();
-    definitionIndex_.clear();
-    componentLayoutIndex_.clear();
-    entityDefinitionIndex_.clear();
-    relationLayoutIndex_.clear();
-    relationDefinitionIndex_.clear();
-    spawnDefinitionIndex_.clear();
-    algorithmIndex_.clear();
-    algorithmProgramIndex_.clear();
-    controlledScriptProgramIndex_.clear();
-    capabilityIndex_.clear();
-    algorithmCapabilityIndex_.clear();
-    staticDefinitionLayoutIndex_.clear();
-    staticDefinitionIndex_.clear();
     for (std::size_t index = 0; index < layouts_.size(); ++index)
     {
         layoutIndex_[{
@@ -542,10 +552,20 @@ void FrozenRuntimeCatalog::RebuildIndexes()
             layouts_[index].schemaVersion
         }] = index;
     }
+}
+
+void FrozenRuntimeCatalog::RebuildMechanismDefinitionIndex()
+{
+    definitionIndex_.clear();
     for (std::size_t index = 0; index < definitions_.size(); ++index)
     {
         definitionIndex_[definitions_[index].id.value] = index;
     }
+}
+
+void FrozenRuntimeCatalog::RebuildComponentLayoutIndex()
+{
+    componentLayoutIndex_.clear();
     for (std::size_t index = 0; index < componentLayouts_.size(); ++index)
     {
         componentLayoutIndex_[{
@@ -553,10 +573,20 @@ void FrozenRuntimeCatalog::RebuildIndexes()
             componentLayouts_[index].schemaVersion
         }] = index;
     }
+}
+
+void FrozenRuntimeCatalog::RebuildEntityDefinitionIndex()
+{
+    entityDefinitionIndex_.clear();
     for (std::size_t index = 0; index < entityDefinitions_.size(); ++index)
     {
         entityDefinitionIndex_[entityDefinitions_[index].id.value] = index;
     }
+}
+
+void FrozenRuntimeCatalog::RebuildRelationLayoutIndex()
+{
+    relationLayoutIndex_.clear();
     for (std::size_t index = 0; index < relationLayouts_.size(); ++index)
     {
         relationLayoutIndex_[{
@@ -564,6 +594,11 @@ void FrozenRuntimeCatalog::RebuildIndexes()
             relationLayouts_[index].schemaVersion
         }] = index;
     }
+}
+
+void FrozenRuntimeCatalog::RebuildRelationDefinitionIndex()
+{
+    relationDefinitionIndex_.clear();
     for (std::size_t index = 0;
         index < relationDefinitions_.size();
         ++index)
@@ -572,10 +607,20 @@ void FrozenRuntimeCatalog::RebuildIndexes()
             relationDefinitions_[index].id.value
         ] = index;
     }
+}
+
+void FrozenRuntimeCatalog::RebuildSpawnDefinitionIndex()
+{
+    spawnDefinitionIndex_.clear();
     for (std::size_t index = 0; index < spawnDefinitions_.size(); ++index)
     {
         spawnDefinitionIndex_[spawnDefinitions_[index].id.value] = index;
     }
+}
+
+void FrozenRuntimeCatalog::RebuildAlgorithmIndex()
+{
+    algorithmIndex_.clear();
     for (std::size_t index = 0; index < algorithms_.size(); ++index)
     {
         algorithmIndex_[{
@@ -583,12 +628,23 @@ void FrozenRuntimeCatalog::RebuildIndexes()
             algorithms_[index].version
         }] = index;
     }
+}
+
+void FrozenRuntimeCatalog::RebuildAlgorithmProgramIndex()
+{
+    algorithmProgramIndex_.clear();
     for (std::size_t index = 0; index < algorithmPrograms_.size(); ++index)
     {
         algorithmProgramIndex_[
             algorithmPrograms_[index].definition.value
         ] = index;
     }
+}
+
+void FrozenRuntimeCatalog::RebuildControlledScriptProgramIndex()
+{
+    // emplace: the first program for a Definition wins, as it always has.
+    controlledScriptProgramIndex_.clear();
     for (std::size_t index = 0;
         index < controlledScriptPrograms_.size();
         ++index)
@@ -598,6 +654,11 @@ void FrozenRuntimeCatalog::RebuildIndexes()
             index
         );
     }
+}
+
+void FrozenRuntimeCatalog::RebuildCapabilityIndex()
+{
+    capabilityIndex_.clear();
     for (std::size_t index = 0; index < capabilities_.size(); ++index)
     {
         capabilityIndex_[{
@@ -605,6 +666,11 @@ void FrozenRuntimeCatalog::RebuildIndexes()
             capabilities_[index].version
         }] = index;
     }
+}
+
+void FrozenRuntimeCatalog::RebuildAlgorithmCapabilityIndex()
+{
+    algorithmCapabilityIndex_.clear();
     for (std::size_t index = 0;
         index < algorithmCapabilityBindings_.size();
         ++index)
@@ -614,6 +680,11 @@ void FrozenRuntimeCatalog::RebuildIndexes()
             algorithmCapabilityBindings_[index].algorithmVersion
         }] = index;
     }
+}
+
+void FrozenRuntimeCatalog::RebuildStaticDefinitionLayoutIndex()
+{
+    staticDefinitionLayoutIndex_.clear();
     for (std::size_t index = 0;
         index < staticDefinitionLayouts_.size();
         ++index)
@@ -623,10 +694,38 @@ void FrozenRuntimeCatalog::RebuildIndexes()
             staticDefinitionLayouts_[index].schemaVersion
         }] = index;
     }
+}
+
+void FrozenRuntimeCatalog::RebuildStaticDefinitionIndexes()
+{
+    staticDefinitionIndex_.clear();
+    staticDefinitionTypeIndex_.clear();
     for (std::size_t index = 0; index < staticDefinitions_.size(); ++index)
     {
         staticDefinitionIndex_[staticDefinitions_[index].id.value] = index;
+        // Ascending positions in a table already sorted by id keep the
+        // per-type lists in the stable order a filtered walk would produce.
+        staticDefinitionTypeIndex_[staticDefinitions_[index].type.value]
+            .push_back(index);
     }
+}
+
+void FrozenRuntimeCatalog::RebuildIndexes()
+{
+    RebuildMechanismLayoutIndex();
+    RebuildMechanismDefinitionIndex();
+    RebuildComponentLayoutIndex();
+    RebuildEntityDefinitionIndex();
+    RebuildRelationLayoutIndex();
+    RebuildRelationDefinitionIndex();
+    RebuildSpawnDefinitionIndex();
+    RebuildAlgorithmIndex();
+    RebuildAlgorithmProgramIndex();
+    RebuildControlledScriptProgramIndex();
+    RebuildCapabilityIndex();
+    RebuildAlgorithmCapabilityIndex();
+    RebuildStaticDefinitionLayoutIndex();
+    RebuildStaticDefinitionIndexes();
 }
 
 }

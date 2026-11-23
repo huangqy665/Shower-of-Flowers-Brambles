@@ -3,8 +3,11 @@
 #include <cstdint>
 #include <map>
 #include <string>
+#include <type_traits>
 #include <variant>
 #include <vector>
+
+#include "persistent_collections.hpp"
 
 namespace dillen::kernel {
 
@@ -49,8 +52,12 @@ enum class MechanismValueKind
 
 struct MechanismValue
 {
-    using List = std::vector<MechanismValue>;
-    using Object = std::map<std::string, MechanismValue>;
+    // Structurally shared: copying a List or Object is O(1) and versions of
+    // one collection share whatever they have in common. Iteration order,
+    // equality and every read are those of std::vector / std::map; writes go
+    // through operator[], at(), Mutable() or the insert/erase members.
+    using List = PersistentList<MechanismValue>;
+    using Object = PersistentMap<std::string, MechanismValue>;
     using Storage = std::variant<
         std::monostate,
         bool,
@@ -86,5 +93,17 @@ bool operator!=(
     const MechanismValue& first,
     const MechanismValue& second
 );
+
+// Vectors of values, commands and events grow by moving only if this holds;
+// otherwise every reallocation copies each element.
+static_assert(std::is_nothrow_move_constructible_v<MechanismValue>,
+    "MechanismValue must move without throwing");
+
+// Whether `value` holds, at any depth, a List stored in `buffer`.
+template <>
+struct PersistentBufferReach<MechanismValue>
+{
+    static bool Reaches(const MechanismValue& value, const void* buffer);
+};
 
 }

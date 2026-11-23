@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <string>
 #include <vector>
 
@@ -39,7 +40,10 @@ enum class RuntimeCompileIssueCode
     // per-registry scans could not do: each of those only ever compared a
     // registry against itself, and an id minted at a call site and registered
     // nowhere was compared against nothing at all.
-    SymbolCollision
+    SymbolCollision,
+    ContextProgramNamespaceInvalid,
+    ContextProgramNamespaceMissing,
+    ContextProgramSelectionDuplicate
 };
 
 // Lower one read path for a caller that is not an algorithm.
@@ -70,10 +74,21 @@ struct RuntimeCompileIssue
     AlgorithmSourceSpan sourceSpan;
 };
 
+struct RuntimeCompileStatistics
+{
+    std::size_t dependencyAlgorithmScans = 0;
+    std::size_t dependencyContextScans = 0;
+    std::size_t semanticBuildCount = 0;
+    std::size_t semanticResolveCount = 0;
+    std::size_t legacyLowerCount = 0;
+    std::size_t programReuseCount = 0;
+};
+
 struct RuntimeCompileReport
 {
     RulesetIntegrityReport integrity;
     std::vector<RuntimeCompileIssue> issues;
+    RuntimeCompileStatistics statistics;
 
     bool Success() const noexcept;
 };
@@ -145,6 +160,9 @@ public:
         const source::SourceMap* sourceMap = nullptr,
         const ContextProgramRegistry* contextPrograms = nullptr
     ) const;
+
+private:
+    static void ReleaseTemplateSources(FrozenRuntimeCatalog& candidate);
 };
 
 }

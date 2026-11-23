@@ -152,6 +152,9 @@ struct AlgorithmInvocationResult
     // player carries forward says WHAT failed; the line it was written on
     // belongs to the run that saw it fail.
     kernel::AlgorithmSourceSpan sourceSpan;
+    // The invocation's output until KernelRuntime applies it. Once committed
+    // it is released: the world holds the result, and a report read after the
+    // stage explains the invocation without pinning every command it emitted.
     kernel::WorldTransaction transaction;
 
     explicit operator bool() const noexcept;

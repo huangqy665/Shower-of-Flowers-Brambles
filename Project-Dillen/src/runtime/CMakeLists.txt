@@ -7,6 +7,7 @@ dillen_add_component(
         algorithm_runtime.hpp
         bytecode_transaction.cpp
         bytecode_transaction.hpp
+        execution_profile.hpp
         read_path.cpp
         read_path.hpp
         query_evaluator.cpp
@@ -19,6 +20,7 @@ dillen_add_component(
         declarative_algorithm_vm.hpp
         kernel_runtime.cpp
         kernel_runtime.hpp
+        context_call_runtime.cpp
         mechanism_scheduler.cpp
         mechanism_scheduler.hpp
         world_query_snapshot.cpp

@@ -2,7 +2,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <map>
 #include <vector>
 #include <memory>
 
@@ -10,9 +9,14 @@
 #include "frozen_runtime_catalog.hpp"
 #include "mechanism_instance.hpp"
 #include "mechanism_transaction.hpp"
+#include "ordered_shared_map.hpp"
 
 namespace dillen::persistence {
 class RuntimePersistenceService;
+}
+
+namespace dillen::world {
+struct WorldMemoryInspector;
 }
 
 namespace dillen::kernel {
@@ -34,7 +38,7 @@ enum class MechanismInstanceCreateResult
 class MechanismInstanceStore
 {
 public:
-    using InstanceMap = std::map<MechanismInstanceId, MechanismInstance>;
+    using InstanceMap = OrderedSharedMap<MechanismInstanceId, MechanismInstance>;
 
     MechanismInstanceCreateResult CreateFromDefinition(
         MechanismDefinitionId definition,
@@ -67,26 +71,16 @@ public:
 
 private:
     friend class persistence::RuntimePersistenceService;
+    friend struct world::WorldMemoryInspector;
 
-    // Copy-on-write. Copying the store shares the payload and costs a
-    // refcount bump; the first write through a shared handle clones it. The
-    // World Transaction executor copies all six stores to stage a transaction,
-    // so this turns "stage a transaction" from O(world) into O(what it
-    // touches). Reads go through Read(), writes through Mutable() -- taking a
-    // non-const reference out of Read() would mutate a payload someone else
-    // may still be holding.
-    //
-    // use_count() is only meaningful because commit is single-threaded by
-    // contract (memo section 3.9): worker threads may run algorithm dispatch,
-    // never the store writes below.
     struct Data
     {
         InstanceMap instances;
-        std::map<MechanismDefinitionId, std::vector<MechanismInstanceId>>
+        OrderedSharedMap<MechanismDefinitionId, std::vector<MechanismInstanceId>>
             instancesByDefinition;
-        std::map<MechanismTypeId, std::vector<MechanismInstanceId>>
+        OrderedSharedMap<MechanismTypeId, std::vector<MechanismInstanceId>>
             instancesByType;
-        std::map<MechanismDefinitionId, std::uint64_t>
+        OrderedSharedMap<MechanismDefinitionId, std::uint64_t>
             nextOrdinalByDefinition;
     };
 

@@ -9,6 +9,14 @@ WorldCommand WorldCommand::CreateEntity(EntityDefinitionId definition)
     return {EntityCreateCommand{definition}};
 }
 
+WorldCommand WorldCommand::InstantiateEntity(
+    EntityDefinitionId definition,
+    std::uint64_t ordinal
+)
+{
+    return {EntityInstantiateCommand{definition, ordinal}};
+}
+
 WorldCommand WorldCommand::DestroyEntity(EntityId entity)
 {
     return WorldCommand{EntityDestroyCommand{entity}};
@@ -18,7 +26,7 @@ WorldCommand WorldCommand::SetComponentField(
     EntityId owner,
     ComponentTypeId component,
     ComponentFieldSlotId field,
-    MechanismValue value
+    SharedMechanismValue value
 )
 {
     return {ComponentSetFieldCommand{

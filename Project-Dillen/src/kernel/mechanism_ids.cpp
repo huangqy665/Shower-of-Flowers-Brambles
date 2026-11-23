@@ -205,6 +205,11 @@ AlgorithmEventTypeId CapabilityDeliveryEventType(
     )};
 }
 
+AlgorithmEventTypeId ContextCallEventType()
+{
+    return {HashText("context_call:", "v1")};
+}
+
 RngStreamId StableRngStreamId(std::string_view canonicalName)
 {
     return {HashText(

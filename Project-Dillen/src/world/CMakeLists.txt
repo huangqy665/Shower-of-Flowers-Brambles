@@ -11,6 +11,8 @@ dillen_add_component(
         initial_world_builder.hpp
         relation_index.cpp
         relation_index.hpp
+        world_memory.cpp
+        world_memory.hpp
         world_transaction_executor.cpp
         world_transaction_executor.hpp
     PUBLIC_INCLUDE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}"

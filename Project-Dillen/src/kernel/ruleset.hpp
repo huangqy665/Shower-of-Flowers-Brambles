@@ -93,6 +93,7 @@ struct RulesetDefinition : RulesetRequirementSet
     std::string canonicalName;
     std::uint32_t version = 0;
     std::vector<AppliedRulesetExtension> appliedExtensions;
+    std::vector<std::string> requiredContextNamespaces;
 };
 
 struct RulesetVersionRange

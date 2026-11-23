@@ -22,23 +22,6 @@ namespace dillen::kernel {
 //                     collapse to 0.00 rather than reaching the store as
 //                     0.0049 -> 0.00. Quantisation happens once, at the store.
 //
-// The internal scale is 10^4 rather than the 10^6 first sketched, and the
-// reason is portability, not precision. A product of two internally-scaled
-// values carries scale^2, so the intermediate must satisfy
-// |a * b| < 2^63 / scale^2:
-//
-//   scale 10^6  ->  |a * b| < 9.2e6      needs a 128-bit intermediate, which
-//                                        means __int128 on GCC/Clang and
-//                                        _mul128/_div128 on MSVC -- two code
-//                                        paths for one contract
-//   scale 10^4  ->  |a * b| < 9.2e10     fits int64 outright
-//
-// 10^4 keeps two digits of headroom below the storage quantum, so a chain of
-// several operations accumulates rounding error around 1e-4 -- two orders of
-// magnitude finer than the 1e-2 the result is quantised to anyway. Buying two
-// more digits by taking on a second 128-bit code path would trade a real
-// cross-platform hazard for precision nothing can observe.
-//
 // The internal scale is NOT a frozen contract: it never reaches a save, a
 // Query or a Package. The storage scale is.
 inline constexpr std::int64_t kDecimalStorageScale = 100;
@@ -93,5 +76,6 @@ FixedPointValue FixedAdd(std::int64_t left, std::int64_t right) noexcept;
 FixedPointValue FixedSubtract(std::int64_t left, std::int64_t right) noexcept;
 FixedPointValue FixedMultiply(std::int64_t left, std::int64_t right) noexcept;
 FixedPointValue FixedDivide(std::int64_t left, std::int64_t right) noexcept;
+FixedPointValue FixedSquareRoot(std::int64_t value) noexcept;
 
 }

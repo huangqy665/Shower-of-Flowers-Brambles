@@ -17,7 +17,7 @@ namespace dillen::persistence {
 // provider targeting) and capabilityVersion (explicit contract negotiation).
 // v6: EntityDestroyCommand was appended as command tag 11.
 // v7: the canonical Source Map digest joined the launch identity.
-inline constexpr std::uint32_t kCurrentRuntimeSaveFormatVersion = 7;
+inline constexpr std::uint32_t kCurrentRuntimeSaveFormatVersion = 8;
 
 using RuntimeSourceLockEntry = kernel::SourceLockEntry;
 

@@ -35,7 +35,7 @@ AlgorithmSemanticExpression ExpressionFromReadPath(
     else
     {
         node.kind = AlgorithmSemanticExpressionKind::ReadPath;
-        node.readPath = source;
+        node.readPath = std::make_shared<AlgorithmReadPathDefinition>(source);
     }
     expression.nodes.push_back(std::move(node));
     expression.root = 0;
@@ -165,8 +165,9 @@ AlgorithmSemanticEffect BuildEffect(
 )
 {
     AlgorithmSemanticEffect output;
-    output.operation = source;
-    output.operation.conditions.clear();
+    auto operation = std::make_shared<AlgorithmInstructionDefinition>(source);
+    output.operation = operation;
+    operation->conditions.clear();
     output.sourceSpan = source.sourceSpan;
     switch (source.kind)
     {
@@ -175,34 +176,34 @@ AlgorithmSemanticEffect BuildEffect(
         output.operand = source.operandFromPayload
             ? EventPayloadExpression(source.sourceSpan)
             : ConstantExpression(source.operand, source.sourceSpan);
-        output.operation.operand = {};
-        output.operation.operandFromPayload = false;
+        operation->operand = {};
+        operation->operandFromPayload = false;
         break;
     case AlgorithmInstructionKind::SetFieldComputed:
     case AlgorithmInstructionKind::AddFieldComputed:
     case AlgorithmInstructionKind::SetComponentFieldComputed:
     case AlgorithmInstructionKind::SetComponentFieldByRoleComputed:
         output.operand = ComputedExpression(source);
-        output.operation.left = {};
-        output.operation.right = {};
-        output.operation.hasRight = false;
+        operation->left = {};
+        operation->right = {};
+        operation->hasRight = false;
         break;
     case AlgorithmInstructionKind::SetComponentField:
     case AlgorithmInstructionKind::SetComponentFieldByRole:
         output.operand = ConstantExpression(source.operand, source.sourceSpan);
-        output.operation.operand = {};
+        operation->operand = {};
         break;
     case AlgorithmInstructionKind::ScheduleEvent:
         output.operand = ConstantExpression(source.payload, source.sourceSpan);
-        output.operation.payload = {};
+        operation->payload = {};
         break;
     case AlgorithmInstructionKind::InvokeCapability:
         output.operand = source.payloadComputed
             ? ExpressionFromReadPath(source.payloadSource, source.sourceSpan)
             : ConstantExpression(source.payload, source.sourceSpan);
-        output.operation.payload = {};
-        output.operation.payloadComputed = false;
-        output.operation.payloadSource = {};
+        operation->payload = {};
+        operation->payloadComputed = false;
+        operation->payloadSource = {};
         break;
     default:
         break;
@@ -275,7 +276,8 @@ bool MaterializeReadPathNode(
         output.root = AlgorithmReadRoot::EventPayload;
         return true;
     case AlgorithmSemanticExpressionKind::ReadPath:
-        output = node.readPath;
+        if (!node.readPath) return false;
+        output = *node.readPath;
         return true;
     case AlgorithmSemanticExpressionKind::Binary:
         return false;
@@ -518,7 +520,8 @@ bool MaterializeAlgorithmInstruction(
     AlgorithmInstructionDefinition& output
 )
 {
-    output = source.operation;
+    if (!source.operation) return false;
+    output = *source.operation;
     output.conditions.clear();
     output.sourceSpan = source.sourceSpan;
     if (!source.operand)

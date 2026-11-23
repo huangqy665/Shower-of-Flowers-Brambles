@@ -42,10 +42,10 @@ RelationAddResult RelationIndex::Add(
         source,
         target
     );
-    const auto existing = Read().relations.find(id);
-    if (existing != Read().relations.end())
+    const RelationRecord* existing = Find(id);
+    if (existing != nullptr)
     {
-        const RelationRecord& relation = existing->second;
+        const RelationRecord& relation = *existing;
         return relation.type == type
             && relation.source == source
             && relation.target == target
@@ -111,12 +111,12 @@ RelationRemoveResult RelationIndex::Remove(
 )
 {
     removed = {};
-    const auto reader = Read().relations.find(relation);
-    if (reader == Read().relations.end())
+    const RelationRecord* reader = Find(relation);
+    if (reader == nullptr)
     {
         return RelationRemoveResult::RelationMissing;
     }
-    removed = reader->second;
+    removed = *reader;
     Data& data = Mutable();
     auto& byType = data.relationsByType[removed.type];
     byType.erase(
@@ -176,6 +176,12 @@ std::vector<RelationRecord> RelationIndex::RemoveConnected(
 
 void RelationIndex::Clear()
 {
+    if (Empty()) return;
+    if (data_.use_count() > 1)
+    {
+        data_ = std::make_shared<Data>();
+        return;
+    }
     Data& data = Mutable();
     data.relations.clear();
     data.relationsByType.clear();
@@ -195,18 +201,17 @@ std::size_t RelationIndex::Size() const noexcept
 
 const RelationRecord* RelationIndex::Find(kernel::RelationId id) const
 {
-    const auto iterator = Read().relations.find(id);
-    return iterator == Read().relations.end() ? nullptr : &iterator->second;
+    return Read().relations.get(id);
 }
 
 const std::vector<kernel::RelationId>& RelationIndex::FindByType(
     kernel::RelationTypeId type
 ) const
 {
-    const auto iterator = Read().relationsByType.find(type);
-    return iterator == Read().relationsByType.end()
+    const auto* relations = Read().relationsByType.get(type);
+    return relations == nullptr
         ? EmptyRelationIds()
-        : iterator->second;
+        : *relations;
 }
 
 const std::vector<kernel::RelationId>& RelationIndex::Outgoing(
@@ -214,10 +219,10 @@ const std::vector<kernel::RelationId>& RelationIndex::Outgoing(
     kernel::EntityId source
 ) const
 {
-    const auto iterator = Read().outgoing.find({type, source});
-    return iterator == Read().outgoing.end()
+    const auto* relations = Read().outgoing.get({type, source});
+    return relations == nullptr
         ? EmptyRelationIds()
-        : iterator->second;
+        : *relations;
 }
 
 const std::vector<kernel::RelationId>& RelationIndex::Incoming(
@@ -225,10 +230,10 @@ const std::vector<kernel::RelationId>& RelationIndex::Incoming(
     kernel::EntityId target
 ) const
 {
-    const auto iterator = Read().incoming.find({type, target});
-    return iterator == Read().incoming.end()
+    const auto* relations = Read().incoming.get({type, target});
+    return relations == nullptr
         ? EmptyRelationIds()
-        : iterator->second;
+        : *relations;
 }
 
 const RelationIndex::RelationMap& RelationIndex::All() const noexcept

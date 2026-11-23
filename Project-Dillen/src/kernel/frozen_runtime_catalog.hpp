@@ -23,6 +23,7 @@
 #include "runtime_capability_contract.hpp"
 #include "source_lock.hpp"
 #include "source_provenance.hpp"
+#include "shared_mechanism_values.hpp"
 #include "symbol_registry.hpp"
 #include "static_definition.hpp"
 #include "static_definition_schema.hpp"
@@ -149,7 +150,7 @@ struct CompiledEntityComponentDefinition
 {
     ComponentTypeId type;
     std::uint32_t schemaVersion = 0;
-    std::vector<MechanismValue> initialValues;
+    SharedMechanismValues initialValues;
 };
 
 struct CompiledEntityDefinition
@@ -252,6 +253,7 @@ public:
     std::size_t LayoutCount() const noexcept;
     std::size_t DefinitionCount() const noexcept;
     std::size_t AlgorithmCount() const noexcept;
+    bool HasAlgorithmEntryPoint(AlgorithmEntryPoint entry) const noexcept;
     std::size_t ComponentLayoutCount() const noexcept;
     std::size_t EntityDefinitionCount() const noexcept;
     std::size_t RelationLayoutCount() const noexcept;
@@ -335,6 +337,13 @@ public:
     const CompiledStaticDefinition* FindStaticDefinition(
         StaticDefinitionId definition
     ) const;
+    // Positions in StaticDefinitions() of every Definition of one type, in
+    // the same ascending id order a filtered walk of that table yields. A
+    // derived index: it is rebuilt with the others and carries no content of
+    // its own, so the catalog fingerprint is unaffected.
+    const std::vector<std::size_t>& StaticDefinitionIndexesOfType(
+        StaticDefinitionTypeId type
+    ) const;
     std::optional<MechanismFieldSlotId> ResolveFieldSlot(
         MechanismTypeId type,
         std::uint32_t schemaVersion,
@@ -371,8 +380,25 @@ public:
 
 private:
     friend class RuntimeCompiler;
+    friend class RuntimeCatalogMemoryInspector;
 
+    // Every index from its table. The compiler calls the per-table forms
+    // below, each right after the step that writes that table.
     void RebuildIndexes();
+    void RebuildMechanismLayoutIndex();
+    void RebuildMechanismDefinitionIndex();
+    void RebuildComponentLayoutIndex();
+    void RebuildEntityDefinitionIndex();
+    void RebuildRelationLayoutIndex();
+    void RebuildRelationDefinitionIndex();
+    void RebuildSpawnDefinitionIndex();
+    void RebuildAlgorithmIndex();
+    void RebuildAlgorithmProgramIndex();
+    void RebuildControlledScriptProgramIndex();
+    void RebuildCapabilityIndex();
+    void RebuildAlgorithmCapabilityIndex();
+    void RebuildStaticDefinitionLayoutIndex();
+    void RebuildStaticDefinitionIndexes();
 
     RulesetId ruleset_;
     std::uint32_t rulesetVersion_ = 0;
@@ -419,6 +445,7 @@ private:
     std::map<std::pair<std::uint64_t, std::uint32_t>, std::size_t>
         staticDefinitionLayoutIndex_;
     std::map<std::uint64_t, std::size_t> staticDefinitionIndex_;
+    std::map<std::uint64_t, std::vector<std::size_t>> staticDefinitionTypeIndex_;
     bool frozen_ = false;
 };
 

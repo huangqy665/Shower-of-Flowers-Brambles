@@ -1,12 +1,13 @@
 #pragma once
 
 #include <cstddef>
-#include <map>
 #include <utility>
 #include <vector>
 #include <memory>
 
 #include "entity_registry.hpp"
+#include "ordered_shared_map.hpp"
+#include "shared_mechanism_values.hpp"
 
 namespace dillen::persistence {
 class RuntimePersistenceService;
@@ -14,12 +15,55 @@ class RuntimePersistenceService;
 
 namespace dillen::world {
 
+class ComponentValues
+{
+public:
+    using Values = std::vector<kernel::MechanismValue>;
+    using const_iterator = kernel::SharedMechanismValues::const_iterator;
+
+    ComponentValues() = default;
+    ComponentValues(Values values);
+    ComponentValues(kernel::SharedMechanismValues values);
+
+    const Values& Read() const;
+    bool empty() const noexcept { return values_.empty(); }
+    std::size_t size() const noexcept { return values_.size(); }
+    const kernel::MechanismValue* data() const
+    {
+        return Read().data();
+    }
+    const kernel::MechanismValue& operator[](std::size_t index) const
+    {
+        return values_[index];
+    }
+    const kernel::MechanismValue& at(std::size_t index) const
+    {
+        return values_.at(index);
+    }
+    const kernel::SharedMechanismValue& Handle(std::size_t index) const
+    {
+        return values_.Handle(index);
+    }
+    const_iterator begin() const noexcept { return values_.begin(); }
+    const_iterator end() const noexcept { return values_.end(); }
+    const void* StorageIdentity() const noexcept { return values_.StorageIdentity(); }
+    long StorageUseCount() const noexcept { return values_.StorageUseCount(); }
+
+private:
+    friend class ComponentStore;
+    friend struct WorldMemoryInspector;
+
+    void Set(std::size_t index, kernel::SharedMechanismValue value);
+
+    kernel::SharedMechanismValues values_;
+};
+
 struct ComponentRecord
 {
     kernel::EntityId owner;
     kernel::ComponentTypeId type;
     std::uint32_t schemaVersion = 0;
-    std::vector<kernel::MechanismValue> values;
+    ComponentValues values;
 };
 
 enum class ComponentAttachResult
@@ -45,7 +89,7 @@ class ComponentStore
 {
 public:
     using ComponentKey = std::pair<kernel::EntityId, kernel::ComponentTypeId>;
-    using ComponentMap = std::map<ComponentKey, ComponentRecord>;
+    using ComponentMap = kernel::OrderedSharedMap<ComponentKey, ComponentRecord>;
 
     ComponentAttachResult Attach(
         kernel::EntityId owner,
@@ -56,10 +100,21 @@ public:
         kernel::EntityId owner,
         kernel::ComponentTypeId type,
         kernel::ComponentFieldSlotId field,
+        kernel::SharedMechanismValue value,
+        const EntityRegistry& entities,
+        const kernel::FrozenRuntimeCatalog& catalog,
+        kernel::SharedMechanismValue& previousValue,
+        bool capturePrevious = true
+    );
+    ComponentFieldSetResult SetField(
+        kernel::EntityId owner,
+        kernel::ComponentTypeId type,
+        kernel::ComponentFieldSlotId field,
         kernel::MechanismValue value,
         const EntityRegistry& entities,
         const kernel::FrozenRuntimeCatalog& catalog,
-        kernel::MechanismValue& previousValue
+        kernel::MechanismValue& previousValue,
+        bool capturePrevious = true
     );
     std::vector<ComponentRecord> RemoveOwner(kernel::EntityId owner);
     void Clear();
@@ -79,27 +134,14 @@ public:
 
 private:
     friend class persistence::RuntimePersistenceService;
+    friend struct WorldMemoryInspector;
 
-    // Copy-on-write. Copying the store shares the payload and costs a
-    // refcount bump; the first write through a shared handle clones it. The
-    // World Transaction executor copies all six stores to stage a transaction,
-    // so this turns "stage a transaction" from O(world) into O(what it
-    // touches). Reads go through Read(), writes through Mutable() -- taking a
-    // non-const reference out of Read() would mutate a payload someone else
-    // may still be holding.
-    //
-    // use_count() is only meaningful because commit is single-threaded by
-    // contract (memo section 3.9): worker threads may run algorithm dispatch,
-    // never the store writes below.
-    // Both secondary indexes are kept ascending by the id they hold (see
-    // kernel/sorted_id_index.hpp) so the Query Snapshot can share this payload
-    // instead of rebuilding them.
     struct Data
     {
         ComponentMap components;
-        std::map<kernel::ComponentTypeId, std::vector<kernel::EntityId>>
+        kernel::OrderedSharedMap<kernel::ComponentTypeId, std::vector<kernel::EntityId>>
             ownersByType;
-        std::map<kernel::EntityId, std::vector<kernel::ComponentTypeId>>
+        kernel::OrderedSharedMap<kernel::EntityId, std::vector<kernel::ComponentTypeId>>
             typesByOwner;
     };
 

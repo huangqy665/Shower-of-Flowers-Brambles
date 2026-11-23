@@ -308,6 +308,14 @@ bool IsValidSourceTransformIdentity(
         && IsValidSourceContentDigest(identity.implementationDigest);
 }
 
+bool SourceMap::DocumentKeyLess::operator()(
+    std::pair<std::string_view, std::string_view> first,
+    std::pair<std::string_view, std::string_view> second
+) const noexcept
+{
+    return first < second;
+}
+
 SourceDocumentRegisterResult SourceMap::RegisterDocument(
     SourceDocumentIdentity identity
 )
@@ -316,32 +324,50 @@ SourceDocumentRegisterResult SourceMap::RegisterDocument(
     {
         return SourceDocumentRegisterResult::Invalid;
     }
-    const auto existing = std::find_if(
-        documents_.begin(),
-        documents_.end(),
-        [&identity](const SourceDocumentIdentity& document)
-        {
-            return document.id == identity.id
-                || (document.canonicalPath == identity.canonicalPath
-                    && document.revision == identity.revision);
-        }
-    );
-    if (existing != documents_.end())
+    auto position = documents_.end();
+    if (!documents_.empty() && identity.id <= documents_.back().id)
     {
-        return *existing == identity
-            ? SourceDocumentRegisterResult::Duplicate
-            : SourceDocumentRegisterResult::Conflict;
-    }
-    documents_.push_back(std::move(identity));
-    std::sort(
-        documents_.begin(),
-        documents_.end(),
-        [](const SourceDocumentIdentity& first,
-           const SourceDocumentIdentity& second)
+        position = std::lower_bound(
+            documents_.begin(),
+            documents_.end(),
+            identity.id,
+            [](const SourceDocumentIdentity& document, SourceId value)
+            {
+                return document.id < value;
+            }
+        );
+        if (position != documents_.end() && position->id == identity.id)
         {
-            return first.id < second.id;
+            return *position == identity
+                ? SourceDocumentRegisterResult::Duplicate
+                : SourceDocumentRegisterResult::Conflict;
         }
+    }
+
+    const auto registered = documentIdsByStableName_.emplace(
+        std::make_pair(identity.canonicalPath, identity.revision),
+        identity.id
     );
+    if (!registered.second)
+    {
+        return SourceDocumentRegisterResult::Conflict;
+    }
+    try
+    {
+        if (position == documents_.end())
+        {
+            documents_.push_back(std::move(identity));
+        }
+        else
+        {
+            documents_.insert(position, std::move(identity));
+        }
+    }
+    catch (...)
+    {
+        documentIdsByStableName_.erase(registered.first);
+        throw;
+    }
     return SourceDocumentRegisterResult::Added;
 }
 
@@ -353,15 +379,16 @@ SourceDocumentRegisterResult SourceMap::ReplaceDocument(
     {
         return SourceDocumentRegisterResult::Invalid;
     }
-    const auto existing = std::find_if(
+    const auto existing = std::lower_bound(
         documents_.begin(),
         documents_.end(),
-        [&identity](const SourceDocumentIdentity& document)
+        identity.id,
+        [](const SourceDocumentIdentity& document, SourceId value)
         {
-            return document.id == identity.id;
+            return document.id < value;
         }
     );
-    if (existing == documents_.end())
+    if (existing == documents_.end() || existing->id != identity.id)
     {
         return SourceDocumentRegisterResult::Conflict;
     }
@@ -575,13 +602,12 @@ SourceMapMergeResult SourceMap::MergeFrom(
             ? found->second
             : kInvalidSourceId;
     };
-    const auto allocate = [&candidate]() -> SourceId
+    std::uint64_t nextAvailableId = 1;
+    const auto allocate = [&candidate, &nextAvailableId]() -> SourceId
     {
-        for (std::uint64_t value = 1;
-            value <= std::numeric_limits<SourceId>::max();
-            ++value)
+        while (nextAvailableId <= std::numeric_limits<SourceId>::max())
         {
-            const SourceId id = static_cast<SourceId>(value);
+            const SourceId id = static_cast<SourceId>(nextAvailableId++);
             if (candidate.FindDocument(id) == nullptr)
             {
                 return id;
@@ -592,15 +618,16 @@ SourceMapMergeResult SourceMap::MergeFrom(
 
     for (const SourceDocumentIdentity& sourceDocument : source.Documents())
     {
-        const auto same = std::find_if(
-            candidate.documents_.begin(),
-            candidate.documents_.end(),
-            [&sourceDocument](const SourceDocumentIdentity& document)
-            {
-                return SameStableSource(document, sourceDocument);
-            }
+        const auto stableName = candidate.documentIdsByStableName_.find(
+            std::make_pair(
+                std::string_view(sourceDocument.canonicalPath),
+                std::string_view(sourceDocument.revision))
         );
-        if (same != candidate.documents_.end())
+        const SourceDocumentIdentity* same =
+            stableName != candidate.documentIdsByStableName_.end()
+                ? candidate.FindDocument(stableName->second)
+                : nullptr;
+        if (same != nullptr && SameStableSource(*same, sourceDocument))
         {
             remappedIds.emplace_back(sourceDocument.id, same->id);
             continue;
@@ -625,7 +652,6 @@ SourceMapMergeResult SourceMap::MergeFrom(
             return SourceMapMergeResult::IdentityConflict;
         }
         remappedIds.emplace_back(sourceDocument.id, imported.id);
-        std::sort(remappedIds.begin(), remappedIds.end());
     }
 
     for (const SourceMapEntry& sourceEntry : source.Entries())

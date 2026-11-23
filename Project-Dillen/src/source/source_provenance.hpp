@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -162,11 +163,26 @@ public:
     std::vector<SourceTrace> TraceToRoots(const SourceSpan& span) const;
 
 private:
+    struct DocumentKeyLess
+    {
+        using is_transparent = void;
+
+        bool operator()(
+            std::pair<std::string_view, std::string_view> first,
+            std::pair<std::string_view, std::string_view> second
+        ) const noexcept;
+    };
+
     bool SpanBelongsToKnownDocument(const SourceSpan& span) const noexcept;
     bool HasDocumentCycle() const;
 
     std::vector<SourceDocumentIdentity> documents_;
     std::vector<SourceMapEntry> entries_;
+    std::map<
+        std::pair<std::string, std::string>,
+        SourceId,
+        DocumentKeyLess
+    > documentIdsByStableName_;
 };
 
 bool IsValidSourceContentDigest(std::string_view digest) noexcept;

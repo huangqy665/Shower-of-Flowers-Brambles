@@ -76,7 +76,12 @@ bool CompileQueryBinding(
     output.declaration = definition.declaration;
     output.scopeResult = ToScopeSubjectKind(definition.subject);
 
-    if (!definition.scopes.empty())
+    if (definition.expression && (!definition.scopes.empty() || definition.terminal != QueryTerminalKind::Expression))
+    {
+        message = "Expression Query uses its own nested Scopes and requires result=expression";
+        return false;
+    }
+    if (!definition.scopes.empty() || definition.expression)
     {
         AlgorithmSemanticQuerySubject root;
         root.kind = output.scopeResult;
@@ -122,6 +127,20 @@ bool CompileQueryBinding(
             root.referenceType = definition.relationType.value;
         }
 
+        if (definition.expression)
+        {
+            AlgorithmSemanticBuildReport report;
+            output.expression.emplace();
+            if (!ResolveQuerySemanticExpression(*definition.expression, root, catalog, *output.expression, report))
+            {
+                message = report.issues.empty() ? "Query expression did not resolve" : report.issues.front().message;
+                return false;
+            }
+            output.valueKind = output.expression->expression.nodes[output.expression->expression.root].type.valueKind;
+            output.contextSlotCount = output.expression->contextSlotCount;
+            output.resolved = true;
+            return true;
+        }
         std::vector<AlgorithmSemanticScope> resolved;
         AlgorithmSemanticBuildReport report;
         if (!ResolveQuerySemanticScopes(
@@ -165,7 +184,8 @@ bool CompileQueryBinding(
         output.terminal = inferred;
     }
     else if (output.terminal != inferred
-        && output.terminal != QueryTerminalKind::ScopeValue)
+        && output.terminal != QueryTerminalKind::ScopeValue
+        && output.terminal != QueryTerminalKind::GraphDistance)
     {
         message = "a Query Binding's declared terminal does not match its Scope result";
         return false;
@@ -278,6 +298,14 @@ bool CompileQueryBinding(
         output.valueKind = layout->fields[slot->second.value].value.kind;
         break;
     }
+    case QueryTerminalKind::GraphDistance:
+        if (output.scopes.empty() || !output.scopes.back().graphDistanceAvailable)
+        {
+            message = "graph_distance Query requires a Graph result without further traversal";
+            return false;
+        }
+        output.valueKind = MechanismValueKind::Decimal;
+        break;
     case QueryTerminalKind::ScopeValue:
         if (output.scopes.empty()
             && output.subject == QuerySubjectKind::World)
@@ -291,6 +319,7 @@ bool CompileQueryBinding(
             : MechanismValueKind::Reference;
         break;
     case QueryTerminalKind::Automatic:
+    case QueryTerminalKind::Expression:
         message = "Query Binding terminal was not resolved";
         return false;
     }

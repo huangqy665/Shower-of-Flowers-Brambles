@@ -16,6 +16,8 @@ dillen_add_component(
         component_schema.hpp
         context_program.cpp
         context_program.hpp
+        context_call.cpp
+        context_call.hpp
         controlled_script.cpp
         controlled_script.hpp
         deterministic_rng.cpp
@@ -79,6 +81,11 @@ dillen_add_component(
         runtime_capability_contract.hpp
         runtime_compiler.cpp
         runtime_compiler.hpp
+        runtime_catalog_memory.cpp
+        runtime_catalog_memory.hpp
+        shared_mechanism_value.hpp
+        shared_mechanism_values.cpp
+        shared_mechanism_values.hpp
         source_lock.cpp
         source_lock.hpp
         static_definition.hpp

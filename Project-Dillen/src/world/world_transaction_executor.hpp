@@ -1,12 +1,36 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
+#include <vector>
 
 #include "authoritative_world.hpp"
 #include "frozen_runtime_catalog.hpp"
 #include "world_transaction.hpp"
 
 namespace dillen::world {
+
+struct StagedMechanismTransactionResult
+{
+    kernel::MechanismTransactionStatus status =
+        kernel::MechanismTransactionStatus::Committed;
+    std::size_t commandIndex = 0;
+    kernel::MechanismInstanceId target;
+    std::size_t changedInstances = 0;
+};
+
+struct StagedWorldTransactionResult
+{
+    kernel::WorldTransactionStatus status = kernel::WorldTransactionStatus::Committed;
+    std::size_t commandIndex = 0;
+    std::uint64_t subject = 0;
+    StagedMechanismTransactionResult mechanism;
+
+    explicit operator bool() const noexcept
+    {
+        return status == kernel::WorldTransactionStatus::Committed;
+    }
+};
 
 class WorldTransactionExecutor
 {
@@ -16,6 +40,33 @@ public:
         const kernel::WorldTransaction& transaction,
         const kernel::FrozenRuntimeCatalog& catalog,
         std::uint64_t currentTick
+    ) const;
+
+    StagedWorldTransactionResult ApplyStaged(
+        AuthoritativeWorld& world,
+        const kernel::WorldTransaction& transaction,
+        const kernel::FrozenRuntimeCatalog& catalog,
+        std::uint64_t currentTick
+    ) const;
+
+    StagedWorldTransactionResult ApplyStaged(
+        AuthoritativeWorld& world,
+        const std::vector<kernel::WorldCommand>& commands,
+        std::size_t first,
+        std::size_t count,
+        const kernel::FrozenRuntimeCatalog& catalog,
+        std::uint64_t currentTick
+    ) const;
+
+private:
+    kernel::WorldTransactionResult ApplyInternal(
+        AuthoritativeWorld& world,
+        const std::vector<kernel::WorldCommand>& commands,
+        std::size_t first,
+        std::size_t count,
+        const kernel::FrozenRuntimeCatalog& catalog,
+        std::uint64_t currentTick,
+        bool recordChanges
     ) const;
 };
 

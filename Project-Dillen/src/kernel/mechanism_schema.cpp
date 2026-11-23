@@ -96,6 +96,8 @@ bool MechanismValueMatchesSchema(
     const MechanismValue& value
 )
 {
+    if (value.Kind() == MechanismValueKind::Null && schema.kind != MechanismValueKind::Null)
+        return !schema.required;
     if (!MatchesKind(schema.kind, value.Kind()))
     {
         return false;

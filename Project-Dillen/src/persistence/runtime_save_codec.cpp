@@ -103,7 +103,6 @@ static_assert(
     "MechanismCommandOperation gained an alternative; pin its tag above"
 );
 
-// kernel::WorldCommandPayload -- 12 alternatives, tags 0..11.
 DILLEN_FROZEN_VARIANT_TAG(
     kernel::EntityCreateCommand, kernel::WorldCommandPayload, 0);
 DILLEN_FROZEN_VARIANT_TAG(
@@ -128,8 +127,10 @@ DILLEN_FROZEN_VARIANT_TAG(
     kernel::InvokeCapabilityCommand, kernel::WorldCommandPayload, 10);
 DILLEN_FROZEN_VARIANT_TAG(
     kernel::EntityDestroyCommand, kernel::WorldCommandPayload, 11);
+DILLEN_FROZEN_VARIANT_TAG(
+    kernel::EntityInstantiateCommand, kernel::WorldCommandPayload, 12);
 static_assert(
-    std::variant_size_v<kernel::WorldCommandPayload> == 12,
+    std::variant_size_v<kernel::WorldCommandPayload> == 13,
     "WorldCommandPayload gained an alternative; pin its tag above"
 );
 
@@ -673,9 +674,10 @@ bool ReadValue(
     return false;
 }
 
+template <class Values>
 bool WriteValues(
     Writer& writer,
-    const std::vector<kernel::MechanismValue>& values
+    const Values& values
 )
 {
     if (!writer.Count(values.size()))
@@ -930,7 +932,11 @@ bool ReadMechanismCommand(
     }
 }
 
-bool WriteWorldCommand(Writer& writer, const kernel::WorldCommand& command)
+bool WriteWorldCommand(
+    Writer& writer,
+    const kernel::WorldCommand& command,
+    std::uint32_t formatVersion
+)
 {
     if (command.payload.index() > std::numeric_limits<std::uint8_t>::max())
     {
@@ -954,7 +960,7 @@ bool WriteWorldCommand(Writer& writer, const kernel::WorldCommand& command)
                 WriteId(writer, operation.owner);
                 WriteId(writer, operation.component);
                 WriteSlot(writer, operation.field);
-                return WriteValue(writer, operation.value);
+                return WriteValue(writer, operation.value.Read());
             }
             else if constexpr (std::is_same_v<
                     Operation,
@@ -1025,6 +1031,14 @@ bool WriteWorldCommand(Writer& writer, const kernel::WorldCommand& command)
                 WriteId(writer, operation.targetInstance);
                 writer.U32(operation.capabilityVersion);
             }
+            else if constexpr (std::is_same_v<
+                    Operation,
+                    kernel::EntityInstantiateCommand>)
+            {
+                if (formatVersion < 8) return false;
+                WriteId(writer, operation.definition);
+                writer.U64(operation.ordinal);
+            }
             else
             {
                 WriteId(writer, operation.entity);
@@ -1035,7 +1049,11 @@ bool WriteWorldCommand(Writer& writer, const kernel::WorldCommand& command)
     );
 }
 
-bool ReadWorldCommand(Reader& reader, kernel::WorldCommand& command)
+bool ReadWorldCommand(
+    Reader& reader,
+    kernel::WorldCommand& command,
+    std::uint32_t formatVersion
+)
 {
     std::uint8_t kind = 0;
     if (!reader.U8(kind))
@@ -1054,10 +1072,12 @@ bool ReadWorldCommand(Reader& reader, kernel::WorldCommand& command)
     case 1:
     {
         kernel::ComponentSetFieldCommand value;
+        kernel::MechanismValue payload;
         if (!ReadId(reader, value.owner)
             || !ReadId(reader, value.component)
             || !ReadSlot(reader, value.field)
-            || !ReadValue(reader, value.value)) return false;
+            || !ReadValue(reader, payload)) return false;
+        value.value = std::move(payload);
         command.payload = std::move(value);
         return true;
     }
@@ -1146,6 +1166,15 @@ bool ReadWorldCommand(Reader& reader, kernel::WorldCommand& command)
         command.payload = value;
         return true;
     }
+    case 12:
+    {
+        kernel::EntityInstantiateCommand value;
+        if (formatVersion < 8
+            || !ReadId(reader, value.definition)
+            || !reader.U64(value.ordinal)) return false;
+        command.payload = value;
+        return true;
+    }
     default:
         return false;
     }
@@ -1153,7 +1182,8 @@ bool ReadWorldCommand(Reader& reader, kernel::WorldCommand& command)
 
 bool WriteTransaction(
     Writer& writer,
-    const kernel::WorldTransaction& transaction
+    const kernel::WorldTransaction& transaction,
+    std::uint32_t formatVersion
 )
 {
     if (!writer.Count(transaction.commands.size()))
@@ -1162,7 +1192,7 @@ bool WriteTransaction(
     }
     for (const kernel::WorldCommand& command : transaction.commands)
     {
-        if (!WriteWorldCommand(writer, command))
+        if (!WriteWorldCommand(writer, command, formatVersion))
         {
             return false;
         }
@@ -1172,7 +1202,8 @@ bool WriteTransaction(
 
 bool ReadTransaction(
     Reader& reader,
-    kernel::WorldTransaction& transaction
+    kernel::WorldTransaction& transaction,
+    std::uint32_t formatVersion
 )
 {
     std::uint32_t count = 0;
@@ -1185,7 +1216,7 @@ bool ReadTransaction(
     for (std::uint32_t index = 0; index < count; ++index)
     {
         kernel::WorldCommand command;
-        if (!ReadWorldCommand(reader, command))
+        if (!ReadWorldCommand(reader, command, formatVersion))
         {
             return false;
         }
@@ -1347,6 +1378,14 @@ bool WriteImage(Writer& writer, const RuntimeSaveImage& image)
         WriteId(writer, entity.id);
         WriteId(writer, entity.definition);
         WriteId(writer, entity.type);
+        if (image.identity.formatVersion >= 8)
+        {
+            writer.U64(entity.creationOrdinal);
+        }
+        else if (entity.creationOrdinal != 0)
+        {
+            return false;
+        }
     }
     if (!writer.Count(image.components.size())) return false;
     for (const world::ComponentRecord& component : image.components)
@@ -1435,7 +1474,10 @@ bool WriteImage(Writer& writer, const RuntimeSaveImage& image)
         writer.U64(queued.sequence);
         writer.U64(queued.notBeforeTick);
         writer.I32(queued.priority);
-        if (!WriteTransaction(writer, queued.transaction)) return false;
+        if (!WriteTransaction(
+                writer,
+                queued.transaction,
+                image.identity.formatVersion)) return false;
     }
     writer.U64(image.nextCommandSequence);
     writer.U64(image.nextFactSequence);
@@ -1457,6 +1499,8 @@ bool ReadImage(Reader& reader, RuntimeSaveImage& image)
         if (!ReadId(reader, entity.id)
             || !ReadId(reader, entity.definition)
             || !ReadId(reader, entity.type)) return false;
+        if (image.identity.formatVersion >= 8
+            && !reader.U64(entity.creationOrdinal)) return false;
         image.entities.push_back(entity);
     }
     if (!reader.Count(count)) return false;
@@ -1465,10 +1509,12 @@ bool ReadImage(Reader& reader, RuntimeSaveImage& image)
     for (std::uint32_t index = 0; index < count; ++index)
     {
         world::ComponentRecord component;
+        std::vector<kernel::MechanismValue> values;
         if (!ReadId(reader, component.owner)
             || !ReadId(reader, component.type)
             || !reader.U32(component.schemaVersion)
-            || !ReadValues(reader, component.values)) return false;
+            || !ReadValues(reader, values)) return false;
+        component.values = std::move(values);
         image.components.push_back(std::move(component));
     }
     if (!reader.Count(count)) return false;
@@ -1593,7 +1639,10 @@ bool ReadImage(Reader& reader, RuntimeSaveImage& image)
         if (!reader.U64(queued.sequence)
             || !reader.U64(queued.notBeforeTick)
             || !reader.I32(queued.priority)
-            || !ReadTransaction(reader, queued.transaction)) return false;
+            || !ReadTransaction(
+                reader,
+                queued.transaction,
+                image.identity.formatVersion)) return false;
         image.commandQueue.push_back(std::move(queued));
     }
     return reader.U64(image.nextCommandSequence)
@@ -1652,8 +1701,8 @@ bool WriteWorldEventPayload(
                 WriteId(writer, value.owner);
                 WriteId(writer, value.component);
                 WriteSlot(writer, value.field);
-                return WriteValue(writer, value.previousValue)
-                    && WriteValue(writer, value.currentValue);
+                return WriteValue(writer, value.previousValue.Read())
+                    && WriteValue(writer, value.currentValue.Read());
             }
             else if constexpr (std::is_same_v<Value,
                     kernel::RelationAddedChange>
@@ -1812,7 +1861,7 @@ RuntimeSaveCodecReport RuntimeSaveCodec::Encode(
     {
         return CodecFailure(
             RuntimeSaveCodecStatus::InvalidImage,
-            "Runtime Save Image exceeds codec limits"
+            "Runtime Save Image exceeds codec limits or uses unsupported versioned fields"
         );
     }
     writer.U64(Checksum(bytes.data(), bytes.size()));

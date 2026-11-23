@@ -1,6 +1,7 @@
 #pragma once
 
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -48,6 +49,7 @@ public:
     void Freeze();
     bool IsFrozen() const noexcept;
     const ContextProgramDefinition* Find(ContextProgramId id) const;
+    const std::map<ContextProgramId, ContextProgramDefinition>& All() const noexcept;
 
 private:
     std::map<ContextProgramId, ContextProgramDefinition> definitions_;
@@ -63,10 +65,17 @@ struct CompiledContextEntry
 struct CompiledContextProgram
 {
     ContextProgramId id;
+    AlgorithmSemanticQuerySubject subject;
     AlgorithmSemanticQueryPredicate precondition;
     std::map<ContextPredicateId, AlgorithmSemanticQueryPredicate> predicates;
     std::vector<CompiledContextEntry> entries;
     AlgorithmSourceSpan sourceSpan;
+    std::shared_ptr<const AlgorithmSemanticQueryPredicate> sharedPrecondition;
+
+    const AlgorithmSemanticQueryPredicate& Precondition() const noexcept
+    {
+        return sharedPrecondition ? *sharedPrecondition : precondition;
+    }
 };
 
 }

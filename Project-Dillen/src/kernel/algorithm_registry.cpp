@@ -3,6 +3,7 @@
 #include "algorithm_semantic_ir.hpp"
 
 #include <algorithm>
+#include <array>
 #include <unordered_set>
 #include <utility>
 
@@ -28,7 +29,9 @@ bool ProgramFitsInstructionBudget(
 bool CountSemanticEffects(
     const AlgorithmSemanticEffectBlock& block,
     std::size_t limit,
-    std::size_t& count
+    std::size_t& count,
+    std::array<const AlgorithmSemanticEffectTemplate*, 32>& activeTemplates,
+    std::size_t templateDepth = 0
 ) noexcept
 {
     if (block.effects.size() > limit - count)
@@ -38,7 +41,18 @@ bool CountSemanticEffects(
     count += block.effects.size();
     for (const AlgorithmSemanticEffectBlock& nested : block.blocks)
     {
-        if (!CountSemanticEffects(nested, limit, count)) return false;
+        if (!CountSemanticEffects(nested, limit, count, activeTemplates, templateDepth)) return false;
+    }
+    if (block.templateCall)
+    {
+        const auto* definition = block.templateCall->definition.get();
+        if (!definition || templateDepth >= activeTemplates.size()
+            || std::find(activeTemplates.begin(), activeTemplates.begin() + templateDepth, definition)
+                != activeTemplates.begin() + templateDepth)
+            return false;
+        activeTemplates[templateDepth] = definition;
+        if (!CountSemanticEffects(definition->body, limit, count, activeTemplates, templateDepth + 1))
+            return false;
     }
     return true;
 }
@@ -61,13 +75,15 @@ bool SemanticProgramFitsContract(
         }
         declared |= value;
         std::size_t effects = 0;
+        std::array<const AlgorithmSemanticEffectTemplate*, 32> activeTemplates{};
         for (const AlgorithmSemanticStatement& statement : stage.second)
         {
             if (statement.kind != AlgorithmSemanticStatementKind::Effect
                 || !CountSemanticEffects(
                     statement.effectBlock,
                     policy.instructionBudget,
-                    effects))
+                    effects,
+                    activeTemplates))
             {
                 return false;
             }

@@ -138,6 +138,10 @@ bool ValidateRulesetStructure(const RulesetDefinition& ruleset)
     std::set<ContextProgramId> contextPrograms;
     for (ContextProgramId id : ruleset.requiredContextPrograms)
         if (!id || !contextPrograms.insert(id).second) return false;
+    std::set<std::string> contextNamespaces;
+    for (const auto& name : ruleset.requiredContextNamespaces)
+        if (!IsValidMechanismSymbol(name) || name.find("::") != std::string::npos
+            || !contextNamespaces.insert(name).second) return false;
     for (const CapabilityRequirement& capability
         : ruleset.requiredCapabilities)
     {

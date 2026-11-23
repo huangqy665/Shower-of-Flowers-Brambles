@@ -121,7 +121,7 @@ bool ValidateAndComplete(
         {
             return false;
         }
-        for (MechanismValue& element : *list)
+        for (MechanismValue& element : list->MutableItems())
         {
             if (!ValidateAndComplete(
                     *schema.listElement,
@@ -139,7 +139,7 @@ bool ValidateAndComplete(
         {
             return false;
         }
-        for (auto& entry : *object)
+        for (auto& entry : object->MutableItems())
         {
             const StaticDefinitionFieldSchema* field = FindField(
                 schema,

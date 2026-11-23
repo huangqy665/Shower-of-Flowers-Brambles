@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <limits>
+#include <map>
 #include <set>
 #include <utility>
 
@@ -48,13 +49,13 @@ MechanismInstanceCreateResult MechanismInstanceStore::CreateFromDefinition(
         return MechanismInstanceCreateResult::DefinitionMissing;
     }
 
-    const std::uint64_t creationOrdinal =
-        Mutable().nextOrdinalByDefinition[definitionId];
+    const auto* nextOrdinal = Read().nextOrdinalByDefinition.get(definitionId);
+    const std::uint64_t creationOrdinal = nextOrdinal == nullptr ? 0 : *nextOrdinal;
     const MechanismInstanceId instanceId = StableMechanismInstanceId(
         definitionId,
         creationOrdinal
     );
-    if (Read().instances.find(instanceId) != Read().instances.end())
+    if (Read().instances.count(instanceId) != 0)
     {
         return MechanismInstanceCreateResult::IdCollision;
     }
@@ -158,13 +159,13 @@ MechanismInstanceCreateResult MechanismInstanceStore::CreateFromSpawn(
         return MechanismInstanceCreateResult::DefinitionMissing;
     }
 
-    const std::uint64_t creationOrdinal =
-        Mutable().nextOrdinalByDefinition[spawn->definition];
+    const auto* nextOrdinal = Read().nextOrdinalByDefinition.get(spawn->definition);
+    const std::uint64_t creationOrdinal = nextOrdinal == nullptr ? 0 : *nextOrdinal;
     const MechanismInstanceId instanceId = StableMechanismInstanceId(
         spawn->definition,
         creationOrdinal
     );
-    if (Read().instances.find(instanceId) != Read().instances.end())
+    if (Read().instances.count(instanceId) != 0)
     {
         return MechanismInstanceCreateResult::IdCollision;
     }
@@ -247,9 +248,8 @@ MechanismTransactionResult MechanismInstanceStore::ApplyTransaction(
         auto stagedIterator = staged.find(command.target);
         if (stagedIterator == staged.end())
         {
-            const auto storedIterator =
-                Read().instances.find(command.target);
-            if (storedIterator == Read().instances.end())
+            const MechanismInstance* stored = Find(command.target);
+            if (stored == nullptr)
             {
                 return TransactionFailure(
                     MechanismTransactionStatus::TargetMissing,
@@ -259,7 +259,7 @@ MechanismTransactionResult MechanismInstanceStore::ApplyTransaction(
             }
             stagedIterator = staged.emplace(
                 command.target,
-                storedIterator->second
+                *stored
             ).first;
         }
 
@@ -649,7 +649,7 @@ MechanismTransactionResult MechanismInstanceStore::ApplyTransaction(
             continue;
         }
         instance.updatedTick = currentTick;
-        data.instances.at(id) = std::move(instance);
+        data.instances.insert_or_assign(id, std::move(instance));
     }
     return {
         MechanismTransactionStatus::Committed,
@@ -662,6 +662,14 @@ MechanismTransactionResult MechanismInstanceStore::ApplyTransaction(
 
 void MechanismInstanceStore::Clear()
 {
+    if (Read().instances.empty() && Read().instancesByDefinition.empty()
+        && Read().instancesByType.empty() && Read().nextOrdinalByDefinition.empty())
+        return;
+    if (data_.use_count() > 1)
+    {
+        data_ = std::make_shared<Data>();
+        return;
+    }
     Data& data = Mutable();
     data.instances.clear();
     data.instancesByDefinition.clear();
@@ -683,8 +691,7 @@ const MechanismInstance* MechanismInstanceStore::Find(
     MechanismInstanceId id
 ) const
 {
-    const auto iterator = Read().instances.find(id);
-    return iterator == Read().instances.end() ? nullptr : &iterator->second;
+    return Read().instances.get(id);
 }
 
 const std::vector<MechanismInstanceId>&
@@ -692,20 +699,20 @@ MechanismInstanceStore::FindByDefinition(
     MechanismDefinitionId definition
 ) const
 {
-    const auto iterator = Read().instancesByDefinition.find(definition);
-    return iterator == Read().instancesByDefinition.end()
+    const auto* instances = Read().instancesByDefinition.get(definition);
+    return instances == nullptr
         ? EmptyInstanceIds()
-        : iterator->second;
+        : *instances;
 }
 
 const std::vector<MechanismInstanceId>& MechanismInstanceStore::FindByType(
     MechanismTypeId type
 ) const
 {
-    const auto iterator = Read().instancesByType.find(type);
-    return iterator == Read().instancesByType.end()
+    const auto* instances = Read().instancesByType.get(type);
+    return instances == nullptr
         ? EmptyInstanceIds()
-        : iterator->second;
+        : *instances;
 }
 
 const MechanismInstanceStore::InstanceMap&

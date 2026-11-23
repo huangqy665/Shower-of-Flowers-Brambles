@@ -154,6 +154,10 @@ public:
     const RelationQuerySnapshot& Relations() const noexcept;
     const kernel::MechanismQuerySnapshot& Mechanisms() const noexcept;
     const ScheduledEventQuerySnapshot& ScheduledEvents() const noexcept;
+    world::AuthoritativeWorld ForkWorld(
+        const kernel::DeterministicRngSnapshot& rng,
+        std::uint64_t tick
+    ) const;
 
 private:
     friend class WorldQueryService;

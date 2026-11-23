@@ -1,10 +1,12 @@
 #include "kernel_runtime.hpp"
 
+#include <algorithm>
 #include <iterator>
 #include <optional>
 #include <utility>
 
 #include "world_transaction_executor.hpp"
+#include "execution_profile.hpp"
 
 namespace dillen::runtime {
 
@@ -43,20 +45,24 @@ kernel::AlgorithmFaultStage FaultStageFor(AlgorithmRuntimeStage stage)
 
 KernelRuntime::KernelRuntime(
     world::AuthoritativeWorld& world,
-    const kernel::FrozenRuntimeCatalog& catalog
+    const kernel::FrozenRuntimeCatalog& catalog,
+    WorldEventRetention eventRetention
 )
-    : KernelRuntime(world, catalog, EmptyAlgorithmExecutors())
+    : KernelRuntime(world, catalog, EmptyAlgorithmExecutors(), eventRetention)
 {
 }
 
 KernelRuntime::KernelRuntime(
     world::AuthoritativeWorld& world,
     const kernel::FrozenRuntimeCatalog& catalog,
-    const AlgorithmExecutorRegistry& executors
+    const AlgorithmExecutorRegistry& executors,
+    WorldEventRetention eventRetention
 )
     : world_(world),
       catalog_(catalog),
-      algorithmRuntime_(catalog, executors)
+      algorithmRuntime_(catalog, executors),
+      eventRetention_(eventRetention),
+      hasEventAlgorithms_(catalog.HasAlgorithmEntryPoint(kernel::AlgorithmEntryPoint::Event))
 {
     PublishSnapshots();
 }
@@ -206,8 +212,20 @@ SemanticTransactionResult KernelRuntime::ApplySemanticTransaction(
     const kernel::AlgorithmExecutionPolicy& policy
 )
 {
+    return ApplySemanticTransactionCore(program, arguments, currentTick, policy, 0);
+}
+
+SemanticTransactionResult KernelRuntime::ApplySemanticTransactionCore(
+    const kernel::AlgorithmSemanticContextTransaction& program,
+    const SemanticEffectArguments& arguments,
+    std::uint64_t currentTick,
+    const kernel::AlgorithmExecutionPolicy& policy,
+    std::uint64_t consumeContextCall
+)
+{
     SemanticTransactionResult result;
-    if (!program.resolved || !program.precondition.resolved || !program.effects.resolved)
+    ExecutionProfileSpan transactionProfile("semantic_transaction", arguments.subject ? arguments.subject->id : 0);
+    if (!program.resolved || !program.Precondition().resolved || !program.effects.resolved)
         return result;
     if (program.catalogFingerprint != catalog_.Fingerprint())
     {
@@ -225,20 +243,29 @@ SemanticTransactionResult KernelRuntime::ApplySemanticTransaction(
     SemanticQueryContext query{*current, current->Mechanisms(), catalog_, budget};
     query.subject = arguments.subject;
     query.roles = arguments.roles;
-    result.precondition = EvaluateSemanticPredicate(program.precondition, query);
+    result.precondition = EvaluateSemanticPredicate(program.Precondition(), query);
+    result.budget = budget.Report();
     if (result.precondition.outcome != kernel::AlgorithmSemanticPredicateOutcome::Match)
     {
         result.status = SemanticTransactionStatus::PreconditionRejected;
         return result;
     }
+    ExecutionProfileSpan lowerProfile("lower_effects");
     result.effects = LowerSemanticContextEffects(program.effects,
         SemanticEffectContext{world_, catalog_, budget, currentTick, arguments.subject, arguments.roles});
+    lowerProfile.Finish(&result.effects.commands);
+    result.budget = budget.Report();
     if (!result.effects)
     {
         result.status = SemanticTransactionStatus::EffectsRejected;
         return result;
     }
-    result.commit = ApplyImmediate(kernel::WorldTransaction{result.effects.commands}, currentTick);
+    if (consumeContextCall) result.effects.commands.push_back(kernel::WorldCommand::CancelEvent(consumeContextCall));
+    kernel::WorldTransaction transaction{std::move(result.effects.commands)};
+    ExecutionProfileSpan commitProfile("final_commit");
+    result.commit = ApplyImmediate(transaction, currentTick);
+    commitProfile.Finish(&transaction.commands, result.commit->changes.size());
+    result.effects.commands = std::move(transaction.commands);
     result.status = *result.commit ? SemanticTransactionStatus::Committed
         : SemanticTransactionStatus::CommitRejected;
     return result;
@@ -288,7 +315,9 @@ kernel::WorldTransactionResult KernelRuntime::ApplyImmediateCore(
         rejected.status = kernel::WorldTransactionStatus::TickRegression;
         rejected.mechanism.status =
             kernel::MechanismTransactionStatus::TickRegression;
-        events_.PublishTransactionResult(currentTick, sequence, rejected);
+        const bool retainPayload = eventRetention_ != WorldEventRetention::DispatchOnly || hasEventAlgorithms_;
+        events_.PublishTransactionResult(currentTick, sequence, rejected, retainPayload);
+        if (!retainPayload) CaptureAlgorithmEvents(false);
         return rejected;
     }
 
@@ -299,7 +328,8 @@ kernel::WorldTransactionResult KernelRuntime::ApplyImmediateCore(
         catalog_,
         currentTick
     );
-    events_.PublishTransactionResult(currentTick, sequence, result);
+    events_.PublishTransactionResult(currentTick, sequence, result,
+        eventRetention_ != WorldEventRetention::DispatchOnly || hasEventAlgorithms_);
     CaptureAlgorithmEvents(dispatchResultToAlgorithms);
     if (result)
     {
@@ -489,17 +519,34 @@ void KernelRuntime::PublishSnapshots()
 
 void KernelRuntime::CaptureAlgorithmEvents(bool dispatch)
 {
-    for (const kernel::WorldEvent& event : events_.Pending())
+    if (eventRetention_ == WorldEventRetention::DispatchOnly)
     {
-        if (event.sequence > lastAlgorithmEventSequence_)
+        auto pending = events_.Drain();
+        for (auto& event : pending)
         {
-            if (dispatch)
-            {
-                pendingAlgorithmEvents_.push_back(event);
-            }
+            if (event.sequence <= lastAlgorithmEventSequence_) continue;
             lastAlgorithmEventSequence_ = event.sequence;
+            if (dispatch && hasEventAlgorithms_)
+                pendingAlgorithmEvents_.push_back(std::move(event));
         }
+        if (!hasEventAlgorithms_) lastAlgorithmEventSequence_ = events_.NextSequence() - 1;
+        return;
     }
+    const auto& pending = events_.Pending();
+    const auto first = std::upper_bound(pending.begin(), pending.end(),
+        lastAlgorithmEventSequence_, [](std::uint64_t sequence, const kernel::WorldEvent& event) {
+            return sequence < event.sequence;
+        });
+    for (auto event = first; event != pending.end(); ++event)
+    {
+        if (dispatch && hasEventAlgorithms_) pendingAlgorithmEvents_.push_back(*event);
+        lastAlgorithmEventSequence_ = event->sequence;
+    }
+}
+
+std::size_t KernelRuntime::PendingAlgorithmEventCount() const noexcept
+{
+    return pendingAlgorithmEvents_.size();
 }
 
 std::vector<kernel::WorldEvent> KernelRuntime::DrainEvents()
@@ -546,23 +593,14 @@ bool KernelRuntime::TryApplyAlgorithmReportBatched(
         {
             return false;
         }
-        kernel::WorldTransaction transaction = invocation.transaction;
-        if (mode == AlgorithmCommitMode::CompleteCreate
-            && invocation.status == AlgorithmInvocationStatus::Completed)
-        {
-            transaction.commands.push_back(kernel::WorldCommand::Mechanism(
-                kernel::MechanismCommand::CompleteAlgorithmCreate(
-                    invocation.target
-                )
-            ));
-        }
-        else if (mode == AlgorithmCommitMode::DestroyInstance
-            && invocation.status == AlgorithmInvocationStatus::Completed)
-        {
-            transaction.commands.push_back(kernel::WorldCommand::Mechanism(
-                kernel::MechanismCommand::Destroy(invocation.target)
-            ));
-        }
+        // Applied in place unless the stage appends its own lifecycle
+        // command: a tick's output can be hundreds of thousands of commands,
+        // and the invocation keeps it intact in case the batch is discarded
+        // and the per-transaction path has to run it again.
+        const std::optional<kernel::WorldTransaction> extended =
+            WithLifecycleCommand(invocation, mode);
+        const kernel::WorldTransaction& transaction =
+            extended ? *extended : invocation.transaction;
         if (transaction.commands.empty())
         {
             continue;
@@ -594,7 +632,8 @@ bool KernelRuntime::TryApplyAlgorithmReportBatched(
     for (const kernel::WorldTransactionResult& result : committed)
     {
         const std::uint64_t sequence = commands_.ReserveSequence();
-        events_.PublishTransactionResult(currentTick, sequence, result);
+        events_.PublishTransactionResult(currentTick, sequence, result,
+            eventRetention_ != WorldEventRetention::DispatchOnly || hasEventAlgorithms_);
         if (result.Changed())
         {
             ++world_.revision_;
@@ -603,7 +642,43 @@ bool KernelRuntime::TryApplyAlgorithmReportBatched(
     CaptureAlgorithmEvents(false);
     world_.tick_ = currentTick;
     PublishSnapshots();
+    for (AlgorithmInvocationResult& invocation : report.invocations)
+    {
+        ReleaseCommittedTransaction(invocation);
+    }
     return true;
+}
+
+std::optional<kernel::WorldTransaction> KernelRuntime::WithLifecycleCommand(
+    const AlgorithmInvocationResult& invocation,
+    AlgorithmCommitMode mode
+)
+{
+    if (invocation.status != AlgorithmInvocationStatus::Completed
+        || (mode != AlgorithmCommitMode::CompleteCreate
+            && mode != AlgorithmCommitMode::DestroyInstance))
+    {
+        return std::nullopt;
+    }
+    kernel::WorldTransaction transaction = invocation.transaction;
+    transaction.commands.push_back(kernel::WorldCommand::Mechanism(
+        mode == AlgorithmCommitMode::CompleteCreate
+            ? kernel::MechanismCommand::CompleteAlgorithmCreate(
+                invocation.target)
+            : kernel::MechanismCommand::Destroy(invocation.target)
+    ));
+    return transaction;
+}
+
+void KernelRuntime::ReleaseCommittedTransaction(
+    AlgorithmInvocationResult& invocation
+) noexcept
+{
+    // The world now holds what the commands produced, and the published
+    // events carry whatever subscribers need. Keeping every intermediate
+    // value alive until the next tick only pins memory; the report keeps the
+    // status, budget and source span it exists to explain.
+    invocation.transaction = kernel::WorldTransaction{};
 }
 
 void KernelRuntime::ApplyAlgorithmReport(
@@ -642,23 +717,10 @@ void KernelRuntime::ApplyAlgorithmReport(
             ApplyAlgorithmFault(invocation, currentTick);
             continue;
         }
-        kernel::WorldTransaction transaction = invocation.transaction;
-        if (mode == AlgorithmCommitMode::CompleteCreate
-            && invocation.status == AlgorithmInvocationStatus::Completed)
-        {
-            transaction.commands.push_back(kernel::WorldCommand::Mechanism(
-                kernel::MechanismCommand::CompleteAlgorithmCreate(
-                    invocation.target
-                )
-            ));
-        }
-        else if (mode == AlgorithmCommitMode::DestroyInstance
-            && invocation.status == AlgorithmInvocationStatus::Completed)
-        {
-            transaction.commands.push_back(kernel::WorldCommand::Mechanism(
-                kernel::MechanismCommand::Destroy(invocation.target)
-            ));
-        }
+        const std::optional<kernel::WorldTransaction> extended =
+            WithLifecycleCommand(invocation, mode);
+        const kernel::WorldTransaction& transaction =
+            extended ? *extended : invocation.transaction;
         if (transaction.commands.empty())
         {
             continue;
@@ -675,7 +737,9 @@ void KernelRuntime::ApplyAlgorithmReport(
                 kernel::AlgorithmFaultCode::TransactionRejected;
             invocation.message = "Algorithm output transaction was rejected";
             ApplyAlgorithmFault(invocation, currentTick);
+            continue;
         }
+        ReleaseCommittedTransaction(invocation);
     }
 }
 

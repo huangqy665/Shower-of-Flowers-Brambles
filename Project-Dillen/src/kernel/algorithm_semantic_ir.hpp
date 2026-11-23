@@ -1,8 +1,10 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -64,7 +66,25 @@ enum class AlgorithmSemanticExpressionKind
     ObjectContains,
     ObjectSet,
     ObjectErase,
-    ObjectGet
+    ObjectGet,
+    Calendar,
+    CalendarDate,
+    ObjectFilter,
+    ListAppend,
+    SquareRoot,
+    IntegerRange,
+    Floor,
+    Aggregate,
+    GraphDistance,
+    DefinitionFields,
+    ContextCondition,
+    TemplateParameter
+};
+
+enum class AlgorithmSemanticDefinitionNumeric
+{
+    Preserve,
+    Decimal
 };
 
 enum class AlgorithmSemanticFieldKind
@@ -79,14 +99,20 @@ inline constexpr AlgorithmSemanticExpressionNodeId
     kInvalidAlgorithmSemanticExpressionNode =
         std::numeric_limits<AlgorithmSemanticExpressionNodeId>::max();
 
+struct AlgorithmSemanticAggregate;
+
 struct AlgorithmSemanticExpressionNode
 {
     AlgorithmSemanticExpressionKind kind =
         AlgorithmSemanticExpressionKind::Constant;
     AlgorithmSemanticType type;
+    std::uint32_t templateParameter = 0;
     MechanismValue constant;
     MechanismValueKind memberKind = MechanismValueKind::Null;
-    AlgorithmReadPathDefinition readPath;
+    std::optional<MechanismReferenceKind> memberReferenceKind;
+    std::optional<std::uint64_t> memberReferenceType;
+    std::shared_ptr<const AlgorithmReadPathDefinition> readPath;
+    std::shared_ptr<AlgorithmSemanticAggregate> aggregate;
     AlgorithmBinaryOperator binaryOperator = AlgorithmBinaryOperator::Add;
     AlgorithmSemanticExpressionNodeId left =
         kInvalidAlgorithmSemanticExpressionNode;
@@ -96,6 +122,12 @@ struct AlgorithmSemanticExpressionNode
         kInvalidAlgorithmSemanticExpressionNode;
     std::vector<AlgorithmSemanticExpressionNodeId> elements;
     std::vector<std::string> objectKeys;
+    std::string calendarPart;
+    std::string contextNamespace;
+    std::string contextPredicate;
+    AlgorithmSemanticDefinitionNumeric definitionNumeric =
+        AlgorithmSemanticDefinitionNumeric::Preserve;
+    AlgorithmCompareOperator comparisonOperator = AlgorithmCompareOperator::Equal;
     // Empty means the innermost current Scope. A non-empty name addresses a
     // lexically-visible parent/named Scope frame.
     std::string contextName;
@@ -108,7 +140,7 @@ struct AlgorithmSemanticExpressionNode
     MechanismFieldSlotId mechanismField;
     ComponentFieldSlotId componentField;
     StaticDefinitionFieldSlotId staticDefinitionField;
-    CompiledAlgorithmReadPath compiledReadPath;
+    std::shared_ptr<const CompiledAlgorithmReadPath> compiledReadPath;
     bool resolved = false;
     AlgorithmSourceSpan sourceSpan;
 };
@@ -152,7 +184,9 @@ enum class AlgorithmSemanticScopeRootKind
     // when the Package loads, not when the panel first draws. The runtime's
     // Unavailable status behind it is the second line, for a Scope that
     // somehow reaches evaluation unresolved.
-    Subject
+    Subject,
+    Collection,
+    Graph
 };
 
 enum class AlgorithmSemanticScopeStepKind
@@ -181,6 +215,8 @@ struct AlgorithmSemanticScopeStep
     AlgorithmSemanticScopeStepKind kind =
         AlgorithmSemanticScopeStepKind::Relation;
     RelationTypeId relationType;
+    std::vector<RelationTypeId> additionalRelations;
+    bool bidirectional = false;
     AlgorithmRelationDirection direction =
         AlgorithmRelationDirection::Outgoing;
     AlgorithmSemanticRelationEndpoint endpoint =
@@ -211,8 +247,28 @@ struct AlgorithmSemanticContextRole
     AlgorithmSourceSpan sourceSpan;
 };
 
+struct AlgorithmSemanticPredicate;
+
+enum class AlgorithmSemanticGraphOrder
+{
+    Default,
+    DistanceAscending,
+    DistanceDescending
+};
+
 struct AlgorithmSemanticScope
 {
+    std::optional<AlgorithmSemanticExpression> collection;
+    std::optional<AlgorithmSemanticExpression> graphStart;
+    std::optional<AlgorithmSemanticExpression> graphGoal;
+    std::optional<AlgorithmSemanticExpression> graphCost;
+    std::vector<AlgorithmSemanticScope> graphNeighbors;
+    std::string graphFrom;
+    AlgorithmContextSlotId graphFromSlot;
+    std::uint32_t graphNodeLimit = 0;
+    bool graphIncludeStart = false;
+    AlgorithmSemanticGraphOrder graphOrder = AlgorithmSemanticGraphOrder::Default;
+    bool graphDistanceAvailable = false;
     // The binding is lexical. Nested blocks may start from this name, and the
     // parent frame is restored when the block exits.
     std::string name;
@@ -235,10 +291,19 @@ struct AlgorithmSemanticScope
     EntityTypeId requiredEntityType;
     std::vector<AlgorithmSemanticScopeStep> steps;
     std::vector<AlgorithmSemanticScopeFilter> filters;
+    std::vector<AlgorithmSemanticPredicate> predicates;
     AlgorithmSemanticScopeSubjectKind subjectKind =
         AlgorithmSemanticScopeSubjectKind::Value;
     AlgorithmSemanticType type;
     AlgorithmSourceSpan sourceSpan;
+};
+
+struct AlgorithmSemanticAggregate
+{
+    AlgorithmSemanticScope scope;
+    AlgorithmSemanticExpression value;
+    AlgorithmReduce reducer = AlgorithmReduce::Sum;
+    bool skipMissing = false;
 };
 
 enum class AlgorithmSemanticPredicateKind
@@ -306,14 +371,24 @@ enum class AlgorithmSemanticEffectKind
     AdvanceRngStream,
     InvokeCapability,
     DestroyMechanism,
-    DestroyEntity
+    DestroyEntity,
+    CallContext,
+    InstantiateEntity,
+    SampleInteger,
+    InvokeContext
 };
 
 struct AlgorithmSemanticEffect
 {
+    struct CallRole
+    {
+        enum class Source { Missing, Role, Subject, Target };
+        Source source = Source::Missing;
+        MechanismRoleSlotId slot;
+    };
     AlgorithmSemanticEffectKind kind =
         AlgorithmSemanticEffectKind::CompatibilityInstruction;
-    AlgorithmInstructionDefinition operation;
+    std::shared_ptr<const AlgorithmInstructionDefinition> operation;
     // Empty means the current Scope item. A name addresses a visible frame.
     std::string targetContext;
     AlgorithmContextSlotId targetContextSlot;
@@ -327,10 +402,19 @@ struct AlgorithmSemanticEffect
     MechanismLifecycleState lifecycle =
         MechanismLifecycleState::Created;
     EntityDefinitionId entityDefinition;
+    std::string resultContext;
+    AlgorithmContextSlotId resultContextSlot;
     RelationTypeId relationType;
     MechanismSpawnDefinitionId spawn;
     AlgorithmEventTypeId eventType;
     std::uint64_t dueTickOffset = 1;
+    std::string contextNamespace;
+    bool callIfEligible = false;
+    ContextProgramId contextProgram;
+    std::map<std::string, std::string> callRoles;
+    std::vector<CallRole> callRoleSlots;
+    std::string invocationEntry;
+    std::map<std::string, AlgorithmSemanticExpression> invocationRoles;
     std::int32_t priority = 0;
     RngStreamId rngStream;
     std::uint64_t rngSeed = 0;
@@ -340,11 +424,13 @@ struct AlgorithmSemanticEffect
     CapabilityId capability;
     AlgorithmEventTypeId capabilityDeliveryType;
     std::uint32_t capabilityVersion = 0;
-    AlgorithmBytecodeInstruction compiledOperation;
+    std::shared_ptr<const AlgorithmBytecodeInstruction> compiledOperation;
     bool resolved = false;
     std::optional<AlgorithmSemanticExpression> operand;
     AlgorithmSourceSpan sourceSpan;
 };
+
+struct AlgorithmSemanticTemplateCall;
 
 struct AlgorithmSemanticEffectBlock
 {
@@ -362,12 +448,56 @@ struct AlgorithmSemanticEffectBlock
 
     AlgorithmSemanticScope scope;
     std::optional<AlgorithmSemanticPredicate> trigger;
+    bool requireTrigger = false;
+    std::uint32_t minimumMatches = 0;
+    std::optional<std::uint32_t> maximumMatches;
     std::vector<AlgorithmSemanticEffect> effects;
     std::vector<AlgorithmSemanticEffectBlock> blocks;
     std::vector<Step> sequence;
     RngStreamId selectionStream;
     std::vector<std::uint64_t> weights;
+    std::shared_ptr<AlgorithmSemanticTemplateCall> templateCall;
     AlgorithmSourceSpan sourceSpan;
+};
+
+struct AlgorithmSemanticEffectTemplate
+{
+    std::string identity;
+    std::size_t expandedCalls = 0;
+    std::vector<MechanismValueKind> parameterTypes;
+    AlgorithmSemanticEffectBlock body;
+    bool contextProgramBody = false;
+    // Set on the copy a resolved call keeps: identity, parameter types,
+    // call-depth cost and the defining span, with an empty body. The
+    // resolved program carries what runs, so the authored body does not
+    // stay resident; resolution rejects a header, it only resolves sources.
+    bool runtimeHeader = false;
+
+    std::size_t CallDepthCost() const noexcept
+    {
+        return contextProgramBody ? 0 : 1;
+    }
+};
+
+struct AlgorithmSemanticResolvedTemplate
+{
+    AlgorithmSemanticEffectBlock body;
+    std::uint32_t contextSlotCount = 0;
+};
+
+struct AlgorithmSemanticTemplateCall
+{
+    std::shared_ptr<const AlgorithmSemanticEffectTemplate> definition;
+    std::string targetContext;
+    AlgorithmContextSlotId targetContextSlot;
+    std::vector<AlgorithmSemanticExpression> arguments;
+    std::shared_ptr<const AlgorithmSemanticResolvedTemplate> program;
+    // Only the caller contexts the template (or a template it calls) can
+    // name. The frame charge still counts every caller context:
+    // legacyLocalCount is how many this call site adds to the ones its
+    // enclosing calls already counted.
+    std::vector<AlgorithmContextSlotId> captures;
+    std::uint32_t legacyLocalCount = 0;
 };
 
 struct AlgorithmSemanticControl
@@ -400,6 +530,7 @@ struct AlgorithmSemanticStatement
 
 struct AlgorithmSemanticProgram
 {
+    bool readOwnWrites = false;
     AlgorithmId algorithm;
     std::string canonicalName;
     std::uint32_t version = 0;
@@ -458,12 +589,17 @@ bool MaterializeAlgorithmEffectBlock(
     AlgorithmInstructionDefinition& output
 );
 
+class AlgorithmSemanticResolutionCache;
+
+std::shared_ptr<AlgorithmSemanticResolutionCache> CreateAlgorithmSemanticResolutionCache();
+
 bool ResolveAlgorithmSemanticProgram(
     const AlgorithmSemanticProgram& source,
     const CompiledMechanismLayout& invocationLayout,
     const FrozenRuntimeCatalog& catalog,
     AlgorithmSemanticProgram& output,
-    AlgorithmSemanticBuildReport& report
+    AlgorithmSemanticBuildReport& report,
+    AlgorithmSemanticResolutionCache* cache = nullptr
 );
 
 // What the `subject` Scope root resolves to in a Query Binding.
@@ -489,6 +625,22 @@ struct AlgorithmSemanticQueryPredicate
     bool resolved = false;
 };
 
+struct AlgorithmSemanticQueryExpression
+{
+    AlgorithmSemanticScope subject;
+    AlgorithmSemanticExpression expression;
+    std::uint32_t contextSlotCount = 0;
+    bool resolved = false;
+};
+
+bool ResolveQuerySemanticExpression(
+    const AlgorithmSemanticExpression& source,
+    const AlgorithmSemanticQuerySubject& subject,
+    const FrozenRuntimeCatalog& catalog,
+    AlgorithmSemanticQueryExpression& output,
+    AlgorithmSemanticBuildReport& report
+);
+
 struct AlgorithmSemanticContextEffects
 {
     AlgorithmSemanticEffectBlock block;
@@ -503,6 +655,12 @@ struct AlgorithmSemanticContextTransaction
     AlgorithmSemanticQueryPredicate precondition;
     AlgorithmSemanticContextEffects effects;
     bool resolved = false;
+    std::shared_ptr<const AlgorithmSemanticQueryPredicate> sharedPrecondition;
+
+    const AlgorithmSemanticQueryPredicate& Precondition() const noexcept
+    {
+        return sharedPrecondition ? *sharedPrecondition : precondition;
+    }
 };
 
 bool ResolveContextSemanticTransaction(
@@ -511,7 +669,8 @@ bool ResolveContextSemanticTransaction(
     const AlgorithmSemanticQuerySubject& subject,
     const FrozenRuntimeCatalog& catalog,
     AlgorithmSemanticContextTransaction& output,
-    AlgorithmSemanticBuildReport& report
+    AlgorithmSemanticBuildReport& report,
+    AlgorithmSemanticResolutionCache* cache = nullptr
 );
 
 bool ResolveContextSemanticEffects(
@@ -519,7 +678,8 @@ bool ResolveContextSemanticEffects(
     const AlgorithmSemanticQuerySubject& subject,
     const FrozenRuntimeCatalog& catalog,
     AlgorithmSemanticContextEffects& output,
-    AlgorithmSemanticBuildReport& report
+    AlgorithmSemanticBuildReport& report,
+    AlgorithmSemanticResolutionCache* cache = nullptr
 );
 
 bool ResolveQuerySemanticPredicate(

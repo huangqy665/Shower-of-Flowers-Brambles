@@ -25,6 +25,7 @@ struct SemanticScopeSubject
     std::uint64_t type = 0;
     std::uint64_t id = 0;
     kernel::MechanismValue value;
+    std::optional<std::int64_t> graphDistance = std::nullopt;
 };
 
 // What evaluating a Scope actually needs -- and nothing else.

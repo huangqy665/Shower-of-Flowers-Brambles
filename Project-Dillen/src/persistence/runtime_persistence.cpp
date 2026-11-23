@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "mechanism_schema.hpp"
+#include "context_call.hpp"
 
 namespace dillen::persistence {
 
@@ -52,7 +53,8 @@ bool ValidateReference(
     const kernel::MechanismReference& reference,
     const world::EntityRegistry& entities,
     const kernel::MechanismInstanceStore& mechanisms,
-    const kernel::FrozenRuntimeCatalog& catalog
+    const kernel::FrozenRuntimeCatalog& catalog,
+    bool allowMissingSubjects = false
 )
 {
     if (!ValidReferenceKind(reference.kind) || reference.value == 0)
@@ -66,6 +68,7 @@ bool ValidateReference(
         const world::EntityRecord* entity = entities.Find(
             kernel::EntityId{reference.value}
         );
+        if (!entity && allowMissingSubjects) return reference.type != 0;
         return entity != nullptr
             && (reference.type == 0 || entity->type.value == reference.type);
     }
@@ -73,8 +76,11 @@ bool ValidateReference(
         return catalog.FindDefinition(
             kernel::MechanismDefinitionId{reference.value}) != nullptr;
     case kernel::MechanismReferenceKind::MechanismInstance:
-        return mechanisms.Find(
-            kernel::MechanismInstanceId{reference.value}) != nullptr;
+    {
+        const auto* instance = mechanisms.Find(kernel::MechanismInstanceId{reference.value});
+        return instance ? (!allowMissingSubjects || instance->type.value == reference.type)
+            : allowMissingSubjects && reference.type != 0;
+    }
     case kernel::MechanismReferenceKind::StaticDefinition:
     {
         const kernel::CompiledStaticDefinition* definition =
@@ -98,7 +104,8 @@ bool ValidateValueReferences(
     const world::EntityRegistry& entities,
     const kernel::MechanismInstanceStore& mechanisms,
     const kernel::FrozenRuntimeCatalog& catalog,
-    std::size_t depth = 0
+    std::size_t depth = 0,
+    bool allowMissingSubjects = false
 )
 {
     if (depth > 64)
@@ -108,7 +115,7 @@ bool ValidateValueReferences(
     if (const auto* reference = std::get_if<kernel::MechanismReference>(
             &value.data))
     {
-        return ValidateReference(*reference, entities, mechanisms, catalog);
+        return ValidateReference(*reference, entities, mechanisms, catalog, allowMissingSubjects);
     }
     if (const auto* list = std::get_if<kernel::MechanismValue::List>(
             &value.data))
@@ -123,7 +130,8 @@ bool ValidateValueReferences(
                     entities,
                     mechanisms,
                     catalog,
-                    depth + 1
+                    depth + 1,
+                    allowMissingSubjects
                 );
             }
         );
@@ -141,7 +149,8 @@ bool ValidateValueReferences(
                     entities,
                     mechanisms,
                     catalog,
-                    depth + 1
+                    depth + 1,
+                    allowMissingSubjects
                 );
             }
         );
@@ -157,7 +166,8 @@ bool ValidCommand(const kernel::WorldCommand& command)
             using Operation = std::decay_t<decltype(operation)>;
             if constexpr (std::is_same_v<
                     Operation,
-                    kernel::EntityCreateCommand>)
+                    kernel::EntityCreateCommand>
+                || std::is_same_v<Operation, kernel::EntityInstantiateCommand>)
             {
                 return static_cast<bool>(operation.definition);
             }
@@ -294,7 +304,9 @@ bool RuntimePersistenceService::BuildCandidate(
         if (!record.id
             || definition == nullptr
             || definition->type != record.type
-            || record.id != kernel::StableEntityId(record.definition)
+            || record.id != kernel::StableEntityId(
+                record.definition,
+                record.creationOrdinal)
             || !entities.Mutable().entities.emplace(
                     record.id, record).second)
         {
@@ -578,13 +590,17 @@ bool RuntimePersistenceService::BuildCandidate(
     {
         if (event.sequence == 0
             || !event.type
-            || event.dueTick <= image.worldTick
+            || (event.type == kernel::ContextCallEventType()
+                ? !kernel::ValidateContextCall(event, catalog)
+                : event.dueTick <= image.worldTick)
             || (event.target && mechanisms.Find(event.target) == nullptr)
             || !ValidateValueReferences(
                 event.payload,
                 entities,
                 mechanisms,
-                catalog)
+                catalog,
+                0,
+                event.type == kernel::ContextCallEventType())
             || !inboxSequences.insert(event.sequence).second)
         {
             message = "Scheduled Algorithm Inbox contains an invalid event";

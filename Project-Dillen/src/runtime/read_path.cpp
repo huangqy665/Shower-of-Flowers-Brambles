@@ -156,7 +156,7 @@ void TakeFromReference(
             kernel::MechanismInstanceId{reference.value},
             path.targetField
         );
-        if (value == nullptr)
+        if (value == nullptr || (value->Kind() == MechanismValueKind::Null && path.valueKind != MechanismValueKind::Null))
         {
             out.failed = true;
             out.failureStatus = ReadPathStatus::TargetMissing;
@@ -182,7 +182,7 @@ void TakeFromReference(
                 path.component,
                 path.componentField
             );
-        if (value == nullptr)
+        if (value == nullptr || (value->Kind() == MechanismValueKind::Null && path.valueKind != MechanismValueKind::Null))
         {
             out.failed = true;
             out.failureStatus = ReadPathStatus::TargetMissing;
@@ -216,7 +216,7 @@ void TakeFromReference(
                 path.component,
                 path.componentField
             );
-        if (value == nullptr)
+        if (value == nullptr || (value->Kind() == MechanismValueKind::Null && path.valueKind != MechanismValueKind::Null))
         {
             out.failed = true;
             out.failureStatus = ReadPathStatus::TargetMissing;
@@ -306,7 +306,8 @@ ReadPathResult EvaluateReadPath(
         Take(collected, context.scheduledEvent->payload);
         break;
     case kernel::AlgorithmReadRoot::SelfField:
-        if (path.selfField.value >= selfValues.size())
+        if (path.selfField.value >= selfValues.size()
+            || (selfValues[path.selfField.value].Kind() == MechanismValueKind::Null && path.valueKind != MechanismValueKind::Null))
         {
             return Reject(
                 ReadPathStatus::TargetMissing,

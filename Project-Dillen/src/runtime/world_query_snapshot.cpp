@@ -252,6 +252,16 @@ WorldQuerySnapshotHandle WorldQueryService::Publish(
     return published;
 }
 
+world::AuthoritativeWorld WorldQuerySnapshot::ForkWorld(
+    const kernel::DeterministicRngSnapshot& rng,
+    std::uint64_t tick
+) const
+{
+    return world::AuthoritativeWorld(entities_.entities_, components_.components_,
+        relations_.relations_, mechanisms_.instances_, scheduledEvents_.inbox_,
+        rng.registry_, tick, Revision());
+}
+
 WorldQuerySnapshotHandle WorldQueryService::Acquire() const noexcept
 {
     return std::atomic_load_explicit(

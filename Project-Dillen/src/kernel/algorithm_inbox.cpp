@@ -36,7 +36,7 @@ AlgorithmInboxScheduleResult AlgorithmInbox::Schedule(
 )
 {
     outputSequence = 0;
-    if (!type || dueTick == 0)
+    if (!type || (dueTick == 0 && type != ContextCallEventType()))
     {
         return AlgorithmInboxScheduleResult::InvalidEvent;
     }
@@ -127,7 +127,7 @@ std::vector<ScheduledAlgorithmEvent> AlgorithmInbox::TakeReady(
     std::vector<ScheduledAlgorithmEvent> ready;
     const auto due = [tick](const ScheduledAlgorithmEvent& event)
     {
-        return event.dueTick <= tick;
+        return event.type != ContextCallEventType() && event.dueTick <= tick;
     };
     const auto& readable = Read().pending;
     if (std::none_of(readable.begin(), readable.end(), due))

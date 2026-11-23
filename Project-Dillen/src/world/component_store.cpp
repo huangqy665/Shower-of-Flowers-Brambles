@@ -23,6 +23,26 @@ const std::vector<kernel::ComponentTypeId>& EmptyComponentTypeIds()
 
 }
 
+ComponentValues::ComponentValues(Values values)
+    : values_(std::move(values))
+{
+}
+
+ComponentValues::ComponentValues(kernel::SharedMechanismValues values)
+    : values_(std::move(values))
+{
+}
+
+const ComponentValues::Values& ComponentValues::Read() const
+{
+    return values_.Read();
+}
+
+void ComponentValues::Set(std::size_t index, kernel::SharedMechanismValue value)
+{
+    values_.Set(index, std::move(value));
+}
+
 ComponentAttachResult ComponentStore::Attach(
     kernel::EntityId owner,
     const kernel::CompiledEntityComponentDefinition& component,
@@ -38,7 +58,7 @@ ComponentAttachResult ComponentStore::Attach(
         return ComponentAttachResult::InvalidComponent;
     }
     const ComponentKey key{owner, component.type};
-    if (Read().components.find(key) != Read().components.end())
+    if (Read().components.count(key) != 0)
     {
         return ComponentAttachResult::DuplicateComponent;
     }
@@ -61,7 +81,29 @@ ComponentFieldSetResult ComponentStore::SetField(
     kernel::MechanismValue value,
     const EntityRegistry& entities,
     const kernel::FrozenRuntimeCatalog& catalog,
-    kernel::MechanismValue& previousValue
+    kernel::MechanismValue& previousValue,
+    bool capturePrevious
+)
+{
+    kernel::SharedMechanismValue previous;
+    ComponentStore staged = *this;
+    const auto result = staged.SetField(owner, type, field,
+        kernel::SharedMechanismValue(std::move(value)), entities, catalog,
+        previous, capturePrevious);
+    previousValue = previous.Take();
+    if (result == ComponentFieldSetResult::Updated) *this = std::move(staged);
+    return result;
+}
+
+ComponentFieldSetResult ComponentStore::SetField(
+    kernel::EntityId owner,
+    kernel::ComponentTypeId type,
+    kernel::ComponentFieldSlotId field,
+    kernel::SharedMechanismValue value,
+    const EntityRegistry& entities,
+    const kernel::FrozenRuntimeCatalog& catalog,
+    kernel::SharedMechanismValue& previousValue,
+    bool capturePrevious
 )
 {
     previousValue = {};
@@ -72,13 +114,12 @@ ComponentFieldSetResult ComponentStore::SetField(
     // Validate against the shared payload and only clone once the write is
     // certain: a rejected or no-op SetField must not cost a store copy, and
     // "set a field to the value it already holds" is common.
-    const ComponentMap& readable = Read().components;
-    const auto reader = readable.find({owner, type});
-    if (reader == readable.end())
+    const ComponentRecord* reader = Find(owner, type);
+    if (reader == nullptr)
     {
         return ComponentFieldSetResult::ComponentMissing;
     }
-    const ComponentRecord& component = reader->second;
+    const ComponentRecord& component = *reader;
     const kernel::CompiledComponentLayout* layout =
         catalog.FindComponentLayout(type, component.schemaVersion);
     if (layout == nullptr)
@@ -93,17 +134,19 @@ ComponentFieldSetResult ComponentStore::SetField(
     }
     if (!kernel::MechanismValueMatchesSchema(
             layout->fields[field.value],
-            value))
+            value.Read()))
     {
         return ComponentFieldSetResult::InvalidValue;
     }
-    previousValue = component.values[field.value];
-    if (previousValue == value)
+    if (capturePrevious)
+    {
+        previousValue = component.values.Handle(field.value);
+    }
+    if (component.values[field.value] == value.Read())
     {
         return ComponentFieldSetResult::Unchanged;
     }
-    Mutable().components.at({owner, type}).values[field.value] =
-        std::move(value);
+    Mutable().components.at({owner, type}).values.Set(field.value, std::move(value));
     return ComponentFieldSetResult::Updated;
 }
 
@@ -118,22 +161,22 @@ std::vector<ComponentRecord> ComponentStore::RemoveOwner(
     removed.reserve(types.size());
     for (const kernel::ComponentTypeId type : types)
     {
-        const auto component = data.components.find({owner, type});
-        if (component == data.components.end()) continue;
-        removed.push_back(component->second);
-        data.components.erase(component);
-        auto owners = data.ownersByType.find(type);
-        if (owners != data.ownersByType.end())
+        const auto* component = data.components.get({owner, type});
+        if (component == nullptr) continue;
+        removed.push_back(*component);
+        data.components.erase({owner, type});
+        if (data.ownersByType.count(type) != 0)
         {
-            owners->second.erase(
+            auto& owners = data.ownersByType.at(type);
+            owners.erase(
                 std::remove(
-                    owners->second.begin(),
-                    owners->second.end(),
+                    owners.begin(),
+                    owners.end(),
                     owner
                 ),
-                owners->second.end()
+                owners.end()
             );
-            if (owners->second.empty()) data.ownersByType.erase(owners);
+            if (owners.empty()) data.ownersByType.erase(type);
         }
     }
     data.typesByOwner.erase(owner);
@@ -142,6 +185,12 @@ std::vector<ComponentRecord> ComponentStore::RemoveOwner(
 
 void ComponentStore::Clear()
 {
+    if (Empty()) return;
+    if (data_.use_count() > 1)
+    {
+        data_ = std::make_shared<Data>();
+        return;
+    }
     Data& data = Mutable();
     data.components.clear();
     data.ownersByType.clear();
@@ -163,30 +212,27 @@ const ComponentRecord* ComponentStore::Find(
     kernel::ComponentTypeId type
 ) const
 {
-    const auto iterator = Read().components.find({owner, type});
-    return iterator == Read().components.end()
-        ? nullptr
-        : &iterator->second;
+    return Read().components.get({owner, type});
 }
 
 const std::vector<kernel::EntityId>& ComponentStore::FindOwners(
     kernel::ComponentTypeId type
 ) const
 {
-    const auto iterator = Read().ownersByType.find(type);
-    return iterator == Read().ownersByType.end()
+    const auto* owners = Read().ownersByType.get(type);
+    return owners == nullptr
         ? EmptyEntityIds()
-        : iterator->second;
+        : *owners;
 }
 
 const std::vector<kernel::ComponentTypeId>& ComponentStore::FindTypes(
     kernel::EntityId owner
 ) const
 {
-    const auto iterator = Read().typesByOwner.find(owner);
-    return iterator == Read().typesByOwner.end()
+    const auto* types = Read().typesByOwner.get(owner);
+    return types == nullptr
         ? EmptyComponentTypeIds()
-        : iterator->second;
+        : *types;
 }
 
 const ComponentStore::ComponentMap& ComponentStore::All() const noexcept

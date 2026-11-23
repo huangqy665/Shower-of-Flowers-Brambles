@@ -172,6 +172,7 @@ AlgorithmEventTypeId StableAlgorithmEventTypeId(
 AlgorithmEventTypeId CapabilityDeliveryEventType(
     std::string_view capabilityCanonicalName
 );
+AlgorithmEventTypeId ContextCallEventType();
 RngStreamId StableRngStreamId(std::string_view canonicalName);
 EntityTypeId StableEntityTypeId(std::string_view canonicalName);
 EntityDefinitionId StableEntityDefinitionId(

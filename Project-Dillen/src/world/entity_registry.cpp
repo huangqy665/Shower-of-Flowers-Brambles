@@ -20,7 +20,8 @@ const std::vector<kernel::EntityId>& EmptyEntityIds()
 EntityCreateResult EntityRegistry::CreateFromDefinition(
     kernel::EntityDefinitionId definitionId,
     const kernel::FrozenRuntimeCatalog& catalog,
-    kernel::EntityId& outputId
+    kernel::EntityId& outputId,
+    std::uint64_t creationOrdinal
 )
 {
     outputId = {};
@@ -34,8 +35,11 @@ EntityCreateResult EntityRegistry::CreateFromDefinition(
     {
         return EntityCreateResult::DefinitionMissing;
     }
-    const kernel::EntityId entityId = kernel::StableEntityId(definitionId);
-    if (Read().entities.find(entityId) != Read().entities.end())
+    const kernel::EntityId entityId = kernel::StableEntityId(
+        definitionId,
+        creationOrdinal
+    );
+    if (Read().entities.count(entityId) != 0)
     {
         return EntityCreateResult::IdCollision;
     }
@@ -43,7 +47,8 @@ EntityCreateResult EntityRegistry::CreateFromDefinition(
     data.entities.emplace(entityId, EntityRecord{
         entityId,
         definitionId,
-        definition->type
+        definition->type,
+        creationOrdinal
     });
     kernel::InsertSortedId(data.entitiesByDefinition[definitionId], entityId);
     kernel::InsertSortedId(data.entitiesByType[definition->type], entityId);
@@ -57,20 +62,19 @@ EntityRemoveResult EntityRegistry::Remove(
 )
 {
     removed = {};
-    const auto found = Read().entities.find(entity);
-    if (found == Read().entities.end())
+    const EntityRecord* found = Find(entity);
+    if (found == nullptr)
     {
         return EntityRemoveResult::EntityMissing;
     }
-    removed = found->second;
+    removed = *found;
     Data& data = Mutable();
     const auto eraseFrom = [entity](auto& index, const auto& key)
     {
-        auto entry = index.find(key);
-        if (entry == index.end()) return;
-        auto& ids = entry->second;
+        if (index.count(key) == 0) return;
+        auto& ids = index.at(key);
         ids.erase(std::remove(ids.begin(), ids.end(), entity), ids.end());
-        if (ids.empty()) index.erase(entry);
+        if (ids.empty()) index.erase(key);
     };
     eraseFrom(data.entitiesByDefinition, removed.definition);
     eraseFrom(data.entitiesByType, removed.type);
@@ -80,6 +84,12 @@ EntityRemoveResult EntityRegistry::Remove(
 
 void EntityRegistry::Clear()
 {
+    if (Empty()) return;
+    if (data_.use_count() > 1)
+    {
+        data_ = std::make_shared<Data>();
+        return;
+    }
     Data& data = Mutable();
     data.entities.clear();
     data.entitiesByDefinition.clear();
@@ -98,28 +108,27 @@ std::size_t EntityRegistry::Size() const noexcept
 
 const EntityRecord* EntityRegistry::Find(kernel::EntityId id) const
 {
-    const auto iterator = Read().entities.find(id);
-    return iterator == Read().entities.end() ? nullptr : &iterator->second;
+    return Read().entities.get(id);
 }
 
 const std::vector<kernel::EntityId>& EntityRegistry::FindByDefinition(
     kernel::EntityDefinitionId definition
 ) const
 {
-    const auto iterator = Read().entitiesByDefinition.find(definition);
-    return iterator == Read().entitiesByDefinition.end()
+    const auto* entities = Read().entitiesByDefinition.get(definition);
+    return entities == nullptr
         ? EmptyEntityIds()
-        : iterator->second;
+        : *entities;
 }
 
 const std::vector<kernel::EntityId>& EntityRegistry::FindByType(
     kernel::EntityTypeId type
 ) const
 {
-    const auto iterator = Read().entitiesByType.find(type);
-    return iterator == Read().entitiesByType.end()
+    const auto* entities = Read().entitiesByType.get(type);
+    return entities == nullptr
         ? EmptyEntityIds()
-        : iterator->second;
+        : *entities;
 }
 
 const EntityRegistry::EntityMap& EntityRegistry::All() const noexcept

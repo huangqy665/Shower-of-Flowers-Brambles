@@ -43,6 +43,11 @@ ContextProgramRegisterResult ContextProgramRegistry::Register(ContextProgramDefi
 void ContextProgramRegistry::Freeze() { frozen_ = true; }
 bool ContextProgramRegistry::IsFrozen() const noexcept { return frozen_; }
 
+const std::map<ContextProgramId, ContextProgramDefinition>& ContextProgramRegistry::All() const noexcept
+{
+    return definitions_;
+}
+
 const ContextProgramDefinition* ContextProgramRegistry::Find(ContextProgramId id) const
 {
     const auto found = definitions_.find(id);

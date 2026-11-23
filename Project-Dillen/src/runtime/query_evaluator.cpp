@@ -149,6 +149,25 @@ bool ReadScopeSubject(
     QueryEvaluationResult& failure
 )
 {
+    if (binding.terminal == kernel::QueryTerminalKind::GraphDistance)
+    {
+        if (!budget.Consume())
+        {
+            failure = Reject(QueryEvaluationStatus::BudgetExceeded,
+                "Graph distance Query exceeded the instruction budget", binding.declaration);
+            return false;
+        }
+        double distance = 0.0;
+        if (!value.graphDistance || !kernel::InternalToStorage(*value.graphDistance, distance))
+        {
+            failure = Reject(QueryEvaluationStatus::Fault,
+                "Graph distance Query has no representable path distance", binding.declaration);
+            return false;
+        }
+        output.items.push_back({value, kernel::MechanismValue(distance)});
+        ++output.visited;
+        return true;
+    }
     if (binding.terminal == kernel::QueryTerminalKind::ScopeValue)
     {
         switch (value.kind)
@@ -399,6 +418,25 @@ QueryEvaluationResult EvaluateScopedBinding(
         context.subject = root;
     }
 
+    if (binding.expression)
+    {
+        context.subject = root;
+        const auto value = EvaluateSemanticExpression(*binding.expression, context);
+        if (value.budgetExceeded)
+            return Reject(QueryEvaluationStatus::BudgetExceeded, value.message, binding.declaration);
+        if (value.status == SemanticExpressionStatus::Missing)
+            return HandleTerminalMissing(binding, value.message.empty() ? "Expression Query value is missing" : value.message);
+        if (value.status == SemanticExpressionStatus::Empty)
+            return Reject(QueryEvaluationStatus::Empty, value.message, binding.declaration);
+        if (value.status != SemanticExpressionStatus::Ok)
+            return Reject(QueryEvaluationStatus::Fault, value.message, binding.declaration);
+        QueryEvaluationResult output;
+        output.valueKind = value.value.Kind();
+        output.items.push_back({root, value.value});
+        output.visited = 1;
+        return output;
+    }
+
     const SemanticScopeResult selected = EvaluateSemanticScopes(
         binding.scopes,
         binding.contextSlotCount,
@@ -510,7 +548,7 @@ QueryEvaluationResult EvaluateQueryBinding(
         return HandleTerminalMissing(binding, "Query subject is absent");
     }
 
-    if (!binding.scopes.empty())
+    if (!binding.scopes.empty() || binding.expression)
     {
         QueryEvaluationResult scoped = EvaluateScopedBinding(
             binding, query, catalog, subject, budget);

@@ -33,7 +33,9 @@ enum class QueryTerminalKind
     EntityField,
     MechanismField,
     StaticDefinitionField,
-    ScopeValue
+    ScopeValue,
+    Expression,
+    GraphDistance
 };
 
 enum class QueryMissingPolicy
@@ -74,6 +76,7 @@ struct QueryBindingDefinition
     // an Entity may walk to the Mechanism instances governing it, and the
     // terminal then reads a Mechanism field.
     std::vector<AlgorithmSemanticScope> scopes;
+    std::optional<AlgorithmSemanticExpression> expression;
     // Where the binding was declared. Carried through compilation untouched
     // so that a failure at evaluation time -- which happens a long way from
     // here, in a frame, with no text anywhere nearby -- can still name the
@@ -100,6 +103,7 @@ struct CompiledQueryBinding
     // The resolved Scope, and the frame it needs. Resolved by the same
     // resolver that resolves an Algorithm's Scopes, against the same Catalog.
     std::vector<AlgorithmSemanticScope> scopes;
+    std::optional<AlgorithmSemanticQueryExpression> expression;
     std::uint32_t contextSlotCount = 0;
     // What the Scope yields, which decides the terminal. Equal to `subject`
     // when there is no Scope.

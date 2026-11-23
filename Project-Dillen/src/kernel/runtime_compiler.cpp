@@ -3,32 +3,114 @@
 #include "algorithm_semantic_ir.hpp"
 
 #include <algorithm>
+#include <cstring>
 #include <functional>
 #include <limits>
 #include <map>
 #include <memory>
 #include <set>
+#include <tuple>
 #include <utility>
 
 namespace dillen::kernel {
 
 namespace {
 
+template <class Value>
+class CompileSelectionWorklist
+{
+public:
+    template <class... Arguments>
+    auto emplace(Arguments&&... arguments)
+    {
+        const auto inserted = selected_.emplace(std::forward<Arguments>(arguments)...);
+        if (inserted.second) pending_.push_back(*inserted.first);
+        return inserted;
+    }
+
+    void insert(const Value& value) { emplace(value); }
+
+    template <class Iterator>
+    void insert(Iterator begin, Iterator end)
+    {
+        for (auto current = begin; current != end; ++current) emplace(*current);
+    }
+
+    auto begin() const { return selected_.begin(); }
+    auto end() const { return selected_.end(); }
+    std::size_t size() const { return selected_.size(); }
+
+    std::vector<Value> TakePending()
+    {
+        std::vector<Value> pending;
+        pending.swap(pending_);
+        std::sort(pending.begin(), pending.end());
+        return pending;
+    }
+
+private:
+    std::set<Value> selected_;
+    std::vector<Value> pending_;
+};
+
 struct RuntimeCompileSelection
 {
     std::set<std::pair<MechanismTypeId, std::uint32_t>> schemas;
     std::set<std::pair<ComponentTypeId, std::uint32_t>> components;
     std::set<std::pair<RelationTypeId, std::uint32_t>> relations;
-    std::set<MechanismDefinitionId> definitions;
-    std::set<EntityDefinitionId> entityDefinitions;
-    std::set<RelationDefinitionId> relationDefinitions;
+    CompileSelectionWorklist<MechanismDefinitionId> definitions;
+    CompileSelectionWorklist<EntityDefinitionId> entityDefinitions;
+    CompileSelectionWorklist<RelationDefinitionId> relationDefinitions;
     std::set<std::pair<StaticDefinitionTypeId, std::uint32_t>>
         staticDefinitionSchemas;
-    std::set<StaticDefinitionId> staticDefinitions;
-    std::set<MechanismSpawnDefinitionId> spawns;
-    std::set<std::pair<AlgorithmId, std::uint32_t>> algorithms;
+    CompileSelectionWorklist<StaticDefinitionId> staticDefinitions;
+    CompileSelectionWorklist<MechanismSpawnDefinitionId> spawns;
+    CompileSelectionWorklist<std::pair<AlgorithmId, std::uint32_t>> algorithms;
     std::set<std::pair<CapabilityId, std::uint32_t>> capabilities;
+    std::map<std::pair<AlgorithmId, std::uint32_t>,
+        std::shared_ptr<const AlgorithmSemanticProgram>> semanticPrograms;
 };
+
+using AlgorithmCompilationKey = std::tuple<
+    AlgorithmId, std::uint32_t, MechanismTypeId, std::uint32_t>;
+
+struct CachedAlgorithmCompilation
+{
+    std::size_t index = 0;
+    bool controlledScript = false;
+};
+
+bool SameStoredDefaultValue(const MechanismValue& first, const MechanismValue& second)
+{
+    if (first.Kind() != second.Kind()) return false;
+    if (const auto* decimal = std::get_if<double>(&first.data))
+    {
+        const auto& other = std::get<double>(second.data);
+        return std::memcmp(decimal, &other, sizeof(double)) == 0;
+    }
+    if (const auto* list = std::get_if<MechanismValue::List>(&first.data))
+    {
+        const auto& other = std::get<MechanismValue::List>(second.data);
+        if (list->size() != other.size()) return false;
+        for (std::size_t index = 0; index < list->size(); ++index)
+            if (!SameStoredDefaultValue((*list)[index], other[index])) return false;
+        return true;
+    }
+    if (const auto* object = std::get_if<MechanismValue::Object>(&first.data))
+    {
+        const auto& other = std::get<MechanismValue::Object>(second.data);
+        if (object->size() != other.size()) return false;
+        auto right = other.begin();
+        for (const auto& field : *object)
+        {
+            if (field.first != right->first || !SameStoredDefaultValue(field.second, right->second))
+                return false;
+            ++right;
+        }
+        return true;
+    }
+    return first == second;
+}
 
 // Picks the highest contract version of `capability` that falls inside `range`
 // AND is declared as provided by a package in the resolved Package Lock.
@@ -72,14 +154,77 @@ void AddIssue(
     RuntimeCompileReport& report,
     RuntimeCompileIssueCode code,
     std::string subject,
-    std::string message
+    std::string message,
+    AlgorithmSourceSpan sourceSpan = {}
 )
 {
     report.issues.push_back({
         code,
         std::move(subject),
-        std::move(message)
+        std::move(message),
+        sourceSpan
     });
+}
+
+bool ExpandContextNamespaces(
+    RulesetDefinition& ruleset,
+    const ContextProgramRegistry* registry,
+    RuntimeCompileReport& report)
+{
+    std::set<ContextProgramId> selected;
+    for (const auto id : ruleset.requiredContextPrograms)
+    {
+        if (!selected.insert(id).second)
+        {
+            AddIssue(report, RuntimeCompileIssueCode::ContextProgramSelectionDuplicate,
+                ruleset.canonicalName, "Context program identity is selected more than once: "
+                    + std::to_string(id.value));
+            return false;
+        }
+    }
+    std::set<std::string> namespaces;
+    for (const auto& name : ruleset.requiredContextNamespaces)
+    {
+        if (!IsValidMechanismSymbol(name) || name.find("::") != std::string::npos)
+        {
+            AddIssue(report, RuntimeCompileIssueCode::ContextProgramNamespaceInvalid,
+                ruleset.canonicalName, "Context namespace must be a nonempty canonical symbol without '::': " + name);
+            return false;
+        }
+        if (!namespaces.insert(name).second)
+        {
+            AddIssue(report, RuntimeCompileIssueCode::ContextProgramSelectionDuplicate,
+                ruleset.canonicalName, "Context namespace is selected more than once: " + name);
+            return false;
+        }
+        bool matched = false;
+        if (registry != nullptr)
+        {
+            for (const auto& [id, program] : registry->All())
+            {
+                const auto separator = program.canonicalName.find("::");
+                if (separator == std::string::npos
+                    || program.canonicalName.substr(0, separator) != name) continue;
+                if (separator + 2 == program.canonicalName.size()
+                    || program.canonicalName.find("::", separator + 2) != std::string::npos)
+                {
+                    AddIssue(report, RuntimeCompileIssueCode::ContextProgramNamespaceInvalid,
+                        program.canonicalName, "Selected context program must have a nonempty identity without '::'");
+                    return false;
+                }
+                matched = true;
+                selected.insert(id);
+            }
+        }
+        if (!matched)
+        {
+            AddIssue(report, RuntimeCompileIssueCode::ContextProgramNamespaceMissing,
+                name, "Selected context namespace has no declared programs in the frozen registry");
+            return false;
+        }
+    }
+    ruleset.requiredContextPrograms.assign(selected.begin(), selected.end());
+    return true;
 }
 
 bool IsNumericKind(MechanismValueKind kind) noexcept
@@ -425,7 +570,7 @@ bool RejectAmbiguousCapabilityProviders(
 
 void CollectStaticDefinitionReferences(
     const MechanismValue& value,
-    std::set<StaticDefinitionId>& output,
+    CompileSelectionWorklist<StaticDefinitionId>& output,
     std::size_t depth = 0
 )
 {
@@ -435,7 +580,8 @@ void CollectStaticDefinitionReferences(
     }
     if (const auto* reference = std::get_if<MechanismReference>(&value.data))
     {
-        output.emplace(StaticDefinitionId{reference->value});
+        if (reference->kind == MechanismReferenceKind::StaticDefinition)
+            output.emplace(StaticDefinitionId{reference->value});
         return;
     }
     if (const auto* list = std::get_if<MechanismValue::List>(&value.data))
@@ -542,13 +688,11 @@ bool BuildCompileSelection(
     }
 
     bool changed = true;
+    bool contextsPending = true;
     while (changed)
     {
         changed = false;
-        for (StaticDefinitionId id
-            : std::vector<StaticDefinitionId>(
-                output.staticDefinitions.begin(),
-                output.staticDefinitions.end()))
+        for (StaticDefinitionId id : output.staticDefinitions.TakePending())
         {
             const StaticDefinition* definition = staticDefinitions.Find(id);
             if (definition == nullptr)
@@ -574,9 +718,7 @@ bool BuildCompileSelection(
             }
             changed = output.staticDefinitions.size() != before || changed;
         }
-        for (MechanismSpawnDefinitionId id
-            : std::vector<MechanismSpawnDefinitionId>(
-                output.spawns.begin(), output.spawns.end()))
+        for (MechanismSpawnDefinitionId id : output.spawns.TakePending())
         {
             const MechanismSpawnDefinition* spawn = mechanismSpawns.Find(id);
             if (spawn != nullptr)
@@ -585,9 +727,7 @@ bool BuildCompileSelection(
                     spawn->definition).second || changed;
             }
         }
-        for (MechanismDefinitionId id
-            : std::vector<MechanismDefinitionId>(
-                output.definitions.begin(), output.definitions.end()))
+        for (MechanismDefinitionId id : output.definitions.TakePending())
         {
             const MechanismDefinition* definition = definitions.Find(id);
             if (definition == nullptr)
@@ -621,10 +761,7 @@ bool BuildCompileSelection(
                 }
             }
         }
-        for (RelationDefinitionId id
-            : std::vector<RelationDefinitionId>(
-                output.relationDefinitions.begin(),
-                output.relationDefinitions.end()))
+        for (RelationDefinitionId id : output.relationDefinitions.TakePending())
         {
             const RelationDefinition* definition =
                 relationDefinitions.Find(id);
@@ -640,10 +777,7 @@ bool BuildCompileSelection(
             changed = output.entityDefinitions.emplace(
                 definition->target).second || changed;
         }
-        for (EntityDefinitionId id
-            : std::vector<EntityDefinitionId>(
-                output.entityDefinitions.begin(),
-                output.entityDefinitions.end()))
+        for (EntityDefinitionId id : output.entityDefinitions.TakePending())
         {
             const EntityDefinition* definition = entityDefinitions.Find(id);
             if (definition == nullptr)
@@ -656,12 +790,20 @@ bool BuildCompileSelection(
                 changed = output.components.emplace(
                     component.type,
                     component.schemaVersion).second || changed;
+                const auto before = output.staticDefinitions.size();
+                for (const auto& field : component.fields)
+                    CollectStaticDefinitionReferences(field.second, output.staticDefinitions);
+                changed = output.staticDefinitions.size() != before || changed;
             }
         }
-        std::vector<std::pair<std::string, AlgorithmSemanticProgram>> semanticPrograms;
-        for (const auto& selectedAlgorithm
-            : std::vector<std::pair<AlgorithmId, std::uint32_t>>(
-                output.algorithms.begin(), output.algorithms.end()))
+        struct DependencySource
+        {
+            const std::string* name = nullptr;
+            const AlgorithmSemanticProgram* algorithm = nullptr;
+            const ContextProgramDefinition* context = nullptr;
+        };
+        std::vector<DependencySource> semanticPrograms;
+        for (const auto& selectedAlgorithm : output.algorithms.TakePending())
         {
             const AlgorithmDescriptor* algorithm = algorithms.Find(
                 selectedAlgorithm.first,
@@ -675,52 +817,52 @@ bool BuildCompileSelection(
             {
                 continue;
             }
-            AlgorithmSemanticProgram semanticProgram;
-            AlgorithmSemanticBuildReport semanticReport;
-            if (!BuildAlgorithmSemanticProgram(
-                    *algorithm,
-                    semanticProgram,
-                    semanticReport))
+            auto cached = output.semanticPrograms.find(selectedAlgorithm);
+            if (cached == output.semanticPrograms.end())
             {
-                AddIssue(
-                    report,
-                    RuntimeCompileIssueCode::AlgorithmProgramOperandInvalid,
-                    algorithm->canonicalName,
-                    semanticReport.issues.empty()
-                        ? "Algorithm Semantic IR construction failed"
-                        : semanticReport.issues.front().message
-                );
-                return false;
+                AlgorithmSemanticProgram semanticProgram;
+                AlgorithmSemanticBuildReport semanticReport;
+                ++report.statistics.semanticBuildCount;
+                if (!BuildAlgorithmSemanticProgram(
+                        *algorithm,
+                        semanticProgram,
+                        semanticReport))
+                {
+                    AddIssue(
+                        report,
+                        RuntimeCompileIssueCode::AlgorithmProgramOperandInvalid,
+                        algorithm->canonicalName,
+                        semanticReport.issues.empty()
+                            ? "Algorithm Semantic IR construction failed"
+                            : semanticReport.issues.front().message,
+                        semanticReport.issues.empty()
+                            ? AlgorithmSourceSpan{}
+                            : semanticReport.issues.front().sourceSpan
+                    );
+                    return false;
+                }
+                cached = output.semanticPrograms.emplace(
+                    selectedAlgorithm,
+                    std::make_shared<const AlgorithmSemanticProgram>(
+                        std::move(semanticProgram))).first;
             }
-            semanticPrograms.emplace_back(algorithm->canonicalName, std::move(semanticProgram));
+            semanticPrograms.push_back({
+                &algorithm->canonicalName, cached->second.get(), nullptr});
+            ++report.statistics.dependencyAlgorithmScans;
         }
-        for (ContextProgramId id : ruleset.requiredContextPrograms)
+        if (contextsPending)
         {
-            const auto& definition = *contextPrograms->Find(id);
-            AlgorithmSemanticProgram program;
-            for (const auto& predicate : definition.predicates)
+            for (ContextProgramId id : ruleset.requiredContextPrograms)
             {
-                AlgorithmSemanticStatement statement;
-                statement.kind = AlgorithmSemanticStatementKind::Effect;
-                statement.effectBlock.scope.root = AlgorithmSemanticScopeRootKind::Subject;
-                statement.effectBlock.trigger = predicate.predicate;
-                program.stages[AlgorithmEntryPoint::Command].push_back(std::move(statement));
+                const auto& definition = *contextPrograms->Find(id);
+                semanticPrograms.push_back({&definition.canonicalName, nullptr, &definition});
+                ++report.statistics.dependencyContextScans;
             }
-            for (const auto& entry : definition.entries)
-            {
-                AlgorithmSemanticStatement statement;
-                statement.kind = AlgorithmSemanticStatementKind::Effect;
-                statement.effectBlock.scope.root = AlgorithmSemanticScopeRootKind::Subject;
-                statement.effectBlock.trigger = definition.precondition;
-                statement.effectBlock.blocks.push_back(entry.effects);
-                program.stages[AlgorithmEntryPoint::Command].push_back(std::move(statement));
-            }
-            semanticPrograms.emplace_back(definition.canonicalName, std::move(program));
+            contextsPending = false;
         }
         for (const auto& namedProgram : semanticPrograms)
         {
-            const auto& programName = namedProgram.first;
-            const auto& semanticProgram = namedProgram.second;
+            const auto& programName = *namedProgram.name;
             const auto closeOverInstruction =
                 [&](const AlgorithmInstructionDefinition& instruction) -> bool
             {
@@ -735,7 +877,8 @@ bool BuildCompileSelection(
                                 RuntimeCompileIssueCode::
                                     AlgorithmProgramOperandInvalid,
                                 programName,
-                                "selected create_entity target is missing"
+                                "selected create_entity target is missing",
+                                instruction.sourceSpan
                             );
                             return false;
                         }
@@ -768,7 +911,8 @@ bool BuildCompileSelection(
                                 RuntimeCompileIssueCode::
                                     AlgorithmProgramOperandInvalid,
                                 programName,
-                                "selected set_component_field target is missing"
+                                "selected set_component_field target is missing",
+                                instruction.sourceSpan
                             );
                             return false;
                         }
@@ -784,7 +928,8 @@ bool BuildCompileSelection(
                                 RuntimeCompileIssueCode::
                                     AlgorithmProgramOperandInvalid,
                                 programName,
-                                "selected spawn_mechanism target is missing"
+                                "selected spawn_mechanism target is missing",
+                                instruction.sourceSpan
                             );
                             return false;
                         }
@@ -811,7 +956,8 @@ bool BuildCompileSelection(
                                     AlgorithmProgramOperandInvalid,
                                 programName,
                                 "invoke_capability names a Capability Contract "
-                                "with no version compatible with the request"
+                                "with no version compatible with the request",
+                                instruction.sourceSpan
                             );
                             return false;
                         }
@@ -821,10 +967,23 @@ bool BuildCompileSelection(
                     }
                 return true;
             };
-            const auto closeOverScope =
-                [&output, &changed, &staticDefinitions](
+            std::function<void(const AlgorithmSemanticPredicate&)> closeOverPredicate;
+            std::function<void(const AlgorithmSemanticExpression&)> closeOverExpression;
+            const std::function<void(const AlgorithmSemanticScope&)> closeOverScope =
+                [&output, &changed, &staticDefinitions, &closeOverScope, &closeOverPredicate, &closeOverExpression](
                     const AlgorithmSemanticScope& scope)
             {
+                if (scope.collection) closeOverExpression(*scope.collection);
+                if (scope.graphStart) closeOverExpression(*scope.graphStart);
+                if (scope.graphGoal) closeOverExpression(*scope.graphGoal);
+                if (scope.graphCost) closeOverExpression(*scope.graphCost);
+                for (const auto& filter : scope.filters)
+                {
+                    closeOverExpression(filter.left);
+                    closeOverExpression(filter.right);
+                }
+                for (const auto& neighbors : scope.graphNeighbors) closeOverScope(neighbors);
+                for (const auto& predicate : scope.predicates) closeOverPredicate(predicate);
                 if (scope.root
                     == AlgorithmSemanticScopeRootKind::StaticDefinition)
                 {
@@ -857,10 +1016,28 @@ bool BuildCompileSelection(
                         definition.id).second || changed;
                 }
             };
-            std::function<void(const AlgorithmSemanticPredicate&)>
-                closeOverPredicate =
+            std::set<const AlgorithmSemanticAggregate*> visitedAggregates;
+            closeOverExpression = [&](const AlgorithmSemanticExpression& expression)
+            {
+                for (const auto& node : expression.nodes)
+                {
+                    if (node.aggregate && visitedAggregates.emplace(node.aggregate.get()).second)
+                    {
+                        closeOverScope(node.aggregate->scope);
+                        closeOverExpression(node.aggregate->value);
+                    }
+                    if (node.staticDefinition)
+                        changed = output.staticDefinitions.emplace(node.staticDefinition).second || changed;
+                    const auto before = output.staticDefinitions.size();
+                    CollectStaticDefinitionReferences(node.constant, output.staticDefinitions);
+                    changed = output.staticDefinitions.size() != before || changed;
+                }
+            };
+            closeOverPredicate =
                     [&](const AlgorithmSemanticPredicate& predicate)
             {
+                closeOverExpression(predicate.left);
+                closeOverExpression(predicate.right);
                 if (predicate.scope) closeOverScope(*predicate.scope);
                 for (const AlgorithmSemanticPredicate& child
                     : predicate.children)
@@ -868,25 +1045,43 @@ bool BuildCompileSelection(
                     closeOverPredicate(child);
                 }
             };
+            std::set<const AlgorithmSemanticEffectTemplate*> visitedTemplates;
             const std::function<bool(const AlgorithmSemanticEffectBlock&)>
                 closeOverBlock =
                     [&](const AlgorithmSemanticEffectBlock& block) -> bool
             {
                 closeOverScope(block.scope);
                 if (block.trigger) closeOverPredicate(*block.trigger);
+                if (block.templateCall)
+                {
+                    for (const auto& argument : block.templateCall->arguments)
+                        closeOverExpression(argument);
+                    const auto& definition = block.templateCall->definition;
+                    if (definition
+                        && visitedTemplates.emplace(definition.get()).second
+                        && !closeOverBlock(definition->body))
+                    {
+                        return false;
+                    }
+                }
                 for (const AlgorithmSemanticEffect& effect : block.effects)
                 {
+                    if (effect.operand) closeOverExpression(*effect.operand);
+                    for (const auto& role : effect.invocationRoles)
+                        closeOverExpression(role.second);
                     if (effect.kind
                         == AlgorithmSemanticEffectKind::
                             CompatibilityInstruction)
                     {
-                        if (!closeOverInstruction(effect.operation))
+                        if (effect.operation
+                            && !closeOverInstruction(*effect.operation))
                         {
                             return false;
                         }
                     }
                     else if (effect.kind
-                        == AlgorithmSemanticEffectKind::CreateEntity)
+                        == AlgorithmSemanticEffectKind::CreateEntity
+                        || effect.kind == AlgorithmSemanticEffectKind::InstantiateEntity)
                     {
                         if (entityDefinitions.Find(effect.entityDefinition)
                             == nullptr)
@@ -896,7 +1091,8 @@ bool BuildCompileSelection(
                                 RuntimeCompileIssueCode::
                                     AlgorithmProgramOperandInvalid,
                                 programName,
-                                "Semantic create Entity target is missing"
+                                "Semantic create Entity target is missing",
+                                effect.sourceSpan
                             );
                             return false;
                         }
@@ -913,7 +1109,8 @@ bool BuildCompileSelection(
                                 RuntimeCompileIssueCode::
                                     AlgorithmProgramOperandInvalid,
                                 programName,
-                                "Semantic spawn Mechanism target is missing"
+                                "Semantic spawn Mechanism target is missing",
+                                effect.sourceSpan
                             );
                             return false;
                         }
@@ -938,7 +1135,8 @@ bool BuildCompileSelection(
                                     AlgorithmProgramOperandInvalid,
                                 programName,
                                 "Semantic Capability Effect has no compatible "
-                                "contract version"
+                                "contract version",
+                                effect.sourceSpan
                             );
                             return false;
                         }
@@ -954,19 +1152,22 @@ bool BuildCompileSelection(
                 }
                 return true;
             };
-            for (const auto& stage : semanticProgram.stages)
+            if (namedProgram.context)
             {
-                for (const AlgorithmSemanticStatement& statement
-                    : stage.second)
+                closeOverPredicate(namedProgram.context->precondition);
+                for (const auto& predicate : namedProgram.context->predicates)
+                    closeOverPredicate(predicate.predicate);
+                for (const auto& entry : namedProgram.context->entries)
+                    if (!closeOverBlock(entry.effects)) return false;
+            }
+            else
+            {
+                for (const auto& stage : namedProgram.algorithm->stages)
                 {
-                    if (statement.kind
-                        != AlgorithmSemanticStatementKind::Effect)
+                    for (const AlgorithmSemanticStatement& statement : stage.second)
                     {
-                        continue;
-                    }
-                    if (!closeOverBlock(statement.effectBlock))
-                    {
-                        return false;
+                        if (statement.kind == AlgorithmSemanticStatementKind::Effect
+                            && !closeOverBlock(statement.effectBlock)) return false;
                     }
                 }
             }
@@ -1194,7 +1395,7 @@ bool RuntimeCompiler::Compile(
 }
 
 bool RuntimeCompiler::Compile(
-    const RulesetDefinition& ruleset,
+    const RulesetDefinition& requestedRuleset,
     const PackageLock& packageLock,
     const SourceLock& sourceLock,
     const MechanismSchemaRegistry& schemas,
@@ -1216,13 +1417,16 @@ bool RuntimeCompiler::Compile(
 {
     output = {};
     report = {};
-    if ((!ruleset.requiredContextPrograms.empty() && contextPrograms == nullptr)
+    RulesetDefinition ruleset = requestedRuleset;
+    if (((!ruleset.requiredContextPrograms.empty() || !ruleset.requiredContextNamespaces.empty())
+            && contextPrograms == nullptr)
         || (contextPrograms && !contextPrograms->IsFrozen()))
     {
         AddIssue(report, RuntimeCompileIssueCode::IntegrityValidationFailed,
             ruleset.canonicalName, "selected context programs require a frozen registry");
         return false;
     }
+    if (!ExpandContextNamespaces(ruleset, contextPrograms, report)) return false;
     for (ContextProgramId id : ruleset.requiredContextPrograms)
     {
         if (!contextPrograms->Find(id))
@@ -1357,6 +1561,7 @@ bool RuntimeCompiler::Compile(
     }
 
     FrozenRuntimeCatalog candidate;
+    auto semanticResolutionCache = CreateAlgorithmSemanticResolutionCache();
 
     // Every canonical name this Ruleset declares, recorded against the id it
     // minted -- in one table, before anything else is compiled.
@@ -1588,7 +1793,7 @@ bool RuntimeCompiler::Compile(
                 : first.schemaVersion < second.schemaVersion;
         }
     );
-    candidate.RebuildIndexes();
+    candidate.RebuildStaticDefinitionLayoutIndex();
 
     candidate.staticDefinitions_.reserve(selection.staticDefinitions.size());
     for (StaticDefinitionId selectedDefinition
@@ -1643,7 +1848,7 @@ bool RuntimeCompiler::Compile(
             return first.id < second.id;
         }
     );
-    candidate.RebuildIndexes();
+    candidate.RebuildStaticDefinitionIndexes();
 
     candidate.layouts_.reserve(selection.schemas.size());
     for (const auto& selectedSchema : selection.schemas)
@@ -1718,7 +1923,7 @@ bool RuntimeCompiler::Compile(
             return first.schemaVersion < second.schemaVersion;
         }
     );
-    candidate.RebuildIndexes();
+    candidate.RebuildMechanismLayoutIndex();
 
     candidate.relationLayouts_.reserve(selection.relations.size());
     for (const auto& selectedRelation : selection.relations)
@@ -1746,7 +1951,7 @@ bool RuntimeCompiler::Compile(
                 : first.schemaVersion < second.schemaVersion;
         }
     );
-    candidate.RebuildIndexes();
+    candidate.RebuildRelationLayoutIndex();
 
     candidate.componentLayouts_.reserve(selection.components.size());
     for (const auto& selectedComponent : selection.components)
@@ -1840,7 +2045,7 @@ bool RuntimeCompiler::Compile(
             return false;
         }
     }
-    candidate.RebuildIndexes();
+    candidate.RebuildComponentLayoutIndex();
 
     candidate.definitions_.reserve(selection.definitions.size());
     for (MechanismDefinitionId selectedDefinition : selection.definitions)
@@ -1952,6 +2157,12 @@ bool RuntimeCompiler::Compile(
         }
     );
 
+    struct ComponentDefaults
+    {
+        SharedMechanismValues values;
+        std::size_t nonNullValues = 0;
+    };
+    std::map<std::pair<ComponentTypeId, std::uint32_t>, ComponentDefaults> componentDefaults;
     candidate.entityDefinitions_.reserve(selection.entityDefinitions.size());
     for (EntityDefinitionId selectedDefinition
         : selection.entityDefinitions)
@@ -1984,7 +2195,23 @@ bool RuntimeCompiler::Compile(
             CompiledEntityComponentDefinition compiledComponent;
             compiledComponent.type = component.type;
             compiledComponent.schemaVersion = component.schemaVersion;
-            compiledComponent.initialValues.resize(layout->fields.size());
+            auto defaults = componentDefaults.find({component.type, component.schemaVersion});
+            if (defaults == componentDefaults.end())
+            {
+                std::vector<MechanismValue> values;
+                values.reserve(layout->fields.size());
+                std::size_t nonNullValues = 0;
+                for (const auto& field : layout->fields)
+                {
+                    values.push_back(field.defaultValue ? *field.defaultValue : MechanismValue{});
+                    if (values.back().Kind() != MechanismValueKind::Null) ++nonNullValues;
+                }
+                defaults = componentDefaults.emplace(
+                    std::make_pair(component.type, component.schemaVersion),
+                    ComponentDefaults{SharedMechanismValues(std::move(values)), nonNullValues}).first;
+            }
+            bool defaultsOnly = true;
+            std::size_t presentDefaults = 0;
             for (const auto& field : component.fields)
             {
                 const auto slot = layout->fieldSlotsByName.find(field.first);
@@ -1998,8 +2225,18 @@ bool RuntimeCompiler::Compile(
                     );
                     return false;
                 }
-                compiledComponent.initialValues[slot->second.value] =
-                    field.second;
+                const auto& defaultValue = defaults->second.values[slot->second.value];
+                if (defaultValue.Kind() != MechanismValueKind::Null) ++presentDefaults;
+                if (!SameStoredDefaultValue(field.second, defaultValue)) defaultsOnly = false;
+            }
+            if (defaultsOnly && presentDefaults == defaults->second.nonNullValues)
+                compiledComponent.initialValues = defaults->second.values;
+            else
+            {
+                std::vector<MechanismValue> values(layout->fields.size());
+                for (const auto& field : component.fields)
+                    values[layout->fieldSlotsByName.at(field.first).value] = field.second;
+                compiledComponent.initialValues = SharedMechanismValues(std::move(values));
             }
             compiled.components.push_back(std::move(compiledComponent));
         }
@@ -2014,7 +2251,8 @@ bool RuntimeCompiler::Compile(
             return first.id < second.id;
         }
     );
-    candidate.RebuildIndexes();
+    candidate.RebuildMechanismDefinitionIndex();
+    candidate.RebuildEntityDefinitionIndex();
 
     candidate.relationDefinitions_.reserve(
         selection.relationDefinitions.size()
@@ -2055,7 +2293,7 @@ bool RuntimeCompiler::Compile(
             return first.id < second.id;
         }
     );
-    candidate.RebuildIndexes();
+    candidate.RebuildRelationDefinitionIndex();
 
     candidate.spawnDefinitions_.reserve(selection.spawns.size());
     for (MechanismSpawnDefinitionId selectedSpawn : selection.spawns)
@@ -2158,7 +2396,8 @@ bool RuntimeCompiler::Compile(
             return first.version < second.version;
         }
     );
-    candidate.RebuildIndexes();
+    candidate.RebuildSpawnDefinitionIndex();
+    candidate.RebuildCapabilityIndex();
     RuntimeCapabilityResolver capabilityResolver;
     candidate.algorithmCapabilityBindings_.reserve(
         selection.algorithms.size()
@@ -2226,7 +2465,10 @@ bool RuntimeCompiler::Compile(
                 : first.version < second.version;
         }
     );
-    candidate.RebuildIndexes();
+    candidate.RebuildAlgorithmIndex();
+    candidate.RebuildAlgorithmCapabilityIndex();
+    std::map<AlgorithmCompilationKey, CachedAlgorithmCompilation>
+        compiledPrograms;
     for (const CompiledMechanismDefinition& definition
         : candidate.definitions_)
     {
@@ -2244,27 +2486,34 @@ bool RuntimeCompiler::Compile(
         {
             continue;
         }
+        const AlgorithmCompilationKey compilationKey{
+            definition.algorithm, definition.algorithmVersion,
+            definition.type, definition.schemaVersion
+        };
+        const auto cached = compiledPrograms.find(compilationKey);
+        if (cached != compiledPrograms.end())
+        {
+            if (cached->second.controlledScript)
+            {
+                CompiledControlledScriptProgram program =
+                    candidate.controlledScriptPrograms_[cached->second.index];
+                program.definition = definition.id;
+                candidate.controlledScriptPrograms_.push_back(std::move(program));
+            }
+            else
+            {
+                CompiledAlgorithmProgram program =
+                    candidate.algorithmPrograms_[cached->second.index];
+                program.definition = definition.id;
+                candidate.algorithmPrograms_.push_back(std::move(program));
+            }
+            ++report.statistics.programReuseCount;
+            continue;
+        }
         const CompiledMechanismLayout* layout = candidate.FindLayout(
             definition.type,
             definition.schemaVersion
         );
-        AlgorithmSemanticProgram semanticProgram;
-        AlgorithmSemanticBuildReport semanticReport;
-        if (!BuildAlgorithmSemanticProgram(
-                *algorithm,
-                semanticProgram,
-                semanticReport))
-        {
-            AddIssue(
-                report,
-                RuntimeCompileIssueCode::AlgorithmProgramMissing,
-                algorithm->canonicalName,
-                semanticReport.issues.empty()
-                    ? "Algorithm Semantic IR construction failed"
-                    : semanticReport.issues.front().message
-            );
-            return false;
-        }
         if (layout == nullptr)
         {
             AddIssue(
@@ -2277,12 +2526,15 @@ bool RuntimeCompiler::Compile(
         }
         AlgorithmSemanticProgram resolvedSemanticProgram;
         AlgorithmSemanticBuildReport resolvedSemanticReport;
+        ++report.statistics.semanticResolveCount;
         if (!ResolveAlgorithmSemanticProgram(
-                semanticProgram,
+                *selection.semanticPrograms.at({
+                    definition.algorithm, definition.algorithmVersion}),
                 *layout,
                 candidate,
                 resolvedSemanticProgram,
-                resolvedSemanticReport))
+                resolvedSemanticReport,
+                semanticResolutionCache.get()))
         {
             AddIssue(
                 report,
@@ -2290,7 +2542,8 @@ bool RuntimeCompiler::Compile(
                 algorithm->canonicalName,
                 resolvedSemanticReport.issues.empty()
                     ? "Semantic IR resolution failed"
-                    : resolvedSemanticReport.issues.front().message
+                    : resolvedSemanticReport.issues.front().message,
+                resolvedSemanticReport.issues.empty() ? AlgorithmSourceSpan{} : resolvedSemanticReport.issues.front().sourceSpan
             );
             return false;
         }
@@ -2301,12 +2554,15 @@ bool RuntimeCompiler::Compile(
             program.algorithm = definition.algorithm;
             program.algorithmVersion = definition.algorithmVersion;
             program.semanticProgram =
-                std::make_shared<AlgorithmSemanticProgram>(
+                std::make_shared<const AlgorithmSemanticProgram>(
                     std::move(resolvedSemanticProgram)
                 );
+            compiledPrograms.emplace(compilationKey,
+                CachedAlgorithmCompilation{candidate.algorithmPrograms_.size(), false});
             candidate.algorithmPrograms_.push_back(std::move(program));
             continue;
         }
+        ++report.statistics.legacyLowerCount;
         if (algorithm->backend == AlgorithmBackend::Script)
         {
             if (layout == nullptr
@@ -3138,10 +3394,11 @@ bool RuntimeCompiler::Compile(
                             AlgorithmSemanticEffectBlock block =
                                 sourceStatement.effectBlock;
                             block.effects.front().compiledOperation =
-                                instruction.transact;
+                                std::make_shared<const AlgorithmBytecodeInstruction>(
+                                    instruction.transact);
                             block.effects.front().resolved = true;
                             instruction.semanticEffectBlock =
-                                std::make_shared<AlgorithmSemanticEffectBlock>(
+                                std::make_shared<const AlgorithmSemanticEffectBlock>(
                                     std::move(block));
                             instruction.semanticContextSlotCount =
                                 resolvedSemanticProgram.contextSlotCount;
@@ -3329,6 +3586,8 @@ bool RuntimeCompiler::Compile(
                     std::move(bytecode)
                 );
             }
+            compiledPrograms.emplace(compilationKey,
+                CachedAlgorithmCompilation{candidate.controlledScriptPrograms_.size(), true});
             candidate.controlledScriptPrograms_.push_back(
                 std::move(program)
             );
@@ -4213,7 +4472,8 @@ bool RuntimeCompiler::Compile(
                     return false;
                 }
                 statement.effectBlock.effects.front().compiledOperation =
-                    bytecode[index];
+                    std::make_shared<const AlgorithmBytecodeInstruction>(
+                        bytecode[index]);
                 statement.effectBlock.effects.front().resolved = true;
             }
             program.stages.emplace(
@@ -4222,8 +4482,10 @@ bool RuntimeCompiler::Compile(
             );
         }
         program.semanticProgram =
-            std::make_shared<AlgorithmSemanticProgram>(
+            std::make_shared<const AlgorithmSemanticProgram>(
                 std::move(resolvedSemanticProgram));
+        compiledPrograms.emplace(compilationKey,
+            CachedAlgorithmCompilation{candidate.algorithmPrograms_.size(), false});
         candidate.algorithmPrograms_.push_back(std::move(program));
     }
     std::sort(
@@ -4244,29 +4506,49 @@ bool RuntimeCompiler::Compile(
             return first.definition < second.definition;
         }
     );
-    candidate.RebuildIndexes();
+    candidate.RebuildAlgorithmProgramIndex();
+    candidate.RebuildControlledScriptProgramIndex();
     candidate.frozen_ = true;
+    for (ContextProgramId id : ruleset.requiredContextPrograms)
+    {
+        const auto& definition = *contextPrograms->Find(id);
+        CompiledContextProgram signature;
+        signature.id = id;
+        signature.subject = definition.subject;
+        signature.entries.emplace_back();
+        signature.entries.front().transaction.effects.subject = definition.subject;
+        candidate.contextPrograms_.emplace(id, std::move(signature));
+    }
     for (ContextProgramId id : ruleset.requiredContextPrograms)
     {
         const auto& definition = *contextPrograms->Find(id);
         CompiledContextProgram compiled;
         compiled.id = id;
+        compiled.subject = definition.subject;
         compiled.sourceSpan = definition.sourceSpan;
         AlgorithmSemanticBuildReport predicateReport;
+        AlgorithmSemanticQueryPredicate precondition;
         if (!ResolveQuerySemanticPredicate(definition.precondition, definition.subject,
-                candidate, compiled.precondition, predicateReport))
+                candidate, precondition, predicateReport))
         {
+            if (predicateReport.issues.empty())
+                report.issues.push_back({RuntimeCompileIssueCode::AlgorithmProgramOperandInvalid,
+                    definition.canonicalName, "Context precondition resolution failed without a detailed issue", definition.sourceSpan});
             for (const auto& issue : predicateReport.issues)
                 report.issues.push_back({RuntimeCompileIssueCode::AlgorithmProgramOperandInvalid,
                     definition.canonicalName, issue.message, issue.sourceSpan});
             return false;
         }
+        compiled.sharedPrecondition = std::make_shared<const AlgorithmSemanticQueryPredicate>(std::move(precondition));
         for (const auto& predicate : definition.predicates)
         {
             AlgorithmSemanticQueryPredicate resolved;
             if (!ResolveQuerySemanticPredicate(predicate.predicate, definition.subject,
                     candidate, resolved, predicateReport))
             {
+                if (predicateReport.issues.empty())
+                    report.issues.push_back({RuntimeCompileIssueCode::AlgorithmProgramOperandInvalid,
+                        definition.canonicalName + "::" + predicate.name, "Context predicate resolution failed without a detailed issue", definition.sourceSpan});
                 for (const auto& issue : predicateReport.issues)
                     report.issues.push_back({RuntimeCompileIssueCode::AlgorithmProgramOperandInvalid,
                         definition.canonicalName + "::" + predicate.name, issue.message, issue.sourceSpan});
@@ -4279,20 +4561,77 @@ bool RuntimeCompiler::Compile(
             CompiledContextEntry compiledEntry;
             compiledEntry.id = entry.id;
             AlgorithmSemanticBuildReport semanticReport;
-            if (!ResolveContextSemanticTransaction(definition.precondition, entry.effects,
-                    definition.subject, candidate, compiledEntry.transaction, semanticReport))
+            if (!ResolveContextSemanticEffects(entry.effects,
+                    definition.subject, candidate, compiledEntry.transaction.effects, semanticReport,
+                    semanticResolutionCache.get()))
             {
+                if (semanticReport.issues.empty())
+                    report.issues.push_back({RuntimeCompileIssueCode::AlgorithmProgramOperandInvalid,
+                        definition.canonicalName, "Context Effect resolution failed without a detailed issue", definition.sourceSpan});
                 for (const auto& issue : semanticReport.issues)
                     report.issues.push_back({RuntimeCompileIssueCode::AlgorithmProgramOperandInvalid,
                         definition.canonicalName, issue.message, issue.sourceSpan});
                 return false;
             }
+            compiledEntry.transaction.sharedPrecondition = compiled.sharedPrecondition;
+            compiledEntry.transaction.catalogFingerprint = candidate.Fingerprint();
+            compiledEntry.transaction.resolved = true;
             compiled.entries.push_back(std::move(compiledEntry));
         }
-        candidate.contextPrograms_.emplace(id, std::move(compiled));
+        candidate.contextPrograms_.insert_or_assign(id, std::move(compiled));
     }
+    ReleaseTemplateSources(candidate);
     output = std::move(candidate);
     return true;
+}
+
+// The frozen catalog executes resolved IR only. Each resolved template call
+// still pointed at its authored definition -- whole body included -- and
+// each descriptor kept its authored program, which pinned every source
+// template once more. Executing a call reads a definition's identity,
+// parameter types, call-depth cost and defining span, so calls now point at
+// one small header per definition (pointer identity, which the executor's
+// cycle check relies on, is preserved: one header per definition across the
+// catalog), and the descriptors drop their authored programs.
+void RuntimeCompiler::ReleaseTemplateSources(FrozenRuntimeCatalog& candidate)
+{
+    std::map<const AlgorithmSemanticEffectTemplate*,
+        std::shared_ptr<const AlgorithmSemanticEffectTemplate>> headers;
+    std::set<const AlgorithmSemanticResolvedTemplate*> visited;
+    const auto header = [&](const std::shared_ptr<const AlgorithmSemanticEffectTemplate>& definition) {
+        auto& slot = headers[definition.get()];
+        if (!slot)
+        {
+            auto copy = std::make_shared<AlgorithmSemanticEffectTemplate>();
+            copy->identity = definition->identity;
+            copy->expandedCalls = definition->expandedCalls;
+            copy->parameterTypes = definition->parameterTypes;
+            copy->contextProgramBody = definition->contextProgramBody;
+            copy->body.sourceSpan = definition->body.sourceSpan;
+            copy->runtimeHeader = true;
+            slot = std::move(copy);
+        }
+        return slot;
+    };
+    // Calls are owned through non-const pointers even inside shared,
+    // const-qualified programs, so their definition can be swapped in place.
+    const auto visitBlock = [&](const auto& self, const AlgorithmSemanticEffectBlock& block) -> void {
+        if (const auto& call = block.templateCall)
+        {
+            if (call->definition && !call->definition->runtimeHeader) call->definition = header(call->definition);
+            if (call->program && visited.insert(call->program.get()).second) self(self, call->program->body);
+        }
+        for (const auto& child : block.blocks) self(self, child);
+    };
+    for (const auto& program : candidate.algorithmPrograms_)
+        if (program.semanticProgram)
+            for (const auto& stage : program.semanticProgram->stages)
+                for (const auto& statement : stage.second) visitBlock(visitBlock, statement.effectBlock);
+    for (const auto& entry : candidate.contextPrograms_)
+        for (const auto& compiled : entry.second.entries)
+            visitBlock(visitBlock, compiled.transaction.effects.block);
+    for (AlgorithmDescriptor& algorithm : candidate.algorithms_)
+        algorithm.semanticProgram.reset();
 }
 
 }

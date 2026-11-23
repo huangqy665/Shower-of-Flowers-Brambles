@@ -73,12 +73,14 @@ public:
     void PublishTransactionResult(
         std::uint64_t tick,
         std::uint64_t transactionSequence,
-        const WorldTransactionResult& result
+        const WorldTransactionResult& result,
+        bool retainPayload = true
     );
     std::vector<WorldEvent> Drain();
     void Clear();
     bool Empty() const noexcept;
     std::size_t Size() const noexcept;
+    std::uint64_t NextSequence() const noexcept;
     const std::vector<WorldEvent>& Pending() const noexcept;
 
 private:

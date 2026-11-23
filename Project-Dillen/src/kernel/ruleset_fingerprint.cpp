@@ -331,10 +331,19 @@ RulesetFingerprint ComputeRulesetFingerprint(
     if (!ruleset.requiredContextPrograms.empty())
     {
         writer.Text("dillen.ruleset.context_program_selection.v1");
+        writer.Text("dillen.runtime.context_call.v1");
         auto programs = ruleset.requiredContextPrograms;
         std::sort(programs.begin(), programs.end());
         writer.Unsigned(programs.size());
         for (ContextProgramId id : programs) writer.Unsigned(id.value);
+    }
+    if (!ruleset.requiredContextNamespaces.empty())
+    {
+        writer.Text("dillen.ruleset.context_namespace_selection.v1");
+        auto namespaces = ruleset.requiredContextNamespaces;
+        std::sort(namespaces.begin(), namespaces.end());
+        writer.Unsigned(namespaces.size());
+        for (const auto& name : namespaces) writer.Text(name);
     }
     return writer.Finish();
 }
