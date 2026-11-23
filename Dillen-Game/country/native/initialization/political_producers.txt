@@ -1,0 +1,15 @@
+initializer = {
+ id = initialize
+ invoke = explicit
+ effect = { initialize_political_growth = yes }
+}
+initializer = {
+ id = initialize_slots
+ invoke = explicit
+ effect = { initialize_political_slots = yes }
+}
+initializer = {
+ id = update
+ invoke = explicit
+ effect = { update_political_growth = yes }
+}

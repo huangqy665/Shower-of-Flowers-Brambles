@@ -1,0 +1,19 @@
+static_definition_schema = {
+    name = dillen.country.resource_initialization.rules
+    version = 1
+    fields = {
+        field = { name = multiplier kind = decimal required = yes minimum_number = 0 }
+        field = { name = province_resources kind = list required = yes element = { kind = string } }
+        field = {
+            name = national_production_gaps
+            kind = object
+            required = yes
+            fields = {
+                field = { name = supplies kind = string required = yes }
+                field = { name = fuel kind = string required = yes }
+                field = { name = money kind = string required = yes }
+            }
+        }
+        field = { name = source kind = string required = yes }
+    }
+}

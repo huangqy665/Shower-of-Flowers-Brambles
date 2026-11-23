@@ -1,0 +1,28 @@
+source_layout = {
+ binding = {
+  name = game.static.economy_base pattern = static_modifiers.txt pattern_alias = common/static_modifiers.txt
+  content_type = game.economy_base mode = document text_encoding = UTF-8
+  definition = {
+   type = dillen.economy.base schema_version = 1 item_path = "." item_keys = base_values
+   name_prefix = dillen.economy. duplicate_fields = reject
+  }
+  definition = {
+   type = dillen.difficulty.modifier schema_version = 1 item_path = "."
+   item_keys = very_easy_player,easy_player,hard_player,very_hard_player,very_easy_ai,easy_ai,hard_ai,very_hard_ai
+   name_prefix = dillen.difficulty.modifier. duplicate_fields = reject
+   field = { target = source_key source = key }
+  }
+  definition = {
+   type = dillen.supply.local_modifier schema_version = 1 item_path = "."
+   item_keys = overseas,coastal,non_coastal,coastal_sea,sea_zone,land_province,blockaded,no_adjacent_controlled,non_core,occupied,revolt_risk,nationalism,covertopsmod_sabotage,covertopsmod_scout,covertopsmod_damage_resource
+   name_prefix = dillen.supply.local_modifier. duplicate_fields = reject
+   field = { target = source_key source = key }
+  }
+  definition = {
+   type = dillen.topbar.modifier schema_version = 1 item_path = "."
+   item_keys = base_values,war,peace,dissent,neutrality,government_in_exile,fractured_government,war_exhaustion,disrupt_production,disrupt_research,spy_lower_national_unity,spy_raise_national_unity,spy_lower_neutrality,spy_support_resistance,align_towards_axis,align_towards_allies,align_towards_comintern
+   name_prefix = dillen.topbar.modifier. duplicate_fields = reject
+   field = { target = source_key source = key }
+  }
+ }
+}

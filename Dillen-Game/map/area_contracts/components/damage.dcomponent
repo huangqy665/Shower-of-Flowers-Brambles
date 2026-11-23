@@ -1,0 +1,8 @@
+component_schema = {
+ name = dillen.map.damage version = 1
+ fields = {
+  field = { name = initialized kind = boolean required = yes default = no }
+  field = { name = effective_raw kind = object required = yes default = { object = {} } }
+  field = { name = changed kind = boolean required = yes default = no }
+ }
+}

@@ -1,0 +1,98 @@
+source_layout = {
+ binding = {
+  name = game.war_history.China_Clique_war pattern = wars/China_Clique_war.txt
+  content_type = game.war_history mode = document_or_tokens text_encoding = GBK unavailable_structure = report
+  state = {
+   subject_type = dillen.war identity_component = dillen.war.state identity_field = key
+   identity_prefix_bytes = 16 identity_case_insensitive = yes
+   date_format = ymd_dots precedence = baseline_then_chronological invalid_dates = report
+   relation_baseline = empty provenance_component = dillen.source.initialization provenance_field = history
+   field = { source = name component = dillen.war.state target = values member = name member_kind = string }
+   field = { source = limited_war component = dillen.war.state target = values member = limited member_kind = boolean }
+   relation = { source = add_attacker type = dillen.war.attacker direction = outgoing operation = add entity_type = dillen.country identity_component = dillen.country.identity identity_field = source_tag case_insensitive = yes missing_target = report }
+   relation = { source = rem_attacker type = dillen.war.attacker direction = outgoing operation = remove entity_type = dillen.country identity_component = dillen.country.identity identity_field = source_tag case_insensitive = yes missing_target = report }
+   relation = { source = add_defender type = dillen.war.defender direction = outgoing operation = add entity_type = dillen.country identity_component = dillen.country.identity identity_field = source_tag case_insensitive = yes missing_target = report }
+   relation = { source = rem_defender type = dillen.war.defender direction = outgoing operation = remove entity_type = dillen.country identity_component = dillen.country.identity identity_field = source_tag case_insensitive = yes missing_target = report }
+  }
+ }
+ binding = {
+  name = game.war_history.Chinesecivilwar pattern = wars/Chinesecivilwar.txt
+  content_type = game.war_history mode = document_or_tokens text_encoding = GBK unavailable_structure = report
+  state = {
+   subject_type = dillen.war identity_component = dillen.war.state identity_field = key
+   identity_prefix_bytes = 15 identity_case_insensitive = yes
+   date_format = ymd_dots precedence = baseline_then_chronological invalid_dates = report
+   relation_baseline = empty provenance_component = dillen.source.initialization provenance_field = history
+   field = { source = name component = dillen.war.state target = values member = name member_kind = string }
+   field = { source = limited_war component = dillen.war.state target = values member = limited member_kind = boolean }
+   relation = { source = add_attacker type = dillen.war.attacker direction = outgoing operation = add entity_type = dillen.country identity_component = dillen.country.identity identity_field = source_tag case_insensitive = yes missing_target = report }
+   relation = { source = rem_attacker type = dillen.war.attacker direction = outgoing operation = remove entity_type = dillen.country identity_component = dillen.country.identity identity_field = source_tag case_insensitive = yes missing_target = report }
+   relation = { source = add_defender type = dillen.war.defender direction = outgoing operation = add entity_type = dillen.country identity_component = dillen.country.identity identity_field = source_tag case_insensitive = yes missing_target = report }
+   relation = { source = rem_defender type = dillen.war.defender direction = outgoing operation = remove entity_type = dillen.country identity_component = dillen.country.identity identity_field = source_tag case_insensitive = yes missing_target = report }
+  }
+ }
+ binding = {
+  name = game.war_history.KORcivilwar pattern = wars/KORcivilwar.txt
+  content_type = game.war_history mode = document_or_tokens text_encoding = GBK unavailable_structure = report
+  state = {
+   subject_type = dillen.war identity_component = dillen.war.state identity_field = key
+   identity_prefix_bytes = 11 identity_case_insensitive = yes
+   date_format = ymd_dots precedence = baseline_then_chronological invalid_dates = report
+   relation_baseline = empty provenance_component = dillen.source.initialization provenance_field = history
+   field = { source = name component = dillen.war.state target = values member = name member_kind = string }
+   field = { source = limited_war component = dillen.war.state target = values member = limited member_kind = boolean }
+   relation = { source = add_attacker type = dillen.war.attacker direction = outgoing operation = add entity_type = dillen.country identity_component = dillen.country.identity identity_field = source_tag case_insensitive = yes missing_target = report }
+   relation = { source = rem_attacker type = dillen.war.attacker direction = outgoing operation = remove entity_type = dillen.country identity_component = dillen.country.identity identity_field = source_tag case_insensitive = yes missing_target = report }
+   relation = { source = add_defender type = dillen.war.defender direction = outgoing operation = add entity_type = dillen.country identity_component = dillen.country.identity identity_field = source_tag case_insensitive = yes missing_target = report }
+   relation = { source = rem_defender type = dillen.war.defender direction = outgoing operation = remove entity_type = dillen.country identity_component = dillen.country.identity identity_field = source_tag case_insensitive = yes missing_target = report }
+  }
+ }
+ binding = {
+  name = game.war_history.Scenario pattern = wars/Scenario.txt
+  content_type = game.war_history mode = document_or_tokens text_encoding = GBK unavailable_structure = report
+  state = {
+   subject_type = dillen.war identity_component = dillen.war.state identity_field = key
+   identity_prefix_bytes = 8 identity_case_insensitive = yes
+   date_format = ymd_dots precedence = baseline_then_chronological invalid_dates = report
+   relation_baseline = empty provenance_component = dillen.source.initialization provenance_field = history
+   field = { source = name component = dillen.war.state target = values member = name member_kind = string }
+   field = { source = limited_war component = dillen.war.state target = values member = limited member_kind = boolean }
+   relation = { source = add_attacker type = dillen.war.attacker direction = outgoing operation = add entity_type = dillen.country identity_component = dillen.country.identity identity_field = source_tag case_insensitive = yes missing_target = report }
+   relation = { source = rem_attacker type = dillen.war.attacker direction = outgoing operation = remove entity_type = dillen.country identity_component = dillen.country.identity identity_field = source_tag case_insensitive = yes missing_target = report }
+   relation = { source = add_defender type = dillen.war.defender direction = outgoing operation = add entity_type = dillen.country identity_component = dillen.country.identity identity_field = source_tag case_insensitive = yes missing_target = report }
+   relation = { source = rem_defender type = dillen.war.defender direction = outgoing operation = remove entity_type = dillen.country identity_component = dillen.country.identity identity_field = source_tag case_insensitive = yes missing_target = report }
+  }
+ }
+ binding = {
+  name = game.war_history.SinoJapaneseWar pattern = wars/SinoJapaneseWar.txt
+  content_type = game.war_history mode = document_or_tokens text_encoding = GBK unavailable_structure = report
+  state = {
+   subject_type = dillen.war identity_component = dillen.war.state identity_field = key
+   identity_prefix_bytes = 15 identity_case_insensitive = yes
+   date_format = ymd_dots precedence = baseline_then_chronological invalid_dates = report
+   relation_baseline = empty provenance_component = dillen.source.initialization provenance_field = history
+   field = { source = name component = dillen.war.state target = values member = name member_kind = string }
+   field = { source = limited_war component = dillen.war.state target = values member = limited member_kind = boolean }
+   relation = { source = add_attacker type = dillen.war.attacker direction = outgoing operation = add entity_type = dillen.country identity_component = dillen.country.identity identity_field = source_tag case_insensitive = yes missing_target = report }
+   relation = { source = rem_attacker type = dillen.war.attacker direction = outgoing operation = remove entity_type = dillen.country identity_component = dillen.country.identity identity_field = source_tag case_insensitive = yes missing_target = report }
+   relation = { source = add_defender type = dillen.war.defender direction = outgoing operation = add entity_type = dillen.country identity_component = dillen.country.identity identity_field = source_tag case_insensitive = yes missing_target = report }
+   relation = { source = rem_defender type = dillen.war.defender direction = outgoing operation = remove entity_type = dillen.country identity_component = dillen.country.identity identity_field = source_tag case_insensitive = yes missing_target = report }
+  }
+ }
+ binding = {
+  name = game.war_history.WWIII pattern = wars/WWIII.txt
+  content_type = game.war_history mode = document_or_tokens text_encoding = GBK unavailable_structure = report
+  state = {
+   subject_type = dillen.war identity_component = dillen.war.state identity_field = key
+   identity_prefix_bytes = 5 identity_case_insensitive = yes
+   date_format = ymd_dots precedence = baseline_then_chronological invalid_dates = report
+   relation_baseline = empty provenance_component = dillen.source.initialization provenance_field = history
+   field = { source = name component = dillen.war.state target = values member = name member_kind = string }
+   field = { source = limited_war component = dillen.war.state target = values member = limited member_kind = boolean }
+   relation = { source = add_attacker type = dillen.war.attacker direction = outgoing operation = add entity_type = dillen.country identity_component = dillen.country.identity identity_field = source_tag case_insensitive = yes missing_target = report }
+   relation = { source = rem_attacker type = dillen.war.attacker direction = outgoing operation = remove entity_type = dillen.country identity_component = dillen.country.identity identity_field = source_tag case_insensitive = yes missing_target = report }
+   relation = { source = add_defender type = dillen.war.defender direction = outgoing operation = add entity_type = dillen.country identity_component = dillen.country.identity identity_field = source_tag case_insensitive = yes missing_target = report }
+   relation = { source = rem_defender type = dillen.war.defender direction = outgoing operation = remove entity_type = dillen.country identity_component = dillen.country.identity identity_field = source_tag case_insensitive = yes missing_target = report }
+  }
+ }
+}

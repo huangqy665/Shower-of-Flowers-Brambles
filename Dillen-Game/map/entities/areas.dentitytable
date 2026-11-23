@@ -1,0 +1,15 @@
+entity_table = {
+    entity_type = dillen.map.area
+    name_prefix = dillen.map.area.
+    source_static_type = dillen.map.area.definition
+    source_static_package = dillen.map.areas
+    source_schema_version = 1
+    identity_field = source_key
+    identity_encoding = escaped
+    component = {
+        type = dillen.map.area.identity
+        schema_version = 1
+        field = { target = source_key source_field = source_key }
+        field = { target = definition source_definition = yes }
+    }
+}

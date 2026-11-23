@@ -1,0 +1,2 @@
+initializer = { id = refresh invoke = explicit effect = { refresh_country_capacity = yes } }
+initializer = { id = constrain invoke = explicit effect = { constrain_country_capacity = yes } }

@@ -1,0 +1,13 @@
+static_definition_schema = {
+    name = dillen.technology.unit_model version = 1
+    fields = {
+        field = { name = source_key kind = string required = yes }
+        field = { name = country_tag kind = string required = yes }
+        field = { name = unit_key kind = string required = yes }
+        field = { name = model kind = integer required = yes }
+        field = { name = components kind = list required = yes element = { kind = object fields = {
+            field = { name = technology kind = string required = yes }
+            field = { name = level kind = integer required = yes }
+        } } }
+    }
+}

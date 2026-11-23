@@ -1,0 +1,14 @@
+source_layout = {
+    binding = {
+        name = game.map.ports pattern = source/port_links.csv content_type = game.map.ports
+        mode = delimited delimiter = ";"
+        definition = {
+            type = dillen.map.port.definition schema_version = 1 item_path = .
+            name_prefix = dillen.map.port.row. duplicate_fields = reject duplicate_definitions = reject
+            field = { target = from source = field source_field = Province }
+            field = { target = to source = field source_field = Sea repeat = collect }
+            field = { target = position_line source = field source_field = PositionLine }
+            field = { target = source_file source = field source_field = Source }
+        }
+    }
+}

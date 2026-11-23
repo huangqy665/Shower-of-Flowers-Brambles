@@ -1,0 +1,47 @@
+algorithm_descriptor = {
+    name = dillen.force.intelligence_expiry version = 1 backend = declarative deterministic = yes
+    entry_points = { create tick }
+    execution_policy = { instruction_budget = 1048576 failure_policy = fail_instance }
+    semantic_program = {
+        read_own_writes = yes
+        create = { effect_block = { scope = { root = invocation } effects = { transition_lifecycle = { state = active } } } }
+        tick = { effect_block = {
+            scope = { root = component_owners type = dillen.world.clock name = clock }
+            minimum_matches = 1 maximum_matches = 1
+            require_trigger = yes
+            trigger = { compare = { left = { floor = { binary = { left = { binary = { left = 1.0 op = mul right = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source =
+                            component component = dillen.world.clock name = calendar context = clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = {
+                            field = { source = component component = dillen.world.clock name = calendar context = clock } } } } month_lengths = { field = { source = static_definition name =
+                            month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } initialized = { field = { source = component
+                            component = dillen.world.clock name = initialized context = clock } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units
+                            context = clock } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = clock } } } } } } op = div right = { field = {
+                            source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } } } } op = gte right = 0 } }
+            sequence = { effect_block = {
+                scope = { root = component_owners type = dillen.force.intelligence name = unit
+                    where = { compare = { left = { field = { source = component component = dillen.force.intelligence name = observations context = unit } } op = ne right = { object = {} } } }
+                }
+                trigger = { compare = { left = { field = { source = component component = dillen.force.intelligence name = observations context = unit } } op = ne right = { object_filter = { object = { field = { source = component component = dillen.force.intelligence name = observations context = unit } } field = expires_day op = gt
+                            value = { floor = { binary = { left = { binary = { left = 1.0 op = mul right = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source =
+                            component component = dillen.world.clock name = calendar context = clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = {
+                            field = { source = component component = dillen.world.clock name = calendar context = clock } } } } month_lengths = { field = { source = static_definition name =
+                            month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } initialized = { field = { source = component
+                            component = dillen.world.clock name = initialized context = clock } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units
+                            context = clock } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = clock } } } } } } op = div right = { field = {
+                            source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } } } } } } } }
+                sequence = {
+                    set_component_field = {
+                        target = unit component = dillen.force.intelligence field = observations
+                        value = { object_filter = { object = { field = { source = component component = dillen.force.intelligence name = observations context = unit } } field = expires_day op = gt
+                            value = { floor = { binary = { left = { binary = { left = 1.0 op = mul right = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source =
+                            component component = dillen.world.clock name = calendar context = clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = {
+                            field = { source = component component = dillen.world.clock name = calendar context = clock } } } } month_lengths = { field = { source = static_definition name =
+                            month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } initialized = { field = { source = component
+                            component = dillen.world.clock name = initialized context = clock } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units
+                            context = clock } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = clock } } } } } } op = div right = { field = {
+                            source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } } } } } }
+                    }
+                }
+            } }
+        } }
+    }
+}

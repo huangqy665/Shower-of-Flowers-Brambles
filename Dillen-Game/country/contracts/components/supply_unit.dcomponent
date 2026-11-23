@@ -1,0 +1,31 @@
+component_schema = {
+    name = dillen.supply.unit version = 1
+    fields = {
+        field = { name = inputs kind = object required = yes default = { object = {} } }
+        field = { name = command_work kind = object required = yes default = { object = {} } }
+        field = { name = missing kind = object required = yes default = { object = {} } }
+        field = { name = extra_consumption_percent kind = decimal required = yes default = 0.0 }
+        field = { name = strategic_redeployment kind = boolean required = yes default = no }
+        field = { name = status kind = string required = yes default = uninitialized }
+        field = { name = demand_known kind = boolean required = yes default = no }
+        field = { name = demand_day kind = integer required = yes default = -1 }
+        field = { name = settled kind = boolean required = yes default = no }
+        field = { name = carrier kind = boolean required = yes default = no }
+        field = { name = fuel_active kind = boolean required = yes default = no }
+        field = { name = source kind = reference reference_kind = entity reference_type = dillen.map.region }
+        field = { name = direct_land_status kind = string required = yes default = unknown }
+        field = { name = direct_land_day kind = integer required = yes default = -1 }
+        field = { name = direct_land_origin kind = reference reference_kind = entity reference_type = dillen.map.region }
+        field = { name = direct_land_country kind = reference reference_kind = entity reference_type = dillen.country }
+        field = { name = direct_land_source kind = reference reference_kind = entity reference_type = dillen.map.region }
+        field = { name = demand kind = object required = yes default = { object = {} } }
+        field = { name = drawn kind = object required = yes default = { object = {} } }
+        field = { name = satisfaction kind = object required = yes default = { object = {} } }
+        field = { name = carried kind = object required = yes default = { object = {} } }
+        field = { name = warmup_receipt kind = object required = yes default = { object = {} } }
+        field = { name = arrival_day kind = integer required = yes default = -1 }
+        field = { name = arrival_status kind = string required = yes default = uninitialized }
+        field = { name = multiplier kind = decimal required = yes default = 0.0 }
+        field = { name = strength_ratio kind = decimal required = yes default = 0.0 }
+    }
+}

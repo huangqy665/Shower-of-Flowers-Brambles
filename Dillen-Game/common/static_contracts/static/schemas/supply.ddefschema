@@ -1,0 +1,32 @@
+static_definition_schema = {
+    name = dillen.supply.rules version = 1
+    fields = {
+        field = { name = normal_distribution_factor kind = decimal required = yes }
+        field = { name = ic_to_supplies kind = decimal required = yes }
+        field = { name = newgame_base_days kind = integer required = yes }
+        field = { name = newgame_days_per_month kind = integer required = yes }
+        field = { name = newgame_max_months kind = integer required = yes }
+        field = { name = newgame_min_months kind = integer required = yes }
+        field = { name = newgame_subject_resource_cap kind = decimal required = yes }
+        field = { name = ic_to_money kind = decimal required = yes }
+        field = { name = newgame_money_fraction kind = decimal required = yes }
+        field = { name = pool_days kind = decimal required = yes }
+        field = { name = warmup_distance_cap kind = integer required = yes }
+        field = { name = warmup_extra_steps kind = integer required = yes }
+        field = { name = refinery_stock_cap kind = decimal required = yes }
+        field = { name = refinery_buffer_days kind = decimal required = yes }
+        field = { name = refinery_ic_divisor kind = decimal required = yes }
+        field = { name = para_pool_days kind = decimal required = yes }
+        field = { name = supply_tax kind = decimal required = yes }
+        field = { name = mud_tax kind = decimal required = yes }
+        field = { name = partisan_tax kind = decimal required = yes }
+        field = { name = throughput_impact kind = decimal required = yes }
+        field = { name = distance_band_pixels kind = decimal required = yes }
+        field = { name = distance_max_weight kind = integer required = yes }
+        field = { name = owned_controlled_bonus kind = decimal required = yes }
+        field = { name = redeployment_supply kind = decimal required = yes }
+        field = { name = provenance kind = string required = yes }
+        field = { name = weather_mud kind = decimal required = yes }
+        field = { name = weather_frozen kind = boolean required = yes }
+    }
+}

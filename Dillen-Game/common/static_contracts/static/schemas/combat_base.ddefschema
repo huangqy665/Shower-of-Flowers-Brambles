@@ -1,0 +1,38 @@
+static_definition_schema = {
+    name = dillen.combat.base version = 1
+    fields = {
+        field = { name = minimum_hours kind = integer required = yes }
+        field = { name = avoid_defended kind = integer required = yes }
+        field = { name = avoid_undefended kind = integer required = yes }
+        field = { name = org_dice kind = integer required = yes }
+        field = { name = str_dice kind = integer required = yes }
+        field = { name = armor_org_dice kind = decimal required = yes }
+        field = { name = armor_str_dice kind = integer required = yes }
+        field = { name = org_damage kind = decimal required = yes }
+        field = { name = str_damage kind = decimal required = yes }
+        field = { name = armor_deflection kind = decimal required = yes }
+        field = { name = dissent_impact kind = decimal required = yes }
+        field = { name = label kind = string required = yes }
+        field = { name = supply_satisfaction kind = decimal required = yes }
+        field = { name = weather_correction kind = decimal required = yes }
+        field = { name = experience_correction kind = decimal required = yes }
+        field = { name = leader_correction kind = decimal required = yes }
+        field = { name = xp_gain_land kind = decimal required = yes }
+        field = { name = xp_gain_leader kind = decimal required = yes }
+        field = { name = xp_gain_division kind = decimal required = yes }
+        field = { name = xp_unit_cap kind = decimal required = yes }
+        field = { name = xp_gain_scale kind = decimal required = yes }
+        field = { name = xp_organisation_divisor kind = decimal required = yes }
+        field = { name = xp_intensity_cap kind = decimal required = yes }
+        field = { name = xp_intensity_divisor kind = decimal required = yes }
+        field = { name = xp_dice_faces kind = integer required = yes }
+        field = { name = xp_hierarchy_min kind = integer required = yes }
+        field = { name = xp_hierarchy_max kind = integer required = yes }
+        field = { name = xp_trait_inheritance kind = decimal required = yes }
+        field = { name = xp_distance_squared_scale kind = decimal required = yes }
+        field = { name = xp_radio_corps kind = decimal required = yes }
+        field = { name = xp_radio_army kind = decimal required = yes }
+        field = { name = xp_radio_armygroup kind = decimal required = yes }
+        field = { name = xp_radio_theatre kind = decimal required = yes }
+    }
+}

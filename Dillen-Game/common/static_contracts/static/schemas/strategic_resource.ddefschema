@@ -1,0 +1,22 @@
+static_definition_schema = {
+ name = dillen.strategic_resource.definition version = 1
+ fields = {
+  field = { name = source_key kind = string required = yes }
+  field = { name = air_build_speed kind = decimal }
+  field = { name = amm_movement_speed kind = decimal }
+  field = { name = nuke_research kind = decimal }
+  field = { name = hard_attack kind = decimal }
+  field = { name = winter_effects kind = decimal }
+  field = { name = global_manpower_modifier kind = decimal }
+  field = { name = jungle_effects kind = decimal }
+  field = { name = rocket_build_speed kind = decimal }
+  field = { name = global_money kind = decimal }
+  field = { name = supply_throughput kind = decimal }
+  field = { name = casualty_trickleback kind = decimal }
+  field = { name = unit_repair kind = decimal }
+  field = { name = naval_base_efficiency kind = decimal }
+  field = { name = naval_build_speed kind = decimal }
+  field = { name = fuel_conversion kind = decimal }
+  field = { name = tank_build_speed kind = decimal }
+ }
+}

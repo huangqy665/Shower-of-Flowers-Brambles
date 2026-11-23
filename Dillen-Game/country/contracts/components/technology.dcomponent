@@ -1,0 +1,17 @@
+component_schema = {
+    name = dillen.country.technology version = 1
+    fields = {
+        field = { name = initialized kind = boolean required = yes default = no }
+        field = { name = catalog_ready kind = boolean required = yes default = no }
+        field = { name = status kind = string required = yes default = uninitialized }
+        field = { name = source_levels kind = object required = yes default = { object = {} } }
+        field = { name = missing kind = object required = yes default = { object = {} } }
+        field = { name = scalars kind = object required = yes default = { object = {} } }
+        field = { name = flags kind = object required = yes default = { object = {} } }
+        field = { name = active_units kind = object required = yes default = { object = {} } }
+        field = { name = active_buildings kind = object required = yes default = { object = {} } }
+        field = { name = unit_costs kind = object required = yes default = { object = {} } }
+        field = { name = decay kind = object required = yes default = { object = {} } }
+        field = { name = sources kind = object required = yes default = { object = {} } }
+    }
+}

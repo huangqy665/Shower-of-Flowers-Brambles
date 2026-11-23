@@ -1,0 +1,14 @@
+static_definition = {
+    name = dillen.minister.52004
+    type = dillen.person.minister_definition
+    schema_version = 1
+    fields = {
+        source_id = 52004
+        name = "阎锡山"
+        ideology = { reference = { type = dillen.ideology.definition name = dillen.ideology.paternal_autocrat } }
+        loyalty = 0.50
+        picture = M52004
+        armament_minister = corrupt_kleptocrat
+        start_date = "1936.1.1"
+    }
+}

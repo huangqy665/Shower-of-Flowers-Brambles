@@ -1,0 +1,40 @@
+province_command = {
+    id = recompute_suppression
+    trigger = {}
+    effect = { recompute_province_suppression = yes }
+}
+province_command = {
+    id = process_growth
+    trigger = {}
+    effect = { process_underground_growth = yes }
+}
+province_command = {
+    id = process_day_revolt
+    trigger = {}
+    effect = { process_underground_day = revolt }
+}
+province_command = {
+    id = process_day_network
+    trigger = {}
+    effect = { process_underground_day = spread }
+}
+province_command = {
+    id = auto_spread_revolt
+    trigger = {}
+    effect = { spread_underground_automatically = revolt }
+}
+province_command = {
+    id = auto_spread_network
+    trigger = {}
+    effect = { spread_underground_automatically = spread }
+}
+spread_command = {
+    id = spread_revolt
+    trigger = {}
+    effect = { spread_underground_to = revolt }
+}
+spread_command = {
+    id = spread_network
+    trigger = {}
+    effect = { spread_underground_to = spread }
+}

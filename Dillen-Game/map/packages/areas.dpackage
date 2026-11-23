@@ -1,0 +1,11 @@
+package_manifest = {
+    name = dillen.map.areas
+    version_major = 1 version_minor = 0 version_patch = 0
+    role = content
+    content_digest = "b95100efc828409b446302257897f7dd232461bb1fa02a1057c847a59b0a92c1"
+    load_priority = 106
+    dependencies = {
+        dependency = { name = dillen.map.area.contracts minimum_major = 1 minimum_minor = 0 minimum_patch = 0 required = yes }
+        dependency = { name = dillen.map.world minimum_major = 1 minimum_minor = 0 minimum_patch = 0 required = yes }
+    }
+}

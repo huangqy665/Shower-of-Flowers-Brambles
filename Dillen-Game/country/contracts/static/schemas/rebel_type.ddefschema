@@ -1,0 +1,49 @@
+static_definition_schema = {
+    name = dillen.rebel_type.definition
+    version = 1
+    fields = {
+        field = { name = source_key kind = string required = yes }
+        field = { name = source_order kind = integer required = yes }
+        field = { name = unit kind = string required = yes }
+        field = { name = ideology kind = string }
+        field = { name = area kind = string }
+        field = { name = defection kind = string }
+        field = { name = independence kind = string }
+        field = { name = defect_delay kind = integer }
+        field = { name = unit_transfer kind = boolean }
+        field = { name = resilient kind = boolean }
+        field = { name = reinforcing kind = boolean }
+        field = { name = smart kind = boolean }
+        field = { name = auto_convert kind = boolean }
+        field = { name = is_triggered_only kind = boolean }
+        field = { name = spawn_chance kind = list element = { kind = object fields = {
+            field = { name = factor kind = list element = { kind = decimal } }
+            field = { name = modifier kind = list element = { kind = object fields = {
+                field = { name = factor kind = list element = { kind = decimal } }
+                field = { name = controlled_by kind = list element = { kind = string } }
+                field = { name = has_building kind = list element = { kind = string } }
+                field = { name = not kind = list element = { kind = object fields = {
+                    field = { name = controlled_by kind = list element = { kind = string } }
+                } } }
+            } } }
+        } } }
+        field = { name = movement_evaluation kind = list element = { kind = object fields = {
+            field = { name = factor kind = list element = { kind = decimal } }
+            field = { name = modifier kind = list element = { kind = object fields = {
+                field = { name = factor kind = list element = { kind = decimal } }
+                field = { name = units_in_province kind = list element = { kind = integer } }
+                field = { name = controlled_by kind = list element = { kind = string } }
+                field = { name = revolt_risk kind = list element = { kind = decimal } }
+                field = { name = is_core kind = list element = { kind = string } }
+            } } }
+        } } }
+        field = { name = siege_won_trigger kind = list element = { kind = object fields = {
+            field = { name = always kind = list element = { kind = boolean } }
+        } } }
+        field = { name = siege_won_effect kind = list element = { kind = object fields = {} } }
+        field = { name = can_enforce_trigger kind = list element = { kind = object fields = {
+            field = { name = always kind = list element = { kind = boolean } }
+        } } }
+        field = { name = demands_enforced_effect kind = list element = { kind = object fields = {} } }
+    }
+}

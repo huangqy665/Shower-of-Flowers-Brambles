@@ -1,0 +1,8 @@
+static_definition_schema = {
+    name = dillen.calendar.definition version = 1
+    fields = {
+        field = { name = units_per_day kind = integer required = yes minimum_number = 1 }
+        field = { name = units_per_tick kind = integer required = yes minimum_number = 1 }
+        field = { name = month_lengths kind = list required = yes minimum_size = 1 element = { kind = integer minimum_number = 1 } }
+    }
+}

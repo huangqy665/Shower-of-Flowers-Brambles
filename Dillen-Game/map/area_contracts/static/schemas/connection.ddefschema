@@ -1,0 +1,10 @@
+static_definition_schema = {
+    name = dillen.map.connection.definition version = 1
+    fields = {
+        field = { name = from kind = integer required = yes minimum_number = 1 }
+        field = { name = to kind = list required = yes element = { kind = integer minimum_number = 1 } }
+        field = { name = type kind = string required = yes allowed_values = { sea river canal } }
+        field = { name = through kind = integer }
+        field = { name = comment kind = string required = yes }
+    }
+}

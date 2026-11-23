@@ -1,0 +1,9 @@
+package_manifest = {
+    name = dillen.decisions.new_deal version_major = 1 version_minor = 0 version_patch = 0 role = content
+    content_digest = "77a8b226a397c406ef8fcdfc74fb28ca31c219243d06a7f38670389aebf764ce"
+    load_priority = 114
+    dependencies = {
+        dependency = { name = dillen.events.rhineland minimum_major = 1 minimum_minor = 0 minimum_patch = 0 required = yes }
+        dependency = { name = dillen.common.static_content minimum_major = 1 minimum_minor = 0 minimum_patch = 0 required = yes }
+    }
+}

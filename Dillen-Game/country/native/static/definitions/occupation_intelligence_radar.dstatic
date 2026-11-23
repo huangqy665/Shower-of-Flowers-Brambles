@@ -1,0 +1,17 @@
+static_definition = {
+    name = dillen.intelligence.native type = dillen.intelligence.rules schema_version = 1
+    fields = {
+        fixed_scale = 1000
+        base_radio_strength = 10.0
+        minimum_unit_radio_strength = 1.0
+        minimum_technology_radio_strength = 0.0
+        technology_radio_divisor = 100.0
+        radar_range = 0.2
+        first_radius = 250.0
+        second_radius = 350.0
+        distance_squared_scale = 16.0
+        decryption_scale = 10.0
+        neutral_encryption = 0.0
+        source = "00537DB0 token 0x6D5 to country technology +38; 005A3C80 radio_strength to unit +180; 00537250 technology constructor; 004A76A0; 006882D0; 006883B0; static image 0170DF60=250000,0170DF64=350000,01A86CE8 zero-fill; native defines BASE_RADIO_STRENGTH=10,RADAR_RANGE=0.20"
+    }
+}

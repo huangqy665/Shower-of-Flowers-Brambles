@@ -1,0 +1,4 @@
+command = { id = join_attacker trigger = { can_join_attacker = yes } effect = { join_attacker = yes } }
+command = { id = join_defender trigger = { can_join_defender = yes } effect = { join_defender = yes } }
+command = { id = leave trigger = { can_leave = yes } effect = { leave = yes } }
+command = { id = peace trigger = { active_war = yes } effect = { peace = yes } }

@@ -1,0 +1,33 @@
+source_layout = {
+ binding = {
+  name = game.country.capacity_country
+  pattern = initialization/capacity_country.txt
+  content_type = game.country_capacity_country mode = document text_encoding = UTF-8
+  interaction = {
+   namespace = dillen.country.capacity.country item_path = initializer identity = field:id subject_type = dillen.country
+   predicate = trigger commit_predicate = trigger unguarded_invocation_field = invoke unguarded_invocation_value = explicit effect = effect
+  }
+  operator = {
+   name = refresh_country_capacity role = effect argument_type = boolean
+   body = {
+    scope = { root = current name = country required_entity_type = dillen.country }
+    require_trigger = yes
+    trigger = { compare = { left = "$argument" op = eq right = yes } }
+    sequence = {
+     apply_effect = { library = game.country.capacity operator = refresh_capacity target = country argument = yes }
+    }
+   }
+  }
+  operator = {
+   name = constrain_country_capacity role = effect argument_type = boolean
+   body = {
+    scope = { root = current name = country required_entity_type = dillen.country }
+    require_trigger = yes
+    trigger = { compare = { left = "$argument" op = eq right = yes } }
+    sequence = {
+     apply_effect = { library = game.country.capacity operator = constrain_capacity target = country argument = yes }
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,23 @@
+component_schema = {
+ name = dillen.country.daily version = 1
+ fields = {
+  field = { name = base_ic kind = decimal }
+  field = { name = base_ic_known kind = boolean required = yes default = no }
+  field = { name = capacity_known kind = boolean required = yes default = no }
+  field = { name = capacity_complete kind = boolean required = yes default = no }
+  field = { name = ic kind = decimal required = yes default = 0.0 }
+  field = { name = available_ic kind = decimal required = yes default = 0.0 }
+  field = { name = leadership kind = decimal required = yes default = 0.0 }
+  field = { name = capital_score kind = decimal required = yes default = 0.0 }
+  field = { name = capital_candidate_score kind = decimal required = yes default = 0.0 }
+  field = { name = total_core_points kind = decimal required = yes default = 0.0 }
+  field = { name = held_core_points kind = decimal required = yes default = 0.0 }
+  field = { name = surrender_progress kind = decimal required = yes default = 0.0 }
+  field = { name = totals kind = object required = yes default = { object = {} } }
+  field = { name = missing_stocks kind = object required = yes default = { object = {} } }
+  field = { name = observed_provinces kind = integer required = yes default = 0 }
+  field = { name = day_updates kind = integer required = yes default = 0 }
+  field = { name = capital_lost kind = boolean required = yes default = no }
+  field = { name = surrender_known kind = boolean required = yes default = no }
+ }
+}

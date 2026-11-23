@@ -1,0 +1,6 @@
+mechanism_spawn = {
+    name = dillen.force.intelligence_lifecycle.initial
+    mechanism = dillen.force.intelligence_lifecycle
+    definition = dillen.force.intelligence_lifecycle.default
+    count = 1
+}

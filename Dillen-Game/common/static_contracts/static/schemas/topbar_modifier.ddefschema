@@ -1,0 +1,24 @@
+static_definition_schema = {
+    name = dillen.topbar.modifier version = 1
+    fields = {
+        field = { name = source_key kind = string required = yes }
+        field = { name = global_ic kind = decimal }
+        field = { name = global_money kind = decimal }
+        field = { name = global_supplies kind = decimal }
+        field = { name = fuel_conversion kind = decimal }
+        field = { name = war_consumer_goods_demand kind = decimal }
+        field = { name = peace_consumer_goods_demand kind = decimal }
+        field = { name = global_manpower kind = decimal }
+        field = { name = global_leadership kind = decimal }
+        field = { name = ic kind = decimal }
+        field = { name = drift_speed kind = decimal }
+        field = { name = max_war_exhaustion kind = decimal }
+        field = { name = war_exhaustion kind = decimal }
+        field = { name = national_unity kind = decimal }
+        field = { name = unit_repair kind = decimal }
+        field = { name = research_efficiency kind = decimal }
+        field = { name = neutrality_change kind = decimal }
+        field = { name = partisan_efficiency kind = decimal }
+        field = { name = align_towards kind = decimal }
+    }
+}

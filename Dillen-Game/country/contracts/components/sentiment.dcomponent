@@ -2,6 +2,6 @@ component_schema = {
     name = dillen.country.sentiment
     version = 1
     fields = {
-        field = { name = dissent kind = decimal required = yes }
+        field = { name = dissent kind = decimal required = yes default = 0.0 }
     }
 }

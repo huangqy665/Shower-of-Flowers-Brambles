@@ -1,0 +1,9 @@
+component_schema = {
+    name = dillen.world.clock version = 1
+    fields = {
+        field = { name = calendar kind = reference reference_kind = static_definition reference_type = dillen.calendar.definition required = yes }
+        field = { name = origin_units kind = integer required = yes default = 0 }
+        field = { name = origin_tick kind = integer required = yes default = 0 }
+        field = { name = initialized kind = boolean required = yes default = no }
+    }
+}

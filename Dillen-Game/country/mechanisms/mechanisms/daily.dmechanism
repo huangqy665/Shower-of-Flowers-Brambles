@@ -1,0 +1,9 @@
+mechanism_template = {
+ name = dillen.world.daily version = 1
+ fields = {
+  field = { name = last_units kind = integer required = yes default = -1 }
+  field = { name = days kind = integer required = yes default = 0 }
+  field = { name = months kind = integer required = yes default = 0 }
+  field = { name = years kind = integer required = yes default = 0 }
+ }
+}

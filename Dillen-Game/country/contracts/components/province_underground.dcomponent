@@ -1,0 +1,13 @@
+component_schema = {
+    name = dillen.map.underground version = 1
+    fields = {
+        field = { name = record kind = object required = yes default = { object = {} } }
+        field = { name = initialization kind = object required = yes default = { object = {} } }
+        field = { name = last_removal kind = object required = yes default = { object = {} } }
+        field = { name = daily kind = object required = yes default = { object = {} } }
+        field = { name = work kind = object required = yes default = { object = {} } }
+        field = { name = suppression kind = object required = yes default = { object = {} } }
+        field = { name = last_spread kind = object required = yes default = { object = {} } }
+        field = { name = status kind = string required = yes default = absent }
+    }
+}

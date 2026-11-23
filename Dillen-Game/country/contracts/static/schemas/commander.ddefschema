@@ -7,6 +7,7 @@ static_definition_schema = {
         field = { name = country kind = string }
         field = { name = type kind = string }
         field = { name = skill kind = integer }
+        field = { name = experience kind = decimal }
         field = { name = max_skill kind = integer }
         field = { name = loyalty kind = decimal }
         field = { name = picture kind = string }

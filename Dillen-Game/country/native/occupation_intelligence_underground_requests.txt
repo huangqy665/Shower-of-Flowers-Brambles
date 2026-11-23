@@ -1,0 +1,20 @@
+underground_command = {
+ id = initialize_revolt
+ trigger = { can_initialize_underground = revolt }
+ effect = { initialize_underground = revolt }
+}
+underground_command = {
+ id = initialize_spread
+ trigger = { can_initialize_underground = spread }
+ effect = { initialize_underground = spread }
+}
+underground_command = {
+ id = set_revolt
+ trigger = { has_active_underground_for_sponsor = yes }
+ effect = { set_underground_mission = revolt }
+}
+underground_command = {
+ id = set_spread
+ trigger = { has_active_underground_for_sponsor = yes }
+ effect = { set_underground_mission = spread }
+}

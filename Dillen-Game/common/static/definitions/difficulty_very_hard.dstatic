@@ -1,0 +1,8 @@
+static_definition = {
+ name = dillen.difficulty.very_hard type = dillen.difficulty.definition schema_version = 1
+ fields = {
+  player_neutral = no ai_neutral = no
+  player_modifier = { reference = { type = dillen.difficulty.modifier name = dillen.difficulty.modifier.very_hard_player } }
+  ai_modifier = { reference = { type = dillen.difficulty.modifier name = dillen.difficulty.modifier.very_hard_ai } }
+ }
+}

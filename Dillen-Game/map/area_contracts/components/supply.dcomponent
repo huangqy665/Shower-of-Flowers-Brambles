@@ -1,0 +1,62 @@
+component_schema = {
+    name = dillen.supply.province version = 1
+    fields = {
+        field = { name = inputs kind = object required = yes default = { object = {} } }
+        field = { name = source_work kind = object required = yes default = { object = {} } }
+        field = { name = event_sources kind = object required = yes default = { object = {} } }
+        field = { name = static_sources kind = object required = yes default = { object = {} } }
+        field = { name = strategic_multiplier kind = decimal }
+        field = { name = strategic_day kind = integer required = yes default = -1 }
+        field = { name = missing kind = object required = yes default = { object = {} } }
+        field = { name = root_assigned kind = boolean required = yes default = no }
+        field = { name = is_root kind = boolean required = yes default = no }
+        field = { name = root_kind kind = string required = yes default = unresolved }
+        field = { name = distance_known kind = boolean required = yes default = no }
+        field = { name = throughput_known kind = boolean required = yes default = no }
+        field = { name = port_capacity_known kind = boolean required = yes default = no }
+        field = { name = port_capacity kind = decimal required = yes default = 0.0 }
+        field = { name = port_capacity_status kind = string required = yes default = uninitialized }
+        field = { name = tax_known kind = boolean required = yes default = no }
+        field = { name = production_known kind = boolean required = yes default = no }
+        field = { name = production_day kind = integer required = yes default = -1 }
+        field = { name = production_source kind = string required = yes default = uninitialized }
+        field = { name = flow_processed kind = boolean required = yes default = no }
+        field = { name = network_country kind = reference reference_kind = entity reference_type = dillen.country }
+        field = { name = owner_area kind = reference reference_kind = entity reference_type = dillen.map.region }
+        field = { name = area_known kind = boolean required = yes default = no }
+        field = { name = root_candidate kind = reference reference_kind = entity reference_type = dillen.map.region }
+        field = { name = root_score kind = decimal required = yes default = 0.0 }
+        field = { name = amounts kind = object required = yes default = { object = { supplies = 0.0 fuel = 0.0 } } }
+        field = { name = status kind = string required = yes default = uninitialized }
+        field = { name = prepared kind = boolean required = yes default = no }
+        field = { name = connected kind = boolean required = yes default = no }
+        field = { name = pool_known kind = boolean required = yes default = no }
+        field = { name = inventory_initialized kind = boolean required = yes default = no }
+        field = { name = inventory_source kind = string required = yes default = uninitialized }
+        field = { name = capital_alias kind = boolean required = yes default = no }
+        field = { name = alias_initialized kind = boolean required = yes default = no }
+        field = { name = snapshot_valid kind = boolean required = yes default = no }
+        field = { name = root kind = reference reference_kind = entity reference_type = dillen.map.region }
+        field = { name = pool_country kind = reference reference_kind = entity reference_type = dillen.country }
+        field = { name = distance kind = decimal required = yes default = 0.0 }
+        field = { name = infrastructure kind = decimal required = yes default = 0.0 }
+        field = { name = edge_cost kind = decimal required = yes default = 0.0 }
+        field = { name = throughput kind = decimal required = yes default = 0.0 }
+        field = { name = tax kind = decimal required = yes default = 0.0 }
+        field = { name = demand_known kind = boolean required = yes default = no }
+        field = { name = demand kind = object required = yes default = { object = { supplies = 0.0 fuel = 0.0 } } }
+        field = { name = snapshot kind = object required = yes default = { object = {} } }
+        field = { name = available kind = object required = yes default = { object = {} } }
+        field = { name = request kind = object required = yes default = { object = { supplies = 0.0 fuel = 0.0 } } }
+        field = { name = previous_request kind = object required = yes default = { object = { supplies = 0.0 fuel = 0.0 } } }
+        field = { name = used kind = object required = yes default = { object = { supplies = 0.0 fuel = 0.0 } } }
+        field = { name = previous_used kind = object required = yes default = { object = { supplies = 0.0 fuel = 0.0 } } }
+        field = { name = returned kind = object required = yes default = { object = { supplies = 0.0 fuel = 0.0 } } }
+        field = { name = tax_loss kind = object required = yes default = { object = { supplies = 0.0 fuel = 0.0 } } }
+        field = { name = remaining kind = decimal required = yes default = 0.0 }
+        field = { name = share kind = decimal required = yes default = 0.0 }
+        field = { name = transfer kind = decimal required = yes default = 0.0 }
+        field = { name = neighbor_count kind = integer required = yes default = 0 }
+        field = { name = return_done kind = boolean required = yes default = no }
+    }
+}

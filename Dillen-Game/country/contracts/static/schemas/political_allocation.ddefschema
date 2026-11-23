@@ -1,0 +1,7 @@
+static_definition_schema = {
+ name = dillen.country.political_allocation version = 1
+ fields = {
+  field = { name = source kind = string required = yes }
+  field = { name = shares kind = list required = yes element = { kind = decimal } }
+ }
+}

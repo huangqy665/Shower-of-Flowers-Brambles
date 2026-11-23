@@ -1,0 +1,479 @@
+source_layout = {
+ binding = {
+  name = game.technology.state
+  pattern = initialization/technology_effects.txt
+  content_type = game.technology_state
+  mode = document text_encoding = UTF-8
+  interaction = {
+   namespace = dillen.technology.state item_path = initializer identity = field:id
+   subject_type = dillen.country predicate = trigger commit_predicate = trigger
+   unguarded_invocation_field = invoke unguarded_invocation_value = explicit effect = effect
+  }
+  operator = {
+   name = refresh_technology role = effect argument_type = boolean
+   body = {
+    scope = { root = current name = country required_entity_type = dillen.country }
+    require_trigger = yes
+    trigger = { compare = { left = "$argument" op = eq right = yes } }
+    sequence = {
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { or = {
+ predicate = { compare = { left = { field = { source = component component = dillen.country.technology name = initialized context = country } } op = eq right = no } }
+ predicate = { not = { predicate = { compare = { left = { field = { source = component component = dillen.country.technology name = source_levels context = country } } op = eq right = { field = { source = component component = dillen.country.projects name = levels context = country } } } } } }
+ } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.technology field = catalog_ready value = no }
+set_component_field = { target = country component = dillen.country.technology field = status value = missing_technology_definitions }
+set_component_field = { target = country component = dillen.country.technology field = source_levels value = { field = { source = component component = dillen.country.projects name = levels context = country } } }
+set_component_field = { target = country component = dillen.country.technology field = missing value = { field = { source = component component = dillen.country.projects name = levels context = country } } }
+set_component_field = { target = country component = dillen.country.technology field = sources value = { object = {} } }
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { constant = { object = { attack_delay = 0 attack_movement_speed = 0 bomber_targeting = 0 casualty_trickleback = 0 division_size = 0 fighter_targeting = 0 frontline_focus = 0 maximum_attrition = 0 naval_air_target_chance = 0 nuclear_production = 0 provincial_aa_efficiency = 0 radar_impact = 0 reinforce_chance = 0 reserve_focus = 0 unit_cooperation = 0 combat_efficiency = 0 decryption = 0 encryption = 0 energy_production = 0 energy_to_oil_conversion = 0 escort_efficiency = 0 ic_efficiency = 0 ic_modifier = 0 ic_to_supplies = 0 leadership_gain = 0 manpower_gain = 0 metal_production = 0 naval_base_efficiency = 0 radar_efficiency = 0 rares_production = 0 refinery_efficiency = 0 repair_rate = 0 research_efficiency = 0 supply_throughput = 0 supply_transfer_cost = 0 targeting_chance = 0 targeting_choice = 0 } } } }
+set_component_field = { target = country component = dillen.country.technology field = flags value = { constant = { object = { allow_escorts = no listening_station = no } } } }
+set_component_field = { target = country component = dillen.country.technology field = active_units value = { object = {} } }
+set_component_field = { target = country component = dillen.country.technology field = active_buildings value = { object = {} } }
+set_component_field = { target = country component = dillen.country.technology field = unit_costs value = { object = {} } }
+set_component_field = { target = country component = dillen.country.technology field = decay value = { object = {} } }
+effect_block = {
+ scope = { root = static_definition_type definition_type = dillen.technology.definition name = technology }
+ sequence = {
+set_component_field = { target = country component = dillen.country.technology field = missing value = { object_erase = { object = { field = { source = component component = dillen.country.technology name = missing context = country } } key = { field = { source = static_definition name = source_key context = technology } } } } }
+effect_block = {
+ scope = { root = named context = country }
+ require_trigger = yes
+ trigger = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { field = { source = static_definition name = source_key context = technology } } value_kind = integer default = 0 } } op = gte right = 0 } }
+ sequence = {
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { field = { source = static_definition name = source_key context = technology } } value_kind = integer default = 0 } } op = gt right = 0 } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.technology field = sources value = { object_set = { object = { field = { source = component component = dillen.country.technology name = sources context = country } } key = { field = { source = static_definition name = source_key context = technology } } value = { scope_value = technology } } } }
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { exists = { scope = { root = named context = technology filters = { compare = { left = { field = { source = static_definition name = attack_delay context = technology } } op = eq right = { field = { source = static_definition name = attack_delay context = technology } } } } } } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = attack_delay value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = attack_delay value_kind = integer } } op = add right = { floor = { binary = { left = { binary = { left = { field = { source = static_definition name = attack_delay context = technology } } op = mul right = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { field = { source = static_definition name = source_key context = technology } } value_kind = integer default = 0 } } } } op = mul right = 10000.0 } } } } } } } }
+ }
+}
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { exists = { scope = { root = named context = technology filters = { compare = { left = { field = { source = static_definition name = attack_movement_speed context = technology } } op = eq right = { field = { source = static_definition name = attack_movement_speed context = technology } } } } } } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = attack_movement_speed value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = attack_movement_speed value_kind = integer } } op = add right = { floor = { binary = { left = { binary = { left = { field = { source = static_definition name = attack_movement_speed context = technology } } op = mul right = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { field = { source = static_definition name = source_key context = technology } } value_kind = integer default = 0 } } } } op = mul right = 10000.0 } } } } } } } }
+ }
+}
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { exists = { scope = { root = named context = technology filters = { compare = { left = { field = { source = static_definition name = bomber_targeting context = technology } } op = eq right = { field = { source = static_definition name = bomber_targeting context = technology } } } } } } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = bomber_targeting value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = bomber_targeting value_kind = integer } } op = add right = { floor = { binary = { left = { binary = { left = { field = { source = static_definition name = bomber_targeting context = technology } } op = mul right = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { field = { source = static_definition name = source_key context = technology } } value_kind = integer default = 0 } } } } op = mul right = 10000.0 } } } } } } } }
+ }
+}
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { exists = { scope = { root = named context = technology filters = { compare = { left = { field = { source = static_definition name = casualty_trickleback context = technology } } op = eq right = { field = { source = static_definition name = casualty_trickleback context = technology } } } } } } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = casualty_trickleback value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = casualty_trickleback value_kind = integer } } op = add right = { floor = { binary = { left = { binary = { left = { field = { source = static_definition name = casualty_trickleback context = technology } } op = mul right = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { field = { source = static_definition name = source_key context = technology } } value_kind = integer default = 0 } } } } op = mul right = 10000.0 } } } } } } } }
+ }
+}
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { exists = { scope = { root = named context = technology filters = { compare = { left = { field = { source = static_definition name = division_size context = technology } } op = eq right = { field = { source = static_definition name = division_size context = technology } } } } } } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = division_size value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = division_size value_kind = integer } } op = add right = { floor = { binary = { left = { binary = { left = { field = { source = static_definition name = division_size context = technology } } op = mul right = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { field = { source = static_definition name = source_key context = technology } } value_kind = integer default = 0 } } } } op = mul right = 10000.0 } } } } } } } }
+ }
+}
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { exists = { scope = { root = named context = technology filters = { compare = { left = { field = { source = static_definition name = fighter_targeting context = technology } } op = eq right = { field = { source = static_definition name = fighter_targeting context = technology } } } } } } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = fighter_targeting value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = fighter_targeting value_kind = integer } } op = add right = { floor = { binary = { left = { binary = { left = { field = { source = static_definition name = fighter_targeting context = technology } } op = mul right = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { field = { source = static_definition name = source_key context = technology } } value_kind = integer default = 0 } } } } op = mul right = 10000.0 } } } } } } } }
+ }
+}
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { exists = { scope = { root = named context = technology filters = { compare = { left = { field = { source = static_definition name = frontline_focus context = technology } } op = eq right = { field = { source = static_definition name = frontline_focus context = technology } } } } } } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = frontline_focus value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = frontline_focus value_kind = integer } } op = add right = { floor = { binary = { left = { binary = { left = { field = { source = static_definition name = frontline_focus context = technology } } op = mul right = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { field = { source = static_definition name = source_key context = technology } } value_kind = integer default = 0 } } } } op = mul right = 10000.0 } } } } } } } }
+ }
+}
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { exists = { scope = { root = named context = technology filters = { compare = { left = { field = { source = static_definition name = maximum_attrition context = technology } } op = eq right = { field = { source = static_definition name = maximum_attrition context = technology } } } } } } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = maximum_attrition value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = maximum_attrition value_kind = integer } } op = add right = { floor = { binary = { left = { binary = { left = { field = { source = static_definition name = maximum_attrition context = technology } } op = mul right = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { field = { source = static_definition name = source_key context = technology } } value_kind = integer default = 0 } } } } op = mul right = 10000.0 } } } } } } } }
+ }
+}
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { exists = { scope = { root = named context = technology filters = { compare = { left = { field = { source = static_definition name = naval_air_target_chance context = technology } } op = eq right = { field = { source = static_definition name = naval_air_target_chance context = technology } } } } } } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = naval_air_target_chance value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = naval_air_target_chance value_kind = integer } } op = add right = { floor = { binary = { left = { binary = { left = { field = { source = static_definition name = naval_air_target_chance context = technology } } op = mul right = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { field = { source = static_definition name = source_key context = technology } } value_kind = integer default = 0 } } } } op = mul right = 10000.0 } } } } } } } }
+ }
+}
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { exists = { scope = { root = named context = technology filters = { compare = { left = { field = { source = static_definition name = nuclear_production context = technology } } op = eq right = { field = { source = static_definition name = nuclear_production context = technology } } } } } } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = nuclear_production value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = nuclear_production value_kind = integer } } op = add right = { floor = { binary = { left = { binary = { left = { field = { source = static_definition name = nuclear_production context = technology } } op = mul right = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { field = { source = static_definition name = source_key context = technology } } value_kind = integer default = 0 } } } } op = mul right = 10000.0 } } } } } } } }
+ }
+}
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { exists = { scope = { root = named context = technology filters = { compare = { left = { field = { source = static_definition name = provincial_aa_efficiency context = technology } } op = eq right = { field = { source = static_definition name = provincial_aa_efficiency context = technology } } } } } } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = provincial_aa_efficiency value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = provincial_aa_efficiency value_kind = integer } } op = add right = { floor = { binary = { left = { binary = { left = { field = { source = static_definition name = provincial_aa_efficiency context = technology } } op = mul right = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { field = { source = static_definition name = source_key context = technology } } value_kind = integer default = 0 } } } } op = mul right = 10000.0 } } } } } } } }
+ }
+}
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { exists = { scope = { root = named context = technology filters = { compare = { left = { field = { source = static_definition name = radar_impact context = technology } } op = eq right = { field = { source = static_definition name = radar_impact context = technology } } } } } } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = radar_impact value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = radar_impact value_kind = integer } } op = add right = { floor = { binary = { left = { binary = { left = { field = { source = static_definition name = radar_impact context = technology } } op = mul right = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { field = { source = static_definition name = source_key context = technology } } value_kind = integer default = 0 } } } } op = mul right = 10000.0 } } } } } } } }
+ }
+}
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { exists = { scope = { root = named context = technology filters = { compare = { left = { field = { source = static_definition name = reinforce_chance context = technology } } op = eq right = { field = { source = static_definition name = reinforce_chance context = technology } } } } } } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = reinforce_chance value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = reinforce_chance value_kind = integer } } op = add right = { floor = { binary = { left = { binary = { left = { field = { source = static_definition name = reinforce_chance context = technology } } op = mul right = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { field = { source = static_definition name = source_key context = technology } } value_kind = integer default = 0 } } } } op = mul right = 10000.0 } } } } } } } }
+ }
+}
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { exists = { scope = { root = named context = technology filters = { compare = { left = { field = { source = static_definition name = reserve_focus context = technology } } op = eq right = { field = { source = static_definition name = reserve_focus context = technology } } } } } } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = reserve_focus value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = reserve_focus value_kind = integer } } op = add right = { floor = { binary = { left = { binary = { left = { field = { source = static_definition name = reserve_focus context = technology } } op = mul right = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { field = { source = static_definition name = source_key context = technology } } value_kind = integer default = 0 } } } } op = mul right = 10000.0 } } } } } } } }
+ }
+}
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { exists = { scope = { root = named context = technology filters = { compare = { left = { field = { source = static_definition name = unit_cooperation context = technology } } op = eq right = { field = { source = static_definition name = unit_cooperation context = technology } } } } } } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = unit_cooperation value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = unit_cooperation value_kind = integer } } op = add right = { floor = { binary = { left = { binary = { left = { field = { source = static_definition name = unit_cooperation context = technology } } op = mul right = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { field = { source = static_definition name = source_key context = technology } } value_kind = integer default = 0 } } } } op = mul right = 10000.0 } } } } } } } }
+ }
+}
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { exists = { scope = { root = named context = technology filters = { compare = { left = { field = { source = static_definition name = combat_efficiency context = technology } } op = eq right = { field = { source = static_definition name = combat_efficiency context = technology } } } } } } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = combat_efficiency value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = combat_efficiency value_kind = integer } } op = add right = { floor = { binary = { left = { binary = { left = { field = { source = static_definition name = combat_efficiency context = technology } } op = mul right = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { field = { source = static_definition name = source_key context = technology } } value_kind = integer default = 0 } } } } op = mul right = 10000.0 } } } } } } } }
+ }
+}
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { exists = { scope = { root = named context = technology filters = { compare = { left = { field = { source = static_definition name = decryption context = technology } } op = eq right = { field = { source = static_definition name = decryption context = technology } } } } } } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = decryption value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = decryption value_kind = integer } } op = add right = { floor = { binary = { left = { binary = { left = { field = { source = static_definition name = decryption context = technology } } op = mul right = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { field = { source = static_definition name = source_key context = technology } } value_kind = integer default = 0 } } } } op = mul right = 10000.0 } } } } } } } }
+ }
+}
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { exists = { scope = { root = named context = technology filters = { compare = { left = { field = { source = static_definition name = encryption context = technology } } op = eq right = { field = { source = static_definition name = encryption context = technology } } } } } } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = encryption value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = encryption value_kind = integer } } op = add right = { floor = { binary = { left = { binary = { left = { field = { source = static_definition name = encryption context = technology } } op = mul right = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { field = { source = static_definition name = source_key context = technology } } value_kind = integer default = 0 } } } } op = mul right = 10000.0 } } } } } } } }
+ }
+}
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { exists = { scope = { root = named context = technology filters = { compare = { left = { field = { source = static_definition name = energy_production context = technology } } op = eq right = { field = { source = static_definition name = energy_production context = technology } } } } } } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = energy_production value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = energy_production value_kind = integer } } op = add right = { floor = { binary = { left = { binary = { left = { field = { source = static_definition name = energy_production context = technology } } op = mul right = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { field = { source = static_definition name = source_key context = technology } } value_kind = integer default = 0 } } } } op = mul right = 10000.0 } } } } } } } }
+ }
+}
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { exists = { scope = { root = named context = technology filters = { compare = { left = { field = { source = static_definition name = energy_to_oil_conversion context = technology } } op = eq right = { field = { source = static_definition name = energy_to_oil_conversion context = technology } } } } } } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = energy_to_oil_conversion value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = energy_to_oil_conversion value_kind = integer } } op = add right = { floor = { binary = { left = { binary = { left = { field = { source = static_definition name = energy_to_oil_conversion context = technology } } op = mul right = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { field = { source = static_definition name = source_key context = technology } } value_kind = integer default = 0 } } } } op = mul right = 10000.0 } } } } } } } }
+ }
+}
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { exists = { scope = { root = named context = technology filters = { compare = { left = { field = { source = static_definition name = escort_efficiency context = technology } } op = eq right = { field = { source = static_definition name = escort_efficiency context = technology } } } } } } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = escort_efficiency value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = escort_efficiency value_kind = integer } } op = add right = { floor = { binary = { left = { binary = { left = { field = { source = static_definition name = escort_efficiency context = technology } } op = mul right = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { field = { source = static_definition name = source_key context = technology } } value_kind = integer default = 0 } } } } op = mul right = 10000.0 } } } } } } } }
+ }
+}
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { exists = { scope = { root = named context = technology filters = { compare = { left = { field = { source = static_definition name = ic_efficiency context = technology } } op = eq right = { field = { source = static_definition name = ic_efficiency context = technology } } } } } } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = ic_efficiency value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = ic_efficiency value_kind = integer } } op = add right = { floor = { binary = { left = { binary = { left = { field = { source = static_definition name = ic_efficiency context = technology } } op = mul right = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { field = { source = static_definition name = source_key context = technology } } value_kind = integer default = 0 } } } } op = mul right = 10000.0 } } } } } } } }
+ }
+}
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { exists = { scope = { root = named context = technology filters = { compare = { left = { field = { source = static_definition name = ic_modifier context = technology } } op = eq right = { field = { source = static_definition name = ic_modifier context = technology } } } } } } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = ic_modifier value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = ic_modifier value_kind = integer } } op = add right = { floor = { binary = { left = { binary = { left = { field = { source = static_definition name = ic_modifier context = technology } } op = mul right = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { field = { source = static_definition name = source_key context = technology } } value_kind = integer default = 0 } } } } op = mul right = 10000.0 } } } } } } } }
+ }
+}
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { exists = { scope = { root = named context = technology filters = { compare = { left = { field = { source = static_definition name = ic_to_supplies context = technology } } op = eq right = { field = { source = static_definition name = ic_to_supplies context = technology } } } } } } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = ic_to_supplies value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = ic_to_supplies value_kind = integer } } op = add right = { floor = { binary = { left = { binary = { left = { field = { source = static_definition name = ic_to_supplies context = technology } } op = mul right = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { field = { source = static_definition name = source_key context = technology } } value_kind = integer default = 0 } } } } op = mul right = 10000.0 } } } } } } } }
+ }
+}
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { exists = { scope = { root = named context = technology filters = { compare = { left = { field = { source = static_definition name = leadership_gain context = technology } } op = eq right = { field = { source = static_definition name = leadership_gain context = technology } } } } } } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = leadership_gain value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = leadership_gain value_kind = integer } } op = add right = { floor = { binary = { left = { binary = { left = { field = { source = static_definition name = leadership_gain context = technology } } op = mul right = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { field = { source = static_definition name = source_key context = technology } } value_kind = integer default = 0 } } } } op = mul right = 10000.0 } } } } } } } }
+ }
+}
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { exists = { scope = { root = named context = technology filters = { compare = { left = { field = { source = static_definition name = manpower_gain context = technology } } op = eq right = { field = { source = static_definition name = manpower_gain context = technology } } } } } } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = manpower_gain value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = manpower_gain value_kind = integer } } op = add right = { floor = { binary = { left = { binary = { left = { field = { source = static_definition name = manpower_gain context = technology } } op = mul right = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { field = { source = static_definition name = source_key context = technology } } value_kind = integer default = 0 } } } } op = mul right = 10000.0 } } } } } } } }
+ }
+}
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { exists = { scope = { root = named context = technology filters = { compare = { left = { field = { source = static_definition name = metal_production context = technology } } op = eq right = { field = { source = static_definition name = metal_production context = technology } } } } } } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = metal_production value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = metal_production value_kind = integer } } op = add right = { floor = { binary = { left = { binary = { left = { field = { source = static_definition name = metal_production context = technology } } op = mul right = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { field = { source = static_definition name = source_key context = technology } } value_kind = integer default = 0 } } } } op = mul right = 10000.0 } } } } } } } }
+ }
+}
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { exists = { scope = { root = named context = technology filters = { compare = { left = { field = { source = static_definition name = naval_base_efficiency context = technology } } op = eq right = { field = { source = static_definition name = naval_base_efficiency context = technology } } } } } } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = naval_base_efficiency value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = naval_base_efficiency value_kind = integer } } op = add right = { floor = { binary = { left = { binary = { left = { field = { source = static_definition name = naval_base_efficiency context = technology } } op = mul right = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { field = { source = static_definition name = source_key context = technology } } value_kind = integer default = 0 } } } } op = mul right = 10000.0 } } } } } } } }
+ }
+}
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { exists = { scope = { root = named context = technology filters = { compare = { left = { field = { source = static_definition name = radar_efficiency context = technology } } op = eq right = { field = { source = static_definition name = radar_efficiency context = technology } } } } } } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = radar_efficiency value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = radar_efficiency value_kind = integer } } op = add right = { floor = { binary = { left = { binary = { left = { field = { source = static_definition name = radar_efficiency context = technology } } op = mul right = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { field = { source = static_definition name = source_key context = technology } } value_kind = integer default = 0 } } } } op = mul right = 10000.0 } } } } } } } }
+ }
+}
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { exists = { scope = { root = named context = technology filters = { compare = { left = { field = { source = static_definition name = rares_production context = technology } } op = eq right = { field = { source = static_definition name = rares_production context = technology } } } } } } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = rares_production value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = rares_production value_kind = integer } } op = add right = { floor = { binary = { left = { binary = { left = { field = { source = static_definition name = rares_production context = technology } } op = mul right = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { field = { source = static_definition name = source_key context = technology } } value_kind = integer default = 0 } } } } op = mul right = 10000.0 } } } } } } } }
+ }
+}
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { exists = { scope = { root = named context = technology filters = { compare = { left = { field = { source = static_definition name = refinery_efficiency context = technology } } op = eq right = { field = { source = static_definition name = refinery_efficiency context = technology } } } } } } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = refinery_efficiency value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = refinery_efficiency value_kind = integer } } op = add right = { floor = { binary = { left = { binary = { left = { field = { source = static_definition name = refinery_efficiency context = technology } } op = mul right = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { field = { source = static_definition name = source_key context = technology } } value_kind = integer default = 0 } } } } op = mul right = 10000.0 } } } } } } } }
+ }
+}
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { exists = { scope = { root = named context = technology filters = { compare = { left = { field = { source = static_definition name = repair_rate context = technology } } op = eq right = { field = { source = static_definition name = repair_rate context = technology } } } } } } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = repair_rate value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = repair_rate value_kind = integer } } op = add right = { floor = { binary = { left = { binary = { left = { field = { source = static_definition name = repair_rate context = technology } } op = mul right = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { field = { source = static_definition name = source_key context = technology } } value_kind = integer default = 0 } } } } op = mul right = 10000.0 } } } } } } } }
+ }
+}
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { exists = { scope = { root = named context = technology filters = { compare = { left = { field = { source = static_definition name = research_efficiency context = technology } } op = eq right = { field = { source = static_definition name = research_efficiency context = technology } } } } } } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = research_efficiency value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = research_efficiency value_kind = integer } } op = add right = { floor = { binary = { left = { binary = { left = { field = { source = static_definition name = research_efficiency context = technology } } op = mul right = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { field = { source = static_definition name = source_key context = technology } } value_kind = integer default = 0 } } } } op = mul right = 10000.0 } } } } } } } }
+ }
+}
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { exists = { scope = { root = named context = technology filters = { compare = { left = { field = { source = static_definition name = supply_throughput context = technology } } op = eq right = { field = { source = static_definition name = supply_throughput context = technology } } } } } } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = supply_throughput value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = supply_throughput value_kind = integer } } op = add right = { floor = { binary = { left = { binary = { left = { field = { source = static_definition name = supply_throughput context = technology } } op = mul right = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { field = { source = static_definition name = source_key context = technology } } value_kind = integer default = 0 } } } } op = mul right = 10000.0 } } } } } } } }
+ }
+}
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { exists = { scope = { root = named context = technology filters = { compare = { left = { field = { source = static_definition name = supply_transfer_cost context = technology } } op = eq right = { field = { source = static_definition name = supply_transfer_cost context = technology } } } } } } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = supply_transfer_cost value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = supply_transfer_cost value_kind = integer } } op = add right = { floor = { binary = { left = { binary = { left = { field = { source = static_definition name = supply_transfer_cost context = technology } } op = mul right = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { field = { source = static_definition name = source_key context = technology } } value_kind = integer default = 0 } } } } op = mul right = 10000.0 } } } } } } } }
+ }
+}
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { exists = { scope = { root = named context = technology filters = { compare = { left = { field = { source = static_definition name = targeting_chance context = technology } } op = eq right = { field = { source = static_definition name = targeting_chance context = technology } } } } } } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = targeting_chance value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = targeting_chance value_kind = integer } } op = add right = { floor = { binary = { left = { binary = { left = { field = { source = static_definition name = targeting_chance context = technology } } op = mul right = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { field = { source = static_definition name = source_key context = technology } } value_kind = integer default = 0 } } } } op = mul right = 10000.0 } } } } } } } }
+ }
+}
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { exists = { scope = { root = named context = technology filters = { compare = { left = { field = { source = static_definition name = targeting_choice context = technology } } op = eq right = { field = { source = static_definition name = targeting_choice context = technology } } } } } } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = targeting_choice value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = targeting_choice value_kind = integer } } op = add right = { floor = { binary = { left = { binary = { left = { field = { source = static_definition name = targeting_choice context = technology } } op = mul right = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { field = { source = static_definition name = source_key context = technology } } value_kind = integer default = 0 } } } } op = mul right = 10000.0 } } } } } } } }
+ }
+}
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { exists = { scope = { root = named context = technology filters = { compare = { left = { field = { source = static_definition name = allow_escorts context = technology } } op = eq right = yes } } } } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.technology field = flags value = { object_set = { object = { field = { source = component component = dillen.country.technology name = flags context = country } } key = allow_escorts value = yes } } }
+ }
+}
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { exists = { scope = { root = named context = technology filters = { compare = { left = { field = { source = static_definition name = listening_station context = technology } } op = eq right = yes } } } } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.technology field = flags value = { object_set = { object = { field = { source = component component = dillen.country.technology name = flags context = country } } key = listening_station value = yes } } }
+ }
+}
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { exists = { scope = { root = named context = technology filters = { compare = { left = { field = { source = static_definition name = activate_unit context = technology } } op = eq right = { field = { source = static_definition name = activate_unit context = technology } } } } } } }
+ sequence = {
+effect_block = {
+ scope = { root = collection name = activation collection = { field = { source = static_definition name = activate_unit context = technology } } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.technology field = active_units value = { object_set = { object = { field = { source = component component = dillen.country.technology name = active_units context = country } } key = { object_get = { object = { scope_value = activation } key = value value_kind = string } } value = yes } } }
+ }
+}
+
+ }
+}
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { exists = { scope = { root = named context = technology filters = { compare = { left = { field = { source = static_definition name = activate_building context = technology } } op = eq right = { field = { source = static_definition name = activate_building context = technology } } } } } } }
+ sequence = {
+effect_block = {
+ scope = { root = collection name = activation collection = { field = { source = static_definition name = activate_building context = technology } } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.technology field = active_buildings value = { object_set = { object = { field = { source = component component = dillen.country.technology name = active_buildings context = country } } key = { object_get = { object = { scope_value = activation } key = value value_kind = string } } value = yes } } }
+ }
+}
+
+ }
+}
+ }
+}
+ }
+}
+ }
+}
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { compare = { left = { field = { source = component component = dillen.country.technology name = missing context = country } } op = eq right = { object = {} } } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = attack_delay value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = attack_delay value_kind = integer } } op = div right = 10000.0 } } } } }
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = attack_movement_speed value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = attack_movement_speed value_kind = integer } } op = div right = 10000.0 } } } } }
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = bomber_targeting value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = bomber_targeting value_kind = integer } } op = div right = 10000.0 } } } } }
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = casualty_trickleback value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = casualty_trickleback value_kind = integer } } op = div right = 10000.0 } } } } }
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = division_size value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = division_size value_kind = integer } } op = div right = 10000.0 } } } } }
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = fighter_targeting value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = fighter_targeting value_kind = integer } } op = div right = 10000.0 } } } } }
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = frontline_focus value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = frontline_focus value_kind = integer } } op = div right = 10000.0 } } } } }
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = maximum_attrition value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = maximum_attrition value_kind = integer } } op = div right = 10000.0 } } } } }
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = naval_air_target_chance value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = naval_air_target_chance value_kind = integer } } op = div right = 10000.0 } } } } }
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = nuclear_production value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = nuclear_production value_kind = integer } } op = div right = 10000.0 } } } } }
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = provincial_aa_efficiency value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = provincial_aa_efficiency value_kind = integer } } op = div right = 10000.0 } } } } }
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = radar_impact value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = radar_impact value_kind = integer } } op = div right = 10000.0 } } } } }
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = reinforce_chance value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = reinforce_chance value_kind = integer } } op = div right = 10000.0 } } } } }
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = reserve_focus value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = reserve_focus value_kind = integer } } op = div right = 10000.0 } } } } }
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = unit_cooperation value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = unit_cooperation value_kind = integer } } op = div right = 10000.0 } } } } }
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = combat_efficiency value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = combat_efficiency value_kind = integer } } op = div right = 10000.0 } } } } }
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = decryption value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = decryption value_kind = integer } } op = div right = 10000.0 } } } } }
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = encryption value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = encryption value_kind = integer } } op = div right = 10000.0 } } } } }
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = energy_production value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = energy_production value_kind = integer } } op = div right = 10000.0 } } } } }
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = energy_to_oil_conversion value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = energy_to_oil_conversion value_kind = integer } } op = div right = 10000.0 } } } } }
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = escort_efficiency value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = escort_efficiency value_kind = integer } } op = div right = 10000.0 } } } } }
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = ic_efficiency value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = ic_efficiency value_kind = integer } } op = div right = 10000.0 } } } } }
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = ic_modifier value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = ic_modifier value_kind = integer } } op = div right = 10000.0 } } } } }
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = ic_to_supplies value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = ic_to_supplies value_kind = integer } } op = div right = 10000.0 } } } } }
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = leadership_gain value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = leadership_gain value_kind = integer } } op = div right = 10000.0 } } } } }
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = manpower_gain value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = manpower_gain value_kind = integer } } op = div right = 10000.0 } } } } }
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = metal_production value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = metal_production value_kind = integer } } op = div right = 10000.0 } } } } }
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = naval_base_efficiency value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = naval_base_efficiency value_kind = integer } } op = div right = 10000.0 } } } } }
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = radar_efficiency value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = radar_efficiency value_kind = integer } } op = div right = 10000.0 } } } } }
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = rares_production value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = rares_production value_kind = integer } } op = div right = 10000.0 } } } } }
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = refinery_efficiency value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = refinery_efficiency value_kind = integer } } op = div right = 10000.0 } } } } }
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = repair_rate value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = repair_rate value_kind = integer } } op = div right = 10000.0 } } } } }
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = research_efficiency value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = research_efficiency value_kind = integer } } op = div right = 10000.0 } } } } }
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = supply_throughput value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = supply_throughput value_kind = integer } } op = div right = 10000.0 } } } } }
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = supply_transfer_cost value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = supply_transfer_cost value_kind = integer } } op = div right = 10000.0 } } } } }
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = targeting_chance value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = targeting_chance value_kind = integer } } op = div right = 10000.0 } } } } }
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object_set = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = targeting_choice value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = targeting_choice value_kind = integer } } op = div right = 10000.0 } } } } }
+set_component_field = { target = country component = dillen.country.technology field = catalog_ready value = yes }
+set_component_field = { target = country component = dillen.country.technology field = status value = ready }
+ }
+}
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { compare = { left = { field = { source = component component = dillen.country.technology name = catalog_ready context = country } } op = eq right = no } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.technology field = scalars value = { object = {} } }
+set_component_field = { target = country component = dillen.country.technology field = flags value = { object = {} } }
+set_component_field = { target = country component = dillen.country.technology field = active_units value = { object = {} } }
+set_component_field = { target = country component = dillen.country.technology field = active_buildings value = { object = {} } }
+set_component_field = { target = country component = dillen.country.technology field = unit_costs value = { object = {} } }
+set_component_field = { target = country component = dillen.country.technology field = decay value = { object = {} } }
+ }
+}
+set_component_field = { target = country component = dillen.country.production field = technology_status value = missing_catalog }
+set_component_field = { target = country component = dillen.country.production field = technology_missing value = { object = {} } }
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { not = { predicate = { compare = { left = { field = { source = component component = dillen.country.technology name = catalog_ready context = country } } op = eq right = yes } } } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.production field = technology_missing value = { field = { source = component component = dillen.country.technology name = missing context = country } } }
+ }
+}
+effect_block = {
+ scope = { root = static_definition_type definition_type = dillen.unit.definition name = production_definition filters = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.production name = unit_inputs context = country } } key = { field = { source = static_definition name = source_key context = production_definition } } } } op = eq right = yes } } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.production field = unit_inputs value = { object_set = { object = { field = { source = component component = dillen.country.production name = unit_inputs context = country } } key = { field = { source = static_definition name = source_key context = production_definition } } value = { object_set = { object = { object_set = { object = { object_set = { object = { object_erase = { object = { object_erase = { object = { object_erase = { object = { object_get = { object = { field = { source = component component = dillen.country.production name = unit_inputs context = country } } key = { field = { source = static_definition name = source_key context = production_definition } } value_kind = object default = { object = {} } } } key = cost_modifier } } key = time_modifier } } key = manpower } } key = manpower_source value = missing_base_or_catalog } } key = technology_enabled value = no } } key = technology_status value = missing_catalog } } } } }
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { compare = { left = { field = { source = component component = dillen.country.technology name = catalog_ready context = country } } op = eq right = yes } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.production field = unit_inputs value = { object_set = { object = { field = { source = component component = dillen.country.production name = unit_inputs context = country } } key = { field = { source = static_definition name = source_key context = production_definition } } value = { object_set = { object = { object_get = { object = { field = { source = component component = dillen.country.production name = unit_inputs context = country } } key = { field = { source = static_definition name = source_key context = production_definition } } value_kind = object default = { object = {} } } } key = cost_modifier value = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.technology name = unit_costs context = country } } key = { field = { source = static_definition name = source_key context = production_definition } } value_kind = object default = { object = {} } } } key = ic value_kind = decimal default = 0.0 } } } } } } }
+set_component_field = { target = country component = dillen.country.production field = unit_inputs value = { object_set = { object = { field = { source = component component = dillen.country.production name = unit_inputs context = country } } key = { field = { source = static_definition name = source_key context = production_definition } } value = { object_set = { object = { object_get = { object = { field = { source = component component = dillen.country.production name = unit_inputs context = country } } key = { field = { source = static_definition name = source_key context = production_definition } } value_kind = object default = { object = {} } } } key = time_modifier value = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.technology name = unit_costs context = country } } key = { field = { source = static_definition name = source_key context = production_definition } } value_kind = object default = { object = {} } } } key = time value_kind = decimal default = 0.0 } } } } } } }
+set_component_field = { target = country component = dillen.country.production field = unit_inputs value = { object_set = { object = { field = { source = component component = dillen.country.production name = unit_inputs context = country } } key = { field = { source = static_definition name = source_key context = production_definition } } value = { object_set = { object = { object_get = { object = { field = { source = component component = dillen.country.production name = unit_inputs context = country } } key = { field = { source = static_definition name = source_key context = production_definition } } value_kind = object default = { object = {} } } } key = technology_enabled value = { object_get = { object = { field = { source = component component = dillen.country.technology name = active_units context = country } } key = { field = { source = static_definition name = source_key context = production_definition } } value_kind = boolean default = no } } } } } } }
+effect_block = {
+ scope = { root = named context = production_definition name = production_cost_definition filters = { compare = { left = { field = { source = static_definition name = build_cost_manpower context = production_cost_definition } } op = gte right = 0.0 } } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.production field = unit_inputs value = { object_set = { object = { field = { source = component component = dillen.country.production name = unit_inputs context = country } } key = { field = { source = static_definition name = source_key context = production_definition } } value = { object_set = { object = { object_get = { object = { field = { source = component component = dillen.country.production name = unit_inputs context = country } } key = { field = { source = static_definition name = source_key context = production_definition } } value_kind = object default = { object = {} } } } key = manpower value = { binary = { left = { floor = { binary = { left = { binary = { left = { field = { source = static_definition name = build_cost_manpower context = production_cost_definition } } op = mul right = { binary = { left = 0.05 op = max right = { binary = { left = 1.0 op = add right = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.technology name = unit_costs context = country } } key = { field = { source = static_definition name = source_key context = production_definition } } value_kind = object default = { object = {} } } } key = manpower value_kind = decimal default = 0.0 } } } } } } } } op = mul right = 1000.0 } } } op = div right = 1000.0 } } } } } } }
+set_component_field = { target = country component = dillen.country.production field = unit_inputs value = { object_set = { object = { field = { source = component component = dillen.country.production name = unit_inputs context = country } } key = { field = { source = static_definition name = source_key context = production_definition } } value = { object_set = { object = { object_get = { object = { field = { source = component component = dillen.country.production name = unit_inputs context = country } } key = { field = { source = static_definition name = source_key context = production_definition } } value_kind = object default = { object = {} } } } key = manpower_source value = regular_base_and_country_technology } } } } }
+ }
+}
+set_component_field = { target = country component = dillen.country.production field = unit_inputs value = { object_set = { object = { field = { source = component component = dillen.country.production name = unit_inputs context = country } } key = { field = { source = static_definition name = source_key context = production_definition } } value = { object_set = { object = { object_get = { object = { field = { source = component component = dillen.country.production name = unit_inputs context = country } } key = { field = { source = static_definition name = source_key context = production_definition } } value_kind = object default = { object = {} } } } key = technology_status value = ready_cost_time_only } } } } }
+ }
+}
+ }
+}
+set_component_field = { target = country component = dillen.country.production field = convoy_inputs value = { object_set = { object = { field = { source = component component = dillen.country.production name = convoy_inputs context = country } } key = convoy value = { object_set = { object = { object_erase = { object = { object_erase = { object = { object_get = { object = { field = { source = component component = dillen.country.production name = convoy_inputs context = country } } key = convoy value_kind = object default = { object = {} } } } key = cost_modifier } } key = time_modifier } } key = technology_status value = missing_catalog } } } } }
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { compare = { left = { field = { source = component component = dillen.country.technology name = catalog_ready context = country } } op = eq right = yes } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.production field = convoy_inputs value = { object_set = { object = { field = { source = component component = dillen.country.production name = convoy_inputs context = country } } key = convoy value = { object_set = { object = { object_get = { object = { field = { source = component component = dillen.country.production name = convoy_inputs context = country } } key = convoy value_kind = object default = { object = {} } } } key = cost_modifier value = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = convoy_cost value_kind = decimal default = 0.0 } } } } } } }
+set_component_field = { target = country component = dillen.country.production field = convoy_inputs value = { object_set = { object = { field = { source = component component = dillen.country.production name = convoy_inputs context = country } } key = convoy value = { object_set = { object = { object_get = { object = { field = { source = component component = dillen.country.production name = convoy_inputs context = country } } key = convoy value_kind = object default = { object = {} } } } key = time_modifier value = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = convoy_time value_kind = decimal default = 0.0 } } } } } } }
+set_component_field = { target = country component = dillen.country.production field = convoy_inputs value = { object_set = { object = { field = { source = component component = dillen.country.production name = convoy_inputs context = country } } key = convoy value = { object_set = { object = { object_get = { object = { field = { source = component component = dillen.country.production name = convoy_inputs context = country } } key = convoy value_kind = object default = { object = {} } } } key = technology_status value = ready_cost_time_only } } } } }
+ }
+}
+set_component_field = { target = country component = dillen.country.production field = convoy_inputs value = { object_set = { object = { field = { source = component component = dillen.country.production name = convoy_inputs context = country } } key = escort value = { object_set = { object = { object_erase = { object = { object_erase = { object = { object_get = { object = { field = { source = component component = dillen.country.production name = convoy_inputs context = country } } key = escort value_kind = object default = { object = {} } } } key = cost_modifier } } key = time_modifier } } key = technology_status value = missing_catalog } } } } }
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { compare = { left = { field = { source = component component = dillen.country.technology name = catalog_ready context = country } } op = eq right = yes } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.production field = convoy_inputs value = { object_set = { object = { field = { source = component component = dillen.country.production name = convoy_inputs context = country } } key = escort value = { object_set = { object = { object_get = { object = { field = { source = component component = dillen.country.production name = convoy_inputs context = country } } key = escort value_kind = object default = { object = {} } } } key = cost_modifier value = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = escort_cost value_kind = decimal default = 0.0 } } } } } } }
+set_component_field = { target = country component = dillen.country.production field = convoy_inputs value = { object_set = { object = { field = { source = component component = dillen.country.production name = convoy_inputs context = country } } key = escort value = { object_set = { object = { object_get = { object = { field = { source = component component = dillen.country.production name = convoy_inputs context = country } } key = escort value_kind = object default = { object = {} } } } key = time_modifier value = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = escort_time value_kind = decimal default = 0.0 } } } } } } }
+set_component_field = { target = country component = dillen.country.production field = convoy_inputs value = { object_set = { object = { field = { source = component component = dillen.country.production name = convoy_inputs context = country } } key = escort value = { object_set = { object = { object_get = { object = { field = { source = component component = dillen.country.production name = convoy_inputs context = country } } key = escort value_kind = object default = { object = {} } } } key = technology_status value = ready_cost_time_only } } } } }
+ }
+}
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { compare = { left = { field = { source = component component = dillen.country.technology name = catalog_ready context = country } } op = eq right = yes } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.production field = technology_status value = ready_cost_time_only }
+ }
+}
+set_component_field = { target = country component = dillen.country.technology field = initialized value = yes }
+ }
+}
+    }
+   }
+  }
+ }
+}

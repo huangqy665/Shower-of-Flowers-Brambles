@@ -1,0 +1,13 @@
+source_layout = {
+    binding = {
+        name = game.static.event_modifiers
+        pattern = event_modifiers.txt pattern_alias = common/event_modifiers.txt
+        content_type = game.event_modifier_definitions mode = document text_encoding = UTF-8
+        definition = {
+            type = dillen.event_modifier.definition schema_version = 1
+            item_path = "."
+            name_prefix = dillen.event_modifier. duplicate_fields = reject
+            field = { target = source_key source = key }
+        }
+    }
+}

@@ -1,0 +1,2 @@
+command = { id = grant trigger = { can_change_access = yes } effect = { grant = yes } }
+command = { id = revoke trigger = { can_change_access = yes } effect = { revoke = yes } }

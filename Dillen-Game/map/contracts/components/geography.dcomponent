@@ -4,5 +4,12 @@ component_schema = {
     fields = {
         field = { name = source_id  kind = integer  required = yes  default = 0 }
         field = { name = is_sea  kind = integer  required = yes  default = 0 }
+        field = { name = has_position kind = boolean required = yes default = no }
+        field = { name = center_x kind = decimal required = yes default = 0.0 }
+        field = { name = center_y kind = decimal required = yes default = 0.0 }
+        field = { name = width_pixels kind = integer required = yes default = 0 }
+        field = { name = height_pixels kind = integer required = yes default = 0 }
+        field = { name = wrap_width kind = decimal required = yes default = 5616.0 }
+        field = { name = terrain kind = string required = no }
     }
 }

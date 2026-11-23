@@ -1,0 +1,7 @@
+relation_schema = {
+    name = dillen.map.area.member
+    version = 1
+    source_type = dillen.map.area
+    target_type = dillen.map.region
+    allow_self = no
+}

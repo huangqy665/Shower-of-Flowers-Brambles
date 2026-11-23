@@ -1,0 +1,89 @@
+algorithm_descriptor = {
+ name = dillen.map.underground_lifecycle version = 1 backend = declarative deterministic = yes
+ entry_points = { create tick }
+ execution_policy = { instruction_budget = 1048576 failure_policy = fail_instance }
+ semantic_program = {
+  read_own_writes = yes
+  create = { effect_block = { scope = { root = invocation } effects = { transition_lifecycle = { state = active } } } }
+  tick = {
+effect_block = {
+scope = { root = component_owners type = dillen.world.clock name = underground_clock }
+minimum_matches = 1 maximum_matches = 1
+trigger = { compare = { left = { calendar = { part = unit units_per_day = { field = { source = static_definition name = units_per_day target = { field = {
+  source = component component = dillen.world.clock name = calendar context = underground_clock } } } } units_per_tick = { field = { source = static_definition
+  name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = underground_clock } } } } month_lengths
+  = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context =
+  underground_clock } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = underground_clock } }
+  origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = underground_clock } } origin_tick = { field = {
+  source = component component = dillen.world.clock name = origin_tick context = underground_clock } } } } op = eq right = 0 } }
+sequence = {
+effect_block = {
+scope = { root = static_definition definition_type = dillen.underground.rules definition = dillen.underground.native name = underground_rules }
+minimum_matches = 1 maximum_matches = 1
+sequence = {
+effect_block = {
+scope = { root = entity_type type = dillen.map.region name = underground_province where = { compare = { left = { object_contains = { object = { field = { source
+  = component component = dillen.map.underground name = record context = underground_province } } key = sponsor } } op = eq right = yes } } }
+
+trigger = { or = { predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.map.underground name = record
+  context = underground_province } } key = mission value_kind = string  } } op = eq right = revolt } }
+predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.map.underground name = record context =
+  underground_province } } key = mission value_kind = string  } } op = eq right = spread } } } }
+require_trigger = yes
+sequence = {
+effect_block = {
+scope = { root = named context = underground_province name = underground_province }
+
+trigger = { compare = { left = { object_get = { object = { field = { source = component component = dillen.map.underground name = record context =
+  underground_province } } key = last_checked_day value_kind = integer  } } op = lt right = { floor = { binary = { left = { binary = { left = 1.0 op = mul right
+  = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component =
+  dillen.world.clock name = calendar context = underground_clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target =
+  { field = { source = component component = dillen.world.clock name = calendar context = underground_clock } } } } month_lengths = { field = { source =
+  static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = underground_clock } }
+  } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = underground_clock } } origin_units = { field = {
+  source = component component = dillen.world.clock name = origin_units context = underground_clock } } origin_tick = { field = { source = component component =
+  dillen.world.clock name = origin_tick context = underground_clock } } } } } } op = div right = { field = { source = static_definition name = units_per_day
+  target = { field = { source = component component = dillen.world.clock name = calendar context = underground_clock } } } } } } } } }
+sequence = {
+effect_block = {
+scope = { root = named context = underground_province name = underground_province }
+
+trigger = { compare = { left = { object_get = { object = { field = { source = component component = dillen.map.buildings name = levels context =
+  underground_province } } key = underground value_kind = integer  } } op = eq right = 0 } }
+sequence = {
+set_component_field = { target = underground_province component = dillen.map.underground field = last_removal value = { object_set = { object = { object_set = {
+  object = { field = { source = component component = dillen.map.underground name = record context = underground_province } } key = reason value =
+  removed_building_missing } } key = removed_day value = { floor = { binary = { left = { binary = { left = 1.0 op = mul right = { calendar = { part = units
+  units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name =
+  calendar context = underground_clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source =
+  component component = dillen.world.clock name = calendar context = underground_clock } } } } month_lengths = { field = { source = static_definition name =
+  month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = underground_clock } } } } initialized = { field
+  = { source = component component = dillen.world.clock name = initialized context = underground_clock } } origin_units = { field = { source = component
+  component = dillen.world.clock name = origin_units context = underground_clock } } origin_tick = { field = { source = component component = dillen.world.clock
+  name = origin_tick context = underground_clock } } } } } } op = div right = { field = { source = static_definition name = units_per_day target = { field = {
+  source = component component = dillen.world.clock name = calendar context = underground_clock } } } } } } } } } }
+set_component_field = { target = underground_province component = dillen.map.underground field = record value = { object = {  } } }
+set_component_field = { target = underground_province component = dillen.map.underground field = status value = removed_building_missing }
+}
+}
+effect_block = {
+scope = { root = named context = underground_province name = underground_province }
+
+trigger = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.map.underground name = record context =
+  underground_province } } key = sponsor } } op = eq right = yes } }
+sequence = {
+apply_effect = { library = game.occupation.runtime operator = process_underground_day target = underground_province argument = { object_get = { object = { field
+  = { source = component component = dillen.map.underground name = record context = underground_province } } key = mission value_kind = string  } } }
+}
+}
+}
+}
+}
+}
+}
+}
+}
+}
+  }
+ }
+}

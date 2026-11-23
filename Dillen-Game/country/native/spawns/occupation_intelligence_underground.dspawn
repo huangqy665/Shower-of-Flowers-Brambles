@@ -1,0 +1,6 @@
+mechanism_spawn = {
+ name = dillen.map.underground_lifecycle.initial
+ mechanism = dillen.map.underground_lifecycle
+ definition = dillen.map.underground_lifecycle.default
+ count = 1
+}

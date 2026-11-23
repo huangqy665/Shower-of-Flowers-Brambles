@@ -156,6 +156,7 @@ country_event = {
 	desc = "Event1000104desc"
 	picture = "china_surrendered"
 	option = {
+		option_id = confirm
 		  name = "Event1000104option"
 		  national_unity = 2
 		  ai_chance = { factor = 100 }
@@ -168,6 +169,7 @@ country_event = {
 	desc = "Event1000106desc"
 	picture = "china_surrendered"
 	option = {
+		option_id = confirm
 		  name = "Event1000106option"
 		  ai_chance = { factor = 100 }
 	}

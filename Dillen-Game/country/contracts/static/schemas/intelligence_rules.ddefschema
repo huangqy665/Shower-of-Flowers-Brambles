@@ -1,0 +1,17 @@
+static_definition_schema = {
+    name = dillen.intelligence.rules version = 1
+    fields = {
+        field = { name = fixed_scale kind = integer required = yes minimum_number = 1 }
+        field = { name = base_radio_strength kind = decimal required = yes minimum_number = 0 }
+        field = { name = minimum_unit_radio_strength kind = decimal required = yes minimum_number = 0 }
+        field = { name = minimum_technology_radio_strength kind = decimal required = yes minimum_number = 0 }
+        field = { name = technology_radio_divisor kind = decimal required = yes minimum_number = 1 }
+        field = { name = radar_range kind = decimal required = yes minimum_number = 0 }
+        field = { name = first_radius kind = decimal required = yes minimum_number = 0 }
+        field = { name = second_radius kind = decimal required = yes minimum_number = 0 }
+        field = { name = distance_squared_scale kind = decimal required = yes minimum_number = 1 }
+        field = { name = decryption_scale kind = decimal required = yes minimum_number = 0 }
+        field = { name = neutral_encryption kind = decimal required = yes }
+        field = { name = source kind = string required = yes }
+    }
+}

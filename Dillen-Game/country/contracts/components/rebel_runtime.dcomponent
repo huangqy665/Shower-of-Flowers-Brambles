@@ -1,0 +1,12 @@
+component_schema = {
+    name = dillen.rebel.runtime
+    version = 1
+    fields = {
+        field = { name = actor_model_ready kind = boolean required = yes default = no }
+        field = { name = work kind = object required = yes default = { object = {} } }
+        field = { name = generated_formations kind = integer required = yes default = 0 }
+        field = { name = last_faction kind = reference reference_kind = entity reference_type = dillen.rebel.faction }
+        field = { name = last_formation kind = reference reference_kind = entity reference_type = dillen.force.node }
+        field = { name = status kind = string required = yes default = idle }
+    }
+}

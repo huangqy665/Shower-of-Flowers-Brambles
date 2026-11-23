@@ -1,0 +1,2 @@
+initializer = { id = daily invoke = explicit effect = { run_supply_network_day = yes } }
+initializer = { id = enable invoke = explicit effect = { enable_supply_network = yes } }

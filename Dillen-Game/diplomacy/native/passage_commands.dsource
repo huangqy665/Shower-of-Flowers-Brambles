@@ -1,0 +1,54 @@
+source_layout = { binding = { name = game.diplomacy.passage_commands pattern = passage_commands.txt content_type = game.commands mode = document text_encoding = UTF-8
+ interaction = { namespace = dillen.diplomacy.passage item_path = command identity = field:id subject_type = dillen.country context_role = { name = recipient entity_type = dillen.country cardinality = exactly_one missing = fault } predicate = trigger commit_predicate = trigger effect = effect }
+operator = { name = can_change_access role = predicate argument_type = boolean predicate_body = { exists = { scope = { root = current name = grantor } predicate = { exists = { scope = { root = role role = recipient name = recipient } predicate = { and = { predicate = { compare = { left = "$argument" op = eq right = yes } } predicate = { not = { predicate = { compare = { left = { scope_value = grantor } op = eq right = { scope_value = recipient } } } } } predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = grantor } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = recipient } } op = eq right = yes } } predicate = { not = { predicate = { exists = { scope = { root = entity_type type = dillen.war name = war } predicate = { and = { predicate = { literal = yes } predicate = { or = { predicate = { and = { predicate = { exists = { scope = { root = named context = war name = participant steps = { relation = { type = dillen.war.attacker direction = outgoing } } } predicate = { compare = { left = { scope_value = participant } op = eq right = { scope_value = grantor } } } } } predicate = { exists = { scope = { root = named context = war name = participant steps = { relation = { type = dillen.war.defender direction = outgoing } } } predicate = { compare = { left = { scope_value = participant } op = eq right = { scope_value = recipient } } } } } } } predicate = { and = { predicate = { exists = { scope = { root = named context = war name = participant steps = { relation = { type = dillen.war.defender direction = outgoing } } } predicate = { compare = { left = { scope_value = participant } op = eq right = { scope_value = grantor } } } } } predicate = { exists = { scope = { root = named context = war name = participant steps = { relation = { type = dillen.war.attacker direction = outgoing } } } predicate = { compare = { left = { scope_value = participant } op = eq right = { scope_value = recipient } } } } } } } } } } } } } } } } } } } } } }
+operator = { name = grant role = effect argument_type = boolean body = {
+ scope = { root = current name = grantor }
+ minimum_matches = 1 maximum_matches = 1
+ sequence = {
+effect_block = {
+ scope = { root = role role = recipient name = recipient }
+ trigger = { and = { predicate = { compare = { left = "$argument" op = eq right = yes } } predicate = { not = { predicate = { compare = { left = { scope_value = grantor } op = eq right = { scope_value = recipient } } } } } predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = grantor } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = recipient } } op = eq right = yes } } predicate = { not = { predicate = { exists = { scope = { root = entity_type type = dillen.war name = war } predicate = { and = { predicate = { literal = yes } predicate = { or = { predicate = { and = { predicate = { exists = { scope = { root = named context = war name = participant steps = { relation = { type = dillen.war.attacker direction = outgoing } } } predicate = { compare = { left = { scope_value = participant } op = eq right = { scope_value = grantor } } } } } predicate = { exists = { scope = { root = named context = war name = participant steps = { relation = { type = dillen.war.defender direction = outgoing } } } predicate = { compare = { left = { scope_value = participant } op = eq right = { scope_value = recipient } } } } } } } predicate = { and = { predicate = { exists = { scope = { root = named context = war name = participant steps = { relation = { type = dillen.war.defender direction = outgoing } } } predicate = { compare = { left = { scope_value = participant } op = eq right = { scope_value = grantor } } } } } predicate = { exists = { scope = { root = named context = war name = participant steps = { relation = { type = dillen.war.attacker direction = outgoing } } } predicate = { compare = { left = { scope_value = participant } op = eq right = { scope_value = recipient } } } } } } } } } } } } } } } } }
+require_trigger = yes
+ sequence = {
+effect_block = {
+ scope = { root = named context = recipient }
+ trigger = { not = { predicate = { exists = { scope = { root = named context = recipient name = related_country steps = { relation = { type = dillen.diplomacy.military_access direction = outgoing } } } predicate = { compare = { left = { scope_value = related_country } op = eq right = { scope_value = grantor } } } } } } }
+
+ sequence = {
+add_relation = { relation = dillen.diplomacy.military_access source = recipient target = grantor }
+
+ }
+}
+
+ }
+}
+
+ }
+}
+ }
+operator = { name = revoke role = effect argument_type = boolean body = {
+ scope = { root = current name = grantor }
+ minimum_matches = 1 maximum_matches = 1
+ sequence = {
+effect_block = {
+ scope = { root = role role = recipient name = recipient }
+ trigger = { and = { predicate = { compare = { left = "$argument" op = eq right = yes } } predicate = { not = { predicate = { compare = { left = { scope_value = grantor } op = eq right = { scope_value = recipient } } } } } predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = grantor } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = recipient } } op = eq right = yes } } predicate = { not = { predicate = { exists = { scope = { root = entity_type type = dillen.war name = war } predicate = { and = { predicate = { literal = yes } predicate = { or = { predicate = { and = { predicate = { exists = { scope = { root = named context = war name = participant steps = { relation = { type = dillen.war.attacker direction = outgoing } } } predicate = { compare = { left = { scope_value = participant } op = eq right = { scope_value = grantor } } } } } predicate = { exists = { scope = { root = named context = war name = participant steps = { relation = { type = dillen.war.defender direction = outgoing } } } predicate = { compare = { left = { scope_value = participant } op = eq right = { scope_value = recipient } } } } } } } predicate = { and = { predicate = { exists = { scope = { root = named context = war name = participant steps = { relation = { type = dillen.war.defender direction = outgoing } } } predicate = { compare = { left = { scope_value = participant } op = eq right = { scope_value = grantor } } } } } predicate = { exists = { scope = { root = named context = war name = participant steps = { relation = { type = dillen.war.attacker direction = outgoing } } } predicate = { compare = { left = { scope_value = participant } op = eq right = { scope_value = recipient } } } } } } } } } } } } } } } } }
+require_trigger = yes
+ sequence = {
+effect_block = {
+ scope = { root = named context = recipient }
+ trigger = { exists = { scope = { root = named context = recipient name = related_country steps = { relation = { type = dillen.diplomacy.military_access direction = outgoing } } } predicate = { compare = { left = { scope_value = related_country } op = eq right = { scope_value = grantor } } } } }
+
+ sequence = {
+remove_relation = { relation = dillen.diplomacy.military_access source = recipient target = grantor }
+
+ }
+}
+
+ }
+}
+
+ }
+}
+ }
+} }

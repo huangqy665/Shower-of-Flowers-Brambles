@@ -1,0 +1,7 @@
+entity_definition = {
+ name = dillen.war.scenario entity_type = dillen.war
+ components = {
+  component = { type = dillen.war.state schema_version = 1 fields = { key = Scenario } }
+  component = { type = dillen.source.initialization schema_version = 1 }
+ }
+}

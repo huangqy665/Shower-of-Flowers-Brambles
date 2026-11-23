@@ -1,0 +1,14 @@
+component_schema = {
+ name = dillen.force.strategic version = 1
+ fields = {
+  field = { name = status kind = string required = yes default = idle }
+  field = { name = mission kind = string required = yes default = none }
+  field = { name = actor kind = reference reference_kind = entity reference_type = dillen.country }
+  field = { name = target kind = reference reference_kind = entity reference_type = dillen.map.region }
+  field = { name = diagnostics kind = list required = yes default = { list = {} } }
+  field = { name = inputs kind = object required = yes default = { object = {} } }
+  field = { name = result kind = object required = yes default = { object = {} } }
+  field = { name = work kind = object required = yes default = { object = {} } }
+  field = { name = cleanup_required kind = boolean required = yes default = no }
+ }
+}

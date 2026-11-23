@@ -1,0 +1,5 @@
+relation_schema = {
+ name = dillen.force.carried_by version = 1
+ source_type = dillen.force.node target_type = dillen.force.node
+ allow_self = no
+}

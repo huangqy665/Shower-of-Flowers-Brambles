@@ -1,0 +1,15 @@
+static_definition = {
+    name = dillen.technology.rules.native type = dillen.technology.rules schema_version = 1
+    fields = {
+        catalog_technology_count = 315
+        gain_divisor = 10.0
+        maximum_ability = 99.0
+        base_decay = -0.025
+        year_impact = 1.5
+        completion_gain = 1.0
+        research_base_days = 125.0
+        difficulty_factor = 0.1
+        research_discount_cap = 0.9
+        source_evidence = "common/defines.lua country.TECH_ABILITY_GAIN_DIVISOR,MAX_TECH_ABILITY,BASE_TECH_DECAY,TECHNOLOGY_YEAR_IMPACT; phase_04/production_and_research.txt; phase_08/tech_practical.txt SHA256 a742e7ff65d90c1195f437431aa5eb4fbfdc2d1fd8ddaf7e86fcc96a0eb2ec47; explicit authored values, not a live Lua binding"
+    }
+}

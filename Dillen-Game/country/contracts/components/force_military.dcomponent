@@ -1,0 +1,31 @@
+component_schema = {
+    name = dillen.force.military
+    version = 1
+    fields = {
+        field = { name = paid_attributes_ready kind = boolean required = yes default = no }
+        field = { name = paid_attributes_status kind = string required = yes default = uninitialized }
+        field = { name = paid_definition kind = reference reference_kind = static_definition reference_type = dillen.unit.definition }
+        field = { name = paid_attributes kind = object required = yes default = { object = {} } }
+        field = { name = paid_components kind = object required = yes default = { object = {} } }
+        field = { name = paid_sources kind = object required = yes default = { object = {} } }
+        field = { name = paid_missing_bases kind = object required = yes default = { object = {} } }
+        field = { name = paid_unresolved_effects kind = object required = yes default = { object = {} } }
+        field = { name = paid_work kind = object required = yes default = { object = {} } }
+        field = { name = paid_effective_ready kind = boolean required = yes default = no }
+        field = { name = paid_effective_status kind = string required = yes default = uninitialized }
+        field = { name = paid_effective_attributes kind = object required = yes default = { object = {} } }
+        field = { name = paid_effective_sources kind = object required = yes default = { object = {} } }
+        field = { name = paid_effective_work kind = object required = yes default = { object = {} } }
+        field = { name = pending_strength kind = decimal required = yes default = 0.0 }
+        field = { name = experience_work kind = object required = yes default = { object = {} } }
+        field = { name = experience_record kind = object required = yes default = { object = {} } }
+        field = { name = command_range kind = object required = yes default = { object = {} } }
+        field = { name = pending_organisation kind = decimal required = yes default = 0.0 }
+        field = { name = combat_values kind = object required = yes default = { object = {} } }
+        field = { name = initialized kind = boolean required = yes default = no }
+        field = { name = strength kind = decimal }
+        field = { name = organisation kind = decimal }
+        field = { name = strength_source kind = string }
+        field = { name = organisation_source kind = string }
+    }
+}

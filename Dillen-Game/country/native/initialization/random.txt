@@ -1,0 +1,5 @@
+initializer = {
+    id = random
+    invoke = explicit
+    effect = { initialize_random = yes }
+}

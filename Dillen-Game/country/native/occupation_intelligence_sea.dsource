@@ -1,0 +1,42 @@
+source_layout = {
+binding = {
+name = game.intelligence.sea
+pattern = occupation_intelligence_sea_queries.txt content_type = game.intelligence_sea mode = document text_encoding = UTF-8
+interaction = { namespace = dillen.intelligence.sea item_path = observation identity = field:id subject_type = dillen.map.region context_role = { name =
+  observer entity_type = dillen.country cardinality = exactly_one missing = fault } predicate = trigger commit_predicate = trigger }
+operator = { name = has_established_sea_intelligence role = predicate argument_type = integer predicate_body = { exists = { scope = { root = current name =
+  province required_entity_type = dillen.map.region } predicate = { exists = { scope = { root = role role = observer name = observer required_entity_type =
+  dillen.country } predicate = { exists = { scope = { root = component_owners type = dillen.world.clock name = runtime_clock } predicate = { and = { predicate =
+  { compare = { left = { field = { source = component component = dillen.world.clock name = initialized context = runtime_clock } } op = eq right = yes } }
+predicate = { compare = { left = { aggregate = { scope = { root = component_owners type = dillen.world.clock name = runtime_clock } reduce = count missing =
+  fault } } op = eq right = 1 } }
+predicate = { compare = { left = "$argument" op = gte right = 1 } }
+predicate = { compare = { left = "$argument" op = lte right = 9 } }
+predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea context = province } } op = eq right = 1 } }
+predicate = { exists = { scope = { root = named context = province name = intel_unit steps = { relation = { type = dillen.force.location direction = incoming }
+  } } predicate = { or = { predicate = { and = { predicate = { compare = { left = "$argument" op = lte right = 2 } }
+predicate = { compare = { left = { binary = { left = { aggregate = { scope = { root = named context = intel_unit name = unit_country steps = { relation = { type
+  = dillen.country.force_node direction = incoming } } } reduce = count missing = fault } } op = add right = { aggregate = { scope = { root = named context =
+  intel_unit name = rebel_owner steps = { relation = { type = dillen.rebel.force_node direction = incoming } } } reduce = count missing = fault } } } } op = eq
+  right = 1 } }
+predicate = { exists = { scope = { root = named context = intel_unit name = unit_country steps = { relation = { type = dillen.country.force_node direction =
+  incoming } } } predicate = { compare = { left = { scope_value = unit_country } op = eq right = { scope_value = observer } } } } } } }
+predicate = { exists = { scope = { root = collection name = observation collection = { field = { source = component component = dillen.force.intelligence name =
+  observations context = intel_unit } } where = { compare = { left = { object_get = { object = { scope_value = observation } key = key value_kind = string  } }
+  op = eq right = { field = { source = component component = dillen.country.identity name = source_tag context = observer } } } } } predicate = { and = {
+  predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = observation } key = value value_kind = object  } } key =
+  observer value_kind = reference reference_kind = entity reference_type = dillen.country } } op = eq right = { scope_value = observer } } }
+predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = observation } key = value value_kind = object  } } key =
+  expires_day value_kind = integer  } } op = gt right = { floor = { binary = { left = { binary = { left = 1.0 op = mul right = { calendar = { part = units
+  units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name =
+  calendar context = runtime_clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component
+  component = dillen.world.clock name = calendar context = runtime_clock } } } } month_lengths = { field = { source = static_definition name = month_lengths
+  target = { field = { source = component component = dillen.world.clock name = calendar context = runtime_clock } } } } initialized = { field = { source =
+  component component = dillen.world.clock name = initialized context = runtime_clock } } origin_units = { field = { source = component component =
+  dillen.world.clock name = origin_units context = runtime_clock } } origin_tick = { field = { source = component component = dillen.world.clock name =
+  origin_tick context = runtime_clock } } } } } } op = div right = { field = { source = static_definition name = units_per_day target = { field = { source =
+  component component = dillen.world.clock name = calendar context = runtime_clock } } } } } } } } }
+predicate = { compare = { left = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = observation } key = value value_kind =
+  object  } } key = level value_kind = integer  } } op = min right = 9 } } op = gte right = "$argument" } } } } } } } } } } } } } } } } } } }
+}
+}

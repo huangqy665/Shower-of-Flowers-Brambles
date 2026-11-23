@@ -1,0 +1,12 @@
+source_layout = {
+ binding = {
+  name = game.static.strategic_resources
+  pattern = strategic_resources.txt pattern_alias = common/strategic_resources.txt
+  content_type = game.strategic_resource_definitions mode = document text_encoding = UTF-8
+  definition = {
+   type = dillen.strategic_resource.definition schema_version = 1 item_path = "."
+   name_prefix = dillen.strategic_resource. duplicate_fields = reject
+   field = { target = source_key source = key }
+  }
+ }
+}

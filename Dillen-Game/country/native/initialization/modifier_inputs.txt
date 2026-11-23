@@ -1,0 +1,2 @@
+initializer = { id = refresh invoke = explicit effect = { refresh_modifier_inputs = yes } }
+world_initializer = { id = initialize invoke = explicit effect = { initialize_modifier_inputs = yes } }

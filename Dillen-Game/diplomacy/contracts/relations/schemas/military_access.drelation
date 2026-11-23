@@ -1,0 +1,4 @@
+relation_schema = {
+    name = dillen.diplomacy.military_access version = 1
+    source_type = dillen.country target_type = dillen.country allow_self = no
+}

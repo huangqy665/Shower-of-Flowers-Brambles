@@ -1,0 +1,7 @@
+component_schema = {
+    name = dillen.world.instance_sequence
+    version = 1
+    fields = {
+        field = { name = next kind = integer required = yes default = 0 minimum_number = 0 }
+    }
+}

@@ -1,0 +1,10 @@
+static_definition_schema = {
+ name = dillen.economy.base version = 1
+ fields = {
+ field = { name = war_consumer_goods_demand kind = decimal required = yes }
+ field = { name = peace_consumer_goods_demand kind = decimal required = yes }
+ field = { name = global_manpower kind = decimal required = yes }
+ field = { name = global_leadership kind = decimal required = yes }
+ field = { name = ic kind = decimal required = yes }
+ }
+}

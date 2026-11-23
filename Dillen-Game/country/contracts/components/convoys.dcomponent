@@ -1,0 +1,34 @@
+component_schema = {
+    name = dillen.country.convoys version = 1
+    fields = {
+        field = { name = routes kind = list required = yes default = { list = {} } }
+        field = { name = next_id kind = integer required = yes default = 1 }
+        field = { name = work kind = object required = yes default = { object = {} } }
+        field = { name = next_routes kind = list required = yes default = { list = {} } }
+        field = { name = gates kind = object required = yes default = { object = {} } }
+        field = { name = request_ships kind = integer required = yes default = 0 }
+        field = { name = request_escorts kind = integer required = yes default = 0 }
+        field = { name = cargo kind = object required = yes default = { object = { supplies = yes fuel = yes money = no crude_oil = no metal = no energy = no rare_materials = no } } }
+        field = { name = sea_path kind = list required = yes default = { list = {} } }
+        field = { name = path_length kind = integer required = yes default = 0 }
+        field = { name = required_ships kind = integer required = yes default = 0 }
+        field = { name = numerator kind = integer required = yes default = 0 }
+        field = { name = route_valid kind = boolean required = yes default = no }
+        field = { name = transfer_ready kind = boolean required = yes default = no }
+        field = { name = amount kind = decimal required = yes default = 0.0 }
+        field = { name = source_stock kind = decimal required = yes default = 0.0 }
+        field = { name = destination_stock kind = decimal required = yes default = 0.0 }
+        field = { name = deficit kind = decimal required = yes default = 0.0 }
+        field = { name = port_capacity kind = decimal required = yes default = 0.0 }
+        field = { name = last_day kind = integer required = yes default = -1 }
+        field = { name = status kind = string required = yes default = idle }
+        field = { name = today kind = object required = yes default = { object = {} } }
+        field = { name = escort_work kind = object required = yes default = { object = {} } }
+        field = { name = escort_routes kind = list required = yes default = { list = {} } }
+        field = { name = escort_requirement kind = integer required = yes default = 0 }
+        field = { name = settlement_ready kind = boolean required = yes default = no }
+        field = { name = settlement kind = object required = yes default = { object = {} } }
+        field = { name = last_settlement kind = object required = yes default = { object = {} } }
+        field = { name = last_settlement_sequence kind = integer required = yes default = 0 }
+    }
+}

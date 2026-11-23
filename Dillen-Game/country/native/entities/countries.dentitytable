@@ -22,7 +22,26 @@ entity_table = {
         type = dillen.country.lifecycle
         schema_version = 1
     }
+    component = { type = dillen.country.daily schema_version = 1 }
+    component = { type = dillen.country.control schema_version = 1 }
+    component = { type = dillen.country.ai schema_version = 1 }
+    component = { type = dillen.country.government schema_version = 1 }
+    component = { type = dillen.country.force_commands schema_version = 1 }
+    component = { type = dillen.country.projects schema_version = 1 }
+    component = { type = dillen.country.technology schema_version = 1 }
+    component = { type = dillen.country.laws schema_version = 1 }
+    component = { type = dillen.country.modifier_inputs schema_version = 1 }
+    component = { type = dillen.country.production schema_version = 1 }
+    component = { type = dillen.country.officers schema_version = 1 }
+    component = { type = dillen.country.split schema_version = 1 }
+    component = { type = dillen.country.supply schema_version = 1 }
+    component = { type = dillen.country.occupation_policy schema_version = 1 }
+    component = { type = dillen.country.convoys schema_version = 1 }
+    component = { type = dillen.country.strategic schema_version = 1 }
     component = { type = dillen.country.stockpiles schema_version = 1 }
+    component = { type = dillen.country.sentiment schema_version = 1 }
+    component = { type = dillen.country.political_values schema_version = 1 }
+    component = { type = dillen.country.modifiers schema_version = 1 }
     component = { type = dillen.script.flags schema_version = 1 }
     component = { type = dillen.source.initialization schema_version = 1 }
 }

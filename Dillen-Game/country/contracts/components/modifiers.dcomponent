@@ -1,0 +1,8 @@
+component_schema = {
+    name = dillen.country.modifiers
+    version = 1
+    fields = {
+        field = { name = permanent kind = object required = yes default = { object = { } } }
+        field = { name = timed kind = object required = yes default = { object = { } } }
+    }
+}

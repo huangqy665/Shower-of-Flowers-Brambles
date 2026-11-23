@@ -1,0 +1,13 @@
+source_layout = {
+    binding = {
+        name = game.static.commander_traits
+        pattern = traits.txt pattern_alias = common/traits.txt
+        content_type = game.commander_trait_definitions mode = document text_encoding = UTF-8
+        definition = {
+            type = dillen.commander.trait.definition schema_version = 1
+            item_path = "." name_prefix = dillen.commander.trait. duplicate_fields = reject
+            excluded_fields = "combined_arms_bonus,defence_modifier,disengage_timer,fort_attack,naval_attack,night_attack,offence_modifier,out_of_supply_modifier,river_attack,spotting_chance,spread_out,strategic_attack,submarine_attack,surprise_chance,tactical_attack,terrain_attack,terrain_defence,terrain_speed,winter_attrition"
+            field = { target = source_key source = key }
+        }
+    }
+}

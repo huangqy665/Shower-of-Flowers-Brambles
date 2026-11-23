@@ -1,0 +1,10 @@
+component_schema = {
+    name = dillen.country.startup_supplies
+    version = 1
+    fields = {
+        field = { name = initialized kind = boolean required = yes default = no }
+        field = { name = work kind = object required = yes default = { object = {} } }
+        field = { name = receipt kind = object required = yes default = { object = {} } }
+        field = { name = allocation kind = object required = yes default = { object = {} } }
+    }
+}

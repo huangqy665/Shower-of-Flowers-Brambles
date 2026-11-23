@@ -1,0 +1,58 @@
+source_layout = {
+ binding = {
+ name = dillen.ai.maintenance pattern = initialization/ai_maintenance.txt content_type = game.commands mode = document text_encoding = UTF-8
+ interaction = { namespace = dillen.ai.maintenance item_path = policy identity = field:id subject_type = dillen.country predicate = trigger commit_predicate = trigger effect = effect }
+ operator = { name = eligible role = predicate argument_type = boolean predicate_body = { and = { predicate = { compare = { left = { field = { source = component component = dillen.country.control name = ai } } op = eq right = yes } }
+predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active } } op = eq right = yes } } } } }
+ operator = { name = maintain_air role = effect argument_type = boolean body = {
+ scope = { root = current name = country }
+ require_trigger = yes trigger = { and = { predicate = { compare = { left = { field = { source = component component = dillen.country.control name = ai } } op = eq right = yes } }
+predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active } } op = eq right = yes } } } }
+ sequence = {
+ set_component_field = { target = country component = dillen.country.ai field = military_status value = no_air_repair_order }
+ effect_block = {
+ scope = { root = named context = country name = air steps = { relation = { type = dillen.country.force_node direction = outgoing } }
+ where = { and = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = air } } op = eq right = air } }
+predicate = { compare = { left = { field = { source = component component = dillen.force.movement name = status context = air } } op = eq right = idle } } } } }
+ sequence = {
+ set_component_field = { target = country component = dillen.country.ai field = military_status value = air_inputs_not_ready }
+ effect_block = {
+ scope = { root = named context = air }
+ trigger = { and = { predicate = { exists = { scope = { root = graph name = leaf graph = { start = { scope_value = air } from = parent node_limit = 16384 include_start = yes neighbors = { root = current steps = { relation = { type = dillen.force.parent direction = incoming } } } } where = { not = { predicate = { exists = { scope = { root = named context = leaf name = child steps = { relation = { type = dillen.force.parent direction = incoming } } } predicate = { literal = yes } } } } } } predicate = { literal = yes } } }
+predicate = { all = { scope = { root = graph name = leaf graph = { start = { scope_value = air } from = parent node_limit = 16384 include_start = yes neighbors = { root = current steps = { relation = { type = dillen.force.parent direction = incoming } } } } where = { not = { predicate = { exists = { scope = { root = named context = leaf name = child steps = { relation = { type = dillen.force.parent direction = incoming } } } predicate = { literal = yes } } } } } } predicate = { and = { predicate = { compare = { left = { field = { source = component component = dillen.force.military name = paid_effective_ready context = leaf } } op = eq right = yes } }
+predicate = { compare = { left = { field = { source = component component = dillen.force.military name = strength context = leaf } } op = gte right = 0.0 } }
+predicate = { compare = { left = { field = { source = component component = dillen.force.military name = organisation context = leaf } } op = gte right = 0.0 } }
+predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.force.military name = paid_effective_attributes context = leaf } } key = max_strength value_kind = decimal } } op = gt right = 0.0 } }
+predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.force.military name = paid_effective_attributes context = leaf } } key = max_organisation value_kind = decimal } } op = gt right = 0.0 } } } } } } } }
+ sequence = {
+ set_component_field = { target = country component = dillen.country.ai field = military_status value = air_inputs_checked }
+ effect_block = {
+ scope = { root = named context = air }
+ trigger = { or = { predicate = { compare = { left = { aggregate = { scope = { root = graph name = leaf graph = { start = { scope_value = air } from = parent node_limit = 16384 include_start = yes neighbors = { root = current steps = { relation = { type = dillen.force.parent direction = incoming } } } } where = { not = { predicate = { exists = { scope = { root = named context = leaf name = child steps = { relation = { type = dillen.force.parent direction = incoming } } } predicate = { literal = yes } } } } } } reduce = sum missing = fault value = { field = { source = component component = dillen.force.military name = strength context = leaf } } } } op = lt right = { binary = { left = { aggregate = { scope = { root = graph name = leaf graph = { start = { scope_value = air } from = parent node_limit = 16384 include_start = yes neighbors = { root = current steps = { relation = { type = dillen.force.parent direction = incoming } } } } where = { not = { predicate = { exists = { scope = { root = named context = leaf name = child steps = { relation = { type = dillen.force.parent direction = incoming } } } predicate = { literal = yes } } } } } } reduce = sum missing = fault value = { object_get = { object = { field = { source = component component = dillen.force.military name = paid_effective_attributes context = leaf } } key = max_strength value_kind = decimal } } } } op = mul right = { field = { source = component component = dillen.country.ai name = air_strength_threshold context = country } } } } } } predicate = { compare = { left = { aggregate = { scope = { root = graph name = leaf graph = { start = { scope_value = air } from = parent node_limit = 16384 include_start = yes neighbors = { root = current steps = { relation = { type = dillen.force.parent direction = incoming } } } } where = { not = { predicate = { exists = { scope = { root = named context = leaf name = child steps = { relation = { type = dillen.force.parent direction = incoming } } } predicate = { literal = yes } } } } } } reduce = sum missing = fault value = { field = { source = component component = dillen.force.military name = organisation context = leaf } } } } op = lt right = { binary = { left = { aggregate = { scope = { root = graph name = leaf graph = { start = { scope_value = air } from = parent node_limit = 16384 include_start = yes neighbors = { root = current steps = { relation = { type = dillen.force.parent direction = incoming } } } } where = { not = { predicate = { exists = { scope = { root = named context = leaf name = child steps = { relation = { type = dillen.force.parent direction = incoming } } } predicate = { literal = yes } } } } } } reduce = sum missing = fault value = { object_get = { object = { field = { source = component component = dillen.force.military name = paid_effective_attributes context = leaf } } key = max_organisation value_kind = decimal } } } } op = mul right = { field = { source = component component = dillen.country.ai name = air_organisation_threshold context = country } } } } } } } }
+ sequence = {
+ set_component_field = { target = country component = dillen.country.ai field = military_status value = air_return_unavailable }
+ effect_block = {
+ scope = { root = named context = air name = base steps = { relation = { type = dillen.force.base direction = outgoing } } }
+ trigger = { and = {
+ predicate = { not = { predicate = { exists = {
+ scope = { root = named context = air name = location steps = { relation = { type = dillen.force.location direction = outgoing } } }
+ predicate = { compare = { left = { scope_value = location } op = eq right = { scope_value = base } } }
+ } } } }
+ predicate = { compare = { left = { context_condition = { namespace = dillen.force.missions identity = air_return subject = { scope_value = air } roles = { actor = { scope_value = country } destination = { scope_value = base } } } } op = eq right = yes } }
+ } }
+ sequence = {
+ invoke_context = { namespace = dillen.force.missions identity = air_return target = air roles = { actor = { scope_value = country } destination = { scope_value = base } } }
+ set_component_field = { target = country component = dillen.country.ai field = air_returns value = { binary = { left = { field = { source = component component = dillen.country.ai name = air_returns context = country } } op = add right = 1 } } }
+ set_component_field = { target = country component = dillen.country.ai field = military_status value = air_return_committed }
+ }
+ }
+ }
+ }
+ }
+ }
+ }
+ }
+ }
+ } }
+ }
+}

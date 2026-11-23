@@ -1,0 +1,6 @@
+mechanism_definition = {
+ name = dillen.map.underground_lifecycle.default
+ mechanism = dillen.map.underground_lifecycle schema_version = 1
+ algorithm = dillen.map.underground_lifecycle algorithm_version = 1
+ fields = {}
+}

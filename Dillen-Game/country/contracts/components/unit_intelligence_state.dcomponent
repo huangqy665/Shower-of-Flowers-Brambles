@@ -1,0 +1,7 @@
+component_schema = {
+    name = dillen.force.intelligence
+    version = 1
+    fields = {
+        field = { name = observations kind = object required = yes default = { object = {} } }
+    }
+}

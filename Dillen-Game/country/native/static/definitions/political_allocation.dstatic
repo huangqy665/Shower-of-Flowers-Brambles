@@ -1,0 +1,9 @@
+static_definition = {
+    name = dillen.country.political_allocation.native_reset
+    type = dillen.country.political_allocation
+    schema_version = 1
+    fields = {
+        shares = { list = { 0.25 0.25 0.25 0.25 } }
+        source = "native_reset: hoi3_code/_ghidra/export/decomp/004d/004d2b60.c:997; listing/004d.asm 004D47B3-004D4835; four leadership slots at country+5E4, 0x40000000/(4<<15)=8192 each; executable SHA256 a742e7ff65d90c1195f437431aa5eb4fbfdc2d1fd8ddaf7e86fcc96a0eb2ec47"
+    }
+}

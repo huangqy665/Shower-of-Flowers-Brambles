@@ -1,0 +1,51 @@
+component_schema = {
+ name = dillen.country.supply version = 1
+ fields = {
+  field = { name = allocation kind = object required = yes default = { object = {} } }
+  field = { name = refinery_day kind = integer required = yes default = -1 }
+  field = { name = refinery_ic_day kind = integer required = yes default = -1 }
+  field = { name = refinery_available_ic kind = decimal }
+  field = { name = refinery_work kind = object required = yes default = { object = {} } }
+  field = { name = refinery_receipt kind = object required = yes default = { object = {} } }
+  field = { name = refinery_income kind = object required = yes default = { object = {} } }
+  field = { name = refinery_income_day kind = integer required = yes default = -1 }
+  field = { name = refinery_missing kind = object required = yes default = { object = {} } }
+  field = { name = refinery_status kind = string required = yes default = uninitialized }
+  field = { name = auto_work kind = object required = yes default = { object = {} } }
+  field = { name = auto_convoy_missing kind = object required = yes default = { object = {} } }
+  field = { name = auto_convoy_status kind = string required = yes default = uninitialized }
+  field = { name = auto_convoy_seeded kind = boolean required = yes default = no }
+  field = { name = auto_convoy_seed kind = object required = yes default = { object = {} } }
+  field = { name = direct_land_reachable kind = list required = yes default = { list = {} } }
+  field = { name = direct_land_possible kind = list required = yes default = { list = {} } }
+  field = { name = direct_land_status kind = string required = yes default = unknown }
+  field = { name = direct_land_day kind = integer required = yes default = -1 }
+  field = { name = direct_land_source kind = reference reference_kind = entity reference_type = dillen.map.region }
+  field = { name = startup_applied kind = object required = yes default = { object = {} } }
+  field = { name = startup_work kind = object required = yes default = { object = {} } }
+  field = { name = startup_missing kind = object required = yes default = { object = {} } }
+  field = { name = startup_status kind = string required = yes default = uninitialized }
+  field = { name = warmup_status kind = string required = yes default = uninitialized }
+  field = { name = warmup_missing kind = object required = yes default = { object = {} } }
+  field = { name = warmup_completed kind = boolean required = yes default = no }
+  field = { name = warmup_snapshot kind = object required = yes default = { object = {} } }
+  field = { name = warmup_restored kind = object required = yes default = { object = {} } }
+  field = { name = strategic_values kind = object required = yes default = { object = {} } }
+  field = { name = strategic_missing kind = object required = yes default = { object = {} } }
+  field = { name = inputs kind = object required = yes default = { object = {} } }
+  field = { name = triggered_missing kind = object required = yes default = { object = {} } }
+  field = { name = triggered_work kind = object required = yes default = { object = {} } }
+  field = { name = modifier_subtotals kind = object required = yes default = { object = {} } }
+  field = { name = modifier_totals kind = object required = yes default = { object = {} } }
+  field = { name = modifier_missing kind = object required = yes default = { object = {} } }
+  field = { name = modifier_day kind = integer required = yes default = -1 }
+  field = { name = production_missing kind = object required = yes default = { object = {} } }
+  field = { name = economic_work kind = object required = yes default = { object = {} } }
+  field = { name = last_production_day kind = integer required = yes default = -1 }
+  field = { name = production_receipt kind = object required = yes default = { object = {} } }
+  field = { name = production_distribution kind = object required = yes default = { object = {} } }
+  field = { name = distribution_work kind = object required = yes default = { object = {} } }
+  field = { name = last_distribution_day kind = integer required = yes default = -1 }
+  field = { name = production_status kind = string required = yes default = uninitialized }
+ }
+}

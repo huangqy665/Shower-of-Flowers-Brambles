@@ -1,0 +1,4 @@
+mechanism_definition = {
+ name = dillen.world.daily.default mechanism = dillen.world.daily schema_version = 1
+ algorithm = dillen.world.daily_update algorithm_version = 1 fields = {}
+}

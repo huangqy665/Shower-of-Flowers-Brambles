@@ -3,5 +3,6 @@ component_schema = {
     version = 1
     fields = {
         field = { name = values kind = object required = yes default = { object = {} } }
+        field = { name = defection_transfer kind = object required = yes default = { object = {} } }
     }
 }

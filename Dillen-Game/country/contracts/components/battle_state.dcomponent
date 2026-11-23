@@ -1,0 +1,12 @@
+component_schema = { name = dillen.battle.state version = 1 fields = {
+ field = { name = status kind = string required = yes default = active }
+ field = { name = hours kind = integer required = yes default = 0 }
+ field = { name = attacker_lost kind = boolean required = yes default = no }
+ field = { name = defender_lost kind = boolean required = yes default = no }
+ field = { name = attacker_departed kind = boolean required = yes default = no }
+ field = { name = defender_departed kind = boolean required = yes default = no }
+ field = { name = shot_count kind = integer required = yes default = 0 }
+ field = { name = hit_count kind = integer required = yes default = 0 }
+ field = { name = strength_loss kind = decimal required = yes default = 0.0 }
+ field = { name = organisation_loss kind = decimal required = yes default = 0.0 }
+} }

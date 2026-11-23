@@ -1,0 +1,3 @@
+initializer = { id = begin invoke = explicit effect = { begin_supply_warmup = yes } }
+initializer = { id = step invoke = explicit effect = { step_supply_warmup = yes } }
+initializer = { id = finish invoke = explicit effect = { finish_supply_warmup = yes } }

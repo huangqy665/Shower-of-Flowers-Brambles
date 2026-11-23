@@ -26,6 +26,17 @@ source_layout = {
             node = air
             node = wing
             component = { type = dillen.force.node schema_version = 1 }
+            component = { type = dillen.force.military schema_version = 1 }
+            component = { type = dillen.force.battle_history schema_version = 1 }
+            component = { type = dillen.force.intelligence schema_version = 1 }
+            component = { type = dillen.force.movement schema_version = 1 }
+            component = { type = dillen.force.transport schema_version = 1 }
+            component = { type = dillen.force.sea_air_mission schema_version = 1 }
+            component = { type = dillen.force.sea_air_combat schema_version = 1 }
+            component = { type = dillen.force.air_supply schema_version = 1 }
+            component = { type = dillen.force.modernization schema_version = 1 }
+            component = { type = dillen.force.strategic schema_version = 1 }
+            component = { type = dillen.supply.unit schema_version = 1 }
             component = { type = dillen.source.initialization schema_version = 1 }
             state = {
                 subject_type = dillen.force.node
@@ -38,8 +49,10 @@ source_layout = {
                 provenance_component = dillen.source.initialization
                 provenance_field = history
                 field = { source = name component = dillen.force.node target = values member = name member_kind = string }
-                field = { source = type component = dillen.force.node target = values member = type member_kind = string }
+                field = { source = type component = dillen.force.node target = values member = type member_kind = reference reference_kind = static_definition reference_type = dillen.unit.definition reference_prefix = dillen.unit. missing_target = report }
                 field = { source = historical_model component = dillen.force.node target = values member = historical_model member_kind = integer }
+                field = { source = builder component = dillen.force.node target = values member = builder member_kind = string }
+                field = { source = expeditionary_owner component = dillen.force.node target = values member = expeditionary_owner member_kind = string }
                 field = { source = is_reserve component = dillen.force.node target = values member = is_reserve member_kind = boolean }
                 field = { source = strength component = dillen.force.node target = values member = strength member_kind = decimal }
                 field = { source = organisation component = dillen.force.node target = values member = organisation member_kind = decimal }

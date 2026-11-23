@@ -1,6 +1,508 @@
 source_layout = {
     binding = {
         name = game.events
+        operators_from = dillen.force.operations
+        operator = {
+            name = military_access role = predicate argument_type = string
+            argument_roles = { FROM = action_source THIS = action_recipient }
+            argument_component = dillen.country.identity argument_identity_field = source_tag
+            predicate_body = { exists = {
+                scope = { root = current required_entity_type = dillen.country steps = { relation = { type = dillen.diplomacy.military_access direction = outgoing } } }
+                predicate = { and = {
+                    predicate = { compare = { left = { field = { source = component component = dillen.country.identity name = source_tag } } op = eq right = "$argument" } }
+                    predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active } } op = eq right = yes } }
+                } }
+            } }
+        }
+        operator = {
+            name = military_access role = effect argument_type = string argument_case = upper
+            argument_roles = { FROM = action_source THIS = action_recipient }
+            argument_component = dillen.country.identity argument_identity_field = source_tag
+            body = {
+                scope = { root = current name = grantor required_entity_type = dillen.country }
+                minimum_matches = 1 maximum_matches = 1
+                blocks = { effect_block = {
+                    scope = { root = entity_type type = dillen.country name = recipient filters = {
+                        compare = { left = { field = { source = component component = dillen.country.identity name = source_tag } } op = eq right = "$argument" }
+                    } }
+                    minimum_matches = 1 maximum_matches = 1 require_trigger = yes
+                    trigger = { and = {
+                        predicate = { compare = { left = { scope_value = grantor } op = ne right = { scope_value = recipient } } }
+                        predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = grantor } } op = eq right = yes } }
+                        predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = recipient } } op = eq right = yes } }
+                    } }
+                    blocks = { effect_block = {
+                        scope = { root = current }
+                        trigger = { not = { predicate = { exists = {
+                            scope = { root = current name = existing steps = { relation = { type = dillen.diplomacy.military_access direction = outgoing } } }
+                            predicate = { compare = { left = { scope_value = existing } op = eq right = { scope_value = grantor } } }
+                        } } } }
+                        effects = { add_relation = { relation = dillen.diplomacy.military_access source = recipient target = grantor } }
+                    } }
+                } }
+            }
+        }
+        operator = {
+            name = end_military_access role = effect argument_type = string argument_case = upper
+            argument_roles = { FROM = action_source THIS = action_recipient }
+            argument_component = dillen.country.identity argument_identity_field = source_tag
+            body = {
+                scope = { root = current name = grantor required_entity_type = dillen.country }
+                minimum_matches = 1 maximum_matches = 1
+                blocks = { effect_block = {
+                    scope = { root = entity_type type = dillen.country name = recipient filters = {
+                        compare = { left = { field = { source = component component = dillen.country.identity name = source_tag } } op = eq right = "$argument" }
+                    } }
+                    minimum_matches = 1 maximum_matches = 1 require_trigger = yes
+                    trigger = { compare = { left = { scope_value = grantor } op = ne right = { scope_value = recipient } } }
+                    blocks = { effect_block = {
+                        scope = { root = current }
+                        trigger = { exists = {
+                            scope = { root = current name = existing steps = { relation = { type = dillen.diplomacy.military_access direction = outgoing } } }
+                            predicate = { compare = { left = { scope_value = existing } op = eq right = { scope_value = grantor } } }
+                        } }
+                        effects = { remove_relation = { relation = dillen.diplomacy.military_access source = recipient target = grantor } }
+                    } }
+                } }
+            }
+        }
+operator = { name = land_battles_fought role = predicate argument_type = integer operation = object_member member_key = land_battles_fought field_source = component component = dillen.country.political_values field = values compare = source assignment_compare = ge scope_type = dillen.country }
+operator = { name = naval_battles_fought role = predicate argument_type = integer operation = object_member member_key = naval_battles_fought field_source = component component = dillen.country.political_values field = values compare = source assignment_compare = ge scope_type = dillen.country }
+operator = { name = air_battles_fought role = predicate argument_type = integer operation = object_member member_key = air_battles_fought field_source = component component = dillen.country.political_values field = values compare = source assignment_compare = ge scope_type = dillen.country }
+operator = { name = strat_convoy_impact role = predicate argument_type = decimal operation = object_member member_key = strat_convoy_impact field_source = component component = dillen.country.political_values field = values compare = source assignment_compare = ge scope_type = dillen.country }
+operator = { name = total_amount_of_planes role = predicate argument_type = integer operation = object_member member_key = total_amount_of_planes field_source = component component = dillen.country.political_values field = values compare = source assignment_compare = ge scope_type = dillen.country }
+operator = { name = is_in_any_faction role = predicate argument_type = boolean predicate_body = { or = { predicate = { and = { predicate = { compare = { left = "$argument" op = eq right = yes } } predicate = { exists = { scope = { root = current steps = { relation = { type = dillen.country.in_faction direction = outgoing } } } } } } } predicate = { and = { predicate = { compare = { left = "$argument" op = eq right = no } } predicate = { not = { predicate = { exists = { scope = { root = current steps = { relation = { type = dillen.country.in_faction direction = outgoing } } } } } } } } } } } }
+operator = { name = is_subject role = predicate argument_type = boolean predicate_body = { or = { predicate = { and = { predicate = { compare = { left = "$argument" op = eq right = yes } } predicate = { exists = { scope = { root = current steps = { relation = { type = dillen.diplomacy.overlord direction = outgoing } } } } } } } predicate = { and = { predicate = { compare = { left = "$argument" op = eq right = no } } predicate = { not = { predicate = { exists = { scope = { root = current steps = { relation = { type = dillen.diplomacy.overlord direction = outgoing } } } } } } } } } } } }
+operator = { name = alliance_with role = predicate argument_type = string argument_roles = { FROM = action_source THIS = action_recipient } argument_component = dillen.country.identity argument_identity_field = source_tag predicate_body = { exists = { scope = { root = current required_entity_type = dillen.country steps = { relation = { type = dillen.diplomacy.alliance direction = outgoing } } } predicate = { and = { predicate = { compare = { left = { field = { source = component component = dillen.country.identity name = source_tag } } op = eq right = "$argument" } } predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active } } op = eq right = yes } } } } } } }
+operator = { name = total_amount_of_brigades role = predicate argument_type = integer predicate_body = { compare = { left = { aggregate = { reduce = count missing = fault scope = { root = current steps = { relation = { type = dillen.country.force_node direction = outgoing } } filters = { compare = { left = { field = { source = component component = dillen.force.node name = kind } } op = eq right = regiment } } } } } op = gte right = "$argument" } } }
+operator = { name = total_amount_of_ships role = predicate argument_type = integer predicate_body = { compare = { left = { aggregate = { reduce = count missing = fault scope = { root = current steps = { relation = { type = dillen.country.force_node direction = outgoing } } filters = { compare = { left = { field = { source = component component = dillen.force.node name = kind } } op = eq right = ship } } } } } op = gte right = "$argument" } } }
+operator = { name = lost_national role = predicate argument_type = decimal predicate_body = { exists = { scope = { root = current name = missing_core_country required_entity_type = dillen.country } predicate = { compare = { left = { aggregate = { reduce = count missing = fault scope = { root = named context = missing_core_country name = core_province steps = { relation = { type = dillen.country.core_on_region direction = outgoing } } where = { not = { predicate = { exists = { scope = { root = current name = core_owner steps = { relation = { type = dillen.country.owns_region direction = incoming } } } predicate = { compare = { left = { scope_value = missing_core_country } op = eq right = { scope_value = core_owner } } } } } } } } } } op = gte right = "$argument" } } } } }
+        operator = {
+            name = initialize_military role = effect argument_type = boolean
+            body = {
+                scope = { root = current }
+                require_trigger = yes
+                trigger = { compare = { left = "$argument" op = eq right = yes } }
+                blocks = {
+                    effect_block = {
+                        scope = {
+                            root = component_owners type = dillen.force.military name = unit
+                            filters = {
+                                compare = { left = { field = { source = component component = dillen.force.military name = initialized } } op = eq right = no }
+                                compare = { left = { object_contains = { object = { field = { source = component component = dillen.force.node name = values context = unit } } key = type } } op = eq right = yes }
+                                compare = { left = { field = { source = static_definition name = max_strength target = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = unit } } key = type value_kind = reference reference_kind = static_definition reference_type = dillen.unit.definition } } } } op = gte right = 0.0 }
+                                compare = { left = { field = { source = static_definition name = default_organisation target = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = unit } } key = type value_kind = reference reference_kind = static_definition reference_type = dillen.unit.definition } } } } op = gte right = 0.0 }
+                            }
+                        }
+                        sequence = {
+                            effect_block = {
+                                scope = { root = current }
+                                trigger = { and = {
+                                    predicate = { compare = { left = { object_get = { object = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.source.initialization name = history context = unit } } key = fields value_kind = object } } key = type value_kind = object } } key = status value_kind = string } } op = eq right = applied } }
+                                    predicate = { not = { predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.force.node name = values context = unit } } key = is_reserve } } op = eq right = yes } } } }
+                                } }
+                                effects = {
+                                    set_component_field = { target = unit component = dillen.force.node field = values value = { object_set = { object = { field = { source = component component = dillen.force.node name = values context = unit } } key = is_reserve value = no } } }
+                                    set_component_field = { target = unit component = dillen.force.node field = values value = { object_set = { object = { field = { source = component component = dillen.force.node name = values context = unit } } key = is_reserve_origin value = native_oob_default_nonreserve } } }
+                                }
+                            }
+                            set_component_field = { component = dillen.force.military field = strength value = { field = { source = static_definition name = max_strength target = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = unit } } key = type value_kind = reference reference_kind = static_definition reference_type = dillen.unit.definition } } } } }
+                            set_component_field = { component = dillen.force.military field = organisation value = { field = { source = static_definition name = default_organisation target = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = unit } } key = type value_kind = reference reference_kind = static_definition reference_type = dillen.unit.definition } } } } }
+                            set_component_field = { component = dillen.force.military field = strength_source value = definition.max_strength }
+                            set_component_field = { component = dillen.force.military field = organisation_source value = definition.default_organisation }
+                            effect_block = {
+                                scope = { root = current }
+                                trigger = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.force.node name = values context = unit } } key = strength } } op = eq right = yes } }
+                                effects = {
+                                    set_component_field = { component = dillen.force.military field = strength value = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = unit } } key = strength value_kind = decimal } } }
+                                    set_component_field = { component = dillen.force.military field = strength_source value = history.strength }
+                                }
+                            }
+                            effect_block = {
+                                scope = { root = current }
+                                trigger = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.force.node name = values context = unit } } key = organisation } } op = eq right = yes } }
+                                effects = {
+                                    set_component_field = { component = dillen.force.military field = organisation value = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = unit } } key = organisation value_kind = decimal } } }
+                                    set_component_field = { component = dillen.force.military field = organisation_source value = history.organisation }
+                                }
+                            }
+                            set_component_field = { component = dillen.force.military field = initialized value = yes }
+                        }
+                    }
+                }
+            }
+        }
+operator = { name = remove_brigade role = effect argument_type = string  body = {
+ scope = { root = current name = actor required_entity_type = dillen.country }
+ minimum_matches = 1 maximum_matches = 1
+  sequence = {
+set_component_field = { target = actor component = dillen.country.force_commands field = removed value = no }
+effect_block = {
+ scope = { root = named context = actor name = brigade steps = { relation = { type = dillen.country.force_node direction = outgoing } } }
+
+ trigger = { and = { predicate = { compare = { left = { field = { source = component component = dillen.country.force_commands name = removed context = actor } } op = eq right = no } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = brigade } } op = eq right = regiment } } predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.force.node name = values context = brigade } } key = name } } op = eq right = yes } } predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = brigade } } key = name value_kind = string } } op = eq right = "$argument" } } } }
+ sequence = {
+effect_block = {
+ scope = { root = named context = brigade name = parent steps = { relation = { type = dillen.force.parent direction = outgoing } } }
+ minimum_matches = 1 maximum_matches = 1
+  sequence = {
+destroy_entity = { target = brigade }
+effect_block = {
+ scope = { root = named context = parent name = parent }
+
+ trigger = { not = { predicate = { exists = { scope = { root = named context = parent name = remaining steps = { relation = { type = dillen.force.parent direction = incoming } } }  } } } }
+ sequence = {
+destroy_entity = { target = parent }
+ }
+}
+set_component_field = { target = actor component = dillen.country.force_commands field = removed value = yes }
+ }
+}
+ }
+}
+set_component_field = { target = actor component = dillen.country.force_commands field = removed value = no }
+ }
+} }
+operator = { name = industry role = effect argument_type = integer  body = {
+ scope = { root = current name = province required_entity_type = dillen.map.region }
+ minimum_matches = 1 maximum_matches = 1
+  sequence = {
+set_component_field = { target = province component = dillen.map.buildings field = levels value = { object_set = { object = { field = { source = component component = dillen.map.buildings name = levels context = province } } key = industry value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.map.buildings name = levels context = province } } key = industry value_kind = integer } } op = add right = "$argument" } } } } }
+ }
+} }
+operator = { name = create_alliance role = effect argument_type = string argument_roles = { FROM = action_source THIS = action_recipient } argument_component = dillen.country.identity argument_identity_field = source_tag argument_case = upper body = {
+ scope = { root = current name = actor required_entity_type = dillen.country }
+ minimum_matches = 1 maximum_matches = 1
+  sequence = {
+effect_block = {
+ scope = { root = entity_type type = dillen.country name = recipient filters = { compare = { left = { field = { source = component component = dillen.country.identity name = source_tag context = recipient } } op = eq right = "$argument" } } }
+ minimum_matches = 1 maximum_matches = 1 require_trigger = yes
+ trigger = { compare = { left = { scope_value = actor } op = ne right = { scope_value = recipient } } }
+ sequence = {
+effect_block = {
+ scope = { root = named context = actor name = actor }
+
+ trigger = { not = { predicate = { exists = { scope = { root = named context = actor name = member steps = { relation = { type = dillen.diplomacy.alliance direction = outgoing } } } predicate = { compare = { left = { scope_value = member } op = eq right = { scope_value = recipient } } } } } } }
+ sequence = {
+add_relation = { relation = dillen.diplomacy.alliance source = actor target = recipient }
+ }
+}
+effect_block = {
+ scope = { root = named context = recipient name = recipient }
+
+ trigger = { not = { predicate = { exists = { scope = { root = named context = recipient name = member steps = { relation = { type = dillen.diplomacy.alliance direction = outgoing } } } predicate = { compare = { left = { scope_value = member } op = eq right = { scope_value = actor } } } } } } }
+ sequence = {
+add_relation = { relation = dillen.diplomacy.alliance source = recipient target = actor }
+ }
+}
+ }
+}
+ }
+} }
+operator = { name = leave_alliance role = effect argument_type = string argument_roles = { FROM = action_source THIS = action_recipient } argument_component = dillen.country.identity argument_identity_field = source_tag argument_case = upper body = {
+ scope = { root = current name = actor required_entity_type = dillen.country }
+ minimum_matches = 1 maximum_matches = 1
+  sequence = {
+effect_block = {
+ scope = { root = entity_type type = dillen.country name = recipient filters = { compare = { left = { field = { source = component component = dillen.country.identity name = source_tag context = recipient } } op = eq right = "$argument" } } }
+ minimum_matches = 1 maximum_matches = 1
+  sequence = {
+effect_block = {
+ scope = { root = named context = actor name = actor }
+
+ trigger = { exists = { scope = { root = named context = actor name = member steps = { relation = { type = dillen.diplomacy.alliance direction = outgoing } } } predicate = { compare = { left = { scope_value = member } op = eq right = { scope_value = recipient } } } } }
+ sequence = {
+remove_relation = { relation = dillen.diplomacy.alliance source = actor target = recipient }
+ }
+}
+effect_block = {
+ scope = { root = named context = recipient name = recipient }
+
+ trigger = { exists = { scope = { root = named context = recipient name = member steps = { relation = { type = dillen.diplomacy.alliance direction = outgoing } } } predicate = { compare = { left = { scope_value = member } op = eq right = { scope_value = actor } } } } }
+ sequence = {
+remove_relation = { relation = dillen.diplomacy.alliance source = recipient target = actor }
+ }
+}
+ }
+}
+ }
+} }
+operator = { name = end_war role = effect argument_type = string argument_roles = { FROM = action_source THIS = action_recipient } argument_component = dillen.country.identity argument_identity_field = source_tag argument_case = upper body = {
+ scope = { root = current name = actor required_entity_type = dillen.country }
+ minimum_matches = 1 maximum_matches = 1
+  sequence = {
+effect_block = {
+ scope = { root = entity_type type = dillen.country name = recipient filters = { compare = { left = { field = { source = component component = dillen.country.identity name = source_tag context = recipient } } op = eq right = "$argument" } } }
+ minimum_matches = 1 maximum_matches = 1
+  sequence = {
+effect_block = {
+ scope = { root = named context = actor name = war steps = { relation = { types = { dillen.war.attacker dillen.war.defender } direction = incoming } } }
+
+ trigger = { or = { predicate = { and = { predicate = { exists = { scope = { root = named context = war name = member steps = { relation = { type = dillen.war.attacker direction = outgoing } } } predicate = { compare = { left = { scope_value = member } op = eq right = { scope_value = actor } } } } } predicate = { exists = { scope = { root = named context = war name = member steps = { relation = { type = dillen.war.defender direction = outgoing } } } predicate = { compare = { left = { scope_value = member } op = eq right = { scope_value = recipient } } } } } } } predicate = { and = { predicate = { exists = { scope = { root = named context = war name = member steps = { relation = { type = dillen.war.defender direction = outgoing } } } predicate = { compare = { left = { scope_value = member } op = eq right = { scope_value = actor } } } } } predicate = { exists = { scope = { root = named context = war name = member steps = { relation = { type = dillen.war.attacker direction = outgoing } } } predicate = { compare = { left = { scope_value = member } op = eq right = { scope_value = recipient } } } } } } } } }
+ sequence = {
+effect_block = {
+ scope = { root = current name = war } blocks = { effect_block = {
+ scope = { root = entity_type type = dillen.country name = participant where = { or = {
+ predicate = { compare = { left = { scope_value = participant } op = eq right = { scope_value = recipient } } }
+ predicate = { exists = {
+ scope = { root = current name = overlord steps = { relation = { type = dillen.diplomacy.overlord direction = outgoing } } }
+ predicate = { compare = { left = { scope_value = overlord } op = eq right = { scope_value = recipient } } }
+ } }
+ } } } minimum_matches = 1
+ sequence = { effect_block = { scope = { root = named context = war name = departing steps = { relation = { type = dillen.war.attacker direction = outgoing } } filters = { compare = { left = { scope_value = departing } op = eq right = { scope_value = participant } } } }
+ sequence = {
+ remove_relation = { relation = dillen.war.attacker source = war target = departing }
+ effect_block = { scope = { root = named context = war name = opponent steps = { relation = { type = dillen.war.defender direction = outgoing } } } trigger = { not = { predicate = { or = { predicate = { exists = { scope = { root = named context = departing steps = { relation = { type = dillen.war.attacker direction = incoming } } } predicate = { exists = { scope = { root = current steps = { relation = { type = dillen.war.defender direction = outgoing } } name = candidate } predicate = { compare = { left = { scope_value = candidate } op = eq right = { scope_value = opponent } } } } } } }
+predicate = { exists = { scope = { root = named context = departing steps = { relation = { type = dillen.war.defender direction = incoming } } } predicate = { exists = { scope = { root = current steps = { relation = { type = dillen.war.attacker direction = outgoing } } name = candidate } predicate = { compare = { left = { scope_value = candidate } op = eq right = { scope_value = opponent } } } } } } } } } } }
+ sequence = {
+ effect_block = { scope = { root = named context = opponent name = occupied steps = { relation = { type = dillen.country.controls_region direction = outgoing } } } trigger = { exists = { scope = { root = current steps = { relation = { type = dillen.country.owns_region direction = incoming } } name = candidate } predicate = { compare = { left = { scope_value = candidate } op = eq right = { scope_value = departing } } } } }
+ sequence = {
+ remove_relation = { relation = dillen.country.controls_region source = opponent target = occupied }
+ add_relation = { relation = dillen.country.controls_region source = departing target = occupied } } }
+ effect_block = { scope = { root = named context = departing name = occupied steps = { relation = { type = dillen.country.controls_region direction = outgoing } } } trigger = { exists = { scope = { root = current steps = { relation = { type = dillen.country.owns_region direction = incoming } } name = candidate } predicate = { compare = { left = { scope_value = candidate } op = eq right = { scope_value = opponent } } } } }
+ sequence = {
+ remove_relation = { relation = dillen.country.controls_region source = departing target = occupied }
+ add_relation = { relation = dillen.country.controls_region source = opponent target = occupied } } } } } } }
+effect_block = { scope = { root = named context = war name = departing steps = { relation = { type = dillen.war.defender direction = outgoing } } filters = { compare = { left = { scope_value = departing } op = eq right = { scope_value = participant } } } }
+ sequence = {
+ remove_relation = { relation = dillen.war.defender source = war target = departing }
+ effect_block = { scope = { root = named context = war name = opponent steps = { relation = { type = dillen.war.attacker direction = outgoing } } } trigger = { not = { predicate = { or = { predicate = { exists = { scope = { root = named context = departing steps = { relation = { type = dillen.war.attacker direction = incoming } } } predicate = { exists = { scope = { root = current steps = { relation = { type = dillen.war.defender direction = outgoing } } name = candidate } predicate = { compare = { left = { scope_value = candidate } op = eq right = { scope_value = opponent } } } } } } }
+predicate = { exists = { scope = { root = named context = departing steps = { relation = { type = dillen.war.defender direction = incoming } } } predicate = { exists = { scope = { root = current steps = { relation = { type = dillen.war.attacker direction = outgoing } } name = candidate } predicate = { compare = { left = { scope_value = candidate } op = eq right = { scope_value = opponent } } } } } } } } } } }
+ sequence = {
+ effect_block = { scope = { root = named context = opponent name = occupied steps = { relation = { type = dillen.country.controls_region direction = outgoing } } } trigger = { exists = { scope = { root = current steps = { relation = { type = dillen.country.owns_region direction = incoming } } name = candidate } predicate = { compare = { left = { scope_value = candidate } op = eq right = { scope_value = departing } } } } }
+ sequence = {
+ remove_relation = { relation = dillen.country.controls_region source = opponent target = occupied }
+ add_relation = { relation = dillen.country.controls_region source = departing target = occupied } } }
+ effect_block = { scope = { root = named context = departing name = occupied steps = { relation = { type = dillen.country.controls_region direction = outgoing } } } trigger = { exists = { scope = { root = current steps = { relation = { type = dillen.country.owns_region direction = incoming } } name = candidate } predicate = { compare = { left = { scope_value = candidate } op = eq right = { scope_value = opponent } } } } }
+ sequence = {
+ remove_relation = { relation = dillen.country.controls_region source = departing target = occupied }
+ add_relation = { relation = dillen.country.controls_region source = opponent target = occupied } } } } } } } } } }
+}
+ }
+}
+ }
+}
+ }
+} }
+operator = { name = war role = effect argument_type = string argument_roles = { FROM = action_source THIS = action_recipient } argument_component = dillen.country.identity argument_identity_field = source_tag argument_case = upper argument_field = target value_field = attacker_goal.casus_belli value_type = string body = {
+ scope = { root = current name = actor required_entity_type = dillen.country }
+ minimum_matches = 1 maximum_matches = 1
+  sequence = {
+effect_block = {
+ scope = { root = entity_type type = dillen.country name = recipient filters = { compare = { left = { field = { source = component component = dillen.country.identity name = source_tag context = recipient } } op = eq right = "$argument" } } }
+ minimum_matches = 1 maximum_matches = 1 require_trigger = yes
+ trigger = { and = { predicate = { compare = { left = { scope_value = actor } op = ne right = { scope_value = recipient } } } predicate = { compare = { left = "$value" op = eq right = conquer } } predicate = { not = { predicate = { exists = { scope = { root = named context = actor name = existing steps = { relation = { types = { dillen.war.attacker dillen.war.defender } direction = incoming } } } predicate = { or = { predicate = { and = { predicate = { exists = { scope = { root = named context = existing name = member steps = { relation = { type = dillen.war.attacker direction = outgoing } } } predicate = { compare = { left = { scope_value = member } op = eq right = { scope_value = actor } } } } } predicate = { exists = { scope = { root = named context = existing name = member steps = { relation = { type = dillen.war.defender direction = outgoing } } } predicate = { compare = { left = { scope_value = member } op = eq right = { scope_value = recipient } } } } } } } predicate = { and = { predicate = { exists = { scope = { root = named context = existing name = member steps = { relation = { type = dillen.war.defender direction = outgoing } } } predicate = { compare = { left = { scope_value = member } op = eq right = { scope_value = actor } } } } } predicate = { exists = { scope = { root = named context = existing name = member steps = { relation = { type = dillen.war.attacker direction = outgoing } } } predicate = { compare = { left = { scope_value = member } op = eq right = { scope_value = recipient } } } } } } } } } } } } } } }
+ sequence = {
+effect_block = {
+ scope = { root = role role = world name = world }
+ minimum_matches = 1 maximum_matches = 1
+  sequence = {
+set_component_field = { target = world component = dillen.world.instance_sequence field = next value = { binary = { left = { field = { source = component component = dillen.world.instance_sequence name = next context = world } } op = add right = 1 } } }
+instantiate_entity = { entity_type = dillen.war definition = dillen.war.runtime ordinal = { field = { source = component component = dillen.world.instance_sequence name = next context = world } } bind = war }
+set_component_field = { target = war component = dillen.war.state field = values value = { object = { field = { name = goal value = "$value" } field = { name = attacker value = { scope_value = actor } } field = { name = defender value = { scope_value = recipient } } } } }
+add_relation = { relation = dillen.war.attacker source = war target = actor }
+add_relation = { relation = dillen.war.defender source = war target = recipient }
+ }
+}
+ }
+}
+ }
+} }
+operator = { name = production_share role = effect argument_type = decimal body = { 
+ scope = { root = current name = country }
+ sequence = {
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { and = { predicate = { compare = { left = "$argument" op = gte right = 0.0 } } predicate = { compare = { left = "$argument" op = lte right = 1.0 } } } }
+ minimum_matches = 1 require_trigger = yes
+ sequence = {
+set_component_field = { target = country component = dillen.country.projects field = production_share value = "$argument" }
+ }
+}
+ }
+ } }
+operator = { name = research_allocation role = effect argument_type = decimal body = { 
+ scope = { root = current name = country }
+ sequence = {
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { compare = { left = "$argument" op = gte right = 0.0 } }
+ minimum_matches = 1 require_trigger = yes
+ sequence = {
+set_component_field = { target = country component = dillen.country.projects field = research_allocation value = "$argument" }
+ }
+}
+ }
+ } }
+operator = { name = queue_building role = effect argument_type = string body = {
+ scope = { root = current name = country required_entity_type = dillen.country }
+ minimum_matches = 1 maximum_matches = 1
+ sequence = {
+effect_block = {
+ scope = { root = static_definition_type definition_type = dillen.building.definition name = definition filters = { compare = { left = { field = { source = static_definition name = source_key context = definition } } op = eq right = "$argument" } } }
+  minimum_matches = 1 maximum_matches = 1
+ sequence = {
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { and = { predicate = { and = { predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = country } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = government_in_exile context = country } } op = eq right = no } } } } predicate = { not = { predicate = { exists = { scope = { root = named context = definition name = special_definition filters = { compare = { left = { field = { source = static_definition name = local_underground context = special_definition } } op = gt right = 0.0 } } }  } } } } predicate = { compare = { left = { field = { source = static_definition name = cost context = definition } } op = gt right = 0.0 } } predicate = { compare = { left = { field = { source = static_definition name = time context = definition } } op = gt right = 0 } } predicate = { compare = { left = 1 op = gt right = 0 } } predicate = { exists = { scope = { root = named context = definition name = checked_definition filters = { compare = { left = { field = { source = static_definition name = capital context = checked_definition } } op = eq right = yes } } }  } } } } minimum_matches = 1 require_trigger = yes
+ sequence = {
+set_component_field = { target = country component = dillen.country.projects field = production value = { list_append = { list = { field = { source = component component = dillen.country.projects name = production context = country } } value = { object = { field = { name = id value = { field = { source = component component = dillen.country.projects name = next_id context = country } } } field = { name = key value = "$argument" } field = { name = kind value = building } field = { name = remaining value = 1 } field = { name = progress value = 0.0 } field = { name = state value = queued } field = { name = manpower value = 0.0 } } } } } }
+set_component_field = { target = country component = dillen.country.projects field = next_id value = { binary = { left = { field = { source = component component = dillen.country.projects name = next_id context = country } } op = add right = 1 } } }
+ }
+}
+ }
+}
+ }
+} }
+operator = { name = queue_building_at role = effect argument_type = integer argument_field = province value_field = building value_type = string body = {
+ scope = { root = current name = country required_entity_type = dillen.country }
+ minimum_matches = 1 maximum_matches = 1
+ sequence = {
+effect_block = {
+ scope = { root = static_definition_type definition_type = dillen.building.definition name = definition filters = { compare = { left = { field = { source = static_definition name = source_key context = definition } } op = eq right = "$value" } } }
+  minimum_matches = 1 maximum_matches = 1
+ sequence = {
+effect_block = {
+ scope = { root = named context = country name = site steps = { relation = { type = dillen.country.owns_region direction = outgoing } } filters = { compare = { left = { field = { source = component component = dillen.map.geography name = source_id context = site } } op = eq right = "$argument" } } }
+ trigger = { and = { predicate = { and = { predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = country } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = government_in_exile context = country } } op = eq right = no } } } } predicate = { not = { predicate = { exists = { scope = { root = named context = definition name = special_definition filters = { compare = { left = { field = { source = static_definition name = local_underground context = special_definition } } op = gt right = 0.0 } } }  } } } } predicate = { compare = { left = { field = { source = static_definition name = cost context = definition } } op = gt right = 0.0 } } predicate = { compare = { left = { field = { source = static_definition name = time context = definition } } op = gt right = 0 } } predicate = { compare = { left = 1 op = gt right = 0 } } predicate = { and = { predicate = { exists = { scope = { root = named context = country name = owner_site steps = { relation = { type = dillen.country.owns_region direction = outgoing } } } predicate = { compare = { left = { scope_value = owner_site } op = eq right = { scope_value = site } } } } } predicate = { exists = { scope = { root = named context = country name = controlled_site steps = { relation = { type = dillen.country.controls_region direction = outgoing } } } predicate = { compare = { left = { scope_value = controlled_site } op = eq right = { scope_value = site } } } } } predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea context = site } } op = eq right = 0 } } predicate = { or = { predicate = { not = { predicate = { exists = { scope = { root = named context = definition name = checked_definition filters = { compare = { left = { field = { source = static_definition name = port context = checked_definition } } op = eq right = yes } } }  } } } } predicate = { exists = { scope = { root = named context = site name = port steps = { relation = { type = dillen.map.port_sea direction = outgoing } } }  } } } } predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.map.buildings name = levels context = site } } key = "$value" value_kind = integer  default = 0 } } op = lt right = { field = { source = static_definition name = max_level context = definition } } } } } } } } minimum_matches = 1 maximum_matches = 1 require_trigger = yes
+ sequence = {
+set_component_field = { target = country component = dillen.country.production field = scratch value = { object = { field = { name = queued value = 0 } field = { name = merge_id value = 0 } field = { name = layers value = 1 } } } }
+effect_block = {
+ scope = { root = collection name = queued collection = { field = { source = component component = dillen.country.projects name = production context = country } } }
+ trigger = { and = { predicate = { compare = { left = { object_contains = { object = { object_get = { object = { scope_value = queued } key = value value_kind = object   } } key = province } } op = eq right = yes } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = queued } key = value value_kind = object   } } key = province value_kind = reference reference_kind = entity reference_type = dillen.map.region  } } op = eq right = { scope_value = site } } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = queued } key = value value_kind = object   } } key = key value_kind = string   } } op = eq right = "$value" } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = queued } key = value value_kind = object   } } key = kind value_kind = string  default = building } } op = eq right = building } } } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.production field = scratch value = { object_set = { object = { field = { source = component component = dillen.country.production name = scratch context = country } } key = queued value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.production name = scratch context = country } } key = queued value_kind = integer   } } op = add right = { object_get = { object = { object_get = { object = { scope_value = queued } key = value value_kind = object   } } key = remaining value_kind = integer  default = 1 } } } } } } }
+set_component_field = { target = country component = dillen.country.production field = scratch value = { object_set = { object = { field = { source = component component = dillen.country.production name = scratch context = country } } key = merge_id value = { object_get = { object = { object_get = { object = { scope_value = queued } key = value value_kind = object   } } key = id value_kind = integer   } } } } }
+ }
+}
+set_component_field = { target = country component = dillen.country.production field = scratch value = { object_set = { object = { field = { source = component component = dillen.country.production name = scratch context = country } } key = layers value = { binary = { left = 1 op = min right = { binary = { left = { binary = { left = { field = { source = static_definition name = max_level context = definition } } op = sub right = { object_get = { object = { field = { source = component component = dillen.map.buildings name = levels context = site } } key = "$value" value_kind = integer  default = 0 } } } } op = sub right = { object_get = { object = { field = { source = component component = dillen.country.production name = scratch context = country } } key = queued value_kind = integer   } } } } } } } } }
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.production name = scratch context = country } } key = layers value_kind = integer   } } op = gt right = 0 } } minimum_matches = 1 require_trigger = yes
+ sequence = {
+set_component_field = { target = country component = dillen.country.projects field = next_production value = { list = {} } }
+effect_block = {
+ scope = { root = collection name = queued collection = { field = { source = component component = dillen.country.projects name = production context = country } } }
+
+ sequence = {
+set_component_field = { target = country component = dillen.country.projects field = work value = { object_get = { object = { scope_value = queued } key = value value_kind = object   } } }
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.projects name = work context = country } } key = id value_kind = integer   } } op = eq right = { object_get = { object = { field = { source = component component = dillen.country.production name = scratch context = country } } key = merge_id value_kind = integer   } } } }
+ sequence = {
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { not = { predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.projects name = work context = country } } key = kind } } op = eq right = yes } } } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.projects field = work value = { object_set = { object = { field = { source = component component = dillen.country.projects name = work context = country } } key = kind value = building } } }
+ }
+}
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { not = { predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.projects name = work context = country } } key = remaining } } op = eq right = yes } } } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.projects field = work value = { object_set = { object = { field = { source = component component = dillen.country.projects name = work context = country } } key = remaining value = 1 } } }
+ }
+}
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { not = { predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.projects name = work context = country } } key = manpower } } op = eq right = yes } } } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.projects field = work value = { object_set = { object = { field = { source = component component = dillen.country.projects name = work context = country } } key = manpower value = 0.0 } } }
+ }
+}
+set_component_field = { target = country component = dillen.country.projects field = work value = { object_set = { object = { field = { source = component component = dillen.country.projects name = work context = country } } key = remaining value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.projects name = work context = country } } key = remaining value_kind = integer   } } op = add right = { object_get = { object = { field = { source = component component = dillen.country.production name = scratch context = country } } key = layers value_kind = integer   } } } } } } }
+ }
+}
+set_component_field = { target = country component = dillen.country.projects field = next_production value = { list_append = { list = { field = { source = component component = dillen.country.projects name = next_production context = country } } value = { field = { source = component component = dillen.country.projects name = work context = country } } } } }
+ }
+}
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.production name = scratch context = country } } key = merge_id value_kind = integer   } } op = eq right = 0 } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.projects field = next_production value = { list_append = { list = { field = { source = component component = dillen.country.projects name = next_production context = country } } value = { object = { field = { name = id value = { field = { source = component component = dillen.country.projects name = next_id context = country } } } field = { name = key value = "$value" } field = { name = kind value = building } field = { name = remaining value = { object_get = { object = { field = { source = component component = dillen.country.production name = scratch context = country } } key = layers value_kind = integer   } } } field = { name = progress value = 0.0 } field = { name = state value = queued } field = { name = manpower value = 0.0 } field = { name = province value = { scope_value = site } } } } } } }
+set_component_field = { target = country component = dillen.country.projects field = next_id value = { binary = { left = { field = { source = component component = dillen.country.projects name = next_id context = country } } op = add right = 1 } } }
+ }
+}
+set_component_field = { target = country component = dillen.country.projects field = production value = { field = { source = component component = dillen.country.projects name = next_production context = country } } }
+set_component_field = { target = country component = dillen.country.projects field = next_production value = { list = {} } }
+set_component_field = { target = country component = dillen.country.projects field = work value = { object = {} } }
+set_component_field = { target = country component = dillen.country.production field = scratch value = { object = {} } }
+ }
+}
+ }
+}
+ }
+}
+ }
+} }
+operator = { name = queue_research role = effect argument_type = string body = {
+ scope = { root = current name = country }
+ sequence = {
+effect_block = {
+ scope = { root = static_definition_type definition_type = dillen.technology.definition name = definition filters = { compare = { left = { field = { source = static_definition name = source_key context = definition } } op = eq right = "$argument" } } }
+ minimum_matches = 1 maximum_matches = 1
+ sequence = {
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { and = {
+    predicate = { not = { predicate = { exists = { scope = { root = collection name = queued collection = { field = { source = component component = dillen.country.projects name = research context = country } } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = queued } key = value value_kind = object } } key = key value_kind = string } } op = eq right = "$argument" } } } } } }
+    predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = "$argument" } } op = eq right = yes } }
+    predicate = { and = { predicate = { or = { predicate = { and = { predicate = { compare = { left = { field = { source = static_definition name = max_level context = definition } } op = eq right = 0 } } predicate = { compare = { left = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = "$argument" value_kind = integer } } op = add right = 1 } } op = lte right = 1 } } } } predicate = { and = { predicate = { compare = { left = { field = { source = static_definition name = max_level context = definition } } op = ne right = 0 } } predicate = { compare = { left = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = "$argument" value_kind = integer } } op = add right = 1 } } op = lte right = { field = { source = static_definition name = max_level context = definition } } } } } } } } predicate = { or = { predicate = { compare = { left = { field = { source = static_definition name = additional_offset context = definition } } op = ne right = 0 } } predicate = { and = { predicate = { compare = { left = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = "$argument" value_kind = integer } } op = add right = 1 } } op = gte right = 0 } } predicate = { compare = { left = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = "$argument" value_kind = integer } } op = add right = 1 } } op = lte right = 1 } } } } } } } }
+    predicate = { all = {
+     scope = { root = collection name = admission_bonus_group collection = { field = { source = static_definition name = research_bonus_from context = definition } } }
+     predicate = { all = {
+      scope = { root = collection name = admission_bonus collection = { object_get = { object = { scope_value = admission_bonus_group } key = value value_kind = object } } }
+      predicate = { and = { predicate = { compare = { left = { aggregate = { reduce = count scope = { root = static_definition_type definition_type = dillen.technology.category_group name = admission_category_group filters = { compare = { left = { field = { source = static_definition name = source_key context = admission_category_group } } op = ne right = folders } } where = { exists = { scope = { root = collection name = admission_category collection = { field = { source = static_definition name = members context = admission_category_group } } } predicate = { compare = { left = { object_get = { object = { scope_value = admission_category } key = value value_kind = string } } op = eq right = { object_get = { object = { scope_value = admission_bonus } key = key value_kind = string } } } } } } } } } op = eq right = 1 } } predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.projects name = knowledge context = country } } key = { object_get = { object = { scope_value = admission_bonus } key = key value_kind = string } } } } op = eq right = yes } } } }
+     } }
+    } }
+    predicate = { and = { predicate = { compare = { left = { aggregate = { reduce = count scope = { root = static_definition_type definition_type = dillen.technology.category_group name = admission_category_group filters = { compare = { left = { field = { source = static_definition name = source_key context = admission_category_group } } op = ne right = folders } } where = { exists = { scope = { root = collection name = admission_category collection = { field = { source = static_definition name = members context = admission_category_group } } } predicate = { compare = { left = { object_get = { object = { scope_value = admission_category } key = value value_kind = string } } op = eq right = { field = { source = static_definition name = on_completion context = definition } } } } } } } } } op = eq right = 1 } } predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.projects name = knowledge context = country } } key = { field = { source = static_definition name = on_completion context = definition } } } } op = eq right = yes } } } }
+    predicate = { and = { predicate = { all = { scope = { root = collection name = allow_check_group collection = { field = { source = static_definition name = allow context = definition } } } predicate = { all = { scope = { root = collection name = allow_check_member_1 collection = { object_get = { object = { scope_value = allow_check_group } key = value value_kind = object } } } predicate = { or = { predicate = { and = { predicate = { or = { predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = advanced_aircraft_design } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = aeroengine } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = airplane_spray } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = amphibious_assault_units } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = amphibious_invasion_craft } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = amphibious_invasion_technology } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = art_carriage_sights } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = bacterial_canister } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = basic_aeroengine } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = basic_aircraft_machinegun } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = basic_bomb } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = basic_four_engine_airframe } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = basic_medium_fueltank } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = basic_single_engine_airframe } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = basic_small_fueltank } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = basic_strategic_bomber } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = basic_twin_engine_airframe } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = battlecruiser_technology } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = battleship_antiaircraft } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = battleship_armour } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = battleship_engine } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = battleship_technology } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = bioaerosol } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = biological_warfare_agent } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = cag_development } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = capitalship_armament } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = carrier_technology } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = cas_development } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = cavalry_at } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = cavalry_guns } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = cavalry_smallarms } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = cavalry_support } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = central_planning } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = chemical_engineering_foundation } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = chemical_warfare_agents } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = civil_nuclear_research } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = coastguardship_technology } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = da_bomb } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = depth_charge } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = destroyer_technology } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = engineer_brigade_activation } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = escort_carrier_technology } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = flyingbomb_development } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = flyingrocket_development } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = gun_base } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = heavy_tank_armour } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = heavy_tank_brigade } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = heavy_tank_engine } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = heavy_tank_gun } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = heavy_tank_reliability } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = heavycruiser_technology } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = helecopters } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = industral_efficiency } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = industral_production } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = infantry_activation } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = infantry_at } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = infantry_guns } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = infantry_support } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = large_airsearch_radar } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = large_front } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = lightcruiser_technology } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = lighttank_armour } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = lighttank_brigade } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = lighttank_engine } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = lighttank_gun } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = lighttank_reliability } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = marine_infantry } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = mechanized_offensive } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = medium_airsearch_radar } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = medium_bomb } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = militia_at } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = militia_guns } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = militia_smallarms } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = militia_support } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = mobile_warfare } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = mortorised_infantry } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = nav_development } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = nuclear_weapon_development } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = paratrooper_infantry } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = peoples_army } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = poison_smoke_releaser } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = radar } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = radio_technology } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = rocket_art } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = rocket_engine } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = single_engine_aircraft_armament } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = single_engine_aircraft_design } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = single_engine_airframe } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = small_airsearch_radar } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = small_fueltank } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = smallarms_technology } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = strategic_rocket_development } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = strategicrocket_engine } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = strategicrocket_structure } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = submarine_antiaircraft } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = submarine_engine } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = submarine_hull } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = submarine_modern_modification } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = submarine_technology } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = submarine_torpedoes } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = super_heavy_tank_brigade } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = tactical_command_structure } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = tank_armour } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = tank_brigade } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = tank_engine } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = tank_gun } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = tank_reliability } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = theoretical_basis_of_microbiology } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = theorical_jet_engine } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = torpedoboat_technology } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = toxicology_research } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = twin_engine_aircraft_design } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = twin_engine_airframe } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = atomic_research } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = battlefleet_concentration_doctrine } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = carrier_group_doctrine } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = census_tabulation_machine } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = destroyer_escort_role } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = electronic_mechanical_egineering } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = fleet_auxiliary_carrier_doctrine } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = fleet_auxiliary_submarine_doctrine } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = isotope_seperation } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = light_cruiser_escort_role } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = mechnical_computing_machine } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = nuclear_research } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = rocket_tests } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = sea_lane_defence } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = submarine_crew_training } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = trade_interdiction_submarine_doctrine } } } } predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } } } op = eq right = yes } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = value value_kind = integer } } op = eq right = { object_get = { object = { scope_value = allow_check_member_1 } key = value value_kind = integer } } } } predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } value_kind = integer } } op = eq right = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } value_kind = integer } } } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = or } } predicate = { all = { scope = { root = collection name = allow_check_or_block_2 collection = { object_get = { object = { scope_value = allow_check_member_1 } key = value value_kind = list } } } predicate = { all = { scope = { root = collection name = allow_check_member_3 collection = { object_get = { object = { scope_value = allow_check_or_block_2 } key = value value_kind = object } } } predicate = { or = { predicate = { and = { predicate = { or = { predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_3 } key = key value_kind = string } } op = eq right = basic_aeroengine } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_3 } key = key value_kind = string } } op = eq right = battlecruiser_technology } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_3 } key = key value_kind = string } } op = eq right = battleship_technology } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_3 } key = key value_kind = string } } op = eq right = carrier_technology } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_3 } key = key value_kind = string } } op = eq right = destroyer_technology } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_3 } key = key value_kind = string } } op = eq right = heavycruiser_technology } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_3 } key = key value_kind = string } } op = eq right = lightcruiser_technology } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_3 } key = key value_kind = string } } op = eq right = single_engine_aircraft_design } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_3 } key = key value_kind = string } } op = eq right = twin_engine_aircraft_design } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_3 } key = key value_kind = string } } op = eq right = mechnical_computing_machine } } } } predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { object_get = { object = { scope_value = allow_check_member_3 } key = key value_kind = string } } } } op = eq right = yes } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_3 } key = value value_kind = integer } } op = eq right = { object_get = { object = { scope_value = allow_check_member_3 } key = value value_kind = integer } } } } predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { object_get = { object = { scope_value = allow_check_member_3 } key = key value_kind = string } } value_kind = integer } } op = eq right = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { object_get = { object = { scope_value = allow_check_member_3 } key = key value_kind = string } } value_kind = integer } } } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_3 } key = key value_kind = string } } op = eq right = and } } predicate = { all = { scope = { root = collection name = allow_check_and_block_4 collection = { object_get = { object = { scope_value = allow_check_member_3 } key = value value_kind = list } } } predicate = { all = { scope = { root = collection name = allow_check_member_5 collection = { object_get = { object = { scope_value = allow_check_and_block_4 } key = value value_kind = object } } } predicate = { or = { predicate = { and = { predicate = { or = { predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_5 } key = key value_kind = string } } op = eq right = heavy_ship_communications } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_5 } key = key value_kind = string } } op = eq right = largewarship_radar } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_5 } key = key value_kind = string } } op = eq right = light_ship_communications } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_5 } key = key value_kind = string } } op = eq right = radar } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_5 } key = key value_kind = string } } op = eq right = smallwarship_radar } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_5 } key = key value_kind = string } } op = eq right = electronic_computing_machine } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_5 } key = key value_kind = string } } op = eq right = smallwarship_asw } } } } predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { object_get = { object = { scope_value = allow_check_member_5 } key = key value_kind = string } } } } op = eq right = yes } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_5 } key = value value_kind = integer } } op = eq right = { object_get = { object = { scope_value = allow_check_member_5 } key = value value_kind = integer } } } } predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { object_get = { object = { scope_value = allow_check_member_5 } key = key value_kind = string } } value_kind = integer } } op = eq right = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { object_get = { object = { scope_value = allow_check_member_5 } key = key value_kind = string } } value_kind = integer } } } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_5 } key = key value_kind = string } } op = eq right = not } } predicate = { all = { scope = { root = collection name = allow_check_not_block_6 collection = { object_get = { object = { scope_value = allow_check_member_5 } key = value value_kind = list } } } predicate = { all = { scope = { root = collection name = allow_check_member_7 collection = { object_get = { object = { scope_value = allow_check_not_block_6 } key = value value_kind = object } } } predicate = { and = { predicate = { or = { predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_7 } key = key value_kind = string } } op = eq right = heavy_ship_communications } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_7 } key = key value_kind = string } } op = eq right = largewarship_radar } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_7 } key = key value_kind = string } } op = eq right = light_ship_communications } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_7 } key = key value_kind = string } } op = eq right = smallwarship_radar } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_7 } key = key value_kind = string } } op = eq right = decryption_machine } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_7 } key = key value_kind = string } } op = eq right = encryption_machine } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_7 } key = key value_kind = string } } op = eq right = smallwarship_asw } } } } predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { object_get = { object = { scope_value = allow_check_member_7 } key = key value_kind = string } } } } op = eq right = yes } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_7 } key = value value_kind = integer } } op = eq right = { object_get = { object = { scope_value = allow_check_member_7 } key = value value_kind = integer } } } } predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { object_get = { object = { scope_value = allow_check_member_7 } key = key value_kind = string } } value_kind = integer } } op = eq right = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { object_get = { object = { scope_value = allow_check_member_7 } key = key value_kind = string } } value_kind = integer } } } } } } } } } } } } } } } } } } } } } } } } } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = and } } predicate = { all = { scope = { root = collection name = allow_check_and_block_8 collection = { object_get = { object = { scope_value = allow_check_member_1 } key = value value_kind = list } } } predicate = { all = { scope = { root = collection name = allow_check_member_9 collection = { object_get = { object = { scope_value = allow_check_and_block_8 } key = value value_kind = object } } } predicate = { and = { predicate = { or = { predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_9 } key = key value_kind = string } } op = eq right = battlecruiser_technology } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_9 } key = key value_kind = string } } op = eq right = battleship_technology } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_9 } key = key value_kind = string } } op = eq right = carrier_technology } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_9 } key = key value_kind = string } } op = eq right = destroyer_technology } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_9 } key = key value_kind = string } } op = eq right = heavycruiser_technology } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_9 } key = key value_kind = string } } op = eq right = lightcruiser_armour } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_9 } key = key value_kind = string } } op = eq right = lightcruiser_engine } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_9 } key = key value_kind = string } } op = eq right = lightcruiser_maingun } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_9 } key = key value_kind = string } } op = eq right = lightcruiser_secondarygun } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_9 } key = key value_kind = string } } op = eq right = lightcruiser_technology } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_9 } key = key value_kind = string } } op = eq right = smallnaval_armour } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_9 } key = key value_kind = string } } op = eq right = smallnaval_engine } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_9 } key = key value_kind = string } } op = eq right = smallnaval_gun } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_9 } key = key value_kind = string } } op = eq right = smallnaval_torpedo } } } } predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { object_get = { object = { scope_value = allow_check_member_9 } key = key value_kind = string } } } } op = eq right = yes } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_9 } key = value value_kind = integer } } op = eq right = { object_get = { object = { scope_value = allow_check_member_9 } key = value value_kind = integer } } } } predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { object_get = { object = { scope_value = allow_check_member_9 } key = key value_kind = string } } value_kind = integer } } op = eq right = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { object_get = { object = { scope_value = allow_check_member_9 } key = key value_kind = string } } value_kind = integer } } } } } } } } } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = any_owned_province } } predicate = { all = { scope = { root = collection name = allow_check_any_owned_province_block_10 collection = { object_get = { object = { scope_value = allow_check_member_1 } key = value value_kind = list } } } predicate = { all = { scope = { root = collection name = allow_check_member_11 collection = { object_get = { object = { scope_value = allow_check_any_owned_province_block_10 } key = value value_kind = object } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_11 } key = key value_kind = string } } op = eq right = has_building } } predicate = { compare = { left = { aggregate = { reduce = count scope = { root = static_definition_type definition_type = dillen.building.definition name = allow_building_definition_12 filters = { compare = { left = { field = { source = static_definition name = source_key context = allow_building_definition_12 } } op = eq right = { object_get = { object = { scope_value = allow_check_member_11 } key = value value_kind = string } } } } } } } op = eq right = 1 } } } } } } } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = num_of_ports } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = value value_kind = integer } } op = eq right = { object_get = { object = { scope_value = allow_check_member_1 } key = value value_kind = integer } } } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = key value_kind = string } } op = eq right = total_ic } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = allow_check_member_1 } key = value value_kind = integer } } op = eq right = { object_get = { object = { scope_value = allow_check_member_1 } key = value value_kind = integer } } } } predicate = { compare = { left = { field = { source = component component = dillen.country.daily name = ic context = country } } op = eq right = { field = { source = component component = dillen.country.daily name = ic context = country } } } } } } } } } } } } } } predicate = { all = { scope = { root = collection name = allow_eval_group collection = { field = { source = static_definition name = allow context = definition } } } predicate = { all = { scope = { root = collection name = allow_eval_member_13 collection = { object_get = { object = { scope_value = allow_eval_group } key = value value_kind = object } } } predicate = { or = { predicate = { and = { predicate = { or = { predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = advanced_aircraft_design } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = aeroengine } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = airplane_spray } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = amphibious_assault_units } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = amphibious_invasion_craft } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = amphibious_invasion_technology } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = art_carriage_sights } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = bacterial_canister } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = basic_aeroengine } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = basic_aircraft_machinegun } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = basic_bomb } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = basic_four_engine_airframe } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = basic_medium_fueltank } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = basic_single_engine_airframe } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = basic_small_fueltank } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = basic_strategic_bomber } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = basic_twin_engine_airframe } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = battlecruiser_technology } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = battleship_antiaircraft } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = battleship_armour } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = battleship_engine } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = battleship_technology } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = bioaerosol } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = biological_warfare_agent } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = cag_development } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = capitalship_armament } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = carrier_technology } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = cas_development } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = cavalry_at } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = cavalry_guns } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = cavalry_smallarms } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = cavalry_support } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = central_planning } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = chemical_engineering_foundation } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = chemical_warfare_agents } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = civil_nuclear_research } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = coastguardship_technology } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = da_bomb } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = depth_charge } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = destroyer_technology } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = engineer_brigade_activation } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = escort_carrier_technology } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = flyingbomb_development } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = flyingrocket_development } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = gun_base } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = heavy_tank_armour } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = heavy_tank_brigade } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = heavy_tank_engine } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = heavy_tank_gun } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = heavy_tank_reliability } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = heavycruiser_technology } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = helecopters } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = industral_efficiency } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = industral_production } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = infantry_activation } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = infantry_at } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = infantry_guns } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = infantry_support } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = large_airsearch_radar } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = large_front } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = lightcruiser_technology } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = lighttank_armour } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = lighttank_brigade } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = lighttank_engine } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = lighttank_gun } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = lighttank_reliability } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = marine_infantry } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = mechanized_offensive } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = medium_airsearch_radar } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = medium_bomb } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = militia_at } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = militia_guns } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = militia_smallarms } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = militia_support } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = mobile_warfare } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = mortorised_infantry } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = nav_development } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = nuclear_weapon_development } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = paratrooper_infantry } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = peoples_army } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = poison_smoke_releaser } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = radar } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = radio_technology } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = rocket_art } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = rocket_engine } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = single_engine_aircraft_armament } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = single_engine_aircraft_design } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = single_engine_airframe } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = small_airsearch_radar } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = small_fueltank } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = smallarms_technology } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = strategic_rocket_development } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = strategicrocket_engine } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = strategicrocket_structure } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = submarine_antiaircraft } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = submarine_engine } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = submarine_hull } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = submarine_modern_modification } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = submarine_technology } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = submarine_torpedoes } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = super_heavy_tank_brigade } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = tactical_command_structure } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = tank_armour } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = tank_brigade } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = tank_engine } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = tank_gun } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = tank_reliability } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = theoretical_basis_of_microbiology } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = theorical_jet_engine } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = torpedoboat_technology } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = toxicology_research } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = twin_engine_aircraft_design } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = twin_engine_airframe } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = atomic_research } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = battlefleet_concentration_doctrine } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = carrier_group_doctrine } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = census_tabulation_machine } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = destroyer_escort_role } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = electronic_mechanical_egineering } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = fleet_auxiliary_carrier_doctrine } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = fleet_auxiliary_submarine_doctrine } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = isotope_seperation } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = light_cruiser_escort_role } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = mechnical_computing_machine } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = nuclear_research } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = rocket_tests } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = sea_lane_defence } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = submarine_crew_training } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = trade_interdiction_submarine_doctrine } } } } predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } } } op = eq right = yes } } predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } value_kind = integer } } op = gte right = { object_get = { object = { scope_value = allow_eval_member_13 } key = value value_kind = integer } } } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = or } } predicate = { all = { scope = { root = collection name = allow_eval_or_block_14 collection = { object_get = { object = { scope_value = allow_eval_member_13 } key = value value_kind = list } } } predicate = { exists = { scope = { root = collection name = allow_eval_member_15 collection = { object_get = { object = { scope_value = allow_eval_or_block_14 } key = value value_kind = object } } } predicate = { or = { predicate = { and = { predicate = { or = { predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_15 } key = key value_kind = string } } op = eq right = basic_aeroengine } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_15 } key = key value_kind = string } } op = eq right = battlecruiser_technology } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_15 } key = key value_kind = string } } op = eq right = battleship_technology } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_15 } key = key value_kind = string } } op = eq right = carrier_technology } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_15 } key = key value_kind = string } } op = eq right = destroyer_technology } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_15 } key = key value_kind = string } } op = eq right = heavycruiser_technology } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_15 } key = key value_kind = string } } op = eq right = lightcruiser_technology } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_15 } key = key value_kind = string } } op = eq right = single_engine_aircraft_design } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_15 } key = key value_kind = string } } op = eq right = twin_engine_aircraft_design } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_15 } key = key value_kind = string } } op = eq right = mechnical_computing_machine } } } } predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { object_get = { object = { scope_value = allow_eval_member_15 } key = key value_kind = string } } } } op = eq right = yes } } predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { object_get = { object = { scope_value = allow_eval_member_15 } key = key value_kind = string } } value_kind = integer } } op = gte right = { object_get = { object = { scope_value = allow_eval_member_15 } key = value value_kind = integer } } } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_15 } key = key value_kind = string } } op = eq right = and } } predicate = { exists = { scope = { root = collection name = allow_eval_and_block_16 collection = { object_get = { object = { scope_value = allow_eval_member_15 } key = value value_kind = list } } } predicate = { all = { scope = { root = collection name = allow_eval_member_17 collection = { object_get = { object = { scope_value = allow_eval_and_block_16 } key = value value_kind = object } } } predicate = { or = { predicate = { and = { predicate = { or = { predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_17 } key = key value_kind = string } } op = eq right = heavy_ship_communications } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_17 } key = key value_kind = string } } op = eq right = largewarship_radar } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_17 } key = key value_kind = string } } op = eq right = light_ship_communications } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_17 } key = key value_kind = string } } op = eq right = radar } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_17 } key = key value_kind = string } } op = eq right = smallwarship_radar } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_17 } key = key value_kind = string } } op = eq right = electronic_computing_machine } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_17 } key = key value_kind = string } } op = eq right = smallwarship_asw } } } } predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { object_get = { object = { scope_value = allow_eval_member_17 } key = key value_kind = string } } } } op = eq right = yes } } predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { object_get = { object = { scope_value = allow_eval_member_17 } key = key value_kind = string } } value_kind = integer } } op = gte right = { object_get = { object = { scope_value = allow_eval_member_17 } key = value value_kind = integer } } } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_17 } key = key value_kind = string } } op = eq right = not } } predicate = { all = { scope = { root = collection name = allow_eval_not_block_18 collection = { object_get = { object = { scope_value = allow_eval_member_17 } key = value value_kind = list } } } predicate = { not = { predicate = { all = { scope = { root = collection name = allow_eval_member_19 collection = { object_get = { object = { scope_value = allow_eval_not_block_18 } key = value value_kind = object } } } predicate = { and = { predicate = { or = { predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_19 } key = key value_kind = string } } op = eq right = heavy_ship_communications } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_19 } key = key value_kind = string } } op = eq right = largewarship_radar } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_19 } key = key value_kind = string } } op = eq right = light_ship_communications } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_19 } key = key value_kind = string } } op = eq right = smallwarship_radar } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_19 } key = key value_kind = string } } op = eq right = decryption_machine } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_19 } key = key value_kind = string } } op = eq right = encryption_machine } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_19 } key = key value_kind = string } } op = eq right = smallwarship_asw } } } } predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { object_get = { object = { scope_value = allow_eval_member_19 } key = key value_kind = string } } } } op = eq right = yes } } predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { object_get = { object = { scope_value = allow_eval_member_19 } key = key value_kind = string } } value_kind = integer } } op = gte right = { object_get = { object = { scope_value = allow_eval_member_19 } key = value value_kind = integer } } } } } } } } } } } } } } } } } } } } } } } } } } } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = and } } predicate = { all = { scope = { root = collection name = allow_eval_and_block_20 collection = { object_get = { object = { scope_value = allow_eval_member_13 } key = value value_kind = list } } } predicate = { all = { scope = { root = collection name = allow_eval_member_21 collection = { object_get = { object = { scope_value = allow_eval_and_block_20 } key = value value_kind = object } } } predicate = { and = { predicate = { or = { predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_21 } key = key value_kind = string } } op = eq right = battlecruiser_technology } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_21 } key = key value_kind = string } } op = eq right = battleship_technology } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_21 } key = key value_kind = string } } op = eq right = carrier_technology } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_21 } key = key value_kind = string } } op = eq right = destroyer_technology } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_21 } key = key value_kind = string } } op = eq right = heavycruiser_technology } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_21 } key = key value_kind = string } } op = eq right = lightcruiser_armour } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_21 } key = key value_kind = string } } op = eq right = lightcruiser_engine } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_21 } key = key value_kind = string } } op = eq right = lightcruiser_maingun } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_21 } key = key value_kind = string } } op = eq right = lightcruiser_secondarygun } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_21 } key = key value_kind = string } } op = eq right = lightcruiser_technology } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_21 } key = key value_kind = string } } op = eq right = smallnaval_armour } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_21 } key = key value_kind = string } } op = eq right = smallnaval_engine } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_21 } key = key value_kind = string } } op = eq right = smallnaval_gun } } predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_21 } key = key value_kind = string } } op = eq right = smallnaval_torpedo } } } } predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { object_get = { object = { scope_value = allow_eval_member_21 } key = key value_kind = string } } } } op = eq right = yes } } predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { object_get = { object = { scope_value = allow_eval_member_21 } key = key value_kind = string } } value_kind = integer } } op = gte right = { object_get = { object = { scope_value = allow_eval_member_21 } key = value value_kind = integer } } } } } } } } } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = any_owned_province } } predicate = { all = { scope = { root = collection name = allow_eval_any_owned_province_block_22 collection = { object_get = { object = { scope_value = allow_eval_member_13 } key = value value_kind = list } } } predicate = { exists = { scope = { root = named context = country name = allow_owned_province_23 steps = { relation = { type = dillen.country.owns_region direction = outgoing } } } predicate = { all = { scope = { root = collection name = allow_eval_member_24 collection = { object_get = { object = { scope_value = allow_eval_any_owned_province_block_22 } key = value value_kind = object } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_24 } key = key value_kind = string } } op = eq right = has_building } } predicate = { and = { predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.map.buildings name = levels context = allow_owned_province_23 } } key = { object_get = { object = { scope_value = allow_eval_member_24 } key = value value_kind = string } } } } op = eq right = yes } } predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.map.buildings name = levels context = allow_owned_province_23 } } key = { object_get = { object = { scope_value = allow_eval_member_24 } key = value value_kind = string } } value_kind = integer } } op = gt right = 0 } } } } } } } } } } } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = num_of_ports } } predicate = { compare = { left = { aggregate = { reduce = count scope = { root = named context = country name = allow_port_province_25 steps = { relation = { type = dillen.country.owns_region direction = outgoing } } where = { and = { predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.map.buildings name = levels context = allow_port_province_25 } } key = naval_base } } op = eq right = yes } } predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.map.buildings name = levels context = allow_port_province_25 } } key = naval_base value_kind = integer } } op = gt right = 0 } } } } } } } op = gte right = { object_get = { object = { scope_value = allow_eval_member_13 } key = value value_kind = integer } } } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = key value_kind = string } } op = eq right = total_ic } } predicate = { compare = { left = { field = { source = component component = dillen.country.daily name = ic context = country } } op = gte right = { binary = { left = { object_get = { object = { scope_value = allow_eval_member_13 } key = value value_kind = integer } } op = mul right = 1.0 } } } } } } } } } } } } } }
+ } }
+ minimum_matches = 1 require_trigger = yes
+ sequence = {
+set_component_field = { target = country component = dillen.country.projects field = research value = { list_append = { list = { field = { source = component component = dillen.country.projects name = research context = country } } value = { object = { field = { name = id value = { field = { source = component component = dillen.country.projects name = next_id context = country } } } field = { name = key value = "$argument" } field = { name = progress value = { object_get = { object = { field = { source = component component = dillen.country.projects name = research_progress context = country } } key = "$argument" value_kind = decimal default = 0.0 } } } } } } } }
+set_component_field = { target = country component = dillen.country.projects field = research_progress value = { object_erase = { object = { field = { source = component component = dillen.country.projects name = research_progress context = country } } key = "$argument" } } }
+set_component_field = { target = country component = dillen.country.projects field = next_id value = { binary = { left = { field = { source = component component = dillen.country.projects name = next_id context = country } } op = add right = 1 } } }
+ }
+}
+ }
+}
+ }
+} }
+operator = { name = cancel_project role = effect argument_type = integer body = {
+ scope = { root = current name = country }
+ sequence = {
+set_component_field = { target = country component = dillen.country.projects field = next_production value = { list = {} } }
+effect_block = {
+ scope = { root = collection name = item collection = { field = { source = component component = dillen.country.projects name = production context = country } } }
+ trigger = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = item } key = value value_kind = object } } key = id value_kind = integer } } op = ne right = "$argument" } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.projects field = next_production value = { list_append = { list = { field = { source = component component = dillen.country.projects name = next_production context = country } } value = { object_get = { object = { scope_value = item } key = value value_kind = object } } } } }
+ }
+}
+set_component_field = { target = country component = dillen.country.projects field = production value = { field = { source = component component = dillen.country.projects name = next_production context = country } } }
+set_component_field = { target = country component = dillen.country.projects field = next_production value = { list = {} } }
+set_component_field = { target = country component = dillen.country.projects field = next_research value = { list = {} } }
+effect_block = {
+ scope = { root = collection name = item collection = { field = { source = component component = dillen.country.projects name = research context = country } } }
+ trigger = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = item } key = value value_kind = object } } key = id value_kind = integer } } op = eq right = "$argument" } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.projects field = research_progress value = { object_set = { object = { field = { source = component component = dillen.country.projects name = research_progress context = country } } key = { object_get = { object = { object_get = { object = { scope_value = item } key = value value_kind = object } } key = key value_kind = string } } value = { object_get = { object = { object_get = { object = { scope_value = item } key = value value_kind = object } } key = progress value_kind = decimal } } } } }
+ }
+}
+effect_block = {
+ scope = { root = collection name = item collection = { field = { source = component component = dillen.country.projects name = research context = country } } }
+ trigger = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = item } key = value value_kind = object } } key = id value_kind = integer } } op = ne right = "$argument" } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.projects field = next_research value = { list_append = { list = { field = { source = component component = dillen.country.projects name = next_research context = country } } value = { object_get = { object = { scope_value = item } key = value value_kind = object } } } } }
+ }
+}
+set_component_field = { target = country component = dillen.country.projects field = research value = { field = { source = component component = dillen.country.projects name = next_research context = country } } }
+set_component_field = { target = country component = dillen.country.projects field = next_research value = { list = {} } }
+ }
+} }
         pattern = events/**/*.txt
         content_type = game.event_text
         mode = document_or_tokens
@@ -73,11 +575,325 @@ source_layout = {
                 cardinality = exactly_one
                 missing = fault
             }
+            context_role = {
+                name = action_province entity_type = dillen.map.region
+                cardinality = zero_or_one missing = missing
+            }
+        }
+        operator = {
+            name = year role = predicate argument_type = integer
+            predicate_body = {
+                exists = {
+                    scope = { root = component_owners type = dillen.world.clock }
+                    predicate = { compare = {
+                        left = { calendar = {
+                            part = year
+                            units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar } } } }
+                            units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar } } } }
+                            month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar } } } }
+                            initialized = { field = { source = component component = dillen.world.clock name = initialized } }
+                            origin_units = { field = { source = component component = dillen.world.clock name = origin_units } }
+                            origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick } }
+                        } }
+                        op = gte
+                        right = { constant = "$argument" }
+                    } }
+                }
+            }
+        }
+        operator = {
+            name = month role = predicate argument_type = integer
+            predicate_body = {
+                exists = {
+                    scope = { root = component_owners type = dillen.world.clock }
+                    predicate = { compare = {
+                        left = { calendar = {
+                            part = month
+                            units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar } } } }
+                            units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar } } } }
+                            month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar } } } }
+                            initialized = { field = { source = component component = dillen.world.clock name = initialized } }
+                            origin_units = { field = { source = component component = dillen.world.clock name = origin_units } }
+                            origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick } }
+                        } }
+                        op = gte
+                        right = { constant = "$argument" }
+                    } }
+                }
+            }
+        }
+        operator = {
+            name = date role = predicate argument_type = string
+            predicate_body = {
+                exists = {
+                    scope = { root = component_owners type = dillen.world.clock }
+                    predicate = { compare = {
+                        left = { calendar = {
+                            part = units
+                            units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar } } } }
+                            units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar } } } }
+                            month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar } } } }
+                            initialized = { field = { source = component component = dillen.world.clock name = initialized } }
+                            origin_units = { field = { source = component component = dillen.world.clock name = origin_units } }
+                            origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick } }
+                        } }
+                        op = gte
+                        right = { calendar_date = { units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar } } } }
+                            units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar } } } }
+                            month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar } } } } value = { constant = "$argument" } } }
+                    } }
+                }
+            }
+        }
+        operator = {
+            name = country_event role = effect argument_type = string
+            body = {
+                scope = { root = current required_entity_type = dillen.country }
+                effects = { call_context = {
+                    namespace = dillen.events identity = { constant = "$argument" }
+                    if_eligible = yes
+                      roles = { action_source = "@subject" action_recipient = "@target" world = world }
+                } }
+            }
+        }
+        operator = {
+            name = province_event role = effect argument_type = string
+            body = {
+                scope = { root = current required_entity_type = dillen.map.region }
+                effects = { call_context = {
+                    namespace = dillen.events identity = { constant = "$argument" } if_eligible = yes
+                    roles = { action_source = "@subject_if_type_matches" action_source_province = "@subject_if_type_matches" action_province = "@target" world = world }
+                } }
+            }
+        }
+        operator = {
+            name = any_neighbor_province role = predicate_scope quantifier = exists
+            path = {
+                scope = { root = current required_entity_type = dillen.map.region }
+                scope = { root = current steps = { relation = { type = dillen.map.borders direction = outgoing } } }
+            }
+            path = {
+                scope = { root = current required_entity_type = dillen.map.region }
+                scope = { root = current steps = { relation = { type = dillen.map.borders direction = incoming } } }
+            }
+            path = {
+                scope = { root = current required_entity_type = dillen.map.region }
+                scope = { root = current steps = { relation = { type = dillen.map.connection direction = outgoing } } }
+            }
+            path = {
+                scope = { root = current required_entity_type = dillen.map.region }
+                scope = { root = current steps = { relation = { type = dillen.map.connection direction = incoming } } }
+            }
+        }
+        operator = {
+            name = air_base role = predicate argument_type = integer operation = object_member member_key = air_base
+            field_source = component component = dillen.map.buildings field = levels
+            compare = source assignment_compare = ge scope_type = dillen.map.region
+        }
+        operator = {
+            name = naval_base role = predicate argument_type = integer operation = object_member member_key = naval_base
+            field_source = component component = dillen.map.buildings field = levels
+            compare = source assignment_compare = ge scope_type = dillen.map.region
+        }
+        operator = {
+            name = coastal_fort role = predicate argument_type = integer operation = object_member member_key = coastal_fort
+            field_source = component component = dillen.map.buildings field = levels
+            compare = source assignment_compare = ge scope_type = dillen.map.region
+        }
+        operator = {
+            name = anti_air role = predicate argument_type = integer operation = object_member member_key = anti_air
+            field_source = component component = dillen.map.buildings field = levels
+            compare = source assignment_compare = ge scope_type = dillen.map.region
+        }
+        operator = {
+            name = radar_station role = predicate argument_type = integer operation = object_member member_key = radar_station
+            field_source = component component = dillen.map.buildings field = levels
+            compare = source assignment_compare = ge scope_type = dillen.map.region
+        }
+        operator = {
+            name = underground role = predicate argument_type = integer operation = object_member member_key = underground
+            field_source = component component = dillen.map.buildings field = levels
+            compare = source assignment_compare = ge scope_type = dillen.map.region
+        }
+        operator = {
+            name = nuclear_reactor role = predicate argument_type = integer operation = object_member member_key = nuclear_reactor
+            field_source = component component = dillen.map.buildings field = levels
+            compare = source assignment_compare = ge scope_type = dillen.map.region
+        }
+        operator = {
+            name = rocket_test role = predicate argument_type = integer operation = object_member member_key = rocket_test
+            field_source = component component = dillen.map.buildings field = levels
+            compare = source assignment_compare = ge scope_type = dillen.map.region
+        }
+        operator = {
+            name = industry role = predicate argument_type = integer operation = object_member member_key = industry
+            field_source = component component = dillen.map.buildings field = levels
+            compare = source assignment_compare = ge scope_type = dillen.map.region
+        }
+        operator = {
+            name = infra role = predicate argument_type = integer operation = object_member member_key = infra
+            field_source = component component = dillen.map.buildings field = levels
+            compare = source assignment_compare = ge scope_type = dillen.map.region
+        }
+        operator = {
+            name = energy role = predicate argument_type = decimal operation = object_member member_key = energy
+            field_source = component component = dillen.country.stockpiles field = amounts
+            compare = source assignment_compare = ge scope_type = dillen.country
+        }
+        operator = {
+            name = government_in_exile role = predicate argument_type = boolean
+            field_source = component component = dillen.country.lifecycle field = government_in_exile compare = eq
+            scope_type = dillen.country
+        }
+        operator = {
+            name = country_by_key
+            role = predicate_scope
+            root = entity_type
+            query_type = dillen.country
+            key_pattern = "[A-Za-z]{3}"
+            key_type = string
+            key_case = upper
+            identity_component = dillen.country.identity
+            identity_field = source_tag
+            filter_component = dillen.country.lifecycle
+            filter_field = active
+            quantifier = exists
+        }
+        operator = {
+            name = any_owned_province
+            role = predicate_scope
+            quantifier = exists
+            path = {
+                scope = { root = current required_entity_type = dillen.country }
+                scope = { root = current steps = { relation = { type = dillen.country.owns_region direction = outgoing } } }
+            }
+            path = {
+                scope = { root = current required_entity_type = dillen.country }
+                scope = { root = current steps = { relation = { type = dillen.country.controls_region direction = outgoing } } }
+            }
+        }
+        operator = {
+            name = any_neighbor_country
+            role = predicate_scope
+            quantifier = exists
+            path = {
+                scope = { root = current name = neighbor_origin required_entity_type = dillen.country }
+                scope = {
+                    root = current
+                    steps = { relation = { type = dillen.country.controls_region direction = outgoing } }
+                    filters = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea } } op = eq right = 0 } }
+                }
+                scope = {
+                    root = current
+                    steps = { relation = { type = dillen.map.borders direction = outgoing } }
+                    filters = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea } } op = eq right = 0 } }
+                }
+                scope = {
+                    root = current
+                    steps = { relation = { type = dillen.country.controls_region direction = incoming } }
+                    filters = {
+                        compare = { left = { field = { source = component component = dillen.country.lifecycle name = active } } op = eq right = yes }
+                        compare = { left = { scope_value = current } op = ne right = { scope_value = neighbor_origin } }
+                    }
+                }
+            }
+            path = {
+                scope = { root = current name = neighbor_origin required_entity_type = dillen.country }
+                scope = {
+                    root = current
+                    steps = { relation = { type = dillen.country.controls_region direction = outgoing } }
+                    filters = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea } } op = eq right = 0 } }
+                }
+                scope = {
+                    root = current
+                    steps = { relation = { type = dillen.map.borders direction = incoming } }
+                    filters = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea } } op = eq right = 0 } }
+                }
+                scope = {
+                    root = current
+                    steps = { relation = { type = dillen.country.controls_region direction = incoming } }
+                    filters = {
+                        compare = { left = { field = { source = component component = dillen.country.lifecycle name = active } } op = eq right = yes }
+                        compare = { left = { scope_value = current } op = ne right = { scope_value = neighbor_origin } }
+                    }
+                }
+            }
+            path = {
+                scope = { root = current name = neighbor_origin required_entity_type = dillen.country }
+                scope = { root = current steps = { relation = { type = dillen.country.controls_region direction = outgoing } }
+                    filters = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea } } op = eq right = 0 } } }
+                scope = { root = current steps = { relation = { type = dillen.map.land_connection direction = outgoing } }
+                    filters = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea } } op = eq right = 0 } } }
+                scope = { root = current steps = { relation = { type = dillen.country.controls_region direction = incoming } }
+                    filters = {
+                        compare = { left = { field = { source = component component = dillen.country.lifecycle name = active } } op = eq right = yes }
+                        compare = { left = { scope_value = current } op = ne right = { scope_value = neighbor_origin } }
+                    } }
+            }
+            path = {
+                scope = { root = current name = neighbor_origin required_entity_type = dillen.country }
+                scope = { root = current steps = { relation = { type = dillen.country.controls_region direction = outgoing } }
+                    filters = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea } } op = eq right = 0 } } }
+                scope = { root = current steps = { relation = { type = dillen.map.land_connection direction = incoming } }
+                    filters = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea } } op = eq right = 0 } } }
+                scope = { root = current steps = { relation = { type = dillen.country.controls_region direction = incoming } }
+                    filters = {
+                        compare = { left = { field = { source = component component = dillen.country.lifecycle name = active } } op = eq right = yes }
+                        compare = { left = { scope_value = current } op = ne right = { scope_value = neighbor_origin } }
+                    } }
+            }
+        }
+        operator = {
+            name = province_by_key
+            role = predicate_scope
+            root = entity_type
+            query_type = dillen.map.region
+            key_pattern = "[0-9]+"
+            key_type = integer
+            identity_component = dillen.map.geography
+            identity_field = source_id
+            quantifier = exists
+        }
+        operator = {
+            name = native_area_members
+            role = predicate_scope
+            root = entity_type
+            query_type = dillen.map.area
+            key_pattern = ".+"
+            key_type = string
+            key_definition_type = dillen.map.area.definition
+            key_definition_prefix = dillen.map.area.definition.
+            key_definition_field = source_key
+            key_definition_encoding = escaped
+            identity_component = dillen.map.area.identity
+            identity_field = source_key
+            members_relation = dillen.map.area.member
+            members_direction = outgoing
+            quantifier = all
+            require_nonempty = yes
+        }
+        operator = {
+            name = exists
+            role = predicate
+            argument_type = string
+            predicate_body = {
+                exists = {
+                    scope = {
+                        root = entity_type type = dillen.country
+                        filters = {
+                            compare = { left = { field = { source = component component = dillen.country.identity name = source_tag } } op = eq right = "$argument" }
+                            compare = { left = { field = { source = component component = dillen.country.lifecycle name = active } } op = eq right = yes }
+                        }
+                    }
+                }
+            }
         }
         operator = {
             name = tag
             role = predicate
             argument_type = string
+            argument_roles = { FROM = action_source THIS = action_recipient }
+            argument_component = dillen.country.identity argument_identity_field = source_tag
             field_source = component
             component = dillen.country.identity
             field = source_tag
@@ -110,6 +926,8 @@ source_layout = {
             name = controlled_by
             role = predicate
             argument_type = string
+            argument_roles = { FROM = action_source THIS = action_recipient }
+            argument_component = dillen.country.identity argument_identity_field = source_tag
             operation = related_field
             relation = dillen.country.controls_region
             direction = incoming
@@ -122,6 +940,8 @@ source_layout = {
             name = owned_by
             role = predicate
             argument_type = string
+            argument_roles = { FROM = action_source THIS = action_recipient }
+            argument_component = dillen.country.identity argument_identity_field = source_tag
             operation = related_field
             relation = dillen.country.owns_region
             direction = incoming
@@ -143,6 +963,11 @@ source_layout = {
             compare = eq
         }
         operator = {
+            name = capital role = predicate argument_type = integer
+            operation = related_field relation = dillen.country.capital_region direction = outgoing
+            field_source = component component = dillen.map.geography field = source_id compare = eq
+        }
+        operator = {
             name = controls
             role = predicate
             argument_type = integer
@@ -155,9 +980,29 @@ source_layout = {
             compare = eq
         }
         operator = {
+            name = war_with role = predicate argument_type = string
+            argument_roles = { FROM = action_source THIS = action_recipient }
+            argument_component = dillen.country.identity argument_identity_field = source_tag
+            predicate_body = { exists = {
+                scope = { root = current required_entity_type = dillen.country }
+                predicate = { or = {
+                    predicate = { exists = { scope = { root = current steps = { relation = { type = dillen.war.attacker direction = incoming } } name = war } predicate = { exists = { scope = { root = current steps = { relation = { type = dillen.war.defender direction = outgoing } } } predicate = { and = {
+ predicate = { compare = { left = { field = { source = component component = dillen.country.identity name = source_tag } } op = eq right = "$argument" } }
+ predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active } } op = eq right = yes } }
+ } } } } } }
+                    predicate = { exists = { scope = { root = current steps = { relation = { type = dillen.war.defender direction = incoming } } name = war } predicate = { exists = { scope = { root = current steps = { relation = { type = dillen.war.attacker direction = outgoing } } } predicate = { and = {
+ predicate = { compare = { left = { field = { source = component component = dillen.country.identity name = source_tag } } op = eq right = "$argument" } }
+ predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active } } op = eq right = yes } }
+ } } } } } }
+                } }
+            } }
+        }
+        operator = {
             name = faction
             role = predicate
             argument_type = string
+            argument_roles = { THIS = recipient_faction }
+            argument_component = dillen.faction.identity argument_identity_field = identifier
             operation = related_field
             relation = dillen.country.in_faction
             direction = outgoing
@@ -202,6 +1047,54 @@ source_layout = {
             scope_type = dillen.person
         }
         operator = {
+            name = foreign_minister role = predicate argument_type = integer operation = related_field
+            relation = dillen.country.foreign_minister direction = outgoing
+            field_source = component component = dillen.person.identity field = source_id
+            compare = eq scope_type = dillen.person
+        }
+        operator = {
+            name = armament_minister role = predicate argument_type = integer operation = related_field
+            relation = dillen.country.armament_minister direction = outgoing
+            field_source = component component = dillen.person.identity field = source_id
+            compare = eq scope_type = dillen.person
+        }
+        operator = {
+            name = minister_of_security role = predicate argument_type = integer operation = related_field
+            relation = dillen.country.minister_of_security direction = outgoing
+            field_source = component component = dillen.person.identity field = source_id
+            compare = eq scope_type = dillen.person
+        }
+        operator = {
+            name = minister_of_intelligence role = predicate argument_type = integer operation = related_field
+            relation = dillen.country.minister_of_intelligence direction = outgoing
+            field_source = component component = dillen.person.identity field = source_id
+            compare = eq scope_type = dillen.person
+        }
+        operator = {
+            name = chief_of_staff role = predicate argument_type = integer operation = related_field
+            relation = dillen.country.chief_of_staff direction = outgoing
+            field_source = component component = dillen.person.identity field = source_id
+            compare = eq scope_type = dillen.person
+        }
+        operator = {
+            name = chief_of_army role = predicate argument_type = integer operation = related_field
+            relation = dillen.country.chief_of_army direction = outgoing
+            field_source = component component = dillen.person.identity field = source_id
+            compare = eq scope_type = dillen.person
+        }
+        operator = {
+            name = chief_of_navy role = predicate argument_type = integer operation = related_field
+            relation = dillen.country.chief_of_navy direction = outgoing
+            field_source = component component = dillen.person.identity field = source_id
+            compare = eq scope_type = dillen.person
+        }
+        operator = {
+            name = chief_of_air role = predicate argument_type = integer operation = related_field
+            relation = dillen.country.chief_of_air direction = outgoing
+            field_source = component component = dillen.person.identity field = source_id
+            compare = eq scope_type = dillen.person
+        }
+        operator = {
             name = ai
             role = predicate
             argument_type = boolean
@@ -240,6 +1133,7 @@ source_layout = {
         }
         operator = { name = FROM role = effect_scope root = role role_name = action_source }
         operator = { name = THIS role = effect_scope root = role role_name = action_recipient }
+        operator = { name = limit role = effect_filter }
         operator = {
             name = dissent
             role = predicate
@@ -250,6 +1144,73 @@ source_layout = {
             compare = source
             assignment_compare = ge
             scope_type = dillen.country
+        }
+        operator = {
+            name = has_country_modifier role = predicate argument_type = string
+            predicate_body = { exists = {
+                scope = { root = current name = modifier_owner required_entity_type = dillen.country }
+                predicate = { or = {
+                    predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.modifiers name = permanent context = modifier_owner } } key = "$argument" } } op = eq right = yes } }
+                    predicate = { exists = { scope = { root = component_owners type = dillen.world.clock name = clock }
+                        predicate = { compare = { left = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.modifiers name = timed context = modifier_owner } } key = "$argument" value_kind = object default = { object = {} } } } key = expires_units value_kind = integer default = -1 } } op = gte right = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = clock } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = clock } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = clock } } } } } }
+                    } }
+                } }
+            } }
+        }
+        operator = {
+            name = add_country_modifier role = effect argument_type = string argument_field = name
+            value_field = duration value_type = integer
+            body = {
+                scope = { root = current name = modifier_owner required_entity_type = dillen.country
+                    filters = { compare = { left = "$value" op = gte right = -1 } }
+                }
+                minimum_matches = 1 maximum_matches = 1
+                blocks = { effect_block = {
+                    scope = { root = static_definition_type definition_type = dillen.event_modifier.definition name = modifier_definition
+                        filters = { compare = { left = { field = { source = static_definition name = source_key } } op = eq right = "$argument" } }
+                    }
+                    minimum_matches = 1 maximum_matches = 1
+                    blocks = { effect_block = {
+                        scope = { root = component_owners type = dillen.world.clock name = clock }
+                        minimum_matches = 1 maximum_matches = 1
+                        blocks = { effect_block = {
+                            scope = { root = current }
+                            trigger = { not = { predicate = { or = { predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.modifiers name = permanent context = modifier_owner } } key = "$argument" } } op = eq right = yes } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.modifiers name = timed context = modifier_owner } } key = "$argument" value_kind = object default = { object = {} } } } key = expires_units value_kind = integer default = -1 } } op = gte right = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = clock } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = clock } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = clock } } } } } } } } } }
+                            blocks = {
+                                effect_block = {
+                                    scope = { root = current }
+                                    trigger = { compare = { left = "$value" op = eq right = -1 } }
+                                    effects = { set_component_field = { target = modifier_owner component = dillen.country.modifiers field = permanent value = { object_set = { object = { field = { source = component component = dillen.country.modifiers name = permanent context = modifier_owner } } key = "$argument" value = { scope_value = modifier_definition } } } } set_component_field = { target = modifier_owner component = dillen.country.modifiers field = timed value = { object_erase = { object = { field = { source = component component = dillen.country.modifiers name = timed context = modifier_owner } } key = "$argument" } } } }
+                                }
+                                effect_block = {
+                                    scope = { root = current }
+                                    trigger = { compare = { left = "$value" op = gte right = 0 } }
+                                    effects = { set_component_field = {
+                                        target = modifier_owner component = dillen.country.modifiers field = timed
+                                        value = { object_set = {
+                                            object = { field = { source = component component = dillen.country.modifiers name = timed context = modifier_owner } } key = "$argument"
+                                            value = { object = {
+                                                field = { name = definition value = { scope_value = modifier_definition } }
+                                                field = { name = expires_units value = { binary = { left = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = clock } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = clock } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = clock } } } } op = add right = { binary = { left = "$value" op = mul right = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } } } } } }
+                                            } }
+                                        } }
+                                    } }
+                                }
+                            }
+                        } }
+                    } }
+                } }
+            }
+        }
+        operator = {
+            name = remove_country_modifier role = effect argument_type = string
+            body = {
+                scope = { root = current name = modifier_owner required_entity_type = dillen.country }
+                effects = {
+                    set_component_field = { component = dillen.country.modifiers field = permanent value = { object_erase = { object = { field = { source = component component = dillen.country.modifiers name = permanent context = modifier_owner } } key = "$argument" } } }
+                    set_component_field = { target = modifier_owner component = dillen.country.modifiers field = timed value = { object_erase = { object = { field = { source = component component = dillen.country.modifiers name = timed context = modifier_owner } } key = "$argument" } } }
+                }
+            }
         }
         operator = {
             name = has_country_flag
@@ -398,10 +1359,353 @@ source_layout = {
             field = variables
         }
         operator = {
+            name = add_core role = effect argument_type = string argument_case = upper
+            argument_pattern = "[A-Za-z]{3}"
+            argument_roles = { FROM = action_source THIS = action_recipient }
+            argument_component = dillen.country.identity argument_identity_field = source_tag
+            body = {
+                scope = { root = current name = core_province required_entity_type = dillen.map.region }
+                minimum_matches = 1 maximum_matches = 1
+                blocks = {
+                    effect_block = {
+                        scope = {
+                            root = entity_type type = dillen.country name = core_country
+                            filters = { compare = { left = { field = { source = component component = dillen.country.identity name = source_tag } } op = eq right = "$argument" } }
+                        }
+                        minimum_matches = 1 maximum_matches = 1
+                        blocks = {
+                            effect_block = {
+                                scope = { root = current }
+                                trigger = { not = { predicate = { exists = { scope = { root = current steps = { relation = { type = dillen.country.core_on_region direction = outgoing } }
+                                    filters = { compare = { left = { scope_value = current } op = eq right = { scope_value = core_province } } } } } } } }
+                                effects = { add_relation = { relation = dillen.country.core_on_region source = core_country target = core_province } }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        operator = {
+            name = remove_core role = effect argument_type = string argument_case = upper
+            argument_pattern = "[A-Za-z]{3}"
+            argument_roles = { FROM = action_source THIS = action_recipient }
+            argument_component = dillen.country.identity argument_identity_field = source_tag
+            body = {
+                scope = { root = current name = core_province required_entity_type = dillen.map.region }
+                minimum_matches = 1 maximum_matches = 1
+                blocks = {
+                    effect_block = {
+                        scope = {
+                            root = entity_type type = dillen.country name = core_country
+                            filters = { compare = { left = { field = { source = component component = dillen.country.identity name = source_tag } } op = eq right = "$argument" } }
+                        }
+                        minimum_matches = 1 maximum_matches = 1
+                        blocks = {
+                            effect_block = {
+                                scope = { root = current }
+                                trigger = { exists = { scope = { root = current steps = { relation = { type = dillen.country.core_on_region direction = outgoing } }
+                                    filters = { compare = { left = { scope_value = current } op = eq right = { scope_value = core_province } } } } } }
+                                effects = { remove_relation = { relation = dillen.country.core_on_region source = core_country target = core_province } }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        operator = {
+            name = add_core role = effect argument_type = integer argument_pattern = "[0-9]+"
+            body = {
+                scope = { root = current name = core_country required_entity_type = dillen.country }
+                minimum_matches = 1 maximum_matches = 1
+                blocks = {
+                    effect_block = {
+                        scope = {
+                            root = entity_type type = dillen.map.region name = core_province
+                            filters = { compare = { left = { field = { source = component component = dillen.map.geography name = source_id } } op = eq right = "$argument" } }
+                        }
+                        minimum_matches = 1 maximum_matches = 1
+                        blocks = {
+                            effect_block = {
+                                scope = { root = current }
+                                trigger = { not = { predicate = { exists = { scope = { root = named context = core_country
+                                    steps = { relation = { type = dillen.country.core_on_region direction = outgoing } }
+                                    filters = { compare = { left = { scope_value = current } op = eq right = { scope_value = core_province } } }
+                                } } } } }
+                                effects = { add_relation = { relation = dillen.country.core_on_region source = core_country target = core_province } }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        operator = {
+            name = remove_core role = effect argument_type = integer argument_pattern = "[0-9]+"
+            body = {
+                scope = { root = current name = core_country required_entity_type = dillen.country }
+                minimum_matches = 1 maximum_matches = 1
+                blocks = {
+                    effect_block = {
+                        scope = {
+                            root = entity_type type = dillen.map.region name = core_province
+                            filters = { compare = { left = { field = { source = component component = dillen.map.geography name = source_id } } op = eq right = "$argument" } }
+                        }
+                        minimum_matches = 1 maximum_matches = 1
+                        blocks = {
+                            effect_block = {
+                                scope = { root = current }
+                                trigger = { exists = { scope = { root = named context = core_country
+                                    steps = { relation = { type = dillen.country.core_on_region direction = outgoing } }
+                                    filters = { compare = { left = { scope_value = current } op = eq right = { scope_value = core_province } } }
+                                } } }
+                                effects = { remove_relation = { relation = dillen.country.core_on_region source = core_country target = core_province } }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        operator = {
+            name = any_owned role = effect_scope
+            path = {
+                scope = { root = current required_entity_type = dillen.country }
+                scope = { root = current required_entity_type = dillen.map.region
+                    steps = { relation = { types = { dillen.country.owns_region dillen.country.controls_region } direction = outgoing } }
+                }
+            }
+        }
+        operator = {
+            name = any_owned_province role = effect_scope
+            path = {
+                scope = { root = current required_entity_type = dillen.country }
+                scope = { root = current required_entity_type = dillen.map.region
+                    steps = { relation = { types = { dillen.country.owns_region dillen.country.controls_region } direction = outgoing } }
+                }
+            }
+        }
+        operator = {
+            name = native_area_effect_members role = effect_scope
+            root = entity_type query_type = dillen.map.area
+            key_pattern = ".+" key_type = string
+            key_definition_type = dillen.map.area.definition
+            key_definition_prefix = dillen.map.area.definition.
+            key_definition_field = source_key key_definition_encoding = escaped
+            identity_component = dillen.map.area.identity identity_field = source_key
+            members_relation = dillen.map.area.member members_direction = outgoing
+        }
+        operator = {
+            name = secede_province role = effect argument_type = string argument_case = upper
+            argument_roles = { FROM = action_source THIS = action_recipient }
+            argument_component = dillen.country.identity argument_identity_field = source_tag
+            body = {
+                scope = { root = current name = transfer_province required_entity_type = dillen.map.region }
+                minimum_matches = 1 maximum_matches = 1
+                require_trigger = yes
+                trigger = { compare = {
+                    left = { binary = {
+                        left = { aggregate = { scope = { root = current steps = { relation = { type = dillen.country.controls_region direction = incoming } } } reduce = count missing = fault } }
+                        op = add
+                        right = { aggregate = { scope = { root = current steps = { relation = { type = dillen.rebel.controls_region direction = incoming } } } reduce = count missing = fault } }
+                    } }
+                    op = lte right = 1
+                } }
+                blocks = {
+                    effect_block = {
+                        scope = {
+                            root = entity_type type = dillen.country name = transfer_recipient
+                            filters = { compare = { left = { field = { source = component component = dillen.country.identity name = source_tag } } op = eq right = "$argument" } }
+                        }
+                        minimum_matches = 1 maximum_matches = 1
+                        sequence = {
+                            effect_block = {
+                                scope = { root = named context = transfer_province name = previous_owner
+                                    steps = { relation = { type = dillen.country.owns_region direction = incoming } } }
+                                maximum_matches = 1
+                                sequence = {
+                                    remove_relation = { relation = dillen.country.owns_region source = previous_owner target = transfer_province }
+                                    set_component_field = { component = dillen.country.lifecycle field = active value = no }
+                                    effect_block = {
+                                        scope = { root = current }
+                                        trigger = { or = {
+                                            predicate = { exists = { scope = { root = current steps = { relation = { type = dillen.country.owns_region direction = outgoing } } } } }
+                                            predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = government_in_exile } } op = eq right = yes } }
+                                        } }
+                                        effects = { set_component_field = { component = dillen.country.lifecycle field = active value = yes } }
+                                    }
+                                }
+                            }
+                            effect_block = {
+                                scope = { root = named context = transfer_province name = previous_controller
+                                    steps = { relation = { type = dillen.country.controls_region direction = incoming } } }
+                                maximum_matches = 1
+                                effects = { remove_relation = { relation = dillen.country.controls_region source = previous_controller target = transfer_province } }
+                            }
+                            effect_block = {
+                                scope = { root = named context = transfer_province name = previous_rebel_controller
+                                    steps = { relation = { type = dillen.rebel.controls_region direction = incoming } } }
+                                maximum_matches = 1
+                                effects = { remove_relation = { relation = dillen.rebel.controls_region source = previous_rebel_controller target = transfer_province } }
+                            }
+                            add_relation = { relation = dillen.country.owns_region source = transfer_recipient target = transfer_province }
+                            add_relation = { relation = dillen.country.controls_region source = transfer_recipient target = transfer_province }
+                            set_component_field = { component = dillen.country.lifecycle field = active value = yes }
+                        }
+                    }
+                }
+            }
+        }
+        operator = {
+            name = load_oob role = effect argument_type = string operation = instantiate_assembly
+            after_assembly = { initialize_military = yes }
+            assembly_binding = game.force_history prototype = dillen.force.runtime_node
+            counter_role = world counter_component = dillen.world.instance_sequence counter_field = next
+        }
+        operator = {
+            name = change_controller role = effect argument_type = string argument_case = upper
+            argument_pattern = "[A-Za-z]{3}"
+            argument_roles = { FROM = action_source THIS = action_recipient }
+            argument_component = dillen.country.identity argument_identity_field = source_tag
+            body = {
+                scope = { root = current name = controlled_province required_entity_type = dillen.map.region }
+                minimum_matches = 1 maximum_matches = 1
+                require_trigger = yes
+                trigger = { compare = {
+                    left = { binary = {
+                        left = { aggregate = { scope = { root = current steps = { relation = { type = dillen.country.controls_region direction = incoming } } } reduce = count missing = fault } }
+                        op = add
+                        right = { aggregate = { scope = { root = current steps = { relation = { type = dillen.rebel.controls_region direction = incoming } } } reduce = count missing = fault } }
+                    } }
+                    op = lte right = 1
+                } }
+                blocks = {
+                    effect_block = {
+                        scope = { root = current steps = { relation = { type = dillen.country.owns_region direction = incoming } } }
+                        minimum_matches = 1 maximum_matches = 1
+                        blocks = {
+                            effect_block = {
+                                scope = { root = entity_type type = dillen.country name = new_controller
+                                    filters = { compare = { left = { field = { source = component component = dillen.country.identity name = source_tag } } op = eq right = "$argument" } } }
+                                minimum_matches = 1 maximum_matches = 1
+                                sequence = {
+                                    effect_block = {
+                                        scope = { root = named context = controlled_province name = old_controller
+                                            steps = { relation = { type = dillen.country.controls_region direction = incoming } } }
+                                        maximum_matches = 1
+                                        effects = { remove_relation = { relation = dillen.country.controls_region source = old_controller target = controlled_province } }
+                                    }
+                                    effect_block = {
+                                        scope = { root = named context = controlled_province name = old_rebel_controller
+                                            steps = { relation = { type = dillen.rebel.controls_region direction = incoming } } }
+                                        maximum_matches = 1
+                                        effects = { remove_relation = { relation = dillen.rebel.controls_region source = old_rebel_controller target = controlled_province } }
+                                    }
+                                    add_relation = { relation = dillen.country.controls_region source = new_controller target = controlled_province }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        operator = {
+            name = capital role = effect argument_type = integer argument_pattern = "[0-9]+"
+            body = {
+                scope = { root = current name = capital_country required_entity_type = dillen.country }
+                minimum_matches = 1 maximum_matches = 1
+                blocks = {
+                    effect_block = {
+                        scope = { root = entity_type type = dillen.map.region name = new_capital
+                            filters = { compare = { left = { field = { source = component component = dillen.map.geography name = source_id } } op = eq right = "$argument" } } }
+                        minimum_matches = 1 maximum_matches = 1
+                        sequence = {
+                            effect_block = {
+                                scope = { root = named context = capital_country name = old_capital
+                                    steps = { relation = { type = dillen.country.capital_region direction = outgoing } } }
+                                maximum_matches = 1
+                                effects = { remove_relation = { relation = dillen.country.capital_region source = capital_country target = old_capital } }
+                            }
+                            add_relation = { relation = dillen.country.capital_region source = capital_country target = new_capital }
+                        }
+                    }
+                }
+            }
+        }
+        operator = {
+            name = country_effect_key role = effect_scope root = entity_type query_type = dillen.country
+            key_pattern = "[A-Za-z]{3}" key_type = string key_case = upper
+            identity_component = dillen.country.identity identity_field = source_tag
+        }
+        operator = {
+            name = province_effect_key role = effect_scope root = entity_type query_type = dillen.map.region
+            key_pattern = "[0-9]+" key_type = integer
+            identity_component = dillen.map.geography identity_field = source_id
+        }
+        operator = {
             name = random_list
             role = effect_choice
             rng_stream = dillen.events.effects
             weight_type = integer
+        }
+        operator = {
+            name = neutrality role = predicate argument_type = decimal field_source = component
+            operation = object_member member_key = neutrality
+            component = dillen.country.political_values field = values
+            compare = source assignment_compare = ge scope_type = dillen.country
+        }
+        operator = {
+            name = neutrality role = effect argument_type = decimal
+            body = {
+                scope = { root = current required_entity_type = dillen.country }
+                minimum_matches = 1 maximum_matches = 1
+                effects = {
+                    set_component_field = {
+                        component = dillen.country.political_values field = values
+                        value = {
+                            object_set = {
+                                object = { field = { source = component component = dillen.country.political_values name = values } }
+                                key = "neutrality"
+                                value = { binary = { op = add
+                                    left = { object_get = {
+                                        object = { field = { source = component component = dillen.country.political_values name = values } }
+                                        key = "neutrality" value_kind = decimal
+                                    } }
+                                    right = "$argument"
+                                } }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        operator = {
+            name = national_unity role = predicate argument_type = decimal field_source = component
+            operation = object_member member_key = national_unity
+            component = dillen.country.political_values field = values
+            compare = source assignment_compare = ge scope_type = dillen.country
+        }
+        operator = {
+            name = national_unity role = effect argument_type = decimal
+            body = {
+                scope = { root = current required_entity_type = dillen.country }
+                minimum_matches = 1 maximum_matches = 1
+                effects = {
+                    set_component_field = {
+                        component = dillen.country.political_values field = values
+                        value = {
+                            object_set = {
+                                object = { field = { source = component component = dillen.country.political_values name = values } }
+                                key = "national_unity"
+                                value = { binary = { op = add
+                                    left = { object_get = {
+                                        object = { field = { source = component component = dillen.country.political_values name = values } }
+                                        key = "national_unity" value_kind = decimal
+                                    } }
+                                    right = "$argument"
+                                } }
+                            }
+                        }
+                    }
+                }
+            }
         }
         operator = {
             name = dissent

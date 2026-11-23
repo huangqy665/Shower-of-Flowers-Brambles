@@ -1,0 +1,27 @@
+source_layout = {
+ binding = {
+  name = game.static.triggered_modifiers
+  operators_from = game.events
+  pattern = triggered_modifiers.txt pattern_alias = common/triggered_modifiers.txt
+  content_type = game.triggered_modifier_definitions mode = document text_encoding = GBK
+  definition = {
+   type = dillen.triggered_modifier.definition schema_version = 1
+   item_path = "." name_prefix = dillen.triggered_modifier.
+   duplicate_fields = last excluded_fields = "potential,trigger"
+   field = { target = source_key source = key }
+  }
+  interaction = {
+   namespace = dillen.triggered item_path = "*" identity = key subject_type = dillen.country
+   subject_guard_component = dillen.country.lifecycle subject_guard_field = active
+   case_insensitive = yes
+   predicate = potential predicate = trigger
+   commit_predicate = potential commit_predicate = trigger
+   missing_predicate_true = potential missing_predicate_true = trigger
+   empty_predicate_true = potential empty_predicate_true = trigger
+   logical_all = and logical_any = or logical_not = not
+   context_role = { name = action_recipient entity_type = dillen.country cardinality = exactly_one missing = fault }
+   context_role = { name = recipient_faction entity_type = dillen.faction cardinality = zero_or_one missing = empty }
+   context_role = { name = world entity_type = dillen.world.state cardinality = exactly_one missing = fault }
+  }
+ }
+}

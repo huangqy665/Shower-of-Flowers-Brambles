@@ -1,0 +1,20 @@
+source_layout = {
+    binding = {
+        name = game.map.areas
+        pattern = source/region.txt
+        content_type = game.map.area_definitions
+        mode = document
+        definition = {
+            type = dillen.map.area.definition
+            schema_version = 1
+            item_path = .
+            name_prefix = dillen.map.area.definition.
+            identity_encoding = escaped
+            duplicate_fields = reject
+            duplicate_definitions = reject
+            field = { target = source_key source = key }
+            field = { target = members source = items item_pattern = "[0-9]+" }
+            field = { target = markers source = items item_pattern = "peace|ai_prio" }
+        }
+    }
+}

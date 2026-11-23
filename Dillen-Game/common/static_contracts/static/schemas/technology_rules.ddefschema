@@ -1,0 +1,15 @@
+static_definition_schema = {
+    name = dillen.technology.rules version = 1
+    fields = {
+        field = { name = catalog_technology_count kind = integer required = yes }
+        field = { name = gain_divisor kind = decimal required = yes }
+        field = { name = maximum_ability kind = decimal required = yes }
+        field = { name = base_decay kind = decimal required = yes }
+        field = { name = year_impact kind = decimal required = yes }
+        field = { name = completion_gain kind = decimal required = yes }
+        field = { name = research_base_days kind = decimal required = yes }
+        field = { name = difficulty_factor kind = decimal required = yes }
+        field = { name = research_discount_cap kind = decimal required = yes }
+        field = { name = source_evidence kind = string required = yes }
+    }
+}

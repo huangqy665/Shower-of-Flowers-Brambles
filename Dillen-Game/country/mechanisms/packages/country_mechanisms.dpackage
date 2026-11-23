@@ -1,0 +1,6 @@
+package_manifest = {
+    name = dillen.country.mechanisms version_major = 1 version_minor = 0 version_patch = 0
+    role = mechanism
+    content_digest = "fd09b0845d07984951608cb28625300783fc6015b85e50fa553b6f789c9780cf"
+    load_priority = 50
+}

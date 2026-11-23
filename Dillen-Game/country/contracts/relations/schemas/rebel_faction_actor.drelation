@@ -1,0 +1,6 @@
+relation_schema = {
+    name = dillen.rebel.faction_actor version = 1
+    source_type = dillen.rebel.faction
+    target_type = dillen.rebel
+    allow_self = no
+}

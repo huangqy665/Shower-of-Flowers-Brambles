@@ -1,0 +1,17 @@
+source_layout = {
+    binding = {
+        name = game.diplomacy.history
+        pattern = diplomacy/Alliances.txt
+        pattern_alias = diplomacy/PuppetStates.txt
+        content_type = game.diplomacy.history mode = document text_encoding = GBK
+        definition = {
+            type = dillen.diplomacy.history_interval schema_version = 1
+            item_path = . item_keys = "alliance,vassal" name_prefix = dillen.diplomacy.history.
+            identity_fields = "first,second,start_date" identity_encoding = escaped
+            duplicate_fields = reject
+            field = { target = kind source = key }
+            field = { target = start source = field source_field = start_date format = ymd_dots }
+            field = { target = end source = field source_field = end_date format = ymd_dots }
+        }
+    }
+}

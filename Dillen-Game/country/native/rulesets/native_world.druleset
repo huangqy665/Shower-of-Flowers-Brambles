@@ -2,11 +2,68 @@ root_ruleset = {
     name = dillen.native_world_root
     version = 1
     required_packages = {
+        requirement = { name = dillen.technology.native minimum_major = 1 minimum_minor = 0 minimum_patch = 0 }
+        requirement = { name = dillen.unit.native minimum_major = 1 minimum_minor = 0 minimum_patch = 0 }
+        requirement = { name = dillen.war.native minimum_major = 1 minimum_minor = 0 minimum_patch = 0 }
+        requirement = { name = dillen.events.province_notification minimum_major = 1 minimum_minor = 0 minimum_patch = 0 }
+        requirement = { name = dillen.country.mechanisms minimum_major = 1 minimum_minor = 0 minimum_patch = 0 }
+        requirement = { name = dillen.decisions.new_deal minimum_major = 1 minimum_minor = 0 minimum_patch = 0 }
+        requirement = { name = dillen.events.rhineland minimum_major = 1 minimum_minor = 0 minimum_patch = 0 }
+        requirement = { name = dillen.map.areas minimum_major = 1 minimum_minor = 0 minimum_patch = 0 }
         requirement = { name = dillen.decisions.global_flags minimum_major = 1 minimum_minor = 0 minimum_patch = 0 maximum_major = 2 maximum_minor = 0 maximum_patch = 0 }
         requirement = { name = dillen.history.native minimum_major = 1 minimum_minor = 0 minimum_patch = 0 maximum_major = 2 maximum_minor = 0 maximum_patch = 0 }
         requirement = { name = dillen.map.production minimum_major = 1 minimum_minor = 0 minimum_patch = 0 maximum_major = 2 maximum_minor = 0 maximum_patch = 0 }
     }
     required_components = {
+        dillen.ai.session = 1
+        dillen.country.ai = 1
+        dillen.defection.state = 1
+        dillen.defection.visit = 1
+        dillen.force.battle_history = 1
+        dillen.world.battle_history = 1
+        dillen.country.officers = 1
+        dillen.country.split = 1
+        dillen.country.supply = 1
+        dillen.country.occupation_policy = 1
+        dillen.map.underground = 1
+        dillen.rebel.runtime = 1
+        dillen.rebel.faction = 1
+        dillen.force.intelligence = 1
+        dillen.military.actor = 1
+        dillen.world.settings = 1
+        dillen.country.control = 1
+        dillen.map.strategic_resource = 1
+        dillen.battle.state = 1
+        dillen.battle.resolution = 1
+        dillen.force.movement = 1
+        dillen.force.transport = 1
+        dillen.force.sea_air_mission = 1
+        dillen.force.sea_air_combat = 1
+        dillen.battle.sea_air = 1
+        dillen.force.air_supply = 1
+        dillen.force.modernization = 1
+        dillen.country.modernization = 1
+        dillen.force.strategic = 1
+        dillen.country.strategic = 1
+        dillen.country.convoys = 1
+        dillen.map.damage = 1
+        dillen.map.strategic = 1
+        dillen.supply.unit = 1
+        dillen.supply.world = 1
+        dillen.supply.province = 1
+        dillen.country.government = 1
+        dillen.faction.identity = 1
+        dillen.country.force_commands = 1
+        dillen.world.instance_sequence = 1
+        dillen.country.daily = 1
+        dillen.country.projects = 1
+        dillen.country.technology = 1
+        dillen.country.laws = 1
+        dillen.country.modifier_inputs = 1
+        dillen.country.production = 1
+        dillen.war.state = 1
+        dillen.world.clock = 1
+        dillen.map.area.identity = 1
         dillen.map.geography = 1
         dillen.country.identity = 1
         dillen.country.lifecycle = 1
@@ -16,25 +73,64 @@ root_ruleset = {
         dillen.source.static_profile = 1
         dillen.script.flags = 1
         dillen.country.stockpiles = 1
+        dillen.country.resource_initialization = 1
+        dillen.country.political_pools = 1
+        dillen.country.political_leadership = 1
+        dillen.country.capacity_sources = 1
+        dillen.country.startup_supplies = 1
+        dillen.country.startup_production = 1
+        dillen.country.sentiment = 1
+        dillen.country.political_values = 1
+        dillen.country.modifiers = 1
         dillen.map.buildings = 1
         dillen.map.base_values = 1
         dillen.force.node = 1
+        dillen.force.military = 1
         dillen.commander.identity = 1
         dillen.commander.state = 1
     }
-    required_schemas = { dillen.map.production_site = 1 }
-    required_algorithms = { dillen.map.production_algorithm = 1 }
+    required_schemas = { dillen.ai.scheduler = 1 dillen.map.underground_lifecycle = 1 dillen.force.intelligence_lifecycle = 1 dillen.combat.scheduler = 1 dillen.force.movement.scheduler = 1 dillen.map.production_site = 1 dillen.country.modifier_lifecycle = 1 dillen.world.daily = 1 }
+    required_algorithms = { dillen.ai.tick = 1 dillen.map.underground_lifecycle = 1 dillen.force.intelligence_expiry = 1 dillen.combat.tick = 1 dillen.force.movement.tick = 1 dillen.map.production_algorithm = 1 dillen.country.modifier_expiry = 1 dillen.world.daily_update = 1 }
     required_definitions = {
+        requirement = { mechanism = dillen.ai.scheduler name = dillen.ai.default }
+        requirement = { mechanism = dillen.map.underground_lifecycle name = dillen.map.underground_lifecycle.default }
+        requirement = { mechanism = dillen.force.intelligence_lifecycle name = dillen.force.intelligence_lifecycle.default }
+        requirement = { mechanism = dillen.combat.scheduler name = dillen.combat.default }
+        requirement = { mechanism = dillen.force.movement.scheduler name = dillen.force.movement.default }
+        requirement = { mechanism = dillen.world.daily name = dillen.world.daily.default }
+        requirement = { mechanism = dillen.country.modifier_lifecycle name = dillen.country.modifier_lifecycle.default }
         requirement = { mechanism = dillen.map.production_site name = dillen.map.site }
     }
     required_capabilities = {
         requirement = { name = dillen.map.site_development minimum_version = 1 }
     }
     required_relations = {
+        dillen.battle.history_attacker = 1
+        dillen.battle.history_defender = 1
+        dillen.battle.attacker = 1
+        dillen.battle.defender = 1
+        dillen.battle.member = 1
+        dillen.battle.field = 1
+        dillen.country.in_faction = 1
+        dillen.diplomacy.alliance = 1
+        dillen.diplomacy.overlord = 1
+        dillen.diplomacy.military_access = 1
+        dillen.war.attacker = 1
+        dillen.war.defender = 1
+        dillen.map.area.member = 1
+        dillen.supply.continent.member = 1
         dillen.country.force_node = 1
+        dillen.rebel.force_node = 1
+        dillen.rebel.controls_region = 1
+        dillen.rebel.faction_actor = 1
+        dillen.rebel.faction_force = 1
+        dillen.rebel.faction_province = 1
+        dillen.rebel.faction_enemy = 1
         dillen.force.parent = 1
         dillen.force.location = 1
         dillen.force.base = 1
+        dillen.force.carried_by = 1
+        dillen.map.port_sea = 1
         dillen.commander.country = 1
         dillen.force.commander = 1
         dillen.map.borders = 1
@@ -56,17 +152,139 @@ root_ruleset = {
     required_static_definitions = { all = yes }
     required_entity_definitions = { all = yes }
     required_relation_definitions = { all = yes }
+    required_context_namespaces = { dillen.triggered dillen.defection dillen.supply.land_access dillen.supply.network dillen.supply.warmup dillen.supply.convoys dillen.occupation.runtime dillen.underground.spread dillen.intelligence.sea dillen.force.sea_air_lifecycle dillen.force.air_supply dillen.military.modernization dillen.military.modernization.query dillen.military.refit dillen.military.refit.query }
     required_context_programs = {
+        dillen.country.capacity::initialize
+        dillen.country.capacity.country::refresh
+        dillen.country.capacity.country::constrain
+        dillen.country.political_pools::initialize
+        dillen.country.political_producers::initialize
+        dillen.country.political_producers::update
+        dillen.country.startup_production::initialize
+        dillen.country.resource_initialization::initialize
+        dillen.ai.session::initialize
+        dillen.ai.policy::decisions
+        dillen.ai.maintenance::air
+        dillen.force.sea_air_combat::air
+        dillen.force.sea_air_combat::advance
+        dillen.strategic.statistics::record
+        dillen.strategic.statistics::refresh
+        dillen.country.convoys.statistics::escorts
+        dillen.country.convoys.statistics::settle
+        dillen.underground::initialize_revolt
+        dillen.underground::initialize_spread
+        dillen.underground::set_revolt
+        dillen.underground::set_spread
+        dillen.military.actor.country.force::attach
+        dillen.military.actor.rebel.force::attach
+        dillen.military.actor.country.controller::assign
+        dillen.military.actor.rebel.controller::assign
+        dillen.diplomacy.initialization::history
+        dillen.diplomacy.passage::grant
+        dillen.diplomacy.passage::revoke
+        dillen.combat.retreat::land
+        dillen.combat::land
+        dillen.force.movement::move
+        dillen.force.movement::halt
+        dillen.force.transport::embark
+        dillen.force.transport::disembark
+        dillen.force.transport::inspect
+        dillen.force.missions::naval_move
+        dillen.force.missions::naval_rebase
+        dillen.force.missions::naval_transport
+        dillen.force.missions::air_move
+        dillen.force.missions::air_rebase
+        dillen.country.convoys::create
+        dillen.country.convoys::allocate
+        dillen.country.convoys::cancel
+        dillen.country.convoys::configure
+        dillen.force.strategic::request_nuclear_strike
+        dillen.force.strategic::request_strategic_bombing
+        dillen.force.strategic::diagnose_nuclear_strike
+        dillen.technology.initialization::history
+        dillen.force.initialization::military
+        dillen.world.initialization::random
+        dillen.supply.initialization::network
+        dillen.supply.sources::refresh
+        dillen.supply.demands::prepare
+        dillen.supply.startup::normal_newgame
+        dillen.force.commands::reparent
+        dillen.war.commands::join_attacker
+        dillen.war.commands::join_defender
+        dillen.war.commands::leave
+        dillen.war.commands::peace
+        dillen.events::18050
+        dillen.decisions::new_deal
+        dillen.events::1001
+        dillen.events::1002
         dillen.country.initialization::lifecycle
+        dillen.technology.state::refresh
+        dillen.modifier.inputs::refresh
+        dillen.modifier.inputs::initialize
+        dillen.commander.assignment::assign
+        dillen.commander.dismissal::dismiss
+        dillen.commander.rank::promote
+        dillen.commander.rank::demote
+        dillen.officers.initialization::initialize
+        dillen.combat.history.world::initialize
+        dillen.commander.growth.initialization::initialize
+        dillen.combat.statistics.world::initialize
+        dillen.combat.retreat::automatic
+        dillen.combat.join::attacker
+        dillen.combat.join::defender
+        dillen.force.missions::naval_return
+        dillen.force.missions::air_return
         dillen.events::20990001
         dillen.decisions::new_core_native_decision_direct_probe
         dillen.decisions::new_core_native_decision_queue_probe
         dillen.decisions::new_core_native_decision_cancel_probe
     }
+    required_spawns = {
+        requirement = { mechanism = dillen.ai.scheduler definition = dillen.ai.default name = dillen.ai.initial }
+        requirement = { mechanism = dillen.map.underground_lifecycle definition = dillen.map.underground_lifecycle.default name = dillen.map.underground_lifecycle.initial }
+        requirement = { mechanism = dillen.force.intelligence_lifecycle definition = dillen.force.intelligence_lifecycle.default name = dillen.force.intelligence_lifecycle.initial }
+        requirement = { mechanism = dillen.combat.scheduler definition = dillen.combat.default name = dillen.combat.initial }
+        requirement = { mechanism = dillen.force.movement.scheduler definition = dillen.force.movement.default name = dillen.force.movement.initial }
+        requirement = { mechanism = dillen.country.modifier_lifecycle definition = dillen.country.modifier_lifecycle.default name = dillen.country.modifier_lifecycle.initial }
+        requirement = { mechanism = dillen.world.daily definition = dillen.world.daily.default name = dillen.world.daily.initial }
+    }
     initial_world_programs = {
+        program = { name = dillen.supply.initialization::network entity_type = dillen.world.state instruction_budget = 128 }
+        program = { name = dillen.diplomacy.initialization::history entity_type = dillen.world.state instruction_budget = 2000000 }
+        program = { name = dillen.technology.initialization::history entity_type = dillen.country instruction_budget = 1000000 }
+        program = { name = dillen.technology.state::refresh entity_type = dillen.country instruction_budget = 1000000 }
+        program = { name = dillen.modifier.inputs::initialize entity_type = dillen.world.state instruction_budget = 20000000 }
+        program = { name = dillen.force.initialization::military entity_type = dillen.world.state instruction_budget = 20000000 }
+        program = { name = dillen.officers.initialization::initialize entity_type = dillen.world.state instruction_budget = 20000000 }
+        program = { name = dillen.combat.history.world::initialize entity_type = dillen.world.state instruction_budget = 2000000 }
+        program = { name = dillen.commander.growth.initialization::initialize entity_type = dillen.world.state instruction_budget = 2000000 }
+        program = { name = dillen.combat.statistics.world::initialize entity_type = dillen.world.state instruction_budget = 1000000 }
+        program = { name = dillen.world.initialization::random entity_type = dillen.world.state instruction_budget = 64 }
         program = { name = dillen.country.initialization::lifecycle entity_type = dillen.country instruction_budget = 131072 }
+        program = { name = dillen.country.resource_initialization::initialize entity_type = dillen.world.state instruction_budget = 20000000 }
+        program = { name = dillen.supply.sources::refresh entity_type = dillen.world.state instruction_budget = 64000000 }
+        program = { name = dillen.country.capacity::initialize entity_type = dillen.world.state instruction_budget = 20000000 }
+        program = { name = dillen.country.political_producers::initialize entity_type = dillen.country instruction_budget = 8000000 }
+        program = { name = dillen.country.political_pools::initialize entity_type = dillen.world.state instruction_budget = 20000000 }
+        program = { name = dillen.country.startup_production::initialize entity_type = dillen.world.state instruction_budget = 20000000 }
     }
     initial_entity_components = {
+        attach = { source_package = dillen.country.native entity_type = dillen.country component = dillen.country.political_pools schema_version = 1 }
+        attach = { source_package = dillen.country.native entity_type = dillen.country component = dillen.country.political_leadership schema_version = 1 }
+        attach = { source_package = dillen.country.native entity_type = dillen.country component = dillen.country.capacity_sources schema_version = 1 }
+        attach = { source_package = dillen.country.native entity_type = dillen.country component = dillen.country.startup_supplies schema_version = 1 }
+        attach = { source_package = dillen.country.native entity_type = dillen.country component = dillen.country.startup_production schema_version = 1 }
+        attach = { source_package = dillen.country.native entity_type = dillen.country component = dillen.country.resource_initialization schema_version = 1 }
+        attach = { source_package = dillen.country.native entity_type = dillen.country component = dillen.country.modernization schema_version = 1 }
+        attach = { source_package = dillen.map.world entity_type = dillen.map.region component = dillen.defection.visit schema_version = 1 }
+        attach = { source_package = dillen.country.native entity_type = dillen.country component = dillen.military.actor schema_version = 1 }
+        attach = { source_package = dillen.country.native entity_type = dillen.rebel component = dillen.military.actor schema_version = 1 }
+        attach = { source_package = dillen.map.world entity_type = dillen.map.region component = dillen.map.underground schema_version = 1 }
+        attach = { source_package = dillen.country.native entity_type = dillen.rebel component = dillen.rebel.runtime schema_version = 1 }
+        attach = { source_package = dillen.map.world entity_type = dillen.map.region component = dillen.map.strategic_resource schema_version = 1 }
+        attach = { source_package = dillen.map.world entity_type = dillen.map.region component = dillen.supply.province schema_version = 1 }
+        attach = { source_package = dillen.map.world entity_type = dillen.map.region component = dillen.map.damage schema_version = 1 }
+        attach = { source_package = dillen.map.world entity_type = dillen.map.region component = dillen.map.strategic schema_version = 1 }
         attach = { source_package = dillen.map.world entity_type = dillen.map.region component = dillen.script.flags schema_version = 1 }
         attach = { source_package = dillen.map.world entity_type = dillen.map.region component = dillen.map.buildings schema_version = 1 }
         attach = { source_package = dillen.map.world entity_type = dillen.map.region component = dillen.map.base_values schema_version = 1 }

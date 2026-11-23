@@ -1,0 +1,10 @@
+component_schema = {
+    name = dillen.country.resource_initialization
+    version = 1
+    fields = {
+        field = { name = initialized kind = boolean required = yes default = no }
+        field = { name = anchor kind = object required = yes default = { object = {} } }
+        field = { name = records kind = object required = yes default = { object = {} } }
+        field = { name = work kind = object required = yes default = { object = {} } }
+    }
+}

@@ -18,6 +18,7 @@ country_event = {
 		not = { has_country_flag = jap_seizes_coast_chi }
 	}
 	option = {
+		option_id = confirm
 		name = "EVTOPTA520"
 		CHI = {
 			chahar_region = { secede_province = JAP }
@@ -59,8 +60,9 @@ country_event = {
 	desc = "Event1000088desc"
 	picture = "china_surrendered"
 	option = {
+		option_id = confirm
 		  name = "Event1000088option"
-		  cir_global_flag = Event1000084
+		  clr_global_flag = Event1000084
 		  CHC = { split_troops = 0.6 }
 		  SF_china_region = { remove_core = CNM }
 		  CNM = { SF_china_region = { secede_province = CHC } }
@@ -81,8 +83,9 @@ country_event = {
 	desc = "Event1000102desc"
 	picture = "china_surrendered"
 	option = {
+		option_id = confirm
 		  name = "Event1000102option"
-		  cir_global_flag = Event10000973
+		  clr_global_flag = Event10000973
 		  CHI = { split_troops = 0.3 }
 		  CHI = { country_event = 1000104 }
 		  SF_china_region = { remove_core = CGX }
@@ -102,8 +105,9 @@ country_event = {
 	desc = "Event1000102desc"
 	picture = "china_surrendered"
 	option = {
+		option_id = confirm
 		  name = "Event1000102option"
-		  cir_global_flag = Event10000974
+		  clr_global_flag = Event10000974
 		  CHI = { split_troops = 0.3 }
 		  CHI = { country_event = 1000104 }
 		  SF_china_region = { remove_core = CGD }
@@ -131,6 +135,7 @@ country_event = {
 	desc = "Event1000105desc"
 	picture = "china_surrendered"
 	option = {
+		option_id = confirm
 		  name = "Event1000105option"
 		  CGX = { split_troops = 0.4 }
 		  CGD = { split_troops = 0.4 }
@@ -163,6 +168,7 @@ country_event = {
 	desc = "Event1000105desc"
 	picture = "china_surrendered"
 	option = {
+		option_id = confirm
 		  name = "Event1000105option"
 		  CGX = { split_troops = 0.6 }
 		  SF_china_region = { remove_core = CHI }
@@ -185,6 +191,7 @@ country_event = {
 	desc = "Event1000105desc"
 	picture = "china_surrendered"
 	option = {
+		option_id = confirm
 		  name = "Event1000105option"
 		  CGD = { split_troops = 0.6 }
 		  SF_china_region = { remove_core = CHI }
@@ -201,6 +208,7 @@ country_event = {
 	desc = "Event1000108desc"
 	picture = "CHI_Flag"
 	option = {
+		option_id = confirm
 		  name = "Event1000108option"
 		  ai_chance = { factor = 100 }
 	}
@@ -218,6 +226,7 @@ country_event = {
 	desc = "Event1000107desc"
 	picture = "china_surrendered"
 	option = {
+		option_id = confirm
 		  name = "Event1000107option"
 		  ai_chance = { factor = 100 }
 		  CHI = { split_troops = 0.3 }
@@ -237,6 +246,7 @@ country_event = {
 	desc = "Event1000107desc"
 	picture = "china_surrendered"
 	option = {
+		option_id = confirm
 		  name = "Event1000107option"
 		  ai_chance = { factor = 100 }
 		  CHI = { split_troops = 0.3 }
@@ -253,6 +263,7 @@ country_event = {
 	desc = "Event1000110desc"
 	picture = "CHC_Flag"
 	option = {
+		option_id = confirm
 		  name = "Event1000110option"
 		  ai_chance = { factor = 100 }
 		  national_unity = 2
@@ -269,6 +280,7 @@ country_event = {
 	desc = "Event1000111desc"
 	picture = "china_surrendered"
 	option = {
+		option_id = confirm
 		  name = "Event1000111option"
 		  ai_chance = { factor = 100 }
 		  CHC = { split_troops = 0.3 }
@@ -285,6 +297,7 @@ country_event = {
 	desc = "Event1000110desc"
 	picture = "PRC_Flag"
 	option = {
+		option_id = confirm
 		  name = "Event1000110option"
 		  ai_chance = { factor = 100 }
 		  national_unity = 2
@@ -301,6 +314,7 @@ country_event = {
 	desc = "Event1000111desc"
 	picture = "china_surrendered"
 	option = {
+		option_id = confirm
 		  name = "Event1000111option"
 		  ai_chance = { factor = 100 }
 		  PRC = { split_troops = 0.3 }
@@ -318,6 +332,7 @@ country_event = {
 	desc = "Event1000112desc"
 	picture = "china_surrendered"
 	option = {
+		option_id = confirm
 		  name = "Event1000112option"
 		  ai_chance = { factor = 100 }
 		  national_unity = 2
@@ -334,6 +349,7 @@ country_event = {
 	desc = "Event1000113desc"
 	picture = "china_surrendered"
 	option = {
+		option_id = confirm
 		  name = "Event1000113option"
 		  ai_chance = { factor = 100 }
 		  CXB = { split_troops = 0.6 }
@@ -350,6 +366,7 @@ country_event = {
 	desc = "Event1000114desc"
 	picture = "china_surrendered"
 	option = {
+		option_id = confirm
 		  name = "Event1000114option"
 		  ai_chance = { factor = 100 }
 	}
@@ -365,6 +382,7 @@ country_event = {
 	desc = "Event1000115desc"
 	picture = "china_surrendered"
 	option = {
+		option_id = confirm
 		  name = "Event1000115option"
 		  ai_chance = { factor = 100 }
 		  FROM = { split_troops = 0.6 }
@@ -381,6 +399,7 @@ country_event = {
 	desc = "Event1000116desc"
 	picture = "CHI_Flag"
 	option = {
+		option_id = confirm
 		  name = "Event1000116option"
 		  ai_chance = { factor = 100 }
 	}
@@ -396,6 +415,7 @@ country_event = {
 	desc = "Event1000117desc"
 	picture = "china_surrendered"
 	option = {
+		option_id = confirm
 		  name = "Event1000117option"
 		  ai_chance = { factor = 100 }
 		  SF_china_region = { remove_core = CHC }
@@ -411,6 +431,7 @@ country_event = {
 	desc = "Event1000118desc"
 	picture = "china_surrendered"
 	option = {
+		option_id = confirm
 		  name = "Event1000118option"
 		  ai_chance = { factor = 100 }
 	}
@@ -426,6 +447,7 @@ country_event = {
 	desc = "Event1000119desc"
 	picture = "china_surrendered"
 	option = {
+		option_id = confirm
 		  name = "Event1000119option"
 		  ai_chance = { factor = 100 }
 		  FROM = { split_troops = 0.6 }
@@ -442,6 +464,7 @@ country_event = {
 	desc = "Event1000120desc"
 	picture = "CHC_Flag"
 	option = {
+		option_id = confirm
 		  name = "Event1000120option"
 		  ai_chance = { factor = 100 }
 		  national_unity = 2
@@ -458,6 +481,7 @@ country_event = {
 	desc = "Event1000121desc"
 	picture = "china_surrendered"
 	option = {
+		option_id = confirm
 		  name = "Event1000121option"
 		  ai_chance = { factor = 100 }
 		  FROM = { split_troops = 0.4 }
@@ -474,6 +498,7 @@ country_event = {
 	desc = "Event1000122desc"
 	picture = "china_surrendered"
 	option = {
+		option_id = confirm
 		  name = "Event1000122option"
 		  ai_chance = { factor = 100 }
 		  national_unity = 2
@@ -490,6 +515,7 @@ country_event = {
 	desc = "Event1000123desc"
 	picture = "china_surrendered"
 	option = {
+		option_id = confirm
 		  name = "Event1000123option"
 		  ai_chance = { factor = 100 }
 		  FROM = { split_troops = 0.6 }
@@ -507,6 +533,7 @@ country_event = {
 	desc = "Event1000124desc"
 	picture = "china_surrendered"
 	option = {
+		option_id = confirm
 		  name = "Event1000124option"
 		  ai_chance = { factor = 100 }
 	}
@@ -522,6 +549,7 @@ country_event = {
 	desc = "Event1000125desc"
 	picture = "china_surrendered"
 	option = {
+		option_id = confirm
 		  name = "Event1000125option"
 		  ai_chance = { factor = 100 }
 		  SF_china_region = { remove_core = CXB }
@@ -539,6 +567,7 @@ country_event = {
 	desc = "Event1000126desc"
 	picture = "CHI_Flag"
 	option = {
+		option_id = confirm
 		  name = "Event1000126option"
 		  ai_chance = { factor = 100 }
 	}
@@ -554,6 +583,7 @@ country_event = {
 	desc = "Event1000127desc"
 	picture = "china_surrendered"
 	option = {
+		option_id = confirm
 		  name = "Event1000127option"
 		  ai_chance = { factor = 100 }
 		  SF_china_region = { remove_core = CXB }
@@ -570,6 +600,7 @@ country_event = {
 	desc = "Event1000128desc"
 	picture = "china_surrendered"
 	option = {
+		option_id = confirm
 		  name = "Event1000128option"
 		  ai_chance = { factor = 100 }
 	}
@@ -586,9 +617,10 @@ country_event = {
 	desc = "Event1000129desc"
 	picture = "JAP_Flag"
 	option = {
+		option_id = confirm
 		  name = "Event1000129option"
 		  ai_chance = { factor = 100 }
-		  cir_global_flag = SF_anti_japanese_war
+		  clr_global_flag = SF_anti_japanese_war
 		  any_owned = { remove_core = JAP }
 		  JAP = { any_owned = { secede_province = FROM } }
 		  FROM = { country_event = 1000128 }
@@ -602,6 +634,7 @@ country_event = {
 	desc = "Event1000130desc"
 	picture = "JAP_Flag"
 	option = {
+		option_id = confirm
 		  name = "Event1000130option"
 		  ai_chance = { factor = 100 }
 		  dissent = -5
@@ -621,6 +654,7 @@ country_event = {
 	desc = "Event1000131desc"
 	picture = "china_surrendered"
 	option = {
+		option_id = confirm
 		  name = "Event1000131option"
 		  ai_chance = { factor = 100 }
 		  CHI = { split_troops = 1.0 }
@@ -643,6 +677,7 @@ country_event = {
 	desc = "Event1000131desc"
 	picture = "china_surrendered"
 	option = {
+		option_id = confirm
 		  name = "Event1000131option"
 		  ai_chance = { factor = 100 }
 		  CXB = { split_troops = 1.0 }
@@ -678,6 +713,7 @@ country_event = {
 	desc = "Event1000131desc"
 	picture = "china_surrendered"
 	option = {
+		option_id = confirm
 		  name = "Event1000131option"
 		  ai_chance = { factor = 100 }
 		  CHC = { split_troops = 1.0 }
@@ -712,6 +748,7 @@ country_event = {
 	desc = "Event1000131desc"
 	picture = "china_surrendered"
 	option = {
+		option_id = confirm
 		  name = "Event1000131option"
 		  ai_chance = { factor = 100 }
 		  SF_china_region = { remove_core = THIS }
@@ -734,6 +771,7 @@ country_event = {
 	desc = "Event1000131desc"
 	picture = "china_surrendered"
 	option = {
+		option_id = confirm
 		  name = "Event1000131option"
 		  ai_chance = { factor = 100 }
 		  CHC = { split_troops = 0.8 }
@@ -757,6 +795,7 @@ country_event = {
 	desc = "Event1000131desc"
 	picture = "china_surrendered"
 	option = {
+		option_id = confirm
 		  name = "Event1000131option"
 		  ai_chance = { factor = 100 }
 		  CXB = { split_troops = 0.8 }
@@ -782,6 +821,7 @@ country_event = {
 	desc = "Event1000131desc"
 	picture = "china_surrendered"
 	option = {
+		option_id = confirm
 		  name = "Event1000131option"
 		  ai_chance = { factor = 100 }
 		  SF_china_region = { remove_core = THIS }
@@ -801,6 +841,7 @@ country_event = {
 	desc = "Event1000138desc"
 	picture = "china_surrendered"
 	option = {
+		option_id = confirm
 		  name = "Event1000138option"
 		  ai_chance = { factor = 100 }
 		  SF_china_region = { remove_core = THIS }
@@ -821,6 +862,7 @@ country_event = {
 	desc = "Event1000139desc"
 	picture = "china_surrendered"
 	option = {
+		option_id = confirm
 		  name = "Event1000139option"
 		  ai_chance = { factor = 100 }
 		  SF_china_region = { remove_core = THIS }
@@ -836,6 +878,7 @@ country_event = {
 	desc = "Event1000142desc"
 	picture = "china_surrendered"
 	option = {
+		option_id = confirm
 		  name = "Event1000142option"
 		  ai_chance = { factor = 100 }
 	}
@@ -859,6 +902,7 @@ country_event = {
 	desc = "Event1000119desc"
 	picture = "china_surrendered"
 	option = {
+		option_id = confirm
 		  name = "Event1000119option"
 		  ai_chance = { factor = 100 }
 		  SF_china_region = { remove_core = THIS }
@@ -896,6 +940,7 @@ country_event = {
 	desc = "Event1000119desc"
 	picture = "china_surrendered"
 	option = {
+		option_id = confirm
 		  name = "Event1000119option"
                                   set_global_flag = man_seizes_lost
 		  ai_chance = { factor = 100 }
@@ -931,6 +976,7 @@ country_event = {
 	desc = "Event1000141desc"
 	picture = "Event1000140"
 	option = {
+		option_id = acknowledge
 		  name = "Event1000141option"
 		  ai_chance = { factor = 100 }
 	}
@@ -984,6 +1030,7 @@ country_event = {
 	desc = "Event1000140desc"
 	picture = "Event1000141"
 	option = {
+		option_id = exile
 		name = "Event1000140option1"
 		ai_chance = {
 			factor = 50
@@ -1007,6 +1054,7 @@ country_event = {
 		FROM = { country_event = 1000140 }
 	}
 	option = {
+		option_id = annex
 		name = "Event1000140option2"
 		ai_chance = {
 			factor = 50
@@ -1029,8 +1077,9 @@ country_event = {
 	desc = "Event1000092desc"
 	picture = "china_surrendered"
 	option = {
+		option_id = confirm
 		  name = "Event1000092option"
-		  cir_global_flag = suiyuan
+		  clr_global_flag = suiyuan
 		  MEA = { country_event = 1000093 }
 		  mengkukuo_region = { remove_core = CSY }
 		  CSY = { mengkukuo_region = { secede_province = MEA } }
@@ -1049,8 +1098,9 @@ country_event = {
 	desc = "Event1000094desc"
 	picture = "china_surrendered"
 	option = {
+		option_id = confirm
 		  name = "Event1000094option"
-		  cir_global_flag = suiyuan
+		  clr_global_flag = suiyuan
 		  CSY = { country_event = 1000095 }
 		  CHI = { country_event = 1000095 }
 		  CHC = { country_event = 1000095 }
@@ -1077,6 +1127,7 @@ country_event = {
 	desc = "Event100160desc"
 	picture = "china_surrendered"
 	option = {
+		option_id = confirm
 		  name = "Event1000092option"
 		 rehe_region = { remove_core = CRH }
 		  JAP = { rehe_region = { secede_province = MAN } }
@@ -1103,6 +1154,7 @@ country_event = {
 	desc = "Event100161desc"
 	picture = "china_surrendered"
 	option = {
+		option_id = confirm
 		  name = "Event1000092option"
 		  JAP = {
 		  end_war = CRH
@@ -1134,6 +1186,7 @@ country_event = {
 	desc = "Event100162desc"
 	picture = "china_surrendered"
 	option = {
+		option_id = confirm
 		  name = "Event1000092option"
 		 chahar_region = { remove_core = CHA }
 		  JAP = { 
@@ -1158,6 +1211,7 @@ country_event = {
 	desc = "Event100163desc"
 	picture = "china_surrendered"
 	option = {
+		option_id = confirm
 		  name = "Event1000092option"
 		 fujian_region = { remove_core = CFJ }
 		  CHI = { 
@@ -1192,6 +1246,7 @@ country_event = {
 	desc = "Event1000092desc"
 	picture = "china_surrendered"
 	option = {
+		option_id = confirm
 		  name = "Event1000092option"
 		  SF_china_region = { remove_core = THIS }
 		  THIS = { any_owned = { secede_province = CSC } }
@@ -1214,6 +1269,7 @@ country_event = {
 	desc = "Event1000092desc"
 	picture = "china_surrendered"
 	option = {
+		option_id = confirm
 		  name = "Event1000092option"
 		  CHC = {
 		  any_owned = { limit = { province_id = 9477 } secede_province = CSC } 
@@ -1248,6 +1304,7 @@ country_event = {
 	desc = "Event1000092desc"
 	picture = "china_surrendered"
 	option = {
+		option_id = confirm
 		  name = "Event1000092option"
 		  SF_china_region = { remove_core = THIS }
 		  THIS = { any_owned = { secede_province = CHI } }
@@ -1271,6 +1328,7 @@ country_event = {
 	desc = "Event1000092desc"
 	picture = "china_surrendered"
 	option = {
+		option_id = confirm
 		  name = "Event1000092option"
 		  SF_china_region = { remove_core = THIS }
 		  THIS = { any_owned = { secede_province = CHI } }
@@ -1294,6 +1352,7 @@ country_event = {
 	desc = "Event1000092desc"
 	picture = "china_surrendered"
 	option = {
+		option_id = confirm
 		  name = "Event1000092option"
 		  CHI = {
 		  end_war = CHC
@@ -1346,6 +1405,7 @@ country_event = {
 	desc = "Event1000111desc"
 	picture = "china_surrendered"
 	option = {
+		option_id = confirm
 		  name = "Event1000111option"
 		  ai_chance = { factor = 100 }
 		  PRC = { split_troops = 0.3 }
@@ -1370,12 +1430,13 @@ country_event = {
 		faction = allies 
 		   }
 		   FROM = { 
-		comintern
+		faction = comintern
 		   }
 		}
 		not = { has_global_flag = GER_Lost }
 	}
 	option = {
+		option_id = confirm
 		name = "EVTOPTA524"
 		GER = {
 			SF_DDR_region = { secede_province = SOV }
@@ -1400,12 +1461,13 @@ country_event = {
 		faction = allies 
 		   }
 		   FROM = { 
-		comintern
+		faction = comintern
 		   }
 		}
 		not = { has_global_flag = JAP_Lost }
 	}
 	option = {
+		option_id = confirm
 		name = "EVTOPTA524"
 		JAP = {
 		    japanese_pacific_bases_region = { secede_province = USA }
@@ -1426,7 +1488,7 @@ country_event = {
 			songjiang_region = { secede_province = SOV }
 			heilongjiang_region = { secede_province = SOV }
 			nenjiang_region = { secede_province = SOV }
-			xingan_region,  = { secede_province = SOV }
+			xingan_region  = { secede_province = SOV }
 			jilin_region = { secede_province = SOV }
 			fengtian_region = { secede_province = SOV }
 			liaonning_region = { secede_province = SOV }

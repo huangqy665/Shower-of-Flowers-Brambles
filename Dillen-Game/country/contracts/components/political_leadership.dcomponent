@@ -1,0 +1,18 @@
+component_schema = {
+    name = dillen.country.political_leadership
+    version = 1
+    fields = {
+        field = { name = history_shares kind = list required = yes default = { list = {} } }
+        field = { name = history_source kind = string required = yes default = "" }
+        field = { name = allocation_profile kind = reference reference_kind = static_definition reference_type = dillen.country.political_allocation }
+        field = { name = command kind = object required = yes default = { object = {} } }
+        field = { name = allocation kind = object required = yes default = { object = {} } }
+        field = { name = allocation_status kind = string required = yes default = uninitialized }
+        field = { name = leadership kind = object required = yes default = { object = {} } }
+        field = { name = missing kind = object required = yes default = { object = {} } }
+        field = { name = sharing kind = object required = yes default = { object = {} } }
+        field = { name = projection kind = object required = yes default = { object = {} } }
+        field = { name = growth kind = object required = yes default = { object = {} } }
+        field = { name = work kind = object required = yes default = { object = {} } }
+    }
+}

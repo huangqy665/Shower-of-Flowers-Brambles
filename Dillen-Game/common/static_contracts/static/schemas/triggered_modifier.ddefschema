@@ -1,0 +1,59 @@
+static_definition_schema = {
+ name = dillen.triggered_modifier.definition version = 1
+ fields = {
+  field = { name = source_key kind = string required = yes }
+  field = { name = air_organisation kind = decimal }
+  field = { name = air_build_speed kind = decimal }
+  field = { name = amm_movement_speed kind = decimal }
+  field = { name = casualty_trickleback kind = decimal }
+  field = { name = combat_movement_speed kind = decimal }
+  field = { name = counter_espionage kind = decimal }
+  field = { name = defence_modifier kind = decimal }
+  field = { name = dissent kind = decimal }
+  field = { name = espionage_bonus kind = decimal }
+  field = { name = global_crude_oil kind = decimal }
+  field = { name = global_energy kind = decimal }
+  field = { name = global_ic kind = decimal }
+  field = { name = global_leadership kind = decimal }
+  field = { name = global_leadership_modifier kind = decimal }
+  field = { name = global_manpower_modifier kind = decimal }
+  field = { name = global_metal kind = decimal }
+  field = { name = global_money kind = decimal }
+  field = { name = global_resources kind = decimal }
+  field = { name = global_revolt_risk kind = decimal }
+  field = { name = global_supplies kind = decimal }
+  field = { name = hard_attack kind = decimal }
+  field = { name = icon kind = integer }
+  field = { name = industrial_efficiency kind = decimal }
+  field = { name = land_build_speed kind = decimal }
+  field = { name = land_organisation kind = decimal }
+  field = { name = leader_defence kind = decimal }
+  field = { name = local_supplies kind = decimal }
+  field = { name = national_unity_effect kind = decimal }
+  field = { name = naval_capacity kind = decimal }
+  field = { name = naval_build_speed kind = decimal }
+  field = { name = naval_base_efficiency kind = decimal }
+  field = { name = naval_organisation kind = decimal }
+  field = { name = naval_strike kind = decimal }
+  field = { name = offence_modifier kind = decimal }
+  field = { name = org_regain kind = decimal }
+  field = { name = partisan_efficiency kind = decimal }
+  field = { name = peace_consumer_goods_demand kind = decimal }
+  field = { name = port_strike kind = decimal }
+  field = { name = reinforcement_bonus kind = decimal }
+  field = { name = reserves_penalty_size kind = decimal }
+  field = { name = rocket_build_speed kind = decimal }
+  field = { name = research_efficiency kind = decimal }
+  field = { name = ruling_party_support kind = decimal }
+  field = { name = soft_attack kind = decimal }
+  field = { name = supply_consumption kind = decimal }
+  field = { name = supply_throughput kind = decimal }
+  field = { name = suseptibility kind = decimal }
+  field = { name = tank_build_speed kind = decimal }
+  field = { name = territorial_pride kind = decimal }
+  field = { name = unit_recruitment_time kind = decimal }
+  field = { name = unit_start_experience kind = decimal }
+  field = { name = unit_repair kind = decimal }
+  field = { name = war_consumer_goods_demand kind = decimal }
+ }
+}

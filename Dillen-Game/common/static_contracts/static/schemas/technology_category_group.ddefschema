@@ -1,0 +1,7 @@
+static_definition_schema = {
+    name = dillen.technology.category_group version = 1
+    fields = {
+        field = { name = source_key kind = string required = yes }
+        field = { name = members kind = list required = yes element = { kind = string } }
+    }
+}

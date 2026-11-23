@@ -1,0 +1,7 @@
+component_schema = {
+ name = dillen.war.state version = 1
+ fields = {
+  field = { name = key kind = string required = yes }
+  field = { name = values kind = object required = yes default = { object = {} } }
+ }
+}

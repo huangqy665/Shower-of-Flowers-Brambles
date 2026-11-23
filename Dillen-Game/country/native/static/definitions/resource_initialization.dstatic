@@ -1,0 +1,15 @@
+static_definition = {
+    name = dillen.country.resource_initialization.native
+    type = dillen.country.resource_initialization.rules
+    schema_version = 1
+    fields = {
+        multiplier = 30.0
+        province_resources = { list = { energy metal rare_materials crude_oil } }
+        national_production_gaps = { object = {
+            supplies = "startup_production_unavailable: daily supply production requires allocation, effective IC, modifiers, distribution inputs and an existing supplies stock; no independent startup yield producer"
+            fuel = "startup_refinery_inputs_unavailable: first missing fuel uses ungated refining capacity times multiplier; crude stock, authoritative IC, technology and modifiers are still required; daily refinery receipts are not startup production"
+            money = "startup_production_unavailable: no declared independent country money yield producer; existing stock, daily totals and old IC-based startup grants are not production"
+        } }
+        source = "Dillen resource initialization rule confirmed 2026-11-19: preserve explicit stock; controlled province base output or defined country startup production times 30; unavailable inputs remain named gaps"
+    }
+}

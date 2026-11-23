@@ -41,6 +41,7 @@ source_layout = {
             provenance_component = dillen.source.initialization
             provenance_field = history
             field = { source = skill component = dillen.commander.state target = values member = skill member_kind = integer }
+            field = { source = experience component = dillen.commander.state target = values member = experience member_kind = decimal }
             field = { source = max_skill component = dillen.commander.state target = values member = max_skill member_kind = integer }
             field = { source = loyalty component = dillen.commander.state target = values member = loyalty member_kind = decimal }
             field = { source = rank component = dillen.commander.state target = values member = rank member_kind = integer }

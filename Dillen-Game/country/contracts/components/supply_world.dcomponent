@@ -1,0 +1,23 @@
+component_schema = {
+    name = dillen.supply.world version = 1
+    fields = {
+        field = { name = mode kind = string required = yes default = unresolved }
+        field = { name = status kind = string required = yes default = uninitialized }
+        field = { name = days kind = integer required = yes default = 0 }
+        field = { name = flow_ready kind = boolean required = yes default = no }
+        field = { name = network_stage kind = string required = yes default = idle }
+        field = { name = last_network_day kind = integer required = yes default = -1 }
+        field = { name = warmup_active kind = boolean required = yes default = no }
+        field = { name = warmup_completed kind = boolean required = yes default = no }
+        field = { name = warmup_status kind = string required = yes default = uninitialized }
+        field = { name = warmup_day kind = integer required = yes default = -1 }
+        field = { name = warmup_units kind = integer required = yes default = -1 }
+        field = { name = warmup_limit_known kind = boolean required = yes default = no }
+        field = { name = warmup_iteration kind = integer required = yes default = 0 }
+        field = { name = warmup_iterations kind = integer required = yes default = 0 }
+        field = { name = warmup_missing kind = object required = yes default = { object = {} } }
+        field = { name = warmup_receipt kind = object required = yes default = { object = {} } }
+        field = { name = province_gaps kind = integer required = yes default = 0 }
+        field = { name = unit_gaps kind = integer required = yes default = 0 }
+    }
+}

@@ -51,6 +51,7 @@ province_event = {
 	picture = "WuHan_battle_superevent"
 	is_triggered_only = yes
 	option = {
+		option_id = confirm
 		name = "Wuhanbattleoption"
         }
 }
@@ -173,6 +174,7 @@ province_event = {
 	picture = "stopped_in_China_superevent"
 	is_triggered_only = yes
 	option = {
+		option_id = confirm
 		name = "Stoped_in_Chinaoption"
         }
 }

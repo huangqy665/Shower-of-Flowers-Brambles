@@ -1,0 +1,1591 @@
+static_definition_schema = {
+    name = dillen.technology.definition version = 1
+    fields = {
+        field = { name = source_key kind = string required = yes }
+        field = { name = for_the_occasion_brigade kind = list element = { kind = object fields = {
+            field = { name = amphibious kind = object fields = {
+                field = { name = attack kind = decimal }
+            } }
+            field = { name = ap_attack kind = integer }
+            field = { name = arctic kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = combat_width kind = decimal }
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = defensiveness kind = decimal }
+            field = { name = desert kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = hard_attack kind = decimal }
+            field = { name = jungle kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = mountain kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = night kind = object fields = {
+                field = { name = attack kind = decimal }
+            } }
+            field = { name = soft_attack kind = decimal }
+            field = { name = toughness kind = decimal }
+        } } }
+        field = { name = ger_ss kind = list element = { kind = object fields = {
+            field = { name = amphibious kind = object fields = {
+                field = { name = attack kind = decimal }
+                field = { name = attrition kind = integer }
+                field = { name = defence kind = decimal }
+            } }
+            field = { name = ap_attack kind = integer }
+            field = { name = arctic kind = object fields = {
+                field = { name = attack kind = decimal }
+                field = { name = attrition kind = integer }
+                field = { name = defence kind = decimal }
+            } }
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = defensiveness kind = decimal }
+            field = { name = desert kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = hard_attack kind = decimal }
+            field = { name = jungle kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = maximum_speed kind = decimal }
+            field = { name = mountain kind = object fields = {
+                field = { name = attack kind = decimal }
+                field = { name = attrition kind = decimal }
+                field = { name = defence kind = decimal }
+            } }
+            field = { name = night kind = object fields = {
+                field = { name = attack kind = decimal }
+                field = { name = defence kind = decimal }
+            } }
+            field = { name = soft_attack kind = decimal }
+            field = { name = softness kind = decimal }
+            field = { name = toughness kind = decimal }
+        } } }
+        field = { name = activate_building kind = list element = { kind = string } }
+        field = { name = activate_unit kind = list element = { kind = string } }
+        field = { name = additional_offset kind = integer default = 0 }
+        field = { name = aip_submarine kind = list element = { kind = object fields = {
+            field = { name = air_attack kind = decimal }
+            field = { name = air_defence kind = decimal }
+            field = { name = air_detection kind = decimal }
+            field = { name = convoy_attack kind = decimal }
+            field = { name = fuel_consumption kind = decimal }
+            field = { name = hull kind = decimal }
+            field = { name = maximum_speed kind = decimal }
+            field = { name = range kind = decimal }
+            field = { name = sea_attack kind = decimal }
+            field = { name = sea_defence kind = decimal }
+            field = { name = sub_detection kind = integer }
+            field = { name = surface_detection kind = integer }
+            field = { name = visibility kind = decimal }
+        } } }
+        field = { name = air_engineer_brigade kind = list element = { kind = object fields = {
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = soft_attack kind = decimal }
+        } } }
+        field = { name = air_intercept kind = list element = { kind = object fields = {
+            field = { name = efficiency kind = decimal }
+        } } }
+        field = { name = allow kind = list default = { list = {} } element = { kind = object fields = {
+            field = { name = or kind = list element = { kind = object fields = {
+                field = { name = and kind = list element = { kind = object fields = {
+                    field = { name = not kind = list element = { kind = object fields = {
+                        field = { name = heavy_ship_communications kind = integer }
+                        field = { name = largewarship_radar kind = integer }
+                        field = { name = light_ship_communications kind = integer }
+                        field = { name = smallwarship_radar kind = integer }
+                        field = { name = decryption_machine kind = integer }
+                        field = { name = encryption_machine kind = integer }
+                        field = { name = smallwarship_asw kind = integer }
+                    } } }
+                    field = { name = heavy_ship_communications kind = integer }
+                    field = { name = largewarship_radar kind = integer }
+                    field = { name = light_ship_communications kind = integer }
+                    field = { name = radar kind = integer }
+                    field = { name = smallwarship_radar kind = integer }
+                    field = { name = electronic_computing_machine kind = integer }
+                    field = { name = smallwarship_asw kind = integer }
+                } } }
+                field = { name = basic_aeroengine kind = integer }
+                field = { name = battlecruiser_technology kind = integer }
+                field = { name = battleship_technology kind = integer }
+                field = { name = carrier_technology kind = integer }
+                field = { name = destroyer_technology kind = integer }
+                field = { name = heavycruiser_technology kind = integer }
+                field = { name = lightcruiser_technology kind = integer }
+                field = { name = single_engine_aircraft_design kind = integer }
+                field = { name = twin_engine_aircraft_design kind = integer }
+                field = { name = mechnical_computing_machine kind = integer }
+            } } }
+            field = { name = advanced_aircraft_design kind = integer }
+            field = { name = aeroengine kind = integer }
+            field = { name = airplane_spray kind = integer }
+            field = { name = amphibious_assault_units kind = integer }
+            field = { name = amphibious_invasion_craft kind = integer }
+            field = { name = amphibious_invasion_technology kind = integer }
+            field = { name = and kind = list element = { kind = object fields = {
+                field = { name = battlecruiser_technology kind = integer }
+                field = { name = battleship_technology kind = integer }
+                field = { name = carrier_technology kind = integer }
+                field = { name = destroyer_technology kind = integer }
+                field = { name = heavycruiser_technology kind = integer }
+                field = { name = lightcruiser_armour kind = integer }
+                field = { name = lightcruiser_engine kind = integer }
+                field = { name = lightcruiser_maingun kind = integer }
+                field = { name = lightcruiser_secondarygun kind = integer }
+                field = { name = lightcruiser_technology kind = integer }
+                field = { name = smallnaval_armour kind = integer }
+                field = { name = smallnaval_engine kind = integer }
+                field = { name = smallnaval_gun kind = integer }
+                field = { name = smallnaval_torpedo kind = integer }
+            } } }
+            field = { name = any_owned_province kind = list element = { kind = object fields = {
+                field = { name = has_building kind = string }
+            } } }
+            field = { name = art_carriage_sights kind = integer }
+            field = { name = bacterial_canister kind = integer }
+            field = { name = basic_aeroengine kind = integer }
+            field = { name = basic_aircraft_machinegun kind = integer }
+            field = { name = basic_bomb kind = integer }
+            field = { name = basic_four_engine_airframe kind = integer }
+            field = { name = basic_medium_fueltank kind = integer }
+            field = { name = basic_single_engine_airframe kind = integer }
+            field = { name = basic_small_fueltank kind = integer }
+            field = { name = basic_strategic_bomber kind = integer }
+            field = { name = basic_twin_engine_airframe kind = integer }
+            field = { name = battlecruiser_technology kind = integer }
+            field = { name = battleship_antiaircraft kind = integer }
+            field = { name = battleship_armour kind = integer }
+            field = { name = battleship_engine kind = integer }
+            field = { name = battleship_technology kind = integer }
+            field = { name = bioaerosol kind = integer }
+            field = { name = biological_warfare_agent kind = integer }
+            field = { name = cag_development kind = integer }
+            field = { name = capitalship_armament kind = integer }
+            field = { name = carrier_technology kind = integer }
+            field = { name = cas_development kind = integer }
+            field = { name = cavalry_at kind = integer }
+            field = { name = cavalry_guns kind = integer }
+            field = { name = cavalry_smallarms kind = integer }
+            field = { name = cavalry_support kind = integer }
+            field = { name = central_planning kind = integer }
+            field = { name = chemical_engineering_foundation kind = integer }
+            field = { name = chemical_warfare_agents kind = integer }
+            field = { name = civil_nuclear_research kind = integer }
+            field = { name = coastguardship_technology kind = integer }
+            field = { name = da_bomb kind = integer }
+            field = { name = depth_charge kind = integer }
+            field = { name = destroyer_technology kind = integer }
+            field = { name = engineer_brigade_activation kind = integer }
+            field = { name = escort_carrier_technology kind = integer }
+            field = { name = flyingbomb_development kind = integer }
+            field = { name = flyingrocket_development kind = integer }
+            field = { name = gun_base kind = integer }
+            field = { name = heavy_tank_armour kind = integer }
+            field = { name = heavy_tank_brigade kind = integer }
+            field = { name = heavy_tank_engine kind = integer }
+            field = { name = heavy_tank_gun kind = integer }
+            field = { name = heavy_tank_reliability kind = integer }
+            field = { name = heavycruiser_technology kind = integer }
+            field = { name = helecopters kind = integer }
+            field = { name = industral_efficiency kind = integer }
+            field = { name = industral_production kind = integer }
+            field = { name = infantry_activation kind = integer }
+            field = { name = infantry_at kind = integer }
+            field = { name = infantry_guns kind = integer }
+            field = { name = infantry_support kind = integer }
+            field = { name = large_airsearch_radar kind = integer }
+            field = { name = large_front kind = integer }
+            field = { name = lightcruiser_technology kind = integer }
+            field = { name = lighttank_armour kind = integer }
+            field = { name = lighttank_brigade kind = integer }
+            field = { name = lighttank_engine kind = integer }
+            field = { name = lighttank_gun kind = integer }
+            field = { name = lighttank_reliability kind = integer }
+            field = { name = marine_infantry kind = integer }
+            field = { name = mechanized_offensive kind = integer }
+            field = { name = medium_airsearch_radar kind = integer }
+            field = { name = medium_bomb kind = integer }
+            field = { name = militia_at kind = integer }
+            field = { name = militia_guns kind = integer }
+            field = { name = militia_smallarms kind = integer }
+            field = { name = militia_support kind = integer }
+            field = { name = mobile_warfare kind = integer }
+            field = { name = mortorised_infantry kind = integer }
+            field = { name = nav_development kind = integer }
+            field = { name = nuclear_weapon_development kind = integer }
+            field = { name = num_of_ports kind = integer }
+            field = { name = paratrooper_infantry kind = integer }
+            field = { name = peoples_army kind = integer }
+            field = { name = poison_smoke_releaser kind = integer }
+            field = { name = radar kind = integer }
+            field = { name = radio_technology kind = integer }
+            field = { name = rocket_art kind = integer }
+            field = { name = rocket_engine kind = integer }
+            field = { name = single_engine_aircraft_armament kind = integer }
+            field = { name = single_engine_aircraft_design kind = integer }
+            field = { name = single_engine_airframe kind = integer }
+            field = { name = small_airsearch_radar kind = integer }
+            field = { name = small_fueltank kind = integer }
+            field = { name = smallarms_technology kind = integer }
+            field = { name = strategic_rocket_development kind = integer }
+            field = { name = strategicrocket_engine kind = integer }
+            field = { name = strategicrocket_structure kind = integer }
+            field = { name = submarine_antiaircraft kind = integer }
+            field = { name = submarine_engine kind = integer }
+            field = { name = submarine_hull kind = integer }
+            field = { name = submarine_modern_modification kind = integer }
+            field = { name = submarine_technology kind = integer }
+            field = { name = submarine_torpedoes kind = integer }
+            field = { name = super_heavy_tank_brigade kind = integer }
+            field = { name = tactical_command_structure kind = integer }
+            field = { name = tank_armour kind = integer }
+            field = { name = tank_brigade kind = integer }
+            field = { name = tank_engine kind = integer }
+            field = { name = tank_gun kind = integer }
+            field = { name = tank_reliability kind = integer }
+            field = { name = theoretical_basis_of_microbiology kind = integer }
+            field = { name = theorical_jet_engine kind = integer }
+            field = { name = torpedoboat_technology kind = integer }
+            field = { name = total_ic kind = integer }
+            field = { name = toxicology_research kind = integer }
+            field = { name = twin_engine_aircraft_design kind = integer }
+            field = { name = twin_engine_airframe kind = integer }
+            field = { name = atomic_research kind = integer }
+            field = { name = battlefleet_concentration_doctrine kind = integer }
+            field = { name = carrier_group_doctrine kind = integer }
+            field = { name = census_tabulation_machine kind = integer }
+            field = { name = destroyer_escort_role kind = integer }
+            field = { name = electronic_mechanical_egineering kind = integer }
+            field = { name = fleet_auxiliary_carrier_doctrine kind = integer }
+            field = { name = fleet_auxiliary_submarine_doctrine kind = integer }
+            field = { name = isotope_seperation kind = integer }
+            field = { name = light_cruiser_escort_role kind = integer }
+            field = { name = mechnical_computing_machine kind = integer }
+            field = { name = nuclear_research kind = integer }
+            field = { name = rocket_tests kind = integer }
+            field = { name = sea_lane_defence kind = integer }
+            field = { name = submarine_crew_training kind = integer }
+            field = { name = trade_interdiction_submarine_doctrine kind = integer }
+        } } }
+        field = { name = alpine_artillery_brigade kind = list element = { kind = object fields = {
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = defensiveness kind = decimal }
+            field = { name = hard_attack kind = decimal }
+            field = { name = soft_attack kind = decimal }
+            field = { name = toughness kind = decimal }
+        } } }
+        field = { name = alpine_artillery_brigadeb kind = list element = { kind = object fields = {
+            field = { name = default_organisation kind = integer }
+            field = { name = defensiveness kind = decimal }
+            field = { name = hard_attack kind = decimal }
+            field = { name = soft_attack kind = decimal }
+            field = { name = toughness kind = decimal }
+        } } }
+        field = { name = alpini_brigade kind = list element = { kind = object fields = {
+            field = { name = ap_attack kind = integer }
+            field = { name = arctic kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = defensiveness kind = decimal }
+            field = { name = desert kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = hard_attack kind = decimal }
+            field = { name = jungle kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = mountain kind = object fields = {
+                field = { name = attack kind = decimal }
+                field = { name = attrition kind = decimal }
+                field = { name = defence kind = decimal }
+            } }
+            field = { name = night kind = object fields = {
+                field = { name = attack kind = decimal }
+            } }
+            field = { name = soft_attack kind = decimal }
+            field = { name = toughness kind = decimal }
+        } } }
+        field = { name = alpins_brigade kind = list element = { kind = object fields = {
+            field = { name = ap_attack kind = integer }
+            field = { name = arctic kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = defensiveness kind = decimal }
+            field = { name = desert kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = hard_attack kind = decimal }
+            field = { name = jungle kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = mountain kind = object fields = {
+                field = { name = attack kind = decimal }
+                field = { name = attrition kind = decimal }
+                field = { name = defence kind = decimal }
+            } }
+            field = { name = night kind = object fields = {
+                field = { name = attack kind = decimal }
+            } }
+            field = { name = soft_attack kind = decimal }
+            field = { name = toughness kind = decimal }
+        } } }
+        field = { name = amph_armour_brigade kind = list element = { kind = object fields = {
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = defensiveness kind = decimal }
+            field = { name = hard_attack kind = decimal }
+            field = { name = maximum_speed kind = decimal }
+            field = { name = soft_attack kind = decimal }
+            field = { name = toughness kind = decimal }
+        } } }
+        field = { name = anti_air_brigade kind = list element = { kind = object fields = {
+            field = { name = air_attack kind = decimal }
+            field = { name = air_defence kind = decimal }
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = defensiveness kind = decimal }
+            field = { name = hard_attack kind = decimal }
+            field = { name = soft_attack kind = decimal }
+        } } }
+        field = { name = anti_air_company kind = list element = { kind = object fields = {
+            field = { name = air_attack kind = decimal }
+            field = { name = air_defence kind = decimal }
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = defensiveness kind = decimal }
+            field = { name = hard_attack kind = decimal }
+            field = { name = soft_attack kind = decimal }
+        } } }
+        field = { name = anti_tank_brigade kind = list element = { kind = object fields = {
+            field = { name = ap_attack kind = integer }
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = defensiveness kind = decimal }
+            field = { name = hard_attack kind = decimal }
+        } } }
+        field = { name = armor_brigade kind = list element = { kind = object fields = {
+            field = { name = combat_width kind = integer }
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = defensiveness kind = integer }
+            field = { name = hard_attack kind = decimal }
+            field = { name = maximum_speed kind = decimal }
+            field = { name = soft_attack kind = decimal }
+            field = { name = toughness kind = decimal }
+        } } }
+        field = { name = armor_unit_type kind = decimal }
+        field = { name = armored_car_brigade kind = list element = { kind = object fields = {
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = defensiveness kind = decimal }
+            field = { name = maximum_speed kind = decimal }
+            field = { name = soft_attack kind = decimal }
+            field = { name = softness kind = decimal }
+            field = { name = toughness kind = decimal }
+        } } }
+        field = { name = artillery_brigade kind = list element = { kind = object fields = {
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = defensiveness kind = decimal }
+            field = { name = hard_attack kind = decimal }
+            field = { name = soft_attack kind = decimal }
+            field = { name = toughness kind = decimal }
+        } } }
+        field = { name = artillery_brigadeb kind = list element = { kind = object fields = {
+            field = { name = default_organisation kind = integer }
+            field = { name = defensiveness kind = decimal }
+            field = { name = hard_attack kind = decimal }
+            field = { name = soft_attack kind = decimal }
+            field = { name = toughness kind = decimal }
+        } } }
+        field = { name = assault_gun_brigade kind = list element = { kind = object fields = {
+            field = { name = ap_attack kind = integer }
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = defensiveness kind = decimal }
+            field = { name = hard_attack kind = decimal }
+            field = { name = toughness kind = decimal }
+        } } }
+        field = { name = assault_ship kind = list element = { kind = object fields = {
+            field = { name = amphibious_invasion_defence kind = decimal }
+            field = { name = amphibious_invasion_speed kind = decimal }
+        } } }
+        field = { name = attack_delay kind = integer }
+        field = { name = attack_movement_speed kind = decimal }
+        field = { name = battlecruiser kind = list element = { kind = object fields = {
+            field = { name = air_attack kind = decimal }
+            field = { name = air_defence kind = decimal }
+            field = { name = air_detection kind = decimal }
+            field = { name = convoy_attack kind = integer }
+            field = { name = distance kind = decimal }
+            field = { name = fuel_consumption kind = decimal }
+            field = { name = hull kind = decimal }
+            field = { name = maximum_speed kind = decimal }
+            field = { name = night kind = object fields = {
+                field = { name = attack kind = decimal }
+            } }
+            field = { name = range kind = integer }
+            field = { name = sea_attack kind = decimal }
+            field = { name = sea_defence kind = decimal }
+            field = { name = surface_detection kind = decimal }
+            field = { name = visibility kind = decimal }
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = decimal }
+            field = { name = positioning kind = decimal }
+        } } }
+        field = { name = battleship kind = list element = { kind = object fields = {
+            field = { name = air_attack kind = decimal }
+            field = { name = air_defence kind = decimal }
+            field = { name = air_detection kind = decimal }
+            field = { name = convoy_attack kind = integer }
+            field = { name = distance kind = decimal }
+            field = { name = fuel_consumption kind = decimal }
+            field = { name = hull kind = decimal }
+            field = { name = maximum_speed kind = decimal }
+            field = { name = night kind = object fields = {
+                field = { name = attack kind = decimal }
+            } }
+            field = { name = range kind = integer }
+            field = { name = sea_attack kind = decimal }
+            field = { name = sea_defence kind = decimal }
+            field = { name = surface_detection kind = decimal }
+            field = { name = visibility kind = decimal }
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = decimal }
+            field = { name = positioning kind = decimal }
+        } } }
+        field = { name = bergsjaeger_brigade kind = list element = { kind = object fields = {
+            field = { name = ap_attack kind = decimal }
+            field = { name = arctic kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = defensiveness kind = decimal }
+            field = { name = desert kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = hard_attack kind = decimal }
+            field = { name = jungle kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = mountain kind = object fields = {
+                field = { name = attack kind = decimal }
+                field = { name = attrition kind = decimal }
+                field = { name = defence kind = decimal }
+            } }
+            field = { name = night kind = object fields = {
+                field = { name = attack kind = decimal }
+            } }
+            field = { name = soft_attack kind = decimal }
+            field = { name = toughness kind = decimal }
+        } } }
+        field = { name = bomber_targeting kind = decimal }
+        field = { name = cag kind = list element = { kind = object fields = {
+            field = { name = air_attack kind = decimal }
+            field = { name = air_defence kind = decimal }
+            field = { name = air_detection kind = integer }
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = maximum_speed kind = integer }
+            field = { name = night kind = object fields = {
+                field = { name = attack kind = decimal }
+            } }
+            field = { name = range kind = integer }
+            field = { name = surface_defence kind = decimal }
+            field = { name = surface_detection kind = decimal }
+        } } }
+        field = { name = camicie_nere_brigade kind = list element = { kind = object fields = {
+            field = { name = ap_attack kind = decimal }
+            field = { name = combat_width kind = decimal }
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = defensiveness kind = decimal }
+            field = { name = hard_attack kind = decimal }
+            field = { name = soft_attack kind = decimal }
+            field = { name = toughness kind = decimal }
+        } } }
+        field = { name = can_upgrade kind = boolean default = yes }
+        field = { name = carrier kind = list element = { kind = object fields = {
+            field = { name = air_attack kind = decimal }
+            field = { name = air_defence kind = decimal }
+            field = { name = air_detection kind = decimal }
+            field = { name = fuel_consumption kind = decimal }
+            field = { name = hull kind = decimal }
+            field = { name = maximum_speed kind = decimal }
+            field = { name = night kind = object fields = {
+                field = { name = attack kind = decimal }
+            } }
+            field = { name = range kind = integer }
+            field = { name = sea_defence kind = decimal }
+            field = { name = surface_detection kind = decimal }
+            field = { name = visibility kind = integer }
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = decimal }
+            field = { name = positioning kind = decimal }
+        } } }
+        field = { name = carrier_protection kind = list element = { kind = object fields = {
+            field = { name = efficiency kind = decimal }
+        } } }
+        field = { name = cas kind = list element = { kind = object fields = {
+            field = { name = air_defence kind = decimal }
+            field = { name = air_detection kind = decimal }
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = hard_attack kind = decimal }
+            field = { name = maximum_speed kind = integer }
+            field = { name = night kind = object fields = {
+                field = { name = attack kind = decimal }
+            } }
+            field = { name = range kind = integer }
+            field = { name = sea_attack kind = decimal }
+            field = { name = soft_attack kind = decimal }
+            field = { name = surface_defence kind = decimal }
+            field = { name = surface_detection kind = decimal }
+        } } }
+        field = { name = casualty_trickleback kind = decimal }
+        field = { name = cavalry_brigade kind = list element = { kind = object fields = {
+            field = { name = ap_attack kind = decimal }
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = defensiveness kind = decimal }
+            field = { name = hard_attack kind = decimal }
+            field = { name = soft_attack kind = decimal }
+            field = { name = toughness kind = decimal }
+        } } }
+        field = { name = change kind = boolean }
+        field = { name = chc_gundam kind = list element = { kind = object fields = {
+            field = { name = amphibious kind = object fields = {
+                field = { name = attack kind = decimal }
+            } }
+            field = { name = ap_attack kind = integer }
+            field = { name = arctic kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = defensiveness kind = decimal }
+            field = { name = desert kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = hard_attack kind = decimal }
+            field = { name = jungle kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = mountain kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = night kind = object fields = {
+                field = { name = attack kind = decimal }
+            } }
+            field = { name = soft_attack kind = decimal }
+            field = { name = supply_consumption kind = decimal }
+            field = { name = toughness kind = decimal }
+            field = { name = transport_weight kind = integer }
+        } } }
+        field = { name = chi_star_destroyer kind = list element = { kind = object fields = {
+            field = { name = ap_attack kind = integer }
+            field = { name = arctic kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = defensiveness kind = decimal }
+            field = { name = desert kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = hard_attack kind = decimal }
+            field = { name = jungle kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = mountain kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = night kind = object fields = {
+                field = { name = attack kind = decimal }
+            } }
+            field = { name = soft_attack kind = decimal }
+            field = { name = toughness kind = decimal }
+        } } }
+        field = { name = communications_company kind = list element = { kind = object fields = {
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = defensiveness kind = integer }
+            field = { name = hard_attack kind = decimal }
+            field = { name = maximum_speed kind = decimal }
+            field = { name = soft_attack kind = decimal }
+            field = { name = toughness kind = integer }
+        } } }
+        field = { name = destroyer kind = list element = { kind = object fields = {
+            field = { name = air_attack kind = decimal }
+            field = { name = air_defence kind = decimal }
+            field = { name = air_detection kind = decimal }
+            field = { name = convoy_attack kind = decimal }
+            field = { name = distance kind = decimal }
+            field = { name = fuel_consumption kind = decimal }
+            field = { name = hull kind = decimal }
+            field = { name = maximum_speed kind = integer }
+            field = { name = night kind = object fields = {
+                field = { name = attack kind = decimal }
+            } }
+            field = { name = range kind = integer }
+            field = { name = sea_attack kind = decimal }
+            field = { name = sea_defence kind = decimal }
+            field = { name = sub_attack kind = decimal }
+            field = { name = sub_detection kind = decimal }
+            field = { name = surface_detection kind = decimal }
+            field = { name = visibility kind = integer }
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = decimal }
+            field = { name = positioning kind = decimal }
+        } } }
+        field = { name = difficulty kind = decimal }
+        field = { name = division_size kind = integer }
+        field = { name = engineer_brigade kind = list element = { kind = object fields = {
+            field = { name = default_organisation kind = integer }
+            field = { name = forest kind = object fields = {
+                field = { name = attack kind = decimal }
+            } }
+            field = { name = fort kind = object fields = {
+                field = { name = attack kind = decimal }
+            } }
+            field = { name = hard_attack kind = decimal }
+            field = { name = jungle kind = object fields = {
+                field = { name = attack kind = decimal }
+            } }
+            field = { name = river kind = object fields = {
+                field = { name = attack kind = decimal }
+                field = { name = movement kind = decimal }
+            } }
+            field = { name = soft_attack kind = decimal }
+            field = { name = urban kind = object fields = {
+                field = { name = attack kind = decimal }
+            } }
+        } } }
+        field = { name = escort_carrier kind = list element = { kind = object fields = {
+            field = { name = air_attack kind = decimal }
+            field = { name = air_defence kind = decimal }
+            field = { name = air_detection kind = decimal }
+            field = { name = fuel_consumption kind = decimal }
+            field = { name = hull kind = decimal }
+            field = { name = maximum_speed kind = decimal }
+            field = { name = night kind = object fields = {
+                field = { name = attack kind = decimal }
+            } }
+            field = { name = range kind = integer }
+            field = { name = sea_defence kind = decimal }
+            field = { name = surface_detection kind = decimal }
+            field = { name = visibility kind = integer }
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = decimal }
+            field = { name = positioning kind = decimal }
+        } } }
+        field = { name = field_battalion kind = list element = { kind = object fields = {
+            field = { name = amphibious kind = object fields = {
+                field = { name = attack kind = decimal }
+                field = { name = attrition kind = integer }
+                field = { name = defence kind = decimal }
+            } }
+            field = { name = ap_attack kind = integer }
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = defensiveness kind = decimal }
+            field = { name = desert kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = hard_attack kind = decimal }
+            field = { name = jungle kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = mountain kind = object fields = {
+                field = { name = arctic kind = object fields = {
+                    field = { name = attack kind = decimal }
+                    field = { name = attrition kind = integer }
+                    field = { name = defence kind = decimal }
+                } }
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = night kind = object fields = {
+                field = { name = attack kind = decimal }
+                field = { name = defence kind = decimal }
+            } }
+            field = { name = soft_attack kind = decimal }
+            field = { name = toughness kind = decimal }
+        } } }
+        field = { name = fighter_targeting kind = decimal }
+        field = { name = first_offset kind = integer default = 0 }
+        field = { name = flying_bomb kind = list element = { kind = object fields = {
+            field = { name = soft_attack kind = integer }
+            field = { name = strategic_attack kind = decimal }
+        } } }
+        field = { name = flying_rocket kind = list element = { kind = object fields = {
+            field = { name = range kind = integer }
+            field = { name = soft_attack kind = integer }
+            field = { name = strategic_attack kind = decimal }
+        } } }
+        field = { name = folder kind = string }
+        field = { name = foring_brigade kind = list element = { kind = object fields = {
+            field = { name = amphibious kind = object fields = {
+                field = { name = attack kind = decimal }
+                field = { name = attrition kind = integer }
+                field = { name = defence kind = decimal }
+            } }
+            field = { name = ap_attack kind = integer }
+            field = { name = arctic kind = object fields = {
+                field = { name = attack kind = decimal }
+                field = { name = attrition kind = integer }
+                field = { name = defence kind = decimal }
+            } }
+            field = { name = default_morale kind = decimal }
+            field = { name = defensiveness kind = decimal }
+            field = { name = desert kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = hard_attack kind = decimal }
+            field = { name = jungle kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = mountain kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = night kind = object fields = {
+                field = { name = attack kind = decimal }
+                field = { name = defence kind = decimal }
+            } }
+            field = { name = toughness kind = decimal }
+        } } }
+        field = { name = frontline_focus kind = decimal }
+        field = { name = garrison_brigade kind = list element = { kind = object fields = {
+            field = { name = ap_attack kind = decimal }
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = defensiveness kind = decimal }
+            field = { name = hard_attack kind = decimal }
+            field = { name = soft_attack kind = decimal }
+            field = { name = suppression kind = integer }
+            field = { name = toughness kind = decimal }
+        } } }
+        field = { name = glider_anti_tank_brigade kind = list element = { kind = object fields = {
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = hard_attack kind = decimal }
+        } } }
+        field = { name = glider_armor_brigade kind = list element = { kind = object fields = {
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = defensiveness kind = decimal }
+            field = { name = hard_attack kind = decimal }
+            field = { name = maximum_speed kind = decimal }
+            field = { name = soft_attack kind = decimal }
+            field = { name = toughness kind = decimal }
+        } } }
+        field = { name = ground_attack kind = list element = { kind = object fields = {
+            field = { name = efficiency kind = decimal }
+            field = { name = reduction_modifier kind = decimal }
+        } } }
+        field = { name = guards_brigade kind = list element = { kind = object fields = {
+            field = { name = amphibious kind = object fields = {
+                field = { name = attack kind = decimal }
+            } }
+            field = { name = ap_attack kind = integer }
+            field = { name = arctic kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = defensiveness kind = decimal }
+            field = { name = desert kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = hard_attack kind = decimal }
+            field = { name = jungle kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = mountain kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = night kind = object fields = {
+                field = { name = attack kind = decimal }
+            } }
+            field = { name = soft_attack kind = decimal }
+            field = { name = toughness kind = decimal }
+        } } }
+        field = { name = gurkha_brigade kind = list element = { kind = object fields = {
+            field = { name = ap_attack kind = integer }
+            field = { name = arctic kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = defensiveness kind = decimal }
+            field = { name = desert kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = hard_attack kind = decimal }
+            field = { name = jungle kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = mountain kind = object fields = {
+                field = { name = attack kind = decimal }
+                field = { name = attrition kind = decimal }
+                field = { name = defence kind = decimal }
+            } }
+            field = { name = night kind = object fields = {
+                field = { name = attack kind = decimal }
+            } }
+            field = { name = soft_attack kind = decimal }
+            field = { name = supply_consumption kind = decimal }
+            field = { name = toughness kind = decimal }
+            field = { name = transport_weight kind = integer }
+        } } }
+        field = { name = heavy_armor_brigade kind = list element = { kind = object fields = {
+            field = { name = combat_width kind = integer }
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = defensiveness kind = decimal }
+            field = { name = hard_attack kind = decimal }
+            field = { name = maximum_speed kind = decimal }
+            field = { name = soft_attack kind = integer }
+            field = { name = toughness kind = decimal }
+        } } }
+        field = { name = heavy_cruiser kind = list element = { kind = object fields = {
+            field = { name = air_attack kind = decimal }
+            field = { name = air_defence kind = decimal }
+            field = { name = air_detection kind = decimal }
+            field = { name = convoy_attack kind = decimal }
+            field = { name = distance kind = decimal }
+            field = { name = fuel_consumption kind = decimal }
+            field = { name = hull kind = decimal }
+            field = { name = maximum_speed kind = decimal }
+            field = { name = night kind = object fields = {
+                field = { name = attack kind = decimal }
+            } }
+            field = { name = range kind = integer }
+            field = { name = sea_attack kind = decimal }
+            field = { name = sea_defence kind = decimal }
+            field = { name = surface_detection kind = decimal }
+            field = { name = visibility kind = decimal }
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = decimal }
+            field = { name = positioning kind = decimal }
+        } } }
+        field = { name = hobart_armor_brigade kind = list element = { kind = object fields = {
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = defensiveness kind = decimal }
+            field = { name = hard_attack kind = decimal }
+            field = { name = maximum_speed kind = decimal }
+            field = { name = soft_attack kind = decimal }
+            field = { name = toughness kind = decimal }
+        } } }
+        field = { name = hq_brigade kind = list element = { kind = object fields = {
+            field = { name = default_organisation kind = integer }
+            field = { name = defensiveness kind = integer }
+            field = { name = hard_attack kind = decimal }
+            field = { name = maximum_speed kind = decimal }
+            field = { name = soft_attack kind = decimal }
+            field = { name = supply_consumption kind = decimal }
+            field = { name = toughness kind = integer }
+        } } }
+        field = { name = imperial_brigade kind = list element = { kind = object fields = {
+            field = { name = ap_attack kind = integer }
+            field = { name = arctic kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = defensiveness kind = decimal }
+            field = { name = desert kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = hard_attack kind = decimal }
+            field = { name = jungle kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = mountain kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = night kind = object fields = {
+                field = { name = attack kind = decimal }
+            } }
+            field = { name = soft_attack kind = decimal }
+            field = { name = toughness kind = decimal }
+        } } }
+        field = { name = infantry_brigade kind = list element = { kind = object fields = {
+            field = { name = ap_attack kind = integer }
+            field = { name = arctic kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = defensiveness kind = decimal }
+            field = { name = desert kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = hard_attack kind = decimal }
+            field = { name = jungle kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = mountain kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = night kind = object fields = {
+                field = { name = attack kind = decimal }
+            } }
+            field = { name = soft_attack kind = decimal }
+            field = { name = toughness kind = decimal }
+        } } }
+        field = { name = installation_strike kind = list element = { kind = object fields = {
+            field = { name = efficiency kind = decimal }
+        } } }
+        field = { name = interceptor kind = list element = { kind = object fields = {
+            field = { name = air_attack kind = decimal }
+            field = { name = air_defence kind = decimal }
+            field = { name = air_detection kind = decimal }
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = hard_attack kind = decimal }
+            field = { name = maximum_speed kind = integer }
+            field = { name = night kind = object fields = {
+                field = { name = attack kind = decimal }
+            } }
+            field = { name = range kind = integer }
+            field = { name = soft_attack kind = decimal }
+            field = { name = surface_defence kind = decimal }
+            field = { name = surface_detection kind = decimal }
+        } } }
+        field = { name = interdiction kind = list element = { kind = object fields = {
+            field = { name = efficiency kind = decimal }
+            field = { name = reduction_modifier kind = decimal }
+        } } }
+        field = { name = invasion_transport_ship kind = list element = { kind = object fields = {
+            field = { name = amphibious_invasion_defence kind = decimal }
+            field = { name = amphibious_invasion_speed kind = decimal }
+        } } }
+        field = { name = is_nuclear kind = boolean }
+        field = { name = light_armor_brigade kind = list element = { kind = object fields = {
+            field = { name = combat_width kind = integer }
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = defensiveness kind = decimal }
+            field = { name = hard_attack kind = decimal }
+            field = { name = maximum_speed kind = decimal }
+            field = { name = soft_attack kind = decimal }
+            field = { name = toughness kind = decimal }
+        } } }
+        field = { name = light_cruiser kind = list element = { kind = object fields = {
+            field = { name = air_attack kind = decimal }
+            field = { name = air_defence kind = decimal }
+            field = { name = air_detection kind = decimal }
+            field = { name = convoy_attack kind = decimal }
+            field = { name = distance kind = decimal }
+            field = { name = fuel_consumption kind = decimal }
+            field = { name = hull kind = decimal }
+            field = { name = maximum_speed kind = decimal }
+            field = { name = night kind = object fields = {
+                field = { name = attack kind = decimal }
+            } }
+            field = { name = range kind = integer }
+            field = { name = sea_attack kind = decimal }
+            field = { name = sea_defence kind = decimal }
+            field = { name = sub_attack kind = decimal }
+            field = { name = sub_detection kind = decimal }
+            field = { name = surface_detection kind = decimal }
+            field = { name = visibility kind = integer }
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = decimal }
+            field = { name = positioning kind = decimal }
+        } } }
+        field = { name = logistical_strike kind = list element = { kind = object fields = {
+            field = { name = efficiency kind = decimal }
+        } } }
+        field = { name = marine_brigade kind = list element = { kind = object fields = {
+            field = { name = amphibious kind = object fields = {
+                field = { name = attack kind = decimal }
+            } }
+            field = { name = ap_attack kind = decimal }
+            field = { name = arctic kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = defensiveness kind = decimal }
+            field = { name = desert kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = hard_attack kind = decimal }
+            field = { name = jungle kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = mountain kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = night kind = object fields = {
+                field = { name = attack kind = decimal }
+            } }
+            field = { name = soft_attack kind = decimal }
+            field = { name = toughness kind = decimal }
+        } } }
+        field = { name = max_level kind = integer default = 1 }
+        field = { name = maximum_attrition kind = decimal }
+        field = { name = mechanized_brigade kind = list element = { kind = object fields = {
+            field = { name = ap_attack kind = integer }
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = defensiveness kind = decimal }
+            field = { name = hard_attack kind = decimal }
+            field = { name = maximum_speed kind = decimal }
+            field = { name = soft_attack kind = decimal }
+            field = { name = softness kind = decimal }
+            field = { name = toughness kind = decimal }
+        } } }
+        field = { name = militia_brigade kind = list element = { kind = object fields = {
+            field = { name = ap_attack kind = decimal }
+            field = { name = combat_width kind = decimal }
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = defensiveness kind = decimal }
+            field = { name = hard_attack kind = decimal }
+            field = { name = soft_attack kind = decimal }
+            field = { name = toughness kind = decimal }
+        } } }
+        field = { name = monitor kind = list element = { kind = object fields = {
+            field = { name = air_attack kind = decimal }
+            field = { name = air_defence kind = decimal }
+            field = { name = convoy_attack kind = decimal }
+            field = { name = fuel_consumption kind = decimal }
+            field = { name = hull kind = decimal }
+            field = { name = maximum_speed kind = decimal }
+            field = { name = sea_attack kind = decimal }
+            field = { name = sea_defence kind = decimal }
+            field = { name = visibility kind = decimal }
+        } } }
+        field = { name = mot_aa_brigade kind = list element = { kind = object fields = {
+            field = { name = air_attack kind = decimal }
+            field = { name = air_defence kind = decimal }
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = defensiveness kind = decimal }
+            field = { name = hard_attack kind = decimal }
+            field = { name = soft_attack kind = decimal }
+        } } }
+        field = { name = motorized_anti_air_brigade kind = list element = { kind = object fields = {
+            field = { name = air_attack kind = decimal }
+            field = { name = air_defence kind = decimal }
+            field = { name = ard_attack kind = decimal }
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = defensiveness kind = decimal }
+            field = { name = soft_attack kind = decimal }
+        } } }
+        field = { name = motorized_artillery_brigade kind = list element = { kind = object fields = {
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = defensiveness kind = decimal }
+            field = { name = hard_attack kind = decimal }
+            field = { name = soft_attack kind = decimal }
+            field = { name = toughness kind = decimal }
+        } } }
+        field = { name = motorized_brigade kind = list element = { kind = object fields = {
+            field = { name = ap_attack kind = integer }
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = defensiveness kind = decimal }
+            field = { name = hard_attack kind = decimal }
+            field = { name = maximum_speed kind = decimal }
+            field = { name = soft_attack kind = decimal }
+            field = { name = softness kind = decimal }
+            field = { name = toughness kind = decimal }
+        } } }
+        field = { name = multi_role kind = list element = { kind = object fields = {
+            field = { name = air_attack kind = decimal }
+            field = { name = air_defence kind = decimal }
+            field = { name = air_detection kind = decimal }
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = hard_attack kind = decimal }
+            field = { name = maximum_speed kind = integer }
+            field = { name = night kind = object fields = {
+                field = { name = attack kind = decimal }
+            } }
+            field = { name = range kind = integer }
+            field = { name = soft_attack kind = decimal }
+            field = { name = surface_defence kind = decimal }
+            field = { name = surface_detection kind = decimal }
+        } } }
+        field = { name = naval_air_target_chance kind = decimal }
+        field = { name = naval_bomber kind = list element = { kind = object fields = {
+            field = { name = air_defence kind = decimal }
+            field = { name = air_detection kind = decimal }
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = hard_attack kind = decimal }
+            field = { name = maximum_speed kind = integer }
+            field = { name = night kind = object fields = {
+                field = { name = attack kind = decimal }
+            } }
+            field = { name = range kind = integer }
+            field = { name = sea_attack kind = decimal }
+            field = { name = soft_attack kind = decimal }
+            field = { name = sub_attack kind = decimal }
+            field = { name = surface_defence kind = decimal }
+            field = { name = surface_detection kind = integer }
+        } } }
+        field = { name = naval_strike kind = list element = { kind = object fields = {
+            field = { name = efficiency kind = decimal }
+            field = { name = reduction_modifier kind = decimal }
+        } } }
+        field = { name = nuclear_production kind = decimal }
+        field = { name = on_completion kind = string }
+        field = { name = paradrop_mission kind = list element = { kind = object fields = {
+            field = { name = efficiency kind = decimal }
+        } } }
+        field = { name = paratrooper_brigade kind = list element = { kind = object fields = {
+            field = { name = ap_attack kind = decimal }
+            field = { name = arctic kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = defensiveness kind = decimal }
+            field = { name = desert kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = hard_attack kind = decimal }
+            field = { name = jungle kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = mountain kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = night kind = object fields = {
+                field = { name = attack kind = decimal }
+            } }
+            field = { name = soft_attack kind = decimal }
+            field = { name = supply_consumption kind = decimal }
+            field = { name = toughness kind = decimal }
+            field = { name = transport_weight kind = integer }
+        } } }
+        field = { name = partisan_brigade kind = list element = { kind = object fields = {
+            field = { name = ap_attack kind = decimal }
+            field = { name = combat_width kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = defensiveness kind = decimal }
+            field = { name = hard_attack kind = decimal }
+            field = { name = soft_attack kind = decimal }
+            field = { name = toughness kind = decimal }
+        } } }
+        field = { name = port_strike kind = list element = { kind = object fields = {
+            field = { name = efficiency kind = decimal }
+            field = { name = reduction_modifier kind = decimal }
+        } } }
+        field = { name = provincial_aa_efficiency kind = decimal }
+        field = { name = radar_impact kind = decimal }
+        field = { name = ranger_brigade kind = list element = { kind = object fields = {
+            field = { name = ap_attack kind = integer }
+            field = { name = arctic kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = defensiveness kind = decimal }
+            field = { name = desert kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = hard_attack kind = decimal }
+            field = { name = jungle kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = mountain kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = night kind = object fields = {
+                field = { name = attack kind = decimal }
+            } }
+            field = { name = soft_attack kind = decimal }
+            field = { name = supply_consumption kind = decimal }
+            field = { name = toughness kind = decimal }
+            field = { name = transport_weight kind = integer }
+        } } }
+        field = { name = reinforce_chance kind = decimal }
+        field = { name = research_bonus_from kind = list element = { kind = object fields = {
+            field = { name = aeronautic_engineering kind = decimal }
+            field = { name = air_doctrine_practical kind = decimal }
+            field = { name = armour_practical kind = decimal }
+            field = { name = artillery_practical kind = decimal }
+            field = { name = artillery_theory kind = decimal }
+            field = { name = automotive_theory kind = decimal }
+            field = { name = base_strike_doctrine kind = decimal }
+            field = { name = capitalship_practical kind = decimal }
+            field = { name = carrier_practical kind = decimal }
+            field = { name = cas_focus kind = decimal }
+            field = { name = chemical_engineering kind = decimal }
+            field = { name = cruiser_practical kind = decimal }
+            field = { name = destroyer_practical kind = decimal }
+            field = { name = electornicegineering_practical kind = decimal }
+            field = { name = electornicegineering_theory kind = decimal }
+            field = { name = fighter_focus kind = decimal }
+            field = { name = fleet_in_being_doctrine kind = decimal }
+            field = { name = four_engine_aircraft_practical kind = decimal }
+            field = { name = grand_battleplan_theory kind = decimal }
+            field = { name = human_wave_theory kind = decimal }
+            field = { name = infantry_practical kind = decimal }
+            field = { name = infantry_theory kind = decimal }
+            field = { name = jetengine_practical kind = decimal }
+            field = { name = jetengine_theory kind = decimal }
+            field = { name = land_doctrine_practical kind = decimal }
+            field = { name = mechanicalengineering_theory kind = decimal }
+            field = { name = militia_practical kind = decimal }
+            field = { name = militia_theory kind = decimal }
+            field = { name = mobile_practical kind = decimal }
+            field = { name = mobile_theory kind = decimal }
+            field = { name = nav_focus kind = decimal }
+            field = { name = naval_engineering kind = decimal }
+            field = { name = nuclear_bomb kind = decimal }
+            field = { name = nuclear_physics kind = decimal }
+            field = { name = rocket_practical kind = decimal }
+            field = { name = rocket_science kind = decimal }
+            field = { name = sealane_interdiction_doctrine kind = decimal }
+            field = { name = single_engine_aircraft_practical kind = decimal }
+            field = { name = spearhead_theory kind = decimal }
+            field = { name = strategic_air_focus kind = decimal }
+            field = { name = submarine_engineering kind = decimal }
+            field = { name = submarine_practical kind = decimal }
+            field = { name = superior_firepower_theory kind = decimal }
+            field = { name = tac_focus kind = decimal }
+            field = { name = theoretical_basis_of_microbiology kind = integer }
+            field = { name = twin_engine_aircraft_practical kind = decimal }
+            field = { name = construction_practical kind = decimal }
+            field = { name = naval_doctrine_practical kind = decimal }
+        } } }
+        field = { name = reserve_focus kind = decimal }
+        field = { name = rocket_artillery_brigade kind = list element = { kind = object fields = {
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = defensiveness kind = decimal }
+            field = { name = soft_attack kind = integer }
+            field = { name = toughness kind = decimal }
+        } } }
+        field = { name = rocket_interceptor kind = list element = { kind = object fields = {
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+        } } }
+        field = { name = runway_cratering kind = list element = { kind = object fields = {
+            field = { name = efficiency kind = decimal }
+        } } }
+        field = { name = sea_defence_ship kind = list element = { kind = object fields = {
+            field = { name = air_attack kind = decimal }
+            field = { name = air_defence kind = decimal }
+            field = { name = convoy_attack kind = decimal }
+            field = { name = fuel_consumption kind = decimal }
+            field = { name = hull kind = decimal }
+            field = { name = maximum_speed kind = decimal }
+            field = { name = sea_attack kind = decimal }
+            field = { name = sea_defence kind = decimal }
+            field = { name = visibility kind = decimal }
+        } } }
+        field = { name = seaplane kind = list element = { kind = object fields = {
+            field = { name = air_attack kind = decimal }
+            field = { name = air_defence kind = decimal }
+            field = { name = air_detection kind = integer }
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = hard_attack kind = decimal }
+            field = { name = maximum_speed kind = integer }
+            field = { name = night kind = object fields = {
+                field = { name = attack kind = decimal }
+            } }
+            field = { name = range kind = integer }
+            field = { name = sea_attack kind = decimal }
+            field = { name = soft_attack kind = decimal }
+            field = { name = sub_attack kind = decimal }
+            field = { name = sub_detection kind = decimal }
+            field = { name = surface_defence kind = decimal }
+            field = { name = surface_detection kind = decimal }
+        } } }
+        field = { name = seaplane_carrier kind = list element = { kind = object fields = {
+            field = { name = air_attack kind = decimal }
+            field = { name = air_defence kind = decimal }
+            field = { name = air_detection kind = decimal }
+            field = { name = fuel_consumption kind = decimal }
+            field = { name = hull kind = decimal }
+            field = { name = maximum_speed kind = decimal }
+            field = { name = night kind = object fields = {
+                field = { name = attack kind = decimal }
+            } }
+            field = { name = range kind = integer }
+            field = { name = sea_defence kind = integer }
+            field = { name = surface_detection kind = decimal }
+            field = { name = visibility kind = integer }
+        } } }
+        field = { name = shipborne_attack kind = list element = { kind = object fields = {
+            field = { name = air_defence kind = decimal }
+            field = { name = air_detection kind = integer }
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = hard_attack kind = decimal }
+            field = { name = maximum_speed kind = integer }
+            field = { name = night kind = object fields = {
+                field = { name = attack kind = decimal }
+            } }
+            field = { name = range kind = integer }
+            field = { name = sea_attack kind = decimal }
+            field = { name = soft_attack kind = decimal }
+            field = { name = sub_attack kind = decimal }
+            field = { name = sub_detection kind = decimal }
+            field = { name = surface_defence kind = decimal }
+            field = { name = surface_detection kind = decimal }
+        } } }
+        field = { name = shipborne_bomber kind = list element = { kind = object fields = {
+            field = { name = air_defence kind = decimal }
+            field = { name = air_detection kind = integer }
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = hard_attack kind = decimal }
+            field = { name = maximum_speed kind = integer }
+            field = { name = night kind = object fields = {
+                field = { name = attack kind = decimal }
+            } }
+            field = { name = range kind = integer }
+            field = { name = sea_attack kind = decimal }
+            field = { name = soft_attack kind = decimal }
+            field = { name = sub_attack kind = decimal }
+            field = { name = surface_defence kind = decimal }
+            field = { name = surface_detection kind = decimal }
+        } } }
+        field = { name = sp_anti_air_brigade kind = list element = { kind = object fields = {
+            field = { name = air_attack kind = decimal }
+            field = { name = air_defence kind = decimal }
+            field = { name = ard_attack kind = decimal }
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = defensiveness kind = decimal }
+            field = { name = soft_attack kind = decimal }
+        } } }
+        field = { name = sp_artillery_brigade kind = list element = { kind = object fields = {
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = defensiveness kind = decimal }
+            field = { name = hard_attack kind = decimal }
+            field = { name = maximum_speed kind = decimal }
+            field = { name = soft_attack kind = decimal }
+            field = { name = toughness kind = decimal }
+        } } }
+        field = { name = sp_rct_artillery_brigade kind = list element = { kind = object fields = {
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = defensiveness kind = decimal }
+            field = { name = maximum_speed kind = decimal }
+            field = { name = soft_attack kind = integer }
+            field = { name = toughness kind = decimal }
+        } } }
+        field = { name = start_year kind = integer default = 0 }
+        field = { name = strategic_bomb kind = list element = { kind = object fields = {
+            field = { name = efficiency kind = decimal }
+            field = { name = reduction_modifier kind = decimal }
+        } } }
+        field = { name = strategic_bomber kind = list element = { kind = object fields = {
+            field = { name = air_defence kind = decimal }
+            field = { name = air_detection kind = decimal }
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = hard_attack kind = decimal }
+            field = { name = maximum_speed kind = integer }
+            field = { name = night kind = object fields = {
+                field = { name = attack kind = decimal }
+            } }
+            field = { name = range kind = integer }
+            field = { name = soft_attack kind = decimal }
+            field = { name = strategic_attack kind = decimal }
+            field = { name = surface_defence kind = decimal }
+            field = { name = surface_detection kind = decimal }
+        } } }
+        field = { name = submarine kind = list element = { kind = object fields = {
+            field = { name = air_attack kind = decimal }
+            field = { name = air_defence kind = decimal }
+            field = { name = air_detection kind = decimal }
+            field = { name = convoy_attack kind = decimal }
+            field = { name = fuel_consumption kind = decimal }
+            field = { name = hull kind = decimal }
+            field = { name = maximum_speed kind = decimal }
+            field = { name = positioning kind = decimal }
+            field = { name = range kind = decimal }
+            field = { name = sea_attack kind = decimal }
+            field = { name = sea_defence kind = decimal }
+            field = { name = sub_detection kind = integer }
+            field = { name = surface_detection kind = integer }
+            field = { name = visibility kind = decimal }
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = decimal }
+        } } }
+        field = { name = super_heavy_armor_brigade kind = list element = { kind = object fields = {
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = defensiveness kind = decimal }
+            field = { name = hard_attack kind = decimal }
+            field = { name = maximum_speed kind = decimal }
+            field = { name = soft_attack kind = integer }
+            field = { name = toughness kind = decimal }
+        } } }
+        field = { name = super_heavy_battleship kind = list element = { kind = object fields = {
+            field = { name = air_attack kind = decimal }
+            field = { name = air_defence kind = decimal }
+            field = { name = air_detection kind = decimal }
+            field = { name = distance kind = decimal }
+            field = { name = maximum_speed kind = decimal }
+            field = { name = night kind = object fields = {
+                field = { name = attack kind = decimal }
+            } }
+            field = { name = sea_attack kind = decimal }
+            field = { name = sea_defence kind = decimal }
+            field = { name = surface_detection kind = decimal }
+            field = { name = visibility kind = integer }
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = decimal }
+            field = { name = positioning kind = decimal }
+        } } }
+        field = { name = tactic_ambush kind = integer }
+        field = { name = tactic_assault kind = integer }
+        field = { name = tactic_backhand_blow kind = integer }
+        field = { name = tactic_blitz kind = integer }
+        field = { name = tactic_breakthrough kind = integer }
+        field = { name = tactic_counterattack kind = integer }
+        field = { name = tactic_delay kind = integer }
+        field = { name = tactic_elastic_defence kind = integer }
+        field = { name = tactic_encirclement kind = integer }
+        field = { name = tactic_reckless_assault kind = integer }
+        field = { name = tactic_shock kind = integer }
+        field = { name = tactic_slower_delay kind = integer }
+        field = { name = tactic_super_blitz kind = integer }
+        field = { name = tactic_superior_breakthrough kind = integer }
+        field = { name = tactic_tactical_withdrawal kind = integer }
+        field = { name = tactical_bomber kind = list element = { kind = object fields = {
+            field = { name = air_attack kind = decimal }
+            field = { name = air_defence kind = decimal }
+            field = { name = air_detection kind = decimal }
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = hard_attack kind = decimal }
+            field = { name = maximum_speed kind = integer }
+            field = { name = night kind = object fields = {
+                field = { name = attack kind = decimal }
+            } }
+            field = { name = range kind = integer }
+            field = { name = sea_attack kind = decimal }
+            field = { name = soft_attack kind = decimal }
+            field = { name = strategic_attack kind = decimal }
+            field = { name = surface_defence kind = decimal }
+            field = { name = surface_detection kind = integer }
+        } } }
+        field = { name = tank_destroyer_brigade kind = list element = { kind = object fields = {
+            field = { name = ap_attack kind = integer }
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = defensiveness kind = decimal }
+            field = { name = hard_attack kind = decimal }
+            field = { name = maximum_speed kind = decimal }
+            field = { name = softness kind = decimal }
+            field = { name = toughness kind = decimal }
+        } } }
+        field = { name = torpedo_boat kind = list element = { kind = object fields = {
+            field = { name = air_attack kind = decimal }
+            field = { name = air_defence kind = decimal }
+            field = { name = convoy_attack kind = decimal }
+            field = { name = fuel_consumption kind = decimal }
+            field = { name = hull kind = decimal }
+            field = { name = maximum_speed kind = decimal }
+            field = { name = sea_attack kind = decimal }
+            field = { name = sea_defence kind = decimal }
+            field = { name = sub_attack kind = decimal }
+            field = { name = sub_detection kind = decimal }
+            field = { name = visibility kind = decimal }
+        } } }
+        field = { name = transport_plane kind = list element = { kind = object fields = {
+            field = { name = air_defence kind = decimal }
+            field = { name = air_detection kind = decimal }
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = night kind = object fields = {
+                field = { name = attack kind = decimal }
+            } }
+            field = { name = range kind = integer }
+            field = { name = surface_defence kind = decimal }
+            field = { name = transport_capability kind = integer }
+        } } }
+        field = { name = transport_ship kind = list element = { kind = object fields = {
+            field = { name = amphibious_invasion_defence kind = decimal }
+            field = { name = amphibious_invasion_speed kind = decimal }
+        } } }
+        field = { name = unit_cooperation kind = decimal }
+        field = { name = waffen_brigade kind = list element = { kind = object fields = {
+            field = { name = ap_attack kind = integer }
+            field = { name = arctic kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = default_morale kind = decimal }
+            field = { name = default_organisation kind = integer }
+            field = { name = defensiveness kind = decimal }
+            field = { name = desert kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = hard_attack kind = decimal }
+            field = { name = jungle kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = mountain kind = object fields = {
+                field = { name = attrition kind = integer }
+            } }
+            field = { name = night kind = object fields = {
+                field = { name = attack kind = decimal }
+            } }
+            field = { name = soft_attack kind = decimal }
+            field = { name = toughness kind = decimal }
+        } } }
+        field = { name = allow_escorts kind = boolean }
+        field = { name = combat_efficiency kind = decimal }
+        field = { name = convoy_escort kind = list element = { kind = object fields = {
+            field = { name = efficiency kind = decimal }
+        } } }
+        field = { name = convoy_raid kind = list element = { kind = object fields = {
+            field = { name = efficiency kind = decimal }
+            field = { name = reduction_modifier kind = decimal }
+        } } }
+        field = { name = decryption kind = decimal }
+        field = { name = encryption kind = decimal }
+        field = { name = energy_production kind = decimal }
+        field = { name = energy_to_oil_conversion kind = decimal }
+        field = { name = escort_efficiency kind = decimal }
+        field = { name = ic_efficiency kind = decimal }
+        field = { name = ic_modifier kind = decimal }
+        field = { name = ic_to_supplies kind = decimal }
+        field = { name = leadership_gain kind = decimal }
+        field = { name = listening_station kind = boolean }
+        field = { name = manpower_gain kind = decimal }
+        field = { name = metal_production kind = decimal }
+        field = { name = naval_base_efficiency kind = decimal }
+        field = { name = radar_efficiency kind = decimal }
+        field = { name = rares_production kind = decimal }
+        field = { name = refinery_efficiency kind = decimal }
+        field = { name = repair_rate kind = decimal }
+        field = { name = research_efficiency kind = decimal }
+        field = { name = sortie kind = list element = { kind = object fields = {
+            field = { name = reduction_modifier kind = decimal }
+        } } }
+        field = { name = supply_throughput kind = decimal }
+        field = { name = supply_transfer_cost kind = decimal }
+        field = { name = targeting_chance kind = decimal }
+        field = { name = targeting_choice kind = decimal }
+    }
+}

@@ -1,0 +1,8 @@
+component_schema = {
+    name = dillen.country.capacity_sources
+    version = 1
+    fields = {
+        field = { name = work kind = object required = yes default = { object = {} } }
+        field = { name = modifier kind = object required = yes default = { object = {} } }
+    }
+}

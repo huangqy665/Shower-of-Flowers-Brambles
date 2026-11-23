@@ -1,0 +1,20 @@
+static_definition_schema = {
+    name = dillen.underground.rules version = 1
+    fields = {
+        field = { name = initial_strength kind = decimal required = yes minimum_number = 0 }
+        field = { name = maximum_distance kind = decimal required = yes minimum_number = 1 }
+        field = { name = distance_squared_scale kind = integer required = yes minimum_number = 1 }
+        field = { name = strength_gain kind = decimal required = yes minimum_number = 0 }
+        field = { name = partisan_support_scale kind = decimal required = yes minimum_number = 0 }
+        field = { name = fixed_scale kind = integer required = yes minimum_number = 1 }
+        field = { name = detection_faces kind = integer required = yes minimum_number = 1 }
+        field = { name = detection_chance kind = decimal required = yes minimum_number = 0 }
+        field = { name = suppression_divisor kind = decimal required = yes minimum_number = 1 }
+        field = { name = support_minimum_strength kind = decimal required = yes minimum_number = 0 }
+        field = { name = support_minimum_organisation kind = decimal required = yes minimum_number = 0 }
+        field = { name = spread_strength kind = decimal required = yes minimum_number = 0 }
+        field = { name = spawn_partisan_limit kind = decimal required = yes minimum_number = 0 }
+        field = { name = spawn_underground_limit kind = decimal required = yes minimum_number = 0 }
+        field = { name = source kind = string required = yes }
+    }
+}

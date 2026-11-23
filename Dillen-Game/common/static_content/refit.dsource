@@ -1,0 +1,14 @@
+source_layout = { binding = {
+ name = game.static.unit_refit_graph
+ pattern = unit_upgrades.txt
+ pattern_alias = common/unit_upgrades.txt
+ content_type = game.unit_refit_graph mode = document text_encoding = UTF-8
+ definition = {
+  type = dillen.unit.refit_graph schema_version = 1
+  item_path = . item_keys = unit_upgrades
+  name_prefix = dillen.unit.refit_graph.
+  duplicate_fields = reject
+  field = { target = source_key source = key }
+  field = { target = edges source = field source_field = upgrade repeat = collect }
+ }
+} }

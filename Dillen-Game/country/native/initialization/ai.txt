@@ -1,0 +1,2 @@
+control = { id = initialize trigger = { can_initialize = yes } effect = { initialize = yes } }
+policy = { id = decisions trigger = { eligible = yes } effect = { evaluate_decisions = yes } }

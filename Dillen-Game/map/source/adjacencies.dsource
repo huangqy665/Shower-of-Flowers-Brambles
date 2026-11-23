@@ -1,0 +1,15 @@
+source_layout = {
+    binding = {
+        name = game.map.connections pattern = source/adjacencies.csv content_type = game.map.connections
+        mode = delimited delimiter = ";" end_row = "-1;-1;;-1;-1"
+        definition = {
+            type = dillen.map.connection.definition schema_version = 1 item_path = .
+            name_prefix = dillen.map.connection.row. duplicate_fields = reject duplicate_definitions = reject
+            field = { target = from source = field source_field = From }
+            field = { target = to source = field source_field = To repeat = collect }
+            field = { target = type source = field source_field = Type }
+            field = { target = through source = field source_field = Through empty = omit }
+            field = { target = comment source = field source_field = Comment }
+        }
+    }
+}

@@ -1,0 +1,7 @@
+relation_table = {
+    relation = dillen.map.port_sea schema_version = 1 name_prefix = dillen.map.port_sea.
+    source_entity_type = dillen.map.region target_entity_type = dillen.map.region
+    source_prefix = dillen.map.region_ target_prefix = dillen.map.region_
+    source_static_type = dillen.map.port.definition source_schema_version = 1 source_static_package = dillen.map.areas
+    identity_field = from members_field = to repeated_sources = merge
+}

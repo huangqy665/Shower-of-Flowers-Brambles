@@ -1,0 +1,8 @@
+package_manifest = {
+ name = dillen.war.native version_major = 1 version_minor = 0 version_patch = 0 role = content
+content_digest = "0084975bed6e918d4f94e0120b852e7d900827af57c5da23efe9f562d8a6617c" load_priority = 109
+ dependencies = {
+  dependency = { name = dillen.diplomacy.contracts minimum_major = 1 minimum_minor = 0 minimum_patch = 0 required = yes }
+  dependency = { name = dillen.country.contracts minimum_major = 1 minimum_minor = 0 minimum_patch = 0 required = yes }
+ }
+}

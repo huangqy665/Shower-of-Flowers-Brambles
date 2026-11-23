@@ -1,0 +1,20 @@
+static_definition = {
+    name = dillen.underground.native type = dillen.underground.rules schema_version = 1
+    fields = {
+        initial_strength = 0.4
+        maximum_distance = 1000.0
+        distance_squared_scale = 16
+        strength_gain = 0.01
+        partisan_support_scale = 0.01
+        fixed_scale = 1000
+        detection_faces = 1000
+        detection_chance = 2.0
+        suppression_divisor = 10.0
+        support_minimum_strength = 0.1
+        support_minimum_organisation = 1.0
+        spread_strength = 0.2
+        spawn_partisan_limit = 0.5
+        spawn_underground_limit = 1.0
+        source = "Dillen-Game/common/defines.lua MAX_UNDERGROUND_DISTANCE, UNDERGOUND_INITIAL_STRENGTH, UNDERGROUND_STRENGTH_GAIN, UNDERGROUND_DETECT_CHANCE, UNDERGROUND_SPAWN_STRENGTH, SPAWN_PARTISAN_LIMIT, SPAWN_UNDERGROUND_LIMIT; 00509050/00509230 initialization; 0050A110 growth/detection; 0049F250/0049F360 garrison; 0050BD00 adjacent spread with user-approved numeric source_id fallback; static_consts.tsv 01A886CC=100/1000; hoi3_tfh.exe 0170D7A0=1000/1000; docs/round9/occupation-intelligence-runtime.txt"
+    }
+}

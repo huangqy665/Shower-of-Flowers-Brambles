@@ -1,0 +1,9 @@
+static_definition_schema = {
+ name = dillen.difficulty.definition version = 1
+ fields = {
+  field = { name = player_neutral kind = boolean required = yes }
+  field = { name = ai_neutral kind = boolean required = yes }
+  field = { name = player_modifier kind = reference reference_type = dillen.difficulty.modifier }
+  field = { name = ai_modifier kind = reference reference_type = dillen.difficulty.modifier }
+ }
+}

@@ -11,6 +11,9 @@ source_layout = {
             item_path = country_event
             identity = field:id
             subject_type = dillen.country
+            context_role = { name = action_source entity_type = dillen.country cardinality = zero_or_one missing = missing }
+            context_role = { name = action_recipient entity_type = dillen.country cardinality = zero_or_one missing = missing }
+            context_role = { name = world entity_type = dillen.world.state cardinality = zero_or_one missing = missing }
             subject_guard_component = dillen.country.lifecycle
             subject_guard_field = active
             predicate = trigger

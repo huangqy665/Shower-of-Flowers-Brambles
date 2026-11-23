@@ -1,0 +1,7 @@
+component_schema = {
+    name = dillen.country.force_commands
+    version = 1
+    fields = {
+        field = { name = removed kind = boolean required = yes default = no }
+    }
+}

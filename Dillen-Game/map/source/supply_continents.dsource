@@ -1,0 +1,13 @@
+source_layout = {
+ binding = {
+  name = game.supply.continents pattern = source/continent.txt
+  content_type = game.supply_continents mode = document text_encoding = UTF-8
+  definition = {
+   type = dillen.supply.continent.definition schema_version = 1 item_path = .
+   name_prefix = dillen.supply.continent.definition. identity_encoding = escaped
+   duplicate_fields = reject duplicate_definitions = reject
+   field = { target = source_key source = key }
+   field = { target = members source = items item_pattern = "[0-9]+" }
+  }
+ }
+}

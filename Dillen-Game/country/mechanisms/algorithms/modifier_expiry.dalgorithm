@@ -1,0 +1,17 @@
+algorithm_descriptor = {
+    name = dillen.country.modifier_expiry version = 1 backend = declarative
+    entry_points = { create tick } deterministic = yes
+    execution_policy = { instruction_budget = 131072 failure_policy = fail_instance }
+    semantic_program = {
+        create = { effect_block = { scope = { root = invocation } effects = { transition_lifecycle = { state = active } } } }
+        tick = { effect_block = {
+            scope = { root = component_owners type = dillen.world.clock name = clock }
+            minimum_matches = 1 maximum_matches = 1
+            blocks = { effect_block = {
+                scope = { root = component_owners type = dillen.country.modifiers name = current_owner }
+                trigger = { compare = { left = { field = { source = component component = dillen.country.modifiers name = timed context = current_owner } } op = ne right = { object_filter = { object = { field = { source = component component = dillen.country.modifiers name = timed context = current_owner } } field = expires_units op = gte value = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = clock } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = clock } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = clock } } } } } } } }
+                effects = { set_component_field = { component = dillen.country.modifiers field = timed value = { object_filter = { object = { field = { source = component component = dillen.country.modifiers name = timed context = current_owner } } field = expires_units op = gte value = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = clock } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = clock } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = clock } } } } } } } }
+            } }
+        } }
+    }
+}

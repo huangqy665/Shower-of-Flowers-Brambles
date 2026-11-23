@@ -1,0 +1,8 @@
+component_schema = {
+ name = dillen.map.strategic_resource version = 1
+ fields = {
+  field = { name = status kind = string required = yes default = uninitialized }
+  field = { name = source_key kind = string required = yes default = "" }
+  field = { name = definition kind = reference reference_kind = static_definition reference_type = dillen.strategic_resource.definition }
+ }
+}

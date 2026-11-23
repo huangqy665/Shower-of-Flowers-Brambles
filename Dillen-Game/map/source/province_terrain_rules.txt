@@ -1,0 +1,27 @@
+province_terrain_rules = {
+    version = 1
+    anchor = text_position
+    fallback = unit
+    sea_anchor = effective_unit
+    sea_text_override = copy_to_unit
+    position_override_order = source
+    coordinates = north_at_bottom
+    raster_coordinates = north_at_top
+    integer_conversion = truncate
+    window = { negative = -10 positive = 9 }
+    window_bounds = skip_outside
+    window_membership = current_province
+    category_order = terrain_txt
+    tie_break = first
+    no_votes = fallback
+    land_water = first_nonwater
+    sea_terrain = sampled
+    missing_position = native_bbox_defaults
+    default_bbox = raster_inclusive_min_max
+    default_unit = bbox_integer_center
+    default_text_offset_y = -2
+    default_zero_center = both_one
+    missing_pixels = error
+    invalid_category = error
+    point_sample = { 1737 }
+}

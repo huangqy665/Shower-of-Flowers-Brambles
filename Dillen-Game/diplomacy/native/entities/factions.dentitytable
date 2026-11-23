@@ -1,0 +1,10 @@
+entity_table = {
+    entity_type = dillen.faction
+    name_prefix = dillen.faction.
+    component = { type = dillen.faction.identity schema_version = 1 columns = { identifier } }
+    rows = {
+        row = { axis axis }
+        row = { allies allies }
+        row = { comintern comintern }
+    }
+}

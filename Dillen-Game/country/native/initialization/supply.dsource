@@ -1,0 +1,65 @@
+source_layout = {
+    binding = {
+        name = game.supply.initialization
+        pattern = initialization/supply.txt
+        content_type = game.supply_initialization
+        mode = document
+        text_encoding = UTF-8
+        interaction = {
+            namespace = dillen.supply.initialization
+            item_path = initializer
+            identity = field:id
+            subject_type = dillen.world.state
+            predicate = trigger
+            commit_predicate = trigger
+            unguarded_invocation_field = invoke
+            unguarded_invocation_value = explicit
+            effect = effect
+        }
+        operator = {
+            name = initialize_supply role = effect argument_type = boolean
+            body = {
+                scope = { root = current name = world required_entity_type = dillen.world.state }
+                require_trigger = yes
+                trigger = { compare = { left = "$argument" op = eq right = yes } }
+                sequence = {
+                    set_component_field = { target = world component = dillen.supply.world field = flow_ready value = no }
+                    effect_block = {
+                        scope = { root = named context = world }
+                        trigger = { compare = { left = { field = { source = component component = dillen.supply.world name = mode context = world } } op = eq right = network } }
+                        effects = { set_component_field = { target = world component = dillen.supply.world field = status value = awaiting_daily_tick } }
+                    }
+                }
+            }
+        }
+        operator = {
+            name = initialize_supply_inventory role = effect argument_type = boolean
+            body = {
+                scope = { root = current name = world required_entity_type = dillen.world.state }
+                require_trigger = yes
+                trigger = { compare = { left = "$argument" op = eq right = yes } }
+                sequence = {
+effect_block = {
+ scope = { root = entity_type type = dillen.country name = country }
+ trigger = { and = { predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = government_in_exile context = country } } op = eq right = no } } predicate = { and = { predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.stockpiles name = amounts context = country } } key = supplies } } op = eq right = yes } } predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.stockpiles name = amounts context = country } } key = supplies value_kind = decimal  } } op = gte right = 0.0 } } predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.stockpiles name = amounts context = country } } key = fuel } } op = eq right = yes } } predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.stockpiles name = amounts context = country } } key = fuel value_kind = decimal  } } op = gte right = 0.0 } } } } predicate = { and = { predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.supply name = startup_applied context = country } } key = supplies } } op = eq right = yes } } predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.supply name = startup_applied context = country } } key = fuel } } op = eq right = yes } } } } } }
+ sequence = {
+effect_block = {
+ scope = { root = named context = country name = province steps = { relation = { type = dillen.country.capital_region direction = outgoing } } }
+ trigger = { and = { predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea context = province } } op = eq right = 0 } } predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = source_id context = province } } op = gt right = 0 } } predicate = { exists = { scope = { root = named context = province name = inventory_controller steps = { relation = { type = dillen.country.controls_region direction = incoming } } } predicate = { compare = { left = { scope_value = inventory_controller } op = eq right = { scope_value = country } } } } } predicate = { or = { predicate = { compare = { left = { field = { source = component component = dillen.supply.province name = alias_initialized context = province } } op = eq right = no } } predicate = { and = { predicate = { compare = { left = { field = { source = component component = dillen.supply.province name = capital_alias context = province } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.supply.province name = pool_country context = province } } op = eq right = { scope_value = country } } } } } } } } }
+maximum_matches = 1
+ sequence = {
+set_component_field = { target = province component = dillen.supply.province field = capital_alias value = yes }
+set_component_field = { target = province component = dillen.supply.province field = pool_country value = { scope_value = country } }
+set_component_field = { target = province component = dillen.supply.province field = alias_initialized value = yes }
+set_component_field = { target = province component = dillen.supply.province field = pool_known value = yes }
+set_component_field = { target = province component = dillen.supply.province field = inventory_initialized value = yes }
+set_component_field = { target = province component = dillen.supply.province field = inventory_source value = native_country_initial_stock_alias }
+ }
+}
+ }
+}
+                }
+            }
+        }
+    }
+}

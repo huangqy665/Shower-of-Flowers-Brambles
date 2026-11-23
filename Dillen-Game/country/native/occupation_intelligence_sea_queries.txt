@@ -1,0 +1,8 @@
+observation = {
+    id = known_presence
+    trigger = { has_established_sea_intelligence = 2 }
+}
+observation = {
+    id = full_observation
+    trigger = { has_established_sea_intelligence = 9 }
+}

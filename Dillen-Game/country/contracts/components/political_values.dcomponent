@@ -1,0 +1,8 @@
+component_schema = {
+    name = dillen.country.political_values version = 1
+    fields = {
+        field = { name = values kind = object required = yes default = { object = {} } }
+        field = { name = triggered_fields kind = object required = yes default = { object = {} } }
+        field = { name = triggered_work kind = object required = yes default = { object = {} } }
+    }
+}

@@ -1,0 +1,11 @@
+component_schema = {
+    name = dillen.country.political_pools
+    version = 1
+    fields = {
+        field = { name = initialization kind = object required = yes default = { object = {} } }
+        field = { name = inputs kind = object required = yes default = { object = {} } }
+        field = { name = daily kind = object required = yes default = { object = {} } }
+        field = { name = last_days kind = object required = yes default = { object = {} } }
+        field = { name = work kind = object required = yes default = { object = {} } }
+    }
+}

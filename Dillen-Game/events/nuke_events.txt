@@ -15,6 +15,7 @@ province_event = {
 	is_triggered_only = yes
 	
 	option = {
+		option_id = acknowledge
 		name = "EVTOPTA18050"
 		set_global_flag = first_nuke
 	}

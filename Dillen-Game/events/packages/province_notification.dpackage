@@ -1,0 +1,10 @@
+package_manifest = {
+    name = dillen.events.province_notification version_major = 1 version_minor = 0 version_patch = 0 role = content
+    content_digest = "99a87e8de9bc04616281a1529494db7e71623ff709429c2ca6896b75528fcded"
+    load_priority = 115
+    dependencies = {
+        dependency = { name = dillen.events.rhineland minimum_major = 1 minimum_minor = 0 minimum_patch = 0 required = yes }
+        dependency = { name = dillen.map.world.contracts minimum_major = 1 minimum_minor = 0 minimum_patch = 0 required = yes }
+        dependency = { name = dillen.script.contracts minimum_major = 1 minimum_minor = 0 minimum_patch = 0 required = yes }
+    }
+}

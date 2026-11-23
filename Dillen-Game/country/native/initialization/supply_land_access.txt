@@ -1,0 +1,2 @@
+initializer = { id = refresh invoke = explicit effect = { refresh_direct_land_access = yes } }
+passage = { id = can_transit known = { land_transit_known = yes } trigger = { can_transit = yes } }

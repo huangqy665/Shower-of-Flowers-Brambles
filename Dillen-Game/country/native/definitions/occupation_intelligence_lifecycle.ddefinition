@@ -1,0 +1,6 @@
+mechanism_definition = {
+    name = dillen.force.intelligence_lifecycle.default
+    mechanism = dillen.force.intelligence_lifecycle schema_version = 1
+    algorithm = dillen.force.intelligence_expiry algorithm_version = 1
+    fields = {}
+}

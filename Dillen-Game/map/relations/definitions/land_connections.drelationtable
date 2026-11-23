@@ -1,0 +1,7 @@
+relation_table = {
+    relation = dillen.map.land_connection schema_version = 1 name_prefix = dillen.map.land_connection.
+    source_entity_type = dillen.map.region target_entity_type = dillen.map.region
+    source_prefix = dillen.map.region_ target_prefix = dillen.map.region_
+    source_static_type = dillen.map.connection.definition source_schema_version = 1 source_static_package = dillen.map.areas
+    identity_field = from members_field = to repeated_sources = merge match_field = type match_value = river
+}

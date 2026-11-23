@@ -1,0 +1,103 @@
+source_layout = {
+ binding = {
+  name = dillen.war.commands pattern = war_commands.txt priority = 20
+  content_type = game.commands mode = document text_encoding = UTF-8
+  interaction = {
+   namespace = dillen.war.commands item_path = command identity = field:id subject_type = dillen.war
+   context_role = { name = participant entity_type = dillen.country cardinality = zero_or_one missing = missing }
+   predicate = trigger commit_predicate = trigger effect = effect
+   logical_all = AND logical_any = OR logical_not = NOT
+  }
+  operator = { name = can_join_attacker role = predicate argument_type = boolean predicate_body = {
+ exists = { scope = { root = current name = war } predicate = { and = { predicate = { and = { predicate = { exists = { scope = { root = current steps = { relation = { type = dillen.war.attacker direction = outgoing } } } } }
+predicate = { exists = { scope = { root = current steps = { relation = { type = dillen.war.defender direction = outgoing } } } } } } }
+predicate = { exists = { scope = { root = role role = participant name = participant } predicate = { and = { predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active } } op = eq right = yes } }
+predicate = { not = { predicate = { exists = { scope = { root = named context = war steps = { relation = { type = dillen.war.defender direction = outgoing } } name = candidate } predicate = { compare = { left = { scope_value = candidate } op = eq right = { scope_value = participant } } } } } } } } } } } } } }
+} }
+operator = { name = join_attacker role = effect argument_type = boolean body = {
+ scope = { root = current name = war } blocks = { effect_block = { scope = { root = role role = participant name = participant } minimum_matches = 1 maximum_matches = 1
+ sequence = { effect_block = {
+  scope = { root = current }
+  trigger = { not = { predicate = { exists = {
+   scope = { root = named context = war name = existing steps = { relation = { type = dillen.war.attacker direction = outgoing } } }
+   predicate = { compare = { left = { scope_value = existing } op = eq right = { scope_value = participant } } }
+  } } } }
+  effects = { add_relation = { relation = dillen.war.attacker source = war target = participant } }
+ } } } }
+} }
+operator = { name = can_join_defender role = predicate argument_type = boolean predicate_body = {
+ exists = { scope = { root = current name = war } predicate = { and = { predicate = { and = { predicate = { exists = { scope = { root = current steps = { relation = { type = dillen.war.attacker direction = outgoing } } } } }
+predicate = { exists = { scope = { root = current steps = { relation = { type = dillen.war.defender direction = outgoing } } } } } } }
+predicate = { exists = { scope = { root = role role = participant name = participant } predicate = { and = { predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active } } op = eq right = yes } }
+predicate = { not = { predicate = { exists = { scope = { root = named context = war steps = { relation = { type = dillen.war.attacker direction = outgoing } } name = candidate } predicate = { compare = { left = { scope_value = candidate } op = eq right = { scope_value = participant } } } } } } } } } } } } } }
+} }
+operator = { name = join_defender role = effect argument_type = boolean body = {
+ scope = { root = current name = war } blocks = { effect_block = { scope = { root = role role = participant name = participant } minimum_matches = 1 maximum_matches = 1
+ sequence = { effect_block = {
+  scope = { root = current }
+  trigger = { not = { predicate = { exists = {
+   scope = { root = named context = war name = existing steps = { relation = { type = dillen.war.defender direction = outgoing } } }
+   predicate = { compare = { left = { scope_value = existing } op = eq right = { scope_value = participant } } }
+  } } } }
+  effects = { add_relation = { relation = dillen.war.defender source = war target = participant } }
+ } } } }
+} }
+operator = { name = can_leave role = predicate argument_type = boolean predicate_body = {
+ exists = { scope = { root = current name = war } predicate = { and = { predicate = { and = { predicate = { exists = { scope = { root = current steps = { relation = { type = dillen.war.attacker direction = outgoing } } } } }
+predicate = { exists = { scope = { root = current steps = { relation = { type = dillen.war.defender direction = outgoing } } } } } } }
+predicate = { exists = { scope = { root = role role = participant name = participant } predicate = { or = { predicate = { exists = { scope = { root = named context = war steps = { relation = { type = dillen.war.attacker direction = outgoing } } name = candidate } predicate = { compare = { left = { scope_value = candidate } op = eq right = { scope_value = participant } } } } }
+predicate = { exists = { scope = { root = named context = war steps = { relation = { type = dillen.war.defender direction = outgoing } } name = candidate } predicate = { compare = { left = { scope_value = candidate } op = eq right = { scope_value = participant } } } } } } } } } } } }
+} }
+operator = { name = leave role = effect argument_type = boolean body = {
+ scope = { root = current name = war } blocks = { effect_block = { scope = { root = role role = participant name = participant } minimum_matches = 1 maximum_matches = 1
+ sequence = { effect_block = { scope = { root = named context = war name = departing steps = { relation = { type = dillen.war.attacker direction = outgoing } } filters = { compare = { left = { scope_value = departing } op = eq right = { scope_value = participant } } } } 
+ sequence = { 
+ remove_relation = { relation = dillen.war.attacker source = war target = departing }
+ effect_block = { scope = { root = named context = war name = opponent steps = { relation = { type = dillen.war.defender direction = outgoing } } } trigger = { not = { predicate = { or = { predicate = { exists = { scope = { root = named context = departing steps = { relation = { type = dillen.war.attacker direction = incoming } } } predicate = { exists = { scope = { root = current steps = { relation = { type = dillen.war.defender direction = outgoing } } name = candidate } predicate = { compare = { left = { scope_value = candidate } op = eq right = { scope_value = opponent } } } } } } }
+predicate = { exists = { scope = { root = named context = departing steps = { relation = { type = dillen.war.defender direction = incoming } } } predicate = { exists = { scope = { root = current steps = { relation = { type = dillen.war.attacker direction = outgoing } } name = candidate } predicate = { compare = { left = { scope_value = candidate } op = eq right = { scope_value = opponent } } } } } } } } } } }
+ sequence = { 
+ effect_block = { scope = { root = named context = opponent name = occupied steps = { relation = { type = dillen.country.controls_region direction = outgoing } } } trigger = { exists = { scope = { root = current steps = { relation = { type = dillen.country.owns_region direction = incoming } } name = candidate } predicate = { compare = { left = { scope_value = candidate } op = eq right = { scope_value = departing } } } } }
+ sequence = { 
+ remove_relation = { relation = dillen.country.controls_region source = opponent target = occupied }
+ add_relation = { relation = dillen.country.controls_region source = departing target = occupied } } }
+ effect_block = { scope = { root = named context = departing name = occupied steps = { relation = { type = dillen.country.controls_region direction = outgoing } } } trigger = { exists = { scope = { root = current steps = { relation = { type = dillen.country.owns_region direction = incoming } } name = candidate } predicate = { compare = { left = { scope_value = candidate } op = eq right = { scope_value = opponent } } } } }
+ sequence = { 
+ remove_relation = { relation = dillen.country.controls_region source = departing target = occupied }
+ add_relation = { relation = dillen.country.controls_region source = opponent target = occupied } } } } } } }
+effect_block = { scope = { root = named context = war name = departing steps = { relation = { type = dillen.war.defender direction = outgoing } } filters = { compare = { left = { scope_value = departing } op = eq right = { scope_value = participant } } } } 
+ sequence = { 
+ remove_relation = { relation = dillen.war.defender source = war target = departing }
+ effect_block = { scope = { root = named context = war name = opponent steps = { relation = { type = dillen.war.attacker direction = outgoing } } } trigger = { not = { predicate = { or = { predicate = { exists = { scope = { root = named context = departing steps = { relation = { type = dillen.war.attacker direction = incoming } } } predicate = { exists = { scope = { root = current steps = { relation = { type = dillen.war.defender direction = outgoing } } name = candidate } predicate = { compare = { left = { scope_value = candidate } op = eq right = { scope_value = opponent } } } } } } }
+predicate = { exists = { scope = { root = named context = departing steps = { relation = { type = dillen.war.defender direction = incoming } } } predicate = { exists = { scope = { root = current steps = { relation = { type = dillen.war.attacker direction = outgoing } } name = candidate } predicate = { compare = { left = { scope_value = candidate } op = eq right = { scope_value = opponent } } } } } } } } } } }
+ sequence = { 
+ effect_block = { scope = { root = named context = opponent name = occupied steps = { relation = { type = dillen.country.controls_region direction = outgoing } } } trigger = { exists = { scope = { root = current steps = { relation = { type = dillen.country.owns_region direction = incoming } } name = candidate } predicate = { compare = { left = { scope_value = candidate } op = eq right = { scope_value = departing } } } } }
+ sequence = { 
+ remove_relation = { relation = dillen.country.controls_region source = opponent target = occupied }
+ add_relation = { relation = dillen.country.controls_region source = departing target = occupied } } }
+ effect_block = { scope = { root = named context = departing name = occupied steps = { relation = { type = dillen.country.controls_region direction = outgoing } } } trigger = { exists = { scope = { root = current steps = { relation = { type = dillen.country.owns_region direction = incoming } } name = candidate } predicate = { compare = { left = { scope_value = candidate } op = eq right = { scope_value = opponent } } } } }
+ sequence = { 
+ remove_relation = { relation = dillen.country.controls_region source = departing target = occupied }
+ add_relation = { relation = dillen.country.controls_region source = opponent target = occupied } } } } } } } } } }
+} }
+operator = { name = active_war role = predicate argument_type = boolean predicate_body = { and = { predicate = { exists = { scope = { root = current steps = { relation = { type = dillen.war.attacker direction = outgoing } } } } }
+predicate = { exists = { scope = { root = current steps = { relation = { type = dillen.war.defender direction = outgoing } } } } } } } }
+operator = { name = peace role = effect argument_type = boolean body = {
+ scope = { root = current name = war }
+ sequence = { effect_block = { scope = { root = named context = war name = departing steps = { relation = { type = dillen.war.attacker direction = outgoing } } } 
+ sequence = { 
+ remove_relation = { relation = dillen.war.attacker source = war target = departing }
+ effect_block = { scope = { root = named context = war name = opponent steps = { relation = { type = dillen.war.defender direction = outgoing } } } trigger = { not = { predicate = { or = { predicate = { exists = { scope = { root = named context = departing steps = { relation = { type = dillen.war.attacker direction = incoming } } } predicate = { exists = { scope = { root = current steps = { relation = { type = dillen.war.defender direction = outgoing } } name = candidate } predicate = { compare = { left = { scope_value = candidate } op = eq right = { scope_value = opponent } } } } } } }
+predicate = { exists = { scope = { root = named context = departing steps = { relation = { type = dillen.war.defender direction = incoming } } } predicate = { exists = { scope = { root = current steps = { relation = { type = dillen.war.attacker direction = outgoing } } name = candidate } predicate = { compare = { left = { scope_value = candidate } op = eq right = { scope_value = opponent } } } } } } } } } } }
+ sequence = { 
+ effect_block = { scope = { root = named context = opponent name = occupied steps = { relation = { type = dillen.country.controls_region direction = outgoing } } } trigger = { exists = { scope = { root = current steps = { relation = { type = dillen.country.owns_region direction = incoming } } name = candidate } predicate = { compare = { left = { scope_value = candidate } op = eq right = { scope_value = departing } } } } }
+ sequence = { 
+ remove_relation = { relation = dillen.country.controls_region source = opponent target = occupied }
+ add_relation = { relation = dillen.country.controls_region source = departing target = occupied } } }
+ effect_block = { scope = { root = named context = departing name = occupied steps = { relation = { type = dillen.country.controls_region direction = outgoing } } } trigger = { exists = { scope = { root = current steps = { relation = { type = dillen.country.owns_region direction = incoming } } name = candidate } predicate = { compare = { left = { scope_value = candidate } op = eq right = { scope_value = opponent } } } } }
+ sequence = { 
+ remove_relation = { relation = dillen.country.controls_region source = departing target = occupied }
+ add_relation = { relation = dillen.country.controls_region source = opponent target = occupied } } } } } } } effect_block = { scope = { root = named context = war name = departing steps = { relation = { type = dillen.war.defender direction = outgoing } } } 
+ sequence = { remove_relation = { relation = dillen.war.defender source = war target = departing } } } }
+} }
+ }
+}

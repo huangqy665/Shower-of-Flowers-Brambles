@@ -1,0 +1,87 @@
+source_layout = {
+    binding = {
+        name = game.static.laws
+        pattern = laws.txt
+        pattern_alias = common/laws.txt
+        content_type = game.law_definitions
+        mode = document
+        text_encoding = UTF-8
+        definition = {
+            type = dillen.law.definition
+            schema_version = 1
+            item_path = "civil_law"
+            name_prefix = dillen.law.civil_law.
+            duplicate_fields = reject
+            field = { target = source_key source = key }
+            field = { target = group source = parent_key }
+            field = { target = source_order source = ordinal }
+            field = { target = allow source = field source_field = allow repeat = collect key_case = lower_ascii nested_repeat = collect }
+        }
+        definition = {
+            type = dillen.law.definition
+            schema_version = 1
+            item_path = "conscription_law"
+            name_prefix = dillen.law.conscription_law.
+            duplicate_fields = reject
+            field = { target = source_key source = key }
+            field = { target = group source = parent_key }
+            field = { target = source_order source = ordinal }
+            field = { target = allow source = field source_field = allow repeat = collect key_case = lower_ascii nested_repeat = collect }
+        }
+        definition = {
+            type = dillen.law.definition
+            schema_version = 1
+            item_path = "economic_law"
+            name_prefix = dillen.law.economic_law.
+            duplicate_fields = reject
+            field = { target = source_key source = key }
+            field = { target = group source = parent_key }
+            field = { target = source_order source = ordinal }
+            field = { target = allow source = field source_field = allow repeat = collect key_case = lower_ascii nested_repeat = collect }
+        }
+        definition = {
+            type = dillen.law.definition
+            schema_version = 1
+            item_path = "education_investment_law"
+            name_prefix = dillen.law.education_investment_law.
+            duplicate_fields = reject
+            field = { target = source_key source = key }
+            field = { target = group source = parent_key }
+            field = { target = source_order source = ordinal }
+            field = { target = allow source = field source_field = allow repeat = collect key_case = lower_ascii nested_repeat = collect }
+        }
+        definition = {
+            type = dillen.law.definition
+            schema_version = 1
+            item_path = "industrial_policy_laws"
+            name_prefix = dillen.law.industrial_policy_laws.
+            duplicate_fields = reject
+            field = { target = source_key source = key }
+            field = { target = group source = parent_key }
+            field = { target = source_order source = ordinal }
+            field = { target = allow source = field source_field = allow repeat = collect key_case = lower_ascii nested_repeat = collect }
+        }
+        definition = {
+            type = dillen.law.definition
+            schema_version = 1
+            item_path = "press_laws"
+            name_prefix = dillen.law.press_laws.
+            duplicate_fields = reject
+            field = { target = source_key source = key }
+            field = { target = group source = parent_key }
+            field = { target = source_order source = ordinal }
+            field = { target = allow source = field source_field = allow repeat = collect key_case = lower_ascii nested_repeat = collect }
+        }
+        definition = {
+            type = dillen.law.definition
+            schema_version = 1
+            item_path = "training_laws"
+            name_prefix = dillen.law.training_laws.
+            duplicate_fields = reject
+            field = { target = source_key source = key }
+            field = { target = group source = parent_key }
+            field = { target = source_order source = ordinal }
+            field = { target = allow source = field source_field = allow repeat = collect key_case = lower_ascii nested_repeat = collect }
+        }
+    }
+}

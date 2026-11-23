@@ -1,0 +1,6 @@
+component_schema = {
+ name = dillen.map.strategic version = 1
+ fields = {
+  field = { name = inputs kind = object required = yes default = { object = {} } }
+ }
+}

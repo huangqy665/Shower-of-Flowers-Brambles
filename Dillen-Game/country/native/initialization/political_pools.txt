@@ -1,0 +1,5 @@
+initializer = {
+    id = initialize
+    invoke = explicit
+    effect = { initialize_political_pools = yes }
+}

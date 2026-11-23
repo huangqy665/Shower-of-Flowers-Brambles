@@ -1,0 +1,6 @@
+relation_schema = {
+    name = dillen.rebel.controls_region version = 1
+    source_type = dillen.rebel
+    target_type = dillen.map.region
+    allow_self = no
+}

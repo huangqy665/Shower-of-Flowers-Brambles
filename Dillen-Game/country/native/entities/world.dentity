@@ -2,6 +2,16 @@ entity_definition = {
     name = dillen.world.initial_state
     entity_type = dillen.world.state
     components = {
+        component = { type = dillen.ai.session schema_version = 1 }
+        component = { type = dillen.defection.state schema_version = 1 }
+        component = { type = dillen.world.battle_history schema_version = 1 }
+        component = { type = dillen.world.settings schema_version = 1 fields = { difficulty = { reference = { type = dillen.difficulty.definition name = dillen.difficulty.normal } } } }
+        component = { type = dillen.world.instance_sequence schema_version = 1 }
+        component = { type = dillen.supply.world schema_version = 1 fields = { mode = deferred status = deferred_round8_checkpoint } }
+        component = {
+            type = dillen.world.clock schema_version = 1
+            fields = { calendar = { reference = { type = dillen.calendar.definition name = dillen.calendar.native } } }
+        }
         component = {
             type = dillen.script.flags
             schema_version = 1

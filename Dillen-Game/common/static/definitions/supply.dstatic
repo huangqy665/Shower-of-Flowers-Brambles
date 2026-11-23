@@ -1,0 +1,32 @@
+static_definition = {
+    name = dillen.supply.native type = dillen.supply.rules schema_version = 1
+    fields = {
+        normal_distribution_factor = 1.0
+        ic_to_supplies = 7.0
+        newgame_base_days = 30
+        newgame_days_per_month = 5
+        newgame_max_months = 12
+        newgame_min_months = 2
+        newgame_subject_resource_cap = 1000.0
+        ic_to_money = 0.08
+        newgame_money_fraction = 0.05
+        pool_days = 15.0
+        warmup_distance_cap = 500
+        warmup_extra_steps = 2
+        refinery_stock_cap = 99000.0
+        refinery_buffer_days = 365.0
+        refinery_ic_divisor = 2.0
+        para_pool_days = 7.0
+        supply_tax = 0.1
+        mud_tax = 0.25
+        partisan_tax = 0.1
+        throughput_impact = 4.0
+        distance_band_pixels = 30.0
+        distance_max_weight = 4
+        owned_controlled_bonus = 2.0
+        redeployment_supply = 2.0
+        weather_mud = 0.0
+        weather_frozen = no
+        provenance = "Dillen-Game/common/defines.lua; phase_05 units_movement_supply IV; phase_08 supply_attrition III-VI; phase_14 residual_quick Q08 Q09 Q12. Static reconstruction, not runtime equivalence."
+    }
+}

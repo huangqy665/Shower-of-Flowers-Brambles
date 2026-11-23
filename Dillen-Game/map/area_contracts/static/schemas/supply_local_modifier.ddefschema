@@ -1,0 +1,17 @@
+static_definition_schema = {
+ name = dillen.supply.local_modifier version = 1
+ fields = {
+  field = { name = source_key kind = string required = yes }
+  field = { name = local_manpower_modifier kind = decimal }
+  field = { name = local_leadership_modifier kind = decimal }
+  field = { name = attrition kind = decimal }
+  field = { name = local_ic kind = decimal }
+  field = { name = local_resources kind = decimal }
+  field = { name = local_revolt_risk kind = decimal }
+  field = { name = minimum_revolt_risk kind = decimal }
+  field = { name = strategic_resource_efficiency kind = decimal }
+  field = { name = local_infrastructure kind = decimal }
+  field = { name = global_infrastructure kind = decimal }
+  field = { name = local_unit_speed kind = decimal }
+ }
+}

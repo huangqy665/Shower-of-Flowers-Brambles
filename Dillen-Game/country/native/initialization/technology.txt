@@ -1,0 +1,5 @@
+initializer = {
+    id = history
+    invoke = explicit
+    effect = { initialize_technology = yes }
+}

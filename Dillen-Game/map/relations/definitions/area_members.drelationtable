@@ -1,0 +1,15 @@
+relation_table = {
+    relation = dillen.map.area.member
+    schema_version = 1
+    name_prefix = dillen.map.area.membership.
+    source_entity_type = dillen.map.area
+    target_entity_type = dillen.map.region
+    source_prefix = dillen.map.area.
+    target_prefix = dillen.map.region_
+    source_static_type = dillen.map.area.definition
+    source_static_package = dillen.map.areas
+    source_schema_version = 1
+    identity_field = source_key
+    source_identity_encoding = escaped
+    members_field = members
+}

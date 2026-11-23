@@ -1,0 +1,13 @@
+static_definition_schema = {
+ name = dillen.difficulty.modifier version = 1
+ fields = {
+  field = { name = source_key kind = string required = yes }
+  field = { name = global_manpower_modifier kind = decimal }
+  field = { name = global_revolt_risk kind = decimal }
+  field = { name = global_ic kind = decimal }
+  field = { name = global_resources kind = decimal }
+  field = { name = supply_consumption kind = decimal }
+  field = { name = supply_throughput kind = decimal }
+  field = { name = naval_base_efficiency kind = decimal }
+ }
+}

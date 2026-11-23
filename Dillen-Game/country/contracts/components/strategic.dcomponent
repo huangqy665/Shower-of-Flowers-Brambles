@@ -1,0 +1,15 @@
+component_schema = {
+ name = dillen.country.strategic version = 1
+ fields = {
+  field = { name = inputs kind = object required = yes default = { object = {} } }
+  field = { name = events_initialized kind = boolean required = yes default = no }
+  field = { name = sources_complete kind = boolean required = yes default = no }
+  field = { name = covered_through_units kind = integer required = yes default = -1 }
+  field = { name = published_units kind = integer required = yes default = -1 }
+  field = { name = events kind = list required = yes default = { list = {} } }
+  field = { name = retained_events kind = list required = yes default = { list = {} } }
+  field = { name = pending_event kind = object required = yes default = { object = {} } }
+  field = { name = last_event kind = object required = yes default = { object = {} } }
+  field = { name = last_sequence kind = integer required = yes default = 0 }
+ }
+}

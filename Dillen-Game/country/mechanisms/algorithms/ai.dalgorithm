@@ -1,0 +1,29 @@
+algorithm_descriptor = {
+ name = dillen.ai.tick version = 1 backend = declarative deterministic = yes
+ entry_points = { create tick }
+ execution_policy = { instruction_budget = 1000000 failure_policy = fail_instance }
+ semantic_program = {
+  read_own_writes = yes
+  create = { effect_block = { scope = { root = invocation } effects = { transition_lifecycle = { state = active } } } }
+  tick = { effect_block = {
+   scope = { root = entity_type type = dillen.world.state name = world }
+   trigger = { compare = { left = { field = { source = component component = dillen.ai.session name = initialized context = world } } op = eq right = yes } }
+   sequence = {
+    effect_block = {
+     scope = { root = entity_type type = dillen.country name = country }
+     trigger = { and = { predicate = { compare = { left = { field = { source = component component = dillen.country.control name = ai context = country } } op = eq right = yes } }
+predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = country } } op = eq right = yes } } } }
+     effects = { invoke_context = { namespace = dillen.ai.maintenance identity = air target = country } }
+    }
+    effect_block = {
+     scope = { root = entity_type type = dillen.country name = country }
+     trigger = { and = { predicate = { compare = { left = { field = { source = component component = dillen.country.control name = ai context = country } } op = eq right = yes } }
+predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = country } } op = eq right = yes } }
+predicate = { compare = { left = { calendar = { part = unit units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = world } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = world } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = world } } } } op = eq right = { field = { source = component component = dillen.country.ai name = offset context = country } } } }
+predicate = { compare = { left = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = world } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = world } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = world } } } } op = gt right = { field = { source = component component = dillen.country.ai name = last_units context = country } } } } } }
+     effects = { invoke_context = { namespace = dillen.ai.policy identity = decisions target = country roles = { world = { scope_value = world } } } }
+    }
+   }
+  } }
+ }
+}

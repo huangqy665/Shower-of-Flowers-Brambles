@@ -1,0 +1,11 @@
+static_definition_schema = {
+    name = dillen.country.political_pools.rules
+    version = 1
+    fields = {
+        field = { name = diplomacy_ic_divisor kind = decimal required = yes minimum_number = 1 }
+        field = { name = diplomacy_rate_milli kind = integer required = yes minimum_number = 0 }
+        field = { name = espionage_rate_milli kind = integer required = yes minimum_number = 0 }
+        field = { name = share_technology_cost_milli kind = integer required = yes minimum_number = 0 }
+        field = { name = source kind = string required = yes }
+    }
+}

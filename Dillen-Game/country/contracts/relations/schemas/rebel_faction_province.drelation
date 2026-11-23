@@ -1,0 +1,6 @@
+relation_schema = {
+    name = dillen.rebel.faction_province version = 1
+    source_type = dillen.rebel.faction
+    target_type = dillen.map.region
+    allow_self = no
+}

@@ -4,9 +4,11 @@ package_manifest = {
     version_minor = 0
     version_patch = 0
     role = content
-    content_digest = "ff83fafb46eb085e9cfd9c9cdede12bed1d2a94c00b6ce77f540a31f8f21adb5"
+    content_digest = "5708e035155c3dac37ece7752771995136edd64f6579d7af915c7d74ba6d5bcb"
     load_priority = 120
     dependencies = {
+        dependency = { name = dillen.unit.native minimum_major = 1 minimum_minor = 0 minimum_patch = 0 required = yes }
+        dependency = { name = dillen.war.native minimum_major = 1 minimum_minor = 0 minimum_patch = 0 required = yes }
         dependency = { name = dillen.country.native minimum_major = 1 minimum_minor = 0 minimum_patch = 0 maximum_major = 2 maximum_minor = 0 maximum_patch = 0 required = yes }
     }
 }

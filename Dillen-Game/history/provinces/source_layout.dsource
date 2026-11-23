@@ -16,6 +16,8 @@ source_layout = {
             relation_baseline = empty
             provenance_component = dillen.source.initialization
             provenance_field = history
+            field = { source = terrain component = dillen.map.geography target = terrain }
+            field = { source = strategic_resource component = dillen.map.strategic_resource target = source_key }
             field = { source = set_province_flag component = dillen.script.flags target = flags operation = set_member member_kind = boolean member_value = yes }
             field = { source = clr_province_flag component = dillen.script.flags target = flags operation = erase_member }
             field = { source = air_base component = dillen.map.buildings target = levels member = air_base member_kind = integer }
@@ -29,7 +31,9 @@ source_layout = {
             field = { source = rocket_test component = dillen.map.buildings target = levels member = rocket_test member_kind = integer }
             field = { source = industry component = dillen.map.buildings target = levels member = industry member_kind = integer }
             field = { source = infra component = dillen.map.buildings target = levels member = infra member_kind = integer }
+            field = { source = points component = dillen.map.base_values target = amounts member = points member_kind = decimal }
             field = { source = energy component = dillen.map.base_values target = amounts member = energy member_kind = decimal }
+            field = { source = money component = dillen.map.base_values target = amounts member = money member_kind = decimal }
             field = { source = metal component = dillen.map.base_values target = amounts member = metal member_kind = decimal }
             field = { source = rare_materials component = dillen.map.base_values target = amounts member = rare_materials member_kind = decimal }
             field = { source = crude_oil component = dillen.map.base_values target = amounts member = crude_oil member_kind = decimal }

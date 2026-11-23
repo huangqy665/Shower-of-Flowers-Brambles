@@ -1,0 +1,31 @@
+static_definition_schema = {
+    name = dillen.occupation_policy.definition
+    version = 1
+    fields = {
+        field = { name = source_key kind = string required = yes }
+        field = { name = source_order kind = integer required = yes }
+        field = { name = local_partisan_support kind = decimal }
+        field = { name = local_manpower_modifier kind = decimal }
+        field = { name = local_leadership_modifier kind = decimal }
+        field = { name = local_ic kind = decimal }
+        field = { name = local_resources kind = decimal }
+        field = { name = allow kind = list default = { list = {} } element = { kind = object fields = {
+            field = { name = civil_law kind = list element = { kind = string } }
+            field = { name = or kind = list element = { kind = object fields = {
+                field = { name = civil_law kind = list element = { kind = string } }
+                field = { name = and kind = list element = { kind = object fields = {
+                    field = { name = tag kind = list element = { kind = string } }
+                    field = { name = from kind = list element = { kind = object fields = {
+                        field = { name = tag kind = list element = { kind = string } }
+                    } } }
+                    field = { name = or kind = list element = { kind = object fields = {
+                        field = { name = tag kind = list element = { kind = string } }
+                        field = { name = from kind = list element = { kind = object fields = {
+                            field = { name = tag kind = list element = { kind = string } }
+                        } } }
+                    } } }
+                } } }
+            } } }
+        } } }
+    }
+}

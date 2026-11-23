@@ -1,0 +1,28 @@
+component_schema = {
+ name = dillen.country.projects version = 1
+ fields = {
+ field = { name = production kind = list required = yes default = { list = {} } }
+ field = { name = research kind = list required = yes default = { list = {} } }
+ field = { name = completed kind = list required = yes default = { list = {} } }
+ field = { name = next_production kind = list required = yes default = { list = {} } }
+ field = { name = next_research kind = list required = yes default = { list = {} } }
+ field = { name = repeat_research kind = list required = yes default = { list = {} } }
+ field = { name = levels kind = object required = yes default = { object = {} } }
+ field = { name = history_technology kind = object required = yes default = { object = {} } }
+ field = { name = technology_initialized kind = boolean required = yes default = no }
+ field = { name = research_progress kind = object required = yes default = { object = {} } }
+ field = { name = knowledge kind = object required = yes default = { object = {} } }
+ field = { name = work kind = object required = yes default = { object = {} } }
+ field = { name = next_id kind = integer required = yes default = 1 }
+ field = { name = production_share kind = decimal required = yes default = 0.0 }
+ field = { name = research_allocation kind = decimal required = yes default = 0.0 }
+ field = { name = production_left kind = decimal required = yes default = 0.0 }
+ field = { name = research_left kind = decimal required = yes default = 0.0 }
+ field = { name = investment kind = decimal required = yes default = 0.0 }
+ field = { name = progress kind = decimal required = yes default = 0.0 }
+ field = { name = cost kind = decimal required = yes default = 0.0 }
+ field = { name = discount kind = decimal required = yes default = 0.0 }
+ field = { name = knowledge_term kind = decimal required = yes default = 0.0 }
+ field = { name = target_year kind = decimal required = yes default = 0.0 }
+ }
+}

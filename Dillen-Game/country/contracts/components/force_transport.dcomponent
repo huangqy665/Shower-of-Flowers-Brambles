@@ -1,0 +1,23 @@
+component_schema = {
+ name = dillen.force.transport version = 1
+ fields = {
+  field = { name = actual kind = object required = yes default = { object = {} } }
+  field = { name = mission kind = string required = yes default = none }
+  field = { name = destination kind = reference reference_kind = entity reference_type = dillen.map.region }
+  field = { name = range kind = decimal required = yes default = 0.0 }
+  field = { name = arrival_pending kind = boolean required = yes default = no }
+  field = { name = arrival_origin_known kind = boolean required = yes default = no }
+  field = { name = arrival_origin kind = reference reference_kind = entity reference_type = dillen.map.region }
+  field = { name = arrival_port kind = reference reference_kind = entity reference_type = dillen.map.region }
+  field = { name = arrival_carrier kind = reference reference_kind = entity reference_type = dillen.force.node }
+  field = { name = weight_ready kind = boolean required = yes default = no }
+  field = { name = capacity_ready kind = boolean required = yes default = no }
+  field = { name = effective_weight kind = decimal required = yes default = 0.0 }
+  field = { name = effective_capacity kind = decimal required = yes default = 0.0 }
+  field = { name = profile_source kind = string required = yes default = unresolved }
+  field = { name = weight kind = integer required = yes default = 0 }
+  field = { name = capacity kind = integer required = yes default = 0 }
+  field = { name = used kind = integer required = yes default = 0 }
+  field = { name = ledger_ready kind = boolean required = yes default = no }
+ }
+}

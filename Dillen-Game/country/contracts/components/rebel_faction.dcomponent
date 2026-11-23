@@ -1,0 +1,12 @@
+component_schema = {
+    name = dillen.rebel.faction
+    version = 1
+    fields = {
+        field = { name = initialized kind = boolean required = yes default = no }
+        field = { name = type kind = reference reference_kind = static_definition reference_type = dillen.rebel_type.definition }
+        field = { name = original_owner kind = reference reference_kind = entity reference_type = dillen.country }
+        field = { name = equipment_source kind = reference reference_kind = entity reference_type = dillen.country }
+        field = { name = origin kind = reference reference_kind = entity reference_type = dillen.map.region }
+        field = { name = created_units kind = integer required = yes default = 0 }
+    }
+}

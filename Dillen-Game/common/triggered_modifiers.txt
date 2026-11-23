@@ -2373,7 +2373,7 @@ CHI_FOURfamily_BUFF = {
    combat_movement_speed = 0.05
    supply_throughput = -0.2
    unit_repair = -0.1
-   global_money = - 0.25
+   global_money = -0.25
 	icon = 5
 }
 JAP_IC_BUFF = {
@@ -2741,6 +2741,7 @@ CSX_JAP_1941WAR = {
 	        }                   
 	}
 }
+	}
 dissent = 0.1
 suseptibility = -0.15
 org_regain = 0.15
@@ -2980,6 +2981,7 @@ the_end_war = {
 			controls = 4106
 			controls = 4229
 	}
+	}
 	trigger = {
 		 war_with = EFU
 	has_global_flag = Xaction_ENG_FRAUnity 
@@ -3172,6 +3174,7 @@ CHI_engary = {
 army_in_sov = {
 	potential = {
 						has_country_flag = The_army_in_mosc
+	}
 	trigger = {
 				not = { has_global_flag = against_germany }  
 
@@ -3290,6 +3293,7 @@ kill_ccp = {
 	  CHI = { 
 	         has_country_flag = Xian_war_ShanXi_Commist 
 	        }
+	}
 	}
 land_organisation = 0.50
 org_regain = 0.25

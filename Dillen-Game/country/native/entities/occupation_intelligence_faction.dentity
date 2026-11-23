@@ -1,0 +1,8 @@
+entity_definition = {
+    name = dillen.rebel.runtime_faction
+    entity_type = dillen.rebel.faction
+    instantiate_initially = no
+    components = {
+        component = { type = dillen.rebel.faction schema_version = 1 }
+    }
+}

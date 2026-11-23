@@ -1,0 +1,38 @@
+static_definition = {
+    name = dillen.combat.basic type = dillen.combat.base schema_version = 1
+    fields = {
+        minimum_hours = 4
+        avoid_defended = 40
+        avoid_undefended = 48
+        org_dice = 4
+        str_dice = 4
+        armor_org_dice = 4.5
+        armor_str_dice = 2
+        org_damage = 8.2
+        str_damage = 0.9
+        armor_deflection = 0.5
+        dissent_impact = 0.02
+        label = "Basic combat configuration; not measured supply/weather/leader output"
+        supply_satisfaction = 1.0
+        weather_correction = 0.0
+        experience_correction = 0.0
+        leader_correction = 0.0
+        xp_gain_land = 0.6
+        xp_gain_leader = 240.0
+        xp_gain_division = 1.8
+        xp_unit_cap = 100.0
+        xp_gain_scale = 0.01
+        xp_organisation_divisor = 400.0
+        xp_intensity_cap = 12.0
+        xp_intensity_divisor = 3.0
+        xp_dice_faces = 6
+        xp_hierarchy_min = 2
+        xp_hierarchy_max = 5
+        xp_trait_inheritance = 0.5
+        xp_distance_squared_scale = 16.0
+        xp_radio_corps = 100.0
+        xp_radio_army = 200.0
+        xp_radio_armygroup = 300.0
+        xp_radio_theatre = 1000.0
+    }
+}

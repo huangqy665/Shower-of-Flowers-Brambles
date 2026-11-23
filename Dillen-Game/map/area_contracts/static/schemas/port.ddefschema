@@ -1,0 +1,9 @@
+static_definition_schema = {
+    name = dillen.map.port.definition version = 1
+    fields = {
+        field = { name = from kind = integer required = yes minimum_number = 1 }
+        field = { name = to kind = list required = yes element = { kind = integer minimum_number = 1 } }
+        field = { name = position_line kind = integer required = yes minimum_number = 1 }
+        field = { name = source_file kind = string required = yes }
+    }
+}

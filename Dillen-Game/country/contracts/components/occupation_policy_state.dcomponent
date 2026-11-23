@@ -1,0 +1,7 @@
+component_schema = {
+    name = dillen.country.occupation_policy
+    version = 1
+    fields = {
+        field = { name = selections kind = object required = yes default = { object = {} } }
+    }
+}

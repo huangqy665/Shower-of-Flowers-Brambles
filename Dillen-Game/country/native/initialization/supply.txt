@@ -1,0 +1,5 @@
+initializer = {
+    id = network
+    invoke = explicit
+    effect = { initialize_supply = yes }
+}

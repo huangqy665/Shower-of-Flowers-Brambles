@@ -1,5 +1,112 @@
 source_layout = {
     binding = {
+        name = game.technology.initialization
+        pattern = initialization/technology.txt
+        content_type = game.technology_initialization
+        mode = document
+        text_encoding = UTF-8
+        interaction = {
+            namespace = dillen.technology.initialization
+            item_path = initializer
+            identity = field:id
+            subject_type = dillen.country
+            predicate = trigger
+            commit_predicate = trigger
+            unguarded_invocation_field = invoke
+            unguarded_invocation_value = explicit
+            effect = effect
+        }
+        operator = {
+            name = initialize_technology
+            role = effect
+            argument_type = boolean
+            body = {
+                scope = { root = current name = country required_entity_type = dillen.country }
+                require_trigger = yes
+                trigger = { compare = { left = "$argument" op = eq right = yes } }
+                sequence = {
+                    effect_block = {
+                        scope = { root = named context = country }
+                        trigger = { compare = { left = { field = { source = component component = dillen.country.projects name = technology_initialized context = country } } op = eq right = no } }
+                        sequence = {
+                            effect_block = {
+                                scope = { root = collection name = technology collection = { field = { source = component component = dillen.country.projects name = history_technology context = country } } }
+                                require_trigger = yes
+                                trigger = { compare = { left = { object_get = { object = { scope_value = technology } key = value value_kind = decimal } } op = gte right = 0.0 } }
+                                sequence = {
+                                    set_component_field = {
+                                        target = country component = dillen.country.projects field = levels
+                                        value = { object_set = {
+                                            object = { field = { source = component component = dillen.country.projects name = levels context = country } }
+                                            key = { object_get = { object = { scope_value = technology } key = key value_kind = string } }
+                                            value = { floor = { object_get = { object = { scope_value = technology } key = value value_kind = decimal } } }
+                                        } }
+                                    }
+                                    effect_block = {
+                                        scope = { root = named context = country }
+                                        trigger = { compare = {
+                                            left = { object_get = { object = { scope_value = technology } key = value value_kind = decimal } }
+                                            op = gt
+                                            right = { floor = { object_get = { object = { scope_value = technology } key = value value_kind = decimal } } }
+                                        } }
+                                        sequence = {
+                                            set_component_field = {
+                                                target = country component = dillen.country.projects field = research_progress
+                                                value = { object_set = {
+                                                    object = { field = { source = component component = dillen.country.projects name = research_progress context = country } }
+                                                    key = { object_get = { object = { scope_value = technology } key = key value_kind = string } }
+                                                    value = { binary = {
+                                                        left = { binary = {
+                                                            left = { object_get = { object = { scope_value = technology } key = value value_kind = decimal } }
+                                                            op = sub
+                                                            right = { floor = { object_get = { object = { scope_value = technology } key = value value_kind = decimal } } }
+                                                        } }
+                                                        op = mul right = 100.0
+                                                    } }
+                                                } }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            set_component_field = { target = country component = dillen.country.projects field = history_technology value = { object = {} } }
+                            set_component_field = { target = country component = dillen.country.projects field = technology_initialized value = yes }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    binding = {
+        name = game.world.random_initialization
+        pattern = initialization/random.txt
+        content_type = game.world_initialization
+        mode = document
+        text_encoding = UTF-8
+        interaction = {
+            namespace = dillen.world.initialization
+            item_path = initializer
+            identity = field:id
+            subject_type = dillen.world.state
+            predicate = trigger
+            commit_predicate = trigger
+            unguarded_invocation_field = invoke
+            unguarded_invocation_value = explicit
+            effect = effect
+        }
+        operator = {
+            name = initialize_random
+            role = effect
+            argument_type = boolean
+            body = {
+                scope = { root = current required_entity_type = dillen.world.state }
+                require_trigger = yes
+                trigger = { compare = { left = "$argument" op = eq right = yes } }
+                effects = { create_rng = { stream = dillen.events.effects seed = 0 } create_rng = { stream = dillen.combat.random seed = 0 } }
+            }
+        }
+    }
+    binding = {
         name = game.country.initialization
         pattern = initialization/lifecycle.txt
         content_type = game.country_initialization

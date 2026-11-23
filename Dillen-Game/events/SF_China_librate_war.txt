@@ -158,11 +158,12 @@ country_event = {
 	desc = "Event1000174desc"
 	picture = "Event1000174"
 	option = {
+		option_id = confirm
 		name = "Event1000174option"
 		PRC = {
-		utang_region = { any_owned = { limit = { controlled_by = PRC } } secede_province = CTB change_controller = CTB }
-		xikang_region = { any_owned = { limit = { controlled_by = PRC } } secede_province = PRC Change_controller = PRC }
-		utang_region = { any_owned = { limit = { controlled_by = PRC } } secede_province = CTB change_controller = CTB }
+		utang_region = { secede_province = CTB change_controller = CTB }
+		xikang_region = { secede_province = PRC Change_controller = PRC }
+
 		}
 		ai_chance = { factor = 100 }
 	}
