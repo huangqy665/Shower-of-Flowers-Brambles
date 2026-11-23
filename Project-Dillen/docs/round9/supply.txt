@@ -1,0 +1,131 @@
+Round 9 supply / convoy bounded integration -- 2026-11-16
+
+Scope: only the supply-flow / convoy / consume segment of daily.dalgorithm,
+existing supply components and this handoff. Network mode remains deferred.
+No REA session, reference-directory writes, build, probe or runtime acceptance.
+
+Parent integration dependencies
+-------------------------------
+dillen.country.technology must provide catalog_ready (Boolean), scalars
+(Object), missing (Object), status (String). Required scalar names:
+  supply_throughput -> province inputs.throughput_technology
+  supply_transfer_cost -> province inputs.tax_technology
+  naval_base_efficiency -> province inputs.naval_base_technology
+Values are effective national technology contributions, not research IDs or
+raw technology levels. Zero is usable only when explicitly published by the
+provider; missing/unready catalogs must not publish invented zeroes.
+The consumer requires catalog_ready and a present scalar. The provider's
+missing Object records unknown historical technology IDs and levels, not
+per-scalar validity; the consumer never substitutes values from it.
+
+Existing unit provider owns inputs.base_supplies, base_fuel and max_strength;
+the supply consumer must not overwrite these with Definition base values.
+
+Port capacity additionally requires dillen.map.damage.initialized and its
+effective_raw.naval_base (Integer, x1000 effective level), plus a complete
+non-technology country naval_base_efficiency contribution. The existing event
+Modifier-only sum is not the complete country contribution.
+For this bounded consumer the latter input is explicit on supply.province:
+  inputs.naval_base_efficiency: Decimal, complete non-technology modifier sum
+  inputs.naval_base_modifier_controller: typed dillen.country Entity reference
+Both must describe the current controller. Missing inputs keep capacity unknown.
+No producer for this complete modifier aggregate is invented here.
+
+Evidence (read-only static exports, not runtime verification)
+-----------------------------------------------------------
+hoi3_code/world_construction_2026-10-15/phase_08/supply_attrition.txt sections
+II-V, VII; phase_08/convoys.txt; phase_14/residual_quick.txt Q12.
+hoi3_code/_ghidra/export/decomp/004a/004a75d0.c reads building +24
+(effective), controller modifier +0x280 and technology +0x7c, with two
+successive x1000 divisions. Built +20 is for required ships, not throughput.
+hoi3/tfh/technologies/_Industry Technologies.txt declares supply_transfer_cost
+and supply_throughput; Naval Doctrines.txt declares naval_base_efficiency.
+
+Implemented in this bounded patch (not yet runtime-accepted)
+----------------------------------------------------------
+1. Replaced BOTH all-map area-candidate scans with bounded graph traversal
+   from the already marked area's seed. Neighbors must have area_known=yes
+   and owner_area=seed; relation types, stable default ordering and the
+   65536-node bound are unchanged. Root scoring and tie handling are unchanged.
+   This removes the specific repeated global scan, not a claim that every
+   other network loop or the whole real map fits the execution budget.
+2. Removed the three supply-stage static Definition fallback writers for
+   base_supplies/base_fuel/max_strength. All existing demand/input guards
+   remain. The unit attribute provider owns publication and invalidation.
+3. Each network flow erases the previous three technology-derived province
+   input keys before reading the current controller's catalog-ready scalars.
+   Catalog/key absence leaves the key absent, never zero.
+4. Added derived port_capacity_known, port_capacity and port_capacity_status
+   to supply.province, reset on every network flow. With the explicit inputs
+   above, capacity follows 004A75D0's positive-domain fixed-point stages:
+     raw_base = floor(port_efficiency * effective_raw.naval_base)
+     capacity = floor(raw_base * (1 + modifier + technology)) / 1000
+   Effective levels must be initialized, nonnegative and not exceed the
+   current built level * 1000; the factor must be nonnegative. No effective
+   level fallback to built level. Zero capacity is known zero, not missing.
+   The complete modifier producer must refresh/withdraw its contribution
+   before flow; the controller reference guards against stale control changes.
+5. Replaced all SEVEN literal=no port-capacity placeholders with the actual
+   known/nonnegative capacity gate and read. Unready still reports
+   unbound_effective_port_capacity and never sets transfer_ready.
+6. Recompute required_ships for a valid route each day using its current
+   path_length and destination BUILT naval_base, via the existing declared
+   ship_numerator/ship_denominator rule. Damage/effective levels affect
+   throughput, not this ship requirement. No automatic allocation added.
+7. Added a conservative pool-routing gate: both endpoints must be connected;
+   a non-capital endpoint in a capital-rooted network cannot use its local
+   stock as if it were the nation's stock. Such routes now report
+   unresolved_convoy_pool_routing, without reclaiming ships as invalid or
+   pretending they settled. This guard is NOT the missing capital-area pool
+   routing implementation.
+
+Explicit remaining work / do not enable network yet
+--------------------------------------------------
+- The complete non-technology naval_base_efficiency provider is absent.
+  Supplying technology alone does not open port throughput.
+- Capital-AREA national-pool routing and overseas return rules remain
+  unimplemented; the new conservative guard blocks those unsupported routes.
+  COwnerArea membership and supply-network membership are not interchangeable.
+- Per-province production shares/rounding, authoritative missing national
+  stocks, full local/global infrastructure and modifier aggregates, real
+  weather and stock-transition rules are not invented. Current partial
+  event-only throughput/consumption sums and baseline weather declarations
+  must not be called the complete effective-world inputs.
+- Friendly/occupied/exile root ordering, unresolved fallback root selection,
+  cross-country repayment and capital transitions still need their existing
+  reference rules and verified providers. Root topology alone is not supply.
+- HQ range/trait propagation, extra consumption/order state where unbound,
+  carried/arrival stock transfers and air/naval sources remain separate
+  consumer/provider work. This patch does not set satisfaction to 1.
+- Route endpoint deletion or missing crossing controllers can still fault
+  existing strict lookups. Safe invalidation, host-country routes, automatic
+  ship/escort maintenance, raiding and trade/lease are not completed here.
+- Other full-map/network-deficit aggregations still need centralized budget
+  and conservation measurement. The 64000000 budget was not raised.
+
+Parent integration / centralized acceptance
+------------------------------------------
+Refresh package fingerprints for the modified country mechanism and map area
+contract; this worker deliberately did not touch any .dpackage.
+Keep world mode=deferred until the parent explicitly accepts the real network.
+No GUI/app, unit-provider, earlier daily economic/technology segment, raw
+reference source, global ruleset or world initialization was edited.
+Source-only audit: owned segment matches only the listed edits; prefix/suffix
+outside it were unchanged at review, and brace-depth delta is zero. This is
+not an authoring compile, a regression run or runtime evidence.
+
+Suggested checks in the parent's single integrated test batch:
+- Many small disconnected areas: bounded traversal, same candidates/ties,
+  no all-map candidate scan, actual daily budget measurement.
+- Enhanced and missing unit-provider fields survive flow without replacement.
+- Catalog ready -> unready / controller changed: no stale technology keys
+  or stale known port capacity. Missing full modifier/effective level rejects.
+- Effective port level differs from built level: e.g. effective_raw=1500,
+  built=3, port_efficiency=6, modifier=.1, technology=.2 gives capacity 11.7;
+  required ships still uses built=3. Also check effective_raw=0, damage,
+  negative/out-of-range inputs and input withdrawal.
+- Recompute ship requirements after construction without waiting for annual
+  route refresh; no automatic borrowing of missing ship inventories.
+- Capital-area non-capital endpoints reject until correct pool routing is
+  implemented; all other stock/network gates stay active, and unknown inputs
+  never produce a settled route or measured full supply.

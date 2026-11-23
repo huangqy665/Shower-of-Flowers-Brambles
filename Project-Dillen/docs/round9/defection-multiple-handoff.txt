@@ -1,0 +1,172 @@
+Round 9 land defection partition -- stable source handoff, 2026-11-19
+
+Status
+
+- Latest status authority: repository-root project dillen游戏开发概览.md, section
+  "2026-11-18～19 共享省池与并列倒戈（整轮未封存）". Parent window5 passed scoring,
+  shared inputs and single/multiple-recipient transfer with explicit isolated
+  fixtures on real identities. This side-line has not built or run tests/probes.
+- Historical catalog6 failed with resolver.pass_failed:
+  dillen_authoring_declare failed without a diagnostic. Later catalog9 identified
+  a bare undefined token at the multiple-recipient battle-finalization site.
+  Restoring the full existing battle-finalization block fixed this syntax error.
+- Catalog10 passed after those fixes (112 Triggered programs / 154 models);
+  catalog6/window1 are historical, not the current acceptance reference.
+  Window5 also passed real CHI -> CHC split: 131 formations / 377 nodes under
+  the original 131072 budget, with 23 ready officer pools / 123 explicit gaps.
+  The old 137289-instruction run was diagnostic only and restored the world.
+- Latest selective recheck1: tick/day-boundary group PASS at original 64m.
+  Nonzero paid deployment still fails normal 131072; a bounded 1m diagnostic
+  reached 135862 instructions and hit required Trigger rejection, then restored
+  the world. Trial optimizations were reverted, source existence fixes retained,
+  and unit-content digest restored to match catalog13. No raised-budget success
+  is claimed; window5's integrated failure is historical, not erased by recheck.
+- Final baseline: build14 PASS; finalcatalog 112 condition programs / 154 models
+  PASS; regression-final 84/84 in 26.23 seconds. This is not full R9 acceptance.
+  Full shared supply, automatic encirclement/islands and unfinished air/naval
+  work remain R9; network deferred is unchanged. Normal interactive PID43088 was
+  confirmed visible and responsive at 2026-11-19 00:46. Screenshot:
+  build-render/round9-defection-interactive-final.png. This unmodified initial-world
+  inspection window is not full gameplay acceptance. Follow the root overview.
+- No Kernel, app, daily detection, manifest or root ruleset changes were made.
+- Parent owns concentrated acceptance; window5 transfer fixtures include
+  conservation, rollback and save/reload, not automatic daily detection.
+  Parent has removed the old recipient_split_pending blanket daily rejection;
+  that is an integration change, not evidence of successful daily execution.
+  Parent owns the root reports. Round nine is not declared complete.
+
+Entry and unchanged input
+
+- Library game.defection.transfer; transfer_pocket=yes targets the explicit
+  world subject. Existing work.members, provinces, recipients, strength_total
+  and origin_pools retain their shape and are not replaced with partitions.
+- Exactly one recipient delegates to the retained transfer_single_pocket body.
+  Multiple recipients use prepare_land_partition, assemble_land_partition and
+  settle_land_partition in the same enclosing transaction, not scheduled calls.
+- All recipients must be initialized countries, distinct from each origin,
+  and explicitly ordered by strictly increasing source_tag. Original member
+  uniqueness, descendant closure, Definition and officer snapshot checks remain.
+
+Leaf and indivisible allocation
+
+- Only regiment plus division/corps/army/armygroup/theatre/manifest organization
+  nodes are accepted by this land path. At least one actual regiment is required;
+  a zero-strength regiment remains an actual, indivisible entity.
+- The existing max reducer and bounded integer_range visit remaining complete
+  regiments in decreasing actual strength. Positive-strength regiments go to the
+  recipient with the least accumulated actual strength; allocation Object keys
+  provide tag order for equal recipient loads. This positive-strength LPT path
+  is unchanged by the zero-strength correction.
+- Zero-strength leaves use a separate zero_cursor, initialized to zero for each
+  partition and advanced cyclically through the explicitly tag-sorted recipients.
+  Their counts differ by at most one, with remainder assigned to the earliest
+  tags, independently of positive-strength load and commander/province cursors.
+  No zero-strength entity is deleted, split or copied.
+- Provinces and distinct commanders are distributed cyclically across the
+  sorted recipient list. Counts differ by at most one; remainder goes to the
+  alphabetically earliest tags. A commander appearing in multiple postings is
+  assigned once, using a transaction batch marker, not copied.
+- IMPORTANT remaining ordering boundary: equal-strength leaves currently follow
+  the order in work.members. The parent single-division fixture's incoming-child
+  relation gives ID order, but the actual detector concatenates province-local
+  lists and does not guarantee global ID order across provinces. This source
+  does NOT claim a global-ID tie guarantee for arbitrary unsorted input. Existing
+  IR Reference ordering is unsupported; no new Kernel sorting primitive or
+  repeated whole-world EntityType scan was introduced to hide that limitation.
+
+Organization and appointments
+
+- Every original force Entity remains exactly once, with unchanged current
+  strength/organisation, paid attributes and arrival receipt/provenance. There
+  is no private carried-stock ownership to divide between recipient countries.
+- Each original organization has a recipient-to-Entity mapping. One entry is
+  the original Entity; additional entries are newly allocated runtime_node
+  identities, created only when a receiving leaf or commander needs that path.
+- A new shell receives kind, display name, original-organization reference,
+  batch provenance and location/base relations. It does not receive copied
+  strength, organisation, equipment, paid attributes, stock, commander or HQ
+  regiment. New structural shells do not create a unit-private supply pool or
+  manufacture stock; physical inventory remains in shared province pools.
+- Ancestor paths are resolved before parent rewiring. Each transferred leaf is
+  attached to exactly one corresponding same-country parent. Higher structure
+  is rebuilt by recipient; links to organization outside this pocket are cut
+  only for non-leaf roots. Empty original organizations are retained.
+- Original commanders move to their allocated country's counterpart of every
+  original post; identities and skill/history are not cloned. If a direct leaf
+  posting would put its commander and leaf in different countries, preparation
+  rejects before force ownership changes.
+- Any real force.carried_by relation on a selected member rejects the land
+  preparation. There is no invented unloading, carrier split or transport rule.
+- Rejections use existing strict Effect failure and Source Map diagnostics:
+  no_transport_out/no_transport_in identify transport checks;
+  checked_leaf/leaf_commander identify direct-leaf appointment conflicts.
+  A failed plan, including its batch counter and scratch changes, rolls back;
+  a rejected transaction cannot leave a misleading persisted success status.
+
+Officer and property conservation
+
+- Per origin, debit exactly pool * defecting_required / original_required once.
+  Recipient shares use the requirements of the actual assigned original leaves,
+  not formation counts or newly created shells. Reverse tag traversal passes
+  fixed-point remainder to the earliest eligible recipient and checks that both
+  remaining requirement and remaining transfer are zero.
+- Refresh each affected origin and recipient after complete graph rewiring and
+  pool settlement. Assert live total officer pool equals the pre-transfer total
+  and recipient credits sum to the exact debit. No manpower field is written.
+- Only province controls_region relations change; owns_region is untouched.
+- FINAL supply rule: score against shared province inventory, deduplicated by
+  pocket province, and sum of actual unit daily supply demand * SUPPLYPOOL_DAYS
+  (15). This approved baseline is not a private pool capacity or initial stock.
+  Missing shared-pool/demand inputs remain explicit, not inferred zeros.
+- Transfer never writes province-pool amounts or credits inventory to countries
+  when control changes. Eight snapshot/assertion nodes referencing private
+  carried_stock/status were removed from the single and multi paths; no private
+  capacity is required. Arendt owns private-field removal and parent owns gather.
+- work.transfer_stocks keeps its existing interface key but now contains only
+  unit and receipt records. The full legacy carried arrival receipt, including
+  its provenance, remains unchanged; it is not summed as inventory.
+- Postconditions validate arrival-receipt equality, original physical
+  values, exact unit ownership, unique same-country parentage and commander
+  country/post agreement. Structural shells cannot supply extra army strength.
+- Curie's affected-battle collection, side unlinking, end publication and remaining
+  battle-member cleanup are retained, executed once after all partition members
+  leave. No invented winner, loss or battle-history record is added here.
+
+Files and state fields
+
+- Dillen-Game/units/native/defection_transfer.dsource
+- Dillen-Game/country/contracts/components/force_node.dcomponent:
+  defection_transfer Object, required, default {}.
+- Dillen-Game/country/contracts/components/commander_state.dcomponent:
+  defection_transfer Object, required, default {}.
+- Dillen-Game/units/contracts/components/defection_state.dcomponent:
+  partition / allocations / origins Objects, required, default {}.
+- These extend existing mounted schemas; no new source mount is required.
+  Plans are separate from original history values and shared province inventory.
+- On successful multi transfer, work.transfer_status=transferred_multiple,
+  transferred_members/provinces count originals, created_organizations counts
+  new shells, and recipient_allocations reports strength/leaf count/officer credit.
+
+Accepted fixtures and remaining boundaries
+
+- Parent window5's single/multiple-recipient transfer fixtures passed on real
+  identities with initialized recipient officer inputs. Explicit commander
+  postings are fixtures, not asserted to be original historical assignments.
+  Coverage includes complete leaves, original identity/current values,
+  same-country parentage, officer conservation, rollback and save/reload.
+- Window5 shared-input fixtures passed province/treasury-alias deduplication,
+  actual unit demand * 15, exclusion of headquarters and arrival receipts,
+  uninitialized/stale input rejection, and rejection of reachable zero-stock
+  routes as encirclement. Transfer preserves province amounts and receipts.
+- Real split's 131 formations / 377 nodes passed unchanged 131072; the separate
+  diagnostic 137289 run is not normal-policy acceptance. Officer source coverage
+  is 23 ready pools and 123 retained gaps, not complete historical coverage.
+- Automatic encirclement/island tests and full supply-network acceptance remain
+  outstanding; deferred remains a gap, not proof of route isolation. Selective
+  tick recheck1 passes original 64m, but nonzero paid deployment remains blocked;
+  neither recheck nor final baseline is full R9 acceptance. Current results and
+  the ordinary window's visibility evidence belong in the root overview.
+- The max/range selection is bounded but repeatedly reads the pocket's remaining
+  members; no performance claim is made for arbitrary large pockets. The
+  global-ID input-order boundary remains beyond the accepted fixtures;
+  there is no pending request to define a private carried-stock mechanism.

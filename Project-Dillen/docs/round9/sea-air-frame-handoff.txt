@@ -1,0 +1,162 @@
+Round 9 sea-air integration handoff -- 2026-11-19
+
+Status: source changes only. This worker has NOT built, parsed a catalog,
+run a probe, launched a window, or verified these changes at runtime.
+Window11 transport/return PASS is the parent's prior result and is preserved;
+sea_air_lifecycle.dsource, movement/combat algorithms and main were not changed.
+
+New mount interfaces
+--------------------
+units/contracts/components/sea_air_battle.dcomponent:
+  dillen.battle.sea_air version 1.
+units/entities/runtime_sea_air_battle.dentity:
+  dillen.battle.sea_air.runtime, entity type dillen.battle, NOT initial spawn.
+  Includes existing dillen.battle.state and dillen.battle.resolution.
+No new military-owner, location, participant or damage relations are introduced.
+Existing battle.attacker/defender/member/field and force.parent/location/commander
+remain authoritative. Battle state sea_air_active/sea_air_complete deliberately
+does not enter the land manager's active/awaiting_retreat branch.
+
+Freeze namespace dillen.force.sea_air_combat:
+  air: force.node; actor country, enemy force.node, world world.state.
+  advance: world.state; no roles, invoke=explicit.
+Hourly ONE world apply_effect:
+  library=game.force.sea_air_combat operator=advance_air_all target=world argument=yes.
+Do not additionally invoke once per formation. Placement: after movement's real
+positions are available, before the shared history/experience completion sink.
+
+Actual air encounter/frame consumer
+----------------------------------
+Admission requires hostile real military actors, same real province, both
+formations actually on air_move, real bases, country ownership consistent down
+to all wings, nonempty bounded wing collections, assigned commanders and fresh
+real paid attributes/profile snapshots. It does not create an enemy country,
+teleport a unit, fill weather/supply/commander inputs or accept rebel-as-country.
+Loaded troop formations and active air-supply missions are not admitted yet:
+their intercepted/destroyed payload settlement is not implemented.
+
+Each frame rechecks ownership, hostility and positions, gathers opponent
+references from the same battle's opposite formation, selects both sides'
+targets, fires both sides, THEN applies existing settle to both sides. No new
+strength/organisation authority: writes only force.military's existing fields.
+Inputs are not refreshed by stamping a time on stale data. A known stale profile
+leaves reason=awaiting_current_combat_inputs; missing required data stays strict.
+
+After damage phase=awaiting_record. Frame Object contains immutable BEFORE
+strength/organisation audit values and actual leaf references for this one
+frame. It is not used as authoritative strength or as the next frame's damage
+input. Current loss and shot receipts are the existing force.sea_air_combat
+settlement/receipt; those must be consumed before overwriting the frame.
+
+Parent/shared history and commander consumer handoff
+--------------------------------------------------
+Use the shared battle.resolution / world battle-history and statistics producer;
+there is no second historical battle ledger in this worker's code.
+For a frame, record both sides' actual leaf settlements and actual participation.
+Only after successful shared history/XP consumption, in the SAME transaction:
+  battle.sea_air.recorded_units = battle.sea_air.last_units
+  each destroy_pending leaf.sea_air_combat.loss_recorded_units = those units
+  apply_effect game.force.sea_air_combat::finalize_air_frame on the battle.
+Do not acknowledge these fields merely to open the next frame.
+
+finalize_air_frame removes only record-acknowledged dead leaves through the
+existing death primitive, reads remaining actual leaves for side strength and
+mean organisation, and uses the existing >=4-hour / strength / organisation
+thresholds. Loss terminates memberships; a surviving defeated formation uses
+the existing real-base return lifecycle. Missing return prerequisites remain
+defeat_return_unavailable, not a fake arrival. Victors retain their old order.
+Shared history should mark battle completion and increment real battlecounts
+once on sea_air_complete; this worker does not invent battlecount zero defaults.
+
+XP integration: commander-provider-handoff.txt remains authoritative. The frame
+BEFORE lists provide actual enemy organisation sum and actual enemy leaf count
+for the formation's pulse. Use the existing gain_unit_experience and
+gain_commander_experience; do not invoke a land-only XP sweep. Naval ship XP
+requires successful target-selection state, NOT merely a fire/hit counter.
+Naval encounter/selector integration is still missing; do not award naval XP
+from the standalone fire_naval primitive.
+
+Exact immutable frame / receipt fields for the shared sink:
+ battle.sea_air.frame = Object {
+   units: Integer,
+   attacker_before: List<Object { unit: EntityRef<force.node>,
+                                strength: Decimal, organisation: Decimal }>,
+   defender_before: List<Object { unit: EntityRef<force.node>,
+                                strength: Decimal, organisation: Decimal }>
+ }
+ The lists are collected in stable Scope order from actual attacker/defender
+ formation children. No parent/owner/location relation is copied or replaced.
+ leaf.sea_air_combat.settlement = Object {
+   units: Integer, engagement: String, unit_key: String,
+   strength_loss: Decimal, organisation_loss: Decimal
+ }
+ leaf.sea_air_combat.receipt contains shots/hits/criticals: Integer and the
+ actual firing-frame target/engagement/time metadata. No-shot wings need not
+ have a current fire receipt: use current settlement for the loss record.
+ last_settle_units must equal frame.units. Never use a prior frame's receipt.
+ destroy_pending: Boolean; last_fire_units/last_settle_units/loss_recorded_units:
+ Integer on force.sea_air_combat. Attribute values stay in force.military.
+ FINALIZE requires current calendar units == last_units, recorded_units ==
+ last_units and each pending death's loss_recorded_units == last_units.
+ No handler may defer acknowledgment to a later hour and fabricate that stamp.
+
+Acceptance header now delivered:
+ Project-Dillen/apps/event_test/round9_sea_air_acceptance.hpp
+ namespace dillen::apps; CheckRoundNineAirSupplyCycle and
+ CheckRoundNineSeaAirAcceptance use the parent's exact common helper signature.
+ Each uses an isolated persistence clone, unchanged normal policy, one compile
+ of its reusable script, and actual frozen commands. Positive input comes only
+ from real source-ready entities/pools/profiles; there is no injected weather,
+ stock, commander, technology or strength. Missing scenes report BLOCKED.
+ AirSupplyCycle checks source debit, loaded-cargo command rejection, halt,
+ resume without reloading, actual delivery once, actual return and save replay.
+ SeaAirAcceptance checks real hostile airborne admission, shared membership,
+ hourly damage/history, termination, return request and replay. It explicitly
+ requires the parent profile and history/XP producers to be active; it does
+ not self-write an acknowledgment or pass internal damage as a complete battle.
+
+Air supply continuation
+-----------------------
+Existing start/advance names and single hourly mount remain unchanged.
+Additional frozen commands in dillen.force.air_supply:
+  resume, cancel_wait; same force/actor/destination/world roles as start.
+resume is only suspended nonempty payload to the recorded destination through
+the existing native air_move gate, without another stock debit or reload.
+cancel_wait accepts only an empty waiting_supply mission; no refund invented.
+An unrelated order or blocked outbound leg now suspends payload instead of
+crediting a destination because a unit happened to stop there. Delivery requires
+actual arrived, actual target, matching command destination and no battle.
+Waiting loading must still be at the original departure. Known capital aliases
+are resolved only inside the alias branch, not before a false alias trigger.
+Returning cancellation terminates the already-delivered empty mission. Missing
+base/battle prerequisites do not roll back a valid delivery merely by forcing
+an ineligible return call. All source/destination stock uses the existing pools.
+
+Genuine remaining dependencies -- NOT old RE gaps
+------------------------------------------------
+phase15/open_items_final.tsv was rechecked this batch:
+P05-01, P06-09/10, P07-08 and P09-10/11/12 are closed. Damage, priority/distance,
+targeting technology names and explicit target/end-date are NOT missing rules.
+P09-13/14 are still partial: some naval-order branches and complete paradrop
+failure conditions. P07-03 weather fields/phases remain unclosed in that index.
+Existing exported code already closes the local-hour table/bbox calculation;
+the remaining daylight issue is a Dillen SAME-MAP producer, not unknown math.
+
+1. Current paid-effective producer must support actual historical parents and
+   commanders (Herschel owns final, parent owns no-model component init). Needed
+   wing air_attack, max_strength/default_organisation and real movement inputs;
+   ship additionally hull/distance/positioning/sub_detection/sub_attack etc.
+   Never substitute a country's current technology for installed components.
+2. Actual combat profile producer is still absent: full current difficulty,
+   experience/traits, mission, real supply, radar/base, weather/night rows.
+   combat.basic's labelled neutral configuration is NOT actual source data.
+3. Naval encounter/current-distance/target detection and full bombing are NOT
+   implemented by the air frame consumer. fire_naval remains a strict primitive.
+4. Parent history/XP sink and hourly mount above must be integrated and verified.
+5. Airborne supply at non-airfield targets, intercepted payload destruction,
+   cancelled loaded cargo recovery and full troop/paradrop remain unfinished.
+   No automatic refund or harmless cargo disappearance is implemented.
+
+Reference executable SHA256:
+a742e7ff65d90c1195f437431aa5eb4fbfdc2d1fd8ddaf7e86fcc96a0eb2ec47.
+All RE statements here use retained static artifacts; none are new runtime RE.

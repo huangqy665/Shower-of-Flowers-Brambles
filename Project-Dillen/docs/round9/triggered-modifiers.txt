@@ -1,0 +1,134 @@
+Round 9 actual Triggered Modifier producer -- source implementation
+2026-11-18; parent performs centralized compile/runtime/window acceptance.
+
+Mounting
+  common/static_contracts/static/schemas/triggered_modifier.ddefschema
+  common/static_content/triggered_modifiers.dsource
+  units/native/triggered_inputs.dsource (library game.triggered.inputs)
+The original common/triggered_modifiers.txt is imported in GBK. No selector
+whitelist: every root definition participates in the frozen catalog, and
+potential/trigger are independently bound by the unified Event binder in
+namespace dillen.triggered. Absent blocks are explicitly true. The user also
+confirmed true for present empty potential/trigger blocks in this layout only;
+the layout declares that policy without changing other Event/Decision rules.
+No source count or source_key list is used as a completeness fact.
+
+Required ContextProgram mounting -- approved namespace integration
+  The source audit found that Registry Freeze alone did NOT mount every
+  registered program into FrozenRuntimeCatalog. Dynamic context_condition
+  identity and required_static_definitions={all=yes} do not imply that closure.
+  The user has now approved generic namespace-wide selection. Leibniz owns
+  that generic capability; parent mounts the entire dillen.triggered namespace.
+  This supersedes this document's earlier definition-driven selector proposal;
+  do not add a second competing selector or a hand-maintained program list.
+  Expanded IDs must agree in the registered Ruleset and compiler input and
+  participate in the existing fingerprint/SourceLock. Missing native binding
+  or a missing program cannot be bypassed by namespace selection.
+  Neither 34, 112 nor 113 is a runtime completeness constant.
+  This worker has not compiled or executed the new namespace integration.
+  Arendt owns the actual daily refresh_triggered_supply invocation; declaring
+  the library entry point does not by itself schedule daily production.
+
+Entry points (subject dillen.country)
+  refresh_triggered_field = <numeric modifier field>
+    Enumerates frozen dillen.triggered_modifier.definition filtered by dynamic
+    definition_fields(key). Each actual condition uses context_condition with
+    explicit country action_recipient, world, and derived recipient_faction.
+    Literal faction identifiers remain literal; unquoted faction=THIS compares
+    the recipient's actual faction. Missing recipient faction is empty/false.
+    Publishes political_values.values.triggered_fields[field]:
+      complete, country, field, valid_at_units, day, total,
+      catalog_size, evaluations[source_key]={matched, contribution,
+        source={definition typedRef, source_key, namespace}}.
+    Evaluation explicitly calls predicate=potential first, then calls
+    predicate=trigger only when potential is true. This uses two named reads
+    of the same frozen program and does not depend on raw block order. The
+    daily military inline consumer has the same staging. No child conditions
+    are reordered and no actual missing input becomes false.
+    Both true and false evaluations are retained. Unknown/Missing/Fault is not
+    false. A failing evaluation rolls back the entire call/parent transaction.
+    The full frozen catalog must be present and nonempty; an unmounted source
+    cannot masquerade as zero. An examined empty FIELD-specific subset is zero.
+    Adding a definition with an existing field automatically participates.
+  refresh_triggered_organisation = yes
+    Calls that actual producer for land/naval/air_organisation and publishes
+    triggered_organisation adapter. Its evaluations map is now keyed by the
+    three field names, each value the full field packet, NOT 34 source names.
+  refresh_triggered_supply = yes
+    Projects global_supplies/supply_consumption/supply_throughput AND
+    naval_base_efficiency to country.supply.inputs.triggered_<field>.
+    triggered_day is absolute calendar day, floor(units/units_per_day),
+    published only after every requested evaluation succeeds.
+    Supply callers must invoke before current-day consumption; not trust
+    yesterday's packet, a generic complete flag, or a caller-invented zero.
+
+Actual nonzero deployment
+  refresh_unit_organisation_input synchronously refreshes:
+    game.modifier.inputs::refresh_modifier_inputs
+    dillen.force.officers::refresh_officers
+    game.triggered.inputs::refresh_triggered_organisation
+    game.production.inputs::refresh_production_modifier = reserves_penalty_size
+  The ordinary branch uses the staged officer ratio and actual selected
+  law/ministers/live Event/difficulty/technology/Triggered contributions.
+  Reserve final attributes require explicit mobilized Boolean, real war
+  relations and current reserve modifier; no missing-input zero default.
+  Initial reserve strength uses the paid project's saved factor. See the
+  current production.txt addendum for queue/daily/serial/deployment contracts.
+  Detached new formation hierarchy=0 is evidence-based (005AB700), not
+  a default for arbitrary existing hierarchies. Paid component levels remain
+  the actual project data; country current tech never substitutes for them.
+  Final provider checks dynamic catalog size, not hardcoded 34 entries.
+  The independent 33 organisation fixture tests final arithmetic only and is
+  not a real production receipt. No fixture is inserted by this producer.
+
+Native input status and remaining dependencies
+  Parent/user saved the five approved GBK repairs. This worker verified the
+  current size 47675 bytes and SHA256:
+    DA9513D2F47D9ED4E707937927911A22126A0E1421D1E57FBD66B7862A03CCF7
+  Parent reports catalog9 passed text parsing; that does not establish full
+  semantic resolution or world startup. The raw file is not edited here.
+  IC_in_sov duplicates peace_consumer_goods_demand (.55 and -.25).
+  SOV_engary duplicates industrial_efficiency (.15 and -.1).
+  User confirmed last scalar field wins, preserving original duplicate lines.
+  Layout now declares duplicate_fields=last; duplicate root identities remain
+  rejected. The corrected input has 112 root definitions according to the
+  parent inventory, not a runtime count guard or completeness whitelist.
+  chaotic_command still has a present empty trigger; missing-block approval
+  does not determine its truth value. Keep this explicit policy question.
+
+New leaves in game.events
+  exists=<country tag>: added after parent catalog13 reported 17 undefined
+    uses. Uses generic entity_type dillen.country Scope, filters source_tag
+    by the explicit argument and lifecycle.active=yes, then Exists. No world
+    entity or inactive entity means false, including undeclared tags. This is
+    the user's definition-list line292 plus the established inactive-country
+    rule, not an existence test over static Definitions alone. No per-tag
+    branch, Kernel change, implicit country creation or new empty-block policy.
+    Runtime declarations are stable after this one catalog-first-error fix;
+    centralized resolution/acceptance is pending, with no local test execution.
+  land/naval/air_battles_fought: strict existing political_values keys;
+    battle_statistics now initializes and combat records these counters.
+  alliance_with, is_subject, is_in_any_faction: existing authoritative relations.
+  brigades/ships: count real regiment/ship leaf nodes, not parent formations.
+  lost_national: number of core provinces not owned by the current country,
+    per the user's Trigger definition list (not control or victory-point loss).
+  strat_convoy_impact: strict Decimal political_values key, no fallback.
+    phase_05/politics.txt:34-40 and 009FF100 prove the real source is the
+    seven-day strategic-warfare event sum clamped to +/-2.0, NOT route count,
+    convoy ship count, or throughput. Parent/strategic producer must supply it.
+  total_amount_of_planes: strict Integer political_values key pending actual
+    aircraft-count producer. User explicitly required individual aircraft;
+    counting wing objects would contradict that authority.
+    great_air_army (original line419) contributes only global_leadership and
+    org_regain, so it is not evaluated for organisation/build-speed fields.
+  prosperous_convoy (original line431) has no potential and contributes
+    global_supplies. Its missing strat_convoy_impact is therefore a real
+    supply-provider gap for an evaluated country. Do not invent zero or skip
+    the condition because the threshold appears unreachable. The caller must
+    propagate a diagnostic and withhold affected supply results on failure.
+  Unknown inputs remain real failures even when their native numeric threshold
+  seems unlikely. No hidden no-op or constant-false binding has been added.
+
+Scope
+  No Kernel, manifests, app code, map/GUI, original encoding, or RE directory
+  was modified by this side-line. No build, test or probe was run.

@@ -1,0 +1,439 @@
+Round 9: explicit commander operations
+Date: 2026-11-16 (Asia/Shanghai)
+Status: content implementation handed to coordinator; NOT built or runtime-tested.
+No app, daily algorithm, ruleset, package digest, history text, Kernel or RE files
+were edited by this subtask. No separate probe was created or run.
+
+1. Files and required mounting
+
+- units/native/commanders.dsource: binding dillen.commander.commands.
+- units/native/commanders.txt: seven editable post definitions and four commands.
+- units/contracts/static/schemas/commander_post.ddefschema:
+  dillen.commander.post.definition v1.
+- Load the new static Schema in package dillen.unit.contracts before importing
+  the dillen.unit.native document and freezing its Context Programs.
+  Register all three interaction layouts, not merely the first one.
+- Refresh affected package digests / selections in the coordinator only.
+  Existing country/history contracts must already supply commander entities,
+  profiles, rank history and force ownership/parent/commander relationships.
+- No new runtime Component, duplicate inverse Relation or initialization pass
+  is necessary. Promotion writes the SAME commander.state.values.rank loaded
+  by history; assignment writes the SAME force.commander used by OOB/history.
+- Commander profiles are selected by their existing static_profile.definition
+  reference within the typed commander Definition Scope; no matching by name,
+  file name or country tag. Post selection is by force.node.kind.
+- NativeInteractionPanel / the existing adapter should bind the frozen program.
+  Do not implement rank eligibility, post lookup or organisation arithmetic in UI.
+
+2. Concrete callable contracts
+
+Program: dillen.commander.assignment::assign
+  subject: dillen.force.node (target command formation)
+  required roles:
+    actor: exactly_one dillen.country
+    commander: exactly_one dillen.commander
+  entry: implicit body (std::nullopt); no option or numeric parameter.
+  CheckContextProgram / predicate "trigger": full assignment eligibility.
+  QueryContextPredicate "selected": selected commander is on this formation.
+  Effects: atomically remove the former commander's one binding, then attach the
+  selected commander and apply the declared organisation retention to direct
+  regiment / ship / wing children of this formation only.
+  The already selected commander is a no-op: no second organisation penalty.
+  A commander already assigned elsewhere is not silently stolen: explicit
+  dismissal first, matching the reference UI's require-unassigned flag.
+
+Program: dillen.commander.dismissal::dismiss
+  subject: dillen.force.node
+  role actor: exactly_one dillen.country
+  entry: implicit body; no commander role or numeric parameter.
+  Predicate "trigger": actor owns the formation and exactly one consistent
+  same-country commander is assigned.
+  Predicate "assigned": this formation has exactly one commander edge.
+  Effect: remove that edge; no rank, skill, experience or organisation change.
+  An already empty formation is not a successful mutation: trigger is false.
+
+Programs: dillen.commander.rank::promote / dillen.commander.rank::demote
+  subject: dillen.commander
+  role actor: exactly_one dillen.country
+  entry: implicit body; no force role or externally supplied numeric parameter.
+  Predicate "trigger": ownership/integrity and prospective rank in [1,4].
+  Predicate "assigned": commander has exactly one incoming assignment edge.
+  Effects: respectively rank +1 / -1; a land commander is detached atomically
+  before the new rank is stored. Sea/air commanders remain assigned.
+  No cost or skill/experience penalty is invented.
+  Existing rank is required, never defaulted. Rank zero is not interpreted as
+  death or retirement: it fails assignment but 0 -> 1 follows the reference
+  promote validator's prospective-rank rule. Missing rank remains missing.
+
+For native operators used in a future explicitly declared script layout:
+  can_assign_commander = yes / assign_commander = yes
+  can_dismiss_commander = yes / dismiss_commander = yes
+  can_change_commander_rank = 1|-1 / change_commander_rank = 1|-1
+The effects independently repeat their complete guards inside the transaction.
+Do not invoke unregistered operator bodies as unguarded UI mutations.
+
+Use StableContextProgramId(canonical name), and for named predicates use
+StableContextPredicateId(program id, "trigger" / "selected" / "assigned").
+Use current authoritative tick and the existing execution policy.
+All roles missing or wrong-typed must fault; no ROOT/FROM/THIS inference.
+
+3. Qualifications, state and integrity
+
+Editable post data (kind -> profile type / rank / minimum direct combat children):
+  theatre   -> land / 4 / 0
+  armygroup -> land / 4 / 0
+  army      -> land / 3 / 0
+  corps     -> land / 2 / 0
+  division  -> land / 1 / 2 regiments
+  navy      -> sea  / any nonzero rank / 0
+  air       -> air  / any nonzero rank / 0
+The post field rank=0 is an explicit content-table marker for the last two rows;
+the command predicate separately rejects actual commander rank=0.
+A regiment, ship, wing, manifest or an undeclared kind is not a command post.
+The rank-1 division check is a direct subunit count, not the whole HQ subtree.
+
+Country authority:
+- actor must be active by the existing country lifecycle declaration.
+- each affected formation has exactly one incoming country.force_node owner.
+- each affected commander has exactly one outgoing commander.country owner.
+- both must equal actor; no country identifiers are hard-coded.
+- target formation has at most one commander; selected commander has at most
+  one formation. Incumbent and selected commanders' reverse relationships must
+  be consistent. Preexisting invalid/multiple/cross-country assignments reject
+  the command rather than silently selecting one or repairing unrelated history.
+- No second commander->force relation is needed: incoming force.commander is the
+  authoritative inverse. Save/reload uses the existing relation serialization.
+  These commands preserve invariants; they do not claim a global history repair
+  or prevent other, unguarded future content from violating the same relation.
+
+Organisation:
+- The gameplay post table explicitly supplies retention=0.5, matching current
+  common/defines.lua NEW_LEADER_ORG_HIT and the multiplication in 005BFC10.
+  This is retained organisation, NOT subtracting an absolute 0.5.
+- A genuine assignment requires each affected direct combat child's initialized
+  military state, known nonnegative organisation and the actor's ownership.
+  Missing military state rejects without partial rebinding or fabricated zero.
+- HQ subordinate formations are not recursively penalized. Only the HQ's own
+  immediate combat children are affected, matching the reference +38 list.
+- This is the in-game explicit command path, not the setup-mode bypass of the
+  reference 0041C4E0 flag. OOB initialization remains unchanged.
+- No additional battle/movement/diplomacy restrictions are guessed.
+
+Query/presentation reads (no cached display copy):
+- commander identity: commander.identity.source_id.
+- live rank, skill, max_skill, loyalty: commander.state.values with explicit
+  missing indication. Do not fall back to a stale static rank after promotion.
+- static name/type/picture/traits: existing source.static_profile.definition.
+- country: commander.country outgoing.
+- assignment: force.commander incoming; formation's commander uses outgoing.
+- Source Map for initial fields: source.initialization.history and static
+  Definition source. Runtime mutation comes from the Context Program's explicit
+  command/declaration source, not from rewriting historical provenance.
+- "assigned"/"selected" are factual read-only relation queries; "trigger" is the
+  eligibility/authorization query. Do not confuse an assigned record with an
+  eligible command or infer lifecycle state from a query's Boolean alone.
+
+4. Evidence (read-only static exports, not runtime observation)
+
+Reference export SHA-256 recorded in phase_09/leaders.txt:
+a742e7ff65d90c1195f437431aa5eb4fbfdc2d1fd8ddaf7e86fcc96a0eb2ec47.
+This subtask reads existing exports; it does not assert a fresh binary hash check
+or a live HOI3 validation.
+
+- phase_09/leaders.txt section 4; run_14/824_assign_leader.response.json
+  (005BFC10): detachment/binding, new leader tracker reset and conditional
+  organisation multiplication. Evidence
+  ev_b48eae09912088fb55c45ae749661ff33a4c3a7148a89d3fd412b42d5fe4338d.
+- _ghidra/export/decomp/005b/005bfb30.c: nonzero rank, land/sea/air type,
+  optional free-or-same-unit requirement.
+- _ghidra/export/decomp/005b/005bfba0.c and listing/005b.asm at 005BFBA0:
+  land post/rank conditions. Important corrected offset is unit+0x1F4,
+  not +0x1F8. 005BD1C0 requires >1 direct subunit for the division case.
+- _ghidra/export/decomp/005b/005b8c70.c plus tokens.tsv:
+  theatre=0, armygroup=1, army=2, corps=3, division=4.
+- _ghidra/export/decomp/005d/005d79f0.c and listing/005d.asm:
+  command validation passes command+0x8C to 005BFBA0.
+  007664E0 constructs the UI assign command with that flag = 1.
+- _ghidra/export/decomp/0076/00768950.c: candidate pool comes from the
+  target formation's country, filters nonzero rank, branch, free/same formation.
+- _ghidra/export/decomp/005d/005d8060.c: prospective rank must be 1..4.
+- _ghidra/export/decomp/005d/005d7c70.c: applies signed delta and detaches
+  assigned land commanders. The phase_09 short summary omits this detachment;
+  implementation follows the retained function, not the abbreviated sentence.
+- phase_15/deep_items.txt D07 and open_items_final.tsv P09-06/P09-07:
+  gainable traits are selected by two-level mapping, and unsupported traits log
+  a warning but are still appended. These are NOT evidence for implementing a
+  strict trait whitelist or a new progression formula.
+- The phase-15 ledger still labels P09-08 officer-ratio use unclosed; the retained
+  005AB7C0 ordinary-game branch now directly establishes country+D4 usage for
+  organisation. This is a narrow additional read of existing evidence, not a
+  claim to have closed every reference-engine use. P09-09 is the generic
+  placeholder creation path, not existing-person assignment.
+
+5. Explicit gaps / coordinator acceptance checklist
+
+Not implemented here:
+- Gainable-trait trackers and their combat-hour accumulation remain absent.
+  Commander experience initialization/growth already has native declarations;
+  the new actual land-battle producer and its acceptance limits are in section 6.
+- The reference assignment reset of gainable-trait tracker counters has no
+  corresponding existing Dillen tracker to update. Before enabling such a
+  producer, add its state/reset in the same command transaction; do not claim
+  the gainable-trait lifecycle is already integrated.
+- officer generation, random commander death, creation, AI auto-assignment and
+  diplomacy stay outside this task. The requested historical organisation
+  range consumer is now integrated in unit_attributes, documented below.
+- GUI mounting, Content freeze, actual save/reload validation belong to parent.
+  No claim of completed playable UI, passed regression or mounted package.
+
+Centralized cases to integrate in existing tests/window, not new probes:
+1. Correct-country qualified land/sea/air assignment; mismatched type/rank,
+   rank zero, one-regiment division and missing profile/rank rejection.
+2. Replacing the target's incumbent releases the old commander; assigning a
+   commander already elsewhere rejects. Dismiss then assign moves it.
+3. Repeat same assignment does not halve organisation twice; dismissal never
+   changes organisation. An HQ only penalizes its direct combat children.
+4. Cross-country, inactive actor, malformed cardinalities, missing military
+   input, insufficient budget: no partial relationship or value mutation.
+5. Land promotion/demotion detaches; sea/air keeps its assignment; [1,4] range
+   enforced; missing rank not filled and skill/loyalty remain unchanged.
+6. Change a relevant ownership/assignment between preview and submit: commit
+   revalidation rejects atomically.
+7. Save/reload rank, organisation and assignment; repeat query and next command
+   and compare identical authoritative values. Query static display data from
+   profile but live rank from state.
+
+6. Battle-driven commander experience (2026-11-19; source integration only)
+
+This section supersedes the old claim that only explicit XP commands exist.
+No worker build, probe, window or regression was run for this increment.
+The coordinator must refresh source digests, freeze the catalog and accept the
+actual battle path. Earlier deployment / commander-command passes do not cover it.
+
+Actual entry and ownership:
+- country/mechanisms/algorithms/combat.dalgorithm calls
+  dillen.commander.growth::advance_land_battle_experience at the beginning of
+  its tick, before damage and removal of battle participant relationships.
+- The entry selects land command formations with actual active attacker/defender
+  relations. It does not consume completed-battle history as a second producer,
+  and does not derive experience from battles_fought, casualties or manual XP.
+- All active battles of a formation contribute to one enemy-organisation sum.
+  A persisted force.military.experience_record.units prevents a second award
+  to that formation in the same clock unit, including after save/reload.
+- Input organisation is read from the authoritative enemy regiment state,
+  not from paid maximum organisation, a GUI value or a fabricated default.
+  Zero enemy organisation skips the RNG/award. Missing values remain errors.
+- Existing gain_commander_experience is the sole writer of skill/accumulated
+  experience. Its skill cap remains 10; experience is retained at the cap.
+  It retains strict threshold crossing and at most one promotion per call.
+- force.military.experience_work stores trait intermediate values.
+  command_range is the separate shared range result described below.
+  experience_record stores units, input sum, die, trait correction, base gain,
+  unit gain, carried gain and explicit commander recipient/input records.
+  status=applied means the formation pass ran, not that a commander necessarily
+  existed; acceptance must inspect recipients and actual commander-state changes.
+- Damage, the shared dillen.combat.random stream, growth and the hour receipt
+  participate in the existing combat-stage transaction. No host callback or
+  separate daily scheduler was introduced.
+- The same battle pulse now also invokes grant_land_unit_experience for actual
+  direct regiments. It uses the same die/intensity/trait correction, replacing
+  EXP_GAIN_LEADER with EXP_GAIN_DIV=1.8; there is no second random roll.
+  The existing force.node.values.experience is updated, capped at 100, and is
+  immediately consumed by the existing combat efficiency expression. No second
+  experience cache is introduced and strength/organisation are not healed.
+  Each recipient keeps a formation/hour/gain receipt in experience_record.
+  The initial effective read retains the existing absent=0 policy and clamps
+  negative values to 0, as the effective getter 005AC430 does. This is not a
+  claim that the raw CSubUnit constructor's -1 sentinel is a game initial value
+  or that training-law initial experience / reinforcement dilution is complete.
+  grant_land_unit_experience now reuses gain_unit_experience, a shared Decimal
+  consumer for regiment/ship/wing leaves. It does not select battle participants
+  or consume RNG. The naval/air producer must supply eligibility and receipts;
+  it must not claim the consumer alone completes its actual battle path.
+  Cross-worker interfaces and the ship target-selection gate are recorded in
+  docs/round9/commander-provider-handoff.txt (Arendt/Laplace coordinator relay).
+
+Retained evidence, all static rather than live observation:
+- Sample SHA-256 from phase_09/leaders.txt:
+  a742e7ff65d90c1195f437431aa5eb4fbfdc2d1fd8ddaf7e86fcc96a0eb2ec47.
+- _ghidra/export/decomp/005c/005c4200.c: enemy side organisation,
+  clamp(I * .01 / 4, 0, 12) / 3 + U(1..6), land coefficient, XP_GAIN,
+  .01 output scale, EXP_GAIN_LEADER, and propagation to parent commanders.
+- phase_07/land_units.txt section 3 and 005d/005d6710.c describe the
+  subunit-count-weighted enemy organisation sum used by that expression.
+- 005b/005ba2f0.c calls the producer for units linked to combat.
+  phase_03/war_runtime_integration.txt section 5 orders 004D8EB0 unit
+  updates before 0042FB70 combat resolution inside 00682630.
+- 0058/00581ce0.c proves cumulative experience/threshold behaviour. At or
+  beyond max_skill, it divides the computed (1 + difference^2 / 5) by 3;
+  the older phase_09 prose shorthand of simply 1/3 is not used to change
+  the existing declaration. The Dillen cap 10 remains intentional.
+- 005b/005b9760.c adds a subordinate to the +1E4 list, increments +1EC
+  and writes the child's +1E0 parent. Thus the previously unnamed +1EC
+  in 005C4200 is the immediate subordinate-formation count, not skill,
+  command rank, number of regiments or an invented constant.
+  The divisor counts all direct formation children, including naval/air ones;
+  the is-land restriction applies to XP propagation, not to the +1EC count.
+  005b/005b9a30.c removes that list node through 005d/005d49d0.c.
+- 005d/005d1120.c: own leader trait sum plus parent trait value times
+  command-distance coefficient / 2, recursively.
+- 005b/005b67b0.c and 004a/004a5500.c: radio range from the parent's
+  first direct subunit's derived attributes, integer-truncated radius, coefficient
+  1 inside range, r/d up to twice range, otherwise 0. Missing child location
+  gives 0; a parent without location or of division level gives 1 once the
+  child has a location. Squared map distance is wrapped dx^2 + dy^2, times 16.
+- Province center_x/center_y/wrap_width/has_position are the already loaded
+  dillen.map.geography facts. The producer uses existing sqrt; no second
+  geography, graph-route distance, Kernel geometry function or guessed zero
+  coordinate was added. Numeric evaluation uses Dillen's existing precision;
+  this is not a claim of bit-identical Q15 arithmetic.
+
+Native static input and coordinator mounting:
+- common/static_content/commander_traits.dsource imports common/traits.txt
+  (virtual traits.txt or common/traits.txt), UTF-8 verified on the current file.
+- units/contracts/static/schemas/commander_trait.ddefschema declares
+  dillen.commander.trait.definition: source_key, allowed_leader, optional xp_gain
+  and supply_consumption. The supply worker can read the same frozen identities;
+  no supply formulas are installed by this worker.
+  All trait identities are imported dynamically. A declared trait without an
+  xp_gain property contributes zero; an unknown referenced trait is rejected.
+  Other explicitly excluded trait fields are not implemented by this XP import.
+- Existing commander source.static_profile supplies the actual trait list.
+  Gainable-trait mutation is not implemented or falsely represented as static.
+- common/static_contracts/static/schemas/combat_base.ddefschema and
+  common/static/definitions/combat_base.dstatic add native XP/radio constants.
+  EXP_GAIN_LAND=.6, EXP_GAIN_LEADER=240 and EXP_GAIN_DIV=1.8 come from
+  common/defines.lua; the unit experience cap 100 is explicit content data.
+  The combined scalar is evaluated before applying it to the gain to avoid
+  losing a small intermediate .01-scale value in Dillen numeric storage.
+- The existing force.military Component gains three Object fields with empty
+  defaults; no additional unit Component mounting or second identity is needed.
+- Coordinator must include traits.txt in the existing common source mask and
+  include the new trait schema/layout in the corresponding source/package
+  digest update. This worker did not edit any manifest, root ruleset or digest.
+  The 12:35 integration snapshot rejected commander_growth.dsource:130 because
+  that mask still omitted traits.txt: the schema/layout files alone do not
+  produce selected trait Definitions. In apps/native_world_session.hpp,
+  NativeWorldSessionConfig.common_static_content needs "traits.txt" alongside
+  the other common text files. The existing unit_contracts recursive source,
+  static_content/**/*.dsource mask and required_static_definitions.all already
+  cover the schema, import layout and resulting Definitions respectively.
+  Do not add placeholder Definitions or hard-code trait identities to hide
+  this missing source. Parent owns this one-item app mask change and digest
+  refresh; no test or successful refreeze is claimed by this source handoff.
+
+Shared actual range entry and source-order resolution:
+- apply_effect library=dillen.commander.growth
+  operator=refresh_land_command_range target=<child land formation> argument=yes
+  rebuilds force.military.command_range.inheritance_factor. If both locations
+  are known it also records distance/radio_radius; absent distance is not a
+  fabricated zero. Other sources can reuse this entry in their own transaction.
+- 005B67B0 takes the FIRST direct subunit's radio_strength. Current native
+  regiment.dstatic declares reparentable=no; commands.dsource moves complete
+  formations, not their direct regiments. Original direct-subunit order is thus
+  preserved by the current reparent command, including when the HQ moves.
+- For multiple HQ regiments, history.fields.type.(line,column) provides the
+  authored order for both initial OOB and load_oob. All candidate origins must
+  be applied, have positive coordinates, and match the parent's source path
+  and digest. The unique lexicographic minimum is selected; duplicate minima,
+  mixed sources or missing metadata fail instead of selecting a hashed ID.
+  The evidence is retained as command_range.radio_order_sources. No generic
+  parser/Kernel change or ordinal string parsing was required.
+- A single direct regiment needs no ambiguous-order metadata; zero direct
+  regiments yields the reference radius 0. Future direct-regiment reassembly
+  must explicitly produce current attachment order rather than reusing these
+  birth coordinates. Current paid production creates division-level formations,
+  which do not use the HQ radio branch.
+- Radio reads the selected unit's paid_attributes.radio_strength, not the
+  country current technology or just the base unit Definition. It requires
+  paid_attributes_ready, matching paid_definition/current type and exact
+  paid_components/current technology_components. This radio field is complete
+  after component derivation; no organisation-source multiplier applies to it.
+  If that complete projection has no radio field, 005A3510 initializes +180 to
+  zero. Incomplete component projections remain rejected, never treated as 0.
+  The range helper does not refresh paid attributes and invalidate organisation;
+  its caller must have run the existing actual attribute producer when needed.
+- Sea/air experience producers, reinforcement experience mixing,
+  gainable-trait progress and other command-range combat bonuses are not
+  claimed by this land-commander increment.
+
+Coordinator acceptance on the existing battle/window route:
+1. Real initialized commander, formation and enemy regiments: advance the
+   combat tick and inspect authoritative experience before/after, receipt
+   recipients, rolled face and native trait contribution. No manual XP call.
+2. Repeated same-clock invocation must not consume another XP roll or grant
+   twice; multiple simultaneous battles contribute to one formation award.
+3. Direct and parent commanders receive gains with successive
+   clamp(immediate subordinate count,2,5) divisors. Verify both extremes.
+4. Exercise old_guard/tactical_genius from actual traits.txt, a no-trait
+   commander, in-range, half-range and out-of-range inheritance, wraparound,
+   the reference no-location branches and strict unknown-coordinate rejection.
+5. Keep strict skill threshold behaviour, retained cumulative experience at
+   skill 10, and no strength/organisation healing by the growth effects.
+6. Restore a pre-hour save and repeat the actual combat tick: compare RNG,
+   commander values, receipts and resulting world state. Force a later-stage
+   failure/budget exhaustion and ensure earlier XP/receipts roll back as well.
+7. Unknown trait/profile, nonunique commander/parent, malformed hierarchy,
+   ambiguous multi-regiment HQ radio and missing organisation/radio/map input
+   must remain explicit failures, not neutral defaults or silent XP success.
+
+7. Concentrated acceptance helper and current integration handoff
+
+Project-Dillen/apps/event_test/round9_commander_acceptance.hpp declares
+dillen::apps::CheckRoundNineCommanderAcceptance(session, compile, policy, output).
+The compiler takes (effect, subjectType, library); each identical script is
+compiled once and reused across reloads. No main private function is required.
+Its isolated fixture shares the defection helper's public world/runtime holder,
+not its business assertions. It never mutates the live session.
+
+The helper selects actual CHI/CHC divisions and an actually assigned commander,
+relocates the two formations and their real leaves in a disposable world, then
+executes dillen.combat::land and the frozen dillen.combat.tick Semantic IR stage.
+This is a real battle/XP producer exercise, not a manual XP award disguised as
+combat. Explicit relocation and isolated stage execution are reported; it does
+not claim full scheduler/gameplay acceptance. Existing combat descriptor budget
+and normal consumer budget are unchanged.
+
+It checks real XP growth, the recorded roll, duplicate-hour suppression (world
+revision, no commands and RNG draw count), next native-clock-unit pulse,
+byte-identical saved continuation, and late required-trigger XP/RNG rollback.
+Separate explicitly labeled fixtures check strict threshold crossing, skill10
+with cumulative XP retained, negative rejection, leaf XP cap100 and no healing.
+Regiment/ship/wing consumer fixtures do not prove naval/air battle production.
+Missing real formations, commander or leaf prerequisites fail, never silently skip.
+
+Existing mounts: traits.txt common-source selection; commander_trait Schema and
+commander_traits static layout; commander.growth.initialization::initialize;
+combat.dalgorithm tick entry already invokes advance_land_battle_experience.
+No additional root/template/daily/movement mount is requested for this slice.
+The parent has already mounted the helper. Parent owns source digest refresh,
+catalog freeze, compilation, window run and results; this worker ran none.
+
+Historical final now reuses refresh_land_command_range from the SAME live graph.
+Only refresh_paid_unit_effective_attributes changed in unit_attributes; see
+nonzero-deployment.txt section9 and commander-provider-handoff.txt for gates.
+No other unit attribute operator, app main, root, manifest, daily or Kernel changed.
+
+Phase-15 ledger recheck: P09-06/P09-07 are closed in deep_items.txt D07 (trait
+lookup/append), but Dillen's gained-trait tracker lifecycle is still absent.
+P07-09 remains listed unclosed there; 005B9760 explicitly appends the child to
+the +1E4 list and increments +1EC, supporting the immediate formation count
+used here. Old ledger status is not treated as missing evidence when retained
+functions settle the narrower question. Supply/sea-air integration remains
+owned by their agents; shared gain consumers alone are not their producer proof.
+
+Historical unit experience initialization evidence (2026-11-19)
+---------------------------------------------------------------
+Retained 0065/0065a2b0.c:1945 and instructions 0065B9E0-0065BAC9 close the
+post-OOB negative-experience sentinel path: only new-history-world branch
+world+D9C==0 initializes values still below zero. Let E be the actual country
+unit_start_experience modifier and R its reserves_penalty_size, both in native
+thousandths. Regular leaves use min(100000,E); reserve leaves use
+min(100000,trunc(E*(1000+R)/1000)). Existing nonnegative experience is preserved;
+there is no additional lower clamp and saved-game loading skips this path.
+Constructor 005A88F0's -1000 is therefore not a valid final default of zero.
+The Dillen historical initialization producer for this path is still missing;
+source completeness and selected-date modifier inputs must precede it. A lazy
+read at a later game date must not silently substitute changed current laws for
+the original start-date inputs. This is static retained evidence, not a runtime
+test or a claim that training/experience initialization has been implemented.

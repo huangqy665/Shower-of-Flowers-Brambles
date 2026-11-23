@@ -1,0 +1,246 @@
+Round 9 sea / air lifecycle -- first executable integration handoff
+2026-11-19, Asia/Shanghai
+
+Status
+------
+Follow-up implementation and corrected retained evidence are recorded in
+Project-Dillen/docs/round9/sea-air-core.txt. In particular, the month table,
+province+388 writer and targeting-field offsets are now resolved; the old
+remaining-work section below is the earlier return-only checkpoint, not a
+claim that those source facts remain unknown. Full sea/air gameplay remains
+unaccepted until the actual battle/profile and map-input consumers are wired.
+
+Source implementation, NOT catalog/runtime acceptance. Parent owns all builds,
+package digests, root attachment, window checks and final reports. No local
+test, build, live RE session or change to reference files was performed.
+The parent-reported invalid_commit_predicate was repaired by declaring
+predicate=trigger and commit_predicate=trigger on the explicit world command;
+invoke=explicit remains a separate data-field/value condition.
+
+This batch does not finish round nine or naval/air combat. It implements real
+return routing and lifecycle changes, not a success flag over static text.
+Existing naval unload/arrival bookkeeping and motion remain authoritative.
+No private stock, invented satisfaction, damage, commander gain or aircraft
+count is initialized by these files.
+
+Exclusive write set
+-------------------
+Dillen-Game/units/native/sea_air_lifecycle.dsource
+Dillen-Game/units/native/sea_air_lifecycle.txt
+Dillen-Game/units/contracts/components/sea_air_mission.dcomponent
+Project-Dillen/docs/round9/sea-air-lifecycle.txt
+
+No existing daily/movement/combat/mission/transport source was changed by this
+sea-air batch. The earlier explicitly assigned daily collect and no-force
+capital-trigger fixes were frozen before this batch and are not part of it.
+No Kernel, app, manifest, package hash or root report edits.
+
+Actual implemented consumers
+---------------------------
+1. The hourly advance adopts an existing naval_transport command only from
+   an actual navy with one country owner, no rebel owner and an actual base.
+   It captures the existing command destination and issuer. Missing sources
+   leave an explicit unresolved_transport_sources reason; no base is invented.
+   New wrapper naval_transport first executes the original native order in the
+   same transaction, then adopts it. A failed native order cannot leave a watch.
+
+2. During outbound travel, actual movement.status=blocked with no battle
+   changes the lifecycle to return_wait. It does NOT unload, delete cargo,
+   generate an arrival receipt or alter source/destination pools.
+   Existing successful unload/automatic return is observed, not executed twice.
+   An actual arrival at the original target with no attached cargo and command
+   none can request the still-missing return leg. Same-base completion terminates
+   once. Merely exhausting a route elsewhere is never treated as arrival.
+
+3. A waiting return resolves the real country owner, force.location and
+   force.base. It uses the original frozen naval_return/air_return trigger with
+   dynamic actor/destination references, including all current route, readiness,
+   access, range and other checks supplied by that command.
+   A known false gate keeps the explicit blocked/waiting reason. Missing/Fault
+   from the strict query is not converted to success or guessed zero.
+   Once eligible, it writes the original checked path and normal naval_move or
+   air_move state. Actual travel is still done by the existing movement update.
+
+4. Reaching the real base outside battle completes the lifecycle and clears
+   the consumed movement command/route. It preserves force.base, location,
+   carried_by, transport capacity/used, arrival_pending/provenance and stock.
+   Cargo retained after a failed outbound trip remains aboard at the base;
+   the existing unloading operation must handle it if requested.
+
+5. Changed owner or a superseding observable command cancels this watch,
+   without canceling the replacement movement. A new valid transport can be
+   adopted on the following update. Missing/ambiguous base/location/ownership
+   cannot fall back to the current province or a fabricated country.
+   A blocked return is retried through the same current authoritative inputs.
+   A resumed movement to a different destination cancels a waiting old return.
+
+6. Explicit return_to_base supports actual navy and air formations. This is
+   a real routed return/landing lifecycle, NOT an implemented air attack,
+   airborne troop transport or supply delivery. Existing readiness restrictions,
+   including rejection of an inappropriate active movement, remain in force.
+   It does not claim to interrupt every arbitrary future air mission.
+
+Root/component mounting -- parent owned
+--------------------------------------
+Register units/contracts/components/sea_air_mission.dcomponent:
+  dillen.force.sea_air_mission, version 1.
+Attach to actual force.node objects through initial OOB assembly and the shared
+runtime_node template used by production/dynamic OOB. All fields have normal
+inactive command defaults except optional issuer/outbound references, which
+remain absent until a real command is adopted. No world startup command is
+needed, and no initial force is made operational by adding this component.
+Attaching it to all force nodes is safe: active selection is explicit and the
+naval adoption branch additionally requires actual kind=navy.
+
+Defaults:
+  enabled=no; mode=none; phase=idle; reason=idle.
+  issuer: optional entity reference dillen.country.
+  outbound: optional entity reference dillen.map.region.
+Do not attach it to country/province/world entities.
+
+Source virtual path remains native/sea_air_lifecycle.txt under the units root,
+matching the existing units/native/missions.txt convention. It is not a new
+mechanism package or a second parser.
+
+Frozen command IDs:
+  dillen.force.sea_air_lifecycle::naval_transport
+    subject force.node; actor country exactly_one; destination map.region
+    exactly_one. Predicate/commit predicate both trigger.
+  dillen.force.sea_air_lifecycle::return_to_base
+    subject force.node; actor country exactly_one. No destination role is
+    accepted: destination is the unit's authoritative base relation.
+  dillen.force.sea_air_lifecycle::advance
+    subject world.state; no context roles; explicit invoke=explicit.
+
+Existing frozen query dependencies, do not remove their original definitions:
+  dillen.force.missions::{naval_transport, naval_return, air_return}, trigger.
+Native effect dependency:
+  dillen.force.missions.commands::naval_order.
+Internal library:
+  game.force.sea_air_lifecycle::{advance_all, advance_one,
+    adopt_naval_transport, begin_return, perform_naval_return,
+    perform_air_return, start_naval_transport, request_return}.
+Internal names are NOT additional frozen context-program IDs.
+begin_return does not grant a new actor or private cargo permission; normal
+public use must go through return_to_base's revalidated actor role.
+
+Hourly integration fragment -- do NOT put in the daily loop
+---------------------------------------------------------
+After the existing movement pass, once per world hour, with read_own_writes=yes:
+
+effect_block = {
+ scope = { root = entity_type type = dillen.world.state name = sea_air_world }
+ minimum_matches = 1 maximum_matches = 1
+ sequence = {
+  apply_effect = {
+   library = game.force.sea_air_lifecycle
+   operator = advance_all
+   target = sea_air_world
+   argument = yes
+  }
+ }
+}
+
+Do not insert inside a per-country or per-unit loop: advance_all already
+selects relevant component owners. Do not run it once from a new scheduler
+AND once from movement. This worker did not insert the fragment or increase
+any budget. A newly prepared return route begins actual motion through the
+next normal movement update; no position teleport or delayed context transaction
+is used. The route preparation and lifecycle writes share the caller transaction.
+
+Why the route execution adapter exists
+--------------------------------------
+Existing native naval_order/air_order depend on invocation actor/destination
+roles. Synchronous apply_effect cannot bind dynamic role values for a world
+hourly call; native-apply-effect.md explicitly documents this limitation.
+No generic capability or Kernel bypass was added.
+
+The perform_* helpers use the frozen original return trigger for eligibility.
+Their motion-field writes, graph path and distance-row construction were
+extracted verbatim from the corresponding existing order execution section.
+Only the argument is fixed to naval_move/air_move, and actor/location/base
+are supplied by typed authoritative relationships. The implicit base-creation
+branch is intentionally omitted because a return requires an existing base.
+No different adjacency, geographic distance, access policy or movement formula
+was authored. This is a content adapter with a synchronization obligation:
+if original order execution changes, update the extracted section together.
+A future approved role-binding/shared helper refactor could remove the adapter;
+that is not silently introduced in this batch.
+
+Source at extraction:
+  Dillen-Game/units/native/missions.dsource
+  SHA256 776FB0CACA510E86FD9B952245E8D81F433A25C6FC40220CE41421B26AC007F9
+The copied graph retains its original node_limit=16384 and route ordering.
+These are not claims of runtime cost acceptance.
+
+Retained evidence -- static, not newly observed runtime behavior
+--------------------------------------------------------------
+Reference executable SHA256:
+a742e7ff65d90c1195f437431aa5eb4fbfdc2d1fd8ddaf7e86fcc96a0eb2ec47
+- hoi3_code/_ghidra/export/decomp/005a/005a0690.c:
+  no base ends transport; outside combat, a failed outbound destination away
+  from base invokes 005878C0; valid target arrival unloads, empty carrier returns.
+- hoi3_code/_ghidra/export/decomp/0058/005878c0.c:
+  sets returning, resolves actual base and computes a route from actual location.
+- hoi3_code/_ghidra/export/decomp/0058/0058a5e0.c:
+  air return requires real base; landing is actual-location equality; repeated
+  sorties depend on the explicitly supplied end date.
+- phase_15/deep_items.txt D08 supersedes phase_09's old target/end-date gaps:
+  target is explicitly commanded, end date is copied from the command.
+- phase_07/naval_air.txt corrects phase_06: 005966B0/0059B850 are reserve
+  rotations, NOT a proven generic naval sortie-readiness formula.
+
+Missing-base handling here is explicit unresolved state, not fabricated motion.
+Exact invalid-command cancellation side effects beyond the current Dillen
+movement interface are not claimed equivalent to every native order class.
+
+Parent concentrated inputs -- not run by this worker
+----------------------------------------------------
+Use actual world country/fleet/air/base/port IDs, not new synthetic countries.
+If old transport fixtures supply capacity/speed/range, keep those labelled as
+isolated lifecycle inputs; do not report real fuel/supply acceptance.
+
+A. Call existing naval_transport or the new wrapper with fleet/country/port.
+   After advance, issuer and outbound match the actual order. Real movement
+   proceeds; the wrapper must not duplicate loading, paths or entity identities.
+B. At an actual intermediate position, make the old outbound path fail.
+   No battle, valid different base, valid return route: advance prepares return
+   and preserves every carried_by edge, used/capacity and all arrival receipts.
+   Tick movement to base, then advance: completed/inactive once, cargo retained.
+C. Successful existing unload: cargo receipt is emitted only by old movement.
+   New lifecycle observes the existing return and never unloads or consumes twice.
+   Same-port/base completion must not create a return loop.
+D. Missing or duplicate base, wrong/ambiguous owner, unknown effective inputs,
+   hostile/blocked base or invalid path: no fabricated base, teleport or receipt.
+   Restore valid sources and retry; actual return must use the restored graph.
+E. Save after failure/wait, after route preparation, mid-return and after arrival.
+   Same explicit commands/ticks must retain identities, cargo and source state.
+   Budget failure must roll back route preparation and lifecycle together.
+F. Explicit air return_to_base on a real air formation with a valid base and
+   effective inputs: path, actual movement and completion; wrong actor rejects.
+   This does not validate airlift, bombing or combat.
+G. Ownership transfer or replacement command while waiting/returning must not
+   be overwritten by the old watch. No fresh inventory or combat gain appears.
+H. Retain no-component/no-payload history gaps; root attachment is mandatory.
+   No static complete/ready flag substitutes for real effective inputs.
+
+Existing console form, after parent mounts:
+  invoke dillen.force.sea_air_lifecycle::naval_transport <fleet> <country> <port>
+  invoke dillen.force.sea_air_lifecycle::return_to_base <fleet_or_air> <country>
+  invoke dillen.force.sea_air_lifecycle::advance <world>
+
+Remaining round-nine work, NOT transferred or marked done
+--------------------------------------------------------
+- Air start/end dates, real daytime-window producer, stance input, attack
+  execution and repeated sorties are not completed by a routed return.
+  D08's night test needs the retained month table and province +388 equivalent;
+  current map geography alone is not proof of that actual producer.
+- Airborne cargo/supply delivery must use proven loading/release predicates and
+  Arendt's real stock/demand/receipt consumer. AIR_SUPPLY_FACTOR=0.5 exists in
+  common/defines.lua; this does not by itself supply cargo or missing capacity.
+- Naval/air encounters, modifiers, targeting, pending damage, losses and removal
+  still require the independent battle branch. Parent owns final history/XP
+  integration. No damage-zero success is supplied here.
+- Intercept/sortie/landing branches and individual paradrop failures remain
+  specifically unclosed in phase_15 D08 until retained exports prove them or
+  the user defines a Dillen rule. No new diplomacy or autonomous AI is added.

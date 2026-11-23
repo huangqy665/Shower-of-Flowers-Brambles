@@ -1,0 +1,159 @@
+Round 9: research allow consumer synchronization
+Date: 2026-11-16
+Status: CONTENT PATCH IMPLEMENTED; integrated runtime acceptance NOT RUN.
+Scope: bounded side task, centralized acceptance owned by the integrating parent.
+
+1. Files and call sites
+
+- Dillen-Game/events/source_layout.dsource:
+  queue_research, admission trigger (allow validation and truth evaluation).
+- Dillen-Game/country/mechanisms/algorithms/daily.dalgorithm:
+  daily research investment gate and post-completion repeat gate, each including
+  both allow validation and truth evaluation.
+
+Only those three existing condition lines were patched. No whole-file rewrite,
+provider, production, supply, initialization, Schema, source import, Kernel,
+app, package digest, source lock or reverse-engineering artifact was changed by
+this side task. Other pre-existing/concurrent edits in these files are retained.
+
+2. Path-specific additions
+
+Source contract: technology-import.txt section 3 and the current nested allow
+fields of common/static_contracts/static/schemas/research.ddefschema.
+There are 20 distinct technology names, occupying 22 declared leaf paths:
+
+allow (16 new names):
+  atomic_research
+  battlefleet_concentration_doctrine
+  carrier_group_doctrine
+  census_tabulation_machine
+  destroyer_escort_role
+  electronic_mechanical_egineering
+  fleet_auxiliary_carrier_doctrine
+  fleet_auxiliary_submarine_doctrine
+  isotope_seperation
+  light_cruiser_escort_role
+  mechnical_computing_machine
+  nuclear_research
+  rocket_tests
+  sea_lane_defence
+  submarine_crew_training
+  trade_interdiction_submarine_doctrine
+
+allow.or (1):
+  mechnical_computing_machine
+
+allow.or.and (2):
+  electronic_computing_machine
+  smallwarship_asw
+
+allow.or.and.not (3):
+  decryption_machine
+  encryption_machine
+  smallwarship_asw
+
+Each path is extended in validation AND evaluation, at all three call sites:
+22 * 2 * 3 = 132 added key comparisons. Existing allow.and and
+allow.any_owned_province whitelists remain unchanged. This is not a global
+technology-name wildcard or permission to place known leaves at arbitrary
+depths; unsupported paths still fail the declared Schema/consumer contract.
+
+3. Preserved semantics
+
+- Full input validation precedes truth evaluation and stays outside NOT.
+  All referenced technology levels must exist and be Integer, even in a NOT or
+  an OR alternative that truth evaluation would otherwise skip. Missing values
+  are not inserted, defaulted to zero, or converted to false before negation.
+- Technology thresholds remain Integer comparisons: country level >= threshold.
+  Both the threshold and actual level retain the existing strict type checks.
+- Root allow blocks are conjunctive. Each repeated OR block must independently
+  succeed; within one OR, repeated AND blocks are separate alternatives. Each
+  AND requires all of its children; NOT negates its own conjunction only after
+  complete input validation. Empty allow keeps its existing meaning.
+- The imported lower_ascii / nested_repeat=collect representation and ordered
+  List<Object> traversal are reused, not flattened or merged. No condition is
+  deleted and no unknown branch is treated as an unconditional success.
+- Admission retains require_trigger and atomic failure. Daily gates retain
+  their existing non-match behavior: no investment or automatic repeat through
+  a failed prerequisite. Queue work, status and other algorithms are untouched.
+
+4. Read-only source checks actually performed
+
+- Compared all six supported member paths against the current Schema for both
+  validation and evaluation in each of the three edited blocks: exact key-set
+  matches, with no duplicate whitelist entries.
+- Compared the complete resulting allow validation/evaluation sub-blocks:
+  admission, daily investment and post-completion repeat are identical.
+- Removed only the newly inserted comparison fragments from the proposed lines
+  and compared with their pre-edit text: exact equality. All guards, levels
+  reads, quantifiers and other predicates are unchanged.
+- Checked balanced boundaries of the edited allow blocks during source review.
+
+These are source-level checks, not a parser executable, gameplay probe, build,
+CTest result, world-startup result or live-window acceptance. None of those was
+run by this side task. Do not reuse earlier round results as current evidence.
+
+5. Centralized acceptance cases (pending, not executed here)
+
+Use one integrated batch. Keep all unrelated research metadata, current project
+level, category knowledge, allocations, ownership and max-level gates explicitly
+valid in fixtures; never hide a missing prerequisite by initializing it to zero.
+Where a zero level is needed for a case, supply that value explicitly.
+
+A. Schema / binding and full coverage
+  Bind the 315-definition catalog, including the imported Industry, Naval
+  Doctrines and History Naval Technologies definitions. Verify the 22 added
+  paths in a parameterized batch at admission and both daily gates: a supplied
+  level meeting the threshold succeeds, a smaller supplied level fails. For
+  leaves inside NOT, reverse only the truth expectation, not input validation.
+  Existing leaves, empty allow, ports, IC and owned-building conditions retain
+  their previous behavior. Unknown static fields remain binding errors.
+
+B. Native smallwarship_asw tree
+  Use its two original sibling OR blocks. Provide every referenced level.
+  With destroyer_technology=1, lightcruiser_technology=0:
+    smallwarship_asw=2, radar=1 -> allow true (first AND alternative).
+    smallwarship_asw=3, radar=1 -> allow false (neither alternative).
+    smallwarship_asw=3, radar=3 -> allow true (second AND alternative).
+  With both ship technologies=0, smallwarship_asw=2 and radar=1 -> false:
+  a true second OR must not compensate for a false first OR.
+  Ensure the two AND alternatives remain separate; do not require both.
+
+C. Native decryption_machine and encryption_machine trees
+  For each, supply the matching own level and both computing levels.
+    mechanical=0, electronic=1, own level=2 -> true via nested AND/NOT.
+    mechanical=0, electronic=1, own level=3 -> false.
+    mechanical=1, electronic=0, own level=3 -> true via direct OR leaf.
+  Here mechanical denotes mechnical_computing_machine and electronic denotes
+  electronic_computing_machine, retaining the native key spellings.
+
+D. Strict missing, wrong-kind and unknown-path rejection
+  Remove each required new level in turn, including a level below NOT and a
+  level in an unselected OR alternative whose other alternative is already
+  true. Admission must fail atomically; neither daily gate may grant progress
+  or repeat. The missing key must remain absent after the attempt.
+  Supply a String/Decimal instead of an Integer level or threshold: retain
+  strict rejection; no coercion, default or subtraction from the allocation.
+  Place an unknown leaf under NOT and beside a true OR alternative, and place
+  a known leaf at an undeclared path: reject during static binding (or during
+  consumer validation for an existing typed-fixture entry point). Do not add a
+  permissive import mode solely to make these negative cases reach runtime.
+
+E. Three-gate consistency and continuation
+  Admit a project with a valid new prerequisite, then invalidate that supplied
+  prerequisite before the daily tick: retain queued work without investment.
+  Restore it and verify normal progress. For a repeatable project, arrange a
+  completion crossing a NOT threshold (smallwarship_asw 2 -> 3 with radar=1):
+  completing the old level must not automatically requeue an ineligible level.
+  With radar=3 and all other gates valid, the repeat alternative may succeed.
+  Save/reload before each tick and verify the same decision, resulting queue,
+  level map and allocation as uninterrupted execution. Retain existing atomic
+  rollback checks and validate in the existing research window, not a new UI.
+
+6. Parent integration handoff
+
+Refresh affected native interaction and country mechanism package digests only
+after concurrent content edits are integrated. Run existing centralized binding,
+research, daily-transaction and save/reload coverage with the cases above. This
+document records a bounded consumer update, not completion of technology effects,
+the supply provider, military production, the full ninth round or acceptance.

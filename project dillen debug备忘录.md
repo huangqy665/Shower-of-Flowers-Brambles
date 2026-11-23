@@ -4880,3 +4880,825 @@ Mechanism Spawn 的 `canonicalName` 是 Definition 内的局部名，而其 Stab
 - 扩展既有 native_source_layout、native_event_session、native_interaction_panel 及 native_world_startup 用例：共享声明、导入来源、双条件与空根块、资格变化后拒绝、显式世界角色、旗标 Effect 和保存重载；没有增加逐业务探针程序。更新使用同一结构体的既有测试源码，已知 native_semantic_binding 旧树形断言问题本批仍未修复。
 - 本批没有构建、运行任何测试／探针／盘点程序或窗口，不能援引 §4.46 的 11/11 作为本批通过证据。仅用同一摘要格式计算修改内容包的 SHA-256：country.native（7 源）`5869239ae9b5ed764ec25f7a7d78fae06611f7c85e53ad6b7f60a897fab52b8d`，decisions.global_flags（2 源）`cfbed07d13dd7c6cda4a4eea54795d357ea44d94469439cb4f051bd5be5f301a`，Event Session 夹具（11 源）`7b5859162a91ea6988216633cbeed7948fce7941264064d4f4db42eb4e05972a`。不关闭摘要校验；新 Catalog 指纹与旧内容版本不同，不保证旧存档跨版本直接加载。
 - 未修改原生 Event/Decision 的 txt、逆向资料、地图渲染或 Kernel／World／Runtime／Persistence 业务。未提交；保留此前工作树更改。当前交付是受限样本的源码接入与通用声明复用，后续按真实内容需求补已定义的 Scope／业务绑定，不以这批样本代表全部游戏交互完成。
+
+### 4.49 基线恢复与动态身份 Scope 首批（2026-11-08）
+
+- 用户明确按“基线 → 已定义 Scope/状态 → Effect/不变量 → 正式交互 → 最小动态世界”推进，允许按批集中验收，不逐字段新增探针。起点 `06fea6d07`；不动 `.claude/`、地图或逆向资料。
+- 主体门禁回归的根因是旧测试直接取首子节点。改为先断言国家 `active == true` 门禁及来源，再检查内部语义；没有移除生产门禁。首次集中 54/58 另发现导入属性白名单和诊断注册遗漏。
+- `ReadBinding` 已支持 operators_from，但 `ReadProperty` 提前拒绝；修复白名单。补登记已有 8 个 Authoring 诊断码，未删旧码；第二轮 56/58 暴露 Decision 虚拟前缀下的 Package Manifest 未被分类。
+- 原尝试将根 Manifest 模板扩大为 `**/packages/**/*.dpackage`，虽然世界启动通过，却改变既有模板 specificity 导致前端黄金失败（57/58）。最终保留根模板，新加只匹配带前缀目录的模板 `**/*/packages/**/*.dpackage`，原黄金值全部不变；覆盖一层及多层挂载，仍拒绝不在 packages 下的扩展名。
+- 阶段 1 最终 Release 构建成功，58/58（75.38 秒）。真实世界 1936.1.1：24784 实体、96355 组件、84052 关系；5 个已声明 Context Program。save/load/save 各 69385958 字节，SHA-256 均为 `6331f29d4e39d49cdd2da67d4cfd0394c7f9c7709963ef608248b34e75ce77e4`。保留现有缺口，不引用旧 11/11 作为当前结果。
+- 随后接入声明式类型查询／源键过滤，公共 Event 声明提供国家三字母键和数字省份键，Decision 沿 operators_from 复用。没有国家、省份专用 C++ 分支。明确命名优先、动态匹配冲突拒绝；未知／未加载目标判假，国家过滤 active；嵌套不改变 FROM/THIS。
+- 动态身份批集中构建后再次 58/58（80.78 秒）；扩展既有测试覆盖错误声明、来源、嵌套、目标失活和存档恢复，未新建探针程序。配置为 Windows x64/Release、Standalone 开启、Presentation/Map/Oracle 关闭。日志均在 `Project-Dillen/build-native-integration`，基线 `baseline-build-4.log` / `baseline-ctest-4.log`，随后 `scope-build.log` / `scope-ctest.log`。
+- 当前阶段 2 未全部完成。owned/neighbor、完整 region 集合和剩余状态读取仍待接线；当前键选择是类型扫描后过滤，不能把独立窗口 512 指令预算当作全世界大集合验收。阶段 3—5 未开始，未开窗口、未提交 Git。清晰范围与证据见 `Project-Dillen/NATIVE_INTEGRATION_CHECKPOINT.md`。
+
+### 4.50 集合 Scope、完整地区及静态引用闭包（2026-11-08）
+
+- 按阶段 2 接 `any_owned_province`、陆邻国及全量地区。声明中的多条 path 复用公共 Scope parser；保存布局 SourceBuffer/CST 的共享所有权，避免导入或布局临时对象销毁后悬空。下降到既有 Exists/Or、All/And，不扩展 Kernel IR 或增加国家／地区分支；只读存在性路径不宣称具备 count 去重或 Effect 并集能力。
+- 首次整批 56/58：真实地区文件 `source/region.txt:167` 有非数字 peace，另有 ai_prio；诊断注册表新增码位置未按字典序。修复排序，逐文件审计得到 peace 114 处、ai_prio 30 处；用户明确确认“保留标记，成员只取数字”，不把标记解释成游戏机制。新增声明式裸项投影，保留所有标记、重复成员原文及来源；未知项严格拒绝，不按数字筛选后静默丢数据。
+- 第二轮 56/58：`source/region.txt:8472` 的原键本身是 `catalu�a_region`，含替换字符。没有擅自更名为猜测的西班牙语词；只在该内容声明中启用 `identity_encoding = escaped`，通过统一字节转义生成合法内部符号，源键／文件不改。静态 Definition、Entity table、Relation table 源和具名选择器使用相同编码。正常 ASCII 地区名的身份不变，转义前缀也转义，防止碰撞。
+- 第三轮 56/58：地区实际装配和 save/load/save 已成功，但检查器未输出静态原文路径，导致来源断言失败；补通用静态引用的来源显示。交互回归失败在保存前：实体组件初值引用的静态资料未进入编译闭包，而主世界原本显式选全量静态资料，掩盖了该问题。修复 `runtime_compiler.cpp` 对组件初值（含嵌套值）的 StaticDefinition 引用收集，严格区分引用种类；不放宽存档悬空引用检查。既有会话新增“被实体引用者保留、无引用者仍裁剪”的断言。
+- 最终集中构建与 CTest **58/58，78.21 秒**，日志 `collections-build-4.log`、`collections-ctest-4.log`，仍在 `Project-Dillen/build-native-integration`。没有逐字段执行探针、没有新建探针程序、没有改旧黄金值。主世界 1936.1.1 装配 2250 个地区、21152 条去重成员关系；世界共 27034 实体、98605 组件、105204 关系。SF_Shanghai（标记后）与含 peace/ai_prio 的地区都可查询并追溯原文。
+- 保存重载两份均 70246058 字节，SHA-256 `10e3f38820f957b4a71b44ba3dcbec74cad055fb42711f22bb8a63c3f7653728`。旧缺口 unresolved=79 未消除或掩盖。新内容指纹下的稳定重载不等于旧存档跨指纹兼容。
+- 尚未接 `any_neighbor_province`：现有栅格 borders 未含 adjacencies.csv 通道，不能以陆邻国用例充当完整省份邻接验收。仍在阶段 2；状态读取余项、关系 Effect/active 不变量、正式交互 GUI 和最小动态世界依原顺序推进。本批没有改地图渲染、逆向资料或游戏原文，没有开窗口或提交。
+
+### 4.51 状态/关系 Effect 与真实历史 Event 集成（2026-11-08）
+
+- 用户允许多阶段连续推进和集中验收，确认 secede_province 同时移交所有权、控制权；neutrality/national_unity 原样初始化并按 Decimal 增减，不隐含上下限、不补缺失值。本批延续阶段 2，完成一组阶段 3 的内容声明，并验证阶段 4 的正式 Event 部分；不把全部五阶段打勾。
+- 通用单行表格前端投影到既有 CST，布局显式声明 delimiter/end_row/字段；关系表增加重复源合并、字段过滤。原始 adjacencies.csv 实际有 147 sea、19 river、8 canal，首批只允许前两类造成真实启动拒绝；据原文补齐静态类型，未推定运河业务。174 行形成 172 个唯一连接和 19 个陆连接，全部 Through/Comment 保留来源。夹具还曾漏选连接关系，修正 Ruleset 显式选择而非扩大生产默认闭包。
+- 原生 operator 的 body 直接解析通用 Effect Block，类型化 `$argument` 只替换表达式常量；新基数约束保证动态 Effect 目标恰好一个。按端点删除关系下降为既有命令。省份核心幂等增删与领土双权转移由内容定义；active 随原／新所有者同笔维护。回归覆盖失去最后领土、流亡仍活跃、受让者复活、重复操作、未知目标、事务回滚、核心独立及重载。没有国家／地区／建筑专用 Kernel 分支。
+- 政治数值最初采用 optional Decimal 字段时，未提供国家的 Null 初值被保存检查拒绝，错误为 `Component field value violates its frozen layout`。本批改用既有资源同型的 Object 成员表示缺失，历史明确的成员仍严格 Decimal；不是补零，也未关闭保存校验。**另行缺口：通用 optional 强类型字段的缺省 Null 与持久化验证不一致，未在本批修复，后续独立处理。**
+- 正式 Events 1001/1002 只各加独立 option_id，不动已有正文或效果。新增受限包及布局复用 game.events，主世界显式选择，Context Program 从 5 变为 7。既有 source-layout 回归从 5 个布局更新为实际 6 个，并验证具体布局身份/导入，不以任意修改黄金值掩盖问题。包摘要按规范化小写路径及原字节更新；首次手工摘要路径大小写错误曾被严格冻结拒绝，已按实际 Catalog 规则修正。
+- 现有 Event 测试应用增加 --world/--subject，复用 NativeWorldSessionConfig、原生 GUI/CSV 与同一个事务入口；不混入独立玩法夹具。legacy 夹具因共享声明新增依赖而补齐挂载/包依赖，并从其 Root 选择中去掉与 demo 自身 JAP 重复的 sample.event.subject；没有删除正式国家或放宽身份歧义检查。既有用户 eventwindow.gui 的摘要过期，仅同步 dasset 和内容包摘要，未动 GUI 布局。
+- 正式世界 GUI 提交发现无 trigger 的 is_triggered_only 事件被降成裸 true、漏套 subject_guard。修复通用绑定器，使显式调用例外同样受声明门禁约束；原先预期失活主体仍 Match 的旧回归改为 NoMatch，追加提交前拒绝、数值/revision 不变断言。没有移除 active 门禁迎合测试。
+- 门禁查询消耗预算后，legacy budget=2 会在资格阶段而非 Effect 阶段失败；适配器早期 Refresh 失败却返回默认 Unresolved。现在保留具体资格结果，已登记程序返回 PreconditionRejected/Fault，未登记预览仍 Unresolved；回归要求预算原因、无修改、面板保留，不仅放宽状态断言。面板语料回归按文件逐次注册布局，遇 operators_from 跨文件依赖失败；改为和生产一样汇集布局后统一登记，不依赖扫描先后。
+- 人工窗口准备中进一步发现真实世界模式只隐藏了独立场景控件矩形，文字仍被 BuildQuads 添加；同时关闭事件后的空画面会触发“必须有文字”断言。控件文字统一使用同一模式判断，允许无文本命令的合法空帧；历史 GUI 用例增加打开有几何、提交关闭无夹具残留的检查。原生 .gui/.gfx/纹理均未改写。
+- 第一份可见窗口实际点击 1001 后已提交（日志 neutrality=97），但旧 Draw 断言仍要求每帧至少一个顶点，导致合法空画面退出。修改测试应用的 Draw：空顶点缓冲和零尺寸视口允许跳过；有内容时仍严格检查丢失纹理/跳批，不改通用渲染器或地图。重新构建并完成整批相关验收，重开窗口，目标截图及控制台确认显示；不将仅有窗口句柄作为可见证据。
+- 最新无界面 Release 全量 **58/58，78.96 秒**，日志 `Project-Dillen/build-native-integration/formal-world-build-5.log` / `formal-world-ctest-5.log`。Presentation 最终相关集中 **3/3，132.53 秒**，日志 `Project-Dillen/build-render/formal-event-build-9.log` / `formal-event-ctest-9.log`；分别为 event_interactive_check、event_historical_world_check、native_interaction_panel_probe。不是 Presentation 全部 97 项结果，也没有逐字段增加探针程序。可见窗口为 `Dillen Native World - 1936.1.1 - CHI`，在 WinSta0/Default；目标窗口截图 `formal-world-visible-9.png`、`formal-world-console-9.png` 位于 build-render，只有实际应用画面，不依赖其它前台窗口。
+- 真实世界 1936.1.1：27034 Entity、98751 Component、105395 Relation、0 Mechanism、7 Context Program，unresolved=79 保留。save/load/save 均 70281942 字节，SHA-256 `57ce669fafcc5cb83e5bbb923fd40c61a840dfa5025b89258c1f4a929f1ce401`。CHI 显式历史 neutrality=100、national_unity=50、dissent 缺失；正式 1001/1002 经原生选项提交得到 97/94。资格变化后拒绝、保存字节一致、恢复后再次执行均通过，不等于历史莱茵兰决议或跨事件调用已实现。
+- 正式 Decision 仍待完整验收：new_deal 依赖尚未建立的 Modifier 实例及 duration=-1 等 Effect 规则；莱茵兰决议另有日期、战争/联盟、单位数量、资源、外交数值与派发依赖。现有 Event 面板要求显式 choices，不能把它当作无选项 Decision 的 GUI 绑定已完成。已明确的 Modifier 查询规则不重新提问，但其状态来源和添加/到期机制不能从逆向填答案。阶段 5 未开始，未硬编码日期/tick、MTTH、AI 或冷却。地图、逆向资料和未声明业务均未扩展；未提交。
+
+### 4.52 2026-11-08：批量 Effect、永久 Modifier 与正式 Decision
+
+- numeric core、地区/owned Effect、十类任职读取和无选项面板在本批完成接线。只扩展既有回归，不新增逐业务探针可执行文件。用户确认永久 Modifier 单实例后才加入 us_new_deal 静态资料、组件与 add_country_modifier 声明，没有套用逆向经济公式。
+- 中间回归发现任职测试夹具未选择关联 Schema；必须在已有 required_components/required_relations 中明确选择，不能使用不存在的 required_component_versions 等属性。修复夹具后复验，不修改生产查询为隐式取零。
+- 包摘要必须覆盖实际 Source Layer 的规范化虚拟路径；decisions 前缀参与摘要，GUI 原文件由资产摘要验证，不作为 Authoring 包源重复计数。修正 new_deal 与 presentation 包清单；不绕过摘要校验。
+- USA.txt 的高优先级布局只选 new_deal，导致交互投影数由 1517 变为 1516；回归同时检查 new_deal 的双提交条件与原始 gear_up_for_war token 仍在 CST，明确这是选择性登记而非原文删除。
+- 正式 GUI 回归的临时事务曾把空字符串误传为选项身份，收到 choice_required；无选项应传 std::nullopt，不能修改绑定器将空身份偷偷当作合法选项。
+- 最新 headless 集中 58/58，160.81 秒，日志 batch-effects-build-5.log / batch-effects-ctest-5.log。世界 27034/98897/105395、8 Context Program，unresolved=79；存档 70286991 字节，SHA-256 b44e68f5d76a7cc85b797589e5c1f320a8570d75ced9a1ed9c174d1628605e25，两份相同。
+- 旧 GUI 窗口占用旧产物时先保留，以同一 MSBuild 项目重定向 OutDir 输出候选；用户随后明确要求结束进程，核对 PID 43028 的路径后关闭，正常路径重新构建。最终相关 Presentation CTest **3/3，94.52 秒**，decision-final-build.log / decision-final-ctest.log；正式 new_deal 的原生按钮、单实例、有限期/未知定义整笔回滚与重载后重验均通过。没有重开可见窗口，未做新版人工/GPU验收。
+- 用户随后指定时间契约参考逆向文件：只读核对第四轮时钟报告、第十轮月长 read_bytes、第十四轮速度更正与第十五轮最终状态，确认小时步进/固定365天/无闰年。月长原始48字节逐项解码为31,28,31,30,31,30,31,31,30,31,30,31。未启动进程探针或修改 hoi3_code；墙钟速度换算仍属参考源未闭合项，不擅自填值。具体 Dillen 接线留给下一批，当前绿色 checkpoint 不包含动态世界实现。
+
+### 4.53 2026-11-08：声明式日期锚点、显式 tick 与非零 tick 交互
+
+- 通用 Host 新增固定周期日历计算与显式字段绑定，原生内容使用既有 Static Definition/Component 声明时间契约；Kernel/Save 格式不变。日期锚点及其 tick 同笔初始化并随世界存档，当前日期不是 Host 缓存或第二套可变权威状态。历史正整数三元组截取不改，动态初始化严格校验所选日历。没有添加墙钟、AI、轮询或未定义到期业务。
+- 原生 CLI 增加 clock/tick，既有 GUI 控制台增加 tick 并刷新面板；所有正式 GUI 提交使用当前世界 tick，不再固定 0。扩展已有会话、真实启动与交互回归，没有逐业务新增探针程序。可配置日历夹具使用每日10单位、每步3单位、月长2/3，避免只能通过原生月长的假通用性。
+- 首轮构建均成功，无界面 57/58、GUI 2/3；两处失败均为实际世界包摘要不匹配。原因是新 calendar.dstatic 起初放在 static_content 下，不符合既有前端识别路径，手算摘要却把它计入。将文件迁至 canonical static/definitions/calendar.dstatic，并在原生挂载中显式选取；按实际 Source Layer 重算包摘要，不放宽分类、摘要检查或黄金值。
+- 修正后集中 Release 无界面 **58/58，79.25秒**，日志 `build-native-integration/clock-build-2.log` / `clock-ctest-2.log`；相关 Presentation **3/3，89.47秒**，日志 `build-render/clock-gui-build-2.log` / `clock-gui-ctest-2.log`。并非全部97项 Presentation 测试，没有重开可见窗口或进行新一轮人工/GPU验收。
+- 原生 1936.1.1 世界仍为27034实体、105395关系、0机制，组件增为98898；8个已声明Context Program和79项unresolved不变。真实启动回归先到tick25（1936.1.2 01:00）保存，再到tick49后重载，日期与tick回到25；两份存档均70287341字节，SHA-256 `94f3b8eaf806a4309594cf502ca58dd4d4720cd20438d8e5909412fe426acdd7`。
+- 现有会话回归验证不同启动日期载入旧档仍使用旧锚点、排队WorldTransaction于相同tick执行、续跑存档逐字节一致，及跨日/月/年、无闰年、重复初始化、错误绑定、锚点晚于当前tick、无效日期和溢出拒绝。负值与字段错型的拒绝路径本轮仅作源码核对，不混称为新增回归覆盖。多步推进不整批回滚，错误带已完成步数；原Runtime对单笔调度事务的拒绝规则保持不变。
+- 正式GUI回归经实际控制台路由执行tick25，再提交1001/1002及USA new_deal；CHI neutrality仍100→97→94，永久单实例、重验拒绝、回滚与保存重载继续通过。日期查询不等于原生日期Trigger绑定，排队WorldTransaction也不是未来Context Program调用；跨事件派发、挂起选项保存、有限期到期与更新顺序仍未完成。只更新Dillen及内容声明/备忘录，不改地图、逆向目录、原始文本编码或提交Git。
+
+### 4.54 2026-11-08：独立请求、同 tick 待选与调用持久化
+
+- 用户确认重复调用不合并，按提交顺序保留；无延迟的原生调用应在父事务成功后同 tick 待选。原 AlgorithmInbox 只接受未来 tick，普通 DispatchEvent 会取走到期通知；不能偷加一小时或把等待玩家选择的调用交给普通广播消费。采用独立通用 ContextCall 类型复用原 Inbox，普通通知行为不变，调用需显式消费，没有第二份队列。
+- 新 Runtime 接口准备父事务中的调用命令、查询待选身份并提交冻结入口；失败父事务不分配永久调用序号，成功选择的 Effect 和 CancelEvent 同笔提交。查询/展示不执行选项，重复点击和已消费序号严格拒绝。既有原生面板增加可选调用序号，刷新时从权威调用恢复参数并重验，而非信任 UI 旧缓存。
+- 引用入队时必须有效；已登记调用的动态主体后来被删除，不应因无效等待项使整个世界无法保存。保存读取保留该主体身份，并对再次执行返回既有资格/缺失诊断；仅调用协议中的动态身份允许缺失，程序、静态 Definition、载荷类型及普通收件箱引用仍严格验证。回归覆盖删除后保存重载，未添加自动造主体、自动重试或失效吞掉逻辑。
+- 核对兼容边界发现：磁盘编码虽然没增加字段，但旧二进制可能把未来 ContextCall 当普通通知消费。故仅含 Context Program 的 Ruleset 指纹增加 `dillen.runtime.context_call.v1`，在加载身份处隔离旧协议；旧无程序目录的存档/Fact 黄金值不动。新增 ContextCallEventType golden 为 `0x4DBDCBB1393151A8`，哈希仍委托统一 hash_register。
+- 沿用既有 native_event_session、stable_identity、真实启动与 GUI 用例集中验收，无新增逐业务探针。最终无界面 **58/58，78.45秒**，`context-calls-build-3.log` / `context-calls-ctest-3.log`；相关 GUI **3/3，99.94秒**，`build-render/context-calls-build-3.log` / `context-calls-ctest-3.log`。第一、二轮为同批中间验证，不取代最终协议指纹后的结果。
+- 正式 Event 1001 在 tick25 经真实控制台 call/pending/resume、原生按钮、保存未选状态、恢复后明确选择，最终存档与首次选择字节一致；1001/1002 与 USA new_deal 原有回归保留。当前主世界数量不变，指纹变为 `c90bb7a817a3c62c1112e001ffeec040`，普通启动两份存档均70287341字节，SHA-256 `4bc34f669d25b8c24cf33c563e22655f33e05b01a926f95c9ba8deb4d80e0b84`。
+- 当前落地的是通用调用与待选生命周期，不是 country_event/province_event 原文下降，也不是完整外部选择命令日志。延迟转换、日期 Trigger、有限期到期仍不暗补；不修改地图、逆向目录、原文编码或创建 Git 提交。没有重开可见窗口，不称为本轮人工/GPU 验收。
+
+### 4.55 2026-11-08：五阶段收尾、文本调用与有限期物理清理
+
+- 用户要求五阶段一次收尾，并授权从既有逆向成果取调用角色与有限期规则；随后明确“同时实现到期清理，但不扩展经济”。只读核对第十轮 331/332/333/530 与第七轮 `538_modifier_refresh`（004DDD80），区分第十四轮同编号的其他计时标记路径。采纳显式角色、持续期按天、不刷新和严格小于当前时间失效；没有启动逆向进程、改逆向成果或复制经济重算。
+- 通用 CallContext 复用原 Inbox/事务与待选协议。编译先冻结全部已选程序签名，再解析体，解决前向/互相调用对枚举顺序的依赖；不隐式扩大 Ruleset 选择。角色由声明映射，未知目标/错型/入队资格不确定拒绝，NoMatch 跳过。country_event 的来源为父主体、目标为当前国家 Scope；province_event 使用独立省份角色，缺少适合来源声明的场景仍严格拒绝。没有自动选择或旧 FROM 隐式继承。
+- Predicate Body 接入共享原生前端及 Source Span 替换；Calendar/CalendarDate、显式 Reference 目标字段和 ObjectFilter 为通用表达式。Host/运行时共用固定周期日历运算，避免日期 Trigger 与 UI 各算一套。Modifier 实例规则全部写在内容中；国家组件只保存永久类型化引用或有限期引用/截止单位。
+- 物理清理最初放入 Content Package，被已有角色门禁正确拒绝。修正为独立 `country/mechanisms` Mechanism Package；Content Package 仅持有 Definition/Spawn，显式依赖机制 Schema/算法。未放宽包类型约束，也没有在 Kernel 加“国家 Modifier 到期”分支。cleanup 使用既有 RunTick 的 Tick 阶段与 ObjectFilter，永久实例不动，清理后不触发经济公式。
+- 集中回归发现多个旧测试加载新操作符声明却没有挂载日历 Schema，分别补齐现有 session/demo 的显式依赖。静态夹具从错误的 `static/calendar.dstatic` 移到已支持的 `static/definitions/calendar.dstatic`；按实际虚拟路径和原始字节重算包摘要，不绕过校验。新日历用例结束后恢复原世界基线，保留旧只读查询不改变 revision 的断言。
+- 正式跨事件 GUI 用例初始目标 USA，但内容尚无 USA Event 模板。改用真实 Scope `CHI = { neutrality = -1 country_event = 1001 }`，父主体仍为 USA，不给 USA 编造模板。测试读取政治值必须走已有 `political_values.values` Object 的 `neutrality` 成员，不能臆造顶层字段；修正了这个测试定位错误及其 Value 包装访问。原生 GUI 几何/纹理无修改。
+- 无界面最终 Release **58/58，75.03 秒**：`Project-Dillen/build-native-integration/five-stage-build-final.log` / `five-stage-ctest-final.log`。已包含新的前向/循环调用闭包测试；原 Parse/Resolve/Compile、存档黄金值均保留。GUI 中间修正批 3/3，244.01 秒仅为中间结果，随后增加 Modifier 缺失/有效/等号/失效/永久查询断言，最终结果另列，不沿用中间批冒充。
+- GUI 最终相关 **3/3，244.57 秒**：`Project-Dillen/build-render/five-stage-build-verified.log` / `five-stage-ctest-verified.log`；包含上述补充查询断言、正式决定与跨事件子项的原生 GUI 选择、有限期物理清理及保存重载字节一致。不是全部 Presentation 测试。
+- 已打开当前 Release 可见测试窗口（PID 37532、Session 1），标题 `Dillen Native World - 1936.1.1 - CHI`，不是 --check/隐藏模式。Win32 可见性和目标窗口截图 `Project-Dillen/build-render/five-stage-visible.png` 均已核对：CHI 原生背景、正式 1001 的中文正文/按钮已实际显示。窗口保留给用户操作；截图只用于本批显示检查，不声称完整模板或所有 GPU 效果验收。
+- 真实世界仍为 27034 Entity、98898 Component、105395 Relation，新增 1 个显式内容清理 Mechanism，8 Context Program、79 项 unresolved 不变。当前指纹 `02048ab4371bbc46072a6b749127ea3d`，两份启动存档 70288822 字节且 SHA-256 同为 `0c0284707d4450e2004cdbb31ceacfe40d431657424e949e9575d1c336289c01`。旧指纹存档不作迁移承诺。
+- 最小闭环不是所有业务完成：原生 days 块式调用、正式省份 Event 样本、其他 Modifier 定义、缺省 duration、经济公式、资源初值、复杂军事外交、AI/MTTH/冷却、完整外部选择命令日志继续明示缺口。没有新增逐字段探针可执行文件、修改地图/原始编码/逆向目录或提交 Git。主备忘录仅更新当前路线与边界，排错细节保留在本节。
+
+### 4.56 2026-11-08：剩余边界统一处置
+
+- 用户明确确认本轮仅补现有资料/交互和严格拒绝/重载验证，不开始经济、战争、AI 或完整外部命令日志。主 checkpoint 改为逐项处置表，区分已接入、明确不支持和授权暂不实施，不再让一段“剩余边界”同时充当待逆向任务、未定义机制和下一轮工程计划。
+- 只读核对第十四轮 residual_quick.txt Q20：全部 304 个读取器的 days 仅属于 MTTH，补强第十轮调用仅读整数的结论。现有 native_event_session 回归新增 country_event/province_event 的 days 块式调用及缺 duration 必须拒绝，检查无部分绑定和无待选污染。没有搬用 MTTH 或添加每日轮询。
+- event_modifiers.txt 原有 696 个具名块，原先只导入 us_new_deal。扩展内容 Schema 和取消单项筛选即可完整导入，Kernel 不增加 Modifier 表或公式。第一轮集中验收遇到原文未缩进的 money/counter_intelligence 系数及 `money = - 0.1`：补齐数据字段，用户明确许可后仅修正空格为 -0.1。数字、可疑拼写和来源保留，不解释其效果，也不把 money 当库存初始化。
+- 为避免复制/拆散原事件文件，新增通用 select_identity 语义登记选择，只选 18050；原 nuke_events.txt 的六条交互与 CST 仍完整，未选项可预览但不执行。最初在语法投影处筛选导致 corpus preview 数下降，验收发现后将筛选下移至语义绑定阶段；恢复原投影 1516、Event 预览 1257 和 5 个结构损坏文件的断言，没有降低覆盖数字迎合新代码。
+- 正式 18050 只补独立 option_id；既有 world 旗标查询/写入就是其正文效果，不实现核武、伤害或广播系统。源文本编码不变；apply_patch 同时补了该文件末尾换行，未批量改写文本。新内容包依赖现有地图/脚本契约和共享操作符来源，不复制操作符表。
+- 省份来源参照第十轮 333 的根国家/根省份分支，以类型化角色分别传递。通用 @subject_if_type_matches 只在声明指定时允许类型不匹配保留 Missing；普通映射和未知角色仍拒绝。world 不隐式注入内核。真实世界回归分别验证国家→省份、另一省份→目标省份、缺 world 整笔拒绝及 false Trigger 不登记。
+- 测试应用原来把任何主体标成 country，并把主体自动当玩家；这不适用于省份。现在使用真实实体类型和显式 province:ID，省份调用保留当前或显式玩家模板，不推导 owner；Resume 与原生选项仍走同一面板。未改 GUI/GFX/纹理或新增窗口。新增手工入口为 `event 18050 province:630 CHI` / `call 18050 province:630`。
+- Headless 第二批集中 **58/58，127.73 秒**：`build-native-integration/boundaries-build-2.log` / `boundaries-ctest-2.log`。首批 57/58 与 GUI 1/3 是数据文法/投影筛选问题的中间结果，不作最终依据。省份 API 闭环的中间 GUI 批为 3/3，223.70 秒，后续原生 GUI 点击版本仍单列最终结果。
+- 相关 GUI 最终 **3/3，294.70 秒**：`build-render/boundaries-build-final.log` / `boundaries-ctest-final.log`，覆盖正式省份事件两种来源的原生选项选择、同 tick 待选及保存恢复字节一致；既有国家 Event/Decision、Modifier 到期清理和全部事件预览回归保留。不是全部 Presentation 或所有 GPU 效果验证。
+- 按用户许可重开当前 Release 窗口，PID 37828、标题 Dillen Native World - 1936.1.1 - CHI。桌面区域截图因窗口被遮挡不作为证据；改用核对过所属 PID 的 HWND/PrintWindow 截取并覆盖，最终 `build-render/boundaries-visible.png` 确认为原生 1001 实际画面。向后台窗口投递键盘消息未切换到 18050，故不虚称已做该事件人工显示验收；其按钮通路已由自动 GUI 回归验证。保留窗口给用户按 ~ 输入 `event 18050 province:630 CHI`，未提交可见窗口选项。
+- 主世界 27034 Entity、98898 Component、105395 Relation、1 Mechanism 不变，9 个冻结 Context Program、696 个 event Modifier Definition、79 项 unresolved。两份存档 70289324 字节，SHA-256 均为 `641bea5f872d88c81239ccc69e27cb87e557dde1e9460c396b37bab5d799fa96`，目录指纹 `b529657f6771f49d67586931ec946464`；不保证旧内容指纹的存档迁移。
+- 未开逆向进程、未更改 hoi3_code、地图渲染、原生界面几何或系统设置；未提交 Git。尚未定义的经济/军事/AI、缺省 duration、完整外部命令日志、任意集合性能和缺失玩家模板按本轮确认范围保持显式边界，不以空操作、虚假初值或默认背景放行。
+
+### 4.57 2026-11-08：十五轮工程第一轮——统一会话与窗口输入收尾
+
+- 规划写入主备忘录 §4.5.4；实际进度和每轮窗口化报告改用用户指定的 `project dillen游戏开发概览.md`。本轮只做世界装载/就绪、玩家身份、共享 Query、重新开局和来源诊断，未进入第二轮或新增领域机制。第一轮逆向总报告在 `world_construction_2026-10-15/world_construction_report.txt`，证据在同级 `run_01`，不是 `phase_01`。
+- 沿用 `dillen_event_test` 增加 `--session`；新 `SessionMap` 只组合已有地图索引、政治模式、视图和 MapRenderer，和原生 Event 使用同一 StandaloneSession。GUI 继续使用原生布局/字体/CSV，辅助控件只放测试 UI 声明，不改 Kernel、原生 GUI 几何或地图渲染算法。初次编译误用 Compiled Definition 的字段访问，改回现有 StaticDefinitions 查询后编译通过。
+- 中间两批 4/4 不能算最终交互验收：第一批错误设置 bend=0；恢复球形后，用户又发现地图没有输入和重开局长时间无响应。前者确为应用只绘制未接 MapCameraController；后者观察到旧进程 Responding=False、内存升至约 4.3GB，装载结束后 session=2、Responding=True，结合同步 Load 调用确认是重开局阻塞 UI，而不是球体渲染死锁。
+- 修正为复用原相机控制器、质心和 GPU 拾取：右/中键拖动、滚轮缩放、左键选择，GUI 和控制台不穿透。独立候选 Session 在后台 Start，UI 保持旧权威世界、地图继续绘制；Ready 后由 UI 线程替换，失败保留旧局，重复开局及装载中的面板提交拒绝。符号表随各自冻结 Catalog 构建，不引入进程全局可变游戏状态。相同展示指纹复用已载 UI/字体；不同展示指纹拒绝切换，不暗加热重载。
+- 本批最终 Release 构建 `build-render/round1-input-build.log`；集中相关 **4/4，389.98 秒**，`round1-input-ctest.log` 与独立留存 `round1-input-tests-details.log`。窗口用例 230.33 秒，独立 Event 7.21 秒，真实历史交互 159.63 秒，原面板适配器 0.88 秒。不是全仓测试，也不沿用旧 58/58。补验原生按钮、同源查询、玩家/事件主体分离、非法参数/缺模板拒绝、GPU 拾取/GUI 输入隔离、后台装载绘帧与命令阻断、待选/时钟清空、旧面板拒绝和重复开局存档字节一致。
+- GPU 读回 `round1-session-event.bmp` / `round1-session-map.bmp` 已查看。旧 PID 34696 正常关闭后，新版交互窗口 PID 54752，标题 Dillen Round 1 - Unified Native World Session，已核对可见、Responding=True。保留 `round1-interactive-visible.png`，未关闭给用户的最终窗口。该窗口为球形政治概览，未声称已展示原完整 political_viewer 的所有纹理和边界效果。
+- 截图辅助进程最初未感知 DPI，PrintWindow 图像被截断；只在该辅助线程切换 DPI 上下文后重新截取，不改变系统设置。后台鼠标消息与真实 SDL 输入不等价；桌面输入尝试遇到前台切换即中止，并释放可能遗留的按键状态。未将这一尝试当作真实桌面全操作通过的证据，最终报告明确区分自动输入/GPU 验收和用户手工复核。
+- 未更改逆向目录，未创建 Git 提交；第二轮未启动。后续轮次按主备忘录边界处理其具体未闭合项，不为本轮补造资源、战争或其他后续业务。
+
+### 4.58 2026-11-08：十五轮工程第二轮——国家／省份生命周期
+
+- 只读第二轮世界／历史回调报告，结合第四轮首都日更新、第十轮 Effect 表及保留的 0099F000／004DD730／009A7DC0 导出。保留已确认 Dillen 契约：active 依据所有权或流亡，不以控制量替代；secede 同时移交所有／控制，核心独立。自动迁都与实际首都涉及周期／补给，不擅自扩入本轮。
+- 2026-11-09 范围确认补记：用户采用“第二轮仅声明首都读取、显式变更和失属诊断；自动迁都／实际首都选择留第四轮周期更新”。仅同步三份备忘录的待确认状态，未修改代码或重跑测试；前述 7/7 仍为 2026-11-08 的验收结果，不作为本次新测试。
+- 新操作仍在原生 `events/source_layout.dsource`：change_controller 独立替换控制关系，capital 单值替换声明首都并支持谓词。应用侧 `native_world_inspector.hpp` 仅查询和审计当前 Session；身份、基本数值、初始化行号及地图选择没有第二套存储。没有新增领域 opcode 或更改 Kernel。
+- 首次编译使用了不存在的 ParseNativeSourceDocument 入口，已改用现有 ParserRegistry.parseSource。第一批集中测试 3/7，四项依赖同一内容声明而失败：空 Effect Block 不能作为基数校验占位。将目标变更嵌套在所有者 Scope 内，使 minimum/maximum 约束真正包住已有 Effect，不放宽解析器，不加空操作。失败证据 `build-render/round2-initial-ctest.log`／`round2-initial-details.log`。
+- 修正后整批 7/7、488.66 秒是中间结果：窗口下真实关系、失土与复活、保存重载已通过；随后静态检查发现既有 DebugConsole 只按空白分词，测试入口不能假定整段引号参数。仅在应用命令中拼回 Effect 正文，改用 `effect CHI 630 = { change_controller = JAP }`，并把实际控制台提交加入同一个生命周期验收。未改通用控制台或 Kernel；中间记录保留 `round2-pre-console-ctest.log`／`round2-pre-console-details.log`，最终以开发概览中的最终批次为准。
+- 1936.1.1 审计为 146 国家、14187 省份、92 活跃／54 非活跃、不变量错误 0；31 个活跃国家缺国家历史／声明首都，已逐 tag 核对历史目录并在开发概览列全。不从 common 资料、地图或参考可执行文件补造缺失历史。初始化来源不标成当前数值的完整变更日志。
+- 最终 Release 构建 `round2-build-final.log`；最终整批 **7/7、474.42 秒**，记录 `round2-ctest-final.log`／`round2-tests-final-details.log`。生命周期实际窗口 105.34 秒、统一 Session 窗口 240.91 秒、历史交互 128.16 秒，另四项旧回归通过；不引用中间数字代替最终结果。实际控制台已经执行 `province` 查询及原生 `change_controller`，并非只调用底层测试函数。
+- 真实样本 CHI 省份 5708、LUX 唯一领土 2429 验证控制独立、首都替换、核心幂等、失土非活跃、门禁、原 Entity 复活和失土存档恢复；失败事务字节不变，最后恢复基线。两个 GPU 截图 `round2-lifecycle-event.bmp`／`round2-lifecycle-map.bmp` 与最终交互截图 `round2-interactive-visible.png` 留存。正常窗口 PID 28108 已核对可见且 Responding=True；截图辅助线程临时使用 DPI 感知，随后恢复，未改系统设置或注入鼠标操作。
+- 原有工作树增量保留；第二轮无 Kernel、原生 GUI 布局、地图渲染、逆向文件修改或 Git 提交。第三轮当时未启动。
+
+### 4.59 第三轮编制与既有战争接线（2026-11-09，确认范围已验收）
+
+- 第三轮范围由用户确认限定到既有战争实体；无动态新战争分配，不改 Kernel。采用第三轮 OOB／War 入口与第四轮战争结束更正，不将 previous_war 当运行时迁移规则。
+- 内容挂载须遵守现有 `static/schemas/**/*.ddefschema`、`static/definitions/**/*.dstatic` 注册规则；最初兵种 Schema 放在 `static/` 下导致未分类。修正目录后，多条 `static_definition` 放同一文件又触发 trailing_tokens；按现有一文件一 Definition 拆分，不放宽前端。命令源使用不同虚拟路径 `native/force_commands.txt`、`war_commands.txt`，避免两个 Source Layer 的同路径声明互相竞争。
+- 历史新增两项显式通用策略：`invalid_dates=report` 保留无效日期来源但不执行其赋值；Object 引用成员的 `missing_target=report` 必须有 provenance，未知引用擦除旧值并记录 unresolved，不造引用或默用之前日期值。默认严格拒绝不变；缺失成员的来源与原始身份参与保存。
+- 已确认并仅修正 `alpine_artillery_brigadeB.txt` 的 `soft_attack = 2.1=50` 为 2.1。真实导入另发现 `camicie_nere_brigade.txt` 唯一同层重复字段，两处均 `type=land`；最小去重随后获用户明确确认，其他兵种同层字段扫描未发现重复。未用全局 last-wins 隐藏未知冲突。
+- 通用集中批次 `round3-generic-ctest.log` 为 **8/8、12.04 秒**，覆盖布局、日期、引用、状态、编制、语义绑定、交互面板及原有交互窗口检查；不是第三轮真实世界最终结果。前三次世界批次分别受挂载、Definition 文件组织、原文重复项阻断，保留 first／second／third-ctest 日志，不将其中旧结果算成验收。
+- War Entity 的 canonical name 必须使用现有小写规范，原始文件身份留在 key；未修改 Kernel 的注册规则。兵种 `*.txt` 匹配会误接其他 Source Layer 的根文本（包括 OFL），改为内容声明中的 46 个明确文件别名，不按文件名在 C++ 分支。Package 摘要只取实际分类源，country/native 的 `.ddefinition`／`.dspawn` 不能遗漏，未分类文本不能混入 history 摘要。
+- 真实缺口审计抓到 `alpine_artillery_brigadeB`／`artillery_brigadeB` 被误报缺失：定义导入已规范化符号，而历史 StaticDefinition 引用未规范化。修复通用历史引用入口并增加真实样本断言，恢复 33 个有效引用，原始 identity 仍保留。测试端 Find 的 canonical name 也改为小写；没有把已给类型列入缺口蒙混通过。
+- 军事窗口首次进入命令后发现第二次同侧参战重复添加关系被严格 World 拒绝。仅在内容命令内增加“尚无同侧关系”条件，维持原 World 约束；重复参战幂等，异侧冲突仍拒绝。反例日志 `round3-membership-ctest.log`；主动中断过时二进制的批次另存 `round3-interrupted-ctest.log`，不计为最终结果。
+- 最终相关批次 **13/13、642.82 秒**；军事实际窗口 124.33 秒、统一会话窗口 267.32 秒、国家生命周期窗口 120.69 秒、正式历史交互 130.47 秒、真实世界 CLI 71.84 秒，其余八项通过。证据 `round3-final-build.log`／`round3-final-ctest.log`／`round3-tests-final-details.log`；战争与部队查询实际 GPU 截图已查看。939 个有效单位类型引用、706 个缺失引用（20 种真实缺定义），6 战争、2390 编制节点；具体缺口见开发概览，不扩展补造机制。
+- 正常交互窗口 PID 52752 已核对标题 `Dillen Round 3 - Forces / War World`、Visible=True／Responding=True；`round3-interactive-visible.png` 已查看，当前窗口可继续交互，未重置其状态。截图只在辅助线程临时启用 DPI 感知，随后恢复；没有注入输入或修改系统 DPI。保留原侧栏 ROUND 2 文字，实际本轮结果和新进程标题均为 ROUND 3，不误称重做了原生界面。源码／文档 diff-check 通过；不提交 Git，不修改逆向目录或 Kernel，已有工作树增量保留。
+
+### 4.60 第四轮周期／队列接线与原生投降链核对（2026-11-09，未完成）
+
+- 用户要求完整队列及原生 conquer 事件链，不接受单项目或独立吞并演示；明确允许必要的通用遍历、动态身份与实例装配。当前只在第四轮内工作，生产、科研、迁都和资源规则写在内容声明，不在 Kernel 增加国家／科技／战争分支。
+- 科技挂载最初使用空虚拟前缀，使 `native/source_layout.dsource` 遮蔽兵种布局，46 个兵种定义消失。改为明确的 `technology` 虚拟前缀并恢复原兵种摘要；不接受遮蔽后的摘要作为新基线。两处获准补括号仅增加 `}`，原数值、嵌套和编码不改。
+- Algorithm 路径原来读取冻结快照，连续省份累加及队列 scratch 字段无法读取刚写入的值。增加显式 `read_own_writes`：私有候选世界只服务当前算法，组件写批量缓存并在结构／调用边界和结束时校验，事务最终仍由权威提交处理；未声明算法不改变语义。不是让所有算法读其他算法的半提交状态。
+- Collection 迭代使用 `{key,value}`，稳定遍历 Object 键或 List 下标。修正集合 Query 对 Value 项的实体式去重，避免不同父列表的下标 0 被合并。`require_trigger` 失败严格拒绝，不以跳过操作代替事务门禁。平方根用定点整数计算，不引入浮点平台差异。
+- 动态 Entity 复用 `StableEntityId(definition, ordinal)`，新增命令 tag 12，不改变旧 0..11。存档显式升级 v8，实体序号纳入记录和恢复校验；旧 v7 黄金编码保留，新增 v8 黄金与显式迁移用例。Semantic 创建返回词法绑定，后续操作失败必须整体回滚；这不等于新战争或 load_oob 领域接线已完成。
+- 第一批日更新窗口发现重复初始化日期锚点；仅修正测试夹具，运行时拒绝重复初始化的规则不放宽。专项 `round4-window-ctest.log` 的 1/1、104.87 秒在动态 Entity 变更之前，保留为历史结果，不当最终结果。最终批次使用 `round4-final-build.log`／`round4-concentrated-ctest.log`，实际汇总见游戏开发概览。
+- 科研日进度原先按 0..1 存储，受既有两位小数约束可能每天舍入为 0。改内容队列为 0..100 百分数，并明确显示单位，不更改 Kernel Decimal 存储标度。新增完成／续研夹具及流亡生产队列清理夹具；人工设置 exile 仅验证队列分支，不冒充吞并／流亡结算。
+- 只读追踪 conquer 的 46 个根调用，闭包为 8 份原生文件、76 个 Event（74 国家、2 省份）、77 个选项；无缺失或重复事件 ID，但所有选项缺独立 `option_id`。已询问是否在 `.dsource` 侧显式声明稳定选项身份，不把显示 `name` 默认为身份，也不改写 GBK 原文。
+- 原链还需 FROM／THIS 动态 Effect 目标、exists／war_with、end_war／war、split_troops、load_oob、form_government_in_exile、remove_brigade、附庸／同盟等已登记业务依赖。`CHC_Soviet_Support.txt` 是 12 条 military_construction，不是现成单位树；不能忽略、伪装装配成功或用空操作放行。动态实例底座已补不代表这些操作已完成。
+- 已提交用户确认：SF_surrender 中两处裸 `comintern` 与 `xingan_region,`；SF_China_librate_war 1000174 中 limit 外置效果和重复 utang 段。现有 Trigger 的 owned 集合用户已定义为所有权／控制权并集，不能因逆向命名相近就改成仅所有权。六处 `cir_global_flag` 在用户回复已修改后磁盘仍为旧拼写，已请求核对保存路径；不增加全局别名或转码绕过。
+- 本轮未修改 `hoi3_code`、地图渲染实现或原生 GUI 几何；未提交 Git。未闭合项和集中结果必须明确区分，不将尚未接通的 conquer 链记为完成。
+- 当前已实现增量的 Release 全量构建与集中回归 **60/60、759.00 秒**；日更新窗口 124.71 秒，含新动态实例持久化、队列完成／续研与日期边界测试。旧 v7 和 DSL 黄金仍通过，v8 新黄金也通过；这是局部增量验收，不是第四轮交付。
+- 用户随后要求直接在原事件补独立 ID，并授权两处 faction 赋值、一处地区逗号及重复 utang 段删除。采用 ISO-8859-1 一一映射的字节视图暂存原文，通过 apply_patch 修改暂存副本，严格对比全部授权区间及原文件 SHA，再还原字节原子写回；保留原始备份。未将 GBK 转为 UTF-8，也没有让解析器识别拼写别名。8 份原文新增 77 个显式 option_id；六处旧拼写已复核为零、正确拼写为六。
+- 上述原文写回后，现有 `event_interactive_check` **1/1、6.71 秒**。1000174 的省份移交范围仍单独等待确认，重复删除不等于 limit 语义已经明确；原链冻结、执行和吞并／流亡验收尚未完成。
+- 实际交互窗口 PID 512 已核对 Visible=True／Responding=True，`round4-interactive-visible.png` 已查看，未注入正常世界的缺失库存。曾重复启动的 45752 已正常关闭，仅保留一个窗口；截图辅助线程临时切换 DPI 感知后恢复，不更改系统设置。原始文本写回后的 8 份文件非 ASCII 字节序列与各自原始备份完全相同；删除重复段仅另清掉其遗留缩进。
+- 2026-11-09 后续确认：1000174 移交整个地区，不受 controlled_by=PRC 限制。仅删除 utang／xikang 两行各自的空 `any_owned = { limit = { controlled_by = PRC } }`，移交目标、顺序及其余字节保留；使用既有字节视图补丁流程，记录 `round4-content-patch/whole-region.json` 与原始备份。范围歧义现已关闭；未单独跑探针、重启窗口或把旧 60/60 当成本次运行结果，conquer 链仍未完成。
+
+### 4.61 第四轮按调整范围收尾（2026-11-09）
+
+- 用户明确选择“先封存已实现部分，原链转下一轮”；本次不继续新增 conquer 的战争／分兵／OOB／附庸／同盟实现，不把尚未冻结的原链改为可执行空操作。第五轮首先承接原链依赖；本批不启动第五轮。
+- 收尾仅修改应用查询展示和既有 `CheckSimulation` 验收：未日结时 IC／库存审计标记尚未计算，避免默认零值误导；补充月／年实际计数、有限投入先满足前项、有效入队后出现非法分配的整笔回滚，以及未冻结 1000141 调用前面的 neutrality 修改也不得提交。没有新逐字段探针、引擎领域分支或地图／原生 GUI 几何修改。
+- 旧测试窗口 512 正常关闭后集中构建 Release，日志 `round4-checkpoint-build.log`；本批集中范围为 CTest 1..84，日志 `round4-checkpoint-ctest.log`。此处只记录本批结果，旧 60/60 留在 §4.60 作为历史。
+- 原文编码、逆向目录和既有工作树增量保留；没有 Git 提交或标签。最终数字、校验和、窗口与问题修复记录在本节续记，状态摘要见游戏开发概览和 `NATIVE_INTEGRATION_CHECKPOINT.md`。
+- 集中初验 83/84、1004.78 秒。唯一失败 `native_gui_binding_probe` 是旧断言：JAP 仍期待宽 232，而当前原文为 256×398；CHC 仍期待 242×264，而原文为 269×290。用户明确允许只同步断言，故仅更新该测试，GUI/GFX/纹理不动；GUI 文件 SHA-256 保持 `423c0ca9033fe33cb233a7842fcb6f87bc39dde4f6ae5db5395d5990ba18b94b`。
+- 初验全批结束后，用 `ctest --rerun-failed` 复验通过 1/1、0.71 秒；其他 83 项使用未改变的二进制已通过。本批当前 84 项合并全绿，不伪写成一次新的全批 84/84。原始失败和完整日志保留为 `round4-checkpoint-details.log`，复验详情为 `round4-checkpoint-rerun-details.log`。
+- 日更新窗口本批 211.32 秒，新增月／年计数、投入优先级、多 Effect 准入回滚及未冻结原链调用拒绝断言全部通过。统一会话 402.05 秒、军事 123.47 秒、生命周期 109.53 秒、正式历史交互 158.36 秒、CLI 启动／重载 104.46 秒；没有用测试资金替代缺失历史初值。
+- 1936.1.1 世界指纹 `4fef20461515f578e12745b74524db24`；两份 72174278 字节存档 SHA-256 同为 `79e34af9de6c66548e1ceb331562e101109227dd59add4ab1890237b883dc85d`。二进制／内容／证据哈希记录于 `round4-checkpoint-artifacts.json`，只保证匹配内容与格式的重载。
+- 新版正常窗口 PID 57464 已核对 Visible=True／Responding=True，并查看实际截图 `round4-checkpoint-visible.png`；首次日结前明确显示未计算，不再以 IC=0／空缺口表误导。实际日更新 GPU 证据另存 `round4-checkpoint-simulation*.bmp`。截图仅临时调整辅助线程 DPI 感知并恢复，不更改系统设置；未改原生 GUI 几何或地图渲染。第四轮按调整范围封存，停止本轮工作，不启动第五轮。
+
+### 4.62 第五轮运行时编制装配增量（2026-11-09，本轮未完成）
+
+- 按授权关闭旧窗口 57464，补入缺失 cavalry_brigade／militia_brigade；从自用 TFH 文件读取，未覆盖任何已有兵种。来源与哈希见游戏开发概览，当前兵种 Definition 数为 48。
+- 增加显式裸词角色参数、嵌套参数路径、声明式 war_with；带引号的 FROM 仍是普通字面值。缺角色 Trigger 遵循 Missing，Effect 拒绝整笔事务。controlled_by 仍读取实际控制关系，不伪称此次额外加入国家 active 门禁；显式国家 Scope 保持原有门禁。
+- 用户授权的 IntegerRange 采用半开整数范围，分配前扣预算，反向范围／溢出或预算不足拒绝；instantiate_graph 先创建所有节点再执行初始化。沿用词法上下文与 v8 动态 Entity，不在 Kernel 添加军队、战争或国家分支。
+- 通用 instantiate_assembly 使用现有 assembly 声明和源文档；运行时 prototype 必须挂载在既有 entities 模板路径下。最初放在 native/entities 导致定义未被装载，已移至 `units/entities/runtime_node.dentity`，同步实际包摘要。没有放松包摘要门禁。
+- 临时国家 Effect 借用 rhineland 上下文时原先没有 world 声明，导致分配计数器角色无法解析；补显式可选 world 角色，由应用从同一主世界注入已声明角色，不猜 FROM／THIS，也不创建隐含世界单例。
+- 真实 19A 图首次执行触发 instruction budget exhausted：四个节点都查询 province 5745，每次重新扫描同一省份集合。绑定阶段按实体类型／身份组件／字段／值类型／规范值去重外部引用，在本图创建前解析一次，随后复用词法绑定；不提高预算或建立持久化缓存，先前事务写入仍可见。
+- 初期测试代码错误包括持久化类名、集合表达式被误包为常量、夹具程序名称分隔符及 Missing 断言，均已修正。两个新 authoring 诊断不仅要登记，还须保持静态表字母排序；最终该回归通过。中途取消的并行窗口运行、异常退出和构建失败后的旧二进制输出不计作通过。
+- 最新 Release 构建通过。针对性 4/4、0.62 秒后，最终集中回归 **83/84、26.53 秒**；唯一失败 `world_map_content_probe` 比较的是旧 emitter 生成的地图合同 manifest 与现有 manifest。当前目录还含既有 buildings／base_values 手写合同，emitter 不生成这两项；本批没有地图变更，不通过重生成覆盖当前合同。原始失败保留，不宣称全绿。整体 diff-check 仍报告此前 production_share／research_allocation 两行的尾空格，未为清警告改写其内容包。
+- 实际窗口专项 `--round5-smoke` **通过，退出码 0**。检查真实历史战争关系、19A 的完整 12 节点、重复实例身份、保存重载和继续实例化字节一致、父事务回滚节点及序号，以及缺文件／目录逃逸／未绑定 military_construction 严格拒绝；恢复初始世界后显示原生 Event／球形地图并退出。`round5-assembly.bmp`、`round5-assembly-map.bmp` 已实际查看。
+- 证据位于 `Project-Dillen/build-render/round5-final-build.log`、`round5-core-regression-final.log`、`round5-runtime-tests-final.log`、`round5-window-final.log`。本次不是完整窗口组的全量重验，也不是第五轮完成；conquer、军事生产载荷和陆战主链仍明确未完成，不转轮次、不提交 Git。
+- 新版正常交互窗口 PID 65856 已打开并核对 Visible=True／Responding=True；`round5-visible.png` 已查看，原生 Event 和球形地图均可见。标题明确为 Integration in progress，侧栏仍复用第二轮检查面板。正常窗口留给用户，未自动执行测试装配；截图仅临时修改辅助线程 DPI 感知并恢复，没有更改系统设置。
+
+### 4.63 第五轮收尾推进：战争事务、角色传播及地图摘要（2026-11-09）
+
+- 用户明确要求完成全部第五轮，当前未完成，未封存或进入第六轮。本节记录实际增量，不把余项改为“以后再做”。参考仅使用已有第五／七／十轮报告与保留导出；具名离战和移除旅核对 `009B80C0`／`009BBF10`，同盟双向回调核对 `00A46A40`／`00A46BF0`；没有新注入观测，也未改逆向目录。
+- 新战争通过声明式 world 序号＋通用延迟实例原型创建，不按国家组合预造实体。原型声明最初写成不支持的 instantiate，已改为 `instantiate_initially = no`；真实开局不会自动多一个空战争。只接受原链已用的 target／attacker_goal.casus_belli=conquer，不借解析名称猜其他目标。
+- `end_war` 的具名目标是离战方，不是当前 Scope；复用现有战争离开声明的占领清理。当前尚未补附庸联动，不能声称完整战后结算。移除旅按名字而非兵种，稳定遍历只删首个匹配；内容侧临时标记在同笔事务开始／结束复位，失败整笔回滚。
+- 首次集中检查暴露包摘要生成脚本把 `.gitkeep` 算进了外交合同摘要；修正为与实际解析输入一致，未禁用摘要检查。随后 `native_event_session_probe` 检出 world 传播新增后舰队事件目的端无该角色；补显式可选声明并验证传递，不放宽 Kernel 对未知角色／错类型的拒绝。
+- 地图红项根因为生成器遗漏现存手写 buildings／base_values 合同。增加显式附加合同输入，在写 manifest 前纳入摘要；保留字节并测试重复生成稳定、大小写冲突、目录穿越及 Windows ADS 拒绝，拒绝发生在清理目标之前。真实地图包与渲染未重写。
+- 最新 Release 全量构建成功；同一集中集合重新执行 **84/84，24.47 秒**，日志 `round5-close-build-final.log`／`round5-close-regression-final.log`。初验 5/6、随后 83/84 等失败保留在中间日志，不累加通过数。专项真实窗口结果及新版人工窗口状态在根开发报告单列，不使用已关闭 PID 65856 冒充现行窗口。
+- conquer 冻结全闭包、流亡／附庸、分兵、军事生产载荷、陆战仍是本轮剩余实现。已询问是否允许表达式上限的通用整数抽样；在答复前没有增加游戏专用随机逻辑或固定骰点。未提交 Git；已有 production_share／research_allocation 两处尾空格未为清警告改写。
+- 最终 `--round5-smoke` 退出码 0、178.14 秒，日志明确输出 DIPLOMACY／REMOVAL／INDUSTRY／ASSEMBLY 四组通过；它不是四次逐字段探针，而是同一启动世界、同一窗口的集中事务检查。帧缓冲截图已查看。正常窗口 PID 66392 另行启动，不执行验收注入；Visible=True、Responding=True，`round5-close-visible.png` 已查看。截图只临时切换捕获线程 DPI awareness 并恢复，不修改用户级设置。
+
+### 4.64 第五轮整数抽样、原生 RNG 初始化与明确初值（2026-11-09）
+
+- 用户批准必要通用抽样。`sample_integer` 使用显式流、正 Integer 表达式上限、词法结果绑定；与权重分支共用 rejection sampling，拒绝候选逐次扣预算，计数溢出或后续失败不提交。既有 `semantic_object_probe` 增加大上限、拒绝采样、事务内动态上限、预算逐档失败、越界词法引用、计数耗尽、普通／隔离 Algorithm 和保存重载续跑检查；没有另建逐业务探针。
+- 原生世界原来没有初始化 `random_list` 所需的 `dillen.events.effects`；通过独立 world 初始程序声明 seed=0，只在新世界运行。内容命名与种子不进入 Kernel，load 恢复存档状态，不再次执行初始化。
+- 对照逆向分兵与构造发现国家历史未声明所需人力／不满度；已询问，用户选择显式默认 0、历史覆盖。仅两项改默认，国家挂接 sentiment 和历史 dissent；其他资源不赋零。没有把 `004C8A40` 清零当作完整开局的逆向结论。
+- 首次集中回归 80/84：三个失败因更新内容后尚未同步合同 manifest；一个新测试混淆声明／调用 Source Map。修正摘要并将断言区分为 Effect 声明 source=700、参数与调用 source=701，没有放宽实际绑定或删诊断。最终同一集合 **84/84，23.48 秒**，日志 `round5-rng-regression-final.log`；Release 构建见 `round5-rng-build-final.log`。
+- 第一次真实世界启动拒绝 history 摘要，临时脚本复算与实际 Source Layer 摘要不一致。以 Authoring 对实际输入字节计算出的摘要同步 manifest，保留严格冻结检查；未编辑历史原文或关闭摘要验证。最终 `--round5-smoke` **退出码 0，222.52 秒**，新增 STATE／RNG 检查与既有四组事务全部通过，日志 `round5-rng-window-final.log`。
+- 实际 GPU 读回 `round5-assembly.bmp`／`round5-assembly-map.bmp` 已查看，国家面板显示 manpower=0、dissent=0，其余未给库存未伪造。测试恢复原始世界后退出，正常交互窗另开；旧 PID 66392 已关闭，当前进程核对写入根报告。
+- 第五轮未完成，不封存、不转轮次；通用抽样不是分兵、陆战或完整 conquer 已接通的证据。没有改地图渲染、GUI 几何、原生 GBK 内容或逆向目录，没有 Git 提交。
+- 新版正常窗口 PID 62540，标题仍为 `Dillen Round 5 - Integration in progress`。Visible=True、Responding=True；实际 HWND 捕获 `round5-rng-visible.png` 已查看，原生 Event、球形地图与国家人力／不满度可见。仅临时切换捕获线程 DPI 并恢复，没有更改系统设置。
+
+### 4.65 第五轮调整范围收尾与功能移交（2026-11-09）
+- 用户最新要求是评估余项、能收尾则收尾、不能收尾按功能分轮，替代此前“不准移交”的进度约束；不替代机制自定义、缺失数据和未知业务严格拒绝。只封存事务／装配基线，不宣称完整第五轮原玩法完成。
+- 只读核对逆向总索引、最终总结领域 3/4/5/7/9、最终遗留表 P03-01/P03-02/P05-02/P05-25 和 Ghidra 保留索引，并与当前声明／主世界挂载对照；逆向闭合不代表 Dillen 已实现。陆战／分兵／外交即时结算归六，实际修正归七，军事生产载荷归八，人物和长期占领归九，conquer 全闭包集成归十；细分门槛写入主规划与根开发报告，不在本轮展开这些机制。
+- 本次代码只改 `apps/event_test/main.cpp` 的既有集中验收及状态提示、`session_map.hpp` 窗口标题。新增三种未定义 Effect 和未冻结 `1000140` 调用拒绝检查，前置合法 `dissent = 1` 也必须不提交；保存字节与基线相同。没有新增探针、Kernel 分支、内容机制或同义空操作。
+- 首次构建 `round5-checkpoint-build.log` 遇 LNK1104：旧窗口 PID 62540 占用可执行文件。核对进程路径后正常关闭该窗口，没有强制终止其他进程；重新全量 Release 构建成功，证据 `round5-checkpoint-build-final.log`。集中相同集合 **84/84、28.89 秒**，证据 `round5-checkpoint-regression.log`，不累计旧数字。
+- 实际 SDL/OpenGL 世界验收 `--world 1936.1.1 --subject CHI --round5-smoke` **退出码 0、344.95 秒**；BOUNDARY／STATE／RNG／DIPLOMACY／REMOVAL／INDUSTRY／ASSEMBLY 全部通过，日志 `round5-checkpoint-window.log`。期间持续产生阶段输出并消耗 CPU，没有将较慢装载误报为死锁，也没有趁收尾扩做性能工程。
+- 新增诊断分别为 `native_binding.effect_undefined` 与 `native_binding.effect_resolution_failed`（目标不在冻结规则集）；旧有缺来源、目录逃逸和未知 `military_construction` 拒绝保持有效。实际 GPU 读回 `round5-assembly.bmp`／`round5-assembly-map.bmp` 已查看，原生 Event 与球形地图同窗可见。
+- 未改地图渲染、原生 GUI 几何、原文编码、逆向目录；不提交 Git，不启动第六轮。前述 §4.62–4.64 保留当时未封存的事实，当前进度以本节和根开发报告最新记录为准。
+- 新版正常交互窗口 PID 61292，标题 `Dillen Round 5 - Transaction / Assembly Checkpoint`，Visible=True、Responding=True；实际 HWND 截图 `round5-checkpoint-visible.png` 已查看。捕获辅助线程临时切换 DPI 感知并恢复，不改用户设置。产物清单 `round5-checkpoint-artifacts.json` 保存 25 个选定文件的 SHA-256；不包含全工作树摘要，也不把进程将来持续存活作为保证。
+
+### 4.66 第六轮军事状态与图查询接线（2026-11-09，进行中）
+- 用户批准带预算的通用图查询和明确的兵力／组织度基础初始化；没有批准以演示分兵或简化战斗替代本轮完整玩法。当前交付与欠项见根开发报告第六轮，不能把 84 个基础回归通过解释成陆海空游戏已完成。
+- Graph Scope 共用解析器、类型解析及事务暂存世界；非负固定点 Dijkstra 可重松弛、稳定同权排序，支持闭包与有序路径。节点／执行预算、零代价环、双向关系及暂存结构变更在既有回归中核对。深度诊断新增后初次集中回归提示冻结诊断清单未登记，已补齐并重跑。
+- 初始声明误用比较符 ge（语法应为 gte），真实加载严格拒绝，没有放宽语法。Object Reference 读取原先只支持非引用成员；补齐明确 reference_kind／reference_type 后，可直接通过原 OOB 的类型化引用读取兵种默认值，无需每个单位扫描全部兵种。runtime load_oob 的 after_assembly 下降为同笔事务后续 Effect，使用同一初始化操作符。
+- 新可选政府／军事字段暴露既有不一致：创建实体允许缺字段，但保存候选校验拒绝 Null。修复通用可选字段校验和类型化读取：非 required 缺失可保存重载，读取为 Missing；required 缺失仍拒绝。既有 semantic_object_probe 新增缺失／引用种类／类型／重载检查；没有补空串或零绕过存档。
+- 第一次真实状态检查因上述存档问题失败，报错原先只写 cannot save initial session；改为携带 persistence／codec 原因。修复后窗口检查又指出测试把“初始化不重复写状态”误当“外部命令序列号不增加”：调用即使无写入也占提交序号。现断言初始化返回空写入集及不会治疗现有损失，保存重载仍逐字节检查，未改命令序列规则。
+- 最终集中回归重新选择上一轮相同 **84** 项，**84/84、28.01 秒**，日志 round6-regression-final.log；早先筛选表达式漏掉单数字测试编号，实际为 81 项，不将那次当作完整集合。全量构建日志 round6-build-final.log。新增测试均复用既有目标，没有另建逐业务探针。
+- 经用户许可核对路径并正常关闭第五轮 PID 61292，未强制终止其他进程。第六轮真实窗口专项 **退出码 0、219.04 秒**，round6-window-final.log：1340 个初始化单位，262 个显式 strength、1078 个默认 strength；本日期没有显式 organisation 样本。19A 装配、损失不被初始化治疗、真实编制图只读与保存重载通过，最后恢复初始世界。
+- round6-foundations.bmp／round6-foundations-map.bmp 两张实际 GPU 读回已查看，Event／球形地图／同一世界部队信息正常；旧调试侧栏标题仍显示 ROUND 2，不更改原生 GUI 几何。正常窗口另行启动，进程与截图记录在根开发报告，不把测试注入世界交给玩家。
+- 正常交互窗 PID 65472，标题 Dillen Round 6 - Military Integration In Progress；真实 HWND 可见且 Responding=True。已查看 round6-interactive-visible.png；捕获线程临时调整 DPI 感知后恢复，未更改用户设置。初始历史加载在建窗前执行、仍耗时较长，本批未把无 HWND 的加载阶段误报为已打开窗口，也未扩做性能重构。
+- 首次桌面矩形捕获受到其他窗口遮挡，未作为 Dillen 视觉证据保留；改为对目标 HWND 使用 PrintWindow，覆盖无效截图并重新查看，确认标题、原生 Event、同源球形地图与政府／阵营显示。
+- 复核发现已有 ProvinceCentroids 使用同一索引栅格及圆周均值，之前询问“没有中心”的前提过强。后续逻辑距离应复用它并定点化／冻结来源，不能受显示 bend 或相机半径影响；当前尚未装配权威边距，不能声称寻路业务或移动已接通。只读引用第五／六／七轮报告和保留 Ghidra 文本，没有改动逆向目录。
+
+### 4.67 第六轮权威度量与本土行军验收（2026-11-11，整轮仍在进行）
+- 当前交付和债项以根开发报告第六轮为准；本节覆盖 11 月 9 日中断前的增量和本次恢复验收，不把 §4.66 的“尚未装配度量”当作最新状态。没有扩到战斗、外交通行或其他轮次。
+- 省份圆周中心计算抽取到中立 map adapter，显示包装仍保留原 raster 有效性检查；导入生成 center_x／center_y／wrap_width／has_position。冻结精度与 Decimal 两位小数契约一致，生成物仍通过既有 world_map_content_probe 与原始栅格逐字节核对；只同步 geography、实体表及对应摘要，未重写纹理或改省界／岸线。无有效圆周方向与无像素在既有 centroids 回归内明确区分。
+- 路径邻居需要控制权量词，故 Scope where 复用既有 Predicate；解析、类型解析、静态闭包和事务暂存执行均接入同一路径。可达闭包可过滤，带目标路径禁止后置过滤。小时声明最初用 ComponentOwners 作为 Graph 起点，因没有静态 Entity 类型被正确拒绝，改为声明明确的 force.node EntityType，没有放松引用类型检查。
+- 首次内容装配失败源于新声明将结构化表达式写成 member/key，而正确语法是 field/name。此前解析器在此处返回 false 却没有细项诊断；现补 semantic_object_field_expected 及冻结诊断回归，并为原生绑定／Context 编译失败补上来源名称兜底。没有添加语法别名或放行无效正文。新增诊断测试一度误用了旧 set_field Effect 名，修正测试为已存在的 set_component_field 后重新集中运行。
+- 回归还查到“无 type 的叶单位被过滤掉后，剩余已知单位让整个编制看似可动”的风险。声明显式把 regiment／ship／wing 纳入完整性校验，未初始化／缺兵种拒绝；每个成员必须实际有唯一一致的所属国，不以 All(empty)=true 放过孤立成员。已加入现有真实世界验收，不新增逐字段探针。
+- 2026-11-11 原生内容新增 halt：有效所属国可取消移动或 blocked 订单，清空路径／进度／余量而不改位置、兵力或归属。现有测试扩展为错误 actor 拒绝、途中取消、取消保存重载、重新下令回当前位置、阻断后取消；同时继续核对整树位置、同 tick 2 边余量、行军中改隶拒绝、缺兵种拒绝、途中重载后相同续跑。
+- 全量 Release 构建成功（round6-orders-build.log）；同一集中集合 **84/84、32.55 秒**（round6-orders-regression.log）。真实世界 **退出码 0、267.25 秒**（round6-orders-window.log／round6-orders-timing.log）。样本 CHI 第166师 13302508363455051946，从 7447 到 5400，速度 0.24，26 小时；高速／缺兵种／控制权变化为明确测试注入，测试退出前恢复，不是改原生开局。
+- 中断前进程 69728 后续成功完成，旧计时 146,244 秒包含会话中断／等待，不当作性能退化或死锁证据。旧正常窗口 66240 经路径核对后正常关闭；本次新版窗口 PID 75156 可见且响应，实际 HWND 截图 round6-orders-interactive-visible.png 已查看，GPU 两张读回也已核对。正常窗口已有用户交互，不重置其状态。
+- 尝试额外验证系统键盘输入时，目标窗口没有取得前台，输入脚本在保护检查处退出；未发送按键、未创建计划中的基线存档，不能将其写成已完成的操作系统热键自动化测试。真实 SDL 窗口、地图交互和声明命令的集中验收已通过；没有绕过前台限制向其他程序输入。
+- 正常窗口部队面板现显示下一省份／边长，并标明节点军事值不是编制汇总。原“ROUND 2”调试页标题未改；原生 GUI 几何、GBK 原文、逆向目录均未动。本轮不提交 Git，下一项仍是陆战，不把本土行军完成写成第六轮完成。
+
+### 4.68 第六轮调整范围封存与边界回归（2026-11-11）
+- 用户确认只封存已实现部分，功能移交和开发顺序统一写在根开发报告／工程备忘录 §4.5.6；本节只记录技术收尾。§4.67 末尾“仍留第六轮”的进度限制不再是最新授权。
+- 行军声明只检查静态 maximum_speed 为正时，乘 0.08 后仍可能量化成 0；动态速度若为 0／负数，小时程序原先可能一直保留 moving。本次在命令暂存计算之后强制要求速度大于 0，失败整笔回滚；小时有效性检查同步要求速度为正，否则 blocked、保留路径与位置。未添加任意最低速度、未修改 Kernel 定点契约。
+- 在已有 CheckMovement 中增加明确 0／-0.01 运行字段注入，检查下一 tick 阻断、不动位置、不丢路线、blocked 保存重载一致。没有假称真实开局包含零速度兵种；命令量化守卫由源码核对，窗口注入覆盖的是运行时非正速度分支。
+- 同一真实窗口回归补验 split_troops、form_government_in_exile、create_vassal、未冻结 country_event=1000140：前三项诊断为 effect_undefined，末项为 context call target not frozen。合法前置 dissent=1 也不提交，保存字节维持原样，延期不是空操作支持。
+- 旧窗 PID75156 有用户交互状态，未得到新一轮关闭确认，故保留而不重置。MSBuild 对应用目标使用独立 OutDir、BuildProjectReferences=false，链接既有未改动的 Release 库；12.05 秒、0 警告／0 错误。只将其记录为应用增量构建，不冒充整仓重编。新二进制为 build-render/round6-checkpoint-bin/dillen_event_test.exe。
+- 为避免 CTest 指向旧 exe，原84项集合中83项照常集中执行（83/83、25.76秒）；event_interactive_check 用新版 --check 单独执行（1/1、9.79秒），合计同一84项。未新增逐字段探针，未重复计数。构建、回归、交互日志均为 round6-checkpoint-*。
+- 真实世界 --round6-smoke 退出0、344.26秒；1340单位、动态装配不回血、途中存档续跑、26小时行军、两边余量、停止／改道、未知源与权限／无效速度检查均通过。本次同时保留旧窗并启动新正常窗，耗时仅作实测记录，不作为独占环境性能基准。
+- 本次两张 GPU 截图 round6-checkpoint-event.bmp／round6-checkpoint-map.bmp 已查看；正常窗 PID74332 标题 Domestic Movement Checkpoint，可见且响应，目标 HWND PrintWindow 截图 round6-checkpoint-visible.png 已查看。旧窗仍在，不把新初始世界当作用户旧会话迁移；未再次尝试系统键盘注入。
+- help 补齐 subtree/move/halt/tick 和未实现战斗／完整外交提示；只改测试窗标题，不改原生 GUI 几何或地图。选定源码／声明／二进制／证据哈希落在 round6-checkpoint-artifacts.json；不作为全工作树备份，不提交 Git。
+
+### 4.69 第七轮取整／聚合与实际修正读取（2026-11-11）
+- 用户批准基础配置、通用 floor 和 Scope 表达式聚合。新增递归 IR 节点分别在解析、静态绑定、运行时、Query、Native 参数替换及静态依赖选择中贯通；不能只在执行器增加分支。Native 替换／解析时复制聚合子树，避免同一模板两次绑定共享可变节点。冻结依赖遍历对共享聚合节点去重，编译／执行深度和工作预算保持约束。
+- floor 若先 DecimalToInternal 四舍五入再除整数会把 2.99999 变成3，并丢掉负微小值的向下取整。本批改为对有限 Decimal 明确 floor，先检查 int64 范围后转换；Integer 不经浮点转换。现有回归覆盖正负边界、最大整数保持、最小 Decimal 整数及溢出，未改变字段存储精度。
+- 聚合每次迭代重算表达式，退出恢复词法 frame；同事务先写 count=7 后对三个成员读取可得21，后置拒绝整体回滚。Missing/Empty 可按声明跳过，但类型 Fault 不可吞；require_one 不强制数值，sum/min/max 必须数值。Query 表达式与其他终点冲突严格拒绝，文法变化仍影响原始节点 Presentation 指纹。
+- 现有日更新实际消费国家事件 Modifier 的 global_ic／global_resources。资源倍率在省份基数汇总之后、国家基础 IC 配套资源加入之前；参考 phase_04/economy_daily.txt 第三节及 phase_07/economy_politics.txt 第六／八节。查询仍过滤 expires_units >= 当前时间，不依赖物理清理先后；不新建权威修正缓存。其他未实现修正来源不能据此声称已经汇总。
+- 开发期发现 graphDepth 变量名接错、诊断冻结清单排序和测试显式 bool 转换问题，均已修正。第一轮三项检查为2/3，修正后四项4/4；最终同一现有集合84/84、30.87秒覆盖这些检查，不合并成88项。最后构建日志 round7-final-build.log，回归 round7-final-regression.log。
+- 最终真实读取窗口退出0、100.82秒：原生 Effect 添加0.08永久和0.05计时IC修正，CHI日IC从21到23.73，时限边界有效、下一小时失效，移除／重载、资源增产和原生叶节点攻击读取通过。初次开发期窗口日志错误沿用了 ROUND1 标签，最终已改为 ROUND7 READINGS；不把首轮旧标签当作额外验收。缺省海军属性的空诊断补为 Expression Query value is missing。
+- round7-readings.bmp／round7-readings-map.bmp 为实际球面地图与查询视图，均已查看；没有画战斗图标或新造 GUI。最终正常窗口PID69264，路径为 build-render/apps/event_test/Release/dillen_event_test.exe，Visible／Responding均为True，HWND截图 round7-visible.png 已查看。该窗口另开初始世界，不继承旧窗状态；旧74332已按授权正常关闭。
+- 本批只完成支撑能力及实际读取消费者，没有完成陆海空战斗。剩余范围仍归第七轮，统一见游戏开发报告；逆向目录、原始GBK及地图几何未改，没有Git提交。
+
+### 4.70 第七轮陆战状态、损失与显式撤离（2026-11-15，整轮未封存）
+- 接续 §4.69 的通用能力，新增原生战斗 Component／关系、动态实例与小时调度声明，复用 world 实例序号、事务内读新值、独立 RNG、静态 Definition 汇总及既有距离／移动。公式与门禁全部留在 Dillen-Game；本批未改 Kernel、地图几何、GUI/GFX 布局、原始 GBK 或逆向成果。
+- 参考入口为 phase_05/combat.txt、phase_06/naval_air_combat.txt 共用框架和 phase_07/land_units.txt 更正。采用先累计再落地、后来射击能见前面待结算兵力损失、四小时门禁、总兵力和平均组织度阈值；没有把陆军落地比例套到尚未实现的海空战斗。基础补给／天气／经验／将领配置仍明确标记为配置，已有历史经验和国家 Modifier 参与。
+- 开发期错误：最初引用并不存在的 war.state.active，已改为双方处于相反参战关系；复合条件误写进仅支持平面比较的 filters，改为既有 where；生成式修改曾误把 value_kind 匹配成赋值，已恢复射击数表达式。都由真实世界加载诊断发现，没有给 Parser 加业务特例或放宽文法。首次伤害测试为 25.32，早于历史经验与撤离扩展，不作为最终结果。
+- 实际 CHC 领土未满足“同时邻接 CHI／CHC 两条退路”的测试假设。改为明确记录的 fixture：移动真实编制并临时指定两个真实相邻出口的控制权，保持所有权、兵种属性和原文不变；不把 fixture 当作原生历史事实。普通 engage／retreat 命令不注入位置或控制权。
+- 自然样本在四小时后守军被歼灭，旧验收只接受 awaiting_retreat 的断言不完整。修正为严格分别验证自然歼灭（编制删除、参战关系清空、重载）与存活败退。自然歼灭时，另恢复开战存档、显式设置待撤离状态测试撤离；日志标记为独立 fixture，不伪称自然存活或通过改战斗公式迎合测试。
+- 本批 Release 构建成功，最终同一集中集合 **84/84、27.94秒**；真实窗口专项 **退出0、236.47秒**。自然样本攻方105315751858545903、守方833975463224391、战斗1518299093920627469，4小时7次命中、总兵力损失25.96；独立撤离27小时到达。覆盖错误actor、重复参战、停止／改隶拒绝、停战与单位消失清理、非瞬移撤离、所有权不变、RNG／存档字节一致续跑和最终初态恢复。日志 round7-combat-build.log、round7-combat-regression.log、round7-combat-final-window.log、round7-combat-final-timing.log。
+- 当时自动选退路／无路消灭仍待确认；后续用户要求补齐参考通行依赖，不采用本国邻省简化，最新工作见 §4.71。同省双师不是敌境行军、多编制前线或海空战斗，余项仍归第七轮，不借本批测试封存整轮，不提交 Git。
+- 两张实际 GL 读回已查看；正常人工窗口 PID17784 已核对 exe 路径和目标 HWND，标题 Land Encounter Checkpoint，Visible／Responding 均为 True，截图 round7-combat-visible.png 已查看。正常窗口没有自动建立 fixture，也不是从专项中间状态恢复；原生 Event 与球面地图继续共用权威世界。最后只读核验六个变更内容包的磁盘摘要与 manifest 一致。
+
+## 4.71 第七轮通行依赖接线（2026-11-15，整轮未完成）
+
+- 原参考静态链：004EF7C0 组合本国、宗主／附庸／兄弟附庸、同阵营、同盟、共同参战及定向军事通行；004EFA50 另处理省份所有者／控制者；005CE2A0／005CEFB0 检查退海舰队可用性和运力；005A2600 检查通过海域／陆省的封锁；005C5D50 选退路使用邻接关系评分，不是最近距离。证据基于 SHA a742e7ff65d90c1195f437431aa5eb4fbfdc2d1fd8ddaf7e86fcc96a0eb2ec47 的既有导出，本轮未开启新的 REA 调查，也未修改 hoi3_code。
+- 日期边界补核：world_materialization_analysis.txt §9、005F1F40、005F3110 联合证明起日条目应用、止日条目撤销；历史装载按 [start,end) 筛选。不是只凭两个字段名称推断；不添加日后自动解约。
+- 解析器使用复合字段身份（各段 escaped 后拼接，避免 A.B/C 与 A/B.C 混淆），日期字段复用正整数三元组读取。新增现有 static_definition_table_authoring_probe 用例验证移序身份、SourceSpan、非法／重复／缺失身份以及破损日期的拒绝。时钟在通用初始化程序之前建立，失败丢弃整个 staged session。
+- 首次连接错误定位到公开日期函数误放匿名命名空间，已移至正确命名空间。初始真实启动又发现原文有重复同盟区间，RelationAdd 严格拒绝重复；改为内容中的幂等存在检查，没有放宽 World 关系不变量。初始程序错误诊断现包含具体 Effect 失败信息，避免只报程序名。
+- 历史包摘要按引擎实际 Source Layer 分类计算结果更新；不能用磁盘上所有 .txt（含未被模板选入的文件）替代引擎文件集。其他变更包按原摘要规则更新。
+- 重复授权为幂等的世界变更，不是“从未执行命令”：运行时仍记录成功命令序号。测试从错误的整个存档字节不变要求，修正为成功、零 Effect 命令、零变更和世界 revision 不变；没有为了测试改掉运行时命令契约。重载续跑仍单独比较完整存档字节。目的地敌军兵力按合计而非逐成员检查，并用两支各 0.6 的显式 fixture 验证；未初始化敌军仍拒绝通过。
+- 用户授权补入 10 份实际 OOB 引用而缺失的海军定义，均来自 tfh/units；新增文件保持显式数值，未覆盖旧定义。extra_amphibious_defence 是对象而非数值，已按原文子键声明；只登记静态资料，未伪称两栖加成公式已执行。
+- 本批集中验收及最终窗口状态统一见根游戏开发概览。新的外交测试明确使用临时控制权／关系布置，核对方向、各关系分支、撤权、敌军合计兵力门禁及重载；之后继续已有陆战专项，最终恢复原世界。不将 fixture 当作自然历史事实。
+- 最终 Release 构建成功、集中 84/84（30.35秒）；最终联合专项 PASS，标准错误日志为空。追加 `--keep-smoke-window` 后，专项结束恢复原世界并保留 PID20812，Visible／Responding 均为 True，实际截图已查看；不是以仍运行进程冒称 exit=0。最终证据为 round7-passage-final-window.log／round7-passage-final-error.log，旧 world/timing 日志保留中间失败以便排查。
+- 当前仍缺港口海域连接、封锁、完整省份准入例外、船载运力／已载部队及运输失效处理；自动退路评分与无路结算未接通。用户要求的是完整依赖，这些没有被移出第七轮或标为已完成；未改渲染、原生 GUI 几何、既有 GBK 文本或逆向目录，未提交 Git。
+
+## 4.72 第七轮显式邻接、封锁与所有者通行（2026-11-15，整轮未完成）
+
+- 本次继续只读既有导出。0048E520 将 river 编为2、sea编为1、impassable编为3；原先报告把1/2一并推断为河流不够准确。直接核对 SHA a742e7ff65d90c1195f437431aa5eb4fbfdc2d1fd8ddaf7e86fcc96a0eb2ec47 的015BE2E8字节为 sea，结合005A2600区分海域敌舰和陆省敌对控制方；canal 不擅自当作 sea。没有写逆向目录。
+- 原行军仅遍历 map.borders，因此显式海峡根本无法进入路线。最终复用 Scope relation.types 合并 borders／connection，通用执行器去重和稳定排序。开发中曾尝试通过初始化程序复制导航关系，已完整撤掉本次新增的临时 Schema／表／初始化文件；最终没有重复导航图或额外初始化阶段，不修改既有地图源。
+- 新规则同时进入路径邻居过滤、显式撤离和逐小时到达前重验。舰队须为敌方、非撤退且有子节点才构成海域封锁；移动不等于撤退。withdrawing 是内容字段，显式撤离置位，到达／停止／普通新命令清除。通用保存机制直接保存该字段。
+- through 列第153行起的河流记录存在空单元格；全部声明为必填 Integer 会使真实来源装载失败。改为可选 Integer＋声明 empty=omit，不修原 CSV、不补0。解析器只允许 optional field/document_field 的显式省略，保留空格／非空坏值／空块／严格重复的错误，last 下空值删除此前值；已有静态 Definition 测试增加对应用例。
+- 所有者友好且所有者／控制者不交战的通行分支取004EFA50。初版接线把出发门禁的 owner lookup 误绑到尚不存在的 destination，冻结诊断定位 native/movement.dsource:57；修为 origin，路径节点仍为 next、逐小时与撤离目标仍为 destination。不是放松命名 Scope 校验。测试明确让中立省的 owner／controller 分离后重验，随后恢复。
+- 真实海峡专项使用1434↔1435／through10518，验证它不是栅格接壤；fixture 隔离其他出口，验证新下令拒绝、途中新增封锁、空／友好／撤退舰豁免、失败字节不变和相同 tick 重载一致。不是原生历史舰队自然作战，也不是海军航行／登船测试。全部恢复初态后续跑既有陆战验收。
+- 最终构建成功，集中84/84、32.83秒；最终联合窗口专项 PASS，标准错误为空，约269秒包含监测间隔。自然陆战4小时／7命中／25.96损失及独立败退 fixture 27小时保持通过；不把 fixture 误算第二场自然战斗。最终证据为 round7-crossings-final-window.log／round7-crossings-final-error.log、round7-crossings-regression.log、round7-crossings-build.log。
+- PID42248实际可见且响应，HWND截图 round7-crossings-visible.png 已查看；两份 round7-combat GL 读回是相同的开局查询画面，不宣称两个不同军事场景。源码和声明存在的当前真实缺口继续记在根开发报告；本次未封存第七轮、未移交未完成业务、未提交Git。
+
+## 4.73 第七轮调整范围封存与第八轮定点建设（2026-11-15）
+
+- 用户本次授权评估后封存可交付部分、余项按功能移交并启动第八轮，替代此前全部余项留在第七轮的限制。完整移交表写入主备忘录§4.5.8和根开发报告；港口／船载／补给归八，自动退路／敌境行动／多编制和海空战斗归九，外交／conquer归十，AI归十一；十四／十五轮不兜底核心玩法。
+- 只读phase_08建设／科技报告与phase_15最终状态：00544EF0给出建成与排队容量，00485BD0给出完工加一级；P08-10拥有省份数及P08-12取消退款已闭合，P08-11特殊建筑槽、P08-13项目系数仍不明。没有修改逆向目录或把旧ABI复制进Kernel。用户确认失控施工保留进度暂停、恢复后继续。
+- 新operator queue_building_at使用两个显式参数province/building，目标存Entity Reference；复用country.projects和map.buildings.levels。同一实体图做所有权／控制权／陆省门禁与排队容量计数，日更新前复查，完成追加installed账本并更新同一个省份Object；旧无目标项目不自动落地。当前六类普通建筑白名单是原生内容声明，不是Kernel分支；港口／抵抗／核与火箭前置尚未接入，严格拒绝。实践和科技等完整公式仍是第八轮余项。
+- 第一遍C++构建误用WorldTransactionResult.message，改为真实API对应的fixture失败诊断；未改变运行时返回契约。第一次集中回归82/84，两个失败均由新内容把Semantic Object写成值对象简写引起（source_layout.dsource:274）；改为field={name=... value=...}，未放松解析器。随后全量同一84项重跑全部通过，25.11秒。初始失败不计入最终通过数。
+- 最终Release构建通过，9.85秒；round8-construction-build.log和round8-construction-regression.log。关闭已核对路径的旧Dillen PID42248，不影响逆向或其他程序。构建验收不逐字段跑探针。
+- 联合窗口最终PID34796，启动18:48:30，最后两个framebuffer约18:53:01，约271秒；round8-construction-window.log含第七轮PASSAGE／CROSSINGS／LAND DAMAGE及第八轮CONSTRUCTION／WINDOW PASS，round8-construction-error.log为空。保持运行并非exit=0；同步测试阶段不响应输入，结束后Visible和Responding均为True。
+- 第七轮自然陆战仍为4小时／7命中／25.96损失；27小时显式撤离是独立败退fixture，不冒称自动撤退。均恢复测试前世界后进入新建设专项。第八轮显式注入四类库存10000和临近完工179.5天，5708省land_fort由0到2，核对投入中、blocked、恢复和installed状态的重载／续跑字节一致；额外一天不重复落地。最后恢复installed checkpoint供交互，不是自然180天模拟，也不是新增资源初值声明。
+- round8-construction.bmp是省份等级查询，round8-construction-country.bmp是国家完成队列，两者不同且已查看；round8-construction-visible.png为实际HWND截图。原UI卡片标题仍沿用ROUND2，未更改原生GUI几何；窗口标题为Round8。~控制台province 5708／economy CHI可继续复核。
+- 本批未改Kernel、渲染几何、GUI/GFX、原始文本编码或逆向成果，没有Git提交。git diff --check所报source_layout.dsource旧production_share/research_allocation行尾空格在本批前即存在，未借机改无关内容。当前大工作树含前轮增量，不能把git总diff当作本批修改量。内容指纹已同步，旧指纹存档迁移未作承诺。
+
+## 4.74 第八轮整轮集成排错（2026-11-15，未完成验收）
+
+- 图距离测试误调用不存在的ComponentStore::FindField，集中构建定位后改为Find＋已解析slot；没有为测试新增引擎接口。`round8-integrated-build.log`为失败记录，后续build-2至build-5为对应修复构建，最新build-5成功。
+- 初次临时CSV审计漏掉definition.csv整行带引号的记录，得到2372港口；改用既有统一语法及ProvinceRasterImport的离线`port_link_import`工具后为2405，原2372海域选择不变。工具检查通过，36个不合格位置明确排除；不找“最近海域”，不修改栅格、positions或地图几何。证据`round8-port-source-check.log`。
+- 并行内容曾将call_context当同步helper使用；运行时实际只排入ContextCallEvent，后续读取不能拿到返回值。已将实践计算在日事务内联，不改call_context契约。DispatchTick的各独立调用读取同一快照，不能通过spawn排序使补给看见同tick生产或船队写入，因此flow／convoy／consume合入唯一daily事务；移除其独立descriptor／schema／definition／spawn外壳，不保留两份活动规则。
+- 修复声明文法：空Effect校验块、动态Object常量形式、非空List的item语法、不存在的list_element_kind字段。技术schema的7个混合大小写字段违反现有规范名校验，修为规范target、保留显式source映射；未放松Kernel校验。结构括号检查不替代原生Authoring编译。
+- 新增业务component误放入受栅格emitter管理的map/contracts，造成重生成和字体／查询等回归失败。迁至map/area_contracts，保持原map/contracts生成内容不变。两个新strategic.dcomponent使用相同虚拟路径，导致国家包少算一个文件（实测缺此文件时SHA即9f19a983…），已将省份文件命名为province_strategic.dcomponent；不是简单把错误hash盖进manifest。
+- `.ddefschema`属于Contract，新增生产／战略／船队／导航schema已放units/contracts，科技规则schema放common/static_contracts。收窄机制内容文件掩码，集成handoff移至Project-Dillen/docs/round8，避免说明文本被当原生输入。单位models源及科技递归声明进入显式挂载范围。
+- 集中回归依次为71/84、81/84、84/84；最终`round8-integrated-regression-3.log`为26.26秒。此结果仅证明所选基础回归与既有GUI夹具，**未覆盖新整轮世界的可执行性**。实际启动`round8-current-startup.log`仍报科技嵌套OR未知，尚未越过该阻塞进入完整世界冻结／运行。后续修复必须重跑，不沿用84/84。
+- 发现运输consumer一度无条件回退静态属性，而科技provider使用ready／effective字段；该回退未获用户批准，已要求去除并对齐真实来源。缺实际模型或有效属性必须拒绝，不以基础strength／organisation初始化授权推导其他属性都可补默认。
+- 第八轮未缩减、未移交；军品／科技／补给／运输／战略战仍有真实实现缺口。没有本批整轮窗口PASS、没有新存档续跑证据、没有Git提交。用户待确认的原文等号修正与通用嵌套重复块能力尚不得写成已经批准。
+
+### 本批最终集中复验与只读补证
+
+- `round8-integrated-build-7.log` 构建成功；`round8-integrated-regression-4.log` 为最新 **84/84、26.11秒**。这是当前二进制与内容的所选基础集合，不是把regression-3重命名。实际启动重试 `round8-integrated-startup-2.log` 仍exit=1、7.72秒，首个错误仍为嵌套OR。未启动本批验收窗口，不把早期建设截图或旧存档续跑当作新结果。
+- 同源包围盒扩展在现有RasterProvinceCentroid及emitter完成，原u/v/pixels运算不改；宽高按非回绕max-min+1，空省零。现有probe新增跨缝／稀疏／单像素／空省／重建清空检查。`world_map_content_probe --emit-temp` 先输出到build-render/round8-map-metadata，再经apply_patch更新geography、world实体表及两个manifest；四文件与emitter逐字节一致，world_map_content回归通过。1至4分档只在Dillen-Game规则内。
+- 现有导出004E1AC0调用00A9CEC0，证实实践>6时必须开方。已修正一份helper和daily三份read（另两处是gain，不误替换），先将实践钳至非负；研究年限／最高等级缺省同步到入队与日更新。已有Decimal不等同于参考千分位逐步截断，未声称逐位等价。
+- 运输消费者静态兜底已移除；provider补速度／航程字段及ready/status，仅在完整目录与实际组件可读时发布，国家修正缺口单列。船队生产曾自动将科技cost/time修正补0，与004FD590／600／670／6E0不符，已删除该写入；未知输入保持阻止投入。
+- 最新只读补证定位首都邻省无限吞吐writer0049EAB0、补给分省0051AA80、燃油分省004F19F0以及网络／简化模式设置；产出标记不是库存净差，不能复制国家产量到每省。这些证据补入集成记录，但尚未冒称经济／补给已完整接线。
+- 船队专项源码审计发现首都区域选池误缩为首都省、吞吐仍literal=no、required_ships缓存可能过时、分配边界与整笔日事务故障范围仍需修复；破交和自动维护未接入。已经列为本轮真实实现缺口，不能只给这些入口填数据就宣称成功。
+- 两项待确认不掩盖其他实质欠项：即使允许修复等号和嵌套绑定，仍要完成军品／补给／运输／战略战及真实窗口闭环。未改原始GBK、渲染/GUI几何、逆向目录，未提交Git。并行子代理已收拢关闭，避免答复后继续修改工作树。
+
+## 4.75 第八轮获准嵌套绑定修复（2026-11-15）
+
+- 用户批准ArtilleryTechnologies.txt:112仅补等号、必要通用嵌套重复块收集／键名规范化。实际原文件UTF-8、无CRLF，末尾无LF；apply_patch补等号时也补上末尾LF。除这两处外，回退等号并移去该LF的SHA与原文件9435076b…一致；值0.5、层级和编码不变，未转写其他源文件。
+- native_definition_binding新增字段级ValueReadOptions：key_case=lower_ascii只作用于递归Object成员键；nested_repeat=collect对Schema为List的成员按element解析每次赋值并append。原文不改、字符串值不折叠、source_field仍精确匹配；默认旧语义不变。收集List独立于duplicate_fields=last，不以覆盖消除重复条件。未知属性、错误模式、非结构目标及原有类型／必需／深度规则仍严格拒绝；没有新Kernel业务分支。
+- 现有static_definition_table_authoring_probe扩充多层收集、不同大小写同键、空块与默认值、String大小写保留、同字段外策略不泄漏、标量冲突、未知成员／错误值、无部分输出及源位置诊断；既有集合内运行，不新增逐字段probe目标。6项相关测试通过后，集中84项通过；6项是子集，不重复计数。
+- 内容Schema将allow.or、allow.and、allow.any_owned_province、allow.or.and、allow.or.and.not声明为List<Object>。入队及daily两个门禁使用相同验证／求值逻辑：多个OR彼此AND，单个OR内独立选分支；NOT不把缺值转成成立。源修复后glider_anti_tank_brigade.hard_attack新增对应Decimal声明，没有扭曲原文来适配旧schema。
+- 最新构建round8-nested-binding-build-2.log成功；最新集中round8-nested-binding-full-regression-2.log **84/84、24.42秒**。初次完整回归29.14秒为去重生成selector前的结果，保留原日志。新增真实research窗口检查已经编译，但不在84个基础夹具的实际运行范围内，不能冒称其已通过。
+- 真实启动越过科技绑定后暴露models/JAP - Ships.txt的seaplane_carrier.1重复。原文250／430两块五项数值及顺序相同，生成models.dsource还曾错误生成两个同key selector，使2条原文变成4次登记。已仅删重复生成selector；最终startup-2仍保留一条原文重复诊断、exit=1，覆盖规则新问题已向用户提出，未擅自启用last或删原文。
+- 现有constructionSmoke增加CheckResearchConditions：查真实静态allow与已修正炮兵值；用显式等级／实践夹具覆盖两个OR的独立真假、嵌套NOT边界、missing拒绝、事务无改动及队列保存重载，结束恢复原世界。由于世界尚未启动，该新增窗口检查未运行，无本批窗口PASS或截图。没有改GUI布局、渲染、逆向目录，也没有提交Git；第八轮其余实质欠项未移交。
+
+## 4.76 第八轮型号覆盖与真实目录整合（2026-11-15）
+
+- 用户确认型号采用显式后项覆盖，不改原文。`units/models/load_order.txt` 登记四份文件顺序；`technology/native/models.dsource` 的154个selector均声明 `duplicate_definitions=last file_order_source=models/load_order.txt`，记录内部仍为 `duplicate_fields=reject`。原四文件git diff为空，JAP Ships的250／430行两条均保留；没有套用人物默认策略。
+- 旧手算摘要列举了未分类文件，却漏掉历史 `CSJ_1933.TXT`。改为build-local目录审计，复用NativeWorldSessionConfig、两阶段Source Layout注册、FileCatalog与原始SourceBuffer计算摘要，不通过关闭校验或盲抄expected值放行。初次启动定位history／technology／units三层摘要不符；审计确认units四份native/*.dstatic与带technology前缀的research_rules不匹配既有static/definitions模板。
+- 将convoys、production、strategic规则移入units/static/definitions，navigation五记录拆为五份单Definition文件；原单文件多记录会触发trailing_tokens，不能伪称已装载。research_rules移入common/static/definitions，与共享原生规则同包；不为错误路径修改通用模板，不把规则放入Kernel。最终common_static_content157、native_unit_content105、native_technology12、native_history11052份有效源进入摘要，清单在round8-source-catalog.tsv。
+- daily图入口原用component_owners，只能静态判为Entity而无具体类型；第67／228行的scope_value不能作为typed graph start。仅把入口改成entity_type=dillen.force.node，保留requested筛选。另修正生成的max_strength段三处空and为literal=yes（daily一处、unit_attributes两处）；现有科技源无max_strength贡献，外层完整目录及基础值可用性门禁保留，不修改Kernel空逻辑拒绝语义。
+- 窗口首次尝试又发现科技绑定 `*.txt` 把字体OFL.txt当科技；改为实际挂载命名空间 `technology/*.txt`，未删除许可证或排除字体目录。CLI和窗口现在均越过静态绑定／规则编译；最新窗口失败阶段是native state binding，不再是型号、摘要、图引用或许可证。
+- 构建round8-model-order-build.log成功；初次基础回归24.33秒，中间24.77秒，**最终round8-model-order-regression-3.log为84/84、24.54秒**。build-local目录审计round8-model-order-catalog-2.log exit=0，完整规则编译通过并核验154个型号、获胜source=models/jap - ships.txt:430；此结果不是世界tick运行或新增研究窗口专项通过。
+- 最新CLI startup-5与实际窗口window-2均exit=1：GER历史72行industral_efficiency=3.5、JAP历史159行submarine_torpedoes=1.5不符合整数levels成员声明。扫描现有国家历史共这两处小数等级；不删字段、不修改源、不自动补0或把小数写成进度，已另问用户是否显式取整。
+- 只读核对既有逆向，目标exe SHA复核为a742e7ff…eb2ec47。`005ECA90`的005EE47F调用00A69540，后者经00B969F1调用_atol；005EEE40安装CTechnologyChange vtable，005EEE90保存整数，005EEEB0经00533190写科技+218等级。第四轮production_and_research.txt:40也区分int等级与独立进度表。此为该版本静态读取路径证据，不是Dillen规则已获批准或运行观测；未新建逆向会话，未改hoi3_code。
+- 本批新增型号来源／组件校验已编入既有CheckResearchConditions，但窗口尚未进入该测试。没有本批可交互窗口、截图或保存续跑PASS，原建设截图仍为旧证据。所有并行子代理已关闭；未修改原生GUI几何、渲染或原始型号／历史文本，未提交Git；第八轮其他实际欠项仍待完成。
+
+### 4.77 第八轮：历史科技小数接线与日更新预算阻塞（2026-11-15）
+
+- 用户未同意舍去小数，要求小数参与科研。315项历史科技字段改为显式Decimal暂存；新增内容初始化program拆分`floor(value)`等级及`fraction*100`百分比，负值拒绝整笔事务、清空输入Object并置已初始化标记。选研将未选进度转入原队列、删除map键；取消保存队列当前进度。原文、通用整数解析、Kernel和已有每日科研公式不改，内容包摘要由实际FileCatalog重算。
+- 证据边界：本轮复核exe SHA仍为a742e7ff65d90c1195f437431aa5eb4fbfdc2d1fd8ddaf7e86fcc96a0eb2ec47。既有listing/005e.asm:17283、:17849及00a6.asm:11701、00b9.asm:9649，配合decomp/0053/00533190.c:19，证明历史整数读取后写+218、未写+228；不能推出最终进度必为0。`00532230`／`00532430`分别读取／写出等级及独立进度，第二个数的Q15读取不证明历史`3.5`自动拆分。因此本次保留小数是用户指定Dillen规则，不是声称该二进制已经证实相同行为；未启动新的逆向会话，未修改hoi3_code。
+- 首次窗口失败是新测试的日期假设错了：基础GER3.5和JAP1.5分别被1935.12.1的4、1935.1.1的3覆盖，1936快照不应还有50%。测试改为对照1933／1936两个日期，不改历史应用顺序。重复初始化检查用`commit.Changed()==false`及revision不变，而非要求一次成功空事务连命令序号都不变化；失败事务与保存重载仍检查逐字节一致。
+- Release全量构建通过，最终应用目标构建`round8-fractional-research-build-5.log`；最终基础集中`round8-fractional-research-regression-final.log`为84/84、25.67秒。CLI `round8-fractional-research-startup.log`显示1936世界已启动：27043实体、154594组件、107848关系、4机制。旧损坏来源、未解析引用等缺口照常保留，未用补零或删字段放行。
+- 接线窗口日志`round8-fractional-research-1933-final.log`通过真实3＋50%／1＋50%、入队移动、重复拒绝、取消还原、重选、重载，以及负值回滚；型号获胜行和嵌套条件检查通过。`round8-research.bmp`／`round8-research-country.bmp`为22:54生成，截图显示JAP未选进度submarine_torpedoes=50。该版截图状态提示残留最后一个预期拒绝夹具，后续代码已在专项结束显式改为测试结果提示；这两张截图不作为后来新增日投入检查通过证据。
+- `round8-fractional-research-1936-final.log`通过日期覆盖、科研接线、外交／海峡和陆战／撤离／RNG重载，随后建设日更新失败：Algorithm instruction budget was exceeded。没有生成本批建设WINDOW PASS，不把旧round8-construction图片当新证据。
+- 为确认不是只保存数字，进一步在既有科研窗口测试中加入真实JAP领导力分配、24 tick、进度增长和重载续跑，不注入科技、进度或资源库存。`round8-fractional-research-daily.stderr.log`明确失败：`daily.dalgorithm:2277`，instructions=63999434，上限64000000。位置属于单位科技属性刷新中的light_cruiser燃料读取段，发生在整笔日更新完成之前；尚未确定累计预算的主要来源，不将这个位置直接称为完整性能根因。没有提高预算、屏蔽日更新或伪造科研增长，实际日投入和建设仍未验收。
+- 原生普通窗口复核命令为`--world 1933.1.1 --subject JAP --session`；`~`→`economy JAP`展示未选50%，可选研／取消。严格research-smoke保留日投入失败检查，普通窗口可启动不等于完整周期可玩。军品、补给、运输、战略战等其他缺口仍在第八轮，未迁出。只读审查未发现本批小数接线阻塞问题，所有子代理已关闭；没有Git提交或地图／GUI几何修改。
+- 最终普通窗口PID27792已保留，标题为Dillen Round 8 - Historical Research - 1933 JAP；Win32可见标志与Responding均为true，visible.stderr.log为空。系统未允许切到前台，焦点校验后没有发送全局键盘输入；需要用户切换到该窗口自行执行economy JAP。visible.bmp为未通过复核的桌面裁剪，不作为字段显示证据；有效的50%字段图仍是前述22:54专项截图。
+
+### 4.78 第八轮调整范围收尾：查询开销与显式停用网络（2026-11-15至16）
+
+- 用户明确批准“封存已验证部分，余项分类移交”；较大机制欠项按主备忘录§4.5.9归第九至十三轮，不自动启动下一轮。保留旧失败记录，不把修改验收范围说成原范围已经全部完成；没有Git提交或标签。
+- 日更新首个通用瓶颈：每次Aggregate复制整个frames数组，并计费frames.size()+1；生成的实际内容拥有大量互不相关上下文槽，嵌套聚合被无关槽数放大。Runtime改为RAII FrameCheckpoint，只记录首次修改的槽及其原值，Aggregate／Graph返回时恢复；filter、predicate、graph_from、edge_cost和聚合迭代写入都经过BindQueryFrame。预算按真实保存／读取工作消耗，没有提高64M声明或加入游戏业务。
+- 现有semantic_query_scope_probe扩展：固定2048预算、额外65536个无关槽时结果与指令消耗相同；嵌套Aggregate／Graph重用外层槽，累计距离55且前后主体相同。保留原有低预算拒绝及事务检查。首次构建使用了C++20 map.contains，已改为C++17 find；最终完整Release构建round8-closeout-build-3.log成功，既有identity遮蔽warning未扩展修理。
+- 仅优化Frame后，1933日更新失败位置移动到补给区域扫描（round8-closeout-research.stderr.log:daily.dalgorithm:3462）；网络本身仍未闭合。获准缩减后将原生world实体mode/status显式设为deferred/deferred_round8_checkpoint，并在日算法中保留明确状态，不让flow_ready开启，不伪造满足率或扣库存。初次复测仍失败在3467：初始化initialize_supply强写network覆盖实体配置，现已移除该覆盖，仅在内容选择network时设置awaiting_daily_tick。
+- 1936联合测试另在daily:1976耗尽预算（round8-closeout-construction-final.stderr.log）。单位有效属性刷新共30处为“全体组件所有者→筛选为已知unit”，形成无必要的全表扫描。改为named unit，比较该组件必需Boolean字段与自身；组件缺失仍产生Missing而不匹配，不补默认值或删除资格条件。8处transport用weight_ready、22处supply.unit用demand_known；内容字段含义及公式不改。
+- 未完成网络的区域扫描、静态基础值覆写科技有效值、七处有效港口容量literal=no、空运／到达消费者等并未修完；第九轮启用前必须处理。封存配置仅停用flow／convoy／consume，单位属性、现有经济、生产／科研仍真实执行；不能把这次日更新通过推广为network模式可用。逆向已有证据与仍缺实现的区别保留在docs/round8，不重开逆向或改动hoi3_code。
+- 停用配置首次真实日更新越过预算阻塞（已用15700199指令）后，在旧船队入口4520被require_trigger拒绝：该入口原要求flow_ready为真，即使网络明确deferred也会执行断言。给船队外层增加“仅非deferred模式进入”声明，保留内部flow_ready强制检查；不是把尚未准备好的network放行。原verified日志保留这次失败；verified-2记录新增声明少一个右括号的文法失败，已修为多行平衡块，不改解析器容错。
+- 两个原生内容包按当前FileCatalog有效源重算，非手抄expect值：native_country_content 19源，摘要a60218d4ac5aa5e2736db80bf8bfc553d197013069ba22745cb4d639f921579d；country_mechanisms 8源，最终摘要5c171747f53b403c5365aaf7f957119ba993428617c9780901a5ed09477143e4。存档指纹已变，不承诺上批存档跨内容版本直接兼容。
+- 最终内容与应用上的集中基础回归round8-closeout-regression-final-3.log为**84/84、25.62秒**；前次28.73／25.61／26.50秒和旧25.67秒不作为最终结果。现有GUI、世界、历史、保存、图查询、事务等集中运行，不新增逐业务探针。真实世界科研与建设窗口另行验收，不把84项基础回归当作窗口已完成。
+- 最终科研窗口round8-closeout-research-verified-3.log通过：1933历史50%在24tick实际投入后为50.24%，两次从同一存档续跑逐字节一致，取消／重选保留新增进度；deferred状态及days=0/flow_ready=false断言成立。专项最后恢复1933初始世界，截图显示未选50%且stockpiles仍仅原始manpower；显示缺失项未被测试补齐。23:58:41生成两个实际GL截图并已查看，PID37248可见且响应；stderr为空。没有把前次verified失败或普通session当成本次PASS。
+- 1936 verified-3通过港口、历史科研、外交、海峡、陆战／撤离及基础建设投入后，因旧测试仍期待state=blocked而失败；当前内容在失属／失控时已经声明blocked_site。仅同步这一断言，不放宽暂停、进度保持或完成检查。关闭旧研究窗口后，最终应用构建round8-closeout-build-4.log成功；verified-4重新运行两个完整专项，未删除联合检查或另造简化探针。
+- **最终两窗PASS（11月16日）：** research-verified-4再次通过50→50.24%及全部研究检查；construction-verified-4通过2405条港口连接、日期历史、条件绑定、外交／海峡、自然战果＋显式撤离，再通过建设批量／暂停恢复／完工与逐字节重载。5708省land_fort由0到2，合并两层项目最终形成两项installed、production为空；保留1936.1.3、tick48、revision252。库存10000／实践9／临近完工值为显式夹具，不是自然等待162天。
+- 最终GL证据research*.bmp时间00:11:25、construction*.bmp时间00:16:48；两组共四张，科研原生模板与国家状态、建设省份与国家队列已复核。状态条均为supply=deferred/deferred_round8_checkpoint，省份uninitialized/connected=no明确不是补给结算结果。最终PID26996／34880的路径均为本仓库Release事件测试程序，Win32 IsWindowVisible与Responding均为true，两个stderr为0字节。窗口保留供`~`控制台复核，不把仍运行窗口的进程状态说成exit=0。
+- 最终源码检查无新增diff空白错误；未修改渲染／GUI几何、原始国家历史或逆向文件，所有并行代理已关闭，未提交Git。该批封存为调整范围工作树checkpoint；完整补给／军品／运输按主备忘录§4.5.9移交，未自动启动第九轮。
+
+## 4.79 第九轮依赖与人物命令集成（2026-11-16）
+
+- 本轮允许补历史引用的缺失科技、并行实施后统一集中验收；没有修改hoi3_code、原始人物／国家历史、地图或GUI几何，没有Git提交。
+- 66项均从TFH找到，补入315项目录；目录数量及包摘要按实际FileCatalog更新。科研新增路径同时同步准入和daily两处，未删除条件。
+- 首次真实装载发现production.dsource的新增部件验证含空Effect Block；改成all＋唯一Definition门禁，包住真实后续写入，不能用空操作通过编译。失败保留于round9-window.err.log。
+- 第二次装载发现科技可选字段直接用于Effect trigger时Missing为不确定；改用Definition Scope存在性过滤，只对已有贡献累计。未改变通用Missing／Fault语义。失败保留于round9-window-2.err.log。
+- 第三次独立数值对照发现ic_efficiency=0.025与既有Decimal两位存储的差异。投影改为事务内万分位Integer累积，汇总后一次量化；测试独立按既有fixed_point契约计算预期，不调大容差。未改Kernel精度、源数值或参考规则文件。
+- 第四次1933真实科技对照通过315定义／146国／37项贡献及缺口／回滚／重载，但无符合“已任职＋rank=1师指挥官”的样本。改用1936人物日期，允许真实未任职人物显式任命，不造人物或修改历史rank；保留round9-window-4日志，不冒称全专项通过。
+- 最终应用构建round9-window-build-4.log通过；基础回归round9-regression-final-2.log为84/84、26.29秒。实际FileCatalog冻结round9-source-catalog-verified.log退出0，154型号及JAP型号430行获胜来源保持一致。
+- 所有包摘要由当前有效源重算，未关闭校验；最终真窗口、保存续跑及图像证据待写入此节和游戏开发概览。子代理均已结束，未自行标记整轮完成。
+- 人物初次任命成功后的重复调用没有业务写入，但旧测试要求整份存档完全相同，忽略了成功空命令仍消耗通用提交序号。核对KernelRuntime::ApplySemanticTransactionCore／ApplyImmediateCore后，仅将幂等断言改为effects.commands为空、世界revision及任职关系不变；真正的保存重载＋同样明确命令续跑仍要求逐字节一致。未改内核提交日志或人物资格门禁。
+- 最终应用构建最初误在链接完成前启动了旧可执行文件，触发LNK1104；已关闭核实路径的测试进程，等待round9-window-build-final-2.log明确退出0后才重启新版。旧final空日志不作为验收证据。
+- 最终round9-regression-verified.log为84/84、26.36秒；round9-window-verified.log与round9-research-verified.log均有最终WINDOW PASS。1936完成315定义／146国／37项汇总及CHC真实将领任免／晋降级；1933真实日投入50→50.24%，两日期嵌套研究条件与保存重载通过。没有删除失败用例或用假角色替换真实人物。
+- 最终四张GL图于14:13:02／14:13:03生成，球面地图、原生Event模板及同一世界查询已复核；1936 PID46020、1933 PID20532均Visible／Responding=true，verified stderr均为空。两个窗口恢复各自初始历史状态后保留，约7分14秒完成集中同步专项，不承诺该耗时满足最终游戏性能。
+- 本批依赖与人物命令通过不等于第九轮整轮通过。network仍deferred，非科技修正／库存路由／军品完整装配／海空与占领情报等余项仍在第九轮；此时补缺失空军定义及最小静态修正读取尚待用户答复，后续授权和实施见§4.80。无Git提交。
+
+## 4.80 第九轮空军与历史修正读取（2026-11-16）
+
+- 用户批准只补实际OOB引用的缺失空军，TFH优先且不覆盖；新增9份，既有58份兵种和参考文件保持不变。`is_rocket`只是静态字段，不作为火箭结算已完成的证据。
+- 法律增加七组30项Definition、结构化保留allow和指定日期选择。`laws.txt`反引号获单独批准，仅删除一字节；两处位于allow外的total_ic保持原位、未解释成门禁或修正。未实现换法、政治交互或AI。
+- 静态冻结首次因通用static_profile未声明具体Definition类型而拒绝新字段读取。改用已有Object表达式校验部长Definition类型后读取职位字段，没有加入Kernel强制转换或业务特判。`round9-read-catalog-freeze-2.log`及最终`round9-read-catalog-final.log`均退出0，154型号原获胜来源不变。
+- 新读源只发布法律、现任职位类型及有效Event Modifier的五项小计，`complete=no`；未知任职／法律保留missing，未接战略资源／难度／triggered等来源单列。没有把小计灌入要求完整值的军品或港口接口，network仍deferred。
+- 初版逐国增加初始化ContextProgram，两个真实世界装载超过原基线。对验证过路径的测试进程取调用栈，看到`ApplyContextProgram → ApplySemanticTransactionCore → WorldQuerySnapshot`释放整份ComponentStore。Release无PDB，使用同一组已有obj/lib重链接MAP定位；新旧EXE的.text均为5448704字节，SHA256同为B7DA8E5AB4939BAD6CD1BF8184DC392A7F27496CB43B53A9ED05B476DE2A8589。诊断工具、MAP、原栈留在忽略的build-render中，不改参考工程。
+- 据此将新增初始化改成单个world主体、内部遍历国家的原子事务，不再增加146次整世界快照。每国显式refresh仍保留，每日正文仍在原事务里执行；未修改Kernel快照或放松失败门禁。新世界批预算2000万，小于原146国各100万的总额；日预算未变。首次慢进程已关闭，空日志不作为通过证据。
+- Release完整构建`round9-read-build.log`通过；最新集中`round9-read-regression-final.log`为84/84、26.05秒。实际FileCatalog刷新并核对24份挂载包摘要无差异。
+- 重启后的两个专项已通过新增依赖检查：1936有31个、1933有20个真实历史wing引用新定义；两日期均有30法律、680条选中法律，任职贡献分别681／679。146国五项独立数值对照、缺选中法律撤回／恢复和逐字节保存重载通过；缺项用例是隔离夹具，不修改历史原文。
+- 最终`round9-read-window-final.log`与`round9-read-research-final.log`均有WINDOW PASS；原科技／CHC将领／科研重复条件及1933真实50→50.24%日投入复验通过。四张GL截图已检查，时间分别15:06:29／15:06:07。最终PID31680／41628路径核实，Visible和Responding均true，两个final stderr均为空；保留恢复后的初始世界供手工操作。
+- 最终24份包摘要复核无差异，针对本批文件的diff空白检查通过。首次慢进程、旧14:13截图及首批回归数字均非本批验收；最新84/84耗时26.05秒，两个窗口从重启到截图约7分48秒／7分26秒。同步专项仍占用UI线程，未宣称启动性能达标。没有改变Kernel、原生GUI几何、渲染或参考目录；未提交Git。
+
+## 4.81 第九轮库存路由与运输到达增量（2026-11-16）
+
+- 用户确认新局显式normal，不新增难度界面。新增17项战略资源静态定义与历史矿藏引用，只读核对参考的+678为有效倍率、同类取max；未以矿藏数量代替可用倍率。完整港口生产者仍未闭合，不启用network。
+- 三项并行核对中，非零部件部署发现动态Definition字段访问和事务内复用重算的通用缺口；生成的按兵种展开副本已撤回，原非零门禁保留。是否补两项通用能力已发问，尚未作为已实现。另两项在内容声明内补实际终点／承运关系清理及源／目标库存池记账，隔离验收使用原语义声明，不复制公式冒充真实玩法。
+- `round9-closure-catalog-first.log`定位海外回运Object表达式用了错误的literal成员语法，改成semantic field条目；第二次发现.dstatic/.ddefschema单文件只接受一个root，难度政策和修正Schema拆为独立文件，不改解析规则。
+- 第四次冻结报告daily未知Component字段；实际为难度读取依赖country.control的layout没有列入native_world required_components。只加入契约，不给国家创建默认AI身份。随后定位movement两条cargo写入在尚未绑定cargo的origin作用域，移入真实cargo遍历内。`round9-closure-catalog-fifth.log`最终退出0，154型号及既有430行获胜来源保持一致。
+- 完整Release构建通过。新增隔离库存测试误用了不存在的AlgorithmQueryKind::ComponentOwners，改为现有ComponentType；`round9-closure-window-build-final-2.log`退出0。最终集中`round9-closure-regression-final.log`为84/84、27.31秒；不是旧26.05秒结果。
+- 24份挂载包摘要由实际FileCatalog重新核对无差异。为不锁住标准构建目标，窗口使用同一最终EXE的忽略目录副本dillen_event_round9_read.exe和dillen_event_round9_integration.exe；未改源内容装载路径。早期PID47416仅启动后关闭，不作为验收证据。
+- 最终`round9-closure-window-final.log`通过新增运输到达／库存池隔离专项及原集成检查；`round9-closure-research-final.log`通过1933真实科研50→50.24%和重载续跑。两日期均核实17Definition／46处矿藏、normal中性与hard缺身份不推算。运输夹具恢复原世界，库存测试使用独立运行时，不将隔离输入当作历史初始化或完整补给验收。
+- 新四张GL截图均已检查：1936为20:32:32，1933为20:30:40／41；最终PID28612／23860均Visible及Responding=true，两份final stderr为0。两个窗口分别恢复各自初始世界供操作，启动至截图约10分16秒／8分25秒，同步专项仍占UI线程。标准EXE与两个运行副本SHA256均为F2343BD4E5EBA87B375540033BAD2622EB75C8FC1A22509744C7AF1CF1168D68。旧15:06截图及PID47416不作为本批证据。
+- 已修难度来源仅显示ref数字的问题，查询解析政策／修正Definition的文件及行号；本批不声明已知玩家／AI的所有难度分支都已真实验收。24份包摘要最终复核无差异。未改地图／GUI几何、Kernel、原始参考目录，未提交Git；第九轮整体仍实施中。
+
+## 4.82 第九轮动态Definition读取与同步属性重算（2026-11-16）
+
+- 用户批准两项最小通用能力。`definition_fields`保留类型化引用与重复List，显式numeric模式；可选动态String key按slot投影单字段，避免对315项科技反复复制完整宽Schema。复制深度、字节及节点均受预算约束，缺值不补零；不提高131072调试事务预算。
+- `apply_effect`绑定期展开成既有IR：一次捕获入口参数、局部名称隔离、同事务读己之写、循环及膨胀预算拒绝。补齐graph.from、neighbors、取消目标等名称处理；没有新增运行时业务opcode或调度路径。
+- 首轮集中80/84：三项为新增内容后包摘要未更新，另一项为新增诊断码未登记。同步实际FileCatalog摘要及诊断白名单后83/84；新增native_event_session正例暴露参数捕获Missing。根因为生成quoted Token文本误带引号，修复键名构造，不删除自校验Trigger；原失败目标复验1/1，然后集中复验。
+- 内容复核发现支持字段表曾为空，可造成空结果ready；补显式47字段表，并要求字段表／输出非空。发现付费属性缺键仍有静态回退：门禁前移，删除20处回退；legacy无部件／全零且无provider结果路径保留。未增加每tick的单位全目录扫描。
+- 第一轮1936真实窗口已走过付费属性的0.97／25、伤损／来源不变、国家科技独立、预算及错误输入回滚检查，随后全零部署失败：world.instance_sequence初始0，而部署直接以0作为实例ordinal。只修生产声明两处为`next + 1`、保持原事务计数推进；不修改通用正整数实例身份契约，也不伪造夹具计数初值。该失败运行不是窗口通过证据。
+- 最终Release收拢`round9-generic-build-final-5.log`退出0；`round9-generic-catalog-final-3.log`实际冻结成功、154型号来源不变，24包摘要一致；最新集中`round9-generic-regression-final-3.log`为84/84、27.00秒。29.13秒与83/84均为中间批，不作为最终记录。
+- 最终`round9-generic-window-final.log`通过新增付费属性、同步零级部署、非零拒绝／原子回滚、重载及原运输／库存／科技／将领检查；`round9-generic-research-final-2.log`通过1933真实50→50.24%日投入与重载。两个窗口专项均恢复开局，没有把隔离已付款记录当作自然生产结果；没有完成新付费属性的陆战交火专项。
+- 四张新GL截图均已查看：1936为22:40:43、1933为22:36:42。最终PID27992／35936均Visible=true且Responding=true，stderr均空并保留；源与副本EXE SHA256为DCBA92813A740B434A0A33FCCC51F6159956D76189E31F2E3D32E3A3D016AF3E。22:28:45启动至截图约11分58秒／7分57秒，同步专项占用界面线程，不能作为通用规模性能通过。前序失败窗口、旧截图和中间回归均不替代这批结果。
+- 非零部署仍受最终组织度来源门禁；本批只验实际部件小计与既有消费者，不扩展政治、完整经济或AI。逆向目录只读，地图及原生GUI几何不改，未提交Git。
+
+## 4.83 第九轮实际生产者与冻结条件引用集成（2026-11-18，进行中）
+
+- 经用户确认，新增最小`context_condition`表达式及`missing_predicate_true`布局白名单。复用冻结ContextProgram、当前事务视图和预算，隔离Scope／角色；递归深度32，缺程序、错误角色／类型严格Fault，Missing／Empty不当false。不是新解析栈或业务opcode。
+- 编译中修正StringView显式构造及测试optional.subject访问。`round9-final-build-6.log`退出0；第一轮77/84、第二轮80/84均为中间结果。新增诊断码登记、动态身份测试语法、officers复合筛选／空校验块，以及预览与测试漏装载operations/officers依赖修正后，`round9-final-regression-3.log`为**84/84、25.65秒，15:00:11结束**。
+- 真实目录检查发现新增声明的`filters`误装AND／OR、重复filters和`effect_body`属性；按既有IR语法修为where／合并比较／body，不为错误声明扩展解析器。并行交接中的军事与占领代理归属曾误派，已暂停核对并重新分派，保留已落盘合法修正，未回退整文件快照。
+- `round9-final-catalog-7.log`真实解析仍失败于原生Triggered文件未闭合块。用户授权四处括号和`global_money=-0.25`最小修正、重复数值后项覆盖；布局已显式声明后项覆盖。编辑工具因GBK字节拒绝补丁，未转码、未修改参考目录，已请求在正确工作区路径按原编码保存。核对时文件仍为47664字节、2026-09-25时间，不能把口头确认当作磁盘已修。
+- 实际组织度与手工33夹具分开验收；正式部署必须同步重算军官／法律／任职／科技／生效修正／Triggered来源。新窗口用例已补军官、分兵、经验阈值、政策／观察国情报、返回基地、无治疗和保存续跑，但本批真实窗口尚未执行成功，不能写WINDOW PASS或沿用11月16日截图。
+- 本批未提交Git。地图渲染和原生GUI几何未改；第九轮仍实施中，缺口未擅自移交。后续实际目录冻结、窗口、保存续跑和最后摘要核对待补，15:00基础回归不是所有在途源码的最终证明。
+- 用户再次授权自行保存后，用受原文件SHA约束的字节修复脚本保存五处批准改动：47664→47675字节，GBK与未修改字节保留，LF不改写；旧文件保存在忽略的build-render目录。修改后SHA256为`DA9513D2F47D9ED4E707937927911A22126A0E1421D1E57FBD66B7862A03CCF7`。`round9-final-catalog-9.log`已经越过原文解析，不再将GBK源文件列为当前阻塞。
+- catalog10定位到补给startup七处Object字面量语法错误；catalog11捕获编辑中嵌套operator未闭合。暂停并行新增行为、先交接稳定声明再集中解析，未为错声明放宽解释器。用户批准命名空间批量冻结，根规则显式选择`dillen.triggered`，不维护修正ID名单；新增通用代码的集中构建进行中。
+- 命名空间增量集中构建`round9-final-build-7.log`退出0；`round9-final-regression-4.log`为84/84、37.38秒。精确命名空间匹配、新程序自动入选、显式ID重叠去重、重复／空／未知命名空间拒绝、依赖闭包和指纹用例均包含在既有测试中。catalog12已越过补给文法修复；刷新挂载摘要后，catalog13定位到原生布局尚未绑定的17处exists，正在按既有用户定义补齐，不增加新规则。
+- exists按既有契约补齐；国家移交和控制变更现在先核验国家＋叛军控制边总数，再分类型移除旧控制边，避免留下双控制者。原所有权／active规则不改。已有native_event_session回归新增独立叛军夹具、两类接管／歧义回滚／字节重载与exists判定，build8/regression5为84/84、26.52秒。
+- catalog15将缺失程序ID定位为地下set_spread，根因是country/native来源根却声明native/前缀；修正后catalog17发现8个生命周期文件及2个实体／静态定义文件放错模板目录。将它们移入既有algorithms、mechanisms、definitions、spawns、entities、static/definitions目录，不增通配解析捷径；身份和内容不改。
+- catalog18的Semantic IR编译错误丢失行号，补透传原issue.sourceSpan并输出未知字段名；catalog19准确指向daily:1663:512的local_ic。根因为两个绑定竞争同一static_modifiers.txt而仅一份被选择，合并Definition块到既有economy_base绑定后，catalog20开始严格导入先前被忽略的数值字段；当前需补齐对应静态Schema，不能删除字段绕过。
+- 新编译诊断测试最初误用了legacy语法（regression6／7各83/84），已改为实际Semantic Effect语法。build12退出0；regression8为84/84、24.83秒，含源行号保留用例。上述测试不等同于全部原生目录冻结或新窗口验收；空Triggered块true已获本次确认，仅在该布局声明。
+- catalog20后一次性核对15个静态块，补齐5个真实数值字段、无默认且不扩消费者。catalog21／23分别修正军品内联与军官／人物初始化的EntityAny→明确类型选择，保留恰好一个匹配与原门禁；catalog22的5处异类型控制关系union改为分别计数相加，不放宽Kernel关系端点约束。catalog24实际全目录冻结退出0；catalog25额外逐一验证112项Triggered定义对应的冻结程序，154型号来源检查保持通过。
+- 16:04:47启动本批1936／1933专项，PID40044／45412，副本EXE SHA256=`76D4417173E4E1B867BFE9C5FB4E7577780E8267D62CC760DE91A84B1C6E8745`与构建产物一致。两份窗口日志前缀为round9-final-window-1与round9-final-research-1；当前仍装配／运行，未确认Visible或WINDOW PASS，不以Responding=true但MainWindowHandle=0冒称窗口已打开。
+- 上述两进程随后均因军官全世界初始化条件不确定而退出，规则声明位置`native_world.druleset:218`；不是窗口已经显示。`round9-final-regression-9.log`最新84/84、25.93秒。缺失OOB／兵种引用仍应保留可追溯缺口，不能造军官池或放松必要运行字段来绕过启动失败；正在核查初始化程序对缺失资料的显式分支。
+- 根因已定位为无OOB国家缺少`history.fields.oob`却直接object_get；`officers.dsource`加入逐层object_contains门禁，维持source_unavailable／incomplete_unit_definition且不生成池。16:16:53以相同EXE重跑window-2／research-2，PID52804／27328。仅为本次空块规则补入既有native_semantic_binding回归，build13退出0、regression10为84/84／27.92秒；显式空块true仍保留主体门禁，非空未知操作符仍严格拒绝。
+- window-2／research-2越过军官初始化，随后在人物经验初始化耗尽预算。根因为每个缺经验人物再次枚举全部人物按ID过滤；改为entity_type一次遍历＋原缺经验筛选，保留原200万预算和严格初始化操作。catalog26完整冻结退出0、regression11为84/84／27.42秒。
+- 16:22:55重开window-3／research-3（PID49800／45004）。1933专项在16:31:12生成两份新GL截图、stderr为空，RESEARCH WINDOW PASS；16:31后PID45004 Responding=True、HWND11669496，标题Dillen Round 9 - Research Dependency Integration。截图round9-research.bmp及round9-research-country.bmp已查看；进程留窗，不声称已退出0。
+- window-3通过READ／TECHNOLOGY／COMMANDER后报“no real country officer state initialized”，根因为新增测试使用Entities(country.identity)／Entities(commander.state)，而该API按EntityType非组件查询。更正为country／commander，缺值字段断言同步为实际Null槽，而非不存在的字段指针。未改变军官门禁，装配器元数据status／assembly_status／node_count均已核对一致。build14退出0；16:33:41以副本SHA256=`D89B24E2C1360299532D11EFAD14F584C1B66968D80F1F00FA7AEE664C6BFE48`重开window-4，PID28444；保留已通过的1933窗口，不重复同一源码的科研验收。
+- 静态预审又发现harness误将“提供器成功发布不完整状态”断言为事务拒绝，以及用三位raw比例直接比较两位Decimal存储。测试已核验ready=false、missing_organisation_inputs、空最终值且不治疗；正式部署的拒绝／回滚门禁不变。数值oracle采用现有量化函数，民兵采样排除非国家所属和双归属。未改producer业务规则。window-4是被主动终止的过时测试，不计通过；build15退出0，regression12为84/84／26.32秒。
+- 16:40:21重开window-5，PID35824，副本SHA256=`396D63657E4608830BC1FBCF36CBF6CE545BB92C3F301BC425C34B5DA6ACCA37`；1933的PID45004继续保留。概览的本批小节已收拢为最新结果，中间失败与排错细节留在本节，不再将其混作当前进度。
+- window-5越过军官初值核对，在split_troops报definition_fields字段名预算耗尽。核算仅需officers却投影整份兵种定义，改用现有key=officers；缺字段仍走明确constructor零值分支，悬空引用／错误类型仍报错，四次前后刷新与守恒检查均保留。catalog27退出0、regression13为84/84／26.06秒；native_unit_content摘要更新为`8476d434379f96fbfdd4900007ee521f5b60d970c2909f735ee22681921cd9be`。
+- 16:49:47重跑window-6（PID17052，同build15副本），16:57前再次因实际分兵Semantic expression预算不足退出；原测试命令预算仍为131072。未提高预算、未砍条件、未伪造成功。READ／DIFFICULTY／TECHNOLOGY／COMMANDER均PASS，完整SPLIT／GROWTH／PAID COMPONENT及后续专项没有PASS。下一步应先量化分兵剩余遍历成本与原子回滚，而非据84项基础回归声称第九轮收尾。
+
+## 4.84 第九轮军队倒戈与前置生产者接线（2026-11-18，进行中）
+
+- 新倒戈状态、围困／评分／每日入口、单接收方转移、真实陆路可达查询及完成战斗历史由内容声明实现。仅扩展通用`aggregate reduce=collect`和算法内`apply_effect`复用，禁止在Kernel加入国家／围困分支。
+- 补给的旧`carried`实际为到达回执，不能冒充库存。分设`carried_stock`与`carried_capacity`及就绪／日期字段，未确认的初始库存和容量生产仍显式unknown；评分不把未知当零。逐成员校验非负值、真实正分母和日期，防止错误成员被整圈总量掩盖。
+- 源级核查修复了四项易误判：整数日序除法会先四舍五入，改Decimal提升后floor；远处总部的子部队不能被算入本地外围；未知通行前沿不能被当不可达；控制移交后后续圈必须刷新路由。共同参战一方与“只是非敌方”分开，visited按圈和主体登记，不为每个师独立抽签。
+- battle历史关系最初落在未挂载的`relations/`而非`relations/schemas/`，catalog2拒绝未知关系。移动到已有挂载目录后catalog3／4退出0，112项Triggered程序及154个型号检查仍通过；不以空配置规避错误。
+- `round9-defection-build-1.log`／`-2.log`／`-3.log`均退出0。regression1为81/84，三项实际包摘要未同步；按FileCatalog更新后regression2为83/84、31.09秒，唯一失败为新增`.dalgorithm`内联Effect测试缺Subject入口。补显式Subject外层与诊断、不改捕获／回滚／重载断言，`round9-defection-inline-recheck.log`为1/1、1.85秒。最终集中84项结果须另记。
+- 关闭已核对路径的旧科研窗口PID45004。21:57:20启动1936 CHI `round9-defection-window-1`，PID53312，build2副本SHA256=`EF907FA2BD162401EBC33FAE7E509E24A03A95149B368C7ADAC24EB0827A224C`。窗口通过READ／DIFFICULTY／TECHNOLOGY／COMMANDER，以及新增评分和单接收方转移；后两项均为明确隔离输入，不是自动围困／并列均分的端到端证明。
+- window1随后仍因真实分兵指令预算耗尽失败，没有最终截图或整合WINDOW PASS。`collect`已经消除军官来源反复List追加，但不得据此声称剩余分兵开销解决。给命令拒绝诊断增加Source ID／行列及实际预算，继续定位，不提高预算或删守恒。
+- 额外核查发现动态部署／load_oob新节点未初始化战斗历史，倒戈退战只删边且下一tick转cancelled，未发布已结束记录；正在复用既有内容入口修复，不伪造损失／胜者、不调用撤退消灭。
+- 携行库存生产契约及最小单位能否继续拆分已异步询问，未获答复前保留显式缺口。其余第九轮实际缺口不删除、不转后续轮次，也不把新输入结构或基本回归当作完整机制实现。
+- 22:20:59启动window2（PID53116），build5副本SHA256=`CCF8C065042777D5850D1FFA2FBF600E6646EF1318AE71DCE7BD381A2EC3CA35`。此前catalog5退出0，集中regression3为**84/84、25.74秒**。GUI标题先标明正在集成检查，不再测试中显示第七轮旧标题。
+- 联合专项改为每项恢复同一初始世界后继续收集失败；最后只要存在失败仍抛错退出，不输出整合PASS。window2通过既有读取／科技／任职、新评分及单接收方转移、运输到达、库存路由与科研绑定；运输和库存仍为显式隔离夹具，不能视为完整活跃补给网络。
+- window2收集三项真实失败：分兵在`source=582:84:23`的Definition投影耗尽131072；最终组织度负例期待了错误的missing状态；情报到期专项检查的某个tick算法超预算，单凭测试标签不能认定是情报算法。为后者追加实际算法ID、Source行和instructionsConsumed诊断。
+- 组织度负例实际保留对象但修改complete／日期／来源，正确状态为`incomplete_or_stale_organisation_inputs`；只修测试状态期望，保留ready=false、最终属性为空、伤损不变和正式部署拒绝检查。并列转移测试另核对完整叶单位、同国唯一父节点、指挥官身份／余数及军官守恒，尚未获得本批PASS。
+- 核查修正倒戈输入读取：最终组织度键是`paid_effective_attributes.max_organisation`，而非部件小计的`default_organisation`。这项在window2冻结之后修复，旧评分／直接转移检查不覆盖自动gather路径。
+- 用户后续确认最小团／旅保持完整，正在实现并列分配；不再列为待回答。按其要求重新查逆向：phase08§6的005BED80实际转入省库存，phase05§4的005BB950从该省池扣取；单位保存满足率。原生tfh与Dillen定义均为SUPPLYPOOL_DAYS=15（本体30不混用）。已询问是否明确用整圈共享省库存去重计算S，不能按“随身池”标题凭空制造部队私有库存。
+- 最新答复已批准共享省池。删除未投用的私有carried_stock／capacity字段及转移快照，保留真实arrival receipt不变；gather按省去重、国库别名再去重，按regiment当日日需×15计算分母，总部不重复计入。供给生产者明确发布inventory_initialized与demand_day；没有强行打开deferred网络或造初始库存。
+- catalog6的静默失败经过通用最深节点诊断定位：父gather的图Scope误写require_trigger=yes却缺trigger，catalog7／8定位到624行；一次短上下文补丁误命中另一相同行，随后按完整片段恢复原门禁并只修目标。catalog9再发现多接收方生成器把字符串.text变为裸词undefined；恢复完整战斗收尾块而非删掉业务。catalog10最终退出0，112条件程序／154型号检查保持通过。
+- 新解析诊断保留64层限制，新增明确require_trigger缺trigger、最深Effect失败和调用来源；未放宽语法或绕过校验。regression4为83/84、28.85秒，唯一失败是新增诊断未登记冻结清单；补白名单并验证真实解析的code、唯一Error及原文span后，build11退出0，regression5为**84/84、26.56秒**。
+- 23:15:42启动window3，PID35496，副本build11 SHA256=`E6BE3062363DF077068B3490ECF26F16BEACCD59C28AAAFEB748F76D578A2610`。本批新增共享省池／国库别名去重、总部排除、过期需求拒绝、可达但零库存拒绝倒戈，以及并列接收方转移检查。仍是明确隔离输入，自动围困和完整物流不能从这些检查推定；实际窗口结果待本批日志。
+- window3已通过DEFECTION INPUTS（省池去重、两省同国库去重、真实叶需求2+3乘15、父节点不参与、回执999不计库存、未初始化／过期拒绝、陆路通但零库存不满足倒戈、逐字节续跑）、评分及单接收方转移；既有读取、科技、任职、运输／池路由及科研检查通过。23:35前整批失败退出，不能作为最终留窗。
+- window3剩四个失败已分别定位：并列夹具硬选JAP但其军官源未就绪，改为从真实已初始化国家中稳定选取第二接收方；真实split的有限诊断运行用137289条成功，超过正常131072，诊断世界已恢复且正常测试仍报失败，内容优化去除重复单元素包装／投影、不加预算；sources空对象负例触发provider先读取缺成员的Missing，改为先检查来源成员与provider/evidence再读取；tick实际失败为daily算法8877422303883899217、source4:4879、63998143条，位于陆路可达列表逐项追加，不是情报expiry。后两项保留缺项门禁和64m日预算。
+- 测试窗口新增仅对显式keep-smoke-window的失败保留：标题写Integration FAILED、退出码仍1、截图写round9-rejected而非成功证据，不输出WINDOW PASS；无keep参数仍失败退出。用于本轮检查，不能用“有窗口”冒充验收通过。
+- build12退出0、catalog11退出0，regression6为84/84、26.28秒。23:38:21启动window4（PID37980）后，源码复核发现倒戈在陆路已经证实可达时仍展开整圈、最后才由gather拒绝。将同一个必要条件前置为“当日已证实unreachable”后才展开，未知仍记录缺口；没有把低库存当断补。旧window4于23:39:30在装载阶段终止，不计验收。catalog12退出0后，23:40:07重开window5（PID53344），build12副本SHA256=`81925241A34070F259D2B2313A4B98CB9D5268BC15AA18FD1C88E23F103CD0C6`，等待新实测。
+- window5通过评分／共享输入／单方及并列倒戈，完整叶身份、父子关系、人物余数、控制权／军官守恒与重载均通过；真实split131编制377节点在原预算内通过，23国军官就绪、123国来源缺口。regression7为84/84、26.56秒。旧图列表平方开销已去除，但daily仍在possible图计算耗尽63999980条（source4:4885）。非零部署也失败，消息却复用上次“committed”，根因为Require两个实参的求值顺序；已拆开调用与消息构造，不弱化断言。
+- 11月19日00:03:27生成round9-rejected.bmp／round9-rejected-country.bmp，后者已查看：球形地图与同世界查询正常，面板初始值已恢复。PID53344随后Responding=True，标题Integration FAILED - Inspection Only；不是完整验收PASS。
+- 图查询继续优化只跳过没有实时country.force_node目标的国家；保留所有国家的失效清空、所有邻省通行、reachable与possible两图及64m预算。build13／catalog13退出0；旧窗正常关闭后，00:05:29启动两组剩余失败集中重验recheck1，PID40948，build13副本SHA256=`8F814CDBDE7E474347AB9B2234539463C42F6C4F9FB9FF3911699357B04D4A85`。显式recheck入口仅跑已有paid与tick组、输出REMAINING CHECKS，不冒充全部场景重跑。
+- recheck1通过OCCUPATION / INTELLIGENCE：日预算不变，推进边界、观察方隔离、记录替换／物理到期、回滚及重载均通过；不是完整占领经济／雷达／叛军验收。剩余非零部署已获得真实错误：Definition字段读取超131072预算，source599:30:16、消耗131070；旧“committed”确为测试消息求值次序，不是事务成功。regression8为84/84、26.14秒。
+- 诊断Source ID不能直接当FileCatalog TSV行号：helper当前workspace599是历史Oranjemund文件，与运行时native布局来源不同，不据此归因该历史文件。继续按实际部署调用链排查重复目录扫描／字段投影；未修改原文、未放宽缺项或预算。失败窗口正常关闭，集中构建下一版有限量化诊断；诊断若使用更大预算仍恢复原世界并保留正常预算失败，不当验收通过。
+- build14／catalog14后，00:23:18启动recheck2（PID34508，SHA256=`5B472F101E25D65B6FCEB2214C6009BFEBC60CC1C13D1EB87FA188F3ECD940D2`）。量化记录为DEPLOY committed=0、135862条、required Trigger不满足；正常131072仍失败。两处试探优化没有构成修复证据，均已撤回：尤其从political_values逐层复用贡献值会复制大型Object，不能因少一次静态投影就声称更快。原按key投影本来只复制一个数值。
+- 撤回后native_unit_content摘要与catalog13逐字相同，来源缺项修复及已通过倒戈／分兵／日更新优化保留。最终catalog退出0、112/154检查保持通过；`round9-defection-regression-final.log`为84/84、26.23秒。focused diff --check无空白错误，仅现有LF/CRLF提示。没有Git提交，未修改原文编码、地图几何／GUI布局或逆向目录。
+- 关闭recheck2失败窗后，00:39:30以build14副本打开普通`--world 1936.1.1 --subject CHI --session`交互会话，PID43088，日志`round9-defection-interactive-final.log/.err`。这是无夹具的初始世界检查窗，不输出完整玩法PASS；装载完成后的实际可见性另记。仍将非零部署及完整物流／海空等列为第九轮未完成，不擅自移交或封存整轮。
+- 00:46:13核实普通会话PID43088可见且Responding=True、stderr=0字节；标题明确改为`Dillen Round 9 - Shared Pools / Defection Inspection - Incomplete`。00:46:50按实际窗口物理像素截取并查看`round9-defection-interactive-final.png`（1622×956），原生CHI模板及球形地图正常同屏。首次桌面捕获因DPI虚拟坐标偏移已被正确截图覆盖，不以那张偏移图当证据。保留本窗口给用户检查，不声称未完成的非零部署／自动围困／完整海空与物流已通过。
+
+## 4.85 第九轮生产、整圈倒戈与新增内容集中集成（2026-11-19）
+
+- 本批继续第九轮，未获授权移交余项，未提交Git。只读使用已有逆向成果，不改hoi3_code／参考版本、地图几何、GUI资源或原文编码。
+- 真实CHI生产来源缺52004部长：经用户确认，新增独立原生静态Definition，来源为参考TFH国家资料中的同ID记录，不覆盖现有人物或转码GBK原文。
+- 零级和非零级生产统一调用最终组织度生产者，取消零级直接写基础组织度的旧路径。正常预算仍131072；recheck5的放大量化在140509条提交成功，仅是定位数据，诊断后恢复世界，正常预算仍失败。
+- 成本修正改为最后一次发布organisation.snapshot，避免每次更新小计时复制整份来源快照；保留陆／海／空全部完整性校验。曾尝试仅校验当前军种的做法已撤销，不能描述为最终优化。
+- 增量冻结先后暴露refit／modernization空EffectBlock、List的非法element属性、Any主体不能传入typed Effect、静态资料Any引用不能直接definition_fields等错误。改用真实后继Effect门禁、合法List、显式主体类型与唯一静态定义匹配，没有添加noop或解除来源检查。
+- 主工作区`round9-completion-freeze-main-2.log`退出0，112个Triggered条件程序和154个型号／获胜来源检查通过，24份挂载包摘要已核对一致。隔离snapshot1／2的中间成功不能替代此结果。
+- `round9-completion-build-all-2.log`完整Release构建通过。第一批误选全101项得到90/101，失败包含施工中的摘要／Schema错误；`dds_image_probe`另有3009与旧3006数量断言不符，未修改贴图或该无关断言。第二批按原84项加实际地图模式回归集中复验，不把旧84/84作为当前结果。
+- 新完整倒戈用例从真实世界副本构造明确隔离拓扑，检查全陆缘／空陆缘／缺陆缘、全部海缘／缺海缘、零概率和缺需求。实际每日检定不改种子、不抽中为止重试，运行结果需分别报告自然转移／未转移；不冒充历史自然围困或完整补给网络验收。
+- 13:27:43启动build-all-2副本`dillen_round9_completion_7.exe`，PID46448，运行`--world 1936.1.1 --subject CHI --round9-smoke --keep-smoke-window`。日志为`round9-completion-window-7.log/.err`；装载、最终窗口与运行结果在本节后续补记，不以进程存在代替通过。
+- `round9-completion-regression-2.log`最终85/85、384.60秒；实际map_mode为381.70秒。window7的整圈自动倒戈7/7通过，日执行4411873～4419382条、同日55条；两次正概率抽样225000/1000000均得到607535而未转移，未改RNG。明确计划的单／并列转移另行通过，不能拼成自然命中证据。
+- window7仍失败四组：共享输入夹具要求叶直接带位置；零级正式部署150101条超131072；运输空路径触发合法返航而旧断言只接受blocked；库存路由测试仍从旧daily块抽取。保留错误日志，不改写为成功。
+- window8修正实际OOB的继承位置夹具后，共享输入和日边界通过，部署仍150101条失败。窗口7／8正常关闭，不保留旧PID作为当前窗口。
+- 生产完整性门禁仍保留陆／海／空三支。每支先独立核对真实目录计数，再复用已核对的catalog_size比较evaluations；已知Schema Decimal字段用类型化字段存在检查代替动态字段投影。没有删条件、放宽Missing或提高预算。window9实际诊断降至132274条，仍超正常131072；量化后恢复世界，正常失败保留。日边界组再次通过，窗口9正常关闭。
+- 基础兵种字段的三次动态投影改为事务内单元素集合捕获一次，空Object仍保留元素，全部缺项／科技／输出检查不变；没有持久缓存。主目录freeze4退出0，112/154仍通过；build10退出0。
+- 修正运输测试时不取消合法返航：检查returning/moving、真实基地和正距离路径、原位置留载、无到达回执、库存／权属不变及保存重载。库存测试改为编译已挂载的game.supply.network/run_supply_convoys并提取原机制块，保留原库存／预算／回滚断言。
+- 14:02:35启动build10副本`dillen_round9_completion_10.exe`，PID44656；`--round9-recheck-smoke`现覆盖共享输入、付费部署、运输、库存路由、日边界五组，不冒充全套重跑。最终结果后记。
+- `round9-completion-regression-3.log`85/85、370.72秒；地图模式370.70秒。选择严格复用regression2的85项，使用Start行读取名单；初次结果行解析因空格差异只取82项，数量门禁直接停止，未运行缩水集合。
+- 只读核对地下消费者测试：现有occupation组没有地下record或非零驻军夹具，日界成功不证明新增长／侦破／扩散执行。后续须在既有窗口函数集中覆盖实际属性来源、0.1兵力／1.0组织门槛、数值省份ID回退、日去重及RNG回滚，不增加逐字段探针或以旧PASS代替。
+- window10共享输入、运输返航、库存路由和日边界四组通过；零级部署也已越过正常预算门禁，但非零部署量化134284条，仍超3212。旧附加诊断用game.events调用内部organisation操作符而报undefined，掩盖真正的原始预算错误；删除这条无效的二次诊断，保留全事务有界量化、原世界恢复和正常失败断言，并新增正常成功的指令数日志。
+- 最后一次局部去重：在paid_sources和paid_components校验后捕获各科技的兵种块，原未知字段检查／逐属性求和／缺基础值检查复用同一事务内投影。民兵样本原24×7次求和投影变为7次，不跨部件缓存军官／国家修正，不改变来源身份、持久字段、预算或Kernel。
+- 最终build11／freeze5退出0，112条件程序／154型号检查通过；24份实际挂载包摘要一致。`round9-completion-regression-final.log`为85/85、375.32秒，实际地图模式375.31秒；没有把全仓101项称作全绿。
+- 14:17:51启动新版副本PID39320，SHA256=`18F604789DB1038FED7BE6F422A8D920A82EC3E867E75D5670ED8BF0CD6FEA76`。window11五组全部通过，stderr为0字节；正常零级122260条、非零123086条，预算仍131072，实际最终组织度12.75。独立公式33与真实部署值分开；completed项目和购买等级仍是隔离夹具，不是完整军品付款验收。
+- 五组为共享输入／外围、部署、运输／返航、库存路由、占领情报日界；输出明确`REMAINING CHECKS PASS`，不冒充全套window7重跑。14:30:03的`round9-recheck.bmp`和`round9-recheck-country.bmp`来自实际GL读回；前者已查看，原生CHI模板正常。测试结束恢复初始世界；窗口仍保留，不宣称进程退出0。
+- 最终实际窗口`round9-completion-final-visible.png`已查看，Visible=True、Responding=True，标题Remaining Checks。负例最后一次Rejected曾残留于UI状态行（不是整批失败）；仅通过实际只读地图点击与国家检查刷新界面，没有隐藏日志或修改世界。选中省份5355，entity833526706655676210，world revision仍393；随后回到CHI资料。PostMessage不驱动实际光标的尝试未当作有效地图选择，最终以实际光标点击结果为准。
+- 本批验收修复完成，但第九轮整体仍未封存。完整补给／海空任务战斗／改装周期，以及新地下消费者和战斗经验的实际场景仍有工作；没有转交下一轮。overview仅保留最新结果与边界，过程中间失败集中留在本节。
+
+## 4.86 第九轮新增生命周期接线与完整窗口核验（2026-11-19）
+
+- 本轮只继续第九轮，未提交Git、未移动逆向目录／改地图或GUI几何。旧PID39320已正常关闭。用户确认自行补充原生资源初值；缺supplies、fuel、crude_oil继续保留缺口，不把逆向临时构造零值或测试库存当开局状态。
+- `round9-closeout-freeze-1/2.log`暴露Effect展开累计工作超过1048576：同一不可变callee的词元只收集一次，并把改装旧／新报价改为同一语法体上的有序双次执行。保留深度、工作量、调用数和运行预算，不通过抬高上限掩盖问题；回归新增重复展开局部名隔离。
+- freeze3暴露空运Graph起点List元素类型不明；freeze4暴露最终组织度Graph目标上的非法后筛选。分别显式标注引用类型、移到合法外层门禁；freeze5/6通过，112个条件程序、154个型号。24份来源包摘要已重新核对。
+- `round9-closeout-build-6.log`完整Release构建成功。首次回归因内容修改尚未同步指纹失败，保留`regression-1.log`；最终`round9-closeout-regression-2.log`为85/85、375.11秒，map_mode375.10秒。不是旧批次结果，也没有宣称全101项通过。
+- 15:30:23启动完整窗口PID50596，副本`dillen_round9_closeout_6.exe`，SHA256=`3F281BEF4923CDD9CD4196D9A63592EFBE48D3E8A3B26195A77F62EEFEA3714F`。日志`round9-closeout-window-6.log/.err`。分组失败仍继续后续组并恢复世界；同步测试期间窗口不处理输入，不把已出现窗口当验收完成。
+- 真实资料、科技、人物任免及分兵通过；自动倒戈7/7测试通过，两次22.5%抽签均607535未命中，observed_transfers=0。单／并列转移及军官守恒由明确隔离计划覆盖，不能称自然倒戈分支已观察。战略七日账本、护航需求及实损回执消费者通过，输入路由／覆盖标记为明确夹具，不代表真实破交生产者完成。
+- 完整新增组发现测试错误：付费部件错误限制必须无历史型号；生产锁定实际CHI编制不存在的garrison；升级调用未挂载的game.events；将领只找直属任职；地下机制在首次create前被要求Active。集中修正测试选样／真实生产者准备／真实create推进，不填经验、库存、部件或伪造机制状态。新增`--round9-closeout-smoke`集中复验这五组，未修改的组保留完整窗口证据。
+- 另有真实缺口：完整补给begin在原131072预算耗尽，尚未到库存就绪检查；源码一次执行全世界来源／需求／拓扑，不是某个已定位Aggregate公式错误。空运缺真实carrier／库存／当日需求；空战缺实际敌对同位编制及完整当前修正。生产／战斗还缺历史经验与型号等真实输入，不能将所有失败都归因于等待用户补资源。
+- 完整window6最终为11/19通过、8/19失败，原世界恢复；`round9-closeout-window-6-visible.png`已查看，球形地图正常、Responding=True。最初关闭后两秒仍在清理，并非死锁；随后确认正常退出才启动新版。
+- `round9-closeout-build-7.log`成功，仅重编测试修正，不修改已冻结内容。16:04:46启动五组集中复验PID47992，副本`dillen_round9_closeout_7.exe`，SHA256=`3C7567D04EA905D58C52E2EF97BB3DF3608CBF4B9F500AFA25B454D2E139A6EE`，日志`round9-closeout-window-7.log/.err`。未复验组仍引用本批完整window6，不声称19组全部重跑；最终结果继续追加。
+- window7为1/5通过、4/5失败：零级部署122378条，非零123204条，正常131072预算下通过、不治疗、回滚和重载一致；没有适用的实际无型号历史叶，因此新无型号正例明确UNCOVERED。生产仍无满足资料门禁的CHI改装候选；其余暴露共用测试编译器只查NativeSourceDocument、不能选择已声明但无实例文件的纯操作符库，以及战斗夹具同样过早要求所有机制Active。
+- 修复测试编译入口从已有共享NativeOperatorLibraries选择纯声明库并保留其嵌套库上下文；未知库仍拒绝，不增加游戏专用分支。战斗夹具在克隆上走真实首次tick，再隔离调度，不伪造Active。地下首次create已在window7实际成功（tick1）。build8集中复验，游戏内容及freeze6指纹保持不变。
+- `round9-closeout-build-8.log`构建通过；16:17:04启动PID18008，`dillen_round9_closeout_8.exe`，SHA256=`C4A4EA7217FC6CBDBECB05A33AC7F4117FB501A8E0A5C4405562C62A77E145CC`。旧PID47992正常关闭；本次只复验受影响五组，不重复已通过的战略统计夹具，也不把未修复的补给／空战输入失败隐藏为成功。
+- window8最终1/5通过、4/5失败，初始世界恢复。部署零级122378条、非零123204条通过；不存在适用无型号真实样本的分支保持UNCOVERED。改装实际候选资料不完整；升级234次真实单位刷新已执行，但没有可支付升级的有效已安装部件候选。没有填假经验、部件或IC。
+- 战斗夹具首次实际tick创建6个机制，隔离时暂停5个；从CHI转选真实CHC攻击方，attacker=833975463224391、defender=105315751858545903、commander=13324083039662738614。总部技术刷新54031条成功，但unit10073967798430802722为historical_model_mapping_missing。地下首次create成功，技术刷新60200条成功，但unit921888537268075861同样缺型号映射。因此本次没有战斗驱动成长或地下扩散的成功运行证据。
+- 16:36:18截图`round9-closeout-final-visible.png`显示原世界、1通过4失败和球形地图，Visible／Responding均true。实际鼠标选中省份9778（entity1862282285243723574，owner/controller均FRA），revision仍393，截图`round9-closeout-final-map.png`已查看；再点击原有控制按钮打开1001，`round9-closeout-final-event.png`已查看，CHI原生模板及CSV正文正常，未执行选项。标题仍Integration FAILED - Inspection Only，保持失败退出状态；保留PID18008给用户检查。
+- 本批最终状态：底座85/85、冻结112/154、完整窗口11/19与受影响五组1/5分别报告，不合并成虚构的全绿结果。游戏内容在freeze6后未变，build7/8只修测试入口／生命周期准备。定点diff --check无空白错误，仅既有LF/CRLF提示；未提交Git，六个子代理均已停写关闭。第九轮仍未封存，原型号／经验初始化、补给分批预算、真实物流／海空／战略生产者继续留在本轮。
+
+## 4.87 第九轮阻塞移交与第十轮外交开工（2026-11-19）
+
+- 用户新授权将第九轮阻塞移交第十四轮并启动第十轮，主备忘录§4.5.12和游戏概览登记R14-01～07；上节“不移交／留在第九轮”仅为当批历史，不改写旧失败结果。第十轮自身完整外交／conquer任务没有被自动移交。
+- 只读取既有参考009B80C0及phase_04停战报告，样本SHA见总索引；未启动新逆向、未修改hoi3_code。军事通行方向直接依据用户条件／效果词条，复用已有关系，未引入Kernel业务。
+- 首次`round10-build.log`成功；`round10-source-freeze.log`拒绝给predicate_body附加argument_case（该属性仅为Effect现有能力），删除不受支持的声明，Trigger沿用显式大写tag；没有为大小写便利扩展解析器。Effect仍沿用已有大写规范化。本次无原文编码改写。
+- `round10-build-2.log`通过；`round10-regression.log`20/20，6.11秒，涵盖语义绑定／Scope／事务／持久化／原生GUI与架构来源。不是旧85/85重报，也不是101项全量回归。
+- `round10-source-freeze-2.log`成功，112个Triggered条件程序和154个型号；唯一内容变化层native_rhineland_events的指纹为335fa1200b5f5845c5f59391305dc089105fce3a198d21822ba501127c4741e1。未修改其余23层指纹。
+- 核对路径后正常关闭旧PID18008。启动新版PID18676，`dillen_round10_diplomacy_2.exe`，SHA256=A115E18BDBC5C6C67A707A81CAC11D5F6AFD0AA123ECBE70838E63725D1CAA4B，参数`--world 1936.1.1 --subject CHI --round10-diplomacy-smoke --keep-smoke-window`。日志`round10-window-2.out.log/.err.log`；窗口结果待本批实际完成后追加，不能把进程启动等同于验收通过。
+- 窗口17:44:33完成HISTORY／ACCESS／PEACE／DIPLOMACY和GL帧检查，全部PASS，stderr为空。历史加载约六分钟，集中事务／存档测试期间同步执行短时不响应，结束后恢复Responding=True；没有结束测试或跳过负例。最终逐字节恢复初始世界tick0/revision393/27052实体。
+- 自动帧`round10-diplomacy.bmp`已查看，原生CHI模板、CSV正文及地图均正常。实际可见窗口`round10-final-visible.png`已查看；再用真实鼠标点击既有Open native Event1001按钮，`round10-final-event.png`已查看，Visible/Responding均true，未点击选项。保留PID18676，不宣称持续运行进程退出0。
+- 增加CTest登记`native_diplomacy_window_check`，`round10-test-registration-build.log`通过，原程序与运行副本SHA相同；本次未额外再跑一遍该CTest，实际窗口即上述保留版验收。20/20相关回归、内容冻结和窗口结果分开报告。
+- 本次没有改Kernel、地图、GUI几何或GBK原文；`git diff --check`仍报告source_layout中早已存在的production_share／research_allocation行尾空白，不为此改写无关大文件。未提交Git，未创建子代理。完整附庸／流亡／阵营后果及conquer仍是第十轮未完工作，不能因通行／离战切片通过而宣称整轮完成。
+
+## 4.88 第十轮收尾边界与正式交互复验（2026-11-19）
+
+- 用户要求第十轮收尾；源码核对确认尚有完整附庸、吞并／流亡、阵营后果、贸易租借与conquer实质工作，不能把第九轮获准移交套用于第十轮。已询问是调整范围封存并具名移交，还是补完全部机制及R14前置；未获回复前不改归属、不标整轮完成。R10-01～05的实际关闭门槛和参考入口集中于`docs/round10/README.md`。
+- 核对009AA110实际调用004E7B00，inherit不是只换省份所有权；009AEBF0与effects.tsv对应release_vassal，执行体1474字节，不能把用户旧词条“无效语句”直接视为可用空操作。当前没有绑定这些效果，本批只验证其严格拒绝，不猜新规则。
+- 修正上轮README的样本锁定出处：SHA在phase_04/surrender_and_war_end.txt第3行，不在CURRENT_INVESTIGATION.txt第3行；总索引用途不变，参考目录只读。
+- 扩展既有窗口集中检查，不新增逐业务探针：六项未定义外交效果必须给出native_binding.effect_undefined，前置通行授予不能泄漏；1000140未冻结时调用必须拒绝，前置dissent和待选队列不变。新增正式Event1001／Decision new_deal原生按钮、过时操作资格重验、原子字段和保存续跑检查，结束恢复初始世界。
+- `round10-closeout-build.log`Release通过，`round10-closeout-freeze.log`成功（112个Triggered条件程序／154个型号）；本批未改游戏声明或包指纹。核对路径后关闭旧PID18676。
+- 18:23:48启动PID45224，副本`dillen_round10_closeout_3.exe`，SHA256=`321F05690DBEEFD0851B64DCEB5F35F168729F1640AB2B38832D263783895955`，参数仍为`--world 1936.1.1 --subject CHI --round10-diplomacy-smoke --keep-smoke-window`。日志`round10-closeout-window-3.out.log/.err.log`；85项集中回归为`round10-closeout-regression.log`，最终实际结果随后追加，不把进程启动算通过。
+- 本批85项集中回归最终85/85、382.57秒，退出0；24层冻结指纹与首批完全一致。window3各组PASS，但源码复核发现“重新打开Decision后沿用旧按钮ID”会被面板身份门禁提前拒绝，不能作为资格重验的充分证据。修正测试为取当前可见按钮的真实ID，并明确断言PreconditionRejected／NoMatch；旧面板动作拒绝检查另行保留，不改生产规则。
+- `round10-closeout-build-4.log`通过。旧PID45224正常关闭，18:31:23启动最终复验PID57172，副本`dillen_round10_closeout_4.exe`，SHA256=`D03480BAA1D62E6AC86D77FE2E4D96DEE7246429CE0E43B5E698B2C5BA15C335`，日志`round10-closeout-window-4.out.log/.err.log`。build4只修测试断言，85项基础回归对应的底座／游戏声明未改；本轮新窗口完整集中复验，不逐字段另开探针。
+- 用户已明确回复“封存已验收部分，余项具名移交第十四轮”。主备忘录§4.5.13、游戏概览和docs/round10同步R14-08～12，原R10-01～05编号保留追溯。调整后基线收尾不等于完整外交／conquer实现；不再用本节前述“未获授权”描述当前状态，第十一轮未启动。
+- window4最终全部PASS，stderr为0字节；18:38:47写出两个GL截图。当前按钮资格重验明确为PreconditionRejected／NoMatch；Event1001两次从同一初始快照提交均得到CHI neutrality97，Decision new_deal两次同样选择的存档一致，完成后所有测试修改撤回到tick0/revision393/27052实体。
+- 最终读取`round10-diplomacy.bmp`，原生模板／正文正常；`round10-closeout-final-visible.png`实际窗口截图已查看，球形地图正常，PID57172的Visible/Responding均true。运行副本和构建目标SHA相同。没有把持续运行进程写成退出0，没有把未实现外交的拒绝写成实现成功。
+- 主备忘录当前入口、原生集成checkpoint、游戏概览、round10说明和demo操作说明已同步最终封存范围。只改测试和文档；游戏内容／包指纹、Kernel、渲染、GUI几何、GBK及逆向目录未动。定点diff检查通过，仅既有LF/CRLF提示；没有提交Git或启动第十一轮。
+
+## 4.89 第十一轮同步策略调用与控制归属（2026-11-19）
+
+- 用户批准显式玩家／其余登记国家AI、可替换Dillen策略声明和最小通用同步Context Program调用。实现通过现有Parser／Semantic IR，不引入Lua ABI，不把新策略字段塞入Kernel业务分支。尚未获准缩小或封存第十一轮，经济／科研／外交提议／完整军事规划仍保留本轮未完状态。
+- `invoke_context`共享暂存世界、预算和RNG，重新验证完整入口条件；命令列表只返回一次，内层失败丢弃外层已有写入。目标／角色类型和悬空引用、缺失角色、未知入口、递归32层及预算负例进入现有semantic_query_scope回归；native_semantic_binding追加目标和角色表达式的局部Scope改名测试。
+- 首次generic回归退出7，原因为测试同时声明默认入口与命名入口，违反现有Context注册契约；拆成独立命名入口程序后通过，不放宽生产门禁。窗口测试首版编译失败是调用现有ApplyMilitaryCommand时误传具名map，已改回角色顺序vector，未新增宿主业务接口。
+- 内容冻结先后揭示单文件多component、entity_table不支持fields写法、航空invoke缺右括号和重复require air_return；均修正声明，未对解析器容错放行。控制组件先附着、ai保持optional缺失，只有明确玩家初始化才赋值。
+- 变化包最终摘要：country_mechanisms=`fa291e0e808c40a6ac2b7e69957a956488f3dd6e6b5c8992fb75e3e5cca63ee5`，country_contracts=`effdc4b8e867ed4f64948445dedaff4881ef429ee74cfc759aead10760ee315c`，native_country_content=`96de8ccf7e2eb3da2378a69461d44acc910df14af58f776552cdcd0eac77e264`。新增文件后重新生成FileCatalog，再刷新摘要；未用旧TSV漏掉新文件。
+- `round11-freeze-final.log`实际冻结通过，112个Triggered条件程序、154型号获胜来源不变。首批`round11-regression.log`为81/85，四项失败指向旧包摘要；修正摘要和完成全量构建后，`round11-regression-final.log`为85/85、357.37秒、退出0。不是旧第十轮85/85重报，也不是所有世界窗口均通过。
+- 第一版PID57264窗口通过归属、错峰、正式Decision及重载，但随后新增航空维护和加载后玩家缓存恢复，不作为最终证据。核对路径后关闭该窗口，20:00:27启动PID57228／dillen_round11_policy_2.exe；SHA256=`77F2D75C5643892BB1A62D2213BACCEAC39BEE1B3E08917C9AFD1518B588E6F8`。日志round11-window-2.out.log/.err.log；最终结果随后追加。原第十轮PID57172已正常关闭。
+- 新增CTest登记native_ai_policy_window_check；round11-test-registration-build.log通过，构建目标与运行副本SHA一致。实际保留窗口版不再冒称额外运行了一次自动关闭CTest；当前85项选组不包含这个长窗口测试。
+- 用户选择继续补查军事需求。只读listing及SHA匹配PE，证实008B7F80整数计数和输出累加，修正旧摘要“缺浮点公式”的归类；恢复008B9710的浮点分支、截断和常数，进一步定位基础设施派生量及战略资源加分。结果保存于Dillen docs/round11/military-demand-evidence.md，没有修改hoi3_code、重建Ghidra或声称运行观测。
+- 定点git diff --check通过，只有既有LF/CRLF提示；未改地图／GUI几何、GBK或参考原文，未提交Git。两次组合文档补丁因错误占位上下文被工具拒绝，拆分正确补丁后应用，未绕过apply_patch或转码。
+- 最终窗口于20:16:38完成并PASS，stderr为0字节，恢复tick0/revision394/27052实体。实际调度、正式new_deal提交、玩家／非活跃门禁、资格改变拒绝、同样RNG／保存续跑逐字节一致，原Event1001／Decision按钮和未定义外交边界复验通过。没有把航空缺输入查询当作成功返航，更没有把四类未实现规划算通过。
+- 已查看GL原生事件图、实际可见球面窗口与控制台截图；实际向验证路径的PID57228发送只读`ai USA`，offset=6／controlled=yes，updates=0对应恢复后的新局。Visible／Responding均true。截图为round11-policy.bmp、round11-final-visible.png、round11-final-console.png；最终窗口保留供用户操作。
+- 启动至全部专项约16分11秒，主线程同步测试期间不响应；复用现有round9-stack工具采一次调用栈（round11-window-stack.log），未解析出应用符号，不从裸地址推断瓶颈。随后日志正常完成，没有终止／跳过测试或把启动视为PASS。该耗时不是正常游玩性能验收。
+
+## 4.90 第十一轮按调整范围收尾与策略基线复验（2026-11-19）
+
+- 收尾核对确认经济／科研选择、外交提议、完整陆海空规划和AI事件选项仍缺实质实现，先询问是否调整范围。用户明确确认“封存已验收部分，余项具名移交第十四轮”，主备忘录§4.5.14及游戏概览新增R14-13～17；不将旧批次未获准移交当成最新限制，也不把移交冒充策略完成。
+- 修正通用`invoke_context`资格拒绝时只保留外层调用位置的问题：使用被调用条件的sourceSpan，消息保留调用身份。既有semantic_query_scope用例增加资格Fault来源812、内层RNG创建／推进只应用一次、后继失败丢弃所有写入和RNG；不新增逐字段探针，不加入国家／AI专用Kernel分支。
+- 窗口`ai TAG`改为读取权威字段后展开unavailable名称，显式区分ai_controlled与active；既有窗口专项新增每个实际缺口名称可见和玩家／AI区分断言。没有在界面另建策略状态、没有改原生GUI几何。
+- `round11-closeout-build.log`完整Release构建通过；按上一批同85个测试名称集中运行`round11-closeout-regression.log`，不用变动后的CTest编号误选。实际FileCatalog重新编译并冻结，`round11-closeout-freeze.log`通过：112个Triggered条件程序、154个型号，24层包摘要逐项与首批完全相同。
+- 核对旧PID57228确为Dillen副本后正常关闭；20:36:12启动PID58876、`dillen_round11_closeout_3.exe`，参数`--world 1936.1.1 --subject CHI --round11-policy-smoke --keep-smoke-window`。SHA256=`E2DBFB03816CC44DF59A75A3998E7278579B0C9C4DDD7C53AE22A522DF0E9543`；标准输出／错误为`round11-closeout-window.out.log/.err.log`。此处仅记录启动，实际验收结果完成后追加。
+- 本次没有修改游戏内容／包摘要、地图、GUI布局、原始GBK或hoi3_code；没有提交Git、没有启动第十二轮。定点diff检查无空白错误，只有已有LF/CRLF提示。一次多文件文档补丁因checkpoint行上下文不完整被拒绝，未应用任何文件；拆分正确上下文后完成，不转码或绕过apply_patch。
+- 集中回归最终85/85、376.41秒、退出0；semantic_query_scope及native_semantic_binding均通过，map_mode最后完成（376.39秒）。本组不包含长世界窗口专项，不能重复计数为第86个CTest通过；新窗口仍需等其完整事务／保存／GUI专项实际完成。
+- window3于20:46:05完成ROUND11／POLICY WINDOW PASS及两张GL截图，stderr为空，恢复tick0/revision394/27052实体；实际窗口可见且响应。`round11-closeout-visible.png`和原生事件截图已查看。实际输入`ai USA`后发现控制台只显示末8行，九行输出挤掉国家／控制归属首行；`round11-closeout-console.png`保留此问题，不能用字符串级断言冒充完整可见性。
+- 将同一只读查询压缩为四行（归属、调度计数、状态、缺口），新增输出行数回归；不改机制和字段。为避免将旧二进制截图当最终结果，重建窗口并集中复验；85项底座所对应代码和内容仍未再改变，实际新窗结果随后追加。
+- `round11-closeout-build-4.log`通过；核对路径后关闭PID58876，20:48:29启动PID4996／`dillen_round11_closeout_4.exe`，SHA256=`F3D1EE7292AB1D3671810B08CA4CE2B51FB0C58B5F9419DD074C6C4BE4878EA0`；日志`round11-closeout-window-4.out.log/.err.log`。仍使用同一集中专项，不改变正式事件／Decision或测试资格来加速通过。
+- 最终window4于20:58:28全部PASS并写出`round11-policy.bmp`／`round11-policy-map.bmp`，stderr为0字节。玩家／非活跃门禁、重复初始化拒绝、USA错峰、正式new_deal、资格变化、随机流／调度重载逐字节一致及正式Event1001／Decision原生按钮复验均通过；未知外交与未冻结conquer仍严格拒绝。
+- 已查看最终原生事件GL截图及实际`round11-closeout-final-console.png`；四行查询同时显示AI USA、ai_controlled=yes／active=yes、offset6和四类unavailable名称。PID4996的Visible／Responding均true，运行副本与当前目标SHA相同。验收结束已恢复tick0／revision394／27052实体，updates=0不是未执行过策略，不向用户留下验收改动。
+- 最终启动至专项结束约9分59秒；同步初始化／保存专项的时延不算正常游玩性能通过，也没有跳过负例。窗口保留供交互，长窗口不是重复计为第86项CTest。本次只封存已验收策略基线，R14-13～17仍未实现；主备忘录、游戏概览、checkpoint和round11说明已同步，不启动第十二轮或提交Git。
+
+## 4.91 合并轮正式宿主、声明资源与真实初始化排错（2026-11-19至20）
+
+- 后续实绩：最终基础回归87/87、460.40秒；world3通过且发现按钮标签未由原始Text命令输出，宿主按原按钮声明补文字，避免与已有列表标签重复。`round12-13-world-final.log`在610292ms完成27052实体、revision395并通过Decision／省份只读展示、保存重载；PID31248是该纠偏前版本。用户随后明确拒绝自绘前端，因此这些通过只证明旧宿主／数据通路，不构成新菜单几何验收。
+- 2026-11-20纠偏：原`temp_frontend.gui`包含`country_selection_panel/mainmenu_panel`，`menubar.gui`包含`menu/menu_panel/menu_save`，`core.gui`包含`console_wnd/console_entry_wnd`，`eu3dialog.gui`有`DefaultConfirm`。应用新增的自绘shell不是这些原生内容的完整实现，须撤掉；新声明只挂原始文件及绑定，资源缺项严格诊断，不靠拷贝坐标重画同名替代界面。
+- 纠偏集中菜单检查首次17/17仍未证明画面对齐：实际截图发现原生CENTER负偏移被现代inset居中规则再次扣去半个控件尺寸，背景被裁半、按钮错位；静态buttonText未按CSV键解析，显示`FE_*`。正式原生宿主现显式启用父锚点偏移坐标与静态文字本地化，根窗口和自动纹理尺寸分支使用同一规则；旧调用者默认行为保留，原始GUI坐标未修改。`round12-13-native-mainmenu-final.png`已实际查看，背景与中文按钮恢复原有布局；不能只凭无崩溃冒称视觉通过。
+- 原树的三个同名按钮不靠重画独立子窗绕过，补通用`widgetBinding.path`逐层唯一选择，旧无路径的唯一性检查保留，错误绑定整批拒绝；原生console行按既有entry模板实例化。原`impact`需LiSu32／GB2312、`FPS_Font`需Arial14／ANSI，增加匹配原GFX的显式供应声明与ANSI支持，不替换字体。`FindWindow`与Win32宏冲突在宿主解除，未更名GUI解释器API。
+- `round12-13-native-final-world.log`以370705ms建局后，在外交窗口暴露缺挂资源`GFX_checkbox_square`而退出，不能记为完整窗口通过。该精灵实际位于原`country_espionage.gfx`，增加同目录精确资产声明、同步包摘要，不换图片、不隐藏控件。随后将完整原生外交页纳入无需建世界的菜单资源预检，`round12-13-native-final2-tests.log`最终17/17、5.90秒；新的真实世界验证单列`round12-13-native-final2-world.log/.err`。
+
+- 新增`apps/game/dillen_game`，原生顶栏／Event／Decision条目／省份布局复用原`.gui/.gfx`和CSV；共享成熟`NativeMapView`，不改变三级边界宽度或几何。工作包仍属于第12–13轮，未授权封存或移交较大余项。
+- 首次全量构建后`round12-13-regression.log`为78/86。失败分别是内容／字体包摘要、interaction_adapter新增presentation_contract依赖未登记架构守卫、GUI精确计数随通用模板改变、system-font被误当bitmap，以及GUI集合误接受Value位置身份。按实际结构修正测试与适配器，不放宽身份／资源校验。原始44个bitmap与2个system请求分开校验。
+- `round12-13-regression-2.log`为85/86；最后的真实`map_mode_probe`内存涨至约53GB而主动终止，不能算通过。同期正式窗口PID58192也从约6GB增长到41GB，核对路径后终止。原因是资源初始化对增长的完整SourceMap列表逐省写入，事务保留每个中间值，产生平方级复制；未用提高预算、减少来源检查或跳过真实地图测试绕过。
+- 改为现有`aggregate collect/sum`，每资源固定次数写入；紧凑trace保存省份稳定引用和对应产出值，完整path/digest/历史状态仍由省份初始化来源追溯。fixture增加不同省份数量的写入次数不变、完整追溯、历史优先、控制权口径、重载／重复初始化和缺口断言；无Kernel业务或新聚合能力。
+- 加可选host初始化阶段回调，正式窗口线程安全显示阶段；不把显示进度接入权威规则。修复后`round12-13-world-2.log`372979ms完成27052实体、revision395建局，内存未再出现前述膨胀；随后顶栏绘制失败。真实缺项是`GFX_button_outliner`定义在未挂载的outliner.gfx；增加显式原生资源声明，不能用空纹理忽略。该次窗口仍记失败，不因为建局成功冒称渲染通过。
+- 集成省份面板时，`../../interface`payload被Package路径门禁拒绝；将原生dasset与payload同放interface，并用独立精确源层与manifest，不放宽路径安全约束。省份文字World Query补显式`result=entity`，避免错误继承world结果类型。未使用的完整外交窗口要求impact字体，宿主改为只收集实际挂载窗口及地图文字的字体需求，不凭空替换字体。
+- 核对counterarmysize.dds为384×64六帧并查看解码图后，仅更正缺失TGA引用。用户选择mountain_gun三层复用alpine_artillery，改的是内容资源路径，Sprite身份保留。原mapitems.gfx另有TGA缺项，未自行代换或宣称军牌层已实现。
+- 输入路由将菜单／确认／事件／控制台的模态命中与底层渲染分开；跨世界重置旧输入。慢tick完成后先发布并重建面板，再安排下一tick，防止连续Busy饿死界面。普通Event／Decision资格拒绝返回原因，不抛成自动暂停故障，遵守用户“事件不自动暂停”的新规则。
+- `round12-13-menu-13.log`菜单、字体、纹理及顶栏预检通过；`round12-13-build-final.log`完整Release构建通过。最终集中87项与新世界窗口单列日志`round12-13-regression-final.log`、`round12-13-world-3.log/.err`，本条追加时仍在运行，后续实际结果见游戏开发概览；不把旧85/85计作新结果。
+
+## 4.92 地球仪拖动与省份建筑内在尺寸（2026-11-20）
+
+- 用户反馈球体不动、建筑图标巨大。源检查确认正式省份面板使用原 `province_interface.gui/.gfx`；问题在宿主接线，不以修改原GUI坐标或全局缩放系数遮盖。
+- `main.cpp::Event` 将像素差除以1600／900再传给按像素工作的 `MapCameraController::Drag`。移除第二次归一化；不改成熟地图相机／渲染器。现有 `VerifyReady` 走同一Event路由，精确比较80×20像素拖动、释放后停止、滚轮、模态／省份遮挡、1280×720窗口坐标和相机恢复，不仅检查“数值非零”。
+- 建筑模板默认Sprite为 `GFX_provinceview_supply`，纹理64×64。旧宿主先解析模板再替换36×24建筑Sprite，故目标矩形错误。改为原生绑定 `item.sprite` 在模板布局前生效，保留原22像素行高、等级条坐标与三帧裁切。
+- 首轮集中为16/18：通用动态尺寸不加选择策略会改变CHI Event依赖占位图的既有图槽；另将新绑定命名为 `assets/bindings.dasset` 会在文件目录层遮蔽正式前端同名文件，暴露未隐藏子菜单的 `Arial12_headline` 字体需求。这不是需要新增替代字体。改为独立 `province_bindings.dasset`，通用 `spriteSizing` 默认 `declared`，仅省份建筑显式选择 `selected`。非法策略拒绝、绑定失败不部分生效，旧Event断言不改。
+- 曾按省份源ID登记30张专图，但用户得知1154个 `._provimg_*.dds` 实为元数据后要求暂不接图片区；本批已撤回新增图片资产／绑定／相关验收，保留原图与明确未接状态。不得把这块写成已完成。
+- 最终Release完整构建与18/18集中回归通过（12.16秒），日志 `round12-13-map-province-final-build.log`／`round12-13-map-province-final-tests.log`。真实世界窗口 `round12-13-map-province-final-world.log/.err` 通过：372008ms、27052实体、revision395，输入／十种建筑尺寸／只读查询／保存重载检查成功，错误日志为空；保留既有缺层诊断，不声称合并轮全部完成。新窗口使用无新控制台方式启动，不再堆积可见辅助终端；旧Dillen测试窗已关闭。
+- 实窗PID60864核对路径、可见且响应正常；仅PostMessage模拟拖动未造成可见旋转，不能拿该次截图冒充成功。改用系统鼠标右键按住／移动／释放，球体从非洲转至东亚，前后截图 `round12-13-map-province-fixed-before.png`／`round12-13-map-province-fixed-after-drag.png` 均已查看。程序SHA256为 `3287AA47330C7EE7166456974AE273086A8E8D470DE4113323AFA170DC8ACA59`。原生建筑纹理与背景另作只读解码核对，原DDS未修改，未恢复已撤回的省份图片接入。
+
+## 4.93 省份／选国原生绑定与实际参考进程对照（2026-11-20）
+
+- 最新用户指定中键拖动，§4.92的右键测试只证明旧错误绑定会动，不代表正确操作契约。本批仅改宿主按钮与负例断言，成熟相机数学和边界渲染不动。旧Dillen窗口正常关闭；不关闭用户HOI3进程，不增加可见辅助终端。
+- PID17912指向用户参考目录的hoi3_tfh.exe，SHA256为 `a742e7ff65d90c1195f437431aa5eb4fbfdc2d1fd8ddaf7e86fcc96a0eb2ec47`，启动MOD为Shower of Flowers5。Win32正常点击所得杭州省份栏与保留导出相互核对；不将线程快照或静态分析写成函数运行追踪，REA当前原生观测工具Windows不可用。
+- 专图优先／地形图回退见 `006de5f0.c`、`0072e710.c`；杭州5639的丘陵图运行版与Dillen哈希相同。西峰9202没有专图，但实际地形尚未验证。1154个AppleDouble不是1154张缺失省份图，图片区仍按用户要求暂停。原生建筑行背景噪点在参考实窗也存在，不擅改DDS。
+- 通用GUI绘制原先跳过maskFile；宿主现在绑定明确的旗图＋原mask/frame，验证原maskedflag.fx／maskedflag_greydown.fx并缓存合成图。原生负四分之一圈按参考Y-up投影转换为屏幕顺时针；非直角或异尺寸frame/mask带旋转明确拒绝，不冒称任意FX解释器。蒙版输入使用与draw_list一致的snapshot身份，避免误用文本编辑器的GuiInputWidgetKey导致悬停／按下永远不匹配；选中国旗的实际控件与绘制副本listName同步。
+- `adj`恢复邻接列表，`claims`恢复核心旗帜；通行类别未接时隐藏该类别图并记缺口。绿色／灰色标记按DDS像素核实而非猜帧。首批集中17/18：邻接Query的types裸列表被Presentation内容格式拒绝，改为既有两条单关系Query、按实体ID去重合并，任一故障不显示半套列表，不改IR。
+- 接原lobby后暴露缺少显式NSimSun12 GB2312供应声明；另一个LiSu impact_small供应高度误写18，原core.gfx实际20。按原定义补正后菜单路径通过，未换字体规避。随后集中18/18、10.28秒（`round12-13-native-panels-final-tests.log`）；这还是下项format修复前的二进制，不直接当最终结果。
+- 已查看 `round12-13-native-lobby-loading.png`：原书签背景／说明和蒙版国旗出现，但标题偏左。根因是解释器alignment别名缺少原生 `format`，不是原GUI位置错误；新增合法枚举读取、显式alignment优先级及负例，保留原坐标。最终集中与新版真实世界证据随后追加。
+- format新增负例起初误以为严格Schema诊断会令LoadSource立即返回false，实际既有契约积累LoadDiagnostics；只修新测试观察诊断，不改加载行为。该次17/18失败保留在 `round12-13-native-panels-final2-tests.log`。
+- 首个真实世界 `round12-13-native-panels-world.log` 在475434ms建局：27052实体、预览revision394；选国／Play、中键及右键负例、十种建筑尺寸、邻接点击、只读与保存重载通过。但截图仍暴露建筑列序、未建等级灰块问题，不把该二进制当最终版。
+- 已逐DDS核对正确列序，并从 `006dc380.c:294` 确认未建plupp应隐藏；三帧是绿色、棕橙、灰色，没有黑色空槽帧。以内容 `empty_level_visible=no` 隐藏未建标记，露出原底板，不改背景DDS或36×24尺寸。不能只因第三帧不是绿色，就认定它是未建等级。
+- 最终Release构建通过，`round12-13-native-panels-final3-tests.log` 集中 **18/18、11.57秒**；对应测试程序SHA256为 `3363A3F70D495B7375357D3C0AFD415BF8E511FA11EB6FAC32B116A0ABD3B3E3`。新旧结果分别记录，PID65548的中间建局主动中止，不计通过。
+- 已查看最终 `round12-13-native-lobby-final3.png`，书签与国家标题按原format居中。该截图在加载阶段，推荐国旗因Busy呈禁用灰色，不能以它证明就绪后仍为灰旗或冒称完整选国设置齐全。另一个无世界展示窗口43716因系统拒绝切前台，实际鼠标脚本在焦点校验处停止，未发送点击，不记录为实际输入成功；该临时窗口已关闭。最终世界输入仍由真实Event路由专项验证，随后追加最终窗口结果。
+- 最终 `round12-13-native-panels-final3-world.log` 全部PASS：385103ms、27052实体、预览revision394，玩家确认后不重建；中键像素差、右键不旋转、模态遮挡、邻接选择、只读、保存／重载字节一致通过；Decision4／诊断0、省份缺口9，stderr零字节。已查看最终省份截图，列序及隐藏未建标记与参考实窗相符；原省份GUI／GFX与Event GUI哈希仍与开工时相同。
+- 最终窗口PID14160可见、响应正常并保留；再次尝试系统鼠标中键操作同样因前台焦点拒绝而停止，未发送输入，不把它当作实际拖动证据。只有Dillen最终窗及原HOI3参考窗保留，没有新辅助控制台或Git提交。检查既有map_land_coverage_raster缺层诊断，不以本次界面验收宣称全部地图图层完成。
+
+## 4.94 邻接提示、原生省名字体、顶部旗及窗口比例（2026-11-20）
+
+- 顶部黑旗根因是缺玩家旗图绑定，不是原frame/mask坏掉；新增玩家source_tag Query与masked-sprite追加，原93×64框／蒙版／FX路径正确不乱改。ALG/MAD/MOR/TUN/LBY/FLL/RCM缺旗图，具名保留，不替换。
+- 原邻接icon此前刻意隐藏，本批读取声明且摘要校验的adjacencies.bin类型，结合权威Query海陆选择原GFX，提示使用PV_* CSV；类型缺失隐藏而非默认绿色通行。宿主此前根本没消费tooltip，补原ToolTip模板、悬停命中／延迟、按文本收拢maxWidth/maxHeight、原背景与字库，非战时通行判断。
+- `0084F570`的省名字体是tahoma_60→Arial45chi普通宋体／深灰；此前Arial16_black和16/12距离档为临时显示。`00855EA0`明确时间alpha增长但时钟实现／原秒数未证，1500ms为Dillen显式呈现参数。既有Flat状态只读门控，对称淡出按用户要求，不伪称原版完全等同；字库缩小改独立线性采样，其他帧纹理不变。
+- 本次参考进程PID17912及SHA与保留导出一致。REA本机UI工具仍不支持Windows，使用Win32窗口采集；后续焦点校验成功后进行了正常鼠标导航，取得`round12-13-hoi3-labels-land.png`细灰省名实图。早先海上截图不构成文字缺失原因或淡入耗时证据。
+- 拉伸变形根因在frontend Draw的width/1600、height/900分轴缩放，不是GUI设计尺寸。现统一min比例，并扩展逻辑布局空间保留原GUI锚点；鼠标命中、输入法、tooltip和地图文字逆变换同步，地图输入维持原坐标路线及中键约定。
+- 集中回归与最终世界窗结果在完成后追加；本轮中间世界加载进程在完善tooltip最大尺寸及验收取景／首帧设置时重开，未跑完的启动不计作验收通过。无逐业务探针、无新机制、无原文转码、未修改逆向目录或提交Git。
+- 最终`round12-13-labels-flags-ui-final4-build.log`通过，集中19/19（10.30秒）；`final4-world.log/.err`全部PASS、stderr为空，364132ms、27052实体、预览revision394。测试需先绘制确认后的首帧再检查旗图队列；省名取景选可见赤道陆地，不能在默认海面或不允许展开的高纬度把“无字”误报为字体失败。真实鼠标悬停得到完整邻接CSV提示，实际宽／高窗截图保持原旗帜和图标比例；近景细灰省名截图已查看。PID64460保留、1600×900、响应正常，19/19不等于完整合并轮完成。
+
+## 4.95 新省份专图绑定与字号调整（2026-11-20）
+
+- 用户新迁入1160张256×180 DDS（686张32位、392张DXT5、81张DXT1、1张DXT3）；全部通过现有解码器，不再沿用30张真实图／1154个AppleDouble的旧目录统计。一份PDN不装载，12个图像ID尚不在当前地图定义，清单见合并轮RESOURCE_GAPS。
+- 原`terrain`并非空白专图容器：它由原GFX缺省资源解析为256×152。本次只在原绘制队列位置替换采样图片，保留目标槽位、裁剪、透明度和后续overlay；通过显式cover裁切上下各14像素，不将256×180照片压扁，也不在队列末尾追加照片覆盖邻接／资源UI。
+- 选择依据只取`province.source_id`，内容声明目录／前后缀。无专图时清空并隐藏，重复选择恢复正确图片；不按国家、文件显示名或内部EntityId猜图。实际地形字段仍缺，不能借GUI缺省plains放行。
+- 省名字号16→24，原字库、深灰、线性采样、Flat状态门控及1500ms淡入淡出不变；不改变地图控制器、原GUI／GFX或图片字节。
+- `round12-13-province-pictures-build.log` Release构建通过；集中`round12-13-province-pictures-tests.log`19/19、39.49秒，含1160张实际解码与图片层级／尺寸／隐藏负例。
+- 最终`round12-13-province-pictures-world.log/.err`全部PASS、stderr为空，954832ms／27052实体、预览revision394；宁波源ID5623专图、有图→无图→有图切换、原尺寸与覆盖层、tooltip、只读及保存重载一致通过。首次等待脚本达到轮询期限时应用仍正常初始化，未结束应用或误记成功；继续等待直到完整PASS。约15.9分钟的启动耗时作为当前结果保留，不凭猜测修改无关历史初始化。
+- 已查看`round12-13-province-pictures-ready.png`与`round12-13-province-pictures-labels.png`，普通系统鼠标通过目标／焦点校验后展开地图；宁波照片与原旗／邻接覆盖层正确，津德尔省名字号已放大、仍为细灰字体。PID13064可见且响应，最终SHA256=`6F5B00FCEA6F1D0EB7471F44420903A74020621D4C0165DCF6C8133D886E778C`。只保留本次测试窗，无新辅助终端；未改逆向目录、Kernel、地图操作或原GUI/GFX布局。
+
+## 4.96 原生地形图、边界笔刷、共源高光与zoom（2026-11-20）
+
+- 本批前半完成权威地形派生／历史覆盖／Query与原GFX回退。`province_terrain_import` self-test、emit、最终check通过（14187省、11类）；原`province`表只加地形列，源ID、栅格和照片不改。详见`docs/round12-13/NATIVE_TERRAIN_AUTHORITY.md`。
+- 原图集以`8×方向码/255`寻址而非`code/32`；原FX有效格区不是整格。旧province／region纹理混合强度还在透明区保留了底色，导致多轨粗线。修正实际line shader的采样与alpha，保留三类线宽0.75／0.86／1，离线4096点截面从双强笔画变为单笔画。证据与当前GL之间的边界见`BORDER_SAMPLING_REVIEW.md`，没有改图集。
+- 用户随后的高光反馈暴露独立问题：raw ID黄色混色没有走province resolve，而原resolve只存RGB；土地长折线简化后的一轮Chaikin又把长边切走25%。移除土地Chaikin，改resolve为双ID＋一屏幕像素覆盖率，统一填色／环境／选中／拾取；不增加任何平滑、不改岸线和河流。原native FX是lookup增亮，政治近景约11／地形25的等RGB加亮，不是独立高光DDS。
+- 当前参考PID14632的SHA已重新核验为`a742e7ff65d90c1195f437431aa5eb4fbfdc2d1fd8ddaf7e86fcc96a0eb2ec47`。已正常鼠标点击南雄并截图前后，三点增亮约(10,11,11)、(9,11,11)、(10,11,11)，外省点不变。本轮没有注入或调用跟踪；静态FX、保留capture和当前屏幕证据分别标明。保留导出显示相机FOV约0.785rad、初始化值40，旧capture也记录过高度40；它不等于当前运行时下限，`minzoom`可改变下限。不凭此伪称Dillen参数是原版常数。
+- 用户另授权收紧zoom：仅原生宿主nearDistance从0.02→0.07，不改变通用控制器、中键／右键、滚轮步长、FOV或字号24。新实窗同区域不再放大到单省占据大半画面。
+- `round12-13-terrain-border-world.log`为中间版，381945ms真实启动并通过当时全部检查，但用户指出高光问题后不作为最终版。其外部3秒阶段计时保留，用于加载诊断；没有改性能代码。初始化科技历史／刷新／生命周期约占83%，未发现同日期预览→选国→Play重复建世界，具体成本及优化顺序见`STARTUP_COST_REVIEW.md`。
+- 最终Release全构建通过，`round12-13-highlight-tests.log`25/25、15.93秒。新增既有smoke的`--boundary-check`首次只有整幅对角线夹具未覆盖到AA，原因是跨63/64宽的简化长段触发周期回绕；改成跨度小于半幅、仍带阶梯的局部夹具，保持全部断言，`round12-13-highlight-boundary-check-final.log`通过。其范围为3种局部拓扑×2个zoom，验证颜色重建主导ID、拾取、白色高光、窄AA，另有CPU共源和0.75误差检查；未把此结果外推到跨半幅地图长段。
+- `round12-13-highlight-geometry-world.log/.err`最终全部专项PASS且stderr为空：398061ms、27052实体、revision394，读写边界及保存重载一致。二进制SHA256=`A3E222D3F9FE81817EF1484D446CB93B6A820F5EF198BD3E6F369DD7E17D69A5`，PID18612保留。系统中键／滚轮／左击大埔、安远已验证并查看同区域截图，蓝色地块选中仍为淡白增亮，不再变黄；country／province／region保持单线，没有此前长边切角带来的大片漏填。
+- 旧测试窗已按授权关闭，HOI3保留，辅助等待和构建进程均结束；未提交Git。`map_land_coverage_raster`缺层与其他合并轮义务仍保留，不把本次画面核对当作原版所有渲染分支完整实现。
+
+## 4.97 顶栏权威状态、原生通知与首次产量（2026-11-20）
+
+- 并行子任务限定IC、政治池、开局money／fuel，统一集成后关闭子代理；规则只在原生内容声明。保留原生topbar／alerts、Query与唯一库存，不改地图／Kernel。参考SHA为`a742e7ff65d90c1195f437431aa5eb4fbfdc2d1fd8ddaf7e86fcc96a0eb2ec47`，只使用已有静态导出，不写逆向目录。
+- 汇编纠正旧摘要：money槽传入基础IC，不是消费品份额；外交初值先整除5；顶栏leadership_number读军官比例。用户确认首次fuel用无库存门禁能力×30，不能复用参考部队赠予或以fuel=0解除循环。
+- 初始化接线早期失败保留于`topbar-authority-world-*.log`：摘要更新遗漏、optional Decimal不能赋null、并行中间稿引用已移除字段、Trigger预检角色缺少静态实体类型。最终用known标志而非null，角色显式world实体Scope和类型化faction列表，内容包重新冻结；没有把解析失败当运行成功。
+- `world-5`及广回归map_mode在新加入的`supply.sources::refresh`超过2000万预算。该入口复用现有生产者、无补给流转；新局预算与既有日算法统一为6400万，没有继续无限放大。当前内容`topbar-authority-map-regression.log`1/1、469.11秒通过，`world-7`完整启动通过。
+- 广回归`topbar-authority-full-regression.log`实际94/98、542.65秒。除上述已修复项目，其余三项：旧Event宿主Decision源层缺项导致摘要期待`6821fb25…`；地图内容生成器输出与当前已含地形的表不同；DDS实际4139而断言仍3006。本批未修改这些独立问题，不能报告全仓绿色。
+- `world-7`中间版417754ms、27052实体、revision398；14读数、27国外交、92国间谍缺口、库存重试幂等与保存重载字节一致通过，stderr空。实际截图发现动态tooltip没有显示：宿主`UpdateTooltip`只接受静态tooltip，虽解析器已读到tooltipSource仍被丢弃。修正宿主同时读取动态来源／本地化键，新增原生IC／补给／外交／军官悬停断言；不能仅凭DataRegistry有文本就声称悬停已工作。
+- `topbar-authority-final-build-3.log`构建通过；最终集中`topbar-authority-final-regression.log`18/18、7.61秒。最终实窗在`world-8`单独复验，还增加money／fuel倍率回执、已有库存保留、未知库存不造零、初始化不扣原油的断言；最终结果待实际完成后追加。
+- `world-8`的原生动态tooltip断言通过，但BRA/money的新增倍率断言失败。源码核对发现测试直接用宿主double乘法比较，未遵循引擎定点／两位存储契约；同时内容先将gross转Decimal再乘30会提前量化。改为整数gross_milli先乘倍率再除1000入库存，测试复用FixedMultiply／FixedDivide／InternalToStorage精确比较，不加任意epsilon、不删断言。失败日志保留；`world-9`重新验证该最终内容。
+- 毫量表达式首稿多余右括号使`world-9`在布局发现阶段退出；修正两行表达式并重新冻结后，`world-10`以419423ms启动，37国money（非零5）、141国fuel（非零14）及全部回执／幂等／重载通过。实鼠悬停截图确认原生动态tooltip；不能把这项通过替代后续真实点击检查。
+- 实鼠按下到释放之间经过Poll重建：`ResolveNotices`每帧清空deque，旧pressedSnapshot所指的定义被其他控件复用，曾误触发国家检查／外交面板。改为按通知身份缓存map节点，节点跨帧不销毁；不再只设置app.console而漏改DebugConsole自身状态。回归夹具起初未提供原图集648×32的纹理尺寸，命中区域为零；补齐夹具尺寸后保留跨帧／前项消失断言。`topbar-authority-final-regression-4.log`19/19、7.07秒，最终宿主构建日志`topbar-authority-final-build-6.log`，测试补构建日志`final-build-8.log`。
+- `world-11`全部窗口、初始化、幂等及重载断言通过，stderr空；实鼠点击后查看`topbar-authority-final-notice-console.png`，原生通知正确打开诊断控制台。随后正常关闭PID24060，避免锁住下一版书签修复构建。
+
+## 4.98 原生选国书签列表装配错位（2026-11-20）
+
+- 用户截图的首项压住页签、标题和日期贴左截断、右框被裁，不是原生纹理缺失。`AppendStartEntries`只取了list.rect原点，漏了列表边距／首项spacing，又把整行裁到235宽；每帧清空临时定义也会让真实跨帧点击引用失效。
+- 原生声明：`lobby.gui:402`，list=(-5,44,235,342)、borderSize=(10,0)、spacing=2；`temp_frontend.gui:1000`行高42，按钮偏移(0,-1)、title=(7,2)、date=(5,20)，保留impact_small／Arial12。
+- 同SHA保留逆向：`hoi3_code/_ghidra/export/listing/00a8.asm`中00A8C113读取borderSize第一个word，再由00A8D70B存入统一border；`decomp/00a8/00a8e390.c`普通列表从(border,border)计首项spacing，再逐项累加高度。由此背景应在(5,55)，不是旧(-5,43)。这是已有静态证据，没有声称本次观察参考进程。
+- 宿主采用原边距和步进，行模板使用自己的横向范围、保留列表纵向裁切；GUI/GFX及原文本编码不改。动态行按列表名／成员ID缓存定义。现有菜单窗口验收补首项与页签不重叠、完整背景、原字体／文字偏移及右边缘跨帧点击断言。
+- `bookmark-layout-build.log`通过；`bookmark-layout-tests.log`7/7、5.75秒。新版PID30632以`--menu-check --keep-window`打开，`PLAYER_BOOKMARK_LAYOUT`／`PLAYER_LOBBY_CHECK`／`PLAYER_MENU_CHECK`通过，stderr空。已查看六行完整列表与1936选中态截图，系统鼠标点击右侧区域成功。首次鼠标发送因没有前台焦点被安全拒绝，激活已核验的Dillen窗口后重试成功，没有向其他窗口发送输入；不用菜单专用窗冒充新的真实世界构建。
+
+## 4.99 八国顶栏来源、原生 tooltip 与边界审计（2026-11-20）
+
+- 用户要求至少七国核对；本批世界验收显式指定 CHI、GER、USA、SOV、ENG、FRA、JAP、ITA。读取主体逐国切换，不修改实际玩家／AI归属；比对实体字段、Query结果、14项格式化读数、真实旗图及保存重载，区分查询正确和来源完整。
+- 原六类来源缺口通知误占原生 gameplay 帧，已撤回为诊断。现仅真实可见、可用且已登记的 Decision 触发 frame13；tooltip使用原 CSV，`$LIST$`来自真实资格列表，点击复用原生 Decision 入口。没有把尚无完整生产者的告警写成已接通。
+- `topbar-eight-country-regression.log`首轮16/18：架构守卫漏记现有 presentation→map_adapter 的 CMake私有依赖，另有绑定资产摘要过期。仅同步真实边和摘要；没有放宽Kernel依赖。第二轮18/19暴露原 CSV 颜色标记 U+E70D 被错请求为NSimSun字形。
+- 原GFX使用`colorcodes`，解释器此前只消费`color_override`。复用已有palette结构识别原字段；布局消费已声明的§X及八组已核实CP936别名，字体建表前只过滤这类零宽控制；未声明PUA不删、CSV原字节不改。`topbar-eight-country-regression-colors.log`21/21、7.28秒；内容集成修正后`topbar-eight-country-final-tests.log`21/21、7.16秒。它们不是八国真实世界或全仓全部测试通过的替代品。
+- `world-1`停于色码字形；`world-2`触发apply_effect展开预算1048577。将每日IC／政治生产入口改为已有同步`invoke_context`复用冻结程序，不提升解析预算、不复制公式、不改Kernel。
+- `world-3`发现新增`topbar_capacity.dsource`对`static_modifiers.txt`的整条binding遮蔽既有难度定义。删除本批重复布局，将新Definition映射加入既有`economy_base.dsource`，保留原difficulty/base/local定义与严格引用检查。
+- `world-4`的历史包摘要辅助脚本按Unicode字符lower，和引擎UTF-8路径字节的ASCII lower不一致；修正辅助计算，同引擎得`5708e035155c3dac37ece7752771995136edd64f6579d7af915c7d74ba6d5bcb`，未改历史文件编码或源文本。
+- `world-5`发现未提供任何实例的political_allocation类型未进入冻结Catalog。撤掉尚无实际声明的profile迭代支路，保留历史份额／现有allocation／显式命令，不造假Definition、不把游戏规则塞入Kernel。用户已要求缺省开局值继续按完整逆向路径核实，不采用临时构造0或静态平均分配。
+- Kernel盘点98文件，重点审读工作树增量、SourceLock、Semantic/Context、Query与日历；未发现已证业务硬编码。架构守卫修复相对路径、递归、尖括号和未知Kernel引用漏检；反向Runtime friend耦合见独立审计，不把测试通过写成绝对无缺陷。
+- 十个旧构建目录已核对未跟踪、无重解析点且无运行程序，合计约41.22GiB；安全清理命令仍被执行环境策略拒绝，未删除、未绕过、未释放空间。两处旧快照含指回真实工程的junction，继续保护。原生历史、逆向证据、玩家存档与当前构建不在清理范围。
+- `world-6`通过静态冻结后在政治初始化的Suez真实条件达到每国1m执行预算而失败。核对该条件确实贡献领导力修正，未删除条件或用false放行；把内容入口的执行预算按既有初始化量级设为20m，Kernel解析预算不变。尚未据此声称日更新预算／性能通过。
+- 随后逆向补查确认004D2B60 reset实际将领导力四槽各写Q15=8192；不能停留于构造前段临时0。已作为原生Definition接入，历史／已有分配优先；不等同AI调整后的份额。间谍初池不能从reset=0推出最终余额，国内优先级1、初始部署及两次处理阶段的完整前置仍未接齐，见政治开局专项报告。
+- `world-7`在一个 .dstatic 内放两个根而被严格拒绝，已拆成独立political_allocation.dstatic，不改解析器放宽文法。新版构建通过；`topbar-eight-country-release-tests.log`21/21、6.78秒。`world-8`继续八国集中验收，最终结果待实际结束追加。
+- world8在政治初始化中持续增长：最后采样CPU937.53秒、工作集45,580,779,520字节、私有内存47,386,210,304字节（约44.2GiB），窗口仍响应但不能视作完成。核验exe路径后仅停止PID25920，不动其他进程；临时20m内容执行预算撤回1m，不继续靠扩预算通过。八国Query／重载尚未执行，必须记为未通过，不把stderr空或窗口响应当成功。源码存在逐省list_append完整回执与StagedSemanticWorld保留每步完整字段值的组合，可能形成高额重复保留；还需修复前后对照，未改Kernel或据此声称根因已验证。
+
+## 4.100 选国标题多余tag（2026-11-20）
+
+- 原`lobby.gui:286`的selected_nation_label仅声明名称槽，Arial16、centre、原尺寸与位置；`player_start.hpp:155`却额外拼接`" (" + player_ + ")"`。已删除这段宿主拼接，保留本地化名称与内部身份tag分离。
+- 菜单窗口验收新增对当前书签九个唯一国家的名称／原字体／实际绑定检查：ENG、GER、FRA、USA、JAP、SOV、ITA、CHI、CHC。日志逐项输出名称，不以CHI或USA单例外推。
+- native-country-title-build.log构建通过，native-country-title-tests.log 5/5、19.14秒。native-country-title-window.log菜单全部通过、stderr空；对PID30432实际点击单人游戏并查看native-country-title-selected.png，标题为“美国”，没有括号tag。保留该菜单专用窗口，不加载地图／世界，不作为§4.99的八国权威数据通过证据。没有修改原GUI/GFX/CSV布局和内容，没有提交Git。
+
+## 4.101 政治初始化整值累计与独立预算阻塞（2026-11-20）
+
+- 逐省更新整个leadership对象、追加完整provinces列表，执行输出和staging pending均保留各步值，提交还构造前后值；形成Θ(N²)载荷，不是仅替换fields_最新值就能消除。已用现有collect/sum改为三次固定写，来源与公式不变；未合并Runtime命令、未清空事件或删条件。
+- 加入通用初始化阶段统计：主体数、最大指令／命令数、耗时，失败也报预算消耗。应用既有world-check增加八国政治收据完整性、恒定写入界限、重试与重载断言，尚未运行到该验收阶段。
+- political-memory-world在supply.sources阶段越过12GiB监测线而由外部守护停止；不是政治故障复现。第二次外部阈值24GiB，完整通过供给与IC，政治仍达1m预算，451.42秒失败。包装器发现ExitCode空时原会返回0，已修正为未见PLAYER_WINDOW_CHECK成功标记即失败；失败日志保留。
+- 将内容政治入口设8m后，political-memory-world3完成全部146国政治初始化：102521ms、最大1699785指令／157命令。政治阶段私有内存采样最大13419372544字节（12.498GiB），全流程最大15002734592字节（13.972GiB，供给阶段），峰值工作集14204715008字节。不能把上游峰值认定为政治泄漏，亦不声称所有启动环节都已优化。
+- 后续political_pools初始化完成；再后的startup_production在762169指令处报binary expression arithmetic was rejected，commands=0，源入口rulesets/native_world.druleset:269。未定位具体算术操作前不猜除零／溢出，不填默认值。本轮不扩展另一项资源生产业务修订。
+- final-tests 21/21、7.13秒；完整world3在586.81秒退出1，八国Query／重试／重载未执行，整体验收不通过。exe SHA256=A7227A39595554183092643B25DD3859FC8934C63C3C221E319C381E55E73572，country.native摘要094683b520a65dae0796522a850e74884342a4a40823802a60fb1e4ab7f35d5e。
+- 旧菜单PID30432已正常关闭，本批验收PID19152、30140、2504均已结束；辅助代理已关闭，未留下新可玩窗，未提交Git。日志、内存TSV及详细报告见docs/round12-13/POLITICAL_INITIALIZATION_MEMORY.md。
+
+## 4.102 组件载荷复制、事实积压与性能测量波动（2026-11-21）
+
+- 用户要求先修性能、暂停后续工程。本批只改通用存储／Runtime及宿主显式消费配置：ComponentRecord值数组独立COW，目标记录写入才分离；缓存节点只读复用、Object更新复制后写；事务命令数组移动传递。默认Retained契约保留，正式客户端DispatchOnly释放外部事实副本，存在算法Event入口时仍按原序保留待分发事件；原生Event／Decision收件箱不受影响。
+- 新回归验证未修改记录共享、旧快照隔离、同值／非法写入不分离、删除／清空、事务回滚、事件次序与排空后交付、无订阅者不积压、共享Object节点不被写坏，以及不同消费策略的存档字节一致。没有修改游戏默认值、公式、执行预算、地图／GUI／原文编码或逆向目录。
+- 初次CTest误选包含窗口测试；event_interactive_check通过，随后的event_historical_world_check及CTest父进程经身份核验后停止，不计作通过。全体94个probe随后完成91/94（368.53秒）：地图生成物不同、DDS实际4139而旧断言3006、map_mode碰到同一startup_production算术拒绝。未删除失败测试／生成物或修改无关断言来伪造绿色。
+- 第一版performance-20261121-world在136.69秒到同一故障点，峰值10640977920字节。随后额外尝试无人留存／无订阅时省略事件载荷构造，回归91/91通过但真实运行明显更慢；performance-20261121-world-final在215.05秒、供给阶段主动停止PID12308。该候选已撤回，world_event.hpp/.cpp无本批保留变更。不能拿未完成运行的低峰值冒充优化结论。
+- 最终restored-build通过；restored-regressions为91/91、193.18秒，明确排除上述3项已知失败。最终exe SHA256=E76716AFCD721E4790473E756E5F95C766B021D6C409FC58D4E7635643AD7D8F。
+- 最终performance-20261121-world-restored（PID34580）563.7439833秒退出1：峰值私有10658861056字节（9.927GiB），政治阶段7473856512字节（6.961GiB）；对照world3为13.972／12.498GiB。146国政治耗时101233ms；17个完成阶段的主体数、最大指令和最大命令数全部与旧基线相同，未减工作或关条件。
+- 耗时不能报稳定改善：旧基线586.81秒，第一版136.69秒，最终563.74秒；最终资源47383ms、供给129100ms、IC32394ms均慢于旧基线。未改source_layouts的采样跨度也逐次增加。撤回额外分支后波动仍在，尚不能归因于该分支、硬件或负载；复制／事实积压修复与内存收益成立，耗时可重复性及剩余热点仍待定位。
+- 失败仍为rulesets/native_world.druleset:269的Entity5530043004629424094、country.startup_production::initialize、binary expression arithmetic was rejected、762169指令／0命令。八国Query／政治重试／真实保存重载未执行，不报通过；未补零或删条件。本批无新可玩窗口，测试会话与进程已退出，未提交Git、未批量删历史或旧构建。
+- 详细报告：Project-Dillen/docs/round12-13/PERFORMANCE_INITIALIZATION_20261121.md。下一步仍限性能归因；组件表元数据复制、数值键Scope全类型扫描、供给重复刷新和预初始化占用未声称解决，不自动推进后续业务。
+
+## 4.103 共享模板、编译复用与表级写时复制（2026-11-21）
+
+- 用户指出六条复制／编译／留存路径并批准并行集成。本批将公共operators冻结共享，按会话验证与解析；Semantic Effect调用改为模板引用、实参和隔离局部帧，保留调用前参数单次求值、读己之写、父事务预算、RNG与回滚。ReadPath／legacy指令冷字段共享；编译按算法ID／版本／机制类型／Schema缓存；四类主存储和索引改有序持久树，避免首次写入整表深复制。没有加入游戏业务分支。
+- 集成首次发现空模板stub在附加调用引用前被原解析器拒绝；改为内部解析参数在空块校验前附加已登记调用，不添加假Effect或放宽作者空块语义。另发现旧测试依赖展开结构、以及country_event模板身份参数被当动态值；只对必须静态解析的String参数（含嵌套转发）特化并入缓存键，未知目标仍编译期拒绝，普通数值参数仍共享。静态已知类型错误前移至解析期，缺失运行值仍验证事务回滚。
+- 依赖闭包补遍历模板体、实参、invocationRoles及嵌套Object/List中的Definition引用。解析缓存区分Catalog、布局、角色、类型、读取模式及调用上下文；所有权由强引用维持，不保留悬空AST／library指针。四种后端27个Definition回归均Build=3／Resolve=9／复用18；存储回归检查共享节点、未修改记录、旧快照与失败回滚，不仅比较最终值。
+- 最终shared-template-20261121-build6构建通过，无编译警告；focused3为12/12、1.55秒；regressions-final为88/94、64.59秒。本批最初86/94中的两个模板相关失败已修正。剩余6项：demo_0_5_vertical_slice、authoring_frontend_golden、presentation_boundary仍引用用户删除demo；map_mode仍引用已删除presentation/hoi3_1936；world_map_content生成物不一致；dds_image旧断言3006而实际4139。未恢复用户删除目录、删测试或放宽断言。
+- 正式窗口入口缺上述Presentation目录，故在现有native_world CLI增加--profile-startup，不装Presentation层，用真实1936.1.1配置并显式DispatchOnly。world1（PID38736）269.9565秒，私有峰值9470226432字节；world2（PID40736）201.3708秒，9468854272字节。政治阶段分别39.533／38.869秒、6322450432／6313762816字节。不是与旧GUI入口严格同条件A/B；source_layouts约89／6秒、补给40.005／65.085秒仍有波动，不选最快值承诺稳定倍率。
+- 两次17个阶段主体／指令／命令计数一致；与前批17项主体及命令数一致。模板帧改变内部指令数，未改预算。真实编译统计Build=8／Resolve=8／lower=1／Definition复用=0，不虚称该入口靠多Definition缓存节省编译。完成阶段留存事实与待分发事件均0，默认Retained消费契约不变。
+- 两次都退出1，仍是rulesets/native_world.druleset:269:19、Entity5530043004629424094的startup_production算术拒绝，704181指令／0命令；诊断给出initialize_startup_production→initialize_supplies→calculate_supplies调用链。未改业务公式补救，未进行八国Query／真实保存重载，也没有新可玩窗。二进制SHA256=EBEB8FDF219B4DBF9A680B80EDBEE7C3951167519B676AAA5FFA1C38A38E460A。进程／代理均结束，无Git提交。详细边界及原始日志见docs/round12-13/SHARED_TEMPLATE_PERFORMANCE_20261121.md。
+
+## 4.104 生产假溢出、Scope路径膨胀与几何暂存（2026-11-21）
+
+- 用户新增四条性能证据并要求生产先行。增加算术操作数及源位置诊断后，定位startup_supplies.dsource:135:301：5255280000×2293760000的中间乘积12054351052800000000超int64，但除内部尺度10000后的1205435105280000可表示。用通用双字整数乘除修复中间假溢出，保留精度／舍入／真实溢出／除零规则；不修改生产公式、数值上限或缺失初值。先行fixed_point回归及真实启动通过后才集成四路径改动。
+- 本批继续共享Event公共效果与入口前置条件；10宏／16选项保持11个共享体、19条调用边，运行时仍执行全部调用并共用原子事务。内部组合模板不占作者32层调用深度，仍检查环及预算。Scope改每跳去重、边访问前收费，32实体全连图四跳在5000预算内得32实体；保留稳定顺序、过滤、Collection重复项及预算失败无部分结果。
+- 无订阅者的DispatchOnly只推进原事实序号，不复制外部无人使用的载荷；Retained与算法订阅保持完整事实。补序号边界、失败事务、重载续跑回归。原生初始化仅合并互不依赖的同对象写入，保留逐定义顺序和逐项Decimal舍入；未更改存档／事实协议为差量，也不假称永久保留全量历史不再增长。
+- 优化首次真实启动world1在来源校验失败，原因是country.native声明改变后包摘要未同步。依据引擎计算值更新为16d121f580a9b3091dfda7e34524d34a7b91b60474bb003bb17086457e17de9b，未跳过SourceLock；11.76秒失败不计作加载改善。
+- 完整成功基线perf-paths-arithmetic-fixed：118.9568秒、9466093568字节私有峰值。最终perf-paths-final-world2（PID34820）：90.8835秒、9272782848字节；约下降2.04%，峰值仍在补给来源大事务。资源命令4375→3792，补给命令368487→363231；政治146国及生产13850命令保持，指令数因通用预算收费有所变化。没有提高预算，不能把合成图优化外推为整世界数量级降幅。
+- perf-paths-world-reload（PID40280）102.0717秒退出0，含八国查询／保存重载，92.42秒采样进入命令阶段，峰值9266728960字节。CHI／GER／USA／SOV／ENG／FRA／JAP／ITA完整查询输出重载前后逐项一致；两份119520849字节存档SHA256均17B770E6AED75B801C2F8AA3A8E7C37258605C54AC26C23A769BB79FCD6548EC。原生缺口照常报告，不称全部业务来源完整。CLI程序SHA256为3E92482E2A2BC53B9FD5814B1437E37A6B935636AD0B82859206845376BBE158。
+- 几何进一步移除全量通用ribbon→coverage同活、CPU覆盖长期留存及上传重打包；边线／海岸／省份覆盖各以4096段分批，转换临时ribbon为6顶点。归属分组不再重建静态拓扑／覆盖。保留独立legacy对照、退化／回绕及像素检查，没有改变平滑、宽度、拾取或相机规则。
+- 最终Release全量增量构建通过；核心12/12、地图5/5；全94项为88/94、120.37秒，仍是上一批6个既有缺夹具／生成物／旧断言失败。显式GL boundary-check退出0，3栅格×2缩放的共享填充／拾取／高光及静态重建次数通过，不是77跳过。
+- 1024²四省交错纯陆地CPU压力测试：2095104线段、每类12570624顶点、512批；单批最多24576顶点，覆盖容量1081344字节，边线884736字节。1.6472秒退出0，私有采样峰值287494144字节，峰值工作集311361536字节；没有建立全量参考数组。该样本不含GPU显存或大规模海岸，不能与用户1.75GiB异夹具直接计算降幅；拓扑本体／GPU缓冲仍全量。
+- 详细报告docs/round12-13/PERFORMANCE_SCOPES_EVENTS_GEOMETRY_20261121.md；全部本批日志以perf-paths-开头。最终diff检查通过，测试进程／子代理结束，无新可玩GUI窗口、无Git提交；后续界面业务仍暂停。大型单事务历史、主动Retained、其他中间值字节预算仍列性能边界，不把本批写成全部性能问题清零。
+
+## 4.105 初始化留存、求值载荷与暂存记录（2026-11-21）
+
+- 用户最后明确Compiler依赖扫描放第二轮，本轮仅补给执行热点和启动内存生命周期。新增通用ExecutionProfileSession／Span，CLI以`--profile-startup`加`DILLEN_PROFILE_EXECUTION=1`开启Lower／Flush／正式Commit的父子阶段、耗时、私有字节、命令及逻辑载荷计数；Kernel不含平台采样或补给专用分支。
+- 只带定位点的本轮基线PID10400：224.6505秒、9273151488字节采样私有峰值。补给起点5489106944字节，Flush前7430062080、后9242210304；暂存制造275662条完整变更后全丢弃。Lower 46.434537秒，包含Flush 6.479271秒；正式提交7.351849秒。不是用旧90.8835秒替代当前对照。
+- Host将Catalog、静态定义和表现数据交给独立所有者，保持地址稳定；Workspace在建世界前释放，原始Authoring注册表／缓存在历史装配后、初始化前释放。Source Map、NativeSources、交互绑定仍保留。解析／绑定按需化尚未启动，不声称清除全部运行源数据。
+- ExecuteBlock及嵌套Invoke／模板／RNG共用一份有序命令序列；影子字段只指向序列下标，Flush按区间验证，不复制命令。ApplyStaged关闭完整记录及字段旧值捕获，保留验证／存储／回滚；正式Apply／Batch仍生成完整有序事实。子代理与主线程分别实现，集中验收。
+- 表达式独占临时值移动，Object更新不再额外复制，真正复用的DAG节点才缓存；首次实现错误地向下传播共享标记，复核发现会让共享最终List保留整条append历史，收尾已改为直接fanout判定并统一早返回节点缓存。结构计划仅在执行器内复用；根预算先检查，首次仍扫描节点表，尚无独立中间值字节预算。
+- 最终细粒度profile PID44528：141.4596秒、6665039872字节（6.207GiB），比本轮基线低28.13%；首个初始化前5413629952→3540410368字节。补给Lower 22.837590秒、Flush 1.366576秒，暂存记录0；正式提交5.943644秒、275662记录，峰值转至正式完整历史载荷。命令363231、指令38164245及逻辑载荷327073411字节不变，不能据此声称已达500MB。
+- 八国PID42236：151.4692秒退出0（包含查询／重载，138.95秒采样进入命令阶段），峰值6671867904字节。CHI／GER／USA／SOV／ENG／FRA／JAP／ITA完整查询重载前后一致，两个119520849字节存档与上一批成功存档同SHA256=17B770E6AED75B801C2F8AA3A8E7C37258605C54AC26C23A769BB79FCD6548EC。原生来源缺口继续报告。
+- 完整项目107项首跑91/107、589.92秒，不能与旧94个`*_probe`过滤集合混用。16个失败中，本批新增生命周期诊断遗漏冻结登记已修复并补误用行为测试；其余为原有6个夹具／生成物问题与本次额外覆盖的9个窗口配置／包摘要／旧启动断言。native_world_startup原来仍断言2机制和14程序，真实世界已为7／230；没有改旧断言制造通过。
+- 测量二进制SHA256=4C5EA610C966B473DBA77406A08BE14001C36B80D475273EF9EE5EC3B0D19B3A；随后仅清理两个局部名遮蔽及补测试契约，清理后SHA256=29A0EEFB4EACFDB4AB9820E40926AE7AAD02C188C34BA520D3611B76807EF0DB。构建总耗时分别159.5997／18.0188／20.7452秒，诊断测试补建6.5237秒；时间日志均为execution-memory-*-build-time.log。
+- 一次误将复验指向tests子目录，发现它包含80项及重复native_world_startup后，核对父子链只停止本次重复进程；该中止不计验收，并已改用明确94项过滤集合。该重复运行截断了native_world_startup临时输出，不把该文件冒充首跑完整证据；首次完整项目判定保留在execution-memory-all-tests.log。
+- 原始日志均在Project-Dillen/build-render/execution-memory-*；详细报告docs/round12-13/EXECUTION_MEMORY_PHASE1_20261121.md。没有改GUI／地图／游戏机制、恢复旧demo或提交Git；后续界面工程仍暂停。正式事务完整历史与未消费Retained仍是边界，Compiler／按需绑定进入下一轮。
+- 最终收尾：清警告构建无新增编译警告，核心10/10；补诊断契约后的94个probe复验88/94、132.58秒，新增诊断与释放后误用检查均通过。仍失败的6个probe与上一批一致，额外13项中的9个入口／旧断言失败未在复验中重跑，不宣称完整项目全绿。局部diff检查通过；测试进程和代理均结束，无Git提交。
+
+## 4.106 Catalog、世界与历史留存分项定位（2026-11-21）
+
+- 用户提出剩余约3.3GiB，指定Compiler／InitialWorldBuilder／StandaloneSession。本轮先增加默认关闭的只读`STARTUP_OWNER`对象图报告和`STARTUP_MEMORY`精确阶段点。Catalog／world分别按共享指针去重，world不调用All制造缓存；capacity是下界，MSVC map开销另估，不能与进程Private Bytes混用或跨报告直接相加。
+- 只带计量的新基线PID38948，138.5474秒退出0，采样峰值6652325888字节；首初始化前3544031232字节。Catalog已覆盖698218024字节、历史世界392129240字节、原生源码825359358字节；历史布局重复287514952字节，共享算子布局仍留101535912字节平铺token。源码核对仅一次InitialWorldBuilder，不在此重建架构。
+- 布局按Binding冻结共享，布局成功解析后释放冗余token并保留AST／原字节／位置；Authoring数据提前到建世界前销毁，Catalog地址稳定；历史使用既有ApplyStaged原子路径，105628写入不变，不再生成原来调用方立即丢弃的128436完整变化。正式运行期记录和订阅不变。
+- Compiler依赖工作队列只处理新加入项，Context只读扫描；旧算法转换最多一次，仍保留公开源IR。进一步计量发现大量未实例化编制的相同默认数组；按组件类型／Schema共享精确默认值（Decimal正负零不混同），World Attach共享拥有所有权的载荷、写时分离。没有借用Catalog裸指针或删除未实例化模板。
+- 中间构建的新Spawn测试少传参数失败，已修；中间13/14因Host旧断言仍要求建世界后释放Authoring失败，已改成释放在前。共享阶段完整依赖重编304.7337秒；修本次unique弃用警告后最终增量12.9403秒，无新增警告。最终核心14/14；全94个probe为88/94、365.02秒，仍是原有六项旧demo／生成物／DDS数量失败，未改无关测试冒充全绿。
+- 最终纯启动PID47464：162.6711秒、峰值5398462464字节；首初始化前2041286656字节。对应内存下降42.40%／18.85%。Catalog capacity414720040、历史世界310982480、原生源码437905014字节。世界仍27052实体／213997组件／118436关系／7机制；初始化前世界来源记录234547248字节capacity，另有141564536字节map结构估算，是后续留存热点。
+- 精确释放：编译2410450944；Workspace释放2387935232；Authoring释放1216577536（减少1171357696）；建世界1264013312；历史绑定2040897536；提交2261225472；历史局部释放2041270272。不是只在Start结束采样，亦不调用清工作集掩盖内存。
+- 正式补给仍363231命令／5968332载荷值／327073411逻辑字节／275662完整变化，Lower24.069557秒（含Flush1.137150秒）、正式Commit6.277751秒；结束时5375184896私有字节。峰值尚未解决，不能宣称500MB达标。
+- 耗时不宣称改善：纯启动本次比基线慢，生产阶段12.768→34.577秒；八国重载运行又回到12.612秒。中间retained-memory-final曾在解析前耗117.429秒，总239.9586秒；该文件名早于最后共享数组改动，不是最终结果。墙钟波动原因未闭合，不推断为杀软／磁盘，也不择优覆盖日志。
+- 最终八国PID36648：146.9215秒含查询／重载，134.80秒采样进入命令，峰值5451931648；CHI／GER／USA／SOV／ENG／FRA／JAP／ITA完整投影前后一致，两份119520849字节存档与上一批相同，SHA256=17B770E6AED75B801C2F8AA3A8E7C37258605C54AC26C23A769BB79FCD6548EC。既有原生来源缺口仍保留。
+- 最终二进制SHA256=97ED01AE642AF3629669150BE46A89B57D15EBF26CB029A04D078872D62038FC；日志在Project-Dillen/build-render/retained-memory-*，最终纯启动用shared前缀、八国用reload前缀。完整报告docs/round12-13/RETAINED_STARTUP_MEMORY_20261121.md。未改原生内容、地图／GUI或逆向目录，未提交Git；本次是性能CLI验收，没有启动后续功能工程。
+
+## 4.107 事务结构值共享、生产耗时与真实加载完成内存（2026-11-21）
+
+- 用户纠正上批1.901GiB只是初始化前，要求优先处理补给Lower／Commit和startup_production；仅验证内存／加载时间，不跑全局验证、不开窗口。本轮使用相同1936.1.1真实内容、DispatchOnly、隐藏CLI及DILLEN_PROFILE_EXECUTION打点；没有删命令、提高预算或修改游戏公式。
+- 修改前新基线PID34524、237.7720秒退出0、私有峰值5441695744字节。到parse_content即111.9198秒，故全程墙钟必须与执行阶段分开；生产本次12.746秒，并未稳定复现用户日志的34.577秒尖峰，不能断言这是COW新回归。
+- 源码确认复制路径：字段vector虽共享，分离时仍深复制每个Object/List；表达式字段读取和ObjectGet复制父树；正式提交把命令值、世界值及previous/current各持一份。新增SharedMechanismValue，数组分离只复制句柄，表达式／暂存／正式世界／完整changes复用只读拥有型载荷；修改或导出可变值时Take独占移动、否则复制。子对象Alias保活父载荷，没有借用已释放树。
+- 保存写出直接迭代句柄，不触发旧vector只读接口的物化缓存；兼容缓存用call_once／atomic同步，写入遇到缓存先分离。保存wire tag与值序列不变，内存统计按载荷根去重。本轮未运行保存／重载，不能把静态核对写成存档哈希已验收。
+- 来源构建移走旧assignments再追加，以emplace避免initializer_list复制。溯源字段被补给、资源、政治及装配内容实际读取，不删除历史或私自改紧凑协议。当前单份来源capacity235895816字节、map估算141564536字节、495747个Object；世界已覆盖capacity318515640字节，句柄本身比旧表示略大，不掩盖这项成本。
+- 主目标Release构建213.6216574秒退出0；新头文件登记后的增量21.3685637秒退出0、exe未变。SHA256=94459899728D2FCE2F1BEF07C193D6AB74D6C90BB37B03FCC18ABA534B734C4D。静态发现native_state_binding_probe两处直接.value.data访问，改只读.Read().data，断言原样保留；未运行探针。
+- 复测1 PID40792：103.8106秒，峰值3005390848字节；复测2 PID40988：69.4249秒，峰值3001540608字节。均WORLD_STARTUP_PROFILE passed／exit0／stderr为空。新session_ready在Start返回后采样：2367934464／2487422976字节（2.2053／2.3166GiB）。旧版无此采样点，只能比较双方都存在的最后initializer端点，不捏造旧完成值。
+- 补给起点1961361408／1958014976→Lower结束2953117696／2949283840→Commit结束3005390848／3001540608。正式提交净增仅52273152／52256768字节，相比基线1796894720显著下降；Lower仍增加约991MB（0.923GiB），不声称全部放大已消除。
+- 补给Lower24.373305→17.539759／17.461426秒；Flush1.136413→0.345826／0.330522秒（含于Lower，不重复求和）；Commit6.523467→0.422803／0.411779秒。生产Lower6.424396→1.912874／1.459806秒，Commit4.524743→0.080267／0.049090秒；生产总12.746→2.328／1.697秒，18个initializer累计90.683→34.377／33.214秒。
+- 比较三份日志，18个initializer主体／最大指令／最大命令等计数逐项一致；598个正式Commit命令／载荷值／逻辑字节／changes等计数逐项一致，历史105628写入不变。这是同工作量性能对照，不等同于所有值的正确性验证。扫描／编译墙钟波动保留全部记录，没有只选69秒作为稳定承诺。
+- 全部本轮证据在Project-Dillen/build-render/transaction-value-*；独立源码diff为transaction-value-changes.patch，改前源码在transaction-value-before/，不混入旧工作树增量。报告docs/round12-13/TRANSACTION_PAYLOAD_MEMORY_20261121.md。没有全局测试／新窗口／Git提交；采样进程和代理退出。后续性能重点仍为Lower结构值构造、单份provenance紧凑化及Retained真实历史增长，其他工程不启动。
+
+## 4.108 补给源码热点、SourceMap注册与有界加载快照（2026-11-21）
+
+- 仅按用户要求复测加载时间和内存；无全局回归、保存／重载或窗口。本轮新基线PID12296为36.019945秒／3003981824字节峰值，补给Lower9.169936秒；不能沿用上批17.46秒Lower推算本轮收益。
+- 先增加默认关闭的Expression／Scope／Block源码计时。第一份eval-load-hotspots因65536条容量在补给前用尽而漏记，修为每次Lower结束且无活跃span时输出并清空，另报告truncated_calls；完整诊断eval-load-hotspots-complete无截断。第504行146次全省筛选、2071302次字段读取、2.4635331秒Scope inclusive，证明存在循环内相同查询，不凭印象加全局缓存。
+- 实现有限纯String字段筛选缓存（128项／65536成员），按组件字段写入和拓扑代次失效；缓存命中保留预算及最后候选绑定，低预算退回原路径。Collection Count无过滤时直接读取当前容器大小，保留Fault／Missing／Empty及基数。未改业务dsource或放宽预算。
+- 优化后热点日志eval-load-optimized-hotspots显示第469行先计算相同筛选，第504行146次全部命中，位置inclusive117800ns；原2071302次读取不再发生。详细诊断39.258362／40.212503秒只用于热点，不用于全程加速比较。
+- SourceMap路径／revision索引加ID二分，递增追加替代每次全表sort；Merge复用空闲ID游标。FileCatalog可选单Start快照共用目录和已读字节，32MiB／4096文件、8MiB目录载荷上限，Parse后释放。实测files_reused4185／19732302bytes、directories_reused25、缓存峰值20052031bytes；加载期间改文件需重启快照，未命中的重读摘要不一致明确拒绝。
+- 11283份成功结构解析文档释放121123152字节平铺Token；ASTToken、原文／解码数据、Span及损坏／TokensOnly诊断保留。没有改来源协议、删Catalog或把原生内容当缓存删掉。
+- 最终两遍PID43576／48408：31.427908／32.741338秒，采样峰值2890698752／2889752576，session_ready2252632064／2277904384。补给Lower7.152200／7.749077秒，Commit0.250427／0.286016秒，生产1.258／1.438秒；基线生产1.230秒，不声称全部阶段加速。18个initializer及598个Commit非时间计数逐项一致，三次exit0／stderr空。
+- 新owner快照：补给前336988536→后420049128→ready446200016字节已覆盖world capacity；补给新增83060592字节可定位为supply.province62048336、map.damage15208184、political_values5135696、country.supply668376。map估算另增15259056字节，不能混加多个owner当Private。
+- Lower仍增约946MiB，最终Commit只增约50MiB；补给结束后相对起点仍多229.95／334.89MiB，除已定位世界载荷外，未闭合部分不能直接叫泄漏或全部叫分配器保留。单份source.initialization仍235899368容量、495749个Object；新SourceMap索引节点尚未计入原source_map容量，统计有明确覆盖边界。
+- 构建78.162942秒、修诊断10.952180秒、最终10.957272秒，全部exit0；最终SHA256=DE18AC79ED7E2B8EAD9AF18ED1EEF79BE863684C5CD59D3E2A0CABBE0672ED3B。独立9文件差异eval-load-changes.patch已做反向--check，未实际回退；生成diff时换行配置不一致曾导致check失败，统一LF及core.autocrlf=false后通过，源码未为此改写。
+- 完整报告Project-Dillen/docs/round12-13/EVALUATION_LOADING_MEMORY_20261121.md；日志均在build-render/eval-load-*，最新正式结果after-2。无Git提交、无新窗口，后续玩法工程继续暂停；性能尚未收尾到500MB，未冒用旧回归结果。

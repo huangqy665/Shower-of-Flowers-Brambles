@@ -1,0 +1,71 @@
+第九轮军队倒戈集中验收新增测试交接（2026-11-19）
+
+状态：仅新增测试源码，未构建、未执行测试/探针。不存在本轮运行 PASS 或实测成本结论。
+仅写 apps/event_test/round9_defection_cycle.hpp 和本文件；main.cpp、内容、kernel、已有报告均不修改。
+
+公开签名（namespace dillen::apps）：
+using RoundNineDefectionCompiler = std::function<kernel::AlgorithmSemanticContextTransaction(
+    const std::string& effect, const std::string& subjectType, const std::string& operatorBinding)>;
+void CheckRoundNineDefectionCycle(host::StandaloneSession& session,
+    const RoundNineDefectionCompiler& compile, const kernel::AlgorithmExecutionPolicy& normalPolicy,
+    std::ostream& output = std::cout);
+
+父集成挂接（由父编辑 main.cpp，本子任务不编辑）：
+1. 文件作用域、匿名 namespace 外加 #include "round9_defection_cycle.hpp"。
+2. 现有 CheckRoundNineIntegration 的 runCheck 分组内，添加：
+   runCheck("defection automatic cycle", [&] {
+       apps::CheckRoundNineDefectionCycle(Session(),
+           [this](const std::string& effect, const std::string& subjectType,
+                  const std::string& operatorBinding) {
+               return CompileCountryEffect(effect, "", subjectType, operatorBinding);
+           }, Policy());
+   });
+3. 与现有 GUI --session 集成验收共用 session/catalog/native bindings；由父统一构建及运行。
+   不引入独立可执行探针，也不重新启动第二套 StandaloneSession。
+
+夹具与证据边界：
+- 完整复制当前真实权威世界，再 Load 当前 runtime 保存字节，保留 catalog、时钟、RNG、队列和事件。
+  仅在隔离副本中写入 fixture，成功、异常及每个用例末尾均检查活 session 全部保存字节不变。
+- 使用真实 CHI/CHC 国家、既有敌对战争、受控首都、三个内圈陆省、两个敌方外缘陆省及两个真实海区。
+  原有两国全部部队临时搬到各自首都；切断选中省及首都与其余地图的 borders/land_connection/port_sea，
+  然后显式重连夹具图。其余国家/世界继续由真实 daily 扫描，不删国家、战争或游戏门禁。
+  圈内两地有兵、第三地空置；两个敌方陆缘均接敌首都。多个内省共用外缘、海区还重复以港口边连接。
+- 从已挂载 dillen.force.runtime_node 模板实例化两个师、三个真实型号 regiment、两组敌军及两舰队三舰船。
+  三个 regiment 需求 2/3/1，总基准 (2+3+1)*15=90；三省库存各 15，总45；当前/上限兵力30/60、组织15/30。
+  同省两叶不重复计库存，父编制不计叶需求；回执携带999不计库存；无历史战斗是模板已初始化空历史。
+  军官需求取真实型号并累加到原国家需求；任用一个真实原国将领，不复制将领身份。
+  此为显式输入/图/部队夹具，不是历史开局、真实供给/生产者、海空任务生产或完整战斗生产链验收。
+
+测试链与判据：
+- 普通 Policy 下仅种 actor/origin/inputs_ready/status，从 collect_pocket 自动得到全部 members/provinces/边界。
+  不手写转移计划、recipients、origin_pools 或概率。inspect_boundary/gather/score 使用真实内容编译通路。
+  分段读数夹具的 direct_land 字段是与隔离图一致的显式输入；随后恢复分段前存档，daily 自己刷新真实陆路图，
+  不复用分段结果/访问信息，不预写 daily 工作计划。daily 得分须与分段自动收集得分一致。
+- 七用例：完整陆圈、完全空外围、缺一陆缘驻军、完整海岛、缺一外海封锁、合法零概率、缺失叶需求。
+  海岛必须两海区都有敌舰；全封锁贡献明确为3艘而非2舰队或30兵力；舰队遍历和多邻边不得重复计舰船。
+  缺边界/缺需求保持0概率及roll=-1；零概率合法得分0但不抽签。正常夹具得分225000/1000000。
+- daily 真实入口为 game.defection/daily_check，内部串联自动 collect→boundary→gather→score→sample→transfer。
+  每个用例目标圈只有一条 receipt，包含3省/5节点；各省记录同日actor；全世界checks增量与得分回执数一致。
+  逐条自然回执核对既有 RNG 确定性序列（包含拒绝采样消耗），最后核对每个stream的seed/drawCount。
+  不重新播种、不跳过随机数、不修改概率、不搜种子/重试直到成功。
+- 根据实际 roll < probability 核对转移/不转移：所有内省（含无兵省）控制权、原所有权、完整部队与父子关系、
+  将领身份任职、当前兵力组织、军官比例及守恒、国库/人力、共享省池 amounts 和旧到达回执。
+  不要求碰巧抽中；输出 observed_transfers/observed_positive_probability_misses，未出现的自然分支明确未覆盖。
+  不可把 CYCLE PASS 当作“本次一定自然触发转移”；原有单/并列转移测试仍由父保留。
+- 成功存档往返字节一致；恢复循环前存档重跑，所有世界/RNG/队列/回执字节须完全相同。
+  当日完成后重载，再以普通Policy调用两次：effects.commands必须为空、world revision不变，重放字节相同。
+  注意 runtime 的空提交仍可记命令序号/事务事件，因此不错误要求调用前后完整 runtime 字节相同。
+- 陆圈另验实测成功成本减1的晚期预算失败，必须明确 InstructionBudgetExceeded 且全runtime字节回滚；
+  daily后追加正常原生 score_pocket（此时work已被daily清空），要求非预算失败且成本到达daily之后，
+  验证后继必需效果失败时 RNG、当日去重、转移、军官、池与队列全部原子回滚。不会修改任何原生门禁。
+
+预算与输出：
+- 分段 collect/inspect/gather/score、同日去重均使用父传入正常Policy，不扩额，不以扩额掩盖局部失败。
+- 全世界 daily、完整循环重放及后继失败仅复用现有 daily instructionBudget=64000000；无新预算上限。
+  其余 warning/failure/script 策略原样沿用。开始打印原预算和全部原Policy字段、当前日与fixture限定。
+- 每次调用打印 ROUND9 DEFECTION COST 的预算、instructions、elapsed_us、是否提交；每案打印实际p/roll/是否转移。
+  ROLLBACK打印晚期预算及失败实际成本；原政策与单次正常循环成本由父运行日志提供，当前未运行所以不填假数。
+- 若原Policy分段失败或64m daily失败，保留失败诊断交父处理；不再加预算、调整玩法或删测试门禁。
+
+尚未宣称：实际历史圈、自然两种抽签结果必然都出现、并列多接收方新覆盖、供给/生产输入生产者、
+scheduler真实tick触发daily、海空运输/任务全链、历史战斗生产链。以上仍属于父其它验收与已有测试范围。

@@ -1,0 +1,138 @@
+第九轮情报／地下抵抗边界补证（2026-11-18）
+
+范围与方法
+仅阅读 hoi3_code 的既有索引、报告、持久 Ghidra 导出；没有启动 REA/Ghidra/游戏，没有新增探针或改写参考目录。
+样本身份沿用这些导出共同记录的 hoi3/hoi3_tfh.exe：
+SHA-256 a742e7ff65d90c1195f437431aa5eb4fbfdc2d1fd8ddaf7e86fcc96a0eb2ec47。
+这是静态补证，不是本轮重新校验可执行文件或运行观察；不等同于 Dillen 生产者已接通。
+
+索引核对
+- hoi3_code/CURRENT_INVESTIGATION.txt 第9、14、15轮指向本报告使用的材料。
+- hoi3_code/world_construction_2026-10-15/phase_15/world_construction_final_summary.txt 第三节7/8是机制入口，不替代局部证据。
+- 同目录 open_items_final.tsv：P09-05 的 defines 使用点已闭合；P09-17 的 +2EC 对象类型仍列未闭合。
+- phase_15/deep_items.txt D02实际讨论叛军倒戈；Q18位于 phase_14/residual_quick.txt，实际讨论国家任务冷却。
+  本问题直接相关的是 phase_14/residual_quick.txt Q01（情报）、Q07（关系链）、Q16（地下初始化），不能把 D02/Q18 当作这些字段的证明。
+- hoi3_code/_ghidra/README.txt 说明 listing、decomp、vtables、rtti_hierarchy 和 Lua标签导出的用途及局限。
+
+下文 P 路径前缀 = hoi3_code/_ghidra/export/。
+下文 W 路径前缀 = hoi3_code/world_construction_2026-10-15/。
+
+一、00509050：country+D70 的真实候选与选择顺序
+结论：【静态闭合】这是本国及同盟国家控制的机场候选，不是首都，也不是任意拥有省份。
+
+1. 字段身份有命名证据，不靠邻近偏移猜测。
+   W/phase_11/lua_bindings.tsv：GetAirBases -> 00494690，返回 CList<CProvince*>&。
+   W/phase_14/lua_label_targets.tsv 第157行：00494690 的已保存字节为
+   8d81700d0000c3cc（LEA EAX,[ECX+D70]; RET）。GetAllies -> 004E6A20 -> +F88（第147行）。
+   GetControlledProvinces -> 00417AE0；P/decomp/0041/00417ae0.c 返回 country+D00。
+
+2. 候选表生产者：P/decomp/004e/004e21e0.c 第596–644行。
+   先沿 country+D00 控制省份链遍历，只把 province+304 所指建筑实例的 +20 等级 > 0 的省份尾插入 +D70。
+   +D74 是尾指针，+D78 是数量。此处没有要求省份所有者也是本国。
+   P/listing/004e.asm：004E23D9–004E23DF 清旧机场表；004E2FC2–004E3014 检查等级并追加。
+   province+304 的机场身份由 GetAirBases 的实际生产者和机场部署检查相互佐证：
+   P/decomp/0049/00496480.c 第213行从建筑库槽+1C取该实例；P/decomp/0057/0057d390.c 检查空军部署所需 +304 等级。
+
+3. 选择顺序与比较：P/decomp/0050/00509050.c；P/listing/0050.asm 同函数。
+   - bestDistanceSquared 初值为 trunc(MAX_UNDERGROUND_DISTANCE_fixed / 1000) 的平方，bestProvince为空。
+   - 先遍历本国 +D70，按现有链序；随后沿 +F88 同盟链逐国遍历该国 +D70。
+   - 同盟遍历继续使用同一个最小距离，不是“本国找到一个就停止”。较近盟国机场可以替换本国机场。
+   - 横向距离按地图宽度东西回绕；纵向不回绕；比较值为 16*(dx*dx+dy*dy)。
+   - 只有严格小于当前最小值才替换，因此恰等于距离上限的候选不选，等距时先遇到者胜。
+   - 本国先于同盟仅影响等距；机场内部保留控制省份链顺序，而不是在此处按省份ID重排。
+   - 同盟表生产者 004E21E0 按国家数组顺序扫描并尾插；关系+14非零、有领土、非本国非REB才加入。
+     00509050自身不重新检查这些条件；消费既有同盟表，不使用更宽泛的 +FA8 友方共享情报表。
+   指令锚：0050908A 读取本国D70；0050911D–00509127 严格比较；00509132 读取F88；
+   00509169 读取盟国D70；第二轮沿用同一最小值。无候选返回0，无首都回退。
+
+4. 与普通初始化的连接：P/decomp/0050/00509230.c；P/listing/0050.asm。
+   0050926C–00509275 调用00509050并检查空结果；空结果输出力量0，而不是向首都求距。
+   00509282/00509288 分别取选中机场、目标省的省份ID，再在0050928E调用00492030。
+   P/decomp/0049/00492030.c 计算相同回绕平面距离的整数平方根。
+   令 distance 为该整数结果，maxFixed为+250，initialFixed为+254，则普通路径：
+     fractionFixed = trunc(distance * 1000000 / maxFixed)
+     strengthFixed = trunc((1000 - fractionFixed) * initialFixed / 1000)
+   这是已有定点整数运算；不把浮点近似、球面距离或其他距离常数默认为原参考计算。
+   函数前面的 country+95 且目标owner==country 分支直接给 initialFixed，不走普通机场候选。
+   本报告不扩展该特殊分支的业务解释。
+
+可以交付给内容侧：控制省份中的正等级机场集合；本国后接同盟集合；严格最短距和上述等距顺序；无候选为0。
+仍需内容侧保证实际集合生产与顺序可追溯；本报告没有验证 Dillen 当前是否已经表达该顺序。
+
+二、海区情报 province+2EC、vf+2C==1 的对象身份
+结论：【静态闭合】+2EC 是省份上的战斗对象链；比较值1对应 CLandCombat，不是某种舰艇或“海军单位类型”。
+
+1. 真实入表链：
+   P/decomp/0043/00431370.c 创建对应 CCombat 派生对象，末尾调用004A5F90插入省份；
+   P/decomp/0056/0056e360.c 同样用 combat+18 所在省份调用004A5F90。
+   P/decomp/004a/004a5f90.c 对省份+2EC查重并尾插对象指针，+2F0为尾，+2F4为数量。
+   P/listing/0056.asm：0056E3AE–0056E3BF 为vf+20==false时入表；另一类存province+2FC，不可混用。
+
+2. RTTI＋实际槽位＋返回指令的三方对应：
+   P/rtti_hierarchy.tsv 第977–988行确认下列类派生自 CCombat；P/vtables.tsv 给出对象起始虚表（非+8子对象）：
+     CLandCombat  015C4EE4，槽+2C -> 00BF9B90，MOV EAX,1; RET。
+     CNavalCombat 015C4F5C，槽+2C -> 00C037D0，MOV EAX,2; RET。
+     CAirCombat   015C4FD4，槽+2C -> 0057BC80，返回3。
+   P/listing/00bf.asm 与 P/listing/00c0.asm 给出前两个常量返回；相应decomp文件一致。
+   其余已导出轰炸派生类 CGroundBombing/CLandBombing/CNavalBombing 的槽返回4/5/6，不满足1。
+
+3. 实际消费者没有把1解释成海战：
+   P/listing/0068.asm：00688811读取province+2EC；00688824–0068882F调用槽+2C并CMP EAX,1。
+   小时增量路径00689310在006897ED–00689806做相同检查。
+   两条路径都只检查“该省有任意这种战斗对象”，不在此处要求本单位是这个战斗的参战者。
+
+【已证】反直觉的“海区分支检查陆战类”确为已保存指令和RTTI的对应。
+【未闭合／不作推断】正常玩法为何/何时会让海区持有CLandCombat、本意是否写错枚举；本轮未运行观察。
+不得因其反直觉就改读 naval battle、任意海军驻留、运输船或unit.kind==land。
+这关闭P09-17的对象类型缺口，但不声称上述特殊状态在真实开局可达。
+
+三、patrol 分支中0042DE10的实际门槛
+结论：【静态闭合】不仅要有patrol命令，还必须命令+48存放的被跟踪单位引用能解析到存活登记对象。
+这里的“存活登记”指对象登记仍可解析，不自行增加兵力/敌对/距离等新的判定。
+
+1. 精确实参和返回值：
+   P/listing/0068.asm：00688835–00688847检查unit+B0命令vf+40==0x42E；
+   00688849–00688857把 ESI=command+48 后调用0042DE10并TEST EAX,EAX。
+   增量路径0068980C–00689830完全相同。
+   P/tokens.tsv 的0x42E是patrol；P/vtables.tsv 的CPatrolOrder(015C6F14)+40 -> 0059A5D0。
+
+2. 引用查找而非巡逻概率/冷却：
+   P/listing/0042.asm 0042DE10–0042DE59；P/decomp/0042/0042de10.c。
+   读取ESI+4/+8的双键，从01A857F4或01A857F0选登记表（第一键<=0x1268选前者）；
+   调用00A9DA00查找，成功把返回的子对象指针减8写入ESI，并通过EAX返回；失败写0并返回0。
+   P/decomp/00a9/00a9da00.c 验证两键均匹配才返回。
+   注意0042de10.c的自动原型误写void；不能据此忽略返回门槛，listing有明确EAX返回及调用方TEST。
+
+3. +48确实是跟踪目标而非任意路径终点：
+   P/decomp/0059/0059c680.c 的UI描述：该引用查找失败用PATROL_SEARCH，成功用PATROL_SHADOW。
+   P/decomp/0059/0059ce10.c 从当前省份的unit链+2B8寻找对象，检查对象vf+40为真；
+   P/vtables.tsv：CNavy的该槽返回true，CArmy/CAir返回false，因而这条正常赋值路径选择海军单位。
+   P/listing/0059.asm 0059D14D–0059D167用选中单位调用0042DD70，再把引用复制到命令+48；
+   0059D17F把该目标+95置1。旧目标在0059CECC–0059CED5清该标志，再清/换引用。
+   P/decomp/0042/0042dd70.c 与0042de60.c显示复制对象指针、双身份键和名称。
+   【已证的最小语义】已有可解析被跟踪单位引用；“跟踪/尾随目标”名称亦有PATROL_SHADOW佐证。
+   本报告不扩展目标挑选概率、敌对资格、后续追击或丢失目标的完整机制。
+
+4. 给内容侧的组合规则（仅本问题局部分支）：
+   在省份视图+22==0且单位国不同于控制国的分支：
+     若 province.combats 中存在 type==1，或（order.type==patrol 且 order.shadow_target解析成功），
+       对单位国该省权威情报等级置9；否则只提升到至少2，不把已有较高情报降到2。
+   不能仅依据 mission=patrol 无条件给9，也不能要求已有缓存指针非空却忽略双身份引用失效。
+   UI省份缓存+278在友方显示路径可能仍被置9；这不等于权威按国家数组province+370也为9。
+   P/listing/0068.asm 00688889–006888AF、00689852–00689885区分这两类写入。
+
+证据索引入口（既有证据，未生成新REA记录）
+- W/phase_14/evidence_index_run22.tsv：530_underground_distance（00509050），
+  ev_3be6ce5abb11afd9260788cad9ce381dab72051b83316147bd5f55e1911a5cbb。
+- 同表531_underground_initial_strength（00509230），
+  ev_89e5b3e82c3e6b7861cc3006cdf8debfb22611d3a4e4151c289813c7c9eb4930。
+- 同表501_country_relation_chains（004E21E0），
+  ev_306085e247770beddba271ea1368262ca58d1c60425600c83fee143f88bdc86e。
+- 同表500_hourly_intel_refresh（00689310），
+  ev_0617fe5dd98b5c6e0f4f5b2d5f4e6951edfefb514729fdb561b52eba62b2e364。
+- W/phase_09/evidence_index_run14.tsv：861_intel_update（006883B0），
+  ev_07427327b90c571bb933494802b7803f1d7693f04c65767c3c4bfc1312894794。
+
+交接状态
+三处指定边界的静态语义已明确，可交cdfd用于内容实现；没有改任何游戏或Kernel代码，没有运行验收。
+仍不宣称海区陆战特殊状态可达、完整巡逻目标生产链已在Dillen接入、或者本轮全部情报/地下机制完成。

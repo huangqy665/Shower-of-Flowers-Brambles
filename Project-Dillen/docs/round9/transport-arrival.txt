@@ -1,0 +1,211 @@
+Round 9 transport arrival lifecycle handoff (2026-11-16)
+
+Scope and status
+----------------
+This batch repairs existing movement/unloading lifecycle declarations. It does
+not implement air combat, airlift, cargo supply settlement or a new logistics
+simulation. No build, probe, runtime test or window was run by this worker.
+Parent integration owns source freeze, package digests, consolidated tests and
+the window report. Earlier round-9 test results do not validate this patch.
+
+Actual edited paths:
+  Dillen-Game/units/native/transport.dsource
+  Dillen-Game/units/native/missions.dsource
+  Dillen-Game/country/mechanisms/algorithms/movement.dalgorithm
+  Dillen-Game/country/contracts/components/force_transport.dcomponent
+  Project-Dillen/docs/round9/transport-arrival.txt
+There is no units/native/algorithms/movement.dalgorithm in this checkout.
+The existing force_movement.dcomponent was inspected but not changed.
+No daily, unit_attributes, production, apps, manifests, Kernel or reference
+files were edited. No new deferred status was introduced.
+
+Read-only reference evidence
+----------------------------
+Reference sample SHA-256 recorded by the retained reports:
+a742e7ff65d90c1195f437431aa5eb4fbfdc2d1fd8ddaf7e86fcc96a0eb2ec47.
+All evidence below is retained static evidence, not a new runtime observation.
+
+  hoi3_code/world_construction_2026-10-15/phase_06/military_ai.txt
+    Names explicit unload/load-plane commands; this does not establish their
+    complete preconditions or justify using an air move as airlift.
+  hoi3_code/world_construction_2026-10-15/phase_06/naval_air_combat.txt, section 4
+    Mission readiness includes strength/organisation and stance thresholds;
+    this patch does not invent or bypass a missing readiness producer.
+  hoi3_code/world_construction_2026-10-15/phase_08/supply_attrition.txt, section 6
+    Entry/unloading supply is a transfer capped by a real source pool, with
+    previous land/sea location affecting the source. It is not cargo creation.
+  hoi3_code/world_construction_2026-10-15/phase_09/orders_missions.txt, sections 1/2
+    Mission completion/cancellation and return-to-base are separate lifecycle
+    operations; aircraft readiness and return flights are not implied by a move.
+  hoi3_code/world_construction_2026-10-15/phase_14/residual_quick.txt, Q12
+    Convoy route registration/removal is a different object lifecycle from
+    transporting force entities. No CConvoy cargo operations were added here.
+  hoi3_code/_ghidra/export/decomp/005a/005a0690.c
+    Naval transport checks current province against the order target before
+    unloading; the original also has return-to-base logic not implemented here.
+  hoi3_code/_ghidra/export/decomp/005c/005cfe10.c
+    Unload-all clears carried-unit references and removes carrier list entries;
+    its supply transfer call remains a separate dependency in Dillen.
+  hoi3_code/_ghidra/export/decomp/005c/005cf120.c
+  hoi3_code/_ghidra/export/decomp/005e/005e3600.c
+    Manual unload clears the carrier reference/list and updates entry state.
+  hoi3_code/_ghidra/export/decomp/005e/005e4750.c
+    Plane loading is a distinct command, not a generic air movement side effect.
+No independent REA session was started and no reference artifact was changed.
+
+Actual repaired behavior
+------------------------
+1. Route exhaustion is not proof of arrival.
+   A navy/air move can complete only when its actual location equals the stored
+   transport.destination. Empty/truncated routes ending elsewhere are blocked,
+   budget is cleared, and no base reassignment or unloading runs. Location is
+   never assigned directly from the order's destination.
+
+2. Successful sea/air completion clears transport.mission to none after the
+   existing rebase/unload effects. movement.status remains arrived. The previous
+   destination is retained as order provenance, not as an active order when
+   mission=none. Existing land arrival behavior is unchanged.
+
+3. Carrier/cargo invariants are checked on embark, disembark, naval order query,
+   naval order commit and movement progression. Each cargo root must have exactly
+   one carried_by relation to this carrier. Its carried subtree must be embarked,
+   cannot itself carry cargo, and cannot have another carrier attached to a
+   descendant or ancestor. Pending arrival receipts cannot be overwritten.
+   Ownership, subtree position, combat, weight/capacity and navigation checks
+   already present in the declarations remain in place.
+
+4. Manual embark/disembark now also use the existing friendly-port predicate:
+   land port with naval base, a port_sea link and the established controller /
+   diplomatic access / war checks. A disembark still requires cargo and carrier
+   at that same port. No role allows choosing an arbitrary landing province.
+
+5. Manual disembark writes the same pending arrival receipt as automatic unload,
+   removes the authoritative carried_by relation and resets the cargo subtree's
+   movement state. Its capacity ledger is still invalidated first and recomputed
+   only when the existing attribute inputs are ready. Missing effective weight
+   or capacity alone does not trap a structurally valid cargo at a friendly port.
+
+6. New force_transport Schema fields:
+     arrival_origin_known: Boolean, required, default=no
+     arrival_origin: Reference(entity dillen.map.region), optional
+   At embark, origin is the actual embark port. After each completed carried
+   movement edge it becomes that edge's actual departure province. No in-edge
+   progress update changes the location or creates goods.
+   Together with arrival_port / arrival_carrier, these form the source snapshot
+   when arrival_pending becomes yes. Legacy/malformed input without a captured
+   origin keeps origin_known=no; consumers must not invent a source province.
+
+7. The receipt is single-slot, not a transfer result. Re-embarking a pending
+   cargo is rejected until the supply owner has explicitly consumed the receipt.
+   This prevents a second journey from overwriting an unprocessed first arrival.
+   No supplied/fuel inventory, demand, satisfaction or carried stock is changed
+   by this batch. A consumer must debit and credit atomically and clear pending
+   in the same successful transaction; missing source data must keep it pending.
+   A same-port load/unload must not increase any aggregate goods balance.
+
+8. Cancellation uses the already registered dillen.force.movement::halt, with
+   roles [actor]. It clears the live route/progress/mission without changing
+   location, cargo parent, carried_by or pending receipts. A stopped ship at sea
+   still owns its carried units; it can receive a new route but cannot unload at
+   sea. No new cancellation command or native text file was added.
+
+Important remaining dependencies -- do not advertise them as implemented
+------------------------------------------------------------------------
+- air_transport remains an explicit false predicate/rejected effect. Existing
+  air_move/air_rebase reject incoming carried_by cargo. There is no operational
+  load-plane/airlift chain to finish solely by changing its arrival step.
+- Current air halt is the existing generic stop, NOT an implemented automatic
+  safe return flight. Original naval transport auto-return is also not added.
+- The inspected sea/air order/tick declarations check effective attribute keys
+  and navigation, but do not contain actual fuel/supply settlement gates. This
+  is an existing real gap, not evidence that supply is satisfied. Parent must
+  integrate those producers/guards before advertising an operational transport
+  system. No zero stock or satisfaction=1 fallback was introduced here.
+- Actual supply receipt consumption, effective facility damage/readiness and
+  complete access/modifier producers remain with their owning integration work.
+- Carrier destruction, over-capacity casualties, combat landing, parachute
+  qualification/penalties and naval/air combat are not repaired by this patch.
+- Holding a valid unloading receipt is intentional; do not clear it in movement
+  merely to make a subsequent embark test pass.
+
+Parent test integration -- ready to implement/run centrally
+---------------------------------------------------------
+Existing reusable entry points (not modified by this worker):
+  Project-Dillen/apps/event_test/main.cpp: CheckMovement(), ApplyMilitaryCommand()
+  Project-Dillen/apps/native_world_session.hpp: existing source mounts/programs
+  Project-Dillen/tests/native_semantic_binding_probe.cpp
+  Project-Dillen/tests/native_source_layout_probe.cpp
+CheckMovement currently exercises land movement. It is not transport coverage.
+Use its save/restore/AdvanceWorldClock/ForceTree pattern for the new integrated
+cases; no new standalone per-field executable is needed.
+
+Frozen program interfaces:
+  dillen.force.transport::embark/disembark
+    subject=division; roles=[actor(country), carrier(navy)]
+  dillen.force.transport::inspect
+    subject=navy; roles=[actor]
+  dillen.force.missions::naval_move/naval_transport/naval_rebase
+  dillen.force.missions::air_move/air_rebase
+    subject=navy/air; roles=[actor, destination(region)]
+  dillen.force.movement::halt
+    subject=carrier; roles=[actor]
+
+Required positive test data: active actor, exclusively owned carrier and cargo
+subtrees at one unique actual location, valid naval ship / land regiment typed
+definitions, positive military strength, explicit ready effective capacity and
+weight, actual maximum_speed/range for every carrier leaf, no battle/retreat,
+friendly origin/destination ports and a legal port_sea/sea route. Attribute
+fixtures, if needed, must be labelled isolated lifecycle tests rather than
+claimed to be actual world logistics. Do not patch provider-ready flags into a
+real-world acceptance run to conceal missing production or supply inputs.
+
+Central case matrix:
+ A. Embark -> partial route -> final port. Order submission must not teleport.
+    Every cargo descendant follows the same completed edges, keeps its ID and
+    parent links, and remains embarked until arrival. Final state: no carried_by,
+    idle cargo subtree, used=0, valid ledger when inputs ready, carrier arrived,
+    mission=none; receipt port/carrier/origin match actual movement. Inventory
+    unchanged by movement/unloading itself.
+ B. Truncate/empty the route before the declared destination. At exhaustion the
+    carrier is blocked at the last actual province, cargo remains carried, and
+    no new receipt/base change is produced. Valid adjacent route edges cannot
+    substitute a different final port for the declared destination.
+ C. Halt at sea, advance time, reissue a valid route. No drift, unload or location
+    jump during halt. Manual unload at sea rejects with no partial writes.
+ D. Manual port unload, then repeat unload and try immediate re-embark. First
+    unload succeeds and emits one receipt; both repeats reject. After the actual
+    consumer clears pending atomically, embark is permitted again. Unknown
+    attributes may keep ledger_ready=no but do not invent capacity/weight.
+ E. Add a second carrier relation / load both a root and descendant / load cargo
+    which itself carries a unit / change a cargo state to moving / set pending.
+    Query and commit reject; in-flight carrier blocks without position or receipt
+    mutation. Valid multiple independent divisions remain supported.
+ F. Change destination controller/access or remove an actual speed/range input
+    before the final step. Existing navigation/attribute gates reject progression;
+    no friendly-port unload is allowed in the now-invalid destination.
+ G. Save at partial edge, after halt and with pending arrival; reload each and
+    compare state and identical-command continuation. Check that another tick
+    never creates a second receipt or adds/removes another unit.
+ H. Air move/rebase arrives at its declared airport, clears the completed
+    mission, and changes base only for rebase. Wrong-destination exhaustion
+    blocks. Air transport still rejects, including when a plane Definition has
+    a positive static transport_capability; that alone is not an airlift gate.
+ I. Same-port embark/unload and cargo with no captured legacy origin: the former
+    must not create goods; the latter may unload but its pending receipt remains
+    explicitly origin_unknown for the supply consumer.
+
+Parent must refresh digests for the changed native unit content, country
+mechanisms and country contracts packages before a normal frozen-world launch.
+All new test execution and window evidence must be reported as current results;
+this handoff makes no runtime-pass claim.
+
+Parent consolidated result (2026-11-16)
+-------------------------------------
+round9-closure-window-final.log now records ROUND9 TRANSPORT ARRIVAL PASS and
+the final SDL/OpenGL WINDOW PASS. Tested: normal/wrong/empty-route arrival,
+pending receipt and repeated unload rejection, halt/resume, missing speed,
+deterministic reload and restoration of the original world. Carrier and cargo
+are real 1936 identities; capacity, weight, speed, range and port control are
+explicit isolated fixtures. The broader suggested matrix is not all claimed
+as executed. Airlift, arrival supply consumption and real-world fuel/supply
+readiness remain unimplemented here. See root report and debug 4.81.

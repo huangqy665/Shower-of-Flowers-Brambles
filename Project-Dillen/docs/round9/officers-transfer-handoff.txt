@@ -1,0 +1,171 @@
+Round 9 officers transfer handoff -- 2026-11-19
+
+Status authority: repository-root project dillen游戏开发概览.md, section
+"2026-11-18～19 共享省池与并列倒戈（整轮未封存）". Parent window5 reports PASS
+for scoring/shared inputs and single/multiple-recipient transfer on real
+identities with explicit isolated fixtures. Real CHI -> CHC split also PASS:
+131 formations / 377 nodes under the unchanged 131072 policy budget; officer
+sources report 23 ready countries and 123 explicit gaps, not invented zero pools.
+No side-line build/probe/runtime test was run.
+
+Latest selective recheck1: tick/day-boundary group PASS under the original 64m
+budget. Nonzero paid deployment still fails normal 131072; a bounded 1m-budget
+diagnostic reached 135862 instructions and still hit required Trigger rejection.
+The diagnostic world was restored. Trial optimizations were reverted; source
+existence fixes remain, with unit-content digest matching catalog13 again.
+Raising the budget is not a fix. Window5's integrated failure remains historical;
+selective recheck is NOT a full-suite rerun.
+
+Final baseline: build14 PASS, finalcatalog 112 condition programs / 154 models
+PASS, regression-final 84/84 in 26.23 seconds. Full shared supply, automatic
+encirclement/islands and unfinished air/naval work remain R9; network deferred
+is unchanged. Round nine is not complete. Normal interactive PID43088 was
+confirmed visible and responsive at 2026-11-19 00:46. Screenshot:
+build-render/round9-defection-interactive-final.png. This unmodified initial-world
+inspection window is not full gameplay acceptance; follow the root overview.
+
+Historical catalog6's silent declaration failure and catalog9's bare undefined
+token were fixed, including restoration of the complete battle-finalization
+block; catalog10 then passed (112 Triggered programs / 154 models). Window1's
+single-recipient PASS is historical, not the current acceptance reference.
+The old 137289-instruction split run used a larger diagnostic budget and restored
+the original world; it was cost diagnosis only. Window5 is the normal-budget
+acceptance. This update changes only the three side-line documents; parent owns
+integration, centralized acceptance and root reports.
+
+Concrete budget findings
+
+- recompute_officer_requirement already projects only key=officers from the
+  frozen unit Definition. Missing officers in a VALID Definition retains the
+  documented constructor-zero rule; missing/wrong/dangling Definition fails.
+- Officers initialization now selects typed countries once, filters initialized
+  =no, and calls the strict country initializer directly. The former per-country
+  entity_type rescan has been removed. Commander initialization already uses
+  the analogous single typed traversal.
+- Requirement recomputation now uses count(minimum=1, maximum=1) directly for
+  each part's owner and parent. Both uniqueness checks remain mandatory.
+- Latest officers optimization removes the outer Definition-reference singleton
+  collection/require_one wrapper; the typed reference is read for projection and
+  the public source record. It projects key=officers once per part per refresh.
+  The remaining singleton collection/require_one
+  reuses that projection for nonnegative validation, the amount and declaration
+  presence. Failed validation propagates through missing=fault, never silently
+  omitting a part. The public sources record shape remains unchanged.
+- Replaced repeated list_append with one aggregate reduce=collect over direct
+  leaf nodes, followed by one sum over the resulting sources. The former append
+  path copied/charged the growing List on each iteration. All four split
+  refreshes remain; requirement and ownership checks were not removed.
+- operations.dsource now reads each selected formation's direct leaf parts,
+  instead of scanning the donor's nationwide sources twice for each formation.
+  Latest optimization combines leaf validation and officer summation into one
+  traversal with one projection per leaf. A rejected singleton fails through
+  require_one/missing=fault rather than dropping an invalid contribution.
+  It retains exact owner/parent checks, valid frozen Definition checks,
+  nonnegative amounts and the existing source-ratio transfer formula.
+- Source records add definition_declared. default_source records the fallback
+  policy; when definition_declared=yes that fallback was NOT used.
+
+Generic collect implementation included in this handoff
+
+- New C++ enum AlgorithmReduce::Collect is appended without renumbering existing
+  reducers. Semantic aggregate syntax is reduce=collect, value=<expression>,
+  missing=fault|skip. Result is a List in the existing Scope iteration order;
+  each projected value must have scalar cardinality. An empty Scope returns [].
+- Existing Scope, expression and per-element work charges still apply. No
+  budget limit, RNG behavior or special military exemption was added. Errors
+  return no partial List; enclosing Effect transaction behavior is unchanged.
+- Changed generic implementation files:
+  Project-Dillen/src/kernel/algorithm_program.hpp
+  Project-Dillen/src/parser/parsers/dillen/authoring_parser.cpp
+  Project-Dillen/src/kernel/algorithm_semantic_resolver.cpp
+  Project-Dillen/src/runtime/semantic_algorithm_executor.cpp
+- Existing regression source extended, not run by this side-line:
+  Project-Dillen/tests/semantic_query_scope_probe.cpp
+  Covers stable List materialization, empty/missing/fault handling, exhausted
+  budget without partial results, staged reads, clone isolation and SourceLock
+  differences. Parent's concentrated regressions passed; current integrated
+  status and remaining failures are recorded in the root overview above.
+- The briefly introduced EntityType exact-lookup fast path was withdrawn.
+  transfer_pocket uses existing single-node typed graph queries instead;
+  no new reference-root capability or whole-type scan optimizer is included.
+
+Existing usable officer interfaces
+
+- Library dillen.force.officers, initialize_officers=yes: country target,
+  strict one-time history/OOB initialization; not a transfer fallback.
+- refresh_officers=yes: typed country target, initialized=yes required;
+  recalculates required, sources and ratio from the current transactional graph.
+  It preserves pool and must run after the complete graph ownership update.
+- recompute_officer_ratio=yes: typed country target; checks pool/required/
+  maximum_ratio and only updates ratio. It does not repair stale requirements.
+- There is no separate atomic officer-transfer operator. A content Effect
+  updates origin and recipient pool fields within the enclosing transaction,
+  then refreshes all affected countries. Do not submit separate transactions.
+- For defection use the approved origin snapshot pool * defecting_required /
+  required, not split_troops' capped source_ratio formula. Preserve total pool
+  across all recipients; validate inputs and do not debit an origin repeatedly.
+- Uninitialized sources, unresolved unit Definitions and retained unresolved
+  expeditionary ownership remain explicit gaps, never synthetic zero pools.
+- split_troops includes a manpower-pool transfer and is therefore NOT a valid
+  implementation of transfer_pocket. Defection must leave manpower untouched.
+
+Defection integration contract received from coordinator
+
+- New owned file: units/native/defection_transfer.dsource.
+- Library game.defection.transfer, operator transfer_pocket, Boolean yes;
+  current target and explicit subject are dillen.world.state.
+- Read dillen.defection.state.work with provinces (typed province refs), members
+  (deduplicated parent/child force refs), recipients (country refs in tag order),
+  strength_total (Decimal), origin_pools (country/pool/required/defecting_required).
+- All control, commander, force and officer changes must share the parent
+  transaction. Preserve province ownership, country manpower and province pools;
+  defection does not transfer physical supply stock into a country.
+- CORRECTION from coordinator: supply.unit.carried is an arrival-transfer
+  receipt, NOT carried inventory. Never debit, divide, duplicate, sum as stock
+  or convert this receipt into defection cargo; retain its provenance meaning.
+- FINAL supply rule: use the shared province pool, counted once per pocket
+  province; the scoring baseline is sum of actual unit daily supply demand times
+  SUPPLYPOOL_DAYS=15. Do not create private unit carried_stock/status/capacity.
+  Arendt owns their schema/producer cleanup and parent owns gathering integration.
+- Transfer has removed eight private-stock snapshot/assertion nodes across the
+  single and multi paths. It retains whole carried arrival-receipt equality,
+  including provenance, and never writes province-pool amounts. The historical
+  work.transfer_stocks key now holds unit/receipt records, not private inventory.
+  No supply schema or producer was edited by this side-line.
+- Coordinator's new state schema is present on disk: defection.state has
+  work/last_day/status/visited/receipts/checks; province defection.visit has
+  day/representative. Detection, scoring, daily visits and receipts remain
+  coordinator-owned; transfer must not fabricate a prior visit or a successful
+  detection result merely to pass its own preconditions.
+- The retained single-recipient implementation preflights
+  ownership, parent/child closure, commander postings, officer snapshots and
+  typed references; transfers force/commander allegiance and province control;
+  preserves province ownership and manpower; debits/credits officer pools and
+  refreshes affected requirements in the same transaction. Final guards verify
+  officer conservation, exact recipient ownership and unchanged arrival receipt.
+- The original single path's eleven typed-ref selectors use root=graph with identical start/goal,
+  node_limit=1, include_start=yes and an empty neighbors predicate. They do not
+  rescan all force/country/province entities for every member. The redundant
+  per-member nonempty members check was removed; root nonempty and per-member
+  uniqueness checks remain.
+- Clears movement/transport/strategic action flags and removes battle member
+  and side links. Curie's affected-battle deduplication, end publication and
+  remaining-link cleanup are retained in the single and multi paths. Window5
+  transfer fixtures pass; this does not certify every battle lifecycle scenario.
+- The user has now selected complete indivisible leaves, not half-unit clones.
+  A land multi-recipient implementation is on disk; its current source contract,
+  new plan fields, fixture acceptance and remaining input-order boundary are documented
+  in defection-multiple-handoff.txt. Zero-strength leaves have an independent
+  tag-ordered round-robin; positive-strength LPT is unchanged. Supply follows
+  the shared-pool rule, not a unit-private inventory transfer.
+- Content changes for this stable point are officers.dsource,
+  operations.dsource and defection_transfer.dsource in units/native.
+  commander_growth.dsource has no additional changes in this final patch.
+  Multi partition also adds plan fields to existing force_node, commander_state
+  and defection_state schemas; no new mounted source path is required.
+  No app, manifest, root ruleset, detection/scoring or supply files were edited.
+- Parent window5 accepts single/multiple transfer fixtures and real split under
+  131072. Tick recheck1 now passes original 64m; nonzero paid deployment remains
+  blocked. These results do not certify automatic encirclement, island blockade,
+  full shared supply, air/naval completion or round nine as a whole. Current
+  baseline and window visibility evidence follow the root overview, not old reports.

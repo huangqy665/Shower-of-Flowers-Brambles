@@ -1,0 +1,51 @@
+Round 9: country technology projection and consumers
+Date: 2026-11-16
+Status: integrated content; centralized runtime acceptance recorded in the game overview.
+
+Authority remains country.projects.levels (completed Integer levels) plus the
+frozen technology Definitions. research_progress is not a completed level.
+country.technology is a derived projection, not a second editable level store.
+source_levels guards cached rebuilds; the frozen catalog is part of the ruleset
+fingerprint. sources retains typed references to contributing Definitions.
+
+The content initializer runs after historical level/fraction splitting and before
+military initialization. The same refresh is in the daily country sequence,
+before production and again after research completion, before unit attributes.
+Unchanged levels skip the rebuild. Production inputs refresh in the same atomic
+block as a changed projection; direct production admission also refreshes its
+selected quote. No async call_context is used as a synchronous helper.
+
+37 supported root numeric effects accumulate level*contribution in transaction-
+local Integer units of 1/10000, then publish Decimal once at the existing 1/100
+storage precision. Intermediate per-technology rounding is avoided; no Kernel
+precision contract is changed. This is not bitwise HOI3 numeric equivalence.
+allow_escorts/listening_station are explicit Boolean flags. activate_unit and
+activate_building publish sets only for positive completed levels. An omitted
+contribution in a completely declared technology is zero, matching the reference
+zero-and-rebuild accumulator. This does not fill missing historical resources.
+Metadata, unit components and mission-effect Lists are not folded into country
+scalars. Unit attributes still depend on installed components, not a silent
+upgrade to every national technology level.
+
+Every historical technology key must resolve. Unknown keys remain in missing,
+catalog_ready stays false, and scalar/flag/activation outputs are withdrawn.
+Negative known levels reject the refresh atomically. Missing sources are not
+manufactured. Typed Definition references preserve original source provenance.
+
+The current 315 imported definitions contain no country build-cost array or
+decay declarations. unit_costs and decay stay empty, with absence of an optional
+contribution interpreted as zero only by catalog-ready consumers. This is not
+a claim to have implemented unobserved raw cost-array syntax or monthly decay.
+Adding such source fields requires explicit Schema/provider extensions.
+
+Evidence: existing phase_08/tech_practical.txt; 00531DE0 zeroing, 00532840
+rebuild and 00532970/005374F0 accumulation. These are retained static exports,
+not a new live-process comparison. Existing fractional historical initialization
+is the separately approved Dillen rule and is unchanged.
+
+Supply consumes only present ready scalars; its non-technology modifiers,
+capital-area pool routing and other missing producers remain real blockers.
+Network stays deferred. Production status ready_cost_time_only does not imply
+that laws, practice, component assembly, reserves or deployment are complete.
+No Kernel/runtime gameplay branch, historical text rewrite, GUI geometry change
+or reverse-engineering artifact was added by this integration.

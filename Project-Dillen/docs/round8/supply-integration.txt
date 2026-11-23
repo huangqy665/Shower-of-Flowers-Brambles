@@ -1,0 +1,205 @@
+Supply integration handoff - 2026-11-15
+
+CURRENT CLOSEOUT: the user approved sealing verified work and transferring the
+remaining implementation. Native startup now explicitly declares mode=deferred,
+status=deferred_round8_checkpoint. Daily flow stays unready, so convoy transfer
+and consumption do not execute or claim supply satisfaction. The network body
+is retained, not accepted: after the generic frame-copy fix it still exhausted
+64M instructions at the area-candidate scan. Complete network inputs, traversal
+cost, effective port capacity, root pools and consumption in round 9; cross-
+country repayment/trade belongs to round 10, autonomous allocation to round 11.
+Also fix the supply stage overwriting the technology provider's base_supplies,
+base_fuel and max_strength with static values before enabling it. Existing
+weather 0/no declarations are not actual weather integration. Do not restore
+mode=network merely because basic construction/research tests pass.
+
+Integration correction: flow, convoy and consumption are now inline in the
+single daily transaction, in that order. The separate descriptors, definitions
+and spawns listed below were removed. Remaining limitations still apply.
+
+STATUS
+This is a partial declarative implementation, not an accepted supply network.
+The network initialization interaction and daily network/flow/draw rules exist.
+Several real-data bindings and non-domestic source rules are still missing.
+Do not fill missing modifiers, technologies, distances or stocks with guessed zeroes.
+
+SCHEDULING (replaces the earlier proposed dillen.supply.daily interface)
+1. Finish economy production/deposits and technology/modifier refresh.
+2. Tick algorithm dillen.supply.flow on dillen.supply.flow.scheduler.
+3. Run convoy deliveries against the authoritative pools below.
+4. Tick algorithm dillen.supply.consume on dillen.supply.consume.scheduler.
+5. Run downstream unit logic that consumes measured satisfaction.
+Both descriptors are in algorithms/supply.dalgorithm; both have create/tick.
+Definitions: dillen.supply.flow.default, dillen.supply.consume.default.
+Spawns: dillen.supply.flow.initial, dillen.supply.consume.initial (one each).
+consume requires world.flow_ready and clears it, preventing a second consume
+without another flow. The main scheduler must ensure one flow per calendar day.
+No convoy is implemented or inferred from port_sea/sea adjacency here.
+
+LOADING / INITIALIZATION OWNED BY MAIN THREAD
+Inject schema_version=1 components into:
+  every map region: dillen.supply.province
+  every force node, including runtime templates: dillen.supply.unit
+  the unique world state: dillen.supply.world
+Load the new component/schema/static/mechanism/definition/spawn/source files in
+their existing country/map/common packages and update package fingerprints there.
+Do not overwrite the existing country stockpiles component.
+Invoke frozen interaction dillen.supply.initialization.network on the world after
+component injection. It sets mode=network without resetting any stock, snapshots
+or unit history. Its source binding is game.supply.initialization, in
+country/native/initialization/supply.dsource, reading initialization/supply.txt.
+The component default mode=unresolved is only a safety gate; the content
+initializer explicitly chooses network. Simplified mode is NOT implemented.
+
+AUTHORITATIVE POOLS / CONVOY INTERFACE
+All fields in this section are on dillen.supply.province unless stated otherwise.
+capital_alias=no: amounts.supplies and amounts.fuel are the local authoritative
+pool. Both are explicitly initialized to 0.0 for a new province.
+capital_alias=yes: resolve pool_country (typed country Entity reference) and
+read/write ONLY dillen.country.stockpiles.amounts.{supplies,fuel}. Preserve every
+other member. Never use or fund the unused province.amounts at a capital.
+Missing either national key makes pool_known=no and status=
+missing_national_supplies_or_fuel. There is no fallback balance or treasury copy.
+available and snapshot are derived supply/fuel read caches, NOT spendable pools.
+Convoy writes must use the authority above, not available or snapshot.
+Convoy arrival also adds cargo to used.{supplies,fuel} for the current day.
+flow swaps request/previous_request and used/previous_used and clears current
+objects, so convoy delivery belongs AFTER flow and BEFORE consume.
+Economy providers must deposit produced_supplies/produced_fuel into the same
+authority; these inputs are credit metadata only, not another deposit request.
+
+NETWORK / DEMAND FIELDS
+root: typed map-region Entity reference; read only when connected=yes.
+distance: accumulated graph distance; graph result remains an Entity, not record.
+throughput: computed daily throughput; tax: per-transfer tax.
+demand.{supplies,fuel}: daily demand, including the evidenced low-stock minimum.
+request.{supplies,fuel}: today's replenishment/downstream requests.
+previous_request / used / previous_used: yesterday/today congestion ledgers.
+returned / tax_loss: today's backflow and transfer-loss ledgers.
+snapshot: end-of-pull stock snapshot used by the next day's pull.
+demand_known=no forbids treating missing unit demand as zero.
+Convoy network deficit formula from phase_08 is pool_days * sum(request) minus
+sum(authoritative stocks), with its original destination/port branches; do not
+substitute unit demand for request or sum available caches after convoy writes.
+Current root construction supports only owned-and-controlled domestic land
+reachable from that country's controlled capital. Ownership and control are
+separate relations. Root choice through friendly countries, occupied land and
+overseas owner areas remains UNIMPLEMENTED. flow rebuilds its roots every day;
+externally assigned overseas roots would currently be overwritten. Convoy
+integration therefore also needs the pending root resolver, not just shipping.
+Capital changes are blocked as capital_pool_transition_unclosed, not silently
+converted between a local balance and national alias.
+
+UNIT OUTPUTS
+Read dillen.supply.unit.settled before using satisfaction.{supplies,fuel}.
+Unsettled units have an empty satisfaction object, never a fabricated 1.0.
+No static dillen.combat.base.supply_satisfaction value is used.
+demand is the actual consumption requirement; drawn is the actual debit.
+Inactive land fuel can have a measured availability ratio without being debited.
+Direct typed subunits contribute demand to their containing unit; that carrier
+is debited once. Its children receive proportional debit/query records without
+another debit. Mixed/nested unresolved structures are not declared settled.
+Unit source currently covers domestic untransported land locations only.
+carried is reserved and unused: movement/deployment/landing stock transfer is NOT
+implemented, and no private carried inventory is introduced.
+
+AUTOMATIC REAL-DATA BINDINGS ALREADY PRESENT
+Province infrastructure reads dillen.map.buildings.levels.infra / 10.
+Unit strength reads dillen.force.military.strength.
+Unit domain reads the typed dillen.unit.definition referenced by force.node.values.type.
+Land fuel_active reads nonempty movement routes along the parent chain.
+Land source_resolved checks one location and absence of carried_by along that chain.
+All formulas and constants live in content; no military C++ changes were made.
+Static dillen.supply.native constants follow Dillen-Game/common/defines.lua:
+pool_days=15, para_pool_days=7, tax=.1, mud=.25, partisan=.1, throughput=4,
+owned/controlled bonus=2, strategic redeployment supply multiplier=2.
+
+REMAINING INPUT BINDINGS (not all are unknown game rules)
+Province inputs required by flow:
+distance_base, local_infrastructure, global_infrastructure, throughput_modifier,
+throughput_technology, unlimited_throughput, mud, frozen, tax_technology,
+produced_supplies, produced_fuel.
+- distance_base is now sourced from the authoritative raster's non-wrapped
+  bounding-box width_pixels + height_pixels. Content declares bands of 30 pixels
+  and a maximum weight of 4; missing/empty raster bounds remain unavailable.
+  The adapter only emits raw extents and retains existing centers unchanged.
+  Evidence: 00490D90 scans extents, 004917A0 classifies the sum at 30/60/90,
+  00689BE0 multiplies template +24 by the infrastructure multiplier. This is
+  static evidence, not a completed supply-network runtime acceptance.
+- local/global infrastructure and throughput_modifier: require the complete
+  modifier aggregate, not just permanent/timed event modifiers in isolation.
+- throughput_technology / tax_technology: await Linnaeus effective-tech interface
+  corresponding to original technology +10 / +C.
+- unlimited_throughput: writer 0049EAB0 reads the CONTROLLER's current capital;
+  true for that capital or a province adjacent to it, otherwise false. Neither
+  ownership nor overseas-root status substitutes for this test. This is now
+  evidenced but not yet bound; 0049DD00 returns 99999 when true.
+- mud / frozen: require real weather state, not neutral assumed weather.
+- produced_*: 0051AA80/0051ADD0 and 004F19F0 distribute actual supply production
+  and refined fuel into core, owned provinces in the capital network, weighted
+  by effective provincial IC over national core IC. They write +270/+274 as the
+  distributed shares, not inventory or stock deltas. Remainders follow separate
+  capital/exile-pool paths. IC, production-slot, technology/modifier contributions,
+  caps and rounding are still not bound; national totals cannot be copied to
+  every province. 0049EAB0 also updates/caps these markers, so unconditional
+  daily zeroing would not reproduce their lifecycle.
+Unit inputs still required after automatic domain/source/fuel bindings:
+base_supplies, base_fuel, max_strength, consumption_modifier, command_reduction,
+leader_modifier, extra_consumption_percent, strategic_redeployment.
+- base_* / max_strength: static-definition fields are already available. Their
+  automatic binding is unfinished, NOT an unknown original formula. Effective
+  values must include the technology/unit-definition composition from Linnaeus;
+  static-only values must not masquerade as fully modified attributes.
+- consumption_modifier: complete country supply_consumption aggregate.
+- command_reduction: first applicable HQ commander skill * .05 * command-range
+  factor (005B6980); skill source exists, range/level binding is still missing.
+- leader_modifier: recursive effect-type-2 trait contribution (005D1120), needs
+  trait mapping and command propagation rather than assumed zero.
+- extra_consumption_percent: original subunit +CC; no verified content binding.
+- strategic_redeployment: requires authoritative current-order state. The
+  ordinary movement status alone does not distinguish this order.
+Supply demand = sum(effective base * (max(0,1+country-command+leader)+extra*.01)
+* strength/max_strength), naval omits strength scaling; strategic redeployment
+multiplies supply and sets fuel demand to zero. These rules are declared now.
+
+OTHER OPEN WORK / VALIDATION
+Friendly-source reimbursement, overseas roots/convoys, simplified supply,
+air/naval/carrier source resolution, movement stock transfer, country statistic
+groups, attrition, exact x1000 intermediate truncation and topology transitions
+are not closed. Hop-count metadata is not yet recorded. No all-round claim.
+No branch probes, builds, tests or executable launches were run by this worker;
+main thread owns authoring compilation, scheduling, scenario and conservation
+tests. No daily/movement/engine/apps/entity-table/package-fingerprint/main-report
+files were edited by this worker.
+Evidence: phase_05/units_movement_supply.txt IV; phase_07/daily_callees.txt o;
+phase_08/supply_attrition.txt; phase_14/residual_quick.txt Q08 Q09 Q12 and tail.
+These are static evidence for the recorded a742e7ff...eb2ec47 executable, not
+runtime validation of this declarative implementation.
+
+Mode closure: CCurrentGameState constructor 0067D070 sets +C9C=0 (network).
+0068A550/006D5D20 read/write the second gameplay option; >=1 selects simplified
+supply. The current explicit network initialization matches that default, but
+daily still rejects other modes. Changing the field is not a simplified-mode
+implementation. No new RE session or reference-directory edits were made.
+
+Convoy integration audit (still incomplete)
+------------------------------------------
+Path node count (sea nodes + two land endpoints) and required-ship built-level
+formula agree with the inspected source. The single transaction writes actual
+country/province pools, not a second spendable inventory. However:
+- 004C6C30 chooses the national pool for the capital AREA, not only the capital
+  province. Current capital_alias-only routing is insufficient for mainland
+  ports and overseas returns; owner_area must be used with the proper controller.
+- Transfer remains guarded by literal=no/unbound_effective_port_capacity.
+  004A75D0 requires effective +24, controller modifier and technology. Built +20
+  is appropriate for required ships, NOT effective throughput.
+- Recompute required_ships after building changes; the current route cache can
+  retain an outdated denominator. 004C6B80 calls 004C7320 on each efficiency read.
+- Partial allocation, host-country validity, same-area resource routes and
+  excess-allocation stock handling do not yet implement the full source rules.
+- Global crossing prechecks and direct endpoint dereferences need safe route
+  invalidation rather than faulting the entire combined daily transaction.
+- Automatic maintenance/escort requirements and hourly raiding are not wired;
+  escorts currently being allocated/reclaimed does not demonstrate protection.
+These are known implementation gaps, not authorization to remove the guards or
+transfer them to round 9. All evidence remains static, not runtime acceptance.

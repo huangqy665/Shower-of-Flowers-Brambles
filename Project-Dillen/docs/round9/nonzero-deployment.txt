@@ -1,0 +1,255 @@
+第九轮交接：实际付费部件、最终组织度与非零部署
+核对日期：2026-11-19。实际运行结果以根游戏开发概览的最新批次为准。
+本稿说明来源与部署边界，不把冻结或独立公式验收写成完整生产付款链通过。
+
+一、当前结论与验收状态
+
+已接线，不再列为缺口：
+- 完整 Triggered Definition 目录导入、同名条件程序冻结、命名空间批量挂载；
+  父已报告当前112项全部冻结。112只是本次语料计数，不是完整性门禁或维护名单。
+- Triggered布局显式声明缺失potential/trigger=true、显式空potential/trigger=true；
+  已有非空块仍严格解析。这些规则只适用于该布局，不改变Event/Decision全局语义。
+- organisation实际生产者已同步接科技、军官比例、法律、人物任职、有效Event Modifier、
+  难度及Triggered贡献；不是只提供一张需要父手工填充的organisation接口。
+- 非零部署不再一律拒绝；必须实际来源齐全、部件完整、final ready后才允许提交。
+- .dalgorithm与native共用authoring apply_effect展开；同预算、同事务、词法隔离、
+  来源保留、循环拒绝，无Kernel业务或全局注册表。见 ../algorithm_native_effect.md。
+
+验收证据边界：
+- 11月19日主目录freeze5和应用build11通过；集中regression-final为85/85，
+  这不是任意生产项目或完整军品生命周期的验收。
+- build4、83/84及inline定向1/1属于旧批次，不能作为当前结果。
+- 完整112项目录冻结是已获得的集成结果，不再写成“尚未冻结”。
+- window11已通过真实来源的零级／非零部署，分别122260／123086条，
+  原预算131072不变。实际组织度12.75；33是独立公式夹具，不混用。
+  完成项目与购买等级仍是明确隔离夹具，不代表复合部署或预备役完整付款通过。
+- 2026-11-16旧84/84、真实民兵0.97/25部件小计、伤损不变与全零已付款夹具/重载
+  是历史基线。其当时“非零拒绝”结论已被后续源码取代，不是当前行为。
+  当时日志round9-generic-regression-final-3.log、round9-generic-window-final.log；
+  旧结果不能覆盖本次actual organisation与Algorithm同步复用。
+
+二、调用入口和两层结果
+
+文件：Dillen-Game/technology/native/algorithms/unit_attributes.dsource
+库：game.technology.unit_attributes；主体：dillen.force.node。
+
+1. refresh_paid_unit_attributes = yes
+读取node.values.type的typed兵种Definition，以及technology_components中实际部件等级；
+不以国家当前科研等级代替实际已付款部件。相关科技集合由冻结目录按兵种字段动态筛选。
+全部相关键必须存在，包括显式0；等级为非负Integer。缺键、多键、未知/无关科技、
+错误引用或等级类型等契约错误严格拒绝；有贡献但缺基值或尚不支持的非零效果明确未就绪。
+兵种基值只计一次，重复科技单位块的贡献分别保留后汇总。未知键不自动纠错。
+
+dillen.force.military输出：
+- paid_definition、paid_components、paid_sources：实际Definition、完整部件快照及typed来源；
+- paid_attributes：受支持标量的基值＋实际部件贡献；
+- paid_attributes_ready / paid_attributes_status；
+- paid_missing_bases、paid_unresolved_effects：不完整输入及尚不支持的效果；
+- paid_work：过程暂存。
+ready_component_subtotal只表示部件小计，不是最终组织度或全部战斗属性。
+刷新部件会撤销旧paid_effective结果，防止旧最终值被继续当成有效。
+
+2. refresh_paid_unit_effective_attributes = yes
+在已验证的部件小计上读取当前organisation实际来源。独立调用属于诊断式提供者：
+缺organisation、过期或不完整输入通常返回成功但ready=false/最终值为空；
+不能将这种情况一律断言为事务执行失败。正式部署另有require_trigger门禁，
+只有paid_effective_ready=yes才可初始化并消费完成记录。
+
+输出：
+- paid_effective_ready、paid_effective_status；
+- paid_effective_attributes：
+  max_strength（Decimal）、max_organisation_raw（Integer千分值）、
+  max_organisation（Decimal）、initial_strength、initial_organisation；
+- paid_effective_sources：国家、直属编制、Definition、实际部件和organisation来源；
+- paid_effective_work：过程暂存。
+
+最终组织度键是max_organisation，不是default_organisation。
+paid_attributes.default_organisation仍是部件小计。
+状态包括ready_regular_new_formation、ready_reserve_new_formation、ready_historical_formation，以及
+component_subtotal_or_regular_context_missing、missing_regular_formation_context、
+missing_organisation_inputs、incomplete_or_stale_organisation_inputs。
+消费者必须检查paid_effective_ready及实际来源，不以状态字符串代替门禁。
+
+两个派生入口均不治疗现存单位，不重写military.strength/organisation或其source，
+不替换实际部件，不改历史Source Map。初始化新实体的当前值由deploy_unit负责。
+
+三、actual organisation依赖链
+
+文件：Dillen-Game/units/native/production_inputs.dsource
+入口：game.production.inputs::refresh_unit_organisation_input = 兵种source_key
+
+同一事务顺序：
+1. game.technology.state::refresh_technology；
+2. game.modifier.inputs::refresh_modifier_inputs；
+3. dillen.force.officers::refresh_officers；
+4. game.triggered.inputs::refresh_triggered_organisation；
+5. game.production.inputs::refresh_production_modifier = reserves_penalty_size；
+6. 校验并发布所选兵种unit_inputs[key].organisation。
+
+refresh_officers不是空接口：调用recompute_officer_requirement和recompute_officer_ratio，
+使用当前已装配图；它要求officers.initialized=yes，不替未初始化国家造军官池。
+organisation入口同步刷新科技国家修正，但从不重写paid_components。
+
+实际军种贡献按land_organisation/naval_organisation/air_organisation选取：
+法律、部长类型、有效永久/有限期Event Modifier、难度typed Definition、科技国家标量、
+实际Triggered结果。完整来源中未声明某个可选属性可贡献0；缺来源本身不能补0。
+要求catalog_ready、source_levels==projects.levels、difficulty_ready及modifier missing为空。
+
+新建无上级且未指派将领的直属division/navy/air采用已证hierarchy_bonus_raw=0。
+普通非CustomGame分支明确使用权威军官ratio，country_multiplier_raw=floor(ratio*1000)。
+不移植CustomGame名单，也不把历史任意层级编制的加成设成0。
+
+organisation记录包含：
+complete、profile、country、definition、parent_kind、branch、valid_at_units、
+hierarchy_bonus_raw、country_multiplier_applies、country_multiplier_raw、
+branch_modifier_raw、snapshot、sources。
+snapshot逐值保留technology_levels/sources/scalars、law_sources、minister_sources、
+event_sources、difficulty_sources、modifier_contributions、selected_laws、
+permanent_modifiers、timed_modifiers；sources保留hierarchy_bonus、
+country_multiplier、branch_modifier的provider与证据Object。
+有效时刻来自唯一已初始化world.clock与声明日历的绝对units，不直接冒用World.Tick。
+final还重验国家/兵种/父编制、部件与实际来源、时刻、军官比例及Triggered结果。
+
+公式依据005AB7C0：
+先将部件组织度与上级千分加成相加，再依次应用国家乘数和军种乘数；
+每步Integer运算按声明的有符号向零截断处理，最后遵守引擎Decimal百分位存储。
+33仅是25×1.2×1.1的隔离算术夹具结果，不是所有国家应得的实际部署组织度。
+
+四、Triggered当前真实通路
+
+文件：
+- common/static_content/triggered_modifiers.dsource：完整根块导入、条件布局、角色；
+- common/static_contracts/static/schemas/triggered_modifier.ddefschema：静态字段Schema；
+- units/native/triggered_inputs.dsource：实际评价和输出；
+- country/native/rulesets/native_world.druleset：required_context_namespaces包含dillen.triggered。
+以上路径均以Dillen-Game为根。
+
+入口：
+- refresh_triggered_field = 字段名；
+- refresh_triggered_organisation = yes；
+- refresh_triggered_supply = yes。
+
+field入口按definition_fields动态筛选包含所请求字段的全部冻结Definition；
+逐项先读potential，成立后再读trigger，复用冻结context_condition，不另造解释器。
+显式角色action_recipient=受评国家，recipient_faction=其0或1个阵营，world=世界主体。
+TRUE/FALSE均保留评价来源；被实际读取的Missing/Fault不伪造成false。
+
+country.political_values.values.triggered_fields[field]保存：
+complete、country、field、valid_at_units、day、total、catalog_size、evaluations。
+evaluations按source_key记录matched、contribution、typed Definition/命名空间来源。
+triggered_organisation汇总三种organisation字段；其evaluations是三份字段结果，
+不是34个规则名。完整性按当前字段相关目录核对，不维护固定34名单。
+新增同字段定义自动参与。五处原文文法修复已完成；内部重复数值duplicate_fields=last，
+不代表顶层同ID可随意覆盖。
+
+exists、alliance_with、is_subject及三个battles_fought叶已绑定，不再列“未提供”。
+battle_statistics已有显式开局初始化，历史有值保留；combat已有陆战累计记账。
+海/空计数的完整战斗闭环仍须相应战斗验收，不能由“条件可冻结”推断所有玩法完成。
+
+modifier_inputs.unresolved_sources仍保留triggered_modifiers等总分类标记；
+这不是当前独立Triggered生产者缺失的证据，也不是全世界全部修正已实现的声明。
+organisation依赖以上具体输出和来源门禁，不以该粗粒度列表代替事实核对。
+
+五、部署及消费者
+
+deploy_unit先建立所有新部件、owner/parent/location/base和实际部件小计，
+再遍历新formation的直属部件统一刷新organisation与final。
+这样复合项目各部件读取完整新图的军官需求，不因创建先后得到不同ratio。
+军官比与其他来源缺失时整笔回滚，不遗留实体、instance_sequence或已消费项目。
+
+零级／非零级部件及预备役项目统一走actual organisation和final门禁；
+已删除普通全零部件绕过最终来源的基础初始化分支。
+正常命令预算仍为131072，来源缺失或超预算必须整笔拒绝。产权/控制/首都连通、同军种、非CAG、
+完整部件表、typed Definition及禁止重复消费的门禁保留。
+两个动态实例体均初始化force.intelligence.observations。
+
+已接消费者包括供给基础输入、重量/运输容量、速度/航程及现有陆战标量。
+paid分支必须通过当前Definition/部件快照/ready/必需属性校验，不把小计冒称任意
+天气、层级、海空战等情境的全部最终属性。历史legacy分支是明确基础配置。
+详尽战斗/运输验收仍归父集中测试，本稿不替其补PASS。
+
+六、真正剩余项与集中验收要求
+
+1. 历史层级上限已接同一final操作符，见第九节；仅来源齐全才ready，尚未集中验收。
+   独立rebel主体仍不能强转country。历史缺is_reserve、军官/修正输入或HQ实际部件，
+   不得以当前值或静态小计替代最终组织上限；缺项必须由真实初始化生产者提供。
+2. 预备役实际初值：final严格读取political_values.values.mobilized Boolean。
+   当前声明中找到该读取，未找到生产/历史初始化写入；缺失仍阻断reserve部署。
+   项目reserve_factor_raw与officers必须同样真实存在，不补中性值。
+3. 正式新订单：refresh_unit_design_input要求每个相关科技在projects.levels显式存在。
+   未声明等级不补0；科技国家标量的可选0不等同于付费设计等级的0。具体国家缺哪些键
+   由正式下单诊断报告；不能把手工completed夹具成功当完整付款闭合。
+4. 条件字段的实际生产者：当前声明/host源码核对只见strat_convoy_impact、
+   total_amount_of_planes读取，未见对应权威发布。前者用于prosperous_convoy并影响
+   global_supplies；后者用于great_air_army的leadership/org_regain，不是军种organisation。
+   只阻断真正选中并读取它们的字段/条件；不能因此宣称整个organisation入口缺失，
+   也不能为补给补0、以wing数量替代单架飞机数或以吞吐替代七日战略战结果。
+5. refit与现役upgrade已有内容声明并通过冻结，但完整生命周期仍未验收；
+   原编制归并、存续期间重新报价等余项见modernization.txt，未自行移交轮次。
+6. window11的单部件零级／非零部署、缺真实军官来源回滚和保存续跑已通过；
+   多部件同ratio、reserve付款/投入/完工仍未完成集中验收。
+   仅删organisation缓存不是缺输入负例，
+   因为deploy会重建它；应撤实际officers初始化/所需来源。独立final可测缺complete、
+   过期、空snapshot/sources，并断言ready=false、空最终值且不治疗。
+
+七、保留的参考证据
+
+仅引用已有静态逆向成果，没有新增逆向或运行观测：
+- _ghidra/export/decomp/005a/005abfc0.c：基值与单位实际部件累加；
+- _ghidra/export/decomp/005a/005ab7c0.c、005ab700.c、005abcf0.c：
+  最终组织度、直属新编制参数及所属国家；
+- world_construction_2026-10-15/phase_09/leaders.txt、00417C80：
+  国家+D4军官比例；
+- _ghidra/export/decomp/0048/00484a60.c：完成复制部件、重算与初始化分离。
+路径均以hoi3_code为根；不把同名机制的未知行为直接填成Dillen规则。
+
+八、无历史型号的原生OOB部件装配（2026-11-19本批）
+
+initialize_unmodeled_unit_components由既有refresh_unit_technology_attributes调用。
+仅处理history.fields.type.status=applied、没有historical_model、也没有已安装组件表的叶。
+按冻结目录取实际适用科技，初次部件等级为0，保留typed定义及原历史快照作为独立来源；
+目录完整性、类型和预算仍严格检查。此项对应005ABF30初始化条目与005A9130的无型号分支，
+005ABFC0仅叠加已安装等级，不从国家现有科技免费升级。不是把任意缺失世界状态补零。
+
+九、历史层级final接线（2026-11-19；待父集中验收）
+
+仅修改refresh_paid_unit_effective_attributes操作符，没有改其后的unmodeled初始化。
+保留同一paid_definition/components快照、完整修正来源、时刻及军官ratio门禁。
+国家unit_inputs中的organisation仍是共享国家/军种输入；真实上级加成逐叶计算，
+不把各历史编制的不同层级写进按兵种共享的国家缓存。
+
+005AB700只选择army、corps->army、division->army或division->corps->army；
+不是搜索任意远祖。005B6980对到army之前每条父边相乘通信系数，不乘特质的0.5。
+同事务复用dillen.commander.growth::refresh_land_command_range，读取真实HQ的已安装
+部件radio_strength与现有地图位置；单位当前科技不能替代已安装部件。
+每边按原函数的Integer千分运算累积，上级原始加成=军级将领技能*累计千分系数。
+地图中心仍采用现有Dillen几何源，不宣称与参考程序坐标/浮点逐位一致。
+
+无相应army加成为0由005AB700分支证明；真正无任职者的技能0由
+005B5010->0057F380(CNullLeader)->0057F580(+70=0)证明。
+已任职人物缺skill不属于无任职者，不补0；有效技能0无需求无影响的通信值。
+新建无父/无将领的原路径与隔离算术输入保留；历史层级只接受实际organisation生产者，
+不得借外部算术夹具声明完整来源。最终次序仍为部件小计+上级加成、预备役、军官、军种。
+
+paid_effective_sources新增hierarchy_bonus_raw及hierarchy，后者保留army、实际commander/
+skill和沿途command_range/edge factor。输出最终组织度键仍为max_organisation。
+不写当前strength/organisation、伤损来源或历史来源，不给当前单位治疗。
+历史预备役没有生产项目production_reserve_factor_raw时，不计算也不输出initial_strength；
+其最终上限仍按实际mobilized/reserves_penalty_size计算，缺这两项仍严格失败。
+生产部署若需要initial_strength而无项目因子，仍不能通过；不将缺项目付款当普通部队。
+
+调用前提：先初始化已安装部件并完成paid小计，再完成实际国家organisation输入，
+再调用该final。有关HQ无线电部件也必须先有完整paid投影；这里不重复刷新全国家修正。
+无新增root/template/daily/movement挂接或Schema字段；复用现有成长库和force.military对象。
+没有运行构建、测试、窗口或预算验证；历史层级成功与负例由父统一验收。
+已有technology_components不覆盖；显式指定但缺资料的historical_model不走无型号分支。
+历史型号的完整覆盖／不可升级科技回填仍是独立边界，不由无型号默认值掩盖。
+
+十、历史叶预备役标识（2026-11-19；待集中验收）
+
+initialize_military仅对具有已应用type历史来源且未给is_reserve的实际叶，
+声明is_reserve=no，附is_reserve_origin=native_oob_default_nonreserve。
+005A88F0对+A4/+A5两字节清零，005A8BF0仅在读取is_reserve时覆盖+A4；
+此处采用相应的原生内容缺省标识，不由Kernel猜测，也不改原历史记录。
+显式true/false不覆盖；不把该布尔缺省外推到经验、资源库存或科技等级。
+已有军事初始化的兵力／组织度规则不变。窗口新增真实历史缺省标识断言。

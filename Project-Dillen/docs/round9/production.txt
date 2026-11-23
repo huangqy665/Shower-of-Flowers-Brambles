@@ -1,0 +1,219 @@
+第九轮交接：军品生产、预备役、复合项目和部署
+核对日期：2026-11-18。此稿合并此前13节重复追加记录，以下是当前状态，
+不再需要在“尚未接线”和“后节已替代”的相反描述之间自行判断。
+本次只读业务源码，仅更新此文件与nonzero-deployment.txt；不运行构建/测试。
+
+一、状态速览
+
+已经实现的声明入口：
+- queue_unit、queue_reserve，共用queue_military_request；
+- begin_composite、append_composite、queue_composite；
+- deploy_unit与原有取消通路；
+- 动态设计选择、实际生产修正、军品daily投入/串行刷新/经验/实践及最终部署。
+这些是源码能力，不自动等于所有真实国家都拥有输入，或正式付款全流程已经验收。
+
+已闭合的旧依赖：
+- definition_fields动态key、native apply_effect及Algorithm→native同步展开；
+- 完整Triggered目录与条件程序，父报告本次112项冻结；没有34项白名单；
+- Triggered缺失/显式空potential/trigger=true已获批准且仅在该布局声明；
+- exists、alliance_with、is_subject、battles_fought绑定与显式开局计数；
+- 真实军官需求/比例刷新、法律/任职/有效Event Modifier/难度/科技/Triggered读取。
+不能继续写“Triggered入口未提供”“缺省potential待确认”“reserve命令未加入”
+或“复合项目无正式下单入口”。
+
+仍未完成：改装/重新编制的完整占用与结算生命周期、现役部件升级生命周期；
+预备役mobilized权威初值，以及缺显式相关科技等级的国家正式设计输入；
+任意历史编制有效组织上限不由当前新建单位final profile覆盖。
+没有将这些项目自行移出第九轮。
+
+验收：父报告build4完成，inline修复后定向1/1通过；此前集中83/84不能直接改成84/84。
+112项冻结已是获得的目录结果，但新的正式生产/非零部署/多部件/日更新仍待最终窗口
+与集中报告。旧零级已付款夹具、0.97/25小计、1933科研窗口不冒充完整付款或新版通过。
+
+二、正式新订单与付款边界
+
+文件：Dillen-Game/units/native/production.dsource、production_inputs.dsource。
+接口：
+    queue_unit = { type = 兵种key batches = 正整数 }
+    queue_reserve = { type = 兵种key batches = 正整数 }
+
+queue_military_request依次同步调用：
+    game.technology.state::refresh_technology
+    game.production.inputs::refresh_unit_design_input = 兵种key
+    game.production.inputs::refresh_unit_production_input = 兵种key
+再通过现有资格、报价和人力门禁，记录真实设计、每批支出和生产项目。
+不是只改变项目reserve标记，也不是向completed手工塞一个已付项目。
+
+refresh_unit_design_input遍历完整冻结科技目录，按所选兵种字段筛选相关部件：
+- 唯一且可建造/已启用的typed兵种Definition；
+- catalog_ready，source_levels与权威projects.levels一致；
+- 每个相关科技等级显式存在、非负Integer；
+- 写入component_levels/component_sources/design_definition/design_source_levels，
+  全部校验成功后才发布enabled。
+仅选择尚未付款的新设计，不免费重写已付款project.parts或现役technology_components。
+国家已知但历史未列的科技仍未在此补0。未知科技与未初始化等级是不同问题。
+
+基础兵种manpower/IC/time、真实国家可用人力、实际投入能力仍需具备；
+缺值或不足依现有门禁处理，不为了跑通订单补国家库存。
+取消按记录的每批manpower乘remaining退款，不依据取消时的新科技重新报价，
+不将生产IC当作可退人力。
+
+三、实际修正生产与daily复用
+
+refresh_unit_production_input先同步刷新科技和modifier_inputs，按兵种类别取得
+unit_recruitment_time、unit_start_experience、reserves_penalty_size和对应build_speed。
+类别优先级按现有声明rocket、armor，再air/naval/land；不逐兵种复制逻辑。
+
+refresh_production_modifier = 字段名统一组合：
+- 当前法律、部长类型、有效永久/有限期Event Modifier、难度的typed定义；
+- 已解析科技国家标量；
+- game.triggered.inputs::refresh_triggered_field的实际结果。
+缺来源严格拒绝；可选字段在完整来源中不存在不等于来源本身缺失。
+modifier_inputs中timed条目按其Object.definition读取typed引用，不再是旧错误。
+
+daily军品块已通过apply_effect复用上述同一个native body，删除旧54行内联副本。
+保留显式entity_type=dillen.country并等值匹配外层国家的类型选择和输入门禁；
+没有把component_owners的EntityAny当作国家强转。
+semantic_program声明read_own_writes=yes，复用与投入同一事务和预算。
+API及源映射规则见../algorithm_native_effect.md。
+父另接的game.defection::daily_check入口不属于本次文档修改，也未被覆盖。
+
+四、Triggered目录及真实条件输入
+
+当前common/static_content/triggered_modifiers.dsource完整导入根块：
+内部重复数值显式duplicate_fields=last，potential/trigger不作为数值字段导入。
+五处原编码文法修正已完成，顶层同ID没有获得隐含覆盖规则。
+root required_context_namespaces挂载dillen.triggered；完整112项冻结已由父报告通过。
+
+refresh_triggered_field按所需字段动态筛选全部冻结Definition，先potential、后trigger，
+使用统一context_condition及显式action_recipient/recipient_faction/world角色。
+新内容有同字段贡献时自动参与；112和旧34都不作为运行时名单。
+所有匹配/不匹配结果保存typed来源、时刻、计数与贡献，不以缺条件输入冒充false。
+
+organisation三字段、军品所需报价字段、supply四字段共用这一个评价生产者；
+输出契约详见nonzero-deployment.txt。
+modifier_inputs.unresolved_sources仍有triggered_modifiers等总分类文字，不代表独立
+Triggered生产者缺失；也不代表其余政治/战略资源/省份等全局修正已经实现。
+
+具体尚缺的条件生产者：
+- prosperous_convoy读取strat_convoy_impact，贡献global_supplies等。
+  当前检索只见叶读取，未见本字段的实际七日战略战发布；依赖它的供给评价仍需真实输入。
+- great_air_army读取total_amount_of_planes，贡献global_leadership/org_regain。
+  当前检索只见读取，未见单架飞机数生产者；不能用wing数代替。
+这两项不能泛化为“全部organisation/军品修正不能工作”：
+只有按字段筛选后真正需要读取它们的条件才被阻断。
+
+三个battles_fought叶、历史赋值和显式开局初始化已存在；陆战累计也已接。
+海/空全流程累计由相应战斗验收核对，不再列“没有任何计数或叶绑定”。
+
+五、预备役：已接通的部分及真实门禁
+
+queue_reserve已正式复用下单流程。项目保存：
+reserve_factor_raw、experience_accumulated_raw、experience_progress_raw。
+现有声明已接：
+- 初次/串行下一批按当前实际reserves_penalty_size刷新项目factor；
+- 预备役人力按base*max(.05,1+科技人力修正+reserve penalty)记账；
+- daily成本、完成实践及经验累计使用项目factor；
+- 本日实际进度比例累计unit_start_experience，完成时补足未累计比例；
+- 部件经验取min(100,max(项目累计经验,部件建造记录经验))；
+- 完成一批后重置该批累计，下一批刷新factor，不重写已付款部件。
+
+参考算术记法F(a,b)=trunc(a*b/1000)，raw为千分单位：
+项目factor=1000+有效reserve penalty；成本按F(正规成本,factor)；
+完成兵力先F(静态满编兵力,factor)，再夹在0与实际paid max_strength之间；
+实践先乘factor，再乘项目实践比例。Integer负数截断在内容中显式修正，不套floor。
+
+最终组织度还读取实际mobilized Boolean、战争状态、军官比例和军种贡献。
+当前political_values.values.mobilized只找到final读取，未找到权威初始化/生产写入；
+因此缺该值的国家不能完成reserve部署。不能仍说整个reserve命令/日投入未实现，
+也不能反过来把这些声明存在写成预备役已完整可玩。项目factor缺失仍严格拒绝。
+
+六、复合项目：正式入口已存在
+
+    begin_composite = 批次数
+    append_composite = 兵种key
+    queue_composite = yes
+
+可重复append；composite_draft是可保存的未付款草稿，military_request是事务暂存。
+提交逐件复用queue_unit的设计、资格和真实人力支出，再合并parts成为一个项目；
+任一失败整笔回滚。当前正式复合入口是普通项目，不冒称已提供预备役混合复合命令。
+同军种、非CAG沿用现有部署门禁，不靠可遍历parts便绕过内容约束。
+daily采用总工期max(t)、日成本Σ(c*t)/max(t)，取消按记录的总人力/剩余批次退款。
+实际IC持续投入、完成、部署、重载的全流程仍须父集中验收；
+手工多部件completed夹具只能验证部署，不能验证正式付款。
+
+七、实际部署与最终属性
+
+deploy_unit先装齐所有部件、owner/parent/location/base及真实部件小计；
+然后按新formation的直属部件统一刷新actual organisation/final，避免前后部件
+在不同图规模下读取不同军官ratio。
+三处生产入口已同步调用既有科技刷新；原生产者按snapshot决定是否重建，
+不将国家当前科技灌入已付部件。
+
+非零部件与所有reserve必须paid_effective_ready=yes；最终上限键为max_strength、
+max_organisation，初始化用initial_strength/initial_organisation。
+普通全零基本部署保留原批准规则，并不声称final ready。
+缺来源、错部件、所有权/控制权/连通失败、重复消费等均不得遗留半个编制或计数。
+两处instantiate_graph均初始化force.intelligence.observations。
+
+当前final只支持已声明的新建直属division/navy/air profile，不是任意历史层级单位
+有效上限提供者。当前伤损/历史来源与付费部件不得被刷新治疗或免费升级。
+精确状态、来源契约和严格拒绝范围见nonzero-deployment.txt。
+
+八、未完成生命周期，不自行移交
+
+A. 改装/重新编制
+当前production没有retool/refit正式下单及完整执行通路。
+还需旧单位typed身份与真实部件/伤损、排他占用、旧/新实际报价、从原编制移出、
+完成替换、取消恢复/退款、经验/兵力/部署目的地延续。
+来源被毁或转移、生产期间能否移动/战斗、取消后恢复规则必须有明确契约；
+现有引用保护或普通项目退款不等于这些业务规则。
+
+保留已证报价参考，不冒充已经执行：
+q=min(M==0 ? -1 : trunc(S_raw*1000/M_raw),1000)，不额外下限钳位；
+M是旧类型静态max_strength，S为旧单位当前strength。
+deduct=F(F(UNIT_UPGRADE_COST_raw,q),old_effective_cost_raw)；
+new_cost=max(0,new_effective_cost_raw-deduct)；
+new_time_raw=max(0,new_days*1000-F(old_days*1000,UNIT_UPGRADE_TIME_raw))。
+q只进成本抵扣，不误乘工期。常规实践比例raw1000；有新有效成本时，
+按new_cost/new_effective_cost与UNIT_UPGRADE_PRACTICAL_MOD计算项目比例。
+不能用“已算抵扣报价”宣称完成旧单位占用与原子替换。
+
+B. 现役逐部件升级
+已有install_unit_technology_component是显式部件安装/属性刷新入口，
+不等于收费、进度、优先级、取消与保存重载组成的完整升级机制。
+仍缺升级请求/差额支付/分批进度/占用/完成或取消、旧新部件替换生命周期；
+国家projects.levels变化不得免费改technology_components。
+已有phase15/deep_items.txt及open_items_final.tsv P05-29仍保留截断次序/换型等边界，
+0051CE60包含逐级进度及can_upgrade/cost分支；未证规则继续问父/用户，
+不套普通queue_unit或refit公式。
+
+C. 历史单位和特殊主体
+任意上级/将领层级以及rebel主体的完整有效上限不是new_formation profile。
+倒戈M/O的真实满编/有效组织上限不能用静态值或当前伤损值补齐；
+该缺口与普通国家新建非零部件部署分开记录。
+
+九、父集中验收清单
+
+- 正式queue_unit/queue_reserve/queue_composite：设计输入完整、按实际人力付款，
+  daily投入、完成、取消按原记录退款；无显式相关科技等级应精确报缺。
+- 非零民兵：实际付费部件小计0.97/25与actual organisation最终结果分开验算；
+  33只用于隔离算术夹具，不能手写organisation让正式deploy通过。
+- 多部件：装齐后刷新军官需求，所有部件使用完整图对应来源，不受创建顺序影响。
+- 事务内改科技国家修正再部署：重算来源，但实际已付款部件不被免费改写。
+- 缺officers初始化、mobilized、实际修正/条件来源：按对应路径拒绝或未就绪，
+  部署失败整笔回滚，独立final诊断不强行断言必然执行失败。
+- 所有权/控制/连通、非CAG/同军种、缺/多/错类型部件、重复消费与预算回滚。
+- 保存后同样明确命令续跑、身份/付款/完成记录一致；伤损和Source Map不变。
+- 新版日更新中的production与倒戈apply_effect共用事务；未获得结果不补写PASS。
+
+十、既有证据入口
+
+仅只读参考hoi3_code保留成果，本次不修改逆向文件：
+- phase_08/construction_deployment.txt、tech_practical.txt；
+- phase_14/residual_quick.txt、phase_15/deep_items.txt、open_items_final.tsv；
+- _ghidra/export：004E19A0（类别建造修正，旧005E19A0是笔误）；
+  00484A10、00484A60、004846D0、004E1880、004E18F0（预备役/生产）；
+  005DA7C0、00485300、00548550（改装报价/结算线索）；
+  0051CE60（现役升级）；005ABFC0/005AB7C0/005AB700（实际部件/最终组织度）。
+这些是静态参考证据，不是本批运行验收，也不自动决定尚未明确的Dillen交互规则。

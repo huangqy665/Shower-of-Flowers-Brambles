@@ -1,0 +1,224 @@
+ROUND 9 BATTLE HISTORY PRODUCER -- SOURCE IMPLEMENTED, CENTRAL ACCEPTANCE PENDING
+==============================================================================
+This increment is not covered by Catalog25 / regression9. No build/test/probe
+was run by the military worker. Parent owns integration and consolidated tests.
+
+1. MOUNTING / INITIALIZATION
+---------------------------
+New schema units/contracts/components/force_battle_history.dcomponent:
+  dillen.force.battle_history v1
+  initialized:Boolean default=no
+  latest_completed_units:Integer default=-1
+  latest_completion_sequence:Integer default=0
+  latest_completed_battles:List default=[]
+  participations:List default=[]
+
+Mount on existing dillen.force.node entities AND all dynamic force templates.
+Do not add a second force/owner entity. Existing dillen.battle.resolution v1
+is extended in units/contracts/components/battle_resolution.dcomponent;
+retain it on every runtime battle template / fixture and required mask.
+
+New schema units/contracts/components/world_battle_history.dcomponent:
+  dillen.world.battle_history v1
+  next_completion_sequence:Integer required, default=0, minimum=0.
+Mount on the UNIQUE existing world entity. Actual completion increments then
+assigns this counter (first sequence=1) in the same transaction as the result.
+Initialization/repeated publication never resets/increments it spuriously.
+World/force history initialization requires this service to exist uniquely.
+
+New relation schemas under units/contracts/relations/schemas/:
+  battle_history_attacker.drelation: dillen.battle.history_attacker
+  battle_history_defender.drelation: dillen.battle.history_defender
+Parent corrected the original unmatched directory and added both relations to
+root required_relations. Do not recreate the files directly under relations/.
+The directory/mounting blocker is corrected; consolidated freeze is ongoing.
+Both are Battle -> Force.node. Their homogeneous union is valid; do NOT mix
+country/rebel ownership relation endpoints. These historical participation
+edges are not battle.member and survive retreat/disengagement. Entity deletion
+removes its edges normally; immutable battle snapshots remain.
+
+Import units/native/battle_history.txt with battle_history.dsource.
+Library: game.combat.history.
+Programs, no context roles:
+  dillen.combat.history.world::initialize <world>
+  dillen.combat.history.force::initialize <force>
+Queries:
+  dillen.combat.history.query::initialized <force>
+  dillen.combat.history.query::empty <force>
+  dillen.combat.history.query::has_records <force>
+
+Run world initialization AFTER initial force assembly and BEFORE any encounters.
+Production invokes initialize_force_history(target=formation/new_part,
+argument=yes) within both actual new-node bodies, before participation.
+The runtime_node prototype now explicitly declares initialized=yes and the
+empty newborn ledger (-1 units, sequence 0, empty latest/participations).
+This covers EVERY dynamic load_oob node, including manifest and formations.
+Schema default remains false, and initial history assembly remains explicitly
+initialized by the world command. An arbitrary old uninitialized node is NOT
+initialized by scanning a country or the world.
+Proof from current source (static audit, not a runtime acceptance result):
+  native_assembly_binding.cpp:245-249 instantiates the named prototype;
+  :253-365 only assigns identity/kind, declared source values, relations and
+  provenance. It does not copy assembly component defaults. layout.components
+  is consumed only by the separate initial-definition path at :442.
+  entity_definition_registry.cpp:92-108 fills only absent schema fields;
+  runtime_compiler.cpp:2094-2110 preserves explicit compiled initial values;
+  world_transaction_executor.cpp:226-269 creates/attaches that prototype.
+load_oob.after_assembly still runs in country scope and is left unchanged.
+No per-node parser/Kernel feature or broad legacy-ledger reset was added.
+Explicit fixtures using a different prototype must still initialize their
+actual new nodes. Capture requires initialized=yes on every participant and
+NEVER initializes or clears their history.
+Already initialized forces are preserved. An uninitialized force with existing
+battle links or nonempty result state is NOT silently reset to empty history.
+The authorized minimal follow-up changes runtime_node and production only at
+the newborn-history entry points; no root/app/supply/Kernel change is made.
+
+Reusable completion and defection follow-up (source-ready, build3 pending):
+  game.combat.history::publish_completed_battle(target=battle, argument=yes)
+  requires status=ended and reuses the existing clock/monotonic sequence/latest
+  publication logic. Re-entry does not allocate another completion sequence.
+  combat.dalgorithm now calls this operator at its original completion site.
+  defection_transfer collects live affected battles before stripping each
+  member's battle edges, deduplicates them, and settles after all transfers.
+  A battle ends only if an attacker or defender side has become empty;
+  battles with both sides still present retain their current lifecycle.
+  Ending clears remaining live member/side edges and pending unapplied damage,
+  removes transient work.best, and publishes in the same transaction.
+  work.end_reason=defection_departure records why this battle stopped.
+  Existing *_lost flags and actual losses are preserved; no winner, territorial
+  victory, retreat/destruction or additional casualty is inferred.
+  The normal battle defeat predicate is NOT treated as a defection winner rule.
+  This helper does not invoke country statistics or experience with the new
+  recipient substituted for the former participant country.
+  Collection participation reads in this library/combat now unwrap row.value
+  before reading battle/participant_index, matching runtime Collection semantics.
+  No build, test, probe or window was run by this worker for this follow-up.
+
+2. CANONICAL RECORD / READING B
+------------------------------
+dillen.battle.resolution fields:
+  record_state:String = uninitialized | recording | complete | unavailable
+  record_diagnostic:String
+  record_started_units:Integer
+  record_completed_units:Integer
+  record_completion_sequence:Integer
+  attacker_initial_strength:Decimal
+  defender_initial_strength:Decimal
+  attacker_actual_loss:Decimal
+  defender_actual_loss:Decimal
+  participants:List<Object>
+  loss_events:List<Object>
+
+Dates use the existing authoritative world.clock calendar units (current
+ruleset: hours), not battle.hours, wall-clock time or an invented daily counter.
+The one initialized world clock is required to record actual timestamps.
+
+Force initialized=no means SOURCE UNINITIALIZED, even when lists are empty.
+Only initialized=yes + latest_completed_units=-1 + latest_completion_sequence=0
+and latest_completed_battles=[]
+means KNOWN NO COMPLETED RECORD, allowing the approved B=0 case.
+initialized=yes with a nonempty latest list is NOT proof of a valid record:
+read the referenced battle; require battle.state.status=ended,
+record_state=complete, record_completion_sequence>0, both initial strengths >0
+and losses >=0. The latest list contains exactly one battle when valid.
+unavailable/corrupt/missing sources must not be converted to B=0.
+
+Read the force's participations entry for the selected battle to obtain side.
+attacker side: own initial/loss = attacker_*, enemy = defender_*; reverse for
+defender. Compute the two loss rates and the approved B formula. Both actual
+losses zero permits B=0; zero/missing initial strength does not.
+
+For a pocket, union/deduplicate participants' latest battle references and
+choose the greatest actual record_completion_sequence, retaining its timestamp
+record_completed_units. The sequence is the authority's real settlement order,
+including multiple completions in the same tick, NOT an ID/tag sorting choice.
+This is the user-confirmed tie rule and supersedes the earlier plural-list draft.
+
+3. ACTUAL PRODUCTION / TRACE
+---------------------------
+native combat engage calls capture_battle_history AFTER both sides and members
+exist; battle_join calls it AFTER actual reinforcement membership is inserted.
+combat.tick also captures before its first resolution, supporting explicit
+preconstructed active battles at hours=0 with no applied damage.
+Each distinct live participant is registered once per battle; late additions
+contribute their entry-time strength once. Reinforcement does not reset the
+original side totals or previously accumulated losses.
+
+participants entries contain participant_index (battle-local Integer),
+source_key (force.node.key snapshot), kind, side, entered_units, initial_strength.
+Formation snapshots are for trace only. Side initial totals sum REGIMENT
+snapshots only, never a formation plus its children.
+Force participations entries contain battle Reference, participant_index, side.
+
+At actual damage commit, before subtracting strength:
+  applied_loss = min(current strength, pending_strength).
+Negative/invalid inputs reject atomically; predicted excess damage is not loss.
+The side total and loss_events are updated in the same transaction as strength.
+Each positive loss event retains participant_index, source_key, side, at_units,
+cause=applied_combat_damage, strength_before, pending_strength, applied_loss,
+strength_after.
+
+Existing automatic-retreat destruction also records the actually removed
+remaining regiment strength BEFORE destroy_entity, with
+cause=battle_retreat_elimination. Division strength is not added a second time.
+This instruments existing destruction; it does not add a new destruction rule.
+Existing battle.state.strength_loss remains the direct-damage counter; the new
+side actual_loss also includes the separately traceable elimination loss.
+All these quantities use the authoritative force.military.strength unit, not
+formation count or an invented conversion to individual personnel.
+
+Only transition to ended publishes the result to all still-living historical
+participants, including formations that withdrew before the final hour.
+Active/awaiting_retreat/cancelled battles do not replace the latest completed
+record. Repeating publication reuses its existing completion sequence. A later
+actual completion replaces force.latest with one battle and records the same
+sequence, including equal timestamps. Rollback/save/reload preserve the counter.
+
+A battle already advanced without an initial snapshot is marked unavailable
+(missing_initial_snapshot), not initialized from its current survivor strength.
+A completed recording with invalid side bases is unavailable
+(invalid_initial_strength). Neither path fabricates a zero-loss success.
+
+The immutable battle record deliberately contains NO references to force
+entities that can be destroyed. source_key alone need not be globally unique;
+participant_index distinguishes separate instances within the battle.
+This avoids runtime_persistence's dangling-authority-reference rejection.
+Live force -> retained battle references and historical relation edges provide
+the current query index; deleting a force cannot erase its casualty snapshot.
+Also removed the preexisting transient battle.resolution.work.best reference
+at ended/cancelled and existing automatic-retreat destruction sites. Otherwise
+a destroyed formation could leave a dangling reference outside the new ledger
+and prevent save/reload even though the immutable record itself is valid.
+
+4. REQUIRED CENTRAL CASES (NOT RUN HERE)
+---------------------------------------
+- Uninitialized source != explicitly initialized empty ledger; repeat init
+  preserves existing results; malformed legacy state is not silently reset.
+- Both sides start with known regiment totals; reserves and late reinforcements
+  contribute once, including multiple formations without parent/child double count.
+- Overkill pending damage clamps to actual remaining strength in both journal
+  and side totals; the same loss is never committed twice.
+- Prior withdrawn formations receive the eventual result; removed units leave
+  trace snapshots without dangling references on byte save/reload.
+- Only ended publishes; active/cancelled/awaiting_retreat does not overwrite.
+- Two battles ending in one tick receive distinct monotonic sequences; the
+  later committed completion wins independently of IDs/tags. Retry does not
+  allocate twice; rollback/reload preserve both counter and published sequence.
+- Failed transaction/budget leaves initial snapshots, losses, latest links and
+  physical strength/deletions rolled back together.
+
+5. MILITARY BLOCKERS STILL REAL
+------------------------------
+This producer does not complete naval/air combat, experience growth producers,
+the seven-day convoy strategic-event ledger, reserve final-chance producers,
+or the shared rebel encounter/retreat consumers. Do not relabel missing
+producer inputs as zero or call the prior passing regression coverage of them.
+Actual supply must be consumed from the supply worker's authoritative result;
+the old explicit basic-combat supply profile is not proof of that integration.
+
+A separate source-level fix in this increment closes combat's post-battle
+controller write: precheck total country+rebel controller edges <=1, delete
+the two types independently, then select the typed country/rebel writer.
+This preserves owner and active logic and mirrors the already accepted Event
+invariant; this new combat consumer fix still needs central runtime acceptance.

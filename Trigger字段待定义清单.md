@@ -570,21 +570,26 @@ national_socialist 已在词条作为例子说明但未绑定；另有五个未�
 2. T04/T05 “没有战斗上下文时忽略触发”是否表示本次条件为假／事件不触发，而不是删除该条件后继续放行？省份多人参与数并列的选择规则也尚未定义，暂不接入战斗派生状态。
 3. **已确认并接线：**random_list 按总权重归一化，不受 100 限制。用户采用显式持久化 RNG 流、选择与分支同笔事务、失败不消耗流、缺失流严格报错的规则。当前原生布局声明整数字面权重与 dillen.events.effects 流；零权重不选中，全零／负数／空列表／总和溢出拒绝。随机种子及流的创建仍由权威初始化显式提供，不自动创建全局流，也不按旧词条补“不执行”的百分比余项。
 4. 建筑增级注明最高 10，但未说明超限／负等级是拒绝还是截断；未擅自选择。
-5. add_country_modifier/add_province_modifier 的缺省 duration、永久有效及到期时钟尚需明确；remove 的幂等性也未猜测。
+5. add_country_modifier 已确认 duration=-1 为永久、同主体同名永久实例重复添加幂等。本批仅接 us_new_deal 的类型化静态引用，不实现经济公式。缺省 duration、有限期时钟、add_province_modifier 与 remove 规则仍未定义，不隐含放行。
 6. create_vassal 的“目标国家的傀儡”方向不明确；release_vassal 的“无效语句”和 random_owned 的旧引擎重复调用缺陷不自动转为 Dillen 空操作或限制。
 7. clr_province_flag 未见于新效果词条；没有仅按拼写类比接受。cir_global_flag、war_exhuastion 等拼写也不自动登记为别名。
 
-国家／省份／地区具名 Scope 的选择规则已获定义，但其声明式选择与全量 region.txt 集合导入尚未完成；不复用仅为地图边界裁剪的地区集合，不把缺少实现称为缺少用户定义。
+国家／省份／地区具名 Scope 的选择规则已获定义；2026-11-08 已接动态身份与完整 region.txt 集合导入，不复用仅为地图边界裁剪的地区集合。省份邻接等剩余实现继续按已确认规则推进，不把缺少实现称为缺少用户定义。
 
 本次进一步接入 land_fort 与 random_list 的声明式语义，复用同一 Semantic IR 和 RNG 事务／存档状态；不等于完成所有建筑 Effect、随机百分比块、AI Policy、具名省份 Scope 或事件语义重放。新增用例未运行，验证时机仍听用户安排。
 
 ### 已定义项目的实现责任
 
+2026-11-08 增量：S05 国家键与 S06 数字省份键已通过公共声明接入原有 EntityType Query/身份字段过滤，Decision 复用 Event 操作符；支持国家键大小写归一化、当前世界缺失目标判假及非活跃目标过滤。随后接入 S01 所有权／控制权并集的 exists、S03 按控制权取非海省邻国且排除自身及非活跃国家、S07 全量地区 Definition 与去重成员关系。具名地区按非空且全部成员满足判断；只接受已登记的地区键，不用宽泛匹配将未知业务块放行。S02 已合并双向栅格邻接与原始 adjacencies.csv 明示连接；该表 river 连接另供陆邻国使用，sea/canal 不当陆邻接。没有由静态连接推导通行、外交或运河控制机制。集合语义有既有回归，正式 Event 1001/1002 不含大集合，仍不能用它们的主世界 GUI 通过结果声称任意大集合预算已验收，详见 `Project-Dillen/NATIVE_INTEGRATION_CHECKPOINT.md`。
+
 国家标识（S05）、省份 ID（S06）、具名地区（S07）、owned/neighbor 集合（S01—S03）、Modifier（T10 及补充词条）、人物任职（T11/T12）均已有用户定义。未接线是实现任务，不是待用户补定义；不能继续用“缺机制契约”笼统搁置这些已明确的 Trigger。
 
 - 国家与省份查当前世界，未知／未出现／已灭亡或未加载按对应定义判假，原文省份 ID 不当内部 Entity ID。
 - 地区读完整 region.txt，包括 #SF-Editing 后定义；省份去重、地区重叠不互相排斥、全部成员满足且空集合为假，不借用地图边界裁剪集合。
+- 2026-11-08 用户进一步确认：`peace`（114 处）与 `ai_prio`（30 处）保留为地区静态标记，不改变成员与全称规则；Trigger 成员仅取数字省份 ID。损坏键的原字节保持不变，内部身份通过内容声明显式转义，不改游戏原文或推定标记机制。
 - any_owned_province 包含控制省份，any_neighbor_province 包含海邻接及跨海通道，any_neighbor_country 按控制权取陆邻接；各族按用户的任一／空集规则处理。
+- 2026-11-08 后续接线：省份邻接合并双向栅格边界与 `adjacencies.csv` 明示连接，sea/river/canal 原文类型、Through、Comment 均保留；河流连接另供陆邻国查询，不将运河通行机制或外交访问规则推定为已实现。11 种已有建筑等级、energy、流亡政府和经用户确认的 neutrality / national_unity 已声明读取；缺失数值不补零。
+- 同轮确认：`secede_province` 同时移交所有权与控制权，原／新所有者的 active 与变更同笔维护；核心关系独立。neutrality / national_unity 仅保存明确历史 Decimal，Effect 加减不隐含上下限。正式 Event 1001/1002 新增独立 option_id；显示用 name 保留。
 - Modifier 判定当前是否有效，过期／未初始化／缺失为假。查询规则已明确；新增／移除 Effect 的其他未给出的细节与此分开，不重复询问同一规则。
 - head_of_state/head_of_government 已按明确规则接入通用 Event 声明：沿当前国家对应的当前任职关系比较人物的稳定原文 source_id。无对应人物或任职关系为假，不推断姓名，不将数字当内部 Entity ID，不另存国家上的任职者编号副本。
 

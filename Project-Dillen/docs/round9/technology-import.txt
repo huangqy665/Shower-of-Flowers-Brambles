@@ -1,0 +1,306 @@
+Round 9: missing technology definitions and static import
+Date: 2026-11-16
+Scope: content definitions and their static Schema/layout only.
+Status: IMPLEMENTED; centralized binding/world/runtime acceptance belongs to parent.
+
+1. Source census and selection
+
+Requested history-only keys: 66, from round8/technology-integration.rst item 3.
+Found: 66 in hoi3/tfh/technologies, 0 requiring hoi3/technologies fallback.
+Not found: 0. Ambiguous duplicate candidates: 0. Syntax-damaged selected files: 0.
+Original Dillen catalog: 249 records in 8 files. Result: 315 unique records in
+11 files, with no duplicate technology identities. No existing technology block
+was replaced, rebalanced, renamed or removed.
+
+Sources and targets:
+  hoi3/tfh/technologies/_Industry Technologies.txt
+    -> Dillen-Game/technology/_Industry Technologies.txt
+    35 selected definitions; all source definitions were missing, so all are retained.
+  hoi3/tfh/technologies/Naval Doctrines.txt
+    -> Dillen-Game/technology/Naval Doctrines.txt
+    24 selected definitions; all source definitions were missing, so all are retained.
+  hoi3/tfh/technologies/Naval Technologies.txt
+    -> Dillen-Game/technology/History Naval Technologies.txt
+    7 selected definitions; only the seven requested blocks are retained.
+
+The three source files are entirely ASCII (also valid UTF-8), with no BOM.
+New files remain ASCII/UTF-8 without a BOM; apply_patch writes LF and a terminal
+newline, whereas the references use CRLF. The original reference files are not
+rewritten. Every selected assignment block, including comments, spelling and
+numeric text, was compared against its source after newline normalization.
+Both complete-file imports also match whole source text except newline/EOF
+normalization. This is not a byte-identical file-copy claim.
+
+Reference SHA256 (unmodified source bytes):
+  _Industry Technologies.txt
+    2a0d57d71ba71f93d192673679391cb746b8f2f8e0b99271f80afe4fd431c8e2
+  Naval Doctrines.txt
+    0787bc5533af8f53dbfc2f81a7c4fbb57afbf0b92e52bc41270e42922288ab955
+  Naval Technologies.txt
+    19def3c13bf6f4d4cbd044b19e8fe2520f332c7eda19477c21abc73de38b403d
+
+2. Static contract
+
+Schema: Dillen-Game/common/static_contracts/static/schemas/research.ddefschema
+Layout: Dillen-Game/technology/native/source_layout.dsource
+Type/prefix unchanged: dillen.technology.definition / dillen.technology.
+No Kernel, initializer, algorithm, app, package digest or reference source edits.
+
+New root effect fields (not metadata, and not a claim about their runtime formula):
+  allow_escorts: Boolean
+  combat_efficiency: Decimal
+  decryption: Decimal
+  encryption: Decimal
+  energy_production: Decimal
+  energy_to_oil_conversion: Decimal
+  escort_efficiency: Decimal
+  ic_efficiency: Decimal
+  ic_modifier: Decimal
+  ic_to_supplies: Decimal
+  leadership_gain: Decimal
+  listening_station: Boolean
+  manpower_gain: Decimal
+  metal_production: Decimal
+  naval_base_efficiency: Decimal
+  radar_efficiency: Decimal
+  rares_production: Decimal
+  refinery_efficiency: Decimal
+  repair_rate: Decimal
+  research_efficiency: Decimal
+  supply_throughput: Decimal
+  supply_transfer_cost: Decimal
+  targeting_chance: Decimal
+  targeting_choice: Decimal
+
+The existing provincial_aa_efficiency field is widened from Integer to Decimal:
+the imported heavy_aa_guns has 0.2. Existing integral literals remain readable.
+No default numeric/Boolean values were added for missing effect fields.
+
+activate_building and activate_unit remain List<String>, with repeat=collect.
+Buildings referenced by the imported activation/allow data already exist in
+common/buildings.txt: anti_air, radar_station, industry, infra, rocket_test,
+nuclear_reactor. No new activation rule or building definition is invented.
+
+Existing unit effects remain List<Object>, not flattened to a single Object.
+New unit fields:
+  positioning: Decimal on battlecruiser, battleship, carrier, destroyer,
+    escort_carrier, heavy_cruiser, light_cruiser, super_heavy_battleship.
+  default_organisation and default_morale: Decimal on those eight unit types
+    and submarine.
+New mission-effect blocks, each List<Object> with repeat=collect:
+  convoy_escort: efficiency Decimal
+  convoy_raid: efficiency Decimal, reduction_modifier Decimal
+  sortie: reduction_modifier Decimal
+research_bonus_from retains List<Object> and now also declares the Decimal keys
+construction_practical and naval_doctrine_practical; both categories are already
+registered in common/technology.txt. No scalar-vs-unit-map coercion is added.
+These 66 blocks contain no root build_cost_ic_modifier or analogous unit-map
+field; none is manufactured. Existing typed unit blocks are left structured.
+
+Preserved control metadata, excluded from country additive effect totals:
+  source_key, difficulty, start_year, first_offset, additional_offset,
+  max_level, folder, on_completion, change, can_upgrade, is_nuclear.
+armor_unit_type and tactic_* are existing catalog fields, not additions of this
+batch; their consumers must not infer new arithmetic semantics from their type.
+
+civil_nuclear_research has the original mixed-case spelling additionaL_offset.
+Its raw source remains unchanged. The general definition selector explicitly
+excludes that key and a second selector binds that same record, including its
+allow, activation and research bonus Lists, mapping additionaL_offset to the
+canonical additional_offset. No record is dropped, no alternate Definition is
+created, and the authored offset 1 must not become the Schema default 0.
+This is a local content declaration, not a parser-wide spelling alias.
+
+3. allow declarations and remaining consumer dependency
+
+All imported allow trees are retained. key_case=lower_ascii and
+nested_repeat=collect remain active. In particular, smallwarship_asw has TWO
+sibling OR blocks and two separate AND alternatives in the second OR. They are
+not merged, overwritten, ignored, or simplified into one OR. Decryption and
+encryption keep their nested NOT conditions. List order and the native syntax
+nodes/source positions are retained by the existing import path.
+
+20 previously undeclared technology predicates were added using the existing
+generic Integer object_member comparison over country.projects.levels:
+  atomic_research
+  battlefleet_concentration_doctrine
+  carrier_group_doctrine
+  census_tabulation_machine
+  decryption_machine
+  destroyer_escort_role
+  electronic_computing_machine
+  electronic_mechanical_egineering
+  encryption_machine
+  fleet_auxiliary_carrier_doctrine
+  fleet_auxiliary_submarine_doctrine
+  isotope_seperation
+  light_cruiser_escort_role
+  mechnical_computing_machine
+  nuclear_research
+  rocket_tests
+  sea_lane_defence
+  smallwarship_asw
+  submarine_crew_training
+  trade_interdiction_submarine_doctrine
+
+These missing static Schema leaf paths were added as Integer thresholds:
+  allow.atomic_research
+  allow.battlefleet_concentration_doctrine
+  allow.carrier_group_doctrine
+  allow.census_tabulation_machine
+  allow.destroyer_escort_role
+  allow.electronic_mechanical_egineering
+  allow.fleet_auxiliary_carrier_doctrine
+  allow.fleet_auxiliary_submarine_doctrine
+  allow.isotope_seperation
+  allow.light_cruiser_escort_role
+  allow.mechnical_computing_machine
+  allow.nuclear_research
+  allow.or.and.electronic_computing_machine
+  allow.or.and.not.decryption_machine
+  allow.or.and.not.encryption_machine
+  allow.or.and.not.smallwarship_asw
+  allow.or.and.smallwarship_asw
+  allow.or.mechnical_computing_machine
+  allow.rocket_tests
+  allow.sea_lane_defence
+  allow.submarine_crew_training
+  allow.trade_interdiction_submarine_doctrine
+
+No imported allow leaf is left without its corresponding Schema/operator
+declaration. All referenced technology leaf identities are among the 315 native
+Definitions after import. has_building remains the existing declared predicate,
+and rocket_test already has a building definition.
+
+IMPORTANT: queue_research in events/source_layout.dsource and the two inline
+allow validation/evaluation copies in country/mechanisms/algorithms/daily.dalgorithm
+are outside this task's write set. Parent must synchronize their path-specific
+leaf whitelists with the expanded allow Schema, for BOTH validation and truth
+evaluation, before claiming these new prerequisites executable. Until then,
+strict rejection is correct; deleting conditions or treating an unknown leaf
+as true is not an integration fix. Country level/history initialization, and
+any approved zero-level default for newly cataloged technologies, are parent-owned.
+An absent state value is not initialized by this static-import patch.
+
+4. Parent integration checklist
+
+- Update catalog_technology_count from 249 to 315 in the existing research
+  metadata, plus any derived full-catalog coverage declarations/consumers.
+  This task intentionally does NOT edit research_rules.dstatic or algorithms.
+- Ensure the three new files participate in the existing technology source
+  layer and refresh affected package/content digests (technology and static
+  contracts). The existing layout pattern technology/*.txt already selects them.
+  No masks, package manifests, source locks or checkpoints were edited here.
+- Extend allow consumers as specified above; no new gameplay parser is needed.
+- Expose country scalars/Boolean activations through the parent's provider using
+  verified rules; this patch provides typed raw source values only.
+- Unit-component contributions now include the imported naval technologies.
+  Consumers must derive their contributing sets from the complete catalog,
+  retain unresolved actual component levels as missing, and not silently use
+  static base values for newly non-invariant fields.
+- Perform centralized strict binding, world startup, research admission/daily
+  progression, save/reload and window acceptance. Syntax success is not that
+  acceptance and cannot establish completion of round 9.
+
+No missing source Definition remains from the requested 66-key list. Remaining
+catalog dependencies are registration/digest/count synchronization and allow
+consumer synchronization, not additional guessed source content. Unit model
+coverage, actual installed component levels, national formula interpretation,
+activation execution, production/supply consumers and historical fractions
+remain the owning tasks' responsibilities.
+
+5. Checks actually performed (no build, no gameplay probe)
+
+- Reused the existing round8-syntax-inventory.exe for one source census and one
+  final syntax census: native catalog 315 records, zero duplicate record keys;
+  research Schema and source layout each parse with zero diagnostics.
+- Reference TFH/base technology directories parse without syntax diagnostics.
+- Read-only source-block comparison: all 66 imported blocks preserve comments,
+  raw values and keys after newline normalization; original files untouched.
+- Read-only Schema-path audit finds zero unknown imported paths after the patch.
+- No CMake build, CTest, world initialization, live GUI or per-field runtime
+  probe was executed by this task. Parent owns integrated acceptance.
+- Pre-existing edits in ArtilleryTechnologies.txt and _Infantry Technologies.txt
+  were not made or altered by this task.
+
+6. Per-definition provenance
+
+Source Map resolves the new native file and native line, not the reference
+directory. The following explicit provenance links preserve the original
+reference locations without making hoi3 a runtime import dependency.
+Columns: key | reference line | new native line.
+
+hoi3/tfh/technologies/_Industry Technologies.txt
+-> Dillen-Game/technology/_Industry Technologies.txt
+  combat_medicine | 1 | 1
+  first_aid | 20 | 20
+  agriculture | 39 | 39
+  industral_production | 58 | 58
+  industral_efficiency | 78 | 78
+  oil_to_coal_conversion | 97 | 97
+  supply_production | 115 | 115
+  heavy_aa_guns | 133 | 133
+  electronic_mechanical_egineering | 153 | 153
+  radio_technology | 170 | 170
+  radio_detection_equipment | 192 | 192
+  radio | 214 | 214
+  radar | 236 | 236
+  census_tabulation_machine | 262 | 262
+  mechnical_computing_machine | 284 | 284
+  electronic_computing_machine | 309 | 309
+  decryption_machine | 333 | 333
+  encryption_machine | 364 | 364
+  construction_engineering | 395 | 395
+  advanced_construction_engineering | 411 | 411
+  rocket_tests | 435 | 435
+  rocket_engine | 451 | 451
+  theorical_jet_engine | 474 | 474
+  atomic_research | 494 | 494
+  nuclear_research | 512 | 512
+  isotope_seperation | 534 | 534
+  civil_nuclear_research | 555 | 555
+  oil_refinning | 580 | 580
+  steel_production | 598 | 598
+  raremetal_refinning_techniques | 616 | 616
+  coal_processing_technologies | 634 | 634
+  education | 652 | 652
+  supply_transportation | 672 | 672
+  supply_organisation | 691 | 691
+  civil_defence | 709 | 709
+
+hoi3/tfh/technologies/Naval Doctrines.txt
+-> Dillen-Game/technology/Naval Doctrines.txt
+  fleet_auxiliary_carrier_doctrine | 4 | 4
+  light_cruiser_escort_role | 23 | 23
+  carrier_group_doctrine | 48 | 48
+  light_cruiser_crew_training | 74 | 74
+  carrier_crew_training | 102 | 102
+  carrier_task_force | 135 | 135
+  naval_underway_repleshment | 159 | 159
+  radar_training | 186 | 186
+  sea_lane_defence | 217 | 217
+  destroyer_escort_role | 236 | 236
+  battlefleet_concentration_doctrine | 266 | 266
+  destroyer_crew_training | 296 | 296
+  battleship_crew_training | 324 | 324
+  commerce_defence | 357 | 357
+  fire_control_system_training | 383 | 383
+  commander_decision_making | 408 | 408
+  fleet_auxiliary_submarine_doctrine | 437 | 437
+  trade_interdiction_submarine_doctrine | 456 | 456
+  cruiser_warfare | 484 | 484
+  submarine_crew_training | 517 | 517
+  cruiser_crew_training | 546 | 546
+  unrestricted_submarine_warfare_doctrine | 581 | 581
+  spotting | 605 | 605
+  basing | 634 | 634
+
+hoi3/tfh/technologies/Naval Technologies.txt
+-> Dillen-Game/technology/History Naval Technologies.txt
+  destroyer_armament | 18 | 3
+  destroyer_antiaircraft | 45 | 30
+  destroyer_engine | 72 | 57
+  destroyer_armour | 102 | 87
+  lightcruiser_armament | 150 | 114
+  lightcruiser_antiaircraft | 177 | 141
+  smallwarship_asw | 313 | 170

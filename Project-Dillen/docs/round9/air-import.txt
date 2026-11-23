@@ -1,0 +1,146 @@
+Round 9: missing historical OOB air unit definitions
+Date: 2026-11-16
+Scope: authorized missing air definitions, static unit Schema and layout only.
+Status: parent centralized freeze/runtime acceptance passed; see root game report.
+Parent verified 31 selected-date historical wings in 1936 and 20 in 1933, typed
+references and reload, with all nine new Definitions present. Full air missions,
+air combat, rocket behavior and airlift are NOT certified by this import test.
+No build, engine probe, executable test, manifest refresh or app change in this task.
+
+1. Source selection and census
+
+Read-only source census of Dillen-Game/history/units/**/*.txt:
+  265 files; 1669 wing blocks with type assignments; 13 distinct air types.
+  Comments and quoted strings were tokenized before collecting direct wing.type
+  assignments. This is a lexical reference census, not a claim that all OOB files
+  pass the engine's strict structural parser or are selected at a given date.
+
+Four referenced types already had native definitions and are NOT replaced:
+  cag (242 references), seaplane (12), shipborne_attack (21),
+  shipborne_bomber (18).
+
+The following nine referenced types lacked both a root native file and an
+existing native definition of that identity. All nine have type = air in the
+selected source. Source priority: hoi3/tfh/units, then hoi3/units.
+Every selected definition was found in TFH; base-directory fallback used: 0.
+
+Type                 References  OOB files  Example native source
+cas                         138         24  history/units/BEL_1936.txt:247
+flying_bomb                   4          1  history/units/GER_1944.txt:4456
+interceptor                 432         59  history/units/BEL_1936.txt:238
+multi_role                  205         23  history/units/ENG_1944.txt:1644
+naval_bomber                 58         19  history/units/ENG_1944.txt:1734
+rocket_interceptor            1          1  history/units/GER_1944.txt:4443
+strategic_bomber             160          9  history/units/ENG_1936.txt:643
+tactical_bomber              337         48  history/units/CHC_1946Air.txt:5
+transport_plane              41         19  history/units/CHI_1944.txt:491
+
+Total references to imported types: 1376.
+Missing selected reference files: 0. Unresolved wing.type identities after this
+addition: 0 at the definition-file level. This does not close non-air OOB gaps,
+damaged OOB files, model/component gaps, air movement, air combat or production.
+
+No unreferenced flying_rocket or other speculative unit definition is added.
+Existing biplane and all other native definitions remain untouched.
+
+2. Exact import provenance
+
+Each source hoi3/tfh/units/<type>.txt is imported as a complete definition file
+to Dillen-Game/units/<type>.txt. All assignments, literal values, identifiers and
+existing comments are retained. Source files are ASCII without BOM; new files
+are ASCII-compatible UTF-8 without BOM. apply_patch normalizes new-file line
+endings to LF and adds the missing terminal newline of rocket_interceptor.txt.
+This is not a byte-identical CRLF-copy claim. Reference files stay read-only.
+
+Read-only post-edit source review confirmed nine whole-text matches after
+newline/EOF normalization, nine unchanged reference-file SHA256 hashes and
+unchanged SHA256 hashes for all 58 pre-existing root native unit files.
+Every added filename has exactly one layout alias. This source review is not
+an engine import/build/runtime test; those remain with centralized acceptance.
+
+Reference SHA256 (original source bytes):
+  cas.txt
+    701dc9b43f7b0bd068740db42b8a971d1ad38ace6f42ecf05dbf86ed88e24ec9
+  flying_bomb.txt
+    952283a8693b301b71a51431d8d93bf9dd9fd710fdd294a1be3a46198a3a2a94
+  interceptor.txt
+    c13ad37f61e72dc587969a13b916b6ff59ac9798a64be4b6a836fff3bd5a4387
+  multi_role.txt
+    c4ae85bc4e73b667593458108dc8c13c4ee05e3e2cfeb2cdf84b4aa98dc66205
+  naval_bomber.txt
+    d28a71bc0d0669563a6e2eaf320849b9eccdfe8504ef6d876b52901541abbcaa
+  rocket_interceptor.txt
+    a691c8543d65557191028480b4694f61a12b6322f5d0ccd425ba21ae6698b257
+  strategic_bomber.txt
+    3215a2cda2487e7edb9fbe918cd36f005f552a9e95b812cc376a700e215011ce
+  tactical_bomber.txt
+    ce1027d8dbd68695727266ff611945a1ea6478e469f335bf90bfc808004200e8
+  transport_plane.txt
+    3fb78552e26bddc52a5718ee39e6da50a3d7faa407c365d50807170184d607b2
+
+3. Static Schema and source layout
+
+Dillen-Game/units/contracts/static/schemas/unit.ddefschema:
+  Add optional is_rocket: Boolean, required by flying_bomb = { is_rocket = yes }.
+  No default value, engine opcode, rocket behavior, or combat rule is introduced.
+  All other imported fields already have compatible types in this Schema.
+
+All 277 scalar assignments across the nine definitions use 32 distinct field
+names. Full field coverage (no unknown-field dropping or opaque catch-all):
+  String: type, sprite, on_completion.
+  Boolean: active, is_bomber, is_rocket.
+  Decimal: air_attack, air_defence, air_detection, build_cost_ic,
+    build_cost_manpower, build_time, completion_size, default_morale,
+    default_organisation, fuel_consumption, hard_attack, max_strength,
+    maximum_speed, officers, priority, radio_strength, range,
+    repair_cost_multiplier, sea_attack, soft_attack, strategic_attack,
+    sub_attack, supply_consumption, surface_defence, surface_detection,
+    transport_capability.
+
+These files have no nested field blocks or repeated field assignments.
+source_key remains supplied from the root definition key by the existing layout.
+
+Dillen-Game/units/native/source_layout.dsource:
+  Add nine exact pattern_alias entries under game.static.unit_types.
+  Preserve dillen.unit.definition version 1, name_prefix dillen.unit.,
+  duplicate_fields = reject, GBK decoding and existing structure diagnostics.
+  ASCII imported files are compatible with this existing encoding declaration.
+  No broad wildcard or alternate parser path is introduced.
+
+4. Changed files and parent integration
+
+New native files (nine):
+  Dillen-Game/units/cas.txt
+  Dillen-Game/units/flying_bomb.txt
+  Dillen-Game/units/interceptor.txt
+  Dillen-Game/units/multi_role.txt
+  Dillen-Game/units/naval_bomber.txt
+  Dillen-Game/units/rocket_interceptor.txt
+  Dillen-Game/units/strategic_bomber.txt
+  Dillen-Game/units/tactical_bomber.txt
+  Dillen-Game/units/transport_plane.txt
+
+Other changed files:
+  Dillen-Game/units/contracts/static/schemas/unit.ddefschema
+  Dillen-Game/units/native/source_layout.dsource
+  Project-Dillen/docs/round9/air-import.txt
+
+Original parent integration handoff (freeze, mounting, digests and wing/reload
+checks now completed; behavior/provider limitations remain):
+  - Recompute the actual mounted native_unit_content and unit_contracts package
+    content digests using the full updated catalog. No manifests changed here.
+  - Freeze/import through the existing unit definition layout, checking nine
+    new identities and flying_bomb.is_rocket = true without discarded fields.
+    Existing root *.txt coverage should include these files; verify the actual
+    app mount instead of adding a duplicate source layer.
+  - Include actual selected-date wing assembly and typed unit-profile references
+    in the centralized round-9 world/load/save acceptance.
+  - Verify transport_plane's declared transport_capability = 15 and the existing
+    derived attribute provider; static import alone does not implement airlift.
+  - Keep active = no exactly as declared. Historical availability and research
+    activation are separate from whether a static definition can be loaded.
+  - Rocket firing/one-use behavior is NOT implemented by preserving is_rocket.
+    Do not treat generic bomber execution as proof that rocket behavior works.
+
+No maps, GUI/GFX, daily algorithms, initializers, Kernel/runtime, manifests,
+existing native unit texts, OOB texts or reference directories are edited.

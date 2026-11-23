@@ -1,0 +1,398 @@
+Round 9 direct-land supply and capacity integration interface
+2026-11-19 implementation addendum: see supply-network-integration.txt for the
+new independent network and same-time warm-up operators. Historical evidence
+below is retained; the statement that relaxation has no implementation is now
+superseded for the supported real domestic branches, not every reference case.
+2026-11-18 -- source implementation in progress, no runtime acceptance
+
+Reusable passage predicate (actor = current country side; neighbor = province)
+Canonical declaration: country/native/initialization/supply_land_access.dsource,
+game.supply.land_access::can_transit (and land_transit_known).
+Shared context: dillen.supply.land_access::can_transit, subject province,
+role actor = country. Query predicate known before interpreting trigger=false
+as a definite denied passage. Missing country controller yields known=false.
+Direct-land graphs and the existing daily friendly-capital topology now call
+this same ContextCondition. Parent pocket detection must call it as well.
+Extracted from the existing daily friendly-capital topology. It preserves
+self/alliance/overlord/shared-overlord/faction/explicit military-access rules,
+with war hostility overriding permission. No new alliance rule is introduced.
+Combine with geography.is_sea == 0 for an exclusively land graph over existing
+map.borders / map.land_connection. Do NOT include province.prepared,
+root_assigned, stocks, throughput, satisfaction or supply.world.mode gates.
+A missing country controller is unresolved, not proven hostile or impassable;
+rebel state must not be coerced into a country pool. A completed negative graph
+search must account for unresolved frontier before publishing unreachable.
+
+{ context_condition = { namespace = dillen.supply.land_access identity = can_transit predicate = trigger subject = { scope_value = neighbor } roles = { actor = { scope_value = actor } } } }
+
+Use predicate = known with the same subject/roles for input availability.
+The world refresh context is dillen.supply.land_access::refresh. It is also
+inlined at the daily supply entry before the network/deferred mode gate.
+It rebuilds country.direct_land_reachable and country.direct_land_possible
+as Lists of province refs. Possible includes unresolved frontier paths;
+only exclusion from possible, with a valid actual capital source, establishes
+unreachable. Budget/type failures roll back instead of establishing no route.
+Country status/day/source and unit status/day/origin/country/source are saved.
+Fresh refresh is required after control/access changes, even within one day.
+
+Direct-land producer fields on dillen.supply.unit (source implemented):
+  direct_land_status: unknown | reachable | unreachable
+  direct_land_day: integer calendar day; not a daily random-test ledger
+  direct_land_origin: current province entity reference
+  direct_land_country: actual country entity reference
+  direct_land_source: actual capital/source province entity reference
+Existing carried remains the arrival transfer receipt, NOT actual inventory.
+Parent owns pocket membership, recipients/tag ordering and the once-per-day
+check. This worker does not edit defection declarations/apps/root mounts.
+
+Shared-pool evidence and integration contract -- 2026-11-18 source audit
+---------------------------------------------------------------------
+This section supersedes the earlier private carrying-stock contract question.
+The user has approved shared province pools for the Dillen encirclement score.
+The supply source increment is now frozen for the parent's concentrated
+acceptance. The 15-day rule is established, NOT another pending question.
+No private unit stock producer or new numeric inventory default is introduced.
+
+Reference executable SHA-256:
+a742e7ff65d90c1195f437431aa5eb4fbfdc2d1fd8ddaf7e86fcc96a0eb2ec47
+Evidence is retained static analysis, not a new injected-process observation.
+Paths below are relative to hoi3_code:
+- world_construction_2026-10-15/phase_08/supply_attrition.txt:79 and
+  _ghidra/export/decomp/005b/005bed80.c: the movement/unload/paradrop operation
+  takes min(source stock, days * actual daily demand), debits the source
+  CGoodsPool +8/+C and credits destination province +164/+168. Assembly at
+  _ghidra/export/listing/005b.asm, 005BEF8C-005BEFB5, confirms those writes.
+- world_construction_2026-10-15/phase_05/units_movement_supply.txt, section IV,
+  and _ghidra/export/decomp/005b/005bb950.c: daily consumption debits the source
+  province +164/+168. Unit +FC/+100 receive satisfaction ratios, not inventory.
+- _ghidra/export/field_dict/all/005b6e90.tsv: saved CUnit supplies/fuel are
+  CPersistent-subobject +F4/+F8, hence whole-unit +FC/+100. The names do NOT
+  establish an additional stored material pool. CGoodsPool's own saved seven
+  amounts are in field_dict/all/00523a90.tsv, +8/+C for supplies/fuel.
+- _ghidra/export/decomp/0067/00678ab0.c: initialization runs flow, convoy
+  deliveries and daily draw; after its warm-up loop, units with +FC == 0 call
+  005BED80, followed by world updates. There is no unconditional per-unit
+  grant of a full 15-day inventory. Country reserve seeding at 004D6230 is a
+  different stage from this province-pool warm-up.
+
+1. Exact existing read API (not a second inventory)
+--------------------------------------------------
+All component names below are full names; amounts and demand are Objects
+whose supplies/fuel members are Decimal. References are typed Entity refs.
+
+For each distinct province in the parent's work.provinces List:
+  component dillen.supply.province:
+    alias_initialized : Boolean
+    capital_alias     : Boolean
+    pool_country      : Reference<Entity, dillen.country>
+    pool_known        : Boolean
+    inventory_initialized : Boolean, default no
+    inventory_source      : String, default uninitialized
+    amounts           : Object
+  capital_alias == no:
+    stock = object_get(province.amounts, supplies, Decimal)
+    physical identity = (province Entity ref, supplies)
+  capital_alias == yes:
+    stock = object_get(pool_country.dillen.country.stockpiles.amounts,
+                       supplies, Decimal)
+    physical identity = (pool_country Entity ref, supplies)
+  The alias must be initialized and valid for this province; an absent or
+  mismatched country ref is a missing input, not a local-pool fallback. Do
+  not coerce a rebel controller into a country. De-duplicate province refs
+  and physical pool identities; never add the country alias a second time.
+  Require inventory_initialized=yes, the relevant member, Decimal type and
+  a nonnegative value. Missing is not zero. A capital province's local amounts
+  is NOT its national pool. No same-day timestamp is required for inventory;
+  the live backing Object is authoritative even when its value is unchanged.
+
+Do NOT read available, snapshot, request, returned or unit.carried as stock.
+available/snapshot are stage-local accounting views; carried is the arrival
+transfer receipt. The final live amount is the authoritative backing Object.
+pool_known checks member availability; it is NOT an initialization guarantee.
+alias_initialized alone is not one either. inventory_initialized is the new
+producer-owned initialization marker, not a declaration default set to true.
+
+For each distinct actual minimum unit in the parent's work.members List:
+  component dillen.supply.unit:
+    demand_known : Boolean
+    demand_day   : Integer, default -1; require current calendar day
+    demand       : Object; read supplies as Decimal, require >= 0
+  Scope selection must count leaves, not both leaf and parent totals. Existing
+  source code identifies typed units through dillen.force.node.values.type;
+  untyped formations also publish aggregate demand and must not be added again.
+  Do not require carrier == yes for every counted leaf; a child can have a real
+  demand without being the object that withdraws its parent formation's total.
+  demand includes actual strength, type/technology attributes, country and
+  commander supply modifiers and strategic-redeployment adjustments. It is
+  not simply the raw type's base consumption or full-strength demand.
+  demand_known can be true while status == source_unclosed: a known demand
+  does not prove the unit's withdrawal source or the network is initialized.
+
+Exact days Definition:
+  type = dillen.supply.rules
+  identity = dillen.supply.native
+  field = pool_days, Decimal 15.0
+  file = Dillen-Game/common/static/definitions/supply.dstatic:13
+  source = Dillen-Game/common/defines.lua:100, SUPPLYPOOL_DAYS = 15
+  para_pool_days = 7.0 is specific to paradrop transfer, not an automatic
+  replacement for the encirclement-score denominator.
+
+Approved shared-pool score input:
+  stock_sum = sum distinct backing pools in work.provinces
+  capacity_sum = sum distinct counted units' demand.supplies * pool_days
+  Require capacity_sum > 0; a zero-demand circle cannot divide by zero.
+This reads live physical stock without constructing per-unit ownership shares.
+The corresponding Dillen score/transfer implementation is owned by the parent;
+the reference does not define the new Dillen defection score.
+
+2. Calendar and freshness: existing facts versus markers to add
+---------------------------------------------------------------
+The date is the world's current calendar day, not wall-clock 2026-11-18,
+source-file modification time, world.supply.days, or the date of an RE report.
+Resolve the unique dillen.world.clock component owner. Its calendar Definition
+provides units_per_day, units_per_tick and month_lengths; use initialized,
+origin_units and origin_tick with the existing calendar expression:
+  current_day = floor((calendar(part=units) * 1.0) / units_per_day)
+The Decimal promotion MUST precede division. Direct-land timestamps already
+used this corrected expression. This increment also corrects 79 older supply
+source/demand/startup and supply-owned daily timestamp lines, so producer and
+consumer dates no longer round forward at midday through Integer division.
+
+Existing source-date/provenance fields (none alone means pool settlement):
+  country.supply.inputs.basic_ic_day / global_revolt_risk_day / strategic_day
+  country.supply.inputs.triggered_day, and country.supply.modifier_day
+  unit.supply.inputs.consumption_modifier_day
+  province.supply.inputs.production_local_ic_day / production_ic_day
+  country.supply.last_production_day, production_receipt.day/source
+  country.supply.last_distribution_day, province.supply.production_day
+  country.supply.startup_applied[supplies|fuel].source / .day / .raw_amount
+The startup day is present on derived seeds; explicit_existing_stock currently
+records source only. Its original date/line remains in source initialization
+provenance. Do not rewrite the historical source date to today's refresh date.
+
+Final added markers, implemented in source and not yet runtime-accepted:
+  dillen.supply.unit.demand_day : Integer, unknown sentinel -1
+    Written beside demand_known=yes after the existing leaf/formation demand
+    calculation in supply_demands.dsource and daily.dalgorithm. Reset to -1
+    before attempts; daily also invalidates demands before its mode gate so
+    a skipped/deferred branch cannot reuse a same-day stale demand. Explicit
+    prepare can calculate demand independently of network stock. Same-day
+    strength, ownership or modifier changes still require recomputation.
+  dillen.supply.province.inventory_initialized : Boolean, default no
+  dillen.supply.province.inventory_source : String, default uninitialized
+    normal_newgame calls game.supply.initialization::initialize_supply_inventory
+    AFTER existing national seeding. It adopts only real, nonnegative supplies
+    and fuel members with startup_applied provenance, a valid controlled land
+    capital, compatible alias binding and a non-exile country. It registers
+    capital_alias/pool_country and records native_country_initial_stock_alias.
+    Historical provenance and startup_applied entries remain unchanged. It
+    never creates another national seed or fills a missing amount with zero.
+    Non-capital inventory is published by the existing daily settlement only:
+    prepared, flow_processed, pool_known, alias_initialized and demand_known
+    must hold; relevant located leaves/carriers must be settled with fresh
+    demands; the actual backing supplies/fuel must be present and nonnegative.
+    It then records native_daily_supply_settlement. No bare constructor/default
+    Object is promoted to initialized. An unrelated country's failure cannot
+    mark this pool valid. Existing initialized inventory is not reset each day.
+The briefly proposed pool_initialized/pool_ready/pool_day/pool_source interface
+was withdrawn before integration; none of those fields is registered. Parent
+gather consumes inventory_initialized plus alias/member checks, NOT a stock
+timestamp. These are real producer markers, not new stock generation or a
+claim that the complete reference warm-up has run.
+
+3. Initialization sources and explicit missing data
+--------------------------------------------------
+Existing world-subject context programs, in dependency order:
+  dillen.supply.sources::refresh
+    native game.supply.sources::refresh_supply_sources=yes
+    refreshes actual economic/modifier sources, including the Triggered
+    preflight/producer. It does not initialize national or province stock.
+  dillen.supply.demands::prepare
+    native game.supply.demands::prepare_supply_demands=yes
+    refreshes actual unit attributes/modifiers and computes demands. It does
+    not grant a carrying inventory or settle a day of consumption.
+  dillen.supply.startup::normal_newgame
+    native game.supply.startup::seed_supply_newgame=yes
+    preserves existing explicit stock (including explicit zero); fills only
+    eligible missing national members from the retained normal-newgame rule.
+Run after history/OOB, identities, military attributes, dated wars and modifier
+sources exist. Root mounting/automatic enablement is owned by the parent.
+The next stage is real province-pool initialization/warm-up and normal daily
+flow -> convoy -> arrival transfer -> consumption, not a blanket ready flag.
+
+The startup producer's reserve days D are NOT pool_days:
+  D = 30 + 5 * max(2, 12 - months_at_war)
+  supplies = D * sum(floor(unit.demand.supplies * 1000)) / 1000
+  fuel     = D * sum(floor(unit.demand.fuel * 1000)) / 1000
+These are existing supply_startup.dsource calculations grounded in 004D6230,
+before 00678AB0 warm-up. Explicit history wins. startup_applied prevents a
+reload or repeated command from refilling spent stock. This is not a promise
+that any country's missing historical value can currently be derived.
+
+Raw history audit, 2026-11-18 (text audit, NOT a runtime acceptance):
+- Dillen-Game/history/countries has 102 .txt files. No supplies assignment;
+  the only fuel assignment is JAP - Japan.txt:647, fuel=30000 in 1938.9.1.
+  It cannot initialize 1933/1936 starts. country.stockpiles.amounts defaults
+  only manpower=0; supplies/fuel are not implicit zero national reserves.
+- history/countries/source_layout.dsource:407-408 maps explicit fuel/supplies
+  into country.stockpiles.amounts. There is no province-stock history binding
+  in the inspected history .dsource files. province.amounts currently has a
+  schema supplies/fuel=0 default; that is not a sourced post-warm-up result.
+- A genuinely missing selected OOB or unavailable leaf demand prevents exact
+  derived national supplies/fuel. A participating war with no valid dated
+  start prevents deriving D. Do not treat a missing OOB as an empty army.
+- Current country.supply.startup_missing keys identify these causes:
+    unit_manifest = missing_or_unassembled_selected_oob
+    unit_demands = missing_current_effective_unit_supply_demand
+    war_start = missing_dated_native_war_history
+    province_local_ic = missing_current_positive_local_ic
+  This increment removes the unrelated local-IC gap from the supplies/fuel
+  seed gate: those two seeds require war_start/unit_manifest/unit_demands to
+  be resolved, as supported by 004D6230. Other resource seeds are unchanged.
+  Individual unit.supply.missing keys expose base_supplies,
+  base_fuel, max_strength, consumption_modifier, command_reduction,
+  leader_modifier. Inspect these actual keys instead of requesting an
+  arbitrary new national reserve number when derivation inputs are missing.
+- Source/stock initialization and freshness stamping must not turn unresolved
+  rebels, nationalism/suppression, Triggered conditions or incomplete economic
+  sources into zero. An imported Definition or catalog PASS proves none of
+  these runtime producers executed.
+
+Shared-model cleanup is implemented: carried_stock, carried_stock_status,
+carried_stock_day, carried_capacity, capacity_status and capacity_day have been
+removed from supply_unit.dcomponent. Parent owns gather/inspector changes;
+Leibniz owns transfer snapshots. carried and arrival_day/status remain transfer
+diagnostics, not inventory. No worker build/probe/test was run. Source is frozen
+for concentrated parent acceptance; catalog/runtime results remain pending.
+
+4. Source-locked normal-newgame reserves and warm-up -- additional evidence
+-------------------------------------------------------------------------
+History's absent supplies member is NOT the end of initialization research.
+Normal-newgame country seeding is positively recovered. The following narrows
+the remaining work to actual assembly/producer inputs and initialization order,
+not an unspecified request for the user to invent each national initial stock.
+
+Source lock (read-only hashes verified 2026-11-18):
+  hoi3/hoi3_tfh.exe
+    a742e7ff65d90c1195f437431aa5eb4fbfdc2d1fd8ddaf7e86fcc96a0eb2ec47
+  hoi3/tfh/common/defines.lua
+    a585cd54274593f039b2166a6a30489f0b7eda17a63866dcd296f7d07f4be807
+  hoi3/common/defines.lua (BASE variant; NOT the 15-day reference data)
+    a591ecdf6e7e654efe15e5922d93a3e484c5230c60c927eee98f749b9bbc15c2
+  Dillen-Game/common/defines.lua
+    b3073311ffe08a6ff524519cfddd68b5d9c6d3fd26e424a9ad705a9b38c69752
+  Dillen-Game/common/static/definitions/supply.dstatic
+    0548c1a6b6c24ff7ccdcf3ef79dbd80525da2058becf0a8d0c3bd86ac102447f
+The retained R12/608 structuredContent.subject.digest matches the executable;
+Evidence ID ev_c97f583568ce021c4b9a2e25ec598f181244f60ea1295193493a8ecf637ddf8b.
+Provider Ghidra 12.1.4. The persistent project uses the same binary hash and
+repairs only the documented false noreturn on 00B95F9B before exporting the
+complete function bodies. See hoi3_code/_ghidra/README.txt and run_ghidra.ps1.
+The Dillen Definition uses dillen.supply.rules, schema_version=1. These hashes
+identify the inspected source revision, not an assertion that a new runtime
+SourceLock has already frozen it. No engine lock or manifest was changed.
+
+The base defines.lua has SUPPLYPOOL_DAYS=30; TFH's file and Dillen's native
+file have SUPPLYPOOL_DAYS=15. Both have PARASUPPLYPOOL_DAYS=7 and
+IC_TO_SUPPLIES=7.0. The military field mapping in field_dict/defines_00446210.tsv
+binds SUPPLYPOOL_DAYS to defines.military +3C and PARASUPPLYPOOL_DAYS to +44.
+005BED80 reads these exact slots. Thus 15 is the selected TFH/native content
+rule, not an executable literal and not a guess from the base configuration.
+The newgame-reserve constants 30, 5, 12, 2 are separate literals in 004D6230;
+changing pool_days does not substitute 15 into that reserve-duration formula.
+
+Normal-newgame call chain (paths relative to hoi3_code/_ghidra/export):
+  decomp/0065/0065a2b0.c, native calls at 0065B4E6-0065B505:
+    if world+D9C == 0:
+      004D59D0 -> 004FFED0 -> 004D6230 -> 005004F0 -> 004FA020
+  Later topology work includes 00689B20, and 00682C20 at 0065CB2E precedes
+  00678AB0 at 0065CC64. This is not the raw country constructor 004C8A40.
+
+004D6230 reserve calculation, verified in decomp and listing/004d.asm:
+  - Current month number and earliest relevant active-war month number give
+    months_at_war (year*12 + month difference, not days/30).
+    In peace the comparison date starts as the current date, giving M=0.
+    In war, country membership in world+C00 wars is checked on both sides;
+    00A51D20 supplies the war-history start date and the earliest is retained.
+  - D = 30 + 5 * max(2, 12 - M): peace gives 90; M >= 10 gives 40.
+    These are reserve days, NOT 90 or 40 units of supplies per country.
+  - Walk the country's +BAC unit list. Sum 005BB560(unit, actual=0) and
+    005BB7A0(unit, actual=0) results in raw x1000 fixed-point units.
+    Let Qs and Qf be those raw totals. The actual writes are:
+      acting_capital.supplies_raw += trunc(Qs * (1000*D) / 1000)
+      acting_capital.fuel_raw     += trunc(Qf * (1000*D) / 1000)
+    Listing anchors: 004D7057 (+BAC); 004D7073/004D7081 (demand calls);
+    004D70DB/004D70E8 (ADD province +164/+168).
+    Supply/fuel reserve generation is not multiplied by IC. IC drives the
+    other resource seeds in the preceding part of this function.
+  - 0042F100 resolves country+E24, explicitly named acting_capital in the
+    country saved-field dictionary. Do not confuse it with a raw country
+    constructor pool or a unit-private inventory.
+
+Important policy distinction: the reference uses ADD even when stock already
+exists. Dillen's earlier approved explicit-history-priority rule currently
+preserves an existing member and seeds only a missing one. This audit does
+not silently reverse that Dillen rule. In 1933/1936 the audited raw history
+has no supplies/fuel members, so that precedence difference does not prevent
+applying the known formula. Later starts with explicit fuel must preserve
+the distinction in provenance rather than claim byte-for-byte equivalence.
+
+00678AB0 is an initialization relaxation, not N ordinary game days:
+  1. 00682C20 sorts province pointers descending by +4C using 0067B100;
+     world+58 = min(first province distance, 500). 00678AB0 sets
+     N = world+58 + 2. If world+D9D != 0 or world+C9C > 0, N=1.
+     Assembly 00678B3D-00678B57 confirms the branch and +2.
+  2. It allocates a country-indexed temporary CGoodsPool vector (006797F0 /
+     00679D10), prepares province production/demand arrays through 0049DD00,
+     0049E020 and 0049DE80, then loops N times without advancing world time.
+  3. EACH iteration copies every selected country's current backing pool:
+       non-exile -> acting-capital province +15C
+       exile     -> country +9F8
+     Then calls 006872D0 network flow (unless simplified mode), each eligible
+     convoy's 004C6C30 and each country's units' 005BB950 daily draw.
+  4. After that country's draw, if resolved acting-capital province +48 matches
+     country+E24, the seven national pool amounts are restored from the saved
+     vector. Province pools elsewhere retain the changes. Assembly
+     00678FE2-00679047 proves the condition and all seven writes. This is an
+     initialization-only restoration; it must NEVER be added to ordinary
+     daily consumption as a refill or called again after loading a Dillen save.
+     A Dillen initializer needs explicit seed/relaxation accounting rather
+     than claiming this restoration is an ordinary conservative transfer.
+  5. On iteration index 1, 004FDF40 / 004FE7E0 / 004FD750 update automatic
+     convoy allocation; a conditional empty pool uses country+60C/2 for +B0.
+     These calls are real dependencies, not proof that missing Dillen routes
+     or ships can be replaced by arbitrary complete routes.
+  6. After N iterations, only units with supplies satisfaction +FC==0 call
+     005BED80(unit, current province, false, false). It performs the known
+     15-day limited transfer FROM the real source pool TO the province.
+  7. Finally 00682C20 -> 00683B50 -> 00682630 execute. Consequently the final
+     start-world inventory is not simply Qs*D and is not the constructor's 0.
+     The initializer's whole sequence matters; daily source/convoy/tax and
+     consumption rules still determine the resulting province amounts.
+
+Concrete remaining boundaries (not "history omitted supplies"):
+  A. 004D6230's seed formula is sufficient when real effective unit demands,
+     actual assembled OOB membership, active-war dates and acting capital
+     exist. Those are current Dillen producer/assembly gaps where absent,
+     not unrecovered numeric defaults. The existing startup command already
+     expresses the seed; it must not be reported as a missing external input.
+  B. Dillen has no completed, source-locked 00678AB0-equivalent relaxation
+     producer/receipt. Its startup command seeds national stock only; fresh
+     province amounts require actual initialization, route/convoy/consume
+     work and completion stamps. Repeating full ordinary daily updates would
+     incorrectly advance non-supply systems and drain national seed stock.
+  C. world+DA4 remains explicitly unclosed in phase_15/open_items_final.tsv
+     P08-01. It affects foreign-owner/no-previous-province sourcing in
+     005BED80 and province demand accumulation in 0049E020. Do not assign a
+     Dillen meaning or default to that branch merely to mark all cases ready.
+  D. world+C9C selects the evidenced simplified-supply path. world+D9D is
+     labelled a tutorial flag only as an inference in phase_14/residual_quick
+     Q04. The normal network branch is established; unrelated variants need
+     explicit content-mode selection, not guessed global bytes.
+  E. Reference acting-capital resolution and exile pool +9F8 differ from a
+     blanket declared-capital alias. Unsupported exile/invalid-capital cases
+     remain concrete source-selection gaps until connected, not empty pools.
+The evidence audit changed no reference files or engine locks. The subsequent
+approved supply-side source/schema work is recorded in sections 1-3; parent
+gather/inspector, transfer snapshots and root mounts remain outside this worker's
+write set. No build, probe, new reverse-engineering session or test was run.

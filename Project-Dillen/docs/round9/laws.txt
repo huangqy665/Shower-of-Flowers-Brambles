@@ -1,0 +1,162 @@
+Round 9: law static definitions and historical selections
+2026-11-16
+
+Parent integration accepted: actual catalog freezes 30 Definitions; 1936/1933
+each resolve 680 selected historical laws. Source-specific modifier oracles,
+explicit missing-selection withdrawal/recovery and byte-identical reload pass.
+Latest central regression is 84/84; see root game report for exact window/log
+evidence. Later source-audit/no-test notes describe the worker handoff, not the
+final parent acceptance. No political interactions are implemented.
+
+Scope
+-----
+Read existing native law definitions and the laws explicitly selected by country
+history. No law-change commands, political UI, AI, automatic normalization, fees,
+default law selection, or daily mutation are introduced here. This is a dependency
+for the parent's existing_sources modifier projection, not a complete national
+modifier total covering all 17 reference producers.
+
+Files and integration contract
+------------------------------
+common/static_contracts/static/schemas/law.ddefschema:
+  dillen.law.definition, version 1.
+  source_key: String, original law name.
+  group: String, original enclosing law-group name.
+  source_order: Integer, source ordinal within that group.
+  cost: optional Decimal, retained data, NOT a modifier contribution.
+  total_ic: optional Integer, retained out-of-allow data with unresolved meaning;
+            do NOT include it in modifiers or reinterpret it as an allow condition.
+  allow: optional List<Object>, retained condition data, NOT executable Trigger IR.
+  Remaining scalar fields: optional Decimal, no synthesized defaults.
+
+common/static_content/law_source_layout.dsource:
+  binding game.static.laws; pattern laws.txt; alias common/laws.txt; UTF-8.
+  Seven Definition selections, one per existing source group, all using the same
+  Schema. Identity: dillen.law.<group>.<source_key>.
+  group is taken from parent_key, not guessed from the law name.
+  Duplicate law fields are rejected. No compatibility aliases or silent repairs.
+
+country/contracts/components/laws.dcomponent:
+  dillen.country.laws, version 1.
+  selected: required Object, default empty Object.
+  Each present member is a typed StaticDefinition reference to dillen.law.definition.
+  Empty Object means no law selections supplied, NOT seven default laws.
+
+history/countries/source_layout.dsource:
+  Added seven explicit mappings to selected, with member_kind=reference,
+  reference_kind=static_definition, reference_type=dillen.law.definition,
+  reference_prefix=dillen.law.<group>., missing_target=report.
+  Existing baseline_then_chronological/as-of-date selection remains unchanged:
+  apply explicit undated assignments and then eligible dated assignments. A later
+  explicit assignment replaces that group's earlier selection. A dated block that
+  does not mention a group does not reset an explicitly established selection.
+  Nothing is inherited from another country, government, ideology or reference game.
+
+  Missing group: absent selected member; existing initialization provenance marks
+  history.fields.<group>.status=missing when a country history is processed.
+  Missing Definition or wrong-group law: unresolved reference diagnostic, origin
+  status=unresolved, original identity retained, selected member removed. This also
+  prevents a later unresolved assignment from leaving an earlier law active.
+  Successful selection: status=applied, typed reference plus source provenance.
+  Provenance lives in dillen.source.initialization.history. Countries without a
+  history source have no fabricated history or law defaults.
+  A structurally/numerically invalid laws.txt still fails strict static import;
+  missing_target=report does not turn a broken static catalog into valid content.
+
+Groups and native definition counts
+----------------------------------
+  civil_law                  5
+  conscription_law            5
+  economic_law                5
+  education_investment_law     4
+  industrial_policy_laws      3
+  press_laws                  4
+  training_laws               4
+  Total                     30
+
+The 24 optional numeric modifier fields currently present are:
+  counter_espionage, counter_intelligence, dissent, drift_speed, global_ic,
+  global_leadership_modifier, global_manpower_modifier, global_money,
+  global_resources, global_revolt_risk, global_supplies, industrial_efficiency,
+  national_unity_effect, officer_recruitment, org_regain, partisan_efficiency,
+  peace_consumer_goods_demand, peacetime_manpower_rotation, reserves_penalty_size,
+  ruling_party_support, supply_consumption, unit_recruitment_time,
+  unit_start_experience, war_consumer_goods_demand.
+These names and values are retained as native data; this batch does not implement
+their economic/political effects. In particular a missing selection/catalog must
+not be converted into a zero national modifier total. The parent should expose
+laws_sources and law_values only for its explicitly declared existing_sources scope.
+
+Preserving allow without executing it
+------------------------------------
+The existing generic nested_repeat=collect reader retains every AND/OR/NOT block
+as an independent List element, including repeated siblings. Repeated scalar leaves
+(e.g. four ideology entries in totalitarian_system/allow/OR) are also Lists, never
+last-wins. Leaf values remain original scalar strings such as yes, democracy or 60;
+they are not interpreted as predicates or resolved to entities. Object keys use the
+existing explicit lower_ascii normalization; the source document, spelling and
+Source Map remain available. This is a structural data projection, not a byte copy.
+An explicit empty allow remains a present List containing an empty Object; a missing
+allow has no field. No true/false default is manufactured. Schema covers the current
+native nesting; unrecognized future fields/structures require declaration changes,
+not silently discarded data. There is no interaction/operator block in this layout.
+
+Observed source issues and history coverage (source inspection only)
+------------------------------------------------------------------
+1. common/laws.txt:29 (reported earlier as line 30): legalistic_restrictions had
+   industrial_efficiency = 0.04 followed by a backtick. User explicitly approved
+   deleting only the backtick. Applied; byte comparison against the captured input
+   confirms exactly one ASCII byte removed (12484 -> 12483), encoding and LF line
+   endings unchanged. No other source-content repair was performed.
+2. common/laws.txt:346: big_education_investment declares total_ic = 75 directly in
+   the law body; its allow is empty. This is syntactically valid, but whether the
+   number is intended as a requirement or some other datum is not defined. Preserve
+   total_ic outside allow; ask the user before relocating or assigning semantics.
+3. common/laws.txt:519: specialist_training declares total_ic = 75 in the law body,
+   while its allow (line 521) separately declares total_ic = 100. Preserve BOTH
+   values and their distinct positions; ask the user which rule is intended.
+
+The source structure has balanced assignment blocks, no duplicate top-level numeric
+fields within a law, and no other nonnumeric law-level scalar after the authorized
+backtick repair. This is a source audit, NOT a successful parser/freeze test claim.
+
+Inspected 102 country-history .txt files and 762 explicit assignments to the seven
+law-group names (all dates included, not an as-of-date runtime count). Every observed
+value names an existing law in its declared group. Files with no assignment for one
+or more groups anywhere in their text:
+  FLL - FLC.txt: all seven absent.
+  MID - miandian.txt: all seven absent.
+  UNN - UN.txt: only conscription_law=two_year_draft; the other six absent.
+Other registered countries without history files are not fabricated by this census.
+The earliest/selected date still determines whether a dated assignment is available.
+
+Parent integration checklist (outside this change's ownership)
+-------------------------------------------------------------
+1. Add laws.txt to common_static_content's explicit source inclusion list in the
+   real catalog setup (apps/native_world_session.hpp and any independently configured
+   consumers). The new static_content/**/*.dsource and static Schema paths already
+   match existing mount globs; do not introduce a duplicate mount/binding.
+2. Attach dillen.country.laws version 1 to every country template, leaving selected
+   empty until historical initialization. Require the component in the native root.
+3. Ensure the native ruleset selects dillen.law.definition and its 30 Definitions
+   through the existing common-static content/schema package dependency. Existing
+   all-static selection may already satisfy this; do not create duplicate literals.
+4. Refresh affected package content digests after central integration: common static
+   contracts, common static content, country contracts, native history, plus any
+   country-native entity/ruleset changes made by the parent. None edited here.
+5. Read selected by explicit group keys and follow typed refs; source_key/group can
+   validate/display provenance. Do not treat cost, total_ic or allow as modifiers.
+   Missing member/Definition stays explicit. No 17-source completeness claim.
+6. Central acceptance should freeze all 30 definitions, inspect the nested repeated
+   allow data, initialize real histories at the chosen dates, check missing/unresolved
+   groups, and verify typed references survive saving/reloading. Parent owns this
+   acceptance; this subtask ran no build, tests, executable or new probe.
+
+Read-only reference boundary
+----------------------------
+hoi3_code/world_construction_2026-10-15/phase_07/economy_politics.txt, sections on laws
+and the modifier source list: active laws occupy per-group country slots, separate
+from law-change commands and allow checks. The reference also has runtime law
+normalization; that behavior is NOT imported here. Authoritative current inputs are
+the native common/laws.txt and history/countries files. Reference directories and
+Kernel/runtime code were not modified.

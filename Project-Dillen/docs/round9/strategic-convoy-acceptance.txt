@@ -1,0 +1,138 @@
+R9 战略事件／护航需求／破交损失消费交接（2026-11-19）
+
+状态与范围
+----------
+本次仅源码与集中验收 helper，未运行构建、测试、探针或游戏。没有运行 PASS、预算达标或全世界玩法完成结论。
+只修改 strategic.*、convoys.*、两个国家专用 component schema、strategic 专用 static schema/definition、convoys provenance；
+新增 apps/event_test/round9_strategic_acceptance.hpp 与本文件。未修改 main、defection、海空任务、物流网络、daily 或 kernel。
+当前交付是可挂接的严格消费端，不是完整战略轰炸／破交选敌／护航战斗生产者；不能据此把 R9 战略全链封存。
+
+最终证据复核（只读；静态证据，不是运行验证）
+------------------------------------------
+已顺 CURRENT_INVESTIGATION.txt 读 phase_15/world_construction_final_summary.txt、world_construction_phase15_report.txt、
+deep_items.txt D08/D12、open_items_final.tsv；下列状态以最终表为准，不延用旧 phase08/09 的未闭合标签。
+样本 SHA256：a742e7ff65d90c1195f437431aa5eb4fbfdc2d1fd8ddaf7e86fcc96a0eb2ec47。
+- P08-15 已闭合于 phase14 Q12/R22-522，原函数004C7450：和平需求0；战时 floor(实际已配运输船/2)+1，
+  不足所需船数时把+1替换为+4，已配船>10再+4；建线到当前日龄<=2加5、3..6加3、7..14加1、>=15加0。
+  日龄是两端绝对日号之差，不是把小时差先除24；这是所需护航数，不是效率、默认分配或战斗减伤。
+- P08-24 已闭合于 phase10，国家+A8=船队/运输线数量。不能继续称分母未知，更不能把它替换成船只数或吞吐。
+  phase08 strategic_nuclear.txt 二/005D1250：已选中的破交相遇记 STRAT_CONVOY_DAMAGE/所属国运输线数；
+  本版 defines 的值为-0.5。事件由相遇产生，不按击沉船数乘比例，零实损的已选中相遇仍可有该事件。
+- phase15 D12/R23-632..634确认 CStrategicWarfare +8/+C/+10 为 convoy/allies/bomb 三项影响。
+  phase05 politics.txt 三及 R07-084/085：各表求和独立钳制[-2,2]；00530950 的比较是 timestamp < now-168，
+  因此恰好七日仍保留，超过七日才过期。实现使用真实世界日长度*7，不另建时钟。
+- P08-19（ESCORT_EFFICIENCY_TECH 对破交的作用）、P08-23（机会值组成）最终仍未闭合，禁止默认0、1或新猜测公式。
+- P08-20按敌国的16项战争统计仍未定名，与本次三张战略事件表不是同一账本。
+- P08-21核打击目标核心判定、P08-22七项库存清零已于phase14闭合；本次未把这两项继续列成未知，也未扩大核打击改动。
+- P09-13/D08护航命令每小时更新/跟随的主干已读出；这不等于护航战斗效率或自动舰船损失公式已闭合。
+
+新增原生接口
+------------
+1. library=game.force.strategic，subject=dillen.country：
+   record_strategic_event=yes；refresh_strategic_statistics=yes。
+   native namespace=dillen.strategic.statistics，statistics_command record/refresh。
+   dillen.country.strategic 新字段：events_initialized、sources_complete 默认false；covered_through_units=-1；
+   published_units=-1；events/retained_events列表；pending_event/last_event对象；last_sequence=0。
+   pending_event必需字段：sequence(正整数、下一号)、units(非未来的真实calendar单位)、channel(convoy/allies/bomb)、
+   amount(Decimal)、source(非空string)。可附 source_sequence 等生产者证据键；记录整体原样保留。
+   记录顺序必须时间非递减、序号连续；完全相同的最近事件重交无写入，冲突重复／跳号／回退／未来事件拒绝。
+   每次新事件取消covered_through并擦除三项旧political_values，避免读旧值冒充新结果；去重水位不随七日裁剪删除。
+   refresh只有源已初始化、所有生产者完整、coverage水位等于当前真实时间时可发布；先严格验证，再裁剪、求和、钳制。
+   不写total_amount_of_planes；不以wing数量代替单架飞机；其他political_values键保留。
+   未接新世界真实初始化或完整生产者的session保持拒绝：此交付不自动把“未知历史/漏事件”升级成空历史或0。
+
+2. library=dillen.country.convoys.commands，subject=dillen.country：
+   refresh_convoy_escort_requirements=yes；namespace=dillen.country.convoys.statistics，statistics_command escorts。
+   读取真实 routes 中 ships/escorts/required_ships/created_units 和世界时钟、真实战争关系，逐条写required_escorts与
+   escort_requirements_units。保留路线其它键；不改已分配船、护航、预备池、货物和库存，不自作主张自动配护航。
+   dedicated scratch：escort_work/escort_routes/escort_requirement，用后清空；不复用物流路由计算中的work/next_routes。
+
+3. 同一convoys library/subject：apply_convoy_settlement=yes；statistics_command settle。
+   dillen.country.convoys settlement_ready默认false；settlement/last_settlement对象；last_settlement_sequence=0。
+   settlement必需字段：sequence、units、state="committed"、route_id、route_count、ships_before、escorts_before、
+   ships_lost、escorts_lost、raider(真实force.node引用)、sea(真实map.region引用)。整数船只数量不能用兵力值冒充。
+   只消费上游已经实际选中、完成损失计算的相遇；不取随机数、不自行计算机会/命中/护航修正。
+   守卫核对目标route唯一、实存路线总数、实际已配船及护航与before快照一致、损失不超真实投入、袭击者唯一所属敌国、
+   真实敌对战争、当前位置、航线海区命中、navy/air编制及至少一个初始化且正兵力ship/wing。
+   同事务扣减该路线实际已配船/护航，绝不退回国家池，不改资源/其他路线/部队兵力；记一条相遇战略事件并保存去重回执。
+   strategic账本未初始化、下游失败或预算耗尽，已规划的路线损失一起回滚。完全相同最近回执重复无写入；冲突回执拒绝。
+   记录事件使用相遇units与route_count；当前只接“快照仍与当前状态一致”的同步交接，异步途中改线/取消会严格拒绝。
+   不得先扣route数量再把同一before快照交此消费端，否则按重复扣减风险拒绝。
+
+必须由父协调的真实接口缺口（不能靠测试夹具封口）
+--------------------------------------------
+- Laplace/海空结算目前只有force级receipt/settlement，并无已接通的运输线离散船数实损生产者；不能把一般海军strength_loss
+  换算为运输船/护航损失。需上游提供上列实际已配数量、实际损失、所选路线/袭击者/海区/唯一相遇序号及时间。
+- P08-19、P08-23未证规则未获新证据或用户规则前，机会选择与护航战斗修正仍不可宣称完成。
+- 战略轰炸接战罚值、轰炸物理伤害、战后raider/bomber/air-raider、盟军援助等全部实际事件源需要对应负责人接入；
+  不能仅接运输线相遇就把sources_complete置true。request_strategic的原strict gate和未绑定物理伤害状态未删改。
+- 父需接合法新世界事件历史初始化、各生产者原子record，以及完整flush后的sources_complete/covered_through_units。
+  coverage不是方便开关：必须代表所有三类来源在当前时刻完整，不能在缺源时设置true。
+  需要在所有来源刷新后、Triggered consumers读取前调用refresh；有新事件时已发表值会失效。未修改daily，父统一挂接。
+- Arendt应只在读最新routes后继续运量/取消/分配；本消费者只写实际实损，不写物流吞吐、network就绪或货物池。
+  原allocate/cancel仍负责未损失的真实船只分配和回收；本次helper不冒称完整物流生产者验收。
+- 本次增加schema字段并改变catalog identity，父应集中重建并新建相应catalog会话；没有宣称旧catalog存档兼容。
+
+集中验收helper
+--------------
+namespace dillen::apps
+void CheckRoundNineStrategicAcceptance(host::StandaloneSession&,
+  const std::function<kernel::AlgorithmSemanticContextTransaction(const std::string& effect,
+    const std::string& subjectType, const std::string& library)>& compile,
+  const kernel::AlgorithmExecutionPolicy&, std::ostream& = std::cout);
+
+父在main文件作用域include "round9_strategic_acceptance.hpp"，runCheck里调用：
+apps::CheckRoundNineStrategicAcceptance(Session(),
+  [this](const std::string& effect, const std::string& subjectType, const std::string& library) {
+    return CompileCountryEffect(effect, "", subjectType, library);
+  }, Policy());
+四段脚本各编译一次复用；独立round9_strategic_detail，不依赖main私有函数或defection helper。
+只使用父正常Policy，不扩预算；每次实际消费打印instruction/elapsed。所有写入只发生在完整runtime保存重载的隔离副本；
+成功与异常均核对活世界完整保存字节未变。只走现有GUI集成通路，不新增独立探针。
+
+夹具断言：
+- 真实CHI/CHC身份及既有战争、真实海区；用已挂载runtime_node模板建立最小navy/ship。
+  两条路线是明确的已配数量快照(4/2与12/5)，不是自动路线生产；事件/来源完整性也明确由fixture提供，不冒充真实生产者。
+- 未初始化、缺生产者、过期coverage拒绝；正负独立钳制；恰七日保留、七日+1单位过期；不触碰飞机计数。
+- 同一事件重交、裁剪后水位、冲突重复、未来事件拒绝；存档往返及恢复同一输入完整重放字节一致。
+- 护航年龄0/2/3/6/7/14/15、短缺分支、>10船分支、和平0；重复更新不改实际投入或库存。
+- 消费1运输船/1护航实损、零实损已选中相遇、全部剩余船损失；真实分配扣减、损失不退款、无负数、其它路线/资源/袭击舰不变。
+- readiness缺失、过量损失、陈旧before快照拒绝；下游账本失败回滚；实测成功成本减1的晚期预算失败回滚；损失回执重载不重扣。
+
+本文件不是父最终报告，不覆盖已有报告，不把源码存在或fixture通过写作全世界玩法完成。
+
+父集中挂载核对（本切片冻结；只读核对当前树，未运行）
+------------------------------------------------
+A. root原生入口选择：country/native/rulesets/native_world.druleset 的 required_context_namespaces
+   当前没有以下两个新namespace。父若把四个原生命令纳入正式Runtime Catalog，请追加：
+     dillen.strategic.statistics
+     dillen.country.convoys.statistics
+   等价地可向required_context_programs逐项追加：
+     dillen.strategic.statistics::record
+     dillen.strategic.statistics::refresh
+     dillen.country.convoys.statistics::escorts
+     dillen.country.convoys.statistics::settle
+   二选一即可，不要求两处重复。helper使用编译回调直接编译effect，不依赖按ContextProgramId调用这四个入口。
+
+B. template/schema/include：无需父新增。
+   country/native/entities/countries.dentitytable 已有 dillen.country.convoys 和 dillen.country.strategic component；
+   root required_components也已有两者。新增的是这些既有schema内字段，并非新component或entity template。
+   NativeWorldSessionConfig现已挂 country/contracts、units/contracts、units/native/*.dsource/*.txt、
+   units/static/definitions/*.dstatic；required_static_definitions=all，因此既有strategic static schema/definition扩展可随重建读取。
+   convoys.dsource内 operators_from=game.force.strategic 已由本切片添加，不需父另加source include。
+
+C. daily与实际生产点：不是再加一个root名字即可补全。
+   护航需求可在路线与required_ships更新后调用：
+     apply_effect = { library = dillen.country.convoys.commands operator = refresh_convoy_escort_requirements target = country argument = yes }
+   相遇生产者在生成真实、尚未扣账的离散船损失快照后调用apply_convoy_settlement；其他已证战略事件源调用record_strategic_event。
+   完整历史初始化、所有事件生产者本时刻flush以及coverage水位更新完成后，且在Triggered consumers读取前调用：
+     apply_effect = { library = game.force.strategic operator = refresh_strategic_statistics target = country argument = yes }
+   当前没有提供/挂载一个可自动宣称全来源就绪的initializer，不能向initial_world_programs添加不存在的初始化入口。
+   也不能将sources_complete/settlement_ready改默认true，或当前就无条件对全部国家refresh以掩盖真实生产者缺口。
+   父若当前仅集中跑helper，无需新增daily调用；helper独立验证消费者，不把它当生产链初始化。
+
+D. movement：无本切片新增的movement mount或任务template。不能在移动到达时凭空生成“committed”损失回执。
+   真实选敌/相遇/损失来源仍需与Laplace协调；物流运量与路由归Arendt，本侧不要求替换其算法。
+
+真实未闭合状态仍如上：源完整初始化与发布调度未接、运输线离散实损生产者未接、P08-19/P08-23仍缺证、
+战略轰炸物理结算与全部战后战略事件来源未在本切片完成。集中编译、正常预算成本及所有helper断言均待父运行确认。

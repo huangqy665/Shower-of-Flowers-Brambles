@@ -1,0 +1,78 @@
+Round 9 bounded historical modifier reads -- 2026-11-16
+
+Authorization: existing historical state plus static definitions only. No law
+changes, political interactions, policy AI or new modifier-producing systems.
+Reference directories remain read-only. This is NOT complete country modifiers.
+
+Evidence and scope
+------------------
+phase_07/economy_politics.txt section VI and _ghidra/export/decomp/004d/004ddd80.c
+enumerate country modifier sources. Ministers contribute by incumbent office,
+not by distinct person: two offices can contribute twice using their respective
+personality fields. Laws contribute only the selected option.
+004a/004a75d0.c consumes controller modifiers for effective port capacity.
+004e/004e19a0.c consumes class-specific build speed and recruitment time.
+0048/004846d0.c accumulates experience during production, not a direct assignment
+of final unit experience. reserves_penalty_size is plural in the source.
+
+Five fields projected from the currently bound source subset:
+  naval_base_efficiency: incumbent minister types + active Event Modifiers
+  land_build_speed: incumbent minister types + active Event Modifiers
+  unit_recruitment_time: selected laws + active Event Modifiers
+  unit_start_experience: selected laws
+  reserves_penalty_size: selected laws
+Other sources have real contributions: strategic_resources.txt's prefab_ship_
+facilities and difficulty affect ports; triggered_modifiers.txt includes build
+speed/recruitment. Those producers are not implemented by this bounded read task.
+
+Content interface
+-----------------
+dillen.country.laws.selected: group -> typed law Definition reference Object.
+Historical loader uses existing baseline/date precedence and preserves Source
+Map. Missing selections have no implicit default. Unknown references are gaps.
+
+dillen.country.modifier_inputs:
+  initialized: snapshot evaluated
+  status: partial_declared_sources
+  complete: false (never set true in this implementation)
+  law_sources: selected law refs validated against their declared group
+  minister_sources: office -> minister_type Definition ref
+  event_sources: active instance key -> event_modifier Definition ref
+  contributions: five-field known-source subtotal, NOT a complete input
+  missing: absent law groups / incumbent or unresolved office personality
+  unresolved_sources: source categories outside the bound subset
+
+Program dillen.modifier.inputs::initialize batches every country's reads in one
+world initialization transaction; the same body runs inside the existing active-
+country daily transaction before production. dillen.modifier.inputs::refresh
+explicitly refreshes one country's diagnostic snapshot after another command.
+Neither changes a law or minister. Do not treat a previous snapshot as synchronous
+after an unrelated command. Batching avoids another 146 full-world transaction
+snapshots; it does not change Kernel snapshot semantics or raise an existing budget.
+
+Each refresh withdraws old sources and subtotal before rebuilding atomically.
+The generic person static_profile is checked as a typed reference using existing
+Object expressions, without a new Kernel cast/business branch. Missing office
+personalities remain gaps, not noMinisterType=zero. Wrong law groups and invalid
+active Event Modifier refs reject and roll back. Finite instances participate at
+expires_units >= current time; permanent instances win over duplicate timed keys.
+Optional contribution fields skip only after source validation. Each output is
+quantized once using the existing Decimal storage contract.
+
+Consumers and non-goals
+-----------------------
+No complete naval_base_efficiency/controller pair is published to supply.province,
+nor partial production speed/recruitment/experience substituted into consumers.
+Supply remains deferred. Unknown stocks, full strategic-resource totals, triggered
+modifiers, difficulty/player identity, province sources, politics and AI remain
+separate dependencies. cost/allow/total_ic metadata are not contributions; the
+two root total_ic declarations in laws.txt are retained, not moved into allow.
+
+Validation
+----------
+Existing round9 smoke windows check air Definitions against real OOB wings;
+selected law refs and actual office sources across all countries; five independent
+scalar oracles; missing-selection withdrawal/recovery; byte-identical reload.
+Missing selections are isolated fixtures, not historical source edits. Central
+results belong in the root game development report; this document alone is not
+a PASS claim.

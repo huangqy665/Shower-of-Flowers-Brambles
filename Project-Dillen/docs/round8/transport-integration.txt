@@ -1,0 +1,89 @@
+第八轮 transport / movement 集成接口：provider / consumer 契约修正
+
+最新收尾授权（2026-11-15）：用户允许封存已验证部分、余项分类移交。未完成空运、有效国家／燃油修正、到达补给消费者、运输任务与战略战生命周期归第九轮；船队实际货运须先完成补给与有效港口容量，再接第十轮贸易、第十一轮自主分配。本文接口存在不等于功能验收，保持严格缺失／拒绝门禁；当前主世界supply.mode=deferred，不冒称运输已经有真实补给保障。具体范围见主备忘录§4.5.9及根游戏开发报告。
+
+1. 纠正此前说明
+此前“actual 每键缺失就使用 Definition 基值”“基值批准”的说明不成立，现已删除。
+既有 strength / organisation 初始化不代表运输、速度、航程有效属性可用。
+本次只修正 transport / missions / movement consumer 和本文档；
+不修改科技 provider、daily、engine、apps、指纹或根装配，也不重做地图度量。
+
+2. 权威运输属性接口
+provider：Dillen-Game/technology/native/algorithms/unit_attributes.dsource。
+provider 在 dillen.force.transport 上写：
+  叶旅与师：effective_weight、weight_ready；
+  叶船与舰队：effective_capacity、capacity_ready；
+  profile_source 记录实际来源。
+现有 provider 为师/舰队提供直接下属的聚合值；consumer 使用这些聚合有效值，
+并检查根与直接叶单位的对应 ready、非负值及已有成员/所有权/位置/战斗前置。
+base-only 仅允许由 provider 在完整科技 catalog 和实际组件来源检查后证明适用；
+consumer 不检查片段 catalog 后自行兜底，不把静态 Definition 值假装成有效属性。
+
+consumer 不写 weight_ready、capacity_ready、effective_weight、effective_capacity、profile_source。
+consumer 仅维护 weight / capacity / used / ledger_ready 读数与运输/移动状态。
+这些读数不是准入依据；每次 embark / inspect 都检查当前 provider ready 和有效值。
+  舰队容量 = floor(舰队 effective_capacity)。
+  单支师重量 = floor(师 effective_weight)。
+  已用运力 = sum(每支已载师截整后的重量)。
+  装载需 已用运力 + 待载师重量 <= 舰队容量。
+非负子域内 floor 与原版向零截整一致；不加兵力比例系数。
+ready=no 时，即使 effective 数值非零或旧 actual 对象包含运力/重量，也不得放行。
+
+手工港内 disembark 不要求运输属性 ready，以免未知属性困住已有载荷；
+释放后先将 ledger_ready=no，仅在所有必要 provider 属性可用时重算读数。
+
+3. 速度与航程接口及当前缺口
+海空 consumer 只接受叶单位 dillen.force.transport.actual 中实际提供的
+maximum_speed 与 range。每个叶单位必须两个键均存在且为正值，才准许订单及 tick 推进。
+缺键时明确拒绝；不以 Definition、空 aggregate 的 0 或旧 movement.speed 作为替代。
+科技 provider 现已按完整目录和实际已安装组件写这两个 actual 键，并提供逐字段
+ready/status；缺静态基值或组件级别时不发布数值。attribute_stage 明确为
+base_plus_installed_technology，country_modifier_status 仍是 missing_unproven_combination。
+这不等于全部国家修正、燃油移动修正或实际海空世界验收已完成。
+原有陆军 movement 的实现不在本次接口修正范围内，未据此改写。
+
+五个海空入口保留实际路径/推进接线，但可用性受真实 actual 前置约束：
+  编队速度 = min(叶单位 actual.maximum_speed) × 海军0.5 / 空军0.3。
+  编队航程 = min(叶单位 actual.range)。
+统一中心坐标与 wrap 距离保持不变，不引入第二套逐像素度量。
+naval_move/naval_transport/air_move 检查基地到目的地的同源中心距离；
+rebase 不使用旧基地半径限制，但仍必须具备真实速度、航程属性。
+tick 每次重查 provider/actual；失效则阻止推进，不沿用缓存伪装已知。
+
+4. 冻结程序及角色顺序（未变）
+  dillen.force.transport::embark
+  dillen.force.transport::disembark
+    subject=division；roles=[actor(dillen.country), carrier(navy)]。
+  dillen.force.transport::inspect
+    subject=navy；roles=[actor(dillen.country)]。
+  dillen.force.missions::naval_move
+  dillen.force.missions::naval_rebase
+  dillen.force.missions::naval_transport
+    subject=navy；roles=[actor, destination(dillen.map.region)]。
+  dillen.force.missions::air_move
+  dillen.force.missions::air_rebase
+  dillen.force.missions::air_transport
+    subject=air；roles=[actor, destination(dillen.map.region)]。
+air_transport 仍明确拒绝，装卸机及机场有效等级、空降资格/组织度/延迟链未完成。
+不包含第九轮海空 combat。
+
+5. 保留的运输/移动接线
+carried_by 方向仍为 division -> navy；不修改指挥 parent。
+港内装卸、已载节点上下游移动互斥、航行途中载荷位置同步均保留。
+转场到达更新 base；舰队最终进友好港后自动卸载，并写载荷师
+arrival_pending / arrival_port / arrival_carrier，待供给机制消费。
+现有 port_sea、connection.through、navigation_gate 门禁与统一几何不变。
+供给到达标记消费、航行燃料速度修正及真实速度/航程 provider 仍须集中接线。
+
+6. 验证边界
+本次使用当前 build-render/round8-syntax-inventory.exe 解析三个 consumer 文件；
+该检查验证原生结构语法，不冒充冻结、事务执行或整体运行回归。
+另静态审计无 base_leaf 兜底表达式、无消费者写 provider 所有字段，
+并核对装载/查询、任务预检/提交体、tick 的 ready / actual 前置。
+主线程运行回归应包含：
+  ready=no 且 effective 非零：embark / inspect 拒绝且无写入；
+  仅 actual.transport_weight/capability 存在：不得绕过 provider ready；
+  provider ready=yes：使用 effective 值，不使用更大的静态或 actual 运输值；
+  static maximum_speed/range 为正而 actual 缺一键：任务拒绝、在途单位停止推进；
+  provider 合法全 catalog 不变性证明产出的 base-only ready：正常消费；
+  卸载时属性失效：仍可港内释放，ledger_ready 保持 no。

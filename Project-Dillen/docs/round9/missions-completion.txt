@@ -1,0 +1,472 @@
+STATIC-TYPE INTEGRATION CORRECTION -- 2026-11-18
+-----------------------------------------------
+BUILD3 MINIMAL HISTORY FOLLOW-UP -- SOURCE STABLE, CENTRAL ACCEPTANCE PENDING:
+Production initializes both created formation/new_part histories. Dynamic OOB
+uses the explicitly initialized empty newborn runtime_node prototype; the
+runtime assembly path does not copy initial-assembly schema defaults over it.
+Schema default=false and startup/legacy initialization remain unchanged.
+game.combat.history::publish_completed_battle is shared by normal combat and
+defection's deduplicated affected-battle finalization. Only an exhausted side
+ends a defection-interrupted battle; no winner or casualty is manufactured,
+and live member/side edges are cleaned without retreat/destruction effects.
+Battle/force completion sequence, actual loss and latest publication remain
+in that same transaction. Collection row.value reads were corrected as well.
+Exact interfaces, code evidence and limits: battle-history.txt section 1.
+No tests/builds/probes were run for this batch; parent owns build3 acceptance.
+
+NEW BATTLE HISTORY INCREMENT -- SOURCE IMPLEMENTED, NOT YET ACCEPTED:
+See battle-history.txt for exact schemas, program IDs, mounting and B inputs.
+Native encounter/join and combat damage/end/destruction now produce initial
+strength, actual side losses and immutable trace snapshots. Only ended records
+publish; explicitly initialized empty history differs from unavailable sources.
+The same increment repairs combat's country/rebel controller write invariant.
+Parent must mount force_battle_history and history relations, import the native
+history commands, and initialize new-world/dynamic force history explicitly.
+Parent moved both battle_history relation schemas to units/contracts/relations/
+schemas/ and added root required_relations after the initial directory failed
+the template match. That mounting blocker is corrected; central freeze continues.
+The user-confirmed completion order is now produced by the unique world's
+dillen.world.battle_history.next_completion_sequence. Battle and force latest
+store the same sequence atomically; same-tick ties no longer use ID/tag order.
+The transient work.best reference is cleared at battle end/cancellation and
+existing destruction sites to avoid dangling references on reload.
+No build/test was run here; Catalog25/regression9 predates this increment.
+
+SHARED CONTROLLER INVARIANT -- CENTRAL ACCEPTANCE PASSED:
+Parent reports events/source_layout.dsource secede_province/change_controller
+now remove both controller alternatives, fixing the retained rebel controller.
+Implemented minimum repair, within each existing transaction:
+  1. Count incoming country.controls_region and rebel.controls_region separately;
+     require their sum <= 1. Reject already-corrupt multiple controllers.
+  2. Remove both alternatives using two separately typed incoming traversals;
+     do not union heterogeneous relations or rely on marker visibility to delete.
+  3. Add the one existing, explicitly resolved country recipient/controller edge.
+Keep secede ownership and old/new active-state maintenance unchanged. Keep
+change_controller's existing ownership unchanged. Do not broaden argument tags
+to rebels, infer a faction, or remove faction_province (not a controller edge).
+The current assign_military_controller library reads context role actor; it
+cannot be substituted blindly inside these event effects, whose target country
+is transfer_recipient/new_controller rather than the event's actor role.
+Parent applied the surgical event edit; military worker has NOT changed events.
+Parent also added native_event_session_probe cases: an actual independent rebel
+fixture, both takeover effects, dual-controller rejection with full transaction
+rollback and byte-preserving reload, plus exists for active/missing countries
+and REB as a non-country. Central build8/regression5 accepted this repair;
+regression5 passed 84/84 (26.52 seconds), including native_event_session_probe.
+Latest regression9 also passed 84/84 (25.93 seconds).
+Catalog25 fully froze the actual catalog, including 112 TriggeredModifier
+condition programs and 154 models. This worker read the existing central logs;
+no local build, test, probe or military content change was performed.
+Evidence under Project-Dillen/build-render/:
+  round9-final-build-8.log
+  round9-final-regression-5.log
+  round9-final-regression-9.log
+  round9-final-catalog-25.log
+Acceptance: rebel->country leaves exactly one country edge; country->country
+still works; two preexisting controllers reject with ALL state rolled back.
+This is necessary shared-actor invariant closure, not new military behavior.
+Separate remaining integration risk, as reported by parent: the world window
+exits with officers initialization indeterminate; Leibniz is repairing it.
+The passing catalog/regressions do NOT establish successful window startup or
+completion of the military consumers still listed below. Keep content stable.
+
+Marker schema units/contracts/components/military_actor.dcomponent:
+  dillen.military.actor v1, enabled:Boolean default=yes.
+Mount on the EXISTING country and rebel entities, and include required mask.
+Every dynamic template that creates a country/rebel must also include enabled=yes.
+Do NOT mount the marker on force.node, province, world or rebel.faction entities.
+The four typed wrapper program IDs are already mounted by parent; no extra
+entity table/root/app changes are made by this worker. The current content is
+held stable for parent integration. Documentation edits do not alter freeze.
+This enumerates actors; it stores no owner, controller, tag copy or proxy ID.
+No Kernel change/new entity is required.
+
+The "union" in the earlier contract is a LOGICAL union, NOT an IR
+relation.types={country.force_node,rebel.force_node}. Resolver rejects that
+heterogeneous traversal. Current library, combat, movement and battle_join
+now enumerate component_owners(marker), preserving EntityAny, and match
+two separate typed edges. Raw edge counts are added and must equal ONE.
+Actual actor type remains on the runtime reference.
+All four public wrapper program IDs and operator names remain unchanged.
+Typed writer branches explicitly select entity_type=country/rebel by equality
+with Any actor; they do not rely on Boolean predicates for static narrowing.
+Native typed actor roles are first rebound through the marker selection.
+Fields requiring a specific actor type use explicit typed entity selections.
+Wrong/missing markers or ambiguous owner/controller relations fail closed.
+
+COUNTER INPUT GUARD:
+Existing land/naval/air_battles_fought must be nonnegative Integer values.
+Missing keys initialize to Integer 0; negative or wrong-kind values reject the
+whole initialization/settlement transaction. They are neither clamped nor
+preserved as valid counts. World initializer still has the same program ID;
+its predicate checks all countries, not a country component on the world.
+Root input now calls can_initialize_world_statistics.
+
+catalog6 duplicated filters: merged 16 repeated direct filters scopes on the
+then-current disk. Kept cdfd's legal where/body fixes. No engine tests run here.
+This correction supersedes conflicting older implementation descriptions.
+
+CURRENT INTEGRATION CONTRACT -- 2026-11-18, supersedes older sections below
+=======================================================================
+No build/parser/probe was run by this worker. Parent owns consolidated freeze.
+catalog6 duplicate filters: 16 repeated direct filters blocks merged in CURRENT
+combat.dalgorithm. Kept cdfd's 24 and/or filters->where repairs and battle_join
+effect_body->body. No old whole-file snapshot restored.
+
+A. New-game battle statistics, explicit ROOT initializer
+-------------------------------------------------------
+Program: dillen.combat.statistics.world::initialize
+Subject: dillen.world.state. Roles: none.
+Input: units/native/battle_statistics_world.txt
+Layout: units/native/battle_statistics.dsource contains both country/world bindings.
+Shared operator library: dillen.combat.statistics, initialize_statistics.
+Per-country command: dillen.combat.statistics::initialize <country>.
+Root command: dillen.combat.statistics.world::initialize <world>.
+Freeze/import both inputs. Invoke world initializer AFTER country entities and
+history, BEFORE any TriggeredModifier refresh. Parent app/root invocation plan
+must mount it; this worker did not edit apps, manifests, rulesets or daily.
+combat.tick create also performs the same missing-only initialization.
+
+Values: country.political_values.values Integer land_battles_fought,
+air_battles_fought, naval_battles_fought. Initialize ONLY absent keys to 0.
+Existing explicit/history/restored values are preserved; not an every-day reset.
+New-game meaning: no recorded played battles yet unless history explicitly
+declares a count. World construction does not invent counts from OOB/war dates.
+Evidence: retained 004C8A40.c constructor lines 664-666 and 004D2B60.c reset
+lines 129-131 zero country+1080 land, +1084 air, +1088 naval.
+004CCDA0 history/save reader accepts explicit counters.
+Evidence is static retained executable SHA
+a742e7ff65d90c1195f437431aa5eb4fbfdc2d1fd8ddaf7e86fcc96a0eb2ec47,
+not a runtime test.
+
+Actual producer: combat.dalgorithm records land once per DISTINCT country
+still on either side at settlement, before automatic retreat destroys/detaches.
+country is enumerated once, not once per formation/hour/shot.
+Guard: battle.resolution.work.land_statistics_recorded=yes.
+0056EBE0 calls 00574580 report BEFORE 00565760 retreat.
+00574580 increments at 00576A04/00576B1B (land),
+005785E7/00578703 (air), 0057A904/0057AA27 (naval).
+00565190 deduplicates side country table +54; 00565310 rebuilds it from
+remaining members. Cancelled engagements do not increment.
+CURRENT LIMIT: land producer implemented; naval/air only initialized, their
+actual settlement consumers remain pending. Zero is NOT proof of naval/air
+combat support. strat_convoy_impact producer is NOT mounted yet; don't add a
+constant zero fallback or label its seven-day history complete.
+
+B. Battle state / automatic retreat mounting
+--------------------------------------------
+NEW schema: units/contracts/components/battle_resolution.dcomponent
+name=dillen.battle.resolution, version=1, work:Object default={}.
+MUST add component to units/entities/runtime_battle.dentity and every battle
+template/test fixture. Include schema and required-component mask in owning
+ruleset/package. Existing runtime_battle currently has ONLY battle.state.
+This worker has NOT changed runtime_battle/ruleset/manifests/apps.
+
+Native automatic command: dillen.combat.retreat::automatic
+Subject: dillen.force.node (division), role actor:dillen.country exactly_one.
+Files: units/native/retreat_automatic.dsource and retreat_automatic.txt.
+Library name: dillen.combat.automatic_withdrawal.
+Import/freeze native file for command availability.
+No extra periodic mechanism or scheduler is needed:
+existing dillen.combat.tick embeds the same retreat transaction, at
+awaiting_retreat and when a failed frontline formation requests active retreat.
+It removes battle.member for the whole subtree; active individual retreat also
+removes its side relation. Whole-battle statistics are written BEFORE removal.
+A detached army no longer blocks the province solely because its real movement
+edge is not yet complete. Sea retreat travels the real edge before carried_by.
+Missing carrier attributes / unconsumed arrival receipt stay an explicit gap.
+The native automatic command still has country-typed actor until the unified
+rebel consumer adapter is delivered; don't pass REB as country.
+
+Existing mechanism tick order remains parent-defined: no added daily schedule.
+For central tests invoke an existing combat tick; no need to invoke automatic
+for every unit manually. Save/reload keeps battle work, movement route and
+membership transaction state; no external hidden queue was introduced.
+
+C. Shared actor library and four strict typed wrappers
+-----------------------------------------------------
+Library: game.military.actors
+File: units/native/military_actors.dsource (library-only binding; no input file
+is necessary, as with other shared native operator libraries).
+Wrapper layout: units/native/military_actor_commands.dsource
+All four bindings declare operators_from=game.military.actors.
+Inputs and programs:
+ native/military_actor_country_force.txt
+   dillen.military.actor.country.force::attach <force> <country>
+ native/military_actor_rebel_force.txt
+   dillen.military.actor.rebel.force::attach <force> <rebel>
+ native/military_actor_country_controller.txt
+   dillen.military.actor.country.controller::assign <province> <country>
+ native/military_actor_rebel_controller.txt
+   dillen.military.actor.rebel.controller::assign <province> <rebel>
+Each wrapper actor role is exactly_one/fault of its explicit entity type.
+No union role spelling is invented. ROOT is force/province, not an actor proxy.
+
+Dependencies: force.parent, country.force_node/rebel.force_node,
+country.controls_region/rebel.controls_region; country/rebel/force/province
+entity types. forces_hostile additionally reads war.attacker/defender and
+rebel.faction_force/faction_enemy. It does NOT infer rebel-vs-rebel hostility.
+Read operators: force_actor, military_controller (predicate scopes);
+with_force_actor, with_military_controller (effect scopes);
+has_unique_force_actor=yes; forces_hostile=yes (enemy:force.node role).
+Effects: attach_force_actor=yes; assign_military_controller=yes.
+apply_effect uses library=game.military.actors and inherits actor role.
+
+Unified owner read is the union of the TWO EXISTING typed owner relations,
+count==1. Controller read is the corresponding two typed controller relations.
+There is no shadow country and no duplicate generic owner cache/relation.
+attach validates the whole subtree BEFORE writes, permits only unowned or
+already-same-actor members, checks parent ownership and rejects in-battle,
+moving/carried members. Clear both alternatives then add exactly the correctly
+typed edge in the same transaction. It does not implement defection.
+assign_controller rejects ambiguous prior controllers, clears alternatives,
+adds one correctly typed control edge, and NEVER changes territorial ownership.
+Callers still own policy authorization, faction membership and region updates.
+
+Parent schema integration still needed: force_movement.actor is currently
+reference_type=dillen.country. For unified movement remove ONLY that narrowing,
+retain kind=reference/reference_kind=entity; actor library/consumer guards must
+enforce country-or-rebel. The wrappers remain strictly typed.
+These APIs are landed; complete movement/combat/supply/production migration is
+still in progress. Do not open actor_model_ready merely because library freezes.
+
+D. New battle reinforcement command
+----------------------------------
+Files: units/native/battle_join.dsource and battle_join.txt.
+Programs: dillen.combat.join::attacker / ::defender
+Subject division; roles actor:country, battle:battle, in this order.
+Adds one formation to existing battle, not another pair battle.
+Tick now uses frontage/side-wide processing, random one target per formation,
+one pending-damage commit and one hours increment per battle tick.
+Missing final reserve reinforcement input is a named work diagnostic, not 0
+or unconditional admission. Country/rebel migration is not yet claimed here.
+
+Earlier report below is retained as first-increment evidence; A-D above are
+the authoritative current mounting/initialization status.
+=======================================================================
+
+Round 9 military mission consumer handoff
+2026-11-18
+
+Status
+------
+Implemented source changes awaiting parent consolidated freeze/build/runtime
+acceptance. This worker ran NO build, engine parser, probe, game or window.
+Read-only brace/context review and git diff --check are not execution evidence;
+the edited native directories were already untracked, so git diff --check
+alone does not validate their contents.
+
+This is an actual naval transport lifecycle increment, not a claim that all
+round-9 military tasks, automatic retreat or multi-formation combat are done.
+No outstanding feature has been transferred to another round by this worker.
+
+Edited files
+------------
+  Dillen-Game/units/native/missions.dsource
+  Dillen-Game/units/native/missions.txt
+  Dillen-Game/country/mechanisms/algorithms/movement.dalgorithm
+  Project-Dillen/docs/round9/missions-completion.txt
+
+Inspected but not changed:
+  units/native/retreat.dsource/.txt
+  units/native/transport.dsource/.txt
+  units/native/strategic.dsource/.txt
+  country/mechanisms/algorithms/combat.dalgorithm
+
+No daily, production, unit_attributes, commands, commanders, convoys,
+ruleset, manifest, apps, Kernel, GUI, map geometry or reference files changed.
+No component, entity, mechanism, scheduler or source mount was added.
+
+Retained static evidence
+------------------------
+Reference SHA recorded by the reports:
+  a742e7ff65d90c1195f437431aa5eb4fbfdc2d1fd8ddaf7e86fcc96a0eb2ec47
+This worker did not re-hash the executable or start a live REA observation.
+
+  phase_09/orders_missions.txt sections 1/2/3:
+    stopping an order and returning to a base are different operations.
+  phase_15/deep_items.txt D08:
+    explicit targets, end date and day/night gates; naval transport arrival.
+  _ghidra/export/decomp/005a/005a0690.c:
+    a missing base terminates execution; at the destination, carried units
+    are unloaded; with no remaining cargo, 005878C0 initiates return.
+    A destination that is no longer enterable also has a return branch.
+  _ghidra/export/decomp/0058/0058a5e0.c:
+    airborne return uses the actual base and real movement; arrival at base
+    is distinct from the next sortie and its end-date test.
+  phase_05/combat.txt section 6; 0056/00565760.c; 005c/005c5d50.c:
+    retreat selects a destination and removes combat membership. Selection
+    includes scored neighboring destinations, unit kinds, naval embark
+    eligibility and fallback to base. It is NOT nearest friendly land only.
+  phase_07/land_units.txt sections 2/3; 005c/005c4200.c:
+    frontage, side-wide loss and combat experience need actual combat sets.
+  docs/round8/transport-integration.txt
+  docs/round9/transport-arrival.txt
+
+Implemented lifecycle
+---------------------
+1. A naval_transport that reaches its actual declared destination still uses
+   the existing friendly-port unload and single-slot arrival receipt logic.
+   Carried relations are removed once, cargo remains at the destination, and
+   arrival_port / arrival_carrier / arrival_origin are not overwritten.
+
+2. After unloading, if the fleet is not at its current base, it prepares a
+   return to the unique authoritative dillen.force.base. It reuses the naval
+   order's ownership, hierarchy, cargo, battle, actual attribute, port/access,
+   range and graph-route rules. It does not pick another port or create a base
+   when the relation is missing or ambiguous.
+
+3. A valid return has movement.status=moving, transport.mission=naval_move,
+   transport.destination=base, progress=0 and budget=0. Location remains the
+   destination port until subsequent hourly movement consumes real edges.
+   This is an armed return journey, not immediate arrival at base. The unit
+   retains its existing base, ID, commander, strength and organisation.
+
+4. If return admission fails, status is blocked and the original
+   naval_transport remains visible. No accepted return is fabricated. The
+   last unloading receipt still belongs to the destination port. The current
+   implementation does not automatically retry an already-blocked fleet;
+   after fixing the inputs, issue an explicit return command.
+
+5. At base, the ordinary naval_move arrival completes to arrived/none. The
+   final clear-mission block now requires status=arrived, so it cannot erase
+   a newly armed return or a blocked return. Repeated ticks do not unload the
+   original cargo again. The cargo's supply receipt remains pending until
+   the supply owner consumes it in its own authoritative transaction.
+
+6. Two frozen commands are added to the existing mission namespace:
+     dillen.force.missions::naval_return
+     dillen.force.missions::air_return
+   subject = navy / air; roles = [actor(country), destination(province)].
+   destination must equal the unit's UNIQUE existing base. The predicate is
+   revalidated at commit, alongside the ordinary naval_move / air_move gate.
+   These are return flights/journeys, not rebase commands. They do not change
+   base on arrival or assert that an air attack/airlift has occurred.
+
+7. Existing moving-order mutual exclusion remains. For an explicit return
+   while moving, halt first, then return; a rejected return does not undo a
+   previous separately committed halt. Automatic post-unload return is part
+   of the existing movement transaction and needs no halt command.
+
+Implementation detail for maintainers
+------------------------------------
+The hourly .dalgorithm cannot call a native apply_effect library: that existing
+authoring API is limited to native Semantic bodies. No Kernel expansion was
+made here. The return block therefore carries the existing naval_order body
+with only these adaptations:
+  - argument is the fixed, declared naval_move operation;
+  - actor comes from the unit's authoritative country.force_node owner;
+  - destination comes from its authoritative force.base relation;
+  - the outer guard is conditional rather than require_trigger, retaining
+    blocked when return inputs become unavailable after a valid unloading;
+  - the permitted flag is not reset inside return initialization. It refers
+    to this tick's already validated arrival; resetting it would trigger the
+    surrounding movement failure branch and cancel the new return immediately.
+The next tick still resets/revalidates permitted normally.
+If naval_order's input or route contract changes, update this mirrored body
+in the same change. It is not a second geometry or navigation rule.
+
+Parent integration and runnable commands
+----------------------------------------
+The existing movement scheduler already runs the changed algorithm:
+  country/native/definitions/movement.ddefinition
+  country/native/spawns/movement.dspawn
+Existing units/native source collection picks up both additional mission IDs.
+Refresh actual FileCatalog digests for country mechanisms and units native;
+no new required_components or package registration is necessary.
+
+Use the existing window, not a new GUI:
+  dillen_event_test.exe --world 1936.1.1 --subject CHI
+After ~ opens its existing console:
+  invoke dillen.force.missions::naval_transport <fleet> <country> <port>
+  invoke dillen.force.missions::naval_return <fleet> <country> <base>
+  invoke dillen.force.missions::air_return <air_formation> <country> <base>
+  invoke dillen.force.movement::halt <formation> <country>
+All placeholders are actual entity IDs, NOT province source IDs or country
+tags. Obtain them through the existing world/force queries. These examples
+do not promise that arbitrary historical formations already have every
+effective attribute/supply input required for acceptance.
+
+Central acceptance cases
+------------------------
+A. Extend CheckRoundNineTransportArrival in the existing app; do not add
+   another per-field executable. Keep isolated capacity/speed/port fixtures
+   labelled as lifecycle fixtures, not real-world supply verification.
+   Transport from base A to friendly B, unload, and assert:
+     carrier at B, moving/naval_move, destination A, zero return progress;
+     cargo at B with no carried_by and receipt.port=B;
+     base stays A; inventory, strength and organisation unchanged.
+   Advance the actual return route. At A assert arrived/none, no cargo moved
+   back, unchanged receipt, and no duplicate unloading on another tick.
+   The previous assertion 'at B -> arrived/none' is intentionally obsolete
+   for a successful naval_transport with a distinct valid base.
+
+B. Save/reload after unloading with the newly armed return, then during a
+   partial return edge. Same ticks and commands must give identical positions,
+   receipts, entity identities and state. Budget failure must roll back the
+   whole movement transaction, including unloading and return preparation.
+
+C. Remove or duplicate the base relation before arrival; alternatively make
+   the base hostile/inaccessible or invalidate the return path. A valid
+   destination unload may remain committed, but return stays blocked and must
+   not teleport, invent a new base, or erase the cargo receipt. Restore inputs
+   and explicitly issue naval_return to continue.
+
+D. Explicit naval_return/air_return with a destination different from base,
+   missing/ambiguous base, wrong actor, missing actual speed/range or active
+   movement must reject without writes. Correct base and existing legal
+   inputs use the ordinary checked graph route. Air return does not rebase or
+   heal its wings; halt plus return is two separate transactions.
+
+E. Same-port unload at the base completes once to arrived/none and does not
+   loop a new return. An ordinary naval_move/naval_rebase/air_move/air_rebase
+   does not spontaneously acquire a return leg. A truncated outbound route
+   still blocks at its actual location and must not produce an arrival receipt.
+
+F. Supply integration must verify that receipt consumption remains exactly
+   once while the empty carrier is already sailing home. This worker neither
+   consumes the receipt nor writes readiness, satisfaction, stock or fuel.
+
+Concrete remaining military dependencies -- NOT implemented by this patch
+------------------------------------------------------------------------
+- Automatic return after an OUTBOUND failure is not this post-arrival hook.
+  The reference also has that branch, but current blocked-path recovery does
+  not dispatch it. Automatic air attack return/repeat, end date, day/night
+  schedules, stance thresholds and airlift are not implied by air_return.
+- Automatic retreat still needs the full 005C5D50 scoring/access/retreat-to-sea
+  inputs and membership lifecycle. The manual land retreat is unchanged.
+  The previously rejected nearest-owned-land shortcut was NOT implemented.
+- combat.dalgorithm admits one attacker formation and one defender formation;
+  frontage, reserves, reinforcement, side-wide loss/retreat and sea/air battle
+  consumers cannot be obtained by changing count==1 to count>0. No such change
+  was made. The existing combat algorithm remains explicitly limited.
+- phase15 D08 still marks naval intercept/sortie/landing execution details and
+  individual paradrop failure predicates incomplete. No invented rules or
+  successful no-op handlers were added for these operations.
+- Strategic/nuclear request guards and diagnostics remain distinct from a
+  complete sortie/damage/return lifecycle; existing strict missing inputs stay.
+- Effective fuel/supply and facility producers belong to their owning work.
+  This source change does not turn the existing neutral combat configuration
+  into a real supply or weather result.
+
+Experience coordination
+-----------------------
+The parent's operations worker owns the explicit commander experience sink,
+skill cap=10 and retained cumulative experience. No skill rule is added here.
+Retained 005C4200 and phase07 land_units section 3 establish:
+  I = enemy subunit organisation summed over the unit's participating combats;
+  initial g = min(12, I * 0.01 / 4) / 3 + U(1..6);
+  then branch EXP_GAIN_*, (1+XP_GAIN trait), optional convoy multiplier and 0.01;
+  subunit gain multiplies EXP_GAIN_DIV, capped at 100;
+  commander input multiplies EXP_GAIN_LEADER.
+The current pair consumer is not a complete participating-combat producer,
+and the effective XP_GAIN trait input is not established here. This worker
+does not substitute an arbitrary hourly gain, use only one pair as all I, or
+silently make an unknown trait zero. No invented input is sent to the sink.
+
+Communication
+-------------
+Agent send_input tools were not exposed in this worker. Progress/interface and
+the concrete blockers above were returned as short tool output before this
+handoff, as requested. Parent owns consolidated tests and the final window
+report; no old 84/84 or prior window PASS is claimed for these edits.

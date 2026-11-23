@@ -1,0 +1,712 @@
+第九轮：占领政策与限时单位情报的内容接线
+日期：2026-11-18（Asia/Shanghai）
+状态：上一集成基线由父确认 Catalog／编译通过、112 Triggered 冻结、154 model、回归9为84/84。
+本次恢复普通地下初始化接线，新增执行声明尚待父集中验收；不能沿用上一批通过结果覆盖本次增量。
+本分工未运行构建、探针或窗口；已有结果见第十六节，新接口、依赖与未闭合项以第十七节为准。
+
+一、交付边界
+
+以下原有执行声明已纳入上一批通过的实际 Catalog；本次新增普通初始化及具体运行闭环仍待验收：
+1. 占领政策：导入原文定义 → 读取当前法律及显式国家上下文 → 原文 allow 判定 →
+   提交时再次核验占领关系与 allow → 保存选择的类型化 Definition 引用 → 查询选择结果。
+2. 单位情报：显式观察国写入 → 同观察国覆盖期限与等级 → 阈值查询 → 按统一日历日到期 →
+   独立机制清理到期条目。全程使用既有 Scope／Object／Calendar／事务，未改 Kernel。
+3. 地下组织的已证流亡所有国初始化分支 → 显式任务切换 → 支持国／直接友方情报查询 →
+   已验证无驻军时的真实政策增长／零镇压检测 → 所有国收复后的日界拆除及记录清理。
+   有驻军的非零侦破、扩散和起义仍未完成，不算入这个闭环。
+
+叛军有严格静态导入与默认关闭的装配草案，尚未完成实际生成、围城效果、扩散、倒戈或诉求。
+
+2026-11-18军队倒戈正式规则：本轮询问项已全部确认，详见army-defection.md。每日整圈检定；概率按75%乘归一化加权分数，最近已结束战斗按双方相对损失率评分；陆路不通而非供给量不足，海岛全部外侧海区须有敌舰队并按舰船数比较投入。并列接收方按实际兵力分割至最小编制层级，不可拆余数归字母序最靠前tag；移交部队／子编制、指挥官、携行补给、整圈全部省份控制权、按需求占比划转的国家军官。最新更正：土地所有权不变，覆盖双权草案。后文“等待用户定义”属于旧交接状态；目前待实现及集中验收，不再等待本轮规则，不启用旧参考的空目标行为或未验收的补给网络。
+没有挂载旧 espionage toy。
+没有把保存原文、Definition 或“可解析”当作这些行为已执行。
+
+二、参考与事实
+
+参考样本：hoi3/hoi3_tfh.exe；报告记录 SHA-256：
+a742e7ff65d90c1195f437431aa5eb4fbfdc2d1fd8ddaf7e86fcc96a0eb2ec47
+以下为已有静态报告／持久导出核对，不是本轮运行时逆向验证：
+
+- phase_09/intel_missions.txt I：单位限时情报含观察国、剩余天数和等级；省份输出等级 0..9。
+- _ghidra/export/decomp/005d/005d4070.c：相同观察国直接覆盖天数与等级；不取最大值、不保留更长期限。
+- _ghidra/export/decomp/005b/005baf70.c：单位日更新将剩余天数减一，结果 <1 时移除。
+- _ghidra/export/decomp/0055/00550e90.c：政策写入“选择国 → 另一国家”的关系项；遍历选择国控制省份，
+  对所有者匹配另一国家的省份刷新，再重算国家修正。支持每个占领国对不同所有国分别选择政策，
+  不是修改领土所有权／控制权。最后两步经济消费者并未在本批伪造。
+- phase_09/rebels_underground.txt、phase_15/deep_items.txt D01–D03：叛军静态字段、类型权重、围城钩子、
+  实际规模与倒戈缺陷。规模为旅数 1..4、月度随机刷兵固定 3，不代表本批已实现刷兵。
+- phase_14/residual_quick.txt Q07：情报共享友方链包括同盟、附庸关系及同阵营。
+- 同文件 Q17：雷达强度公式已证，但子单位属性及科技字段语义仍带推断，不能随意指定最终输入。
+- 同文件 Q18：43800 小时比较方向已证，旧任务名是否作为排除项仍属推断；本批不启用自动国家任务。
+
+三、新文件与挂载清单（由父任务集成，本分工未改现有挂载文件）
+
+1. country/contracts/components/occupation_policy_state.dcomponent
+   Schema：dillen.country.occupation_policy，version=1。
+   attach 到每个 dillen.country；字段 selections 默认空 Object，不自动选一个政策。
+2. country/contracts/components/unit_intelligence_state.dcomponent
+   Schema：dillen.force.intelligence，version=1。
+   attach 到每个 dillen.force.node，包含初始 OOB、运行时 load_oob、生产／分兵新实例。
+   字段 observations 默认空 Object，不能只给验收用的一支部队 attach。
+3. country/contracts/static/schemas/occupation_policy.ddefschema
+   Schema：dillen.occupation_policy.definition，version=1。
+4. country/contracts/static/schemas/rebel_type.ddefschema
+   Schema：dillen.rebel_type.definition，version=1。
+5. country/native/occupation_intelligence.dsource
+   占领定义＋运行操作符库 game.occupation_intelligence；叛军定义 binding game.static.rebel_types。
+6. country/mechanisms/algorithms/occupation_intelligence_expiry.dalgorithm
+   Algorithm：dillen.force.intelligence_expiry，version=1，create/tick，预算 1048576，fail_instance。
+7. country/mechanisms/mechanisms/occupation_intelligence_lifecycle.dmechanism
+   Mechanism：dillen.force.intelligence_lifecycle，version=1。
+8. country/native/definitions/occupation_intelligence_lifecycle.ddefinition
+   Definition：dillen.force.intelligence_lifecycle.default。
+9. country/native/spawns/occupation_intelligence_lifecycle.dspawn
+   Spawn：dillen.force.intelligence_lifecycle.initial，count=1。
+
+NativeWorldSessionConfig 的 common_static_content include mask 需要增加：
+    occupation_policies.txt
+    rebel_types.txt
+来源 include mask 无限制不等于模板会装载任意目录；还需匹配 FileCatalog 分类路径。
+生命周期文件已由父迁入上述既有分类目录，详见第十四节；不得仅凭磁盘文件存在声称已装载。
+根规则 required_components 加入 dillen.country.occupation_policy=1、dillen.force.intelligence=1；
+required_schemas 加入 dillen.force.intelligence_lifecycle=1（这是 Mechanism Schema）。
+required_algorithms 加入 dillen.force.intelligence_expiry=1；required_definitions 加入：
+    requirement = { mechanism = dillen.force.intelligence_lifecycle name = dillen.force.intelligence_lifecycle.default }
+required_spawns 加入：
+    requirement = { mechanism = dillen.force.intelligence_lifecycle definition = dillen.force.intelligence_lifecycle.default name = dillen.force.intelligence_lifecycle.initial }
+现有 required_static_definitions={all=yes} 已覆盖本批静态定义，无需发明静态 Schema requirement 属性。
+本批为操作符库，没有固定参数的 Native Interaction Program ID，不要新增虚构的 required_context_program。
+初始 country entitytable 增加 occupation_policy；history/units/source_layout.dsource 的装配组件表增加
+force.intelligence；运行时 load_oob 及军品实例创建亦必须使用包含它的模板／组件表。
+至少刷新 country.contracts、country.native、common.static_content 的实际挂载内容 digest；如父任务还修改
+其他生产／装配声明，使用实际 FileCatalog 统一重算，不单靠磁盘文件列表猜摘要。
+
+四、占领政策执行接口
+
+调用主体：占领国 dillen.country。
+显式上下文：occupied_owner : dillen.country，exactly_one，missing=fault。
+原文 allow 内 tag 指选择国；该布局的 FROM 明确指 occupied_owner，不自动借用 Event 的来源角色。
+调用父适配器须明确建立这个角色，不能仅凭文件名或省份颜色推断。
+
+    can_select_occupation_policy = military_government
+    select_occupation_policy = military_government
+    has_occupation_policy = military_government
+
+操作符库：game.occupation_intelligence。可由相应调用布局 operators_from 复用，或父测试适配器
+复用同一库编译上面的 Trigger/Effect。本文件没有自行增加窗口、固定国家或固定政策按钮。
+
+can_select 与 select 的共同条件：
+- 当前国与显式所有国均 active，二者不同；所有国 source_tag 不是占位 ---。
+- 至少存在一省：其 owns_region 所有者是 occupied_owner，其 controls_region 控制者是当前国。
+- 政策 source_key 在冻结 Definition 中唯一存在；所有原文 allow 块均成立。
+- civil_law 从现有 dillen.country.laws.selected 的 civil_law 类型化引用读取其 Definition.source_key。
+  缺法律不补值：需要法律条件的选择不会通过；无 allow 的政策不额外要求该法律。
+- 同层条件为 AND；每个 OR 块内部按 OR，AND 子块内部按 AND；重复块分别保留。
+- Schema 只接受当前五份政策实际出现的条件结构（civil_law、tag、FROM、AND、OR）；遇到新叶节点或
+  更深未声明结构，静态导入严格报错，不忽略未知字段、不以空条件放行。
+- 缺失 allow 显式采用空 List（无附加限制）；显式空 AND 为真、空 OR 为假。
+
+select 在同一 Effect 内重新检查这些条件后，写入：
+    当前国.occupation_policy.selections[occupied_owner.source_tag] = 类型化 Policy Definition 引用
+不把政策数值复制到另一套缓存。重复选择同一个引用幂等；不同所有国分别保存。
+has 只查询明确登记的选择，不补默认、不替代 can_select，也不声称该政策当前仍合法或经济已生效。
+省份经济／叛乱消费者后续应按当时 controller 与 owner 读取这张表，直接读取引用的静态数值；
+不得把所有国与控制国合并，也不得把失去控制的旧选择继续施加给不受控制的省份。
+
+原文共有五项政策，其中 civil_war 没有五种数值修正。缺省数值保持未给出；本批未替它填零。
+自动初选、选择后法律变化导致的自动替换、经济/风险重算入口仍未接，不能说政策机制已经完整。
+
+五、限时单位情报执行接口与日期边界
+
+调用主体：dillen.force.node。
+显式上下文：observer : dillen.country，exactly_one，missing=fault。
+复用同一 game.occupation_intelligence 操作符库：
+
+    grant_unit_intelligence = { level = 7 days = 2 }
+    has_unit_intelligence = 7
+    remove_unit_intelligence = yes
+
+写入要求：level 为非负 Integer；days 为正 Integer；观察国 active 且有非占位 source_tag；
+唯一 dillen.world.clock 必须已初始化，引用的日历必须有效。错类型、缺角色、非法日历、溢出或预算失败
+走既有事务拒绝，不应留下半个条目。观察国不要求是单位所有者，否则敌军谍报无法表达。
+observation Object 按观察国 source_tag 索引；值含 observer 类型化实体引用、原始 level、expires_day。
+同一观察国重新写入全部覆盖期限与等级（允许缩短、降低），不同观察国互不覆盖。
+
+today = floor(calendar.units / calendar.units_per_day)
+expires_day = today + days
+除法显式提升为 Decimal 后再 floor，避免非零时刻的整数除法精度拒绝；不硬编码 24。
+这表达“经历几次日边界后到期”，不是“从写入时刻起持续 days*24 小时”。
+例如日序 N 的 23 点写 days=1，到 N+1 的日边界即失效，符合日更新剩余天数减一。
+
+has 参数限定 0..9；条目未过期且 min(9,level) >= 参数时才匹配。
+查询验证存储的 observer 引用；即使物理清理尚未运行，也不会把过期条目报为有效。
+没有条目时 has=0 也返回 false，表示没有本类观察证据；不能把它直接当作省份最终情报等级为零。
+remove=yes 幂等移除指定观察国条目，不影响其他观察者。
+expiry 机制每 tick 查询 expires_day > today 过滤结果，仅有实际过期条目才写回；同日重复执行不反复写入，
+跨日可清理，跨多日也可清理；不是每小时将 days 减一。未初始化／错误日历不会静默跳过。
+机制状态与条目均为现有权威世界字段；存档重载的实际一致性仍须父任务集中验证。
+
+五之一、已有证据的陆地省份查询
+
+同一操作符库新增：
+    has_established_land_intelligence = 7
+主体为 dillen.map.region；显式角色 observer 为 dillen.country，exactly_one，missing=fault。
+只对 is_sea=0 的陆省回答，阈值限定 0..9。以下任一已有证据满足即可匹配：
+- 观察国为控制国，或与控制国有直接同盟／附庸关系，或同属一个阵营（等级9）。
+- 省内通过既有 force.location 关系定位的编制属于观察国（等级9）。
+- 省内某编制有该观察国尚未到期的限时情报，且 min(9,level) 达到阈值。
+- 省内有真实地下建筑和已登记支持国，仍被非所有国控制：支持国与其 Q07 直接友方为等级9。
+  不要求等待日清理才撤回这条证据；所有国刚收复或建筑已拆除，查询立即不再采用地下支持证据。
+同盟／附庸双向读取；只认直接关系，不将同盟传递闭包误认为同一友方链。
+不把有限单位情报自动共享给观察国的盟友，参考未给出这条规则。
+控制权或驻地变化在下次只读查询立即反映，不维护另一份易过期的省份情报缓存。
+这是有效的正面证据查询，故名称限定 established_land；false 不是“最终情报等级为0”，
+不能直接拿它隐藏地图或限制完整 AI 决策。雷达与海区规则未参与。
+
+六、叛军定义与未闭合项
+
+rebel_types.txt 的五种定义均按 source_key 形成独立 Definition。
+重复 modifier、同层 NOT 等通过 repeat=collect/nested_repeat=collect 保留，权重块不被覆盖。
+围城与诉求块只保留当前原文可严格接受的结构；新 Effect 字段会拒绝导入，不当成已执行。
+unit 在此阶段明确是待解析的兵种 source String，不伪造有效 typed reference。后续同轮获准仅补缺失文件，
+已从 hoi3/tfh/units/partisan_brigade.txt 补入 Dillen-Game/units/partisan_brigade.txt，数值与注释保持原文；
+不覆盖原有定义。父需在 game.static.unit_types 的 pattern_alias 加入 partisan_brigade.txt；单位来源 mask
+本身已有 *.txt。partisans 与 organized_partisans 都引用它，现有 partisan_bergsjaeger 不作替代品。
+即使补齐兵种，也仍缺叛乱对象、围城消费者与生成后的战争／控制／区域维护，不能仅凭静态导入宣布闭合。
+
+须向用户明确确认的参考异常：
+1. phase_15 D02 证明参考 defection 选择函数始终返回 ---/0。这一行为已由 army-defection.md 的
+   正式军队倒戈契约取代，父负责实现；本分工不实现第二套目标选择、分兵或倒戈结算。
+   不再将已确认的契约写成待用户定义，也不把参考“永不倒戈”作为已完成的 Dillen 游戏规则。
+2. phase_09 I 证明陆地情报错读 naval_intel_boost、海区错读 local_underground。用户已在本轮明确：
+   Dillen 按 land_intel_boost/naval_intel_boost 语义接线，不复制错索引；该规则不再待确认。
+   修正的完整汇总、雷达及最终省份等级消费者仍需实际接通，不因规则已确认而计为实现完成。
+3. can_enforce_trigger/demands_enforced_effect 在参考没有找到完整执行链，不能用解析成功冒充需求强制已实现。
+
+仍缺消费者／生产者：
+- 所有省份最终 0..9 情报融合、雷达与科技。控制国、地下支持国、Q07 直接友方和单位驻地已进入上述
+  established_land 正面查询，但不是完整最终等级缓存／消费者。
+- 海区特定舰种判断未闭合；没有擅自把任意 ship 都视为该特殊类型。
+- 间谍或事件的实际授予路径、玩家权限与观察者身份、地图迷雾显示、AI 情报决策。
+- 地下抵抗普通距离分支初始化、增长与侦破所需真实镇压/修正输入、扩散及起义的部队与区域消费者。
+- CMission allow/success/abort/effect 的运行主体、选择规则与 Q18 排除语义。
+本批不启用上述缺项，不给全图可见、不返回伪造的完整情报结果、不推进自主 AI。
+
+七、父任务集中测试建议（尚未执行）
+
+1. 实际 FileCatalog：两个 common 原文件进入清单；5 个政策＋5 个叛军 Definition；Source Map 回原文；
+   新补 partisan_brigade 实际进入冻结目录；非法新 allow 叶或更深嵌套严格拒绝。
+2. 在真实国家/省份关系上选择政策：JAP／CHI 等均由测试显式角色提供；控制国和所有国区分；
+   选项查询随当前 civil_law 变化；civil_war 的同层多个 AND、嵌套 OR 必须逐支命中/失败。
+3. 获取可选结果后撤去控制关系或换法律，再提交必须失败且 selections 不变；不允许只在 UI 判一次。
+4. 同一所有国重复选择幂等；另一所有国独立；保存重载后引用与 has 查询一致；原始政策定义仍可追溯。
+5. 真正已装配 force.node：N 日非午夜授予 observer A level7/day2；A 的阈值7真8假，B查询假；
+   A再写 level3/day1，应立即降为3并缩短；另写 B 不影响A。过期当刻查询先失效，再验证物理条目删除。
+6. 0/负 days、负 level、缺角色、错主体、未初始化日历、预算不足与算术溢出均原子拒绝；
+   level>9 保留写入值但阈值按min(9,level)；不可用错误输入测试来伪称实际谍报生产者已接通。
+7. 在 expiry 前保存，原分支和重载分支推进同样 ticks：过期 tick 与清理结果一致；同 tick重复清理不减寿。
+8. 窗口展示实际政策引用、原文修正、观察国/等级/到期日及缺失消费者提示；不得展示为完整战争迷雾。
+9. 陆地查询：控制国与直接盟友阈值9真；取消同盟／改变控制国后立即重验；同盟的盟友不自动共享。
+   移动或销毁提供情报的编制后重新查询；有限条目不跨观察国泄漏；海区与未实现雷达不误报已支持。
+
+当前交付只有源码核对，无新测试通过数、无窗口通过证据、无性能结论。由父任务集中挂载与验收。
+
+八、并行接口即时核对（2026-11-18；不是其他分工的验收结论）
+
+父最新询问自动撤退／多编制／battles_fought；本分工是占领／叛军／情报，未写任何现有 combat、
+movement、retreat 或 battle_statistics 文件。只读核对当时工作树：
+- units/native/battle_statistics.dsource/.txt 已有 dillen.combat.statistics 命名空间的 initialize 命令。
+  initialize_statistics 仅在 political_values.values 缺键时写 land_battles_fought、naval_battles_fought、
+  air_battles_fought=0，保留已有值。它是初值生产者，不是三个战斗系统完成的证明。
+- country/mechanisms/algorithms/combat.dalgorithm 的 awaiting_retreat 分支已出现 land 计数：遍历参与国，
+  每国 +1，并在 battle.resolution.work 写 land_statistics_recorded 防止重复。
+  本次读取未找到 naval/air 的 +1 生产者；这两个值不能因为存在初始化命令就视为权威完整统计。
+- missions-completion.txt 当前仍明确：自动撤退需 005C5D50 的完整评分／通行／退海及成员生命周期；
+  现有作战消费限于一攻一守，不能仅放宽 count 门禁充当多编制作战。
+- Herschel 的 Triggered 组织度消费者应等待三类统计生产者的初始化依据、累计时点、去重和重载证据。
+  本分工不替其补 object_get default=0，不把未知计数作 0 放行，不越权改战斗文件。
+父需与军事任务／战斗分工确认本段是否已被更新实现超越；以上为文件读取时点，不是实时完成承诺。
+
+父再次请求统计挂载名称：native/battle_statistics.txt 为文本 pattern；binding 与 interaction namespace
+均为 dillen.combat.statistics；文本 command.id 为 initialize，因此冻结身份为命名空间＋initialize。
+调用主体 dillen.country，effect 运算符 initialize_statistics=yes；文法 Schema 路径为
+units/native/battle_statistics.dsource，实际命令为 units/native/battle_statistics.txt。
+是否已被 NativeWorldSession 的 include mask 收录、根 required_context_program 如何编码及开局调用时机，
+由父与此声明的所属分工负责挂载；本分工未编辑这些挂载点。当前源码确实写了缺键初值0，但本分工尚未
+收到其构造／新局／存档初值证据，不能把“代码存在”反写成“逆向已证”。海空累计仍不能由初值代替。
+
+同一次父通知提到 strat_convoy_impact。已只读核对 triggered-modifiers.txt：其消费者严格读取
+political_values 的 Decimal 键，依据 phase_05/politics.txt:34–40、009FF100，为七日战略事件合计
+并 clamp[-2,2]，不是运输船数／航线数。本分工从未负责或编辑 strategic 生命周期；此生产者必须由
+战略／作战分工接入真实事件及过期边界。当前 occupation/intelligence 无权用任意0或船队量代填。
+请父将该依赖转发其实际文件拥有者；这是并行归属核对，不是把本轮功能移交到下一轮。
+
+九、叛军身份内容层契约（用户已批准，装配仍等待消费者）
+
+已核实 country.force_node / country.controls_region 只接受 dillen.country；REB/FLL/RCM 是 dillen.rebel。
+不能改变它们的实体类型，也不能新建同 tag 的国家影子。新增 rebel.force_node / rebel.controls_region
+只是类型正确的关系声明，不自动使现有国家专用消费者支持叛军。
+已批准方案：保留两类身份，通过内容查询读取类型化引用；单位在两种 force_node 的入边总数
+恰好为1，编制父子拥有者一致；省份在两种 controls_region 的入边总数至多为1，变更必须原子替换。
+领土所有权仍使用 country.owns_region，不把控制权当所有权。
+需要同步的消费者：paid/effective 属性及组织度初值、movement.actor、敌我／参战／撤退、占领与区域维护、
+补给、编制销毁、界面及情报查询。现有 movement.actor 的类型是 country，不能给它写 rebel 引用。
+相关新声明和 assemble_rebel_force 只是受关闭门禁保护的草案：dillen.rebel.runtime.actor_model_ready
+默认 no；身份方案已获得用户确认，但消费者完整接线前，不得打开门禁进行“成功刷兵”演示。
+即使草案执行至模板装配，也只写 pending_strength/pending_organisation，military.initialized 仍为 no，
+明确标 assembled_pending_effective_inputs；不能把这种实例计为可行军／可战斗的成功 spawn。
+军队倒戈采用 army-defection.md，父负责实现；本分工不实现参考空目标函数或另一套结算。
+统一主体库 game.military.actors 已由 f6f 军事分工拥有，路径 units/native/military_actors.dsource。
+force_actor/with_force_actor、military_controller/with_military_controller 复用上述两对关系；本分工不改
+该库、不再改 combat/movement/battle 文件，也不新增第二套 actor 归属。既有误派语法修复全部保留。
+
+即时依赖：地下侦破读取 0049F250 的编制合成 suppression，不是逐旅值直接相加。
+005B5ED0 还对零宽度、低兵力/低组织度子单位筛选并执行后处理；当前 paid_attributes 是子单位小计，
+不能冒充这一生产者。本分工已请求军事侧提供真实 formation suppression/总兵力/最大兵力与有效性。
+缺该生产者的有驻军省份明确未就绪；无人驻扎的本省与同控制国陆地邻省可严格证明镇压0，不需补默认。
+补充给军事侧的证据：005A7FC0 明确将 suppression(+0x130)相加；005A83B0 的除法后处理只除
++0xF0/+0xF4/+0x124及地形调整，不除+0x130。因此 suppression 是筛选后的和，不是平均值。
+筛选仍在005B5ED0：非陆军／combat_width>0／(strength>=DAT_01A886CC且organisation>=DAT_0170D7A0)
+才进入全属性相加。前一个常数由static_consts.tsv确证为0.1，后一个本分工未核实，不擅自代入0或0.1。
+0049F250随后对该和乘全编制兵力比，再按每驻军省份汇总后除10；不能交换定点截断顺序。
+
+十、地下组织新增可集成接口与真实未闭合项
+
+恢复集成时的精确根补丁（只合并进现有块，不重复声明同名顶层块）：
+根文件 country/native/rulesets/native_world.druleset；本分工未编辑根文件或实体表。
+required_components 增加：
+    dillen.map.underground = 1
+    dillen.rebel.runtime = 1
+    dillen.rebel.faction = 1
+required_schemas（机制Schema，不是静态Definition Schema）增加：
+    dillen.map.underground_lifecycle = 1
+required_algorithms 增加：
+    dillen.map.underground_lifecycle = 1
+required_definitions 增加：
+    requirement = { mechanism = dillen.map.underground_lifecycle name = dillen.map.underground_lifecycle.default }
+required_spawns 增加：
+    requirement = { mechanism = dillen.map.underground_lifecycle definition = dillen.map.underground_lifecycle.default name = dillen.map.underground_lifecycle.initial }
+required_relations 增加（若军事侧已加则不重复）：
+    dillen.rebel.force_node = 1
+    dillen.rebel.controls_region = 1
+    dillen.rebel.faction_actor = 1
+    dillen.rebel.faction_force = 1
+    dillen.rebel.faction_province = 1
+    dillen.rebel.faction_enemy = 1
+required_context_programs 增加：
+    dillen.underground::initialize_revolt
+    dillen.underground::initialize_spread
+    dillen.underground::set_revolt
+    dillen.underground::set_spread
+initial_entity_components 增加：
+    attach = { source_package = dillen.map.world entity_type = dillen.map.region component = dillen.map.underground schema_version = 1 }
+    attach = { source_package = dillen.country.native entity_type = dillen.rebel component = dillen.rebel.runtime schema_version = 1 }
+注意第二条 source_package 是生成 rebels.dentitytable 的 dillen.country.native，不是它所读取静态资料的
+dillen.common.static_content。authoring_pipeline 按 Entity.source 所属包匹配，不能混用静态来源包。
+上面root attach与直接在 rebels.dentitytable 写component二选一；当前该实体表只有rebel.identity，
+若后续代理先加了runtime，则不要再root attach，否则会报“already attached Component”。
+
+required_static_definitions={all=yes} 已选择 dillen.underground.rules 类型的 dillen.underground.native；
+required_entity_definitions={all=yes} 已选择 dillen.rebel.runtime_faction 模板。不要发明额外静态Schema requirement。
+runtime_faction 自带 rebel.faction，instantiate_initially=no，既不需要root attach，也不增加初始实体spawn。
+本批不增加 initial_world_programs：地下命令需要显式 sponsor、真实已建地下建筑和用户指定的任务；
+不批量替所有省份补初始化或推断支持国。lifecycle 自身由上述 singleton spawn 激活。
+rebel.runtime.actor_model_ready 默认 no，根挂载不写yes；关闭门禁的装配库无需新增可执行样本。
+native_country_content 当前无include mask，已包含新requests.txt；无需修改应用层mask。
+父统一更新 country.native/country.contracts 实际catalog digest，等待Leibniz的namespacefreeze结果；
+这份挂载核对不代表冻结、世界启动或窗口验收通过。
+
+父挂载速查（真实注册名）：
+root.required_components：dillen.map.underground=1；如挂叛军装配声明，另需 dillen.rebel.runtime=1、
+dillen.rebel.faction=1。后两项不是给国家 attach 的组件。
+initial_entity_components：每个 dillen.map.region attach dillen.map.underground；海区空记录不初始化。
+每个真实 dillen.rebel（当前登记 REB/FLL/RCM）attach dillen.rebel.runtime，actor_model_ready 保持 no。
+dillen.rebel.faction 仅由 dillen.rebel.runtime_faction 动态实体模板 attach，不新增初始叛乱实体。
+原有 dillen.country.occupation_policy 给国家、dillen.force.intelligence 给所有初始及动态编制的要求不变。
+不能只把 Schema 写进 required_components，而遗漏实体装配 attach。
+
+新组件：country/contracts/components/province_underground.dcomponent，Schema dillen.map.underground=1。
+父需 attach 到所有 map.region（含海区，空记录不参与），不是只 attach 验收省份。
+record 保存 sponsor:country 类型化引用、strength、mission、created_day、last_checked_day、
+initialization_rule:Definition 引用；last_removal 保留最后拆除的整份记录及原因／日序。
+status 默认 absent；不在这里复制建筑等级，仍从原有 map.buildings.levels.underground 读取。
+
+新静态 Schema：country/contracts/static/schemas/underground_rules.ddefschema。
+类型 dillen.underground.rules；实例 country/native/static/definitions/occupation_intelligence_underground.dstatic 的
+dillen.underground.native。消费 initial_strength=.4、strength_gain=.01、partisan_support_scale=.01、
+fixed_scale=1000、detection_faces=1000，以及用于报告门槛的 spawn_partisan_limit=.5、
+spawn_underground_limit=1。门槛报告不等于已经生成部队／扩散建筑。无须新增 common 原文 mask。
+
+新操作符库：country/native/occupation_intelligence_underground.dsource，binding game.underground。
+三个接口主体均为 dillen.map.region，显式角色 sponsor:dillen.country，exactly_one，missing=fault：
+    initialize_exile_underground = revolt
+    initialize_exile_underground = spread
+    set_underground_mission = revolt
+    set_underground_mission = spread
+    has_active_underground_for_sponsor = yes
+已新增正式命令文本 country/native/occupation_intelligence_underground_requests.txt：
+interaction namespace=dillen.underground，item_path=underground_command，identity=field:id；
+四个命令ID为 initialize_revolt、initialize_spread、set_revolt、set_spread。
+初始化两命令使用 can_initialize_exile_underground 作为查询和提交前重验；任务切换两命令使用
+has_active_underground_for_sponsor=yes。所有命令要求 sponsor:dillen.country exactly_one/missing=fault。
+source pattern=occupation_intelligence_underground_requests.txt（相对country/native来源根）；父 source mask 若限制扩展名需包含此txt。
+root.required_context_program 按上述 namespace＋identity 登记；操作符库仍可 operators_from 复用。
+初始化谓词及 Effect 均验证 country/rebel 控制关系合计恰好1；没有自动固定省份或虚构国家样本。
+
+初始化严格要求：陆地、现有真实地下建筑等级>0、无现存 sponsor 记录、唯一国家所有者与控制者且不同；
+sponsor 就是该所有者，active=yes 且 government_in_exile=yes；唯一已初始化时钟和有效原生规则引用。
+这对应 00509230 明确的 GIE-owner 分支，强度 min(建筑等级,.4)。普通国家的候选距离初始化不在这里
+以同一数值兜底。重复初始化拒绝，不重置强度。任务必须明确给 revolt 或 spread，不猜初始任务。
+set_mission 验证显式 sponsor 等于记录 sponsor；只改任务，不重设力量、日期或建筑。
+
+新日维护文件：country/mechanisms/algorithms/occupation_intelligence_underground.dalgorithm、
+country/mechanisms/mechanisms/occupation_intelligence_underground.dmechanism、
+country/native/definitions/occupation_intelligence_underground.ddefinition、
+country/native/spawns/occupation_intelligence_underground.dspawn。
+Algorithm 与 Mechanism 名均为 dillen.map.underground_lifecycle（不同注册类型）；
+Definition=dillen.map.underground_lifecycle.default，Spawn=dillen.map.underground_lifecycle.initial。
+父 root.required_components 加 map.underground=1；required_algorithms 与 required_schemas 分别加入上述
+Algorithm/Mechanism；required_definitions/required_spawns 使用上述精确名字。country.native/catalog digest
+随真实文件更新；本分工不编辑父的 root、manifest、entitytable 或启动流程。
+
+日消费者只在 calendar.unit=0 且 today>last_checked_day 运行：
+- 建筑等级已为0：清理 record，保留 last_removal，status=removed_building_missing。
+- 所有者已重新成为控制者：同一事务将真实建筑 underground 等级置0、清理 sponsor/strength/mission，
+  保留 last_removal，status=removed_liberated。不修改任何领土关系或国家身份。
+- 仍被另一唯一国家控制时，按 controller.occupation_policy.selections[owner.source_tag] 读取实际政策。
+  local_partisan_support 直接来自类型化 Definition；civil_war 缺此可选属性表示该来源贡献0，不复制缓存。
+  只有本省无 force.location 驻军，且既有 map.borders 两向去重后的同控制国陆地邻省亦无驻军时，
+  才有证据认定镇压为0。不是“任何缺失镇压输入都补0”；邻省重复控制关系也不能放行。
+- 该分支执行 strength += trunc(1000*.01*(1+.01*support))/1000，取真实建筑等级上限。
+  每次日边界实际从 dillen.events.effects 抽取0..999并记录；空驻军阈值严格为0，故该分支不会侦破。
+  daily 保存 day、processed、mode=policy_empty_garrison、policy 类型化来源、support、suppression来源、
+  strength_before/after、growth_raw、detection_roll/threshold；record.last_processed_day 仅成功时写入。
+- 达到 revolt/spread 门槛分别写 awaiting_rebel_assembly/awaiting_underground_spread；不扣力量或假装生成。
+- 缺政策／非国家控制／有驻军而真实编制镇压未接时：daily.processed=no，
+  status=awaiting_growth_and_suppression_inputs；只记录 last_checked_day，不冒充已完成日增长。
+机制记录与实体字段沿用现有保存路径；仍待父验证保存重载，不声称窗口通过。
+
+实际未闭合生产者（本轮未静默移交）：
+1. 普通初始化 00509050 的候选与距离规则已由 intel-evidence-followup.txt 闭合：本国及直接同盟
+   控制的正等级机场，不要求所有权；严格距离界限、东西回绕、先本国后同盟且严格较小才替换。
+   Dillen 对应初始化已新增执行声明，见第十七节；尚待集中验收。没有首都或固定0.4兜底。
+2. 省份镇压 0049F250/0049F360 依赖本地及同控制国邻省的友军、编制属性与兵力比例，友军判定
+   004EF7C0 比 Q07 情报友方更广。不能用每旅 suppression 简单相加或对缺数据默认为0。
+3. 当前原生 local_partisan_support 的显式非零来源仅占领政策，已进入无驻军增长分支。
+   这不是另建完整省份 Modifier 系统；未来新增事件／省份修正生产者必须纳入同一输入，不可继续忽略。
+   有驻军的真实编制镇压、通行友军和有效兵力比仍需军事侧提供／共用，不能拿子单位小计替代。
+4. 起义必须经过确认的叛军拥有／控制模型与有效单位属性生产者。扩散还需保留邻接候选顺序、
+   目标初始任务与建筑来源，不能以无排序集合代替参考邻接顺序且声称同一规则。
+5. 雷达属性字段已进一步核实：005A3C80 的 token 0x6D5 写子单位定义+0x180，tokens.tsv 证明它为
+   radio_strength，不是省份的 radar_level。现 paid_attributes 已含此字段，无须发明新单位属性。
+   仍需真实有序首子单位（不能按哈希ID排序代替）、有效科技／修正生产者，以及雷达站归属链。
+   陆／海修正字段语义已获用户确认，不复制错索引。当前查询不冒充完整0..9融合或地图战争迷雾。
+
+父集中测试建议追加：
+- 旧GIE专用入口保留流亡所有国限制；原有初始化命令现调用通用入口，普通国家按机场距离分支处理。
+  错误角色／缺建筑／未装配地图数据严格拒绝；具体对照见第十七节。
+- 重复初始化原子拒绝，任务修改保留强度及来源；读取支持国与直接盟友情报9，非直接盟友不传播。
+- 同tick收复后，查询立即不再使用地下支持证据；到下一日界实际建筑归0且 last_removal 可追溯。
+- 日界前保存／重载后同ticks清理一次；同日重复tick不重复拆除；已有楼被外部拆除后清理悬空记录。
+- 等待增长／镇压的记录必须保留明确状态，不能由窗口展示成“已运行完整地下抵抗”。
+- 真实已选政策且本省/同控制国邻省均无驻军：下一日增加正确定点力量，daily记录实际RNG抽样；
+  同日不重复，存档续跑抽样一致；放入一支缺真实镇压生产者的驻军后不再按0镇压推进。
+
+父需及时确认或交证据追查的问题（不是静默移交）：
+- 普通地下初始化候选 country+D70 已由后续补证闭合为受控机场；本次执行声明已接，仍需集中验收。
+- Q18 上次任务名在43800小时窗口内传给选择器，但作为排除项仍是报告推断；若要本轮启用自动任务，
+  需明确这段冷却／选型规则，不能默认排除或默认可重复。
+- 海区+2EC 的枚举1已由补证确定为 CLandCombat（不能改成海战）；patrol 的+48必须解析到仍存活的登记单位。
+  Dillen 对应战斗类型／巡逻跟踪目标生产者尚未接入本查询，不能把所有舰队都提到情报9。
+上述问题与军队倒戈目标无关；倒戈正式契约及实现由父负责，不在本分工另建通路。
+
+十一、父集中目录首错的两处最小修复
+
+按父本轮后续明确指令，本分工额外仅改了：
+- combat.dalgorithm:1097，filters={and={predicate=compare...}} 改成两项 compare，仍为同层AND。
+- units/native/battle_join.dsource:8，effect_body 改为现有合法 Operator 属性 body。
+这不是接管其他代理的战斗文件；未扩展 parser、未改业务逻辑、未自行运行构建或探针。
+父所报 generic77/84、actualcatalog4 均是进行中结果，本分工不将它们写成新窗口／整轮通过。
+
+十二、本批集成暂停点（历史记录，当前验收状态以第十六节为准）
+
+本节保留集中解析前的暂停点；后续修复见第十三至十五节，最新通过结果见第十六节。
+前文的设计描述不是验收记录。本任务继续保留，没有结束、封存整轮或移交缺口。
+暂停普通机场初始化、海区情报与其他新增声明；本次只修订交接文档，不改变现有执行文件、接口或门禁。
+集中反馈若命中本分工，优先修复准确首错及同类语法，不改 parser 放宽规则，不自行运行测试。
+
+当前已读取的父集中结果：
+- 随后收到的 catalog-12.log 首个新阻塞为 package_content_digest_mismatch，来源 native_country_content，
+  当前解析要求 c0b71e3860c944955ba8b4bb3372b71a32fb86b47c4054c75b40fd9243ffa7c8。
+  父统一同步实际 catalog digest；本分工不改挂载点。此错误不代表完整冻结或窗口通过。
+- build-render/round9-final-catalog-11.log 首错：country/native/initialization/supply_sources.dsource:2:12，
+  syntax.unterminated_block。属于补给分工，已回报父，不跨文件补括号。
+- catalog-10.log 尾部明确错误：initialization/supply_startup.dsource:24:278，
+  dillen.authoring.semantic_object_field_expected。属于补给分工，不据此改本分工的 Object 声明。
+- 旧 catalog-3/5/6 对本分工组件列出 parser_registry.parse_failed without a diagnostic，
+  没有独立准确语法位置；不能把它们当本批已通过，也不能凭连带拒绝提示盲改组件。
+- 当前未收到命中 occupation_intelligence* 的新独立首错。等待父下一次集中完整解析；不启动单字段探针。
+
+固定接口（本批没有增加或改名）：
+1. game.occupation_intelligence：can_select_occupation_policy/select_occupation_policy/has_occupation_policy，
+   当前主体为 country，显式 occupied_owner:country；选择与检查均读取真实政策 Definition。
+   grant_unit_intelligence={level=N days=N}、has_unit_intelligence=N、remove_unit_intelligence=yes，
+   当前主体为 force.node，显式 observer:country；has_established_land_intelligence=N 的主体为 map.region。
+   这些是操作符库，不是可直接填入 required_context_programs 的命令身份。
+2. dillen.force.intelligence_lifecycle / .default / .initial（机制／定义／spawn），
+   算法另名 dillen.force.intelligence_expiry；所有单位须有 dillen.force.intelligence。
+3. dillen.underground::initialize_revolt、::initialize_spread、::set_revolt、::set_spread，
+   每个完整身份均为该命名空间加对应 id；主体 map.region，sponsor:country exactly_one/missing=fault。
+   此历史暂停点的前两项当时仅接受GIE所有国；第十七节显式扩展为通用初始化，命令ID与角色不变。
+   布局 occupation_intelligence_underground.dsource，文本 occupation_intelligence_underground_requests.txt。
+4. dillen.map.underground_lifecycle / .default / .initial，算法同名 dillen.map.underground_lifecycle；
+   每个 map.region attach dillen.map.underground；规则 Definition 为 dillen.underground.native。
+5. game.rebel.assembly::assemble_rebel_force 是库内操作符记法，不是已冻结交互命令；
+   实际调用 assemble_rebel_force={type=partisans size=3}，主体 map.region，角色 rebel_actor:rebel、world:world.state。
+   dillen.rebel.runtime 仅 attach 真实 rebel，actor_model_ready=no；runtime_faction 模板不初始实例化。
+   父已挂载根要求，不代表可以打开门禁；有效属性／移动／战斗消费者未验收前不生成可玩叛军样本。
+   六种 rebel 关系和 game.military.actors 共用；不新造国家影子、军令状态或第二套控制权。
+
+执行文件稳定指纹（文件原始字节 SHA-256，不是 FileCatalog digest，也不是已验收 checkpoint）：
+country/native/occupation_intelligence.dsource
+  E94C3B205EB5B4D053B0A6E31747A7EE3BCC36C240D53DDD22401BBDF168A792
+country/mechanisms/algorithms/occupation_intelligence_expiry.dalgorithm
+  59369B005FA25E6B484994F7959BBF837DA2FF8950D3B224DC74432489034676
+country/native/occupation_intelligence_underground.dsource
+  09FDEAFD6B8B6C66020CCF13DE52CED97E9287BEB467EA4D00D07DBFC93BFB78
+country/mechanisms/algorithms/occupation_intelligence_underground.dalgorithm
+  5A3F30A629805096086218A4F06BF05FBA1F639EEF8D4BFC396D7F758E76CA35
+country/native/occupation_intelligence_rebels.dsource
+  85FD84C4AA6DD14796FE914DE4D256A2B0547D06331743F3AAA2AF1E80A343D8
+country/contracts/components/rebel_runtime.dcomponent
+  2A0603F8417B7D0D00AA2BA210632B59E2DD08D6E7247C600E6833D356FE0417
+
+未完成列表（仍归本任务，等待集中窗口后按依赖继续，不静默移交）：
+- 集成验收：实际 Catalog 与本批编译已由父确认通过，不再列为解析阻塞；指定日期世界启动、
+  政策选择／情报日到期／地下日更新及重载仍待窗口确认。不要把一般回归通过当作这些专项闭环通过。
+- 普通地下初始化：受控机场候选、距离／定点力量、无候选为0已写入执行声明，待集中运行与重载验收。
+- 非零镇压与侦破：仍缺共享编制 suppression、筛选、友军与兵力比的真实生产者；不以缺值0放行。
+- 起义／扩散：实际有效单位装配与军事消费者、扩散候选及任务来源尚未闭合；仅报告门槛不等于执行。
+- 完整情报：当前只有已证陆地正向证据和限时单位记录；尚无普通海区查询、雷达完整融合及渲染消费。
+  新补证已解除 sea+2EC 类型与 patrol 存活解析的参考疑问，但仍需共用军事侧实际生产的类型／跟踪目标，
+  不用 unit.kind 或“有舰队”代替；不创建另一套军令状态。
+- 国家自动情报任务的43800小时选型／冷却语义仍待明确，不借记录API冒充自动消费者。
+- 军队倒戈：正式契约见 army-defection.md，由父实现；本侧不重复实现，也不称该机制已经通过验收。
+
+父集中反馈所需：首个准确文件路径、行列、diagnostic 与对应日志版本；定位本分工后集中修同类问题。
+本次没有编辑 root、manifests、apps、Kernel、combat/movement/battle 或参考目录，没有运行构建／探针／窗口。
+
+十三、catalog-15 地下交互未登记的路径修复
+
+父集中诊断：runtime_compile_failed，StableID 347062359466863541 对应 dillen.underground::set_spread，
+selected context program is not declared。四命令已被根要求选中，但布局未匹配实际文本，不能删除根要求绕过。
+已核对 apps/native_world_session.hpp 的 native_country_content 来源根为 country/native；
+文件虚拟路径是 occupation_intelligence_underground_requests.txt，不带 native/ 前缀。
+
+本次仅修两个同类布局 pattern：
+- occupation_intelligence_underground.dsource：occupation_intelligence_underground_requests.txt。
+  真实文本位于同一目录，四个命令ID、命名空间、主体和 sponsor 角色不变。
+- occupation_intelligence_rebels.dsource：occupation_intelligence_rebel_requests.txt。
+  目前只有操作符库，没有该请求文本或 interaction 块；不新增样本、不宣称已登记可执行命令。
+  修正预留匹配路径不打开 actor_model_ready 门禁，也不修改根选择。
+
+本侧其余两个实际文本来源已核对：common_static_content 根为 common，occupation_policies.txt 与
+rebel_types.txt 均存在，当前主 pattern 正确；已有 common/ 前缀别名保留，静态布局不改。
+未发现调用方或夹具依赖错误的 native/地下请求路径，故不新增无实际用途的旧路径别名。
+第十二节中这两个 dsource 的指纹仅代表修复前暂停点，本节稳定点优先。
+父需依据实际 FileCatalog 更新 native_country_content digest 后集中重试；本分工不改 root 或包摘要，
+不自行运行构建／解析／探针。诊断修复已落盘，不等同于四命令冻结、执行或窗口验收已通过。
+修复后文件SHA-256（不是来源摘要）：
+occupation_intelligence_underground.dsource
+  EE4F3ED67993C594F0D52DFAF45CC889E34128BBBECDD9E0FCB5B413350C8F21
+occupation_intelligence_rebels.dsource
+  4FE87418B775A93883848B5890F8452454B91D40ABF7EA54A07AF60FA16020EC
+
+十四、catalog-17 分类路径迁移交接（父执行迁移，本分工只更新文档）
+
+catalog-17 已进入根完整性验证，报两个机制Schema／定义／spawn／算法缺失。
+父确认这些文件在 native 根被 FileCatalog disposition=1 忽略；这不是允许删除根要求或放宽 parser 的理由。
+父迁移后的磁盘路径已只读核对如下，以下路径均相对 Dillen-Game：
+
+情报生命周期：
+  country/mechanisms/algorithms/occupation_intelligence_expiry.dalgorithm
+  country/mechanisms/mechanisms/occupation_intelligence_lifecycle.dmechanism
+  country/native/definitions/occupation_intelligence_lifecycle.ddefinition
+  country/native/spawns/occupation_intelligence_lifecycle.dspawn
+地下生命周期：
+  country/mechanisms/algorithms/occupation_intelligence_underground.dalgorithm
+  country/mechanisms/mechanisms/occupation_intelligence_underground.dmechanism
+  country/native/definitions/occupation_intelligence_underground.ddefinition
+  country/native/spawns/occupation_intelligence_underground.dspawn
+动态实体与静态规则：
+  country/native/entities/occupation_intelligence_faction.dentity
+  country/native/static/definitions/occupation_intelligence_underground.dstatic
+
+八个生命周期注册ID、两类定义ID及文件内容按父本次迁移约定不变，不创建第二份根目录副本。
+occupation_intelligence.dsource、occupation_intelligence_rebels.dsource、
+occupation_intelligence_underground.dsource 和 occupation_intelligence_underground_requests.txt
+仍在 country/native 根；第十三节修正的请求 pattern 继续相对该来源根，不随生命周期路径改变。
+组件／静态Schema／关系路径不变；四条地下 required_context_programs 和所有 root 要求保留。
+actor_model_ready=no 不变；原有未完成表仍有效，本次不新增行为或移交任务。
+
+第十二节两算法指纹对应原文件字节，路径已同步到新位置；其余历史暂停点不作为已验证目录摘要。
+父需统一更新 native_country_content 与 country_mechanisms 的实际来源摘要后集中重试。
+本分工仅改本文档，没有写入或移动上述十个文件，没有运行构建／解析／探针／窗口；
+磁盘迁移已看到不等于 catalog、根完整性或运行验收已通过，等待父集中反馈。
+
+十五、catalog-22 异类型关系 alternatives 修复稳定点
+
+父集中首错：country/mechanisms/algorithms/occupation_intelligence_underground.dalgorithm:45:177，
+Relation alternatives must exist and have identical endpoint types。
+country.controls_region 与 rebel.controls_region 的目标虽均为 map.region，源端分别为 country／rebel，
+不能在一个 relation.types 中混合。保持两个独立身份与 Schema，不改 Kernel 的类型约束。
+
+本侧 occupation_intelligence* 布局／算法文本共找到五处，全部是控制者计数，不需要混合主体遍历：
+- country/native/occupation_intelligence_underground.dsource:13：初始化查询唯一控制者门禁。
+- 同文件:20：初始化 Effect 的同事务重验门禁。
+- country/mechanisms/algorithms/occupation_intelligence_underground.dalgorithm:45：收复拆除门禁。
+- 同文件:71：本省增长门禁及同控制国陆地邻省的唯一控制者门禁，共两处。
+均改为 count(country.controls_region incoming) + count(rebel.controls_region incoming)，
+两次 aggregate 各保留 missing=fault，外部 compare eq 1 不变。沿用军事主体库已采用的分类型计数方式。
+两类实体不相交，计数相加保持控制者合计唯一的约束；无控制者或两类同时控制都不能通过。
+
+后续读取仍分别沿明确 country 关系遍历；未把 rebel 引用当 country，也未移除门禁或补默认政策。
+仅有 rebel 控制而当前国家专用增长消费者尚不可用时，保留 awaiting_growth_and_suppression_inputs，
+不生成国家影子、不执行虚构增长。其他情报／装配声明没有本类 relation.types 混用，未作无关改写。
+操作符、四个命令ID、根要求、actor_model_ready=no 及文件挂载路径不变。
+
+修复后文件SHA-256（字节指纹，不是 FileCatalog 来源摘要）：
+country/native/occupation_intelligence_underground.dsource
+  4B2365DA9B68F433502AEEA2A8D363FC2619B9B44E9D55389EFBF5C9D3AA5226
+country/mechanisms/algorithms/occupation_intelligence_underground.dalgorithm
+  A7D46B92547553C613D5E4D4CAB888AAFC06F784FEAA8145B0EB27A429AE0C05
+父按实际 catalog 更新 native_country_content／country_mechanisms 来源摘要后集中重试。
+本次仅上述两份声明及本文档变更；没有修改 root、其他代理文件或运行构建／解析／探针。
+这是源码修复稳定点，不宣称 catalog／运行验收通过；仍等待集中反馈，未完成事项继续归本任务。
+
+十六、最新集中通过结果与窗口边界（父反馈，本分工未自行运行）
+
+父最新确认：
+- 实际 Catalog 全部通过，本批编译已成功；112 Triggered 冻结、154 model。
+- 回归9：84/84。
+- secede／change_controller 的独立叛军控制移除、多重控制拒绝、回滚与重载测试均通过。
+上述结果取代第十二至十五节当时的“等待解析／编译”状态；旧日志首错和修复指纹保留用于追溯，
+不是当前仍失败的结论。控制权测试证明其覆盖的不变量，不能外推为叛军生成／地下／完整情报均完成。
+
+当前真实启动阻塞：officers initializer 条件 indeterminate，父已交 Leibniz；集中窗口尚待后续结果。
+本分工不接管该文件、不猜缺省值、不因回归通过跳过真实启动，也不重复运行解析或窗口。
+
+本侧仍未验收或未实现的实际业务继续保留：
+- 政策选择、限时单位情报覆盖与到期、GIE 地下初始化／空驻军增长／收复清理的真实世界窗口及重载闭环。
+- 普通机场距离初始化、非零驻军镇压／侦破、实际起义与扩散、完整海区／雷达情报消费者。
+- 自动国家情报任务的待明确规则；军队倒戈契约现已确认并由父实现，不再列为待用户定义。
+叛军装配 actor_model_ready=no 保持，不凭控制权回归通过打开门禁；未知消费者仍明确列为缺口。
+本次仅更新交接文档，不更改执行声明、root、Kernel 或任何测试文件；等待父集中窗口反馈再推进。
+
+十七、恢复实现：普通地下初始化与已批准状态装配核对
+
+权限与规则：父负责 army-defection.md 的正式军队倒戈实现。本分工不改倒戈、主app、根挂载、
+军事主体库或其他代理的消费者；REB/FLL/RCM 仍是独立 rebel，actor_model_ready 保持 no。
+没有运行构建／探针／测试；下列是实现交接，不是新的 PASS 结果。
+
+本次修改的五个内容文件（路径相对 Dillen-Game）：
+1. country/contracts/components/province_underground.dcomponent：
+   现有 dillen.map.underground 新增 initialization:Object，默认空；未另建组件或省份几何。
+2. country/contracts/static/schemas/underground_rules.ddefschema：
+   现有 dillen.underground.rules 新增必填 maximum_distance:Decimal>=1、distance_squared_scale:Integer>=1。
+3. country/native/static/definitions/occupation_intelligence_underground.dstatic：
+   原实例新增 maximum_distance=1000.0（原生defines）与 distance_squared_scale=16（00509050补证），
+   其余初值、增长、随机与门槛数值不变；source 指向已有原文及补证报告。
+4. country/native/occupation_intelligence_underground.dsource：
+   game.underground 新增 can_initialize_underground / initialize_underground，均接收 revolt 或 spread。
+   旧 can_initialize_exile_underground 保留；旧 initialize_exile_underground 保留GIE所有国门禁，
+   再调用同一个 initialize_underground，不维护第二套力量计算或初始化记录。
+5. country/native/occupation_intelligence_underground_requests.txt：
+   原 initialize_revolt / initialize_spread 改用上述通用谓词与Effect；set_revolt / set_spread不变。
+   仍是 dillen.underground 四个原命令身份、map.region主体、显式 sponsor:country；无新根要求。
+
+完整初始化执行路径：
+- 要求真实地下建筑等级>0、目标为陆地、没有已存在的 sponsor 记录、唯一所有国，以及
+  country／rebel控制者分别计数后合计恰好1。当前初始化仍要求实际控制者是不同于所有者的国家。
+- sponsor 必须为显式活动国家；唯一已初始化时钟、实际规则Definition均需存在。禁止重复初始化。
+- 若 sponsor 为流亡政府且就是所有者，按已证特例直接使用 initial_strength，不要求机场或地图位置。
+- 否则候选仅为 sponsor 本国及其直接同盟控制的正等级机场；同盟须有实际领土，
+  不要求机场所有者等于控制者，不把阵营／附庸的更广情报共享关系当成直接同盟。
+- 复用既有 map.geography 的 center_x/y、地图宽高和 wrap_width；必须 has_position=yes、
+  宽高为正、位置在地图内、wrap_width与宽度一致。每个正等级候选也必须有效、地图尺寸一致、
+  land且控制者合计唯一。不能把缺位置／多重控制的候选跳过后宣称“没有机场”。
+- 严格比较 16*(wrapped_dx²+dy²) < floor(maximum_distance)²，纵向不回绕；
+  取所有合格候选的最短距离，盟国更近机场可替代本国机场，不使用首都回退。
+- distance=floor(sqrt(distance_squared))；fraction_fixed=floor(distance*fixed_scale/maximum_distance)；
+  strength_fixed=floor((fixed_scale-fraction_fixed)*initial_strength)；strength=strength_fixed/fixed_scale，
+  写入时仍取真实建筑等级上限。默认声明下与补证的正数定点截断相同。
+- 确实没有严格范围内候选时，强度才为0，trace.result=no_airbase_strictly_within_range；
+  空集合不是未装配地图数据的替代值。Effect门禁或后续读写失败时沿用原子事务回滚。
+- 最后保存 sponsor、strength、mission、created_day、last_checked_day、规则引用并进入既有日增长／
+  收复清理与已证陆地情报消费者；不新建每日调度，也不据门槛假装已经起义或扩散。
+
+来源与并列：initialization 保存 mode、规则引用、候选数、范围内候选数、distance_squared、
+distance、fraction_fixed、strength_fixed、strength、result，以及 nearest_airbases（机场与控制者引用）。
+GIE特例只保存该分支实际消费的mode/规则/力量，不伪造机场统计。
+00509230只消费获选机场的距离，不保留机场身份；等距候选对本次力量结果完全等价。
+因此保留全部并列最近来源，不按哈希ID伪造参考控制链“第一个机场”。此集合记录不承诺原链顺序，
+未来若机制实际消费单个获选机场身份，仍需接通参考链顺序，不能复用这个集合当作已解决选序。
+
+已有状态装配核对（只读，未改父挂载）：
+- country/native/entities/countries.dentitytable 已attach dillen.country.occupation_policy。
+- history/units/source_layout.dsource 已attach dillen.force.intelligence；
+  units/entities/runtime_node.dentity 亦含该组件，受关闭门禁保护的叛军草案复用同一运行时模板。
+- 每省既有 map.underground attach 沿用父根要求；本次只新增默认空trace字段，不新增实体或初始world命令。
+  新建世界应取得完整新Schema；旧版存档对新字段的兼容未经本批验证，不据默认值宣称已兼容。
+- 新增文件字段需父统一刷新 country_contracts／native_country_content 实际digest；
+  不调整Root的required_components／context_programs，不复制现有实体装配声明。
+
+确切仍未闭合项（不以false／0冒充已消费）：
+1. 非零镇压：仍缺真实编制筛选后的suppression、有效总兵力／满编与友军资格的共享生产者。
+   现有军事组件未提供可直接引用的完整合成suppression。只有严格证实空驻军的省份才走原有零镇压分支；
+   其余仍 awaiting_growth_and_suppression_inputs，daily.processed=no。
+2. 叛军起义／扩散：有效军事属性初始化、共享移动／战斗消费者及扩散候选顺序尚未验收；
+   actor_model_ready=no，不生成无人所有或只能静态装配的“成功样本”。
+3. 海区特殊情报：battle.state 仍无战斗种类字段，transport仍无真实 patrol.shadow_target生产者；
+   海区需判CLandCombat枚举1，不能拿海战／有舰队代替；存活跟踪目标不能拿mission字符串代替。
+   本批没有为缺生产者补false条件或另造军令状态。
+4. 雷达与完整情报融合：仍缺实际有序首子单位、全部有效修正及最终省份等级消费者；
+   仅有已证正向陆地／限时单位情报不等于完整0..9情报或FOW。land/naval字段语义修正已获批准，不复制错索引。
+5. 自动国家情报任务43800小时选型／冷却含义仍未确证；军队倒戈不在此待定项，依父正式契约实现。
+
+给父的集中验收建议（未自行执行）：
+- 相同四命令冻结正常；已有GIE特例仍为0.4，旧专用Effect与新通用Effect同样写入可追溯初始化记录。
+- 本国机场与更近盟国机场比较正确；非同盟有机场不参与；机场由他国拥有但本国控制时仍参与。
+- dx=3、dy=4时距离平方400、distance20、默认力量0.392；东西回绕与严格边界拒绝对照。
+- 等距机场保留全部最近来源且力量相同；无范围内机场为明确0；缺位置或重复控制则拒绝并回滚，不能变成0。
+- 初始化→真实政策下的空驻军日增长→修改mission不重置→收复日清理→保存重载，核对trace、record与日记录。
+- 普通初始化仍不允许国家控制消费者冒用rebel引用；不因此开启叛军生成或宣称完整情报通过。
+
+当前文件SHA-256（非catalog digest）：
+occupation_intelligence_underground.dsource
+  3190B0109C25D951734E554BC8CB3708D507A646537E0E797151528A4AFE9F92
+occupation_intelligence_underground_requests.txt
+  2B20E945E31C5DF53436350BF82477AAD511E5C5FE54C0AA6F3A0842F5E4F1AF
+province_underground.dcomponent
+  27115F0179D8B2DD7273382579067C54DD557F1F6AFDEE24EF1552584119C22A
+underground_rules.ddefschema
+  5B43B36B9C6902491E1116F915FDEDF85B4C68AFFFE6E248DF6BEB99CA2E96FC
+occupation_intelligence_underground.dstatic
+  B4759CB225ED1868D157D0B6006A9DF1FF0A1FD856D18F79BD6F37482F441D1C
+
+十八、恢复独立写集后的实际实现（待父集中验收）
+最新接口、文件写集、证据与精确缺口见 docs/round9/occupation-intelligence-runtime.txt。
+已新增可执行的驻军镇压重算、地下增长/侦破、显式及自动相邻目标扩散，以及海区单位/限时条目的只读正向情报查询。
+相应命令文本和组件字段已经落盘，不再只保留规划；尚未由本分工执行解析、构建、探针、窗口或保存重载测试。
+本次没有修改 global daily、根规则、来源摘要、Kernel、app、defection、officers 或逆向成果。
+上述历史字节指纹不是本批当前来源摘要，父须按实际文件重新取快照。
+
+当前不能声称完整地下/叛军/海区/雷达均已完成：
+- 军警等零宽支援的0170D7A0已只读核实为1000，即组织度1.0；已与兵力0.1共同接入实际镇压筛选，待集中验收。
+- 全部省份 partisan support 修正尚未汇总；新增长明确标记只读已选择占领政策的来源范围。
+- 独立叛军的共享有效属性生产者仍只接受国家所有者，保留 actor_model_ready=no，不能把 pending 值当现役单位。
+- 自动扩散采用用户明确批准的修正：随机首选非法后按数值source_id升序取首个合法邻省，不按hashedEntityId。
+  自动选址和process_underground_day同事务入口已落盘；精确hook见occupation-intelligence-runtime.txt第六节，实际daily由父挂接。
+- 海区巡逻目标/战斗类型和完整雷达生产值仍缺，查询只证明已建立的最低情报，不把未知分支报为完整等级0。
+- 新入口未接全局日更新，父须替换原空驻军路径并避免 last_checked_day 双重消费。
+根目录 project dillen游戏开发概览.md 是父集中结果的当前入口，旧节的officers启动阻塞不代表当前状态。

@@ -1,0 +1,75 @@
+Round 9: explicit difficulty and strategic resource provenance
+2026-11-16; bounded read dependencies passed consolidated acceptance.
+
+Scope
+-----
+The user selected an explicitly declared normal new-game policy. No difficulty
+UI or automatic player/AI inference is introduced. World settings references
+dillen.difficulty.normal, whose two neutral flags are explicit. The eight
+non-normal modifier blocks in common/static_modifiers.txt are frozen unchanged
+as typed definitions. Known player/AI identity selects its declared side;
+missing identity with a non-neutral policy produces a gap and withdraws old
+values. Difficulty reads do not assert that all national modifier inputs exist.
+
+The 17 common/strategic_resources.txt definitions are now mounted. Province
+history retains the declared resource key and its original source map. World
+initialization resolves each key to a typed frozen definition; missing keys are
+undeclared, unknown keys are missing_definition. Resolution is initialization,
+not a runtime resource-change mechanic. It runs once for each uninitialized
+province in the existing world transaction, not in thousands of extra commits.
+The source census contains 46 historical assignments, not necessarily 46 active
+deposits at every date. Actual dated counts must come from the window test.
+
+The inspector exposes difficulty source/readiness and deposit provenance.
+A deposit is not a country resource multiplier; ownership and control remain
+separate authoritative relations. No national resource multiplier, full port
+efficiency, inventory default or network readiness is manufactured here.
+
+Retained reference evidence (static, not new runtime observation)
+---------------------------------------------------------------
+Sample SHA-256 from the existing reports:
+a742e7ff65d90c1195f437431aa5eb4fbfdc2d1fd8ddaf7e86fcc96a0eb2ec47
+All paths below are under hoi3_code/_ghidra/export/decomp/.
+
+0068/0068bb90.c registers resource provinces.
+0068/0068c190.c computes the effective multiplier; the assembly at
+0068C388-0068C38C selects MAX for sources of the same resource, not their count
+or sum. country+0x678 is an effective multiplier. In raw-1000 arithmetic the
+infrastructure contribution is clamped to [10,1000], scaled by its baseline,
+then strategic_resource_efficiency is added. The result is clamped below at
+zero, not capped at one.
+0068/0068bef0.c checks sharing. The source country is the controller, not owner;
+the beneficiary must own territory. Cross-country access depends on war,
+faction/great-power/alignment and actual capital/continent/coastline conditions.
+0068/0068bd60.c and 0042/0042ebd0.c inspect adjacent sea/coastline groups.
+004a/004a39b0.c and 0049/0049f3e0.c supply infrastructure inputs.
+004d/004ddd80.c applies resource multiplier times static modifier.
+
+Remaining production dependencies
+---------------------------------
+The complete province infrastructure modifier, sharing/alignment producers,
+proxy-capital/coastline inputs and reset/rebuild lifecycle are not implemented
+by this patch. Only constructor initialization of the MAX accumulator was
+confirmed in this audit; removal and transfer must not retain a stale maximum.
+normal difficulty cannot remove those dependencies. Consequently supply.mode
+stays deferred and complete national/port modifier claims remain false.
+
+prefab_ship_facilities supplies naval_base_efficiency=0.33. The real historical
+sources include USA 7482 NewOrleans and UK 1341 Belfast. Tokyo's
+dockyard_facilities affects naval build speed, not port throughput. Tests must
+not replace this distinction with an owner count or hard-coded port bonus.
+
+Consolidated acceptance additions
+--------------------------------
+Both existing round-nine window modes check explicit normal neutrality, all
+country projections, absence of actor identity on a non-neutral policy, typed
+resource references, history/static source maps and byte-identical gap reload.
+The non-neutral case is an isolated fixture restored before other tests. It is
+not a new game setting UI. Runtime counts and outcomes belong in the current
+round report; previous 84/84 results do not validate these changes.
+
+Final evidence: round9-closure-regression-final.log is 84/84 (27.31s).
+round9-closure-{window,research}-final.log both pass the new read checks, with
+17 definitions and 46 dated deposits. Known player/AI non-normal policies are
+not claimed as real-world acceptance. Both windows remain available; source
+queries resolve file/line provenance. See the root game report and debug 4.81.

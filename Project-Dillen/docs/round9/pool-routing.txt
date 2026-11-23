@@ -1,0 +1,311 @@
+Round 9: capital-area stock routing and overseas returns
+2026-11-16 Asia/Shanghai -- isolated accounting accepted; NOT whole-network acceptance
+
+Scope and integration boundary
+------------------------------
+The supply-flow / convoy portion of
+Dillen-Game/country/mechanisms/algorithms/daily.dalgorithm and the consolidated
+CheckRoundNinePoolRouting method in apps/event_test/main.cpp are changed.
+Technology, production, country modifier updates, consume,
+Kernel, component schemas, manifests, initialization and reference files
+are NOT changed by this task. Edits use scoped hunks, not a whole-file copy.
+No build, probe, test window or runtime test was run by the worker.
+Parent must refresh the country mechanism package digest and centrally test.
+
+The executable test extracts the original frozen daily routing, settlement and
+return Effect Blocks rather than duplicating formulas. Explicit pool/capacity
+fixtures run in a separate runtime restored from the live session. The tests
+do not exercise full route-topology validation or whole-day supply, and do not
+enable the live network. Actual current outcomes belong in the parent report.
+
+Normal difficulty and strategic-resource source registration do NOT establish
+a complete naval_base_efficiency producer. No contribution is synthesized as
+zero or one, no port gate is relaxed, and world mode remains deferred.
+
+Read-only evidence and what is actually closed here
+-------------------------------------------------
+Reference executable SHA-256:
+a742e7ff65d90c1195f437431aa5eb4fbfdc2d1fd8ddaf7e86fcc96a0eb2ec47
+
+- phase_08/supply_attrition.txt I, V, VII; phase_08/convoys.txt III-IV.
+- _ghidra/export/decomp/004c/004c6c30.c: source selection compares the
+  origin's COwnerArea with the controller capital's COwnerArea, not supply
+  root identity. Capital-area origin reads the national pool. Otherwise it
+  reads origin province stock. Capital-area dispatch credits the actual
+  destination province; the overseas branch credits the national pool.
+  Dillen's separate national Object is the existing capital-pool alias.
+- _ghidra/export/decomp/004d/004dd4d0.c: supply/fuel deficit is the network
+  request sum * pool days minus its stocks; a non-root destination in the
+  capital owner-area instead uses destination port capacity.
+- _ghidra/export/decomp/0068/006872d0.c, reverse-flow loop: non-capital root
+  surplus is stock - (today request + pool days * demand). Return capacity
+  is min(P, sum(P * inbound convoy efficiency)); inbound means destination
+  equals this root and origin lies in the capital owner-area.
+- _ghidra/export/decomp/004c/004c6b80.c: efficiency is assigned/required
+  ships, not clamped to one. This patch rejects overdrawing a real source
+  rather than allowing negative inventory or inventing replenishment.
+- phase_14/residual_quick.txt Q12: annual route recomputation, invalid-route
+  handling and the remaining distinction from automatic ship maintenance.
+
+Paths above are relative to hoi3_code/world_construction_2026-10-15 for the
+phase reports, and hoi3_code for _ghidra. These are retained static evidence,
+not observations of a newly injected/running HOI3 process.
+
+Implementation
+--------------
+1. At the end of land flow, rebuild owner_area / area_known independently
+   of root selection: stable seed order, existing land borders/connections,
+   same owner, bounded graph traversal (65536). Controller, missing stock,
+   throughput and friendly transit do not turn two owners into one area.
+   This replaces the temporary disconnected-root grouping used earlier in
+   flow with authoritative ownership-area membership for convoy consumers.
+   Supply root/distance and physical province pools are NOT overwritten.
+
+2. Convoys run in three ordered passes per country/day:
+   validate all routes and resolve pools -> return overseas root surpluses
+   through eligible inbound capacity -> plan and settle ordinary cargo.
+   The first pass keeps existing annual path rebuild, current path gates,
+   endpoints, control, built-port and ship-requirement validation.
+   Missing controlled endpoints fall through to invalid_reclaimed; missing
+   channel controllers leave that gate closed; a missing saved sea waypoint
+   invalidates the route. No automatic reassignment of returned ships.
+   Resource-only routes within one owner-area are invalid; supply/fuel
+   routes can remain valid there. Overseas return only counts routes
+   validated in THIS day, not yesterday's status or allocation.
+
+3. Pool routing requires known owner-areas, connected endpoints, a current
+   controlled capital and its coherent national alias. No supply-root test
+   substitutes for owner-area membership. Unresolved topology/alias keeps
+   unresolved_convoy_pool_routing and retains allocated ships.
+
+   Origin in capital owner-area:
+     source = country.stockpiles.amounts
+     destination = actual destination's local amounts, except the actual
+                   capital alias writes country.stockpiles.amounts.
+   Origin outside capital owner-area:
+     source = origin.supply.province.amounts
+     destination = country.stockpiles.amounts.
+
+   Thus a non-capital home port reads NATIONAL stock for export but is not
+   made a national alias for land flow or unit consumption. An overseas
+   return does not fill that home port's local stock. The reference return
+   branch selects the national pool from the origin branch, not simply
+   from the destination's area. Even an otherwise valid domestic route
+   between overseas areas follows that explicit national-credit branch;
+   this is not an invented overseas-to-overseas redistribution mechanism.
+   Only same-country controlled endpoints are supported here. Host-country
+   routing, reserve-1000 rules, repayment, trade and lease remain excluded.
+
+4. Seven cargo types retain their explicit selection flags. Each selected
+   type checks the actual source AND destination stock key/nonnegative value.
+   There is no default=0 for stock reads. Missing local stock at an UNUSED
+   home origin is irrelevant; missing selected national stock is not.
+   Transfers are first materialized in work.transfers. ANY missing/negative
+   selected stock, required demand/capacity or overdraw rejects the WHOLE
+   route's cargo, without a partial debit of earlier resource types.
+   Rejected plans are diagnostic; routes[].daily remains zero.
+   Different routes remain ordered and read preceding committed mutations.
+   Malformed typed input/overflow/budget faults retain transaction rollback.
+
+5. National-to-national aliases are same_pool_noop: still validate selected
+   balances, but record zero cargo, change no stock and count no throughput.
+   Other transfers debit and credit the SAME materialized Decimal quantity.
+   Credits reread the destination after debits, never use a stale snapshot.
+   Destination used counters and convoy today/daily count actual cargo only.
+   A counter's absent key may start at zero; this is not a stock default.
+
+6. Ordinary cargo keeps destination effective port limits when exported
+   from the capital area. Supplies/fuel also use the reference deficit,
+   with the capital-area non-root override based on owner_area. Existing
+   physical aliases, not area aliases, are used when summing network stock,
+   so national inventory is counted once at its actual capital.
+
+7. Before ordinary cargo dispatch, a connected non-capital root returns
+   positive supplies/fuel surplus to its controller's national pool:
+     surplus = max(0, stock - request - max(1, pool_days) * demand)
+     capacity = min(P, sum(P * ships / required_ships))
+     transfer = min(surplus, capacity)
+   P is the root's KNOWN effective port capacity. The inbound routes must
+   be current-valid, pool-resolved, allocated, start in this country's
+   capital owner-area and end at this exact root. All such routes aggregate
+   before one per-resource debit/credit; two routes cannot each claim P.
+   Cargo flags do not substitute for inbound-capacity evidence. Missing
+   supplies/fuel on either side or negative/missing demand/request rejects
+   the root return as a whole. A zero stock/capacity is distinct from missing.
+   This return is separately booked in province.returned, not misreported as
+   cargo sent FORWARD by its inbound route.
+
+8. Derived routing metadata, routes/allocations, last_day, national/local
+   balances and return counters use existing persisted components. No side
+   cache is introduced. Daily last_day prevents repeating completed route
+   settlement after reload; metadata is rebuilt next day. Full runtime
+   replay/rollback and byte-equality acceptance are left to parent tests.
+
+Exact interfaces (NO new top-level component fields)
+---------------------------------------------------
+Existing schema paths, read but NOT edited:
+  Dillen-Game/map/area_contracts/components/supply.dcomponent
+  Dillen-Game/country/contracts/components/convoys.dcomponent
+  Dillen-Game/country/contracts/components/stockpiles.dcomponent
+  Dillen-Game/country/contracts/components/supply_world.dcomponent
+
+dillen.supply.province:
+  owner_area: typed dillen.map.region reference, canonical ownership seed
+  area_known: Boolean; false means do not read owner_area
+  capital_alias/pool_country: existing PHYSICAL national alias, unchanged
+  amounts: existing authoritative local stock Object, unchanged interface
+  request/demand: supplies and fuel Decimal; each must exist and be >= 0
+  connected/is_root/root/pool_known/demand_known: existing readiness inputs
+  port_capacity_known/port_capacity: existing complete-port gate and Decimal
+  returned.supplies/fuel: totals including normal land return and overseas
+  returned.overseas_day: Integer current calendar day
+  returned.overseas_capacity: Decimal, derived return limit, not stock
+  returned.overseas: Object { supplies: Decimal, fuel: Decimal }, actual return
+  returned.overseas_status: no_valid_inbound_route |
+    unbound_effective_port_capacity | missing_or_negative_stock_or_demand |
+    settled. These extra Object keys are overwritten for eligible roots/day;
+    the existing flow stage resets returned before each daily calculation.
+
+dillen.country.convoys.routes[] (same keys while staged in work):
+  existing id/origin/destination/cargo/ships/escorts/path/last_day unchanged
+  validated_day: Integer; route_valid: Boolean
+  pool_routing_ready: Boolean; capital: typed dillen.map.region reference
+  source_national/destination_national/destination_capital_area/same_pool:
+    Booleans, derived rather than editable source facts
+  source_pool_kind/destination_pool_kind: nation | local | unresolved
+  source_pool/destination_pool: typed dillen.country Entity ref when nation,
+    typed dillen.map.region Entity ref when local; absent when unresolved
+  settlement_ready: Boolean, per-route all-selected-resource validation
+  transfers: Object<resource, Decimal>, PROPOSED plan, not proof of settlement
+  resource_status: Object<resource, String>: ready | same_pool_noop |
+    missing_or_negative_stock | unbound_effective_port_capacity |
+    missing_resource_or_network | insufficient_origin_balance
+  daily: actual seven-resource cargo Object
+  status: existing unallocated/invalid_reclaimed/unresolved_convoy_pool_routing,
+    plus settled/same_pool_noop/rejected_resource_or_network.
+  work/next_routes are cleared at country completion as before.
+
+Required port inputs remain those in supply.txt:
+  map.damage.initialized and effective_raw.naval_base (Integer x1000),
+  ready controller technology naval_base_efficiency,
+  supply.province.inputs.naval_base_efficiency (COMPLETE non-tech Decimal),
+  inputs.naval_base_modifier_controller (current typed country reference).
+This task writes NONE of those provider inputs, and cannot prove them complete.
+
+Centralized deterministic acceptance proposal (NOT EXECUTED)
+-----------------------------------------------------------
+Embed ONE test method in the existing event window, not new field-by-field
+executables. Preserve its initial save and restore it on success/failure.
+Keep the real session deferred throughout. For positive flow cases, use an
+isolated runtime/catalog and the actual compiled supply/convoy IR blocks;
+do not reimplement formulas in C++ or remove production mode guards. A test
+wrapper may bind clock/rules/supply_rules/supply_world/country to the inner
+owned block via runtime::LowerSemanticContextEffects / ExecuteSemanticEffectBlock
+and commit its resulting transaction on that isolated runtime. Existing
+semantic_query_scope_probe.cpp demonstrates context lowering, but this task
+does NOT add or run another probe. Parent must bind the extracted block's
+complete context slots, preserve read_own_writes and the existing budget.
+
+Existing window facilities usable by that method:
+  kernel::WorldTransaction + WorldCommand::SetComponentField;
+  Catalog().ResolveComponentFieldSlot and Runtime().ApplyImmediate;
+  NativeWorldInspector::Field/Member;
+  persistence Save/Load helpers already used by CheckRoundNineIntegration.
+Print one result table into the window, retaining the same GUI/map. Ordinary
+country inspection already prints routes/status; inspect returned and pool
+metadata with Field/Member. Do NOT claim a new console command was added.
+
+Use a small declared fixture: country C, owned capital K, adjacent owned
+home port H, second owned home port J, disconnected owned hub O and two
+sea nodes; valid control/port links and route paths. A separately owned
+transit province B may share supply root K, but NOT C's owner-area. All
+entities/refs use real fixture identities; no hardcoded production country.
+Explicitly seed the selected stocks, request/demand, allocation, ready
+topology and complete test port inputs. This is an isolated accounting
+fixture, NOT claimed real-world resource/port readiness.
+
+A. Outbound, non-capital source: C.energy=100, H.energy=999, O.energy=7,
+   known destination P=10, ships=required, cargo only energy.
+   Expect source_pool=(nation,C), destination_pool=(local,O), C=90,
+   H=999, O=17, daily.energy=today.energy=10, destination.used.energy=10.
+   Erase H.energy entirely: same result. It is not the selected source.
+
+B. Overseas return route O -> H: C.energy=100, H.energy=999, O.energy=7,
+   ships=required, only energy. Expect source=(local,O), target=(nation,C),
+   C=107, H=999, O=0; no fabricated cap at H for this resource return.
+
+C. Same pool H -> K with supplies enabled: C.supplies=100; no deficit
+   production necessary for this no-op. Both actual pools are (nation,C).
+   Expect status=same_pool_noop, C unchanged, daily/today/used unchanged.
+   Erase C.supplies: rejection, not a successful no-op with fabricated zero.
+
+D. Owner-area != supply network: B shares root K but has a different owner.
+   Same root must not make B's origin a national source. Known source=B local
+   (or reject missing area), never C. Conversely H in K's owner-area must
+   read C even though H != K. Verify area seed stability after reload.
+
+E. Whole-route missing/negative stock: enable supplies and energy; supplies
+   inputs complete but erase selected destination energy. Expect no supplies
+   debit either, zero actual daily cargo, rejected_resource_or_network and
+   per-key diagnostic. Repeat with negative source energy. Distinguish
+   transfers (proposed) from daily (actual). Disable root surplus in this
+   case so its separate, legitimate return cannot obscure the assertion.
+
+F. Efficiency above one: an overseas energy route, source=7, ships=2*required,
+   no port cap applicable. Requested 14 must give insufficient_origin_balance,
+   leave both pools unchanged, and not silently clamp efficiency to one.
+
+G. Root surplus return: D=30, O.supplies=100, request=5, demand=2 gives
+   surplus=35. P=10. Two valid inbound routes with efficiency .25 and .5
+   give limit=7.5, O=92.5, national +=7.5, returned.overseas.supplies=7.5.
+   Use energy-only inbound cargo so forward supplies do not obscure this
+   assertion. Repeat with efficiency sum>1: total return <=10, not 10 per
+   route. Fuel independently follows its own surplus and the same capacity.
+   Ensure deterministic fixture ratios after required_ships recomputation.
+
+H. Invalidate one inbound route (lost endpoint control, broken saved sea
+   adjacency, missing waypoint, or closed crossing): it contributes no
+   return capacity; its allocated ships/escorts are reclaimed once only.
+   Erase destination national stock or withdraw effective port readiness:
+   no root return; relevant explicit status; no new stock key.
+
+I. Capital-area non-root supply destination: verify its deficit override
+   uses P, not D*network_request-network_stock. A foreign owner-area that
+   merely shares the capital root must NOT receive this override.
+
+J. Save/load before day, advance the same explicit isolated invocation,
+   compare world stock fields, route metadata, counters and saved bytes.
+   Reload completed day, repeat: no duplicate cargo or reclaimed ships.
+   Withdraw stock or alter endpoint control after reload and process next
+   day: current inputs win, old routing metadata cannot authorize cargo.
+   Force a low instruction budget/overflow on a staged multi-resource route:
+   invocation failure must leave world/allocations/stock and save unchanged.
+
+For every successful debit/credit assert sum(national + every distinct local
+physical pool) is unchanged per resource, excluding the hidden local Object
+of the actual capital alias. Do not count available/snapshot/transfers as
+inventory. Include unrelated pool sentinels. Full land flow's explicit tax,
+production and later unit consumption are separate ledger terms; freeze them
+for these isolated cases, and account for them in any later whole-day test.
+
+Remaining limits
+----------------
+This closes source-level routing and accounting, not full real-world supply.
+Complete port modifiers, all stock initializers, production shares, effective
+infrastructure/throughput/consumption, capital-pool migration, host-country
+repayment and other supply.txt gaps remain. No strategic-resource multiplier,
+trade/lease, AI allocation, naval combat or political system is added.
+Route waypoint existence checks and ownership traversal still need measured
+centralized budget acceptance. Precision remains Dillen Decimal storage, not
+an assertion of bit-identical HOI3 x1000 arithmetic. Do not call network ready
+until those dependencies AND the parent's executable acceptance are complete.
+
+Parent consolidated result
+--------------------------
+round9-closure-window-final.log contains ROUND9 POOL ROUTING PASS and the final
+SDL/OpenGL WINDOW PASS. The executed cases cover national export/import,
+same-pool no-op, conservation, missing-key rejection, excess-debit rejection,
+aggregated return capacity, identical reload continuation and budget rollback.
+This does not claim that every suggested case above was run: full owner-area
+traversal, route topology validation, whole-day network and performance remain
+outside this isolated acceptance. The live network stays deferred.

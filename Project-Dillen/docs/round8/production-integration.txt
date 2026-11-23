@@ -1,0 +1,135 @@
+Round eight production integration contract
+
+CURRENT CLOSEOUT (2026-11-15): user approved the adjusted checkpoint, not full
+military production. Remaining effective inputs, reserve/retooling/composite
+admission, deployment and upgrade work transfers to round 9 before unit-task
+integration. Construction-threat/diplomatic consequences belong to round 10.
+The root development report is the acceptance record; declarations below and
+strict source compilation alone are not execution acceptance.
+
+Scope and evidence
+- Only the production section of algorithms/daily.dalgorithm, the two existing
+  queue_building operators, and new production files are owned by this change.
+- The executable SHA256 was checked this turn:
+  a742e7ff65d90c1195f437431aa5eb4fbfdc2d1fd8ddaf7e86fcc96a0eb2ec47.
+- Sources: phase_08/construction_deployment.txt, phase_07, phase_14 cancellation.
+  Static evidence is not a runtime/window acceptance result.
+
+Required integration
+- Attach/select dillen.country.production v1 for countries; its declaration is
+  country/contracts/components/production.dcomponent. Package digests, app
+  loaders, ruleset selection, fixtures and full regression belong to coordinator.
+- Load units/native/production.dsource, production.txt and production.dstatic;
+  the coordinator moved the schema to
+  units/contracts/static/schemas/production.ddefschema. Do not restore its old
+  Content-package location. Static type: dillen.production.convoy_definition v1;
+  static instance: dillen.production.convoy_values.
+- There are NO synchronous call_context calls and no helper Context Programs.
+  Production inlines the current technology practice-read/gain formulas in its
+  read_own_writes daily transaction. Four empty copied guard blocks were replaced
+  by actual guarded practice reads. No Kernel scheduling semantics were changed.
+
+Pools and explicit inputs
+- dillen.country.production.convoys and escorts are Integer, default 0.
+  These are NEW completed-production pools, not inferred historical inventories.
+  Every completed convoy/escort batch adds the declared batch_size (currently 10).
+- practical_inputs[category] is now an OUTPUT cache: bonus is derived from the
+  currently declared permanent, unexpired timed and assigned-minister
+  industrial_efficiency modifiers. No manually certified bonus is required.
+  Historical knowledge is read as supplied; absent knowledge is NOT fabricated.
+- convoy_inputs.convoy and convoy_inputs.escort require cost_modifier/time_modifier
+  from the effective technology provider. The unapproved automatic zero defaults
+  have been removed: 004FD590/004FD600/004FD670/004FD6E0 read actual technology
+  contributions, so unknown modifiers cannot be treated as zero. Pending that
+  provider, missing values prevent expenditure rather than fabricate a quote.
+- unit_inputs[type] requires enabled Boolean, component_levels Object of Integer
+  levels, cost_modifier, time_modifier, speed_modifier, recruitment_time,
+  start_experience and manpower Decimal. manpower is certified per-batch cost,
+  not an unverified reconstruction of the manpower-modifier floor.
+- Missing historical practice or military inputs preserve/reject the applicable
+  item without spending IC. Military admission still requires unit_inputs and
+  sufficient total manpower. Automatic military quote/model sourcing remains a
+  real incomplete connection, not a required user certification workflow.
+
+Commands
+- Existing game.events: queue_building = key only accepts capital=yes buildings;
+  queue_building_at = { province = source_id building = key } retains its syntax.
+- New game.production inherits game.events. ApplyCountryEffect must select or
+  merge this binding explicitly to use its additional operators.
+- province_id = { queue_building_layers = { building = key levels = Integer } }
+- queue_convoy = batches; queue_escort = batches
+- queue_unit = { type = unit_key batches = Integer } (regular new construction)
+- cancel_production = production_id
+- deploy_building = { project = completion_id province = source_id }
+- deploy_unit = { project = completion_id province = source_id } requires world
+  role and regular, non-CAG, zero-component-upgrade templates. Target and capital
+  must be owned/controlled, connected by owned/controlled land-border provinces.
+  Naval/air bases are classified by naval_capacity/air_capacity, and their actual
+  built level must be positive; no building-name guess or maximum-level shortcut.
+- cancel_production refunds only manpower * remaining. It does not refund IC.
+  Existing game.events.cancel_project was outside the authorized edit scope;
+  do not use that old operator to test military manpower refunds.
+
+Queue and completion records
+- projects.production remains the authoritative ordered List. Records contain
+  id, key, kind, remaining, progress (Decimal days), state, manpower (per batch).
+- Targeted buildings also contain province (typed Entity Reference). Same-site
+  same-building orders extend the LAST matching record, retain its ID/progress,
+  and clamp added levels to max_level - built - all queued remaining levels.
+- Admission/installation checks ownership, control, land, capacity and port=yes
+  against port_sea. There is no building-name whitelist. local_underground
+  specials remain rejected because their additional completion state is absent.
+- Daily quotes add cost (Decimal daily IC), duration (Integer days), and practical
+  work fields. Military records carry reserve=no and a typed parts List; original
+  component levels are retained. Daily military quotes support weighted IC-days
+  over the longest part duration; queue_unit currently admits one part only.
+- Completion consumes one batch per daily pass and preserves progress overflow.
+  Each completed record receives a fresh id, retains project_id, and has
+  remaining=1. States: installed, ready (unplaced building), pooled (convoy),
+  ready_military (template ONLY, not an active force).
+- Building deployment changes ready to installed in the same completed List;
+  a duplicate/invalid deployment fails atomically. Practical is gained once on
+  completion, not again at deployment.
+
+Fixture changes and remaining boundaries
+- Two targeted one-layer orders now produce one remaining=2 record, not two IDs.
+- Do not seed practical_inputs.bonus for normal construction. Read the generated
+  discount/cost/duration, and seed progress to duration-0.5 if testing overflow.
+  The 004E1AC0/00A9CEC0 evidence is confirmed: clamp practice to at least zero;
+  for p>6 use sqrt(p-5)*0.05. The technology owner is correcting helper and
+  synchronous daily copies; ordinary Decimal arithmetic is not bit-equivalent
+  to the reference's intermediate thousandth-scale truncation.
+- Port-capable coastal provinces are eligible for naval_base; inland ones are not.
+- Missing historical inputs remain unknown; fixture zeros are not history fixes.
+- Military deployment uses the EXISTING dillen.force.runtime_node prototype,
+  so its transport and supply defaults are preserved. A formation and its parts
+  are allocated transactionally with the world sequence; country ownership,
+  parent, location and naval/air base relations are written without a world rebuild.
+  Completed records become deployed and retain unit, province, deployment_scope
+  (owner_control_connected) and threat_pending=yes. Actual part component maps
+  use values.technology_components, matching the technology owner's interface.
+  Invalid/repeated calls must roll back
+  entities, counters and the completion List together.
+- The alternative deployment rule switch, nonzero component-level attribute
+  recalculation, carrier attachment and construction-threat propagation remain
+  unimplemented. The connected-owner/control branch uses the existing definition-based
+  military initialization convention; original construction organisation has
+  not been separately established. This is not full military-deployment parity.
+- Typed multi-part source ingress and the 12 CHC_Soviet_Support constructions are
+  still unsupported/rejected. No OOB files or military C++ were changed.
+- Reserve/retooling admission and a composite-unit admission command remain
+  incomplete at coordinator freeze. Daily multi-part weighting is already
+  max(duration), sum(cost*duration)/max(duration). Reserve +9C and practice-factor
+  rules are now evidenced, but were not wired before freeze; this is NOT an
+  unknown-rule claim. The country selected-law/reserves_penalty_size source is
+  not mapped. Retooling first-brigade +3C is now evidenced, not an unknown rule:
+  005DA7C0 computes q=min(M==0?-1:trunc(S*1000/M),1000), where S is current
+  strength and M is the old type's max_strength; there is no lower clamp.
+  00485300 applies F(F(UNIT_UPGRADE_COSTraw,q),old_cost_raw), F(a,b)=trunc(a*b/1000).
+  Effective old cost, target/occupancy, completion replacement and those exact
+  integer intermediates are not wired. Do not substitute 1 or base cost.
+- Technology activation permissions and effective input refresh are not inferred
+  from missing data. They require the owning technology integration.
+- No tests, per-field probes, builds, commits or world rebuild ran during this
+  correction turn. Central strict binding/runtime regression belongs to the
+  coordinator. The earlier delimiter checks do not certify these latest edits.

@@ -1,0 +1,68 @@
+Round 9 supply / commander / refinery integration -- 2026-11-19
+
+For Herschel, through parent (send_input is unavailable in this worker).
+Do not change unit demand into a private stock. Shared province inventory is
+the approved authority; supply.unit.carried is only an arrival receipt.
+
+Commander inputs consumed by supply_demands.dsource:
+  dillen.supply.unit.inputs.command_reduction (Decimal)
+  dillen.supply.unit.inputs.leader_modifier (Decimal)
+Both are now produced by game.supply.demands::refresh_supply_command_inputs,
+called once inside prepare_supply_demands after actual attribute refresh.
+It consumes dillen.commander.growth::refresh_land_command_range and the real
+trait definitions; unresolved OOB leaders/radio inputs remain explicit gaps.
+The new initialize_unmodeled_unit_components producer belongs to the existing
+unit attribute path. Supply reuses refresh_unit_technology_attributes; it
+does not copy zero-tech components or rewrite paid deployment snapshots.
+
+Retained source SHA256:
+a742e7ff65d90c1195f437431aa5eb4fbfdc2d1fd8ddaf7e86fcc96a0eb2ec47
+Source: hoi3_code/_ghidra/export/decomp/005b/005bb560.c,
+005b6980.c, 005b67b0.c and ../005d/005d1120.c.
+005BB560: first ancestor with level +1F4 == 1 (army group), its actual
+commander skill * 0.05 * 005B6980(unit,1), provided unit has a province.
+005B6980 walks actual parent links, multiplying link attenuation. A child
+without a location contributes 0; for applicable HQ parents, effective range
+comes from the first HQ subunit definition radio_strength and the explicit
+RADIO_*_LEADER_DISTANCE define for that echelon. With reference wrapped map
+distance: within range -> 1; beyond twice range -> 0; otherwise range/distance.
+Do not replace the chain by a global commander-skill bonus.
+005D1120 effect type 2: parent's recursively accumulated trait effect times
+max(0,005B67B0 range factor) / 2, plus matching own commander traits. Reuse
+the range / trait expressions already being implemented; do not maintain a
+second independent hierarchy formula in supply.
+
+Refinery consumes the current country fuel_conversion contribution.
+Actual technology scalar is country.technology.scalars.refinery_efficiency.
+game.supply.sources::refine_supply_fuel reads the actual modifier_inputs
+law/minister/event/difficulty source sets, strategic_fuel_conversion and
+game.triggered.inputs::refresh_triggered_field(fuel_conversion). It requires
+their actual readiness and current-day strategic projection. The original
+four-field supply projection is not silently treated as fuel_conversion.
+The eight income terms in 004F19F0 are CRUDE OIL income, not fuel income:
+home +784, convoyed_in +7A8, repayment +85C, trade +880, conversion +8C8,
+vassal transfer +910, back +9E8, exile transfer +A78. Phase_07/economy_politics.txt
+sections 9-10 identify the same formula. Do not substitute raw province base
+values or country.daily.totals.crude_oil for their complete sum.
+
+Parent daily replacement verified: keep the economic modifier/receipt and
+direct_land blocks before the old 4935..7680 region. They do not duplicate
+network flow/convoy/consumption. New prepare refreshes read-derived sources;
+it does not re-run daily IC output. No further daily removal is requested.
+
+Required parent hook (no worker daily edit): immediately after the REAL
+country.daily.available_ic producer, call game.supply.sources operator
+record_refinery_available_ic, target that country, argument=yes. It captures
+the actual value and day; calling it on a default field would be invalid
+provenance. Network prepare invokes refine_supply_fuel after source refresh
+and before production distribution, but never during startup relaxation.
+
+Income API, not manufactured data: country.supply.refinery_income Object,
+refinery_income_day Integer. A current complete receipt must contain Decimal
+home, convoyed_in, repayment, traded_for, conversion, vassal_transfer, back,
+exile_transfer. Phase15 P07-15 / phase14 Q08 closes +904 as vassal transfer
+(crude at +910), written by 004F25E0. Constructor 004C8A40 clears those slots, but
+preheat 004C6C30 and daily resource writers can fill them. No initial/ongoing
+zero receipt was installed. Actual crude >= fuel/2 bypasses this sum in the
+proven branch; fuel >=99000 is a proven zero-refining receipt. Otherwise the
+missing ledger is explicit refinery_missing.crude_income, not stock=0.

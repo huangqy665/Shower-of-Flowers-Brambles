@@ -19,15 +19,18 @@
 
 ## 1. 存档与回放格式
 
+2026-11-08 原生交互增量：`.dsource` 的 Effect `body` 复用同一 Semantic Effect Block parser，`"$argument"` 只替换类型化常量，不展开语法、字段名或代码。`minimum_matches` / `maximum_matches` 默认保持原集合行为；显式单目标缺失或不唯一会拒绝整笔事务。已有 `remove_relation` 可显式给出 Relation type 与两个 Entity 上下文，仍下降到原有 RemoveRelation 命令。未增加命令 tag、未改变存档 v7 或旧字节黄金值。无 trigger 的显式调用只豁免该条件字段，不能绕过布局声明的 subject guard。回归由 `native_event_session_probe`、`event_historical_world_check` 及原语义／持久化用例覆盖。
+
 | 冻结项 | 守卫 |
 | --- | --- |
-| `kCurrentRuntimeSaveFormatVersion = 7` | `runtime_save_image.hpp` 常量；黄金字节间接锁定。v7 在身份尾部追加规范 `sourceMapDigest`；v6 仍可解码为空摘要，但加载进 v7 Catalog 必须经过显式迁移。命令 variant tag 未改变 |
+| `kCurrentRuntimeSaveFormatVersion = 8` | `runtime_save_image.hpp` 常量。v8 为 Entity Record 追加 `creationOrdinal`；v7 解码为 ordinal=0，加载进当前 Catalog 仍需显式迁移。v7 的 `sourceMapDigest` 和旧字段编码保留；不自动升级旧存档 |
 | `MechanismCommandOperation` 8 个备选项的**位置** | `runtime_save_codec.cpp` 逐项 `static_assert` + `variant_size_v` |
-| `WorldCommandPayload` 12 个备选项的**位置** | 同上 |
+| `WorldCommandPayload` 13 个备选项的**位置** | 同上；原 tag 0..11 不动，`EntityInstantiateCommand` 仅追加为 tag 12，v7 编解码拒绝此新 tag |
 | `WorldEventPayload` 20 个备选项的**位置** | 同上（这些字节从不读回，但是 Replay Checksum 的输入） |
-| 规范世界的存档**字节数与校验和** | `persistence_replay_probe` 黄金值（692 字节 / `6290769945900638804`） |
+| v7 规范世界的存档**字节数与校验和** | `persistence_replay_probe` 保留原 v7 黄金值（692 字节 / `6290769945900638804`）；同一世界的 v8 编码每个 Entity Record 多 8 字节 |
 | 规范回放的 `finalStateChecksum` / `factStreamChecksum` | 同一探针黄金值 |
-| **全部 12 种命令载荷 + 全部 8 种 Mechanism 操作**的字段顺序与编码（1 种在第一条事务、其余 7 种在第二条） | 同一探针 `CheckFrozenCommandEncoding()`（552 字节 / `1664665223613206486`）+ **全部 20 个 tag 逐项对位**（外层 12 个 `WorldCommandPayload`，内层 8 个 `MechanismCommandOperation`）。**追加备选项必须同时在该探针里追加一条构造它的命令**，否则新 tag 不在黄金覆盖内。 |
+| v7 原有 **12 种命令载荷 + 8 种 Mechanism 操作**的字段顺序与编码（1 种在第一条事务、其余 7 种在第二条） | 同一探针 `CheckFrozenCommandEncoding()` 保留 552 字节 / `1664665223613206486`，旧 tag 逐项对位不变 |
+| v8 动态实例记录及 tag 12 的字段顺序与编码 | `CheckEntityInstanceEncoding()` 同时构造旧 CreateEntity 和新 InstantiateEntity，锁定 218 字节 / `9307636825100956352`；覆盖 ordinal、往返、旧版本拒绝。追加备选项必须有对应构造与编码断言 |
 | 上述全部值**跨平台一致** | Windows MSVC / Linux GCC / Linux Clang 三平台 CI 阻塞门禁 |
 | Authoring 源文件的 `content_digest` 稳定性 | `.gitattributes` 对全部 `.d*` 扩展名固定 `eol=lf` |
 
@@ -36,6 +39,7 @@
 | 冻结项 | 守卫 |
 | --- | --- |
 | 全部 `Stable*Id` 的哈希函数、归一化规则、哈希域字符串 | `mechanism_ids_probe` 冻结十六进制期望值 |
+| 动态 Entity 使用 `StableEntityId(definition, ordinal)` | 复用既有身份函数，不另造哈希域。旧 CreateEntity 的 ordinal=0 不变；Semantic `instantiate_entity` 必须显式提供正整数，重复身份拒绝，不从名称或扫描顺序分配。序号分配规则由内容声明负责 |
 | `StrongId` 的内存布局（`sizeof` / `alignof` / trivially-copyable / standard-layout） | `mechanism_ids.hpp` 内 21 条 `static_assert` |
 | Ruleset Fingerprint v5 的计算输入与顺序 | `content_digest_golden_probe` + `runtime_catalog_probe` + 存档黄金值；Source Lock 后追加规范 Source Map 摘要 |
 | Source Map 规范摘要不依赖临时 `SourceId`，但依赖文档、Span、来源角色与 Transform 身份 | `source_provenance_probe` 的重编号等价与 Transform 变更用例 |
@@ -72,22 +76,40 @@
 | **Parse** | 哪些文件被认领、分类成什么格式、同虚拟路径由哪一层胜出 | `authoring_frontend_golden_probe`：3912 字节 / 校验和 `1278464547742860928` |
 | **Resolve** | Package Lock 与 Source Lock 的锁定身份 | 同上：3137 字节 / 校验和 `15737711886577553487` |
 | **Compile** | 字节码与 Slot 布局 | `authoring_compile_golden_probe`：2582 字节 / 校验和 `5867319647378757321` |
-| **Diagnostic** | 160 个 `dillen.authoring.*` 稳定码 | `authoring_diagnostic_contract_probe`：源码级注册表比对 + 30 个端到端触发 |
+| **Diagnostic** | 189 个 `dillen.authoring.*` 稳定码（2026-11-08） | `authoring_diagnostic_contract_probe`：源码级注册表比对 + 既有端到端触发 |
 | Slot 按**字段名排序**分配，源码顺序不是契约 | 作者可自由重排字段而不影响编译产物 | Compile 黄金值（换序不动，改名即动） |
 | 授权扩展名的 `eol=lf` | `content_digest` 是原始字节的 SHA-256，行尾漂移即身份漂移 | `.gitattributes` 覆盖全部 15 个扩展名；Parse 黄金值编码文件大小，CRLF 回归会被抓 |
 
 **加法性规则**：新增指令、操作数来源、归约、运算符一律只能追加，**不得改变既有构造编译出的字节**。`invoke_capability payload_from` 以可选尾段加入黄金编码：旧的常量载荷编码保持原样，只有新构造追加读路径编码；完整覆盖夹具当前锁定为 2582 / `5867319647378757321`。
 
+2026-11-08 基线修复：诊断注册表补入已存在的 `initial_entity_component_invalid`、`initial_world_program_invalid`、`static_entity_invalid`、`static_entity_source_dependency`、`static_entity_source_schema`、`static_selection_invalid`、`weight_invalid`、`weighted_selection_invalid`（均带 `dillen.authoring.` 前缀）；未删除或重命名旧码。新增仅匹配带目录前缀 Package Manifest 的分类模板，根目录模板及原有 Parse/Resolve/Compile 黄金值保持不变。新增路径分类由既有 `authoring_pipeline_probe` 覆盖；这不是存档格式或既有 DSL 的破坏性变更。
+
+2026-11-09 第四轮通用增量：Semantic IR 仅追加 `Collection` Scope、`ListAppend`、`SquareRoot`、`InstantiateEntity`。Collection 枚举单个 Object/List 的 `{key,value}` 快照；List 保留顺序、重复值和 Integer 下标，Object 以 String 键稳定枚举，不按 Entity 身份去重 Value 迭代项。`require_trigger=yes` 将条件不满足变为整笔事务失败，缺省仍为旧的条件跳过。平方根使用有范围检查的整数定点实现，不以平台浮点开方改变存档数值精度。
+
+`semantic_program.read_own_writes=yes` 显式启用算法内私有候选世界；同一算法后续读取可见此前 Effect，不改变未声明算法的快照语义，也不跨算法泄漏未提交状态。Context Program 沿用原有事务内读取规则。`instantiate_entity={entity_type definition ordinal bind}` 在创建成功后将新 Entity 绑定给后续声明；使用前绑定、同名绑定及嵌套上下文泄漏均拒绝，后续失败回滚创建。以上不引入生产、科技或战争专用 opcode；动态实例的磁盘变更按第 1 节显式升至 v8。
+
 **硬性规则**：`EncodeInstruction` 每加一个 `case`，`tests/fixtures/dillen_dsl_v1/algorithms/coverage.dalgorithm` **必须同时加一条构造它的指令**。没有被构造过的备选项等于没有被冻结。2026-09-01 一天之内在这上面栽了三次（`AddField` 内层 tag 7、`SetComponentFieldComputed`、按角色寻址的两个操作码），三次都是加了编码分支而没加夹具构造，三次都是全套测试在黄金一字未动的情况下全绿。2026-09-01 的计算式 `set_component_field` 走了同一条路：操作码编入而夹具未使用时黄金保持 2462 不动，夹具用上新构造后才移到 2509。
 
 ## 6. 模块分层
+
+2026-11-08：Scope Relation 步可显式使用 `types = { ... }`，各类型须具有相同端点类型，运行时稳定去重并计入预算；原 `type` 单边遍历不变。Effect 声明可用互斥的 `argument_pattern` 重载，调用若命中多项则拒绝；结构化参数通过声明的 `argument_field/value_field/value_type` 绑定 `$argument/$value`。这些是通用 IR/Authoring 增量，没有新增磁盘 tag、游戏 opcode 或修改既有黄金值。
+
+2026-11-08 日期接线：可选 Host 时钟绑定复用既有静态 Definition、Component 和权威 tick；日历单位/月长由内容声明，当前日期从持久化锚点推导，显式推进仍调用 RunTick。没有新增 Kernel 游戏规则、存档字段/tag 或改变原历史三元组语义；新增内容会改变内容指纹。已验证世界状态与排队 WorldTransaction 的重放，不代表 Context Program 挂起调用/选择的语义级持久化已完成。
+
+2026-11-08 集合接线增量：新增 `dillen.authoring.static_relation_invalid`；Source Layout 增加显式裸项列表投影、Definition 键选择及共享 Scope 路径声明，静态 Relation table 可从 Definition 成员列表生成去重关系。新增身份转义只在 `identity_encoding = escaped` 等明确声明下启用，保留原文键及原有默认身份规则。Kernel 仅修复实体组件初值中 StaticDefinition 引用的编译闭包，不引入地区或国家业务。IR、存档编码和旧黄金值不因本批修改；新增内容会改变内容指纹，不承诺跨指纹旧存档直接重载。
 
 | 冻结项 | 守卫 |
 | --- | --- |
 | 原生模块的依赖方向（kernel ← world ← runtime ← persistence 等） | `architecture_guard_probe` 源码级 include 闭包检查 |
 | Standalone 源码不引用 HOI3 / oracle / compatibility | 同上 |
 
+2026-11-08 待选择调用：复用 Algorithm Inbox 的既有事件编码，以独立 `context_call:` 哈希域识别通用 Context Program 请求；新增身份已加入 golden，未重置旧值。普通通知仍拒绝非未来 tick，调用可以同 tick 登记并等待明确选择，消费与 Effect 原子提交。动态主体随后失效时保留其身份、重验拒绝，不阻断待选存档；入队的引用有效性、程序和载荷类型仍严格校验。含 Context Program 的 Ruleset 指纹加入 `dillen.runtime.context_call.v1`，主动隔离不认识该协议的旧引擎；磁盘编码/版本/tag 不变，不承诺旧含 Context Program 的存档跨新协议加载。没有新增游戏 opcode。
+
 ## 7. 已知缺口（本清单的诚实部分）
+
+2026-11-08 边界收尾：`select_identity` 仅限制原生交互的语义绑定/登记，完整 CST 和可预览交互不裁剪；命名空间内的身份缺失/重复字段仍严格诊断。`@subject_if_type_matches` 是显式的类型条件角色绑定，不匹配保留 Missing；普通映射继续严格拒绝错型，未知角色不容错。没有新增存档字段、命令 tag 或隐藏游戏目标推断。
+
+2026-11-08 五阶段收尾的加法性边界：Semantic IR 追加 `CallContext`、`Calendar`、`CalendarDate` 与 `ObjectFilter`，Authoring 追加 `predicate_body` 及显式引用目标读取；复用原来的事务、收件箱和结构化值编码，不分配新的磁盘命令 tag。调用目标须已由 Ruleset 显式选中，先冻结全部签名再解析程序体，使前向/互相引用不依赖文件顺序。日历取值、调用角色及 Modifier 清理规则在内容包声明，Kernel 不认识 country/Modifier 的业务名称。旧 Parse/Resolve/Compile 与存档黄金值继续通过既有集中回归；新内容摘要使实际世界指纹改变，不承诺旧 checkpoint 存档跨指纹兼容。
 
 - **线程契约只守住了一半** —— 顺序无关性已由 `thread_contract_probe` 守住（逆序填槽必须产出逐字节相同的存档与 Fact Stream）。**并发执行下的内存安全仍无守卫**，1-vs-N 对拍探针必须与 worker pool 同批落地。
   另需记录：冻结当时契约描述的结构**并不存在** —— 派发在过滤循环里用 `push_back` 追加结果，执行顺序与槽位顺序是焊死的，根本无法并行。结构已补齐（两相位），这条留在这里是为了提醒：冻结一个从未执行过的契约，就是冻结一个假设。

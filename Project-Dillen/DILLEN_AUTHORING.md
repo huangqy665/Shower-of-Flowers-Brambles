@@ -604,7 +604,28 @@ content = {
 
 ## 原生 Event 的结构化展示
 
+### 有预算的整数范围与事务图装配
+
+`{ integer_range = { begin = <Integer 表达式> end = <Integer 表达式> } }`
+生成半开区间 `[begin,end)` 的 List，步长为 1。两端相等为空列表；反向、类型不符或预算不足拒绝，分配前计入预算。可交给既有 `root = collection`，仍使用稳定 `{key,value}` 项，不引入战斗专用循环。
+
+Effect `sequence` 支持 `instantiate_graph = { nodes = { node = { entity_type = ... definition = ... ordinal = ... bind = first } } body = { ... } }`。节点使用既有 `instantiate_entity`，绑定名非空且唯一；先创建全部节点，再执行 `body`，以便声明内部引用和关系。最多 4096 个显式节点，绑定只在图块内可见，创建或初始化失败回滚整个事务。它不自动复制任意对象图，也不猜测关系或字段的业务含义。原生文件装配另见 `NATIVE_SOURCE_LAYOUT.md` 的 `instantiate_assembly`。
+
+### 持久化整数抽样
+
+`sample_integer = { stream = <显式 RNG 流名> upper = <Integer 表达式> bind = <局部名> }`
+
+这是 Effect 而非 Query 表达式，生成均匀的半开区间 `[0,upper)` Integer，供同一词法块后续语句通过 `scope_value` 读取。`upper` 必须是单值 Integer 且运行时大于零；流必须已由内容声明创建；绑定不能遮蔽已有上下文，也不能逃出所在块。上限为 1 仍消耗一次抽样。
+
+使用既有确定性 RNG 与拒绝采样，和权重分支共用采样实现；不使用取模偏差、系统时间或另一个随机状态。每次候选抽样计入执行预算，流的 draw count 耗尽、预算不足或后续事务失败均不提交随机进度。存档保存既有 seed/draw count；同样的世界、流与命令在重载后继续一致，不增加存档格式。声明 `read_own_writes = yes` 的 Algorithm 与交互事务可使用本事务刚写入的上限；普通 Algorithm 保留既有快照语义。
+
+原生世界的 `country/native/initialization/random.txt` 在新世界初始化时通过声明创建 `dillen.events.effects`（seed = 0，可在声明中替换）。重载不重新播种；分兵概率、命中、伤害等业务规则不属于此能力。
+
+### 展示通路
+
 Event 的 id、Trigger、主体 Effect、选项及展示元数据使用同一个 CST 与声明式布局。`NativeInteraction::choices` 保留有序选项、显式身份与每个原始字段；未知条件/Effect 不会被丢弃，也不因此获得执行许可。通用 Event 布局已声明 `immediate` / `effect` 主体块和独立 `option_id` 身份字段。
+
+通用 `invoke_context` 可在暂存事务内同步调用已冻结 Context Program：显式目标、动态 String 身份、入口及类型化角色，调用时重验资格，前后读取本事务新值，共享预算／RNG／原子回滚；Algorithm 须声明 `read_own_writes = yes`。它不同于生成待选调用的 `call_context`，也不会替 AI 选择事件选项。完整语法和严格边界见 `docs/round11/context-invocation.md`。
 
 可选 `dillen::interaction_adapter` 的 `NativeInteractionPanel` 将这些数据接到已有 GUI 解释器：`Open` 持有共享原文并绑定显式主体/角色，`Refresh` 检查冻结程序来源及当前资格，`ResolveWidgets` 生成可点击的列表行，`BuildTextCommands` 使用相同列表状态生成随行滚动并裁剪的文字，`Submit` 经现有 GUI action bridge 调用冻结 ID 事务入口。GUI 绑定的窗口、列表、动作及数据前缀由调用方指定，不从游戏字段名推断；数据键大小写遵循源布局声明。主体 Effect 先于选择 Effect，失败整笔回滚并保留诊断；展示资格不替代提交重验。缺失身份、未绑定语义、过期/其他面板点击或文本摘要与冻结来源不符时只允许预览。
 

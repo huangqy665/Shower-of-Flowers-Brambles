@@ -1,0 +1,656 @@
+Round 9 supply / transport dependency handoff
+2026-11-19 independent network/warm-up implementation supersedes the old
+statement that no relaxation producer exists. Exact new files, frozen APIs,
+per-country missing behavior and current source blockers are documented in
+supply-network-integration.txt. This is not catalog/runtime acceptance.
+daily.dalgorithm, manifests/package hashes and the root report were NOT edited.
+2026-11-18 Asia/Shanghai -- SOURCE IMPLEMENTATION, NOT RUNTIME ACCEPTANCE
+
+CURRENT INTEGRATION ADDENDUM -- supersedes older external-producer wording
+------------------------------------------------------------------------
+CURRENT SOURCE HANDOFF -- defection dependencies (2026-11-18)
+  SHARED-POOL SOURCE FREEZE: the user approved the shared inventory model.
+  Final fields: province.inventory_initialized / inventory_source;
+  unit.demand_known / demand_day / demand.supplies. Use existing capital_alias,
+  alias_initialized, pool_country and amounts; pool_days remains the frozen
+  dillen.supply.native Definition value 15. No inventory daily timestamp gate.
+  Removed the six unused private carried_stock/capacity fields. The proposed
+  pool_initialized/pool_ready/pool_day/pool_source names were withdrawn.
+  Existing normal_newgame (parent confirms already mounted at the root) now
+  calls an internal initialize_supply_inventory operator after its original
+  national seed: actual typed stock + startup_applied provenance + valid
+  controlled capital become an initialized national-pool alias. No new seed,
+  missing-stock zero, history overwrite or root change is introduced.
+  Non-capital initialization is published only at actual successful daily
+  network settlement, with valid backing stock and relevant unit settlement.
+  Constructor/default zero is not promoted to a ready province inventory.
+  Demand completion stamps are written in the real leaf/formation producers;
+  failed/skipped daily paths invalidate freshness. All 79 older supply-owned
+  calendar lines now promote units to Decimal before division/floor.
+  Supplies/fuel startup no longer incorrectly waits for unrelated local IC:
+  war dates, assembled OOB and actual demands still gate the original formula;
+  other resource seed rules, history priority and idempotence are unchanged.
+  Source frozen for parent concentrated acceptance. No worker tests/builds.
+  Full 00678AB0 relaxation is still not implemented or claimed by these markers.
+  Work resumed by parent instruction. This increment is not covered by the
+  earlier Catalog24/25 or regression9 results; no worker build/test was run.
+  New shared query: dillen.supply.land_access::can_transit, province subject,
+  actor country role; predicates known and trigger. New refresh command:
+  dillen.supply.land_access::refresh, world subject. Add these two frozen
+  context IDs at parent integration; worker did not change root mounting.
+  The single native can_transit predicate preserves existing passage rules.
+  Both direct-land graphs and the older friendly-capital network now consume
+  its ContextCondition rather than independent copies of alliance semantics.
+  country.supply.direct_land_reachable/possible are saved Lists of province
+  refs; the latter permits unresolved frontier. Only absence from possible
+  with a valid capital source proves no direct land route. Unit status is
+  unknown/reachable/unreachable, with calendar day and country/origin/source.
+  Refresh is inlined before the daily supply mode gate and is also callable
+  explicitly for startup/control/access changes. Stocks and throughput cannot
+  make an otherwise reachable route fail. Fault/budget failures roll back.
+
+  Shared-pool audit now cross-checks 005BED80, daily consumption 005BB950,
+  CUnit/CGoodsPool saved fields and initialization 00678AB0. Actual supplies
+  reside in province pools (capital aliases the national pool); unit saved
+  supplies/fuel are satisfaction ratios, not private stocks. pool_days=15
+  is established, not pending definition. The user approved unique province
+  pools and real leaf demands. Unused carried_stock/capacity schema fields
+  are removed; the parent and transfer worker own their consumer cleanup.
+  No private producer exists.
+  supply-land-access.txt now records exact existing API, alias handling,
+  initial-source gaps and proposed demand/pool freshness insertion points.
+  Final demand freshness and inventory initialization markers are implemented
+  in source; they are not yet accepted by the parent's new runtime checks.
+  Further source-lock audit closes the normal-newgame supply reserve source:
+  0065A2B0 calls 004D6230, which sums actual 005BB560/005BB7A0 unit demands,
+  multiplies by D=30+5*max(2,12-months_at_war), and adds to acting-capital
+  stock. Missing history.supplies does not itself prevent initialization.
+  The later 00678AB0 warm-up uses capped maximum network distance+2 passes,
+  restores national stock snapshots each pass and retains provincial changes.
+  It is not safe to simulate this with repeated complete ordinary daily runs.
+  supply-land-access.txt section 4 records exact hashes, instructions, stages,
+  the explicit-history-priority difference and the still-unclosed DA4 branch.
+  Base hoi3 defines uses 30 pool days; TFH and Dillen use 15. Do not mix them.
+
+  supply_demands now actually refreshes historical technology attributes via
+  game.technology.unit_attributes::refresh_unit_technology_attributes for
+  non-paid units. The paid-only mapping no longer deletes historical inputs.
+  Paid units retain the actual paid_effective_attributes projection.
+  Sources and demands both call the new supply-local operator
+  game.supply.sources::refresh_available_triggered_supply. Its preflight
+  evaluates the same frozen Triggered potential/trigger: known-false potential
+  skips trigger; Missing/Empty records the Definition source key in
+  country.supply.triggered_missing and removes stale numeric projections.
+  Faults/missing frozen programs/budget failures are NOT suppressed. Only
+  fully determined inputs call the original actual Triggered producer.
+  No unknown condition is treated as false or zero; no hard-written modifier
+  name whitelist or generic producer-complete Boolean was introduced.
+
+  Still required for full daily startup/network acceptance: synchronous
+  actual Triggered refresh at the daily .dalgorithm entry (the current plain
+  authoring parser has no apply_effect form), unresolved concrete economic
+  inputs, and province-pool initialization/settlement freshness. No world.mode change,
+  supply startup auto-enable, defection file or app edit was made here.
+  Static text checks only: the three changed/new initializer .dsource files
+  have balanced braces; this is NOT catalog/semantic/runtime acceptance.
+
+PRIOR ACCEPTANCE STATUS (2026-11-18; reported by parent integration)
+  Actual Catalog24/25 passed full-directory static freeze: 112 Triggered
+  definitions and 154 models. Parent regression9 passed 84/84.
+  Actual 1936/1933 world initialization still exits on officers indeterminate;
+  Leibniz is handling that blocker. Successful world startup is NOT claimed.
+  Supply remains deferred. The three source/demand/startup context programs
+  are registered commands only, not automatic initial_world_programs.
+  At that checkpoint supply startup was not enabled during the integration hold.
+  Catalog PASS and base regressions are NOT supply runtime PASS: newgame
+  reserves, production/distribution/consumption and supply reload consistency
+  have not received complete actual-world acceptance in this batch.
+  This worker has not independently rerun the parent's tests. Code and root
+  mounting remain unchanged; only this handoff status has been updated.
+
+PRIOR CATALOG FIX NOTES (historical source-only handoff records)
+  catalog20: audited every selected local modifier, not just the first failed
+  overseas field. The 15 item_keys contain 15 scalar assignments / 8 distinct
+  numeric fields. Added five optional Decimal schema fields:
+    local_manpower_modifier, local_leadership_modifier, attrition,
+    local_resources, local_unit_speed.
+  The three already covered fields are local_ic, local_revolt_risk and
+  strategic_resource_efficiency. No excluded_fields, defaults, raw-source
+  edits, consumer expansion or parser changes. Empty blocks remain empty;
+  commented minimum_revolt_risk is not promoted into a source assignment.
+  Complete source inventory (values shown as authored):
+    overseas: local_manpower_modifier=-0.75; local_leadership_modifier=-0.9
+    coastal, non_coastal, coastal_sea, sea_zone: empty
+    land_province: attrition=1
+    blockaded, no_adjacent_controlled: empty
+    non_core: local_manpower_modifier=-0.75; local_leadership_modifier=-0.80;
+      local_ic=-0.50; local_resources=-0.5
+    occupied: local_revolt_risk=2
+    revolt_risk: local_ic=-0.02; local_manpower_modifier=-0.02;
+      local_resources=-0.02
+    nationalism: local_revolt_risk=0.3
+    covertopsmod_sabotage: local_unit_speed=-0.2
+    covertopsmod_scout: local_unit_speed=0.2
+    covertopsmod_damage_resource: strategic_resource_efficiency=-0.99
+  Also checked the shared binding's base_values (1 block / 5 assignments)
+  and difficulty selection (8 blocks / 33 assignments): their existing
+  schemas already declare all source fields; those schemas were not changed.
+  Text-only source/schema audit; no build, catalog execution or tests here.
+  Submitted for parent catalog validation; integration IDs/order unchanged.
+  catalog19: local_ic exists in supply_local_modifier.ddefschema. The actual
+  failure was competing source bindings for static_modifiers.txt: one matched
+  parser imports only its own definition layouts, leaving the supply type with
+  no definitions and consequently no selected FrozenLayout. The supply
+  definition block now shares game.static.economy_base with the economy and
+  difficulty blocks. Removed the competing supply_local_modifiers.dsource.
+  No schema fields, defaults, raw content, parser or Kernel were changed.
+  The existing common static_content glob imports this consolidated binding;
+  keep the existing supply_local_modifier schema mount. Context IDs/order and
+  budgets below are unchanged. At handoff this awaited parent validation;
+  the current static-freeze result is recorded above.
+  Text inventory: 65 native layout files / 326 declared patterns; no identical
+  pattern shared by different bindings. The eight supply source paths/aliases
+  each have one matching declaration (including a wildcard overlap check).
+  This is a declaration audit, not an engine catalog or runtime test.
+  Trace: template_registry.cpp:81 selects one match; native_source_layout.cpp
+  copies only that binding's definitionLayouts into its document;
+  runtime_compiler.cpp:628 selects a schema from actual selected definitions;
+  algorithm_semantic_resolver.cpp:825 rejects a missing compiled layout with
+  the same field diagnostic. No generic dynamic-reference change is needed
+  for this specific import omission.
+  catalog10: all seven bare explicit_existing_stock Object expressions in
+  supply_startup now use field={name=source value=...}. Parser unchanged.
+  catalog11: the interrupted nested refresh_available_triggered_supply
+  insertion has been removed entirely; supply_sources again has one top-level
+  refresh_supply_sources operator. This is NOT a completed per-country guard.
+  Text-only inspection: the three initialization .dsource files have balanced
+  braces and no remaining bare Object literal in expression value positions.
+  This is not catalog/build/runtime acceptance. No tests were run here.
+  At that prior checkpoint further rules were held for parent integration.
+  Still OPEN in this batch (not handed to later rounds): per-country Triggered
+  missing-input isolation. Current actual calls may fail the world transaction
+  when strat_convoy_impact / individual aircraft statistics are missing.
+  Do not enable startup in the live acceptance window as if that guard passed.
+
+The parent has authorized the existing daily economic/supply handoff and is
+integrating a real Triggered producer with Herschel. No private partial sum
+is accepted as a complete modifier. The daily code now computes actual supply
+output, credits national stocks, and automatically distributes the receipt
+before the flow snapshot; it does not require a caller to invent the output.
+The current source-only increment also supplies normal-newgame reserve seeding,
+effective deposit multipliers and startup unit-demand preparation. This is not
+a claim that every source branch is closed; exact remaining branches are below.
+
+ROOT INTEGRATION ORDER (no package/root edits by this worker)
+  Exact additions to required_context_programs (not library operator names):
+    dillen.supply.sources::refresh
+    dillen.supply.demands::prepare
+    dillen.supply.startup::normal_newgame
+  All three initial_world_programs use entity_type = dillen.world.state.
+  Suggested instruction ceilings, NOT measured/accepted runtime costs:
+    sources::refresh = 64000000; demands::prepare = 64000000;
+    startup::normal_newgame = 20000000.
+  These ceilings follow the existing daily 64000000 and world initialization
+  20000000 envelopes; central acceptance must report actual usage/faults.
+  They are not a license to raise budgets repeatedly to hide runaway scans.
+  Retain dillen.supply.initialization::network; it is only mode/readiness setup.
+  Dynamic dillen.triggered::<source_key> dependency closure belongs to the
+  parent's definition-driven freeze. Import the entire repaired native GBK
+  file, not a hard-written list or a 112-entry count used as a validity gate.
+  After history/OOB/paid attributes/actual commander and modifier initialization:
+    game.supply.sources::refresh_supply_sources = yes (world)
+    game.supply.demands::prepare_supply_demands = yes (world)
+    game.supply.startup::seed_supply_newgame = yes (world)
+  Append after the existing country lifecycle initializer as well: Triggered
+  exists/active checks must see initialized country activity. Source refresh
+  initializes missing building effective values directly from authoritative
+  building levels (raw1000), as 004A39B0 writes built +20 and effective +24
+  together. It only touches uninitialized empty damage snapshots, preserves
+  existing damage/reloaded state, and does not run a day to manufacture stocks.
+  The first two operators actually call game.triggered.inputs through
+  apply_effect, not caller-filled same-day fields. The source operator also
+  calls refresh_triggered_field(global_revolt_risk) and projects its real total.
+  Demand preparation reads paid_effective_attributes and existing actual
+  commander inputs, runs the same demand formulas as daily, but consumes no
+  stocks and advances no clock. A missing/unassembled OOB remains a gap.
+  Startup preserves existing explicit stock keys (including zero), records
+  that selection, and seeds only absent, never previously initialized fields.
+  Source/demand/startup interactions live in country/native/initialization/
+  supply_sources, supply_demands, supply_startup (.dsource + .txt pairs).
+
+  Daily has the actual province/deposit producer and full source collector
+  in its supply economic handoff. IMPORTANT pending parent integration:
+  native .dsource apply_effect is expanded by native_semantic_binding; direct
+  .dalgorithm authoring does not yet expose that same call syntax. The parent
+  must connect the approved synchronous Effect reuse before claiming each
+  daily update invokes Triggered. call_context queues work and is NOT a valid
+  same-transaction replacement. This worker did not change Kernel/parser or
+  add knowingly invalid apply_effect syntax to daily.dalgorithm.
+
+  Mount supply_continents.dsource in dillen.map.areas, its static Schema,
+  supply_continent.member relation Schema and the two new entity/relation
+  tables. They consume map/source/continent.txt; no renderer/geography edits.
+  Local supply modifiers share common/static_content/economy_base.dsource;
+  retain map/area_contracts/static/schemas/supply_local_modifier.ddefschema.
+  Province event_sources/static_sources are actual initially empty local
+  instance-source collections, not a declaration that unbound modifier
+  operations succeed. No unsupported province effect is silently executed.
+
+HERSCHEL / PARENT FIELD CONTRACT
+  Actual producer outputs, excluding laws/ministers/Event/tech:
+    global_supplies       -> country.supply.inputs.triggered_global_supplies
+    supply_consumption    -> country.supply.inputs.triggered_supply_consumption
+    supply_throughput     -> country.supply.inputs.triggered_supply_throughput
+    naval_base_efficiency -> country.supply.inputs.triggered_naval_base_efficiency
+    global_revolt_risk    -> country.supply.inputs.triggered_global_revolt_risk
+  The additional revolt-risk scalar is required by positive local IC (004A4050 ->
+  0049F3E0), not a cosmetic modifier: it changes revolt_risk.local_ic and
+  thus country basic IC / normal-newgame stocks / production distribution.
+  Publish country.supply.inputs.triggered_day (Integer absolute calendar day)
+  only for a successful same-transaction evaluation. Each value is Decimal.
+  If a condition relevant to one scalar is unresolved, erase that scalar;
+  do not publish zero, keep yesterday's value, or set a generic complete flag.
+  A verified empty applicable set is a real zero. Retain definition/condition
+  source provenance in the producer, not in a manually authored fake receipt.
+  naval_base_efficiency participates even when its verified applicable set is
+  empty; the consumer uses the producer's actual zero, not an assumed omission.
+  Supply's existing daily collector adds these sums to the validated selected
+  law / per-office minister / live Event sources. Difficulty is separate and
+  read through modifier_inputs.difficulty_values. Technology remains separate.
+
+  Other required real source values (NOT Triggered outputs):
+    strategic_naval_base_efficiency, strategic_supply_throughput: Decimal
+    strategic_day: Integer absolute calendar day
+  These are country.supply.inputs values produced by effective resource
+  multipliers, not by counting owned deposits. No naval_base_modifier_complete
+  Boolean is consulted anymore. The port bridge publishes full numeric input
+  plus its actual controller/day only after the source fields are available.
+
+  For each positive-IC core province in the capital ownership area:
+    supply.province.inputs.production_local_ic_modifier: Decimal
+    supply.province.inputs.production_local_ic_day: Integer current day
+  Supply reads map.damage.effective_raw.industry, computes raw local IC, and
+  sums the real eligible graph to derive the national denominator itself.
+  Zero effective industry needs no local modifier to prove zero output weight.
+  Missing effective industry or local modifier is a named province/country gap.
+
+Specific Triggered source dependencies (common/triggered_modifiers.txt):
+  :431 prosperous_convoy.global_supplies needs strat_convoy_impact=10, no
+       potential country restriction. Unknown does not mean false globally.
+  :886 control_over_makassar_strait needs total_amount_of_ships in addition
+       to controller/controls/faction/THIS.
+  :218 sino_soviet_nonaggression_pact needs alliance_with and faction.
+  :313 pact_of_steel needs faction on both GER and ITA.
+  Sea-control blocks use THIS in faction comparisons; producer must explicitly
+       bind the Modifier subject, not borrow an unrelated Event's recipient.
+  :1894 luochuan_2; :2037 corrupt_politics; :2052 cruel_mobilization require
+       exists/is_subject/war_with and real world/country flags.
+  :2172 variety_warlords, :2244 Zariety_warlords, :2363 CHI_FOURfamily_BUFF,
+       :2379 JAP_IC_BUFF are not optional just because they are always active
+       for their declared tag. They affect throughput/consumption immediately.
+  :2187/:2206/:2296/:2319/:2342/:2546/:2580/:2599/:2704 add flags, year,
+       existence and control tests. Read exact source trees, never flatten OR.
+  No new country/tag branch belongs in Kernel or in the supply arithmetic.
+
+ACTUAL DAILY PRODUCER (implemented; centralized acceptance still pending)
+  game.supply.accounting::allocate_supplies = Decimal explicitly stores a
+  fraction [0,1], requiring supplies_share + projects.production_share <= 1.
+  No initial fraction is inferred from the unused queue budget.
+  Daily now produces distribution_factor from the explicit supply rules'
+  normal_distribution_factor=1.0. This is supported by normal-newgame slot
+  initialization 0065A2B0 as well as loader 004C88F0 and command 00556D20:
+  those paths write share +8/+C, not factor +10/+14. This is not an assertion
+  about every unexamined alias writer or another future budgeting policy.
+  004DA530 passes resource-limited +604 to 0051ADD0. Dillen available_ic
+  already has that scarcity limit; multiplying available/raw IC again would
+  wrongly square the shortage discount. Factor and IC_TO_SUPPLIES are now
+  explicit supply static rules, not external arbitrary receipts.
+  The economic block, after resource-limited available_ic is calculated,
+  reads the current source totals and technology.ic_to_supplies. It computes
+  allocated IC and supply output with Q15 intermediate arithmetic (0051ADD0,
+  IC_TO_SUPPLIES=7.0), credits stockpiles.supplies, and stamps its actual receipt.
+  Missing stocks, fraction, technology catalog or actual modifier input leave
+  specific production_missing entries and do not credit anything.
+  Receipt fuel=0 describes THIS supplies-only recipe, not a fuel stock default
+  or a claim that oil refining is implemented. No crude_oil is consumed here.
+  Production is once per absolute day. Its later distributor uses the same
+  raw1000 shares as the standalone operator, before available/snapshot capture.
+  Country/province debit and credit use one materialized amount. Leftovers and
+  the capital share remain national. Neither flow nor unload mints a receipt.
+
+REAL NEW-GAME INITIAL STOCK EVIDENCE (static; not constructor zeroes)
+  Normal new game 0065A2B0:1728 calls 004D6230, before 00678AB0 prewarm.
+  004D6230:298 reads current game date. The war branch selects the earliest
+  involved-war start via 00A51D20; peace uses current date. In month units M:
+    D_raw = trunc(max(2000,12000-M*1000)*5000/1000)+30000
+    D = 30 + 5*max(2,12-M) days (peace 90, long-war floor 40).
+    R_raw = trunc(country.basicIC*1000*D_raw/1000)
+  Country +F34 is IsSubject/IsPuppet (004EDEA0), NOT government_in_exile.
+  phase_14/lua_label_targets.tsv:173-174 binds both names to that byte.
+  The initializer uses outgoing dillen.diplomacy.overlord and caps R_raw
+  at 1000000 for subjects; no country tag special case is used.
+  To capital pool, additive (history is not overwritten):
+    crude_oil += R_raw; metal += R_raw; energy += 2*R_raw;
+    rare_materials += trunc(R_raw/2).
+  If existing money is zero only:
+    money += trunc(trunc(IC_TO_MONEY_raw*R_raw/1000)*50/1000).
+    IC_TO_MONEY=.08; static_consts.tsv:1532 proves 01A874C0=50 (raw .05).
+  Supplies += trunc(sum(005BB560 unit supplies/day raw)*D_raw/1000).
+  Fuel += trunc(sum(005BB7A0 unit fuel/day raw, argument0)*D_raw/1000).
+  War chronology no longer needs an external guessed start-year field:
+  00A51D20 selects the first dated war-history record with year >= 2.
+  Existing dillen.source.initialization.history.fields.*.assignments retains
+  the selected native dates, so supply_startup reads their earliest valid
+  year/month for live wars (both participant sides nonempty). This preserves
+  the first war record rather than using the last country's join date.
+  Only a genuinely absent dated history remains missing_dated_native_war_history.
+  Hence real prerequisites are basicIC, actual effective unit demands, war
+  start date and the +F34 condition -- not a guessed flat country stock.
+  00678AB0 runs land flow, convoy and consumption; snapshots/restores the
+  seven national balances on its capital-root branch, then runs world daily
+  and hourly helpers. Prewarm-before/after cannot be declared equivalent.
+
+  New-game budget policy in 0065A2B0 after 004FA020:
+    each non-consumer-goods slot gets (1-required_consumer_goods_fraction)/5,
+    and consumer-goods slot is replaced by the actual required fraction.
+  Dillen currently has no complete required_consumer_goods producer. Parent
+  must confirm/wire the initial policy, not assume all unused IC is supplies.
+  Supply-only initialization is now implemented; global rules and world.mode
+  remain parent-owned and unchanged by this worker.
+
+Remaining exact producers, not arbitrary readiness flags:
+  Triggered values above: actual producer supplied by Herschel; native startup
+    consumers call it. Direct daily synchronous call integration noted above.
+  Effective strategic resources: 0068C190 MAX of actual access sources,
+    controller-based 0068BEF0 sharing, modified infrastructure, and actual
+    capital/continent/coast/faction/alignment predicates. prefab_ship_facilities
+    contributes naval_base_efficiency=.33 times this multiplier, not flat .33.
+  Local IC: static_modifiers non_core=-.50 does not apply to the own-core
+    distributor subset, but revolt_risk.local_ic=-.02, occupied-controller
+    occupation policy and applicable provincial modifiers still cannot be
+    assumed absent. event_modifiers.txt:2966/:2972 also contain local_ic=-.55.
+    Implemented own-core producer reads real global_revolt_risk and active
+    local sources. Nonpositive risk is proven unaffected by nonnegative
+    suppression; positive risk requires the actual suppression value.
+    Noncore nationalism duration and selected occupation policy are still
+    explicit branch gaps, not silently zero or a generic complete flag.
+  Strategic producer now calculates damaged/base infrastructure with raw1000
+    truncation, clamp [10,1000], baseline-zero sentinel and efficiency modifier;
+    it rebuilds MAX per type, not a sum of deposits. Self access, same-faction
+    major/basicIC>=101 and capital-continent/port-sea connectivity are present.
+    The at-war different-faction leader/alignment branch remains precisely
+    diagnosed (faction leader and 004C4D20 alignment-distance inputs missing).
+    Rebel control has no country-stockpile coercion or invented reserve rule.
+  Basic IC now sums positive controlled local IC plus native base_values.ic;
+    building.ic is read from its Definition. The distributor consumes this
+    producer's IC rather than recomputing another version. Capital ownership
+    area traversal remains ownership-based, but production candidates and
+    denominator additionally require current control and core status, as in
+    004F0CC0's controlled-province loop / +610 accumulation.
+  005BB7A0 fuel demand does not scale by strength/max_strength; that mistaken
+    daily scaling has been removed. 005BB560 supply demand retains its own
+    nonnaval strength rule. Startup uses those actual prepared demands.
+  Fuel refinery 004F19F0 stock threshold / demand gates / crude conversion
+    are not part of the new supplies-only producer; no fake zero stock added.
+
+Source-only validation: no build, probe or window. Parent must mount/attach
+the country supply component, compile all declarations, exercise real producer
+receipts, verify atomic conservation and save/reload, then enable network.
+Detailed accounting API, additional reference anchors and acceptance oracles
+follow. None of these source notes claims a centralized runtime PASS.
+
+Boundary
+--------
+This worker owns the supply flow / convoy / consume part of daily and the
+newly authorized economic supply-production handoff, units/native/convoys.dsource,
+independent supply declarations and supply component schemas. No existing
+technology / attribute / queue production / commander / command section,
+application, Kernel, package manifest, global ruleset or world.mode was changed.
+No build, probe or window was run.
+Reference directories were read only. The parent integrates and tests once.
+
+Changes and exact integration interfaces
+---------------------------------------
+1. Independent production distributor:
+   Dillen-Game/units/native/supply_accounting.dsource
+   Library game.supply.accounting; Effect distribute_supply_production = yes.
+   Subject dillen.country. It uses the existing BOOLEAN argument protocol;
+   it does NOT add structured arguments or a new parser/Kernel operation.
+
+   Parent must mount and attach the new dillen.country.supply component from
+   country/contracts/components/supply_country.dcomponent and import this
+   operator library at the caller. No artificial event/document is required.
+
+   Before invocation, the economic producer writes production_receipt:
+     day: Integer absolute calendar day (floor(current units/units_per_day))
+     supplies, fuel: nonnegative Decimal actual output, quantized to 1/1000
+     country_base_ic_raw: nonnegative Integer denominator in raw x1000 units
+     source: nonempty String identifying the producer/source rule
+   This output MUST ALREADY HAVE BEEN CREDITED to the national stock pool.
+   Invoke the distributor in the same atomic transaction. It reallocates
+   credit, not creates a second supply/fuel output. Do not fabricate receipts
+   from missing stocks, stocks delta including unrelated changes, or totals
+   with different IC semantics. National stock keys must exist and each
+   balance must cover its claimed daily output.
+
+   Each eligible province must have current supply.province.inputs:
+     production_ic_raw: Integer nonnegative, locally modified effective IC
+                        numerator in raw x1000 units, NOT built IC count
+     production_ic_day: Integer same absolute day as receipt
+   Missing/negative/stale inputs reject the whole transaction; they do not
+   become zero. Raw national denominator corresponds to country+610 in the
+   reference; local numerator is floor(local IC * (1000+local IC modifier)
+   /1000). A producer must establish those quantities before publication.
+
+   The current capital must be owned and controlled, with an initialized
+   national stock alias. All owned provinces receive a known produced=0
+   accounting entry for that day's valid receipt (not a stock default).
+   A bounded, stable graph walk from the capital selects its ownership area,
+   independent of supply-root identity. Only this country's core provinces
+   within that area receive shares. With a positive denominator:
+     share_raw = min(1000, floor(production_ic_raw*1000/base_ic_raw))
+     delivered = floor(share_raw * floor(output*1000) / 1000) / 1000
+   Both resources use this rule. Each share consumes the remaining receipt
+   budget; inconsistent weights cannot overdraw it. Non-capital shares debit
+   the national stock and credit the SAME materialized Decimal locally.
+   A capital share stays in the existing national alias. Rounding remainder
+   also stays there. No additional credit or artificial remainder is made.
+   A zero denominator leaves the entire known credit in the national pool.
+
+   Outputs:
+     country.supply.production_receipt: original typed receipt
+     country.supply.production_distribution: supplies/fuel _output,
+       _distributed (actual non-capital debit), _retained (national remainder
+       INCLUDING capital share)
+     last_distribution_day, production_status=distributed_credited_output
+     distribution_work is cleared on success
+     province.production_day, production_source, inputs.produced_supplies/fuel
+   A repeated or backwards day rejects before any surviving mutation. No
+   extra save cache: all accounting uses persisted components. The daily
+   economic supply producer now creates this receipt from actual credited
+   output; the daily flow handoff computes the denominator and distributes it.
+
+2. Supply flow now accepts produced_supplies/fuel only with a matching
+   production_day; stale/missing receipts keep production_known=false and
+   report missing.production_receipt. Existing isolated fixtures need a day
+   stamp; the old presence-only gate is deliberately not accepted.
+
+3. Complete effective modifier contracts remain mandatory:
+   Province inputs.naval_base_efficiency is the complete NON-TECHNOLOGY
+   contribution, paired with naval_base_modifier_controller and Integer
+   naval_base_modifier_day, published from concrete current-day source sums.
+   Day must be current, controller must match, effective port level must be
+   initialized and within [0,built*1000], and technology must be catalog-ready.
+   Existing two-stage positive-domain fixed-point port formula is unchanged.
+   Old/manual port fixtures must use the real source producer, not a complete flag.
+   This task does not manufacture a complete modifier from partial sources.
+
+   Province throughput_modifier now requires throughput_modifier_day;
+   unit consumption_modifier requires consumption_modifier_day. The existing
+   event-only source calculations publish throughput_event_subtotal and
+   consumption_event_subtotal instead. They are diagnostics, not full
+   modifiers: real laws, ministers, difficulty and strategic resources have
+   known nonzero contributions. Previous event-only values cannot bypass
+   freshness checks after loading an old state. Unit base-supply/fuel/max-
+   strength providers are not overwritten.
+
+4. Naval disembark accounting inside the existing consume stage:
+   For a demand-ready carrier unit with arrival_pending, resolve its recorded
+   arrival_carrier (navy only), current land location equal to arrival_port,
+   and its actual owning country. No ancestor may remain carried. Destination
+   must be owned/controlled by that country with an initialized pool alias.
+   Source is the national pool, as for a previous sea province in 005BED80;
+   the recorded ORIGINAL embark port is NOT misused as the previous sea
+   province or debited again. Airlift, parachute and host repayment are not
+   silently treated as this naval case.
+
+   Both national stock keys and both current demands must exist/nonnegative.
+   A non-capital destination must also have both local stock keys. Amounts:
+     min(national stock, floor(max(1,floor(pool_days))*floor(demand*1000))/1000)
+   Debit and credit the identical recorded amount. For the actual national
+   alias this is same_pool_noop and both recorded transfers are zero.
+   supply.unit.carried records the arrival DEPOSIT, not another inventory.
+   arrival_day/status persist; only successful settlement clears the existing
+   transport.arrival_pending receipt. Later daily consumption debits the
+   destination normally and records drawn separately: no double credit.
+   Missing/unsupported inputs retain the pending receipt. Pending arrivals
+   participate in the union counted by unit_gaps, without double counting,
+   so a successful ordinary daily debit cannot claim receipt completion.
+
+5. Convoy creation initializes every crossing gate as blocked. Missing
+   crossing provinces/controllers keep it blocked; an existing valid
+   controller executes the previous hostility checks. It neither invents a
+   controller nor opens an unknown strait, and does not let an unrelated
+   missing controller fault all route creation. Allocation/cargo rules stay.
+
+Authoritative dependencies still requiring parent action
+-------------------------------------------------------
+A. Actual stocks. National supplies/fuel are missing in most histories.
+   Resource convoys additionally require whichever of money, energy, metal,
+   rare_materials and crude_oil are selected. No zero fallback is added here.
+   Existing province.amounts schema already defaults supplies/fuel to zero;
+   this is pre-existing Dillen content, not a newly proved historical fact.
+   The new-game formulas and their exact dependencies are recorded above;
+   parent should confirm/wire those rules, not ask for a guessed flat stock.
+
+B. Complete port / throughput / consumption modifiers. Actual strategic
+   resource effectiveness and sharing are unimplemented; normal difficulty
+   neutrality does not fill them. Full local/global infrastructure and
+   non-core partisan inputs need producers too. Known source effects include
+   prefab_ship_facilities.naval_base_efficiency=.33, supply_throughput on
+   strategic resources/ministers/difficulty, and supply_consumption on laws,
+   ministers and difficulty. Event-only sums are not safe substitutes.
+   Parent must implement the retained full producer rules or obtain explicit
+   Dillen stage policy. This worker adds neither guessed zeroes nor ready=yes.
+
+C. Daily national supply output and effective-IC distribution are now wired.
+   Actual allocation/factor, local IC inputs, and full source sums remain the
+   named upstream state dependencies described above. Mounting the distributor
+   alone is not a real production test. Daily distribution happens after
+   capital-alias assignment and before available/snapshot capture.
+
+D. Do not claim full supply for friendly/occupied/exile root ordering,
+   cross-country repayment, carrier-base / air supply, or the unexplained
+   +DA4 game-state branch. No cross-country trade/lease/AI/weather added.
+   world.mode remains untouched; only the parent enables network after the
+   real producers and actual balances pass centralized acceptance.
+
+Read-only reference evidence
+----------------------------
+Sample SHA256 a742e7ff65d90c1195f437431aa5eb4fbfdc2d1fd8ddaf7e86fcc96a0eb2ec47.
+All claims below are retained STATIC evidence, not a new process observation.
+Under hoi3_code/world_construction_2026-10-15:
+  phase_08/supply_attrition.txt I, V, VI, VII
+  phase_08/convoys.txt and phase_14/residual_quick.txt Q12
+  phase_15/open_items_final.tsv P08-01..06
+P08-05 closes +270/+274 as per-province daily production; it does not provide
+missing initial national inventories. P08-01 explicitly leaves +DA4 unknown.
+Under hoi3_code/_ghidra/export/decomp:
+  0051/0051aa80.c: supply allocation, ownership-area/core filter, raw IC shares,
+    province +164 credit / +270 daily share, remainder national
+  004f/004f19f0.c: refining and analogous +168 / +274 fuel allocation
+  005b/005bed80.c: arrival/landing supply transfer, land previous pool vs
+    national after sea; separate unexplained new/occupation branch
+  005b/005bb950.c: consume from the current pool, including scarcity ratio;
+    existing sequential ratio is retained, not changed into invented fairness
+  004a/004a75d0.c: effective port +24, controller modifier+280, technology+7C
+  004c/004c8a40.c: country backup CGoodsPool+9F8's seven fields constructed 0
+  004f/004f4de0.c: ordinary country stock is proxy-capital pool, NOT +9F8
+  0067/00678ab0.c: startup/read preparation includes additional supply passes
+  0068/0068c190.c and 0068/0068bef0.c: effective strategic resource maximum,
+    controller-based sharing prerequisites, not deposit count
+The constructor zeroes do NOT establish final post-history/post-prewarm stock.
+Existing pool-routing, difficulty-resources and modifier-inputs handoffs remain
+applicable. The old supply.txt claim that capital-area pool routing is absent
+is superseded by pool-routing.txt; do not redo or remove that completed path.
+
+Parent's consolidated acceptance checklist (NOT RUN by this worker)
+-----------------------------------------------------------------
+- Mount/attach new country supply schema, import the operator library; freeze
+  actual content and refresh affected package digests. Keep unrelated edits.
+- Real economic output -> receipt -> distribution -> flow -> convoy ->
+  disembark deposit -> consume -> save/reload. Missing producer is a gap,
+  not permission to inject an acceptance-only receipt and call it real-world.
+- Isolated distributor oracle: credited supplies=10/fuel=6, denominator10000,
+  capital IC4000 / other own-core same-area IC6000. Transfer6/3.6 to other
+  province, retain4/2.4 nationally. Outsiders get no share; add a three-way
+  rounding case, same-day duplicate, missing/negative/stale IC, over-budget
+  weights and absent/insufficient balances. Every failure rolls back bytes.
+- Naval receipt oracle: country10/8, province2/0, demand1/2, pool_days15 ->
+  transfer10/8, country0/0, province12/8 BEFORE normal consumption. Same-pool
+  alias no-op; retry does not mint cargo; missing one resource prevents both
+  deposits and retains pending. Save/reload preserves unsettled receipt.
+- Invalidate actual current-day source fields and effective port level;
+  prove no stale throughput/port capacity. Test partial event sums separately.
+- Missing crossing controller blocks only the unresolved crossing; rebind and
+  recalculate. Preserve required-ships calculation and actual pool conservation.
+- Measure actual full-map daily budget; this worker does not increase budgets
+  or claim all-map performance from an isolated accounting test.
+
+Source-only review
+------------------
+Patch formatting checked; newly added/modified supply declarations have balanced
+lexical braces. The originally unchanged economic prefix now intentionally
+contains the authorized supply producer; other daily rules were not edited.
+These checks are not parsing/runtime test results. Parent
+still owns compilation, all regressions, real window evidence and final report.
+
+2026-11-19 current source handoff (supersedes old daily-only implementation)
+------------------------------------------------------------------------
+Independent network/warmup/automatic supply convoy operators and the real
+source-driven refinery are described in supply-network-integration.txt.
+The source snapshot is not supply runtime PASS. Parent's build11/freeze5/
+85of85/window11 results precede the latest refinery and acceptance helper.
+
+Required parent-only change: at the actual daily.available_ic producer call
+game.supply.sources::record_refinery_available_ic (country, yes). Independent
+network prepare already calls refine_supply_fuel before actual distribution,
+not during startup warmup. Do not invoke refining a second time in daily.
+No new namespace beyond existing supply sources/network/warmup is needed.
+
+Current working source changes: supply_sources.dsource; supply_network.dsource;
+supply_warmup.dsource; supply_country.dcomponent; supply.ddefschema and
+supply.dstatic; these supply handoffs; and the authorized free-helper header
+apps/event_test/round9_supply_acceptance.hpp. No worker writes to daily,
+root, package hashes, manifests, main.cpp, Kernel or the reference tree.
+
+Exact remaining risks, not automatically reassigned to another round:
+- Actual normal command-budget fit for full-map warmup begin/step; no measured
+  claim, no budget escalation. The helper preserves the 131072 caller policy
+  and checks failure rollback. Normal world day remains registered at 64m.
+- Complete current eight-term crude-income producers for 004F19F0's low-crude
+  branch, especially modified home output, conversion, resource cargo,
+  vassal/loan/trade/exile accounting. No zero ledger or national stock invented.
+  Current stock-rich and cap branches are independently evidenced/executable.
+- Resource convoy creation, full redistribution/escorts, reference root
+  priority/list ordering, exile backup pool and alternate +DA4 arrival policy.
+  The first items are implementation gaps; +DA4 is explicitly still unclosed
+  in phase15 P08-01. Phase14 Q12 and phase15 already close the earlier
+  fallback, route refresh, membership and convoyed-in questions.
+- Actual supply/attribute/Triggered source completeness for each country.
+  Resolved countries may run; missing source diagnostics are not ready flags.
+  Parent's new OOB unmodeled component producer is reused, not duplicated.
+
+Stop-write handoff: parent owns source freeze, actual catalog compile, budget
+and window runs. The helper requires positive real output and consumption;
+its unobserved arrival/refinery/convoy branches remain explicitly uncovered.

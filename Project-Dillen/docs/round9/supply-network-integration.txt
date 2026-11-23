@@ -1,0 +1,407 @@
+Round 9 independent shared supply network and initialization integration
+2026-11-19 -- SOURCE IMPLEMENTATION; parent acceptance has NOT run this increment
+
+Latest incremental freeze point (supersedes the old automatic-convoy block below)
+-------------------------------------------------------------------------------
+network::enable / game.supply.network::enable_supply_network explicitly changes
+world.mode to network, sets flow_ready=no and awaits actual preparation. It is
+not a readiness claim or a test-only injected mode. No budget was enlarged.
+Parent has replaced the old daily flow/convoy/consume segment exactly once.
+Keep earlier economics, IC receipts and direct_land; they are not duplicates.
+
+New country/native/initialization/supply_convoys.dsource + .txt:
+  frozen dillen.supply.convoys::refresh (country)
+  game.supply.convoys::refresh_automatic_supply_convoys=yes
+  internal try_create_selected_supply_route=yes, selected endpoints in
+  country.supply.auto_work, never inferred from an external event role.
+Ordinary network calls this after actual flow and before convoy transport.
+Warm-up calls at iteration index 1 after national restoration. At that exact
+new-game point a still-empty convoy pool receives floor(actual basic_ic/2),
+once, with a source receipt; existing ships are not overwritten. This is the
+00678AB0 initializer branch, not the country constructor-zero assumption.
+Creation preserves real native route records, endpoint checks and the existing
+sea graph/strait declarations. It uses current overseas requests, the root
+first and then network path hop counts, and the closest eligible home-area
+port by floor(sqrt(16 * wrapped coordinate distance squared)). It subtracts
+allocated ships from the actual country.production.convoys pool. Port/path
+missing inputs are recorded; no ships or full throughput are fabricated.
+Automatic resource-return routing, complete ship redistribution/escort policy
+and the reference alternate world+DA4 branch are NOT closed by this increment.
+In particular auto_convoy_status=ready refers to the supply-route producer,
+not a claim that every reference automatic convoy policy is implemented.
+Warm-up no longer rejects an entire country merely for owning an overseas
+area. Any remaining warm-up completion claim still requires parent acceptance
+of the real route/settlement results, not just the catalog.
+
+Root score correction: 004F2B00 uses province+5C, not naval-base level.
+004A39B0 writes +5C from building modifier index 12 (infrastructure; phase07
+section 7). With the native infra scale shared by all provinces, the ordering
+is own infra plus same-area neighbors' infra. A real port must exist in the
+area before this overseas-root branch is used. The prior naval-base score was
+an incorrect inference from the old report. Friendly/overlord root priority
+and exact reference area-list tie ordering remain separate checks.
+
+Commander producer is now part of supply_demands.dsource, not commander files:
+  game.supply.demands::refresh_supply_command_inputs=yes (world)
+prepare_supply_demands calls it once before the typed-leaf demand loop.
+It traverses actual parent relations in root-to-child order, consumes
+dillen.commander.growth::refresh_land_command_range and actual static traits.
+Army-group skill reduction and trait inheritance populate unit.inputs only
+after resolved inputs; unknown leader/trait/radio inputs remain command_work
+diagnostics. Typed leaves reuse their containing formation's result, without
+an extra half attenuation. The previous two absence-only zero branches are
+removed; stale/rootless command inputs are cleared on refresh. No full-unit
+attribute refresh is hidden in this new pass.
+
+Supply_sources now projects strategic_fuel_conversion alongside the existing
+strategic port/throughput fields using the SAME effective resource producer.
+Refinery is now an actual debit/credit producer in game.supply.sources, not
+reserved fields: record_refinery_available_ic captures the real IC producer
+and refine_supply_fuel evaluates 004F19F0. Parent must call the former at the
+actual daily IC write; network prepare calls the latter once per day, after
+source refresh and BEFORE credited-output distribution. Startup relaxation
+does NOT refine or advance calendar time. Full inputs/hook are recorded in
+supply-input-collaboration.txt.
+Fuel >=99000 yields a proven zero output. Actual crude >= truncated(fuel/2)
+does not require the eight-term crude-income sum, matching the reference
+branch. Otherwise the current eight-term receipt is required; missing is NOT
+zero. The real conversion is min(floor(available_IC/2), crude) at scale1000,
+then tech refinery_efficiency and actual fuel_conversion, truncating after
+each multiply. The actual crude pool is debited and fuel credited together;
+refinery_receipt records day/source/input/output. Repeated same-day calls
+republish that receipt without refining again. The supplies-only old fuel=0
+receipt is erased until a real refining/no-refining result is known.
+Partial countries lacking this input are skipped before the distributor's
+strict validation, rather than rejecting other countries or fabricating fuel.
+
+Startup closure fixes in this source increment:
+- begin calls the EXISTING seed_supply_newgame then initialize_supply_inventory,
+  so a newly produced national pool becomes a real capital alias before the
+  readiness check; no parallel stock seed or history override.
+- Initial preparation does not repeat the source/demand refresh just performed
+  by begin. Later iterations still refresh before their actual flow.
+- Country completion requires real unit/province settlement AND the actual
+  automatic convoy producer with no source gaps, not just initialized Objects.
+- Existing refresh_unit_technology_attributes includes parent's new native
+  unmodeled-history producer. Supply does not duplicate that producer or alter
+  paid deployment components.
+
+Additional edited files in this increment: supply_country.dcomponent,
+supply_unit.dcomponent, supply_sources.dsource, supply_demands.dsource,
+supply_network.dsource/.txt, supply_warmup.dsource, this document and
+supply-input-collaboration.txt. No daily/manifests/package hash/app/Kernel or
+reference-directory edit; no worker tests, probes or builds. The current
+authorized app exception is the independent round9_supply_acceptance.hpp;
+main.cpp remains parent-owned.
+
+Scope and ownership
+-------------------
+No edits to daily.dalgorithm, Kernel, main.cpp, manifests, package digests, root
+reports or hoi3_code. This side-line introduces independent native operators
+from the existing supply/convoy/consumption code and adds real initialization
+orchestration. Parent replaces the old daily supply segment; do NOT append
+another full network call after it (that would draw/distribute twice).
+
+New files under Dillen-Game:
+  country/native/initialization/supply_network.dsource
+  country/native/initialization/supply_network.txt
+  country/native/initialization/supply_warmup.dsource
+  country/native/initialization/supply_warmup.txt
+Changed supply-only schemas/data:
+  country/contracts/components/supply_world.dcomponent
+  country/contracts/components/supply_country.dcomponent
+  country/contracts/components/supply_unit.dcomponent
+  common/static_contracts/static/schemas/supply.ddefschema
+  common/static/definitions/supply.dstatic
+Existing sources/demands/startup/accounting declarations are consumed, not
+replaced by a second stock seed. No private carried inventory is introduced.
+
+Mounting and exact entry points
+------------------------------
+Register both dsource layouts and their sibling txt documents in the existing
+country source catalog. Their patterns are initialization/supply_network.txt
+and initialization/supply_warmup.txt, so no existing file parser competes.
+Additional frozen programs:
+  dillen.supply.network::daily
+  dillen.supply.warmup::begin
+  dillen.supply.warmup::step
+  dillen.supply.warmup::finish
+
+Operator library game.supply.network:
+  prepare_supply_network=yes (world)
+  flow_supply_network=yes (world)
+  run_supply_convoys=yes (world)
+  consume_supply_network=yes (world)
+  run_supply_network_day=yes (world)
+Operator library game.supply.warmup:
+  begin_supply_warmup=yes (world)
+  step_supply_warmup=yes (world)
+  finish_supply_warmup=yes (world)
+
+Existing frozen context dependencies remain necessary:
+  dillen.supply.sources::refresh
+  dillen.supply.demands::prepare
+  dillen.supply.startup::normal_newgame
+  dillen.supply.land_access::can_transit
+  actual dillen.triggered identities imported from the full native file.
+Cross-library effects also consume game.modifier.inputs,
+game.triggered.inputs, game.technology.unit_attributes and
+game.supply.initialization. Do not replace these with a complete flag.
+
+Daily hook (parent edits daily, worker did not)
+---------------------------------------------
+After the existing actual national economic output/receipt, replace the
+continuous supply/convoy/consume region (original lines 4935-7680, immediately
+before game.defection::daily_check) with:
+  apply_effect = { library = game.supply.network
+                   operator = run_supply_network_day
+                   target = <the existing world-state context> argument = yes }
+The target is a real world entity, not country/timer. Leave subsequent
+defection and calendar scheduling in their existing order.
+Refresh sources/modifier inputs before economic output when that producer
+needs current values. The network itself refreshes modifier inputs, actual
+Triggered/strategic sources and typed demands before publishing current port
+inputs; it does not fabricate an economic receipt or allocate IC for players.
+Actual allocation is game.supply.accounting::allocate_supplies (country).
+Missing allocation/output remains production_missing, not production=0.
+
+The independent cycle enforces prepared -> flowed -> convoyed -> consumed,
+retains conservative local/national alias debits, current native port gates,
+source-ready demands, naval arrival receipts and leaf settlement.
+last_network_day prevents a second same-day ordinary draw. A partial cycle is
+still a cycle: repair missing data for a future day rather than redrawing
+already settled countries in that day. flow_ready is not a full-world PASS.
+mode is never changed by these declarations. Parent explicitly chooses
+network; missing countries/provinces/units retain diagnostics while resolved
+ones run. Do not leave every country deferred merely because others lack data.
+
+Warm-up is initialization, NOT repeated game days
+------------------------------------------------
+Before ordinary time advancement, use the actual world, modifier/history/OOB
+state and explicit network mode. begin requires current calendar units equal
+origin_units, zero ordinary supply days, no ordinary network day, and no
+previous warm-up iterations. It refreshes the real sources/demands, calls the
+existing idempotent normal_newgame seed, then prepares topology.
+It neither increments tick nor calls the whole daily algorithm.
+
+Existing national seed is 004D6230:
+  D = 30 + 5 * max(2, 12 - months_at_war)
+  supplies/fuel = actual summed unit daily demand * D, in existing fixed point.
+Explicit history members retain the already-approved Dillen precedence.
+startup_applied/source metadata are preserved. Missing OOB/demand/war dates
+are not a reason to inject flat national zeroes.
+
+Only missing initial province-production counters are initialized from the
+proved pre-relaxation constructor baseline (00494700, +270/+274 = 0).
+This is not a daily output receipt, and does not alter national or province
+stock amounts. Switching to ordinary network clears that baseline's freshness:
+a real dated economic receipt/distribution must produce daily output.
+National initial stock and local after-relaxation inventory remain distinct.
+
+Each actual iteration:
+  snapshot actual selected national pools;
+  flow with real current requests, stock snapshots and throughput;
+  run eligible existing convoys and unit draws at the same calendar instant;
+  restore existing national resource keys ONLY when the capital-root/alias
+  condition holds; retain other provinces' changes.
+The signed restoration is accumulated per country in warmup_restored.
+This is explicit initialization accounting, not ordinary-day free supplies.
+No missing national member is created by snapshot restoration.
+Ordinary days/convoy last_day are not incremented by warm-up.
+
+Call step while warmup_active=yes and iteration<iterations. Each invocation
+is an atomic supply iteration using the existing effect budget. Do not move
+the clock between begin/step/finish. Saved counters/snapshots are ordinary
+authoritative components; finish cannot rerun and normal days cannot reseed.
+No worker changes an execution budget; measure actual costs centrally.
+
+Reference loop bound:
+  N = min(max world network distance, 500) + 2.
+The two constants are explicit supply Definition fields. We do NOT replace N
+with a per-country guessed count. Missing distances do not equal zero:
+  - any proven distance >=500 establishes N=502 despite other missing values;
+  - otherwise every relevant owned land node must have a proved distance;
+  - if not, only the proved lower-bound iterations execute, then
+    awaiting_global_distance / partial_waiting_global_distance is recorded.
+That is an incomplete initialization, never a claimed full reference warm-up.
+warmup_active becomes false at that boundary so it does not globally prevent
+ordinary explicitly selected network operation. Correct missing sources and
+restart from the pre-warm-up world for a complete initialization; do not
+restart the seed over a partially played world.
+
+Per-country eligibility and completion
+-------------------------------------
+Country warmup_status is running, missing, completed,
+missing_runtime_settlement or partial_waiting_global_distance.
+warmup_missing contains exact categories/typed affected-province or unit refs:
+stock_seed, acting_capital, exile_pool, unit_manifest, unit_demand,
+province_sources, automatic_convoys, fallback_source, settlement.
+Country diagnostics are mirrored under its source_tag in world.warmup_missing.
+An absent officer pool is NOT an added warm-up gate. Territoryless exiles or
+countries with actual typed units are audited, not silently counted complete.
+
+Only running countries participate in warm-up stock draw/restore or convoy
+dispatch; unresolved countries cannot receive guessed supply. Ordinary
+network continues using its own actual per-source gates rather than this
+warm-up classification. Finishing requires actual leaf settlement and owned
+province inventory_initialized, not just successful preparation.
+world.warmup_completed is true only with no recorded source/runtime gaps.
+partial_completed explicitly means SOME real countries completed.
+The lower-bound case is not completed.
+
+Final zero-satisfaction formation transfer uses real shared pools:
+  min(country stock, formation daily demand * pool_days)
+is debited nationally and credited once to the actual non-alias destination.
+It is only enabled for an owned domestic destination, fresh real demand and
+the pre-play initializer. Same physical alias is not credited again.
+It records supply.unit.warmup_receipt, not a private carried stock.
+Existing arrival_pending/carried remain ordinary arrival accounting.
+
+Shared consumers remain:
+  province.inventory_initialized / amounts.supplies
+  capital_alias + alias_initialized + pool_country -> national amounts.supplies
+  unit.demand_known + demand_day + demand.supplies
+  static dillen.supply.native.pool_days = 15.
+No stock freshness timestamp requirement is added. Calendar day calculations
+promote units to Decimal before division/floor, including copied convoy dates.
+
+Evidence and limits (retained static analysis, not runtime observations)
+---------------------------------------------------------------------
+Sample SHA256:
+a742e7ff65d90c1195f437431aa5eb4fbfdc2d1fd8ddaf7e86fcc96a0eb2ec47.
+Reference entry: hoi3_code/CURRENT_INVESTIGATION.txt, phase_08/supply_attrition,
+phase_05/units_movement_supply, phase_14/residual_quick Q12,
+phase_15/open_items_final P08-01/P08-02. Detailed source lock is retained in
+supply-land-access.txt section 4. All addresses below refer to that sample.
+
+- 0065A2B0 -> 004D6230: actual normal-newgame reserve producer, not constructor.
+- 00494700: province shared pool/counter construction; zero is pre-relaxation.
+- 00682C20 + 00678AB0: max-distance loop bound, same-time repeats, per-country
+  national snapshots/restoration; no ordinary-calendar advancement.
+- 005BED80 and 005BB950: arrival moves between real pools; consumption debits
+  the same shared pools. Unit +FC/+100 are satisfaction, not private stock.
+
+Concrete source/integration blockers still in R9 (not silently reassigned):
+1. Assigned-leader command/range/trait producer is implemented above; actual
+   missing commander, skill, static trait or radio sources remain per-unit
+   diagnostics. Source existence alone is not full-world runtime acceptance.
+2. Overseas auto-convoy initialization at iteration 1:
+   00678AB0 calls 004FDF40, 004FE7E0, 004FD750 and conditional country+60C/2.
+   The supply-route automatic producer is implemented above. Resource routes,
+   full redistribution and escort allocation are still implementation gaps,
+   not an unproved claim about the reference. No inferred ships/full capacity.
+3. Exile backup pool and invalid acting-capital selection:
+   004F4DE0 / 0042F100 are not a universal declared-capital alias. Existing
+   valid domestic capital aliases run; incompatible cases remain missing.
+4. 005BED80 foreign/no-previous branch and 0049E020 +DA4 policy:
+   P08-01 remains unclosed; no invented country/rebel conversion or default.
+5. Source/port inputs missing for a particular country/province (real Triggered
+   conditions, strategic sharing, radio/traits, actual production allocation)
+   remain their existing field-level diagnostics, not a global deferred mode.
+6. Correction to the old handoff: 0047E6B0 itself IS CLOSED (P08-02, Q12):
+   count +50=0 returns 0; otherwise first +48 port-list entry's province ID.
+   Old fallback_stable_id without any port was not this rule. Independent
+   network disables that false root and reports no_reference_supply_root;
+   it does not claim the reference function is unrecovered.
+7. Refining's actual eight-term CRUDE income ledger remains incomplete for the
+   low-crude branch. See the implemented independent branch and hook above.
+   Constructor 004C8A40 clears the slots; this is not evidence their post-
+   warmup/daily value stays zero. 004C6C30 writes convoyed-in; 004F1F50 and
+   004A6EB0 materialize home output; 004F0CC0 writes conversion accounting;
+   004F25E0 writes vassal transfers. Daily raw province totals do not replace
+   these producers. No fabricated eight-term zero ledger was installed.
+8. Phase15 recheck: P08-02 (fallback), P08-03 (route refresh), P08-04
+   (convoyed-in), P08-05 (province daily allocation), P08-06 (list membership),
+   and P07-15 (+904 vassal transfers) are CLOSED. P08-01 +DA4 stays unclosed.
+   Resource convoy weighting P08-16 is algorithmically closed by Q12, but its
+   two ratio/weight define names remain unresolved there. Do not relabel
+   already evidenced behavior as an open reverse-engineering task.
+
+Parent concentrated acceptance (not executed by worker)
+------------------------------------------------------
+- Freeze actual catalog with added fields/programs and current package hashes.
+- Inspect actual ready/missing countries at 1933/1936; use a genuinely ready
+  country, not a hand-filled stock fixture, for source-driven acceptance.
+- begin/step/finish: tick, world date, unrelated economy/research/queues and
+  ordinary supply-day counter unchanged. National restoration receipt matches
+  actual differences; non-capital inventory changes reflect the real network.
+- Save after an iteration, reload and continue the SAME steps; compare final
+  authoritative pools/receipts. Re-running finish or reseeding played worlds
+  must reject. A missing country must not prevent another ready one running.
+- Actual production receipt -> allocation/distribution -> flow -> convoy ->
+  arrival debit/credit -> consumption -> query/shared-pocket read -> save/reload.
+  Assert no double debit from leaving old daily supply code enabled as well.
+- Delete/invalidate a real dependency in an isolated restored acceptance world:
+  no made-up zero, no full-stock/satisfaction flag, exact source gap retained.
+- Existing known missing states are NOT a reason to claim full-world PASS.
+  Runtime/performance results and root report remain solely parent's output.
+
+Executable concentrated helper (source added, NOT RUN)
+----------------------------------------------------
+Project-Dillen/apps/event_test/round9_supply_acceptance.hpp exports
+dillen::apps::CheckRoundNineSupply(session, compile, normalPolicy, ostream).
+Its compiler callback has the agreed effect/subjectType/library signature;
+five native scripts are compiled once and reused. Parent adds include/call.
+It copies and restores the real session; there is no test inventory, topology,
+clock edit or synthetic production receipt. It invokes native enable, begin,
+same-time step repetitions and finish, verifies real national restoration,
+late-budget rollback and step replay, then advances the actual scheduler to
+the next calendar day and checks positive production/distribution/consumption,
+duplicate-day rejection and full same-input reload replay. Missing countries
+are printed; no actually ready country, unknown global distance or zero actual
+production/consumption is a FAIL, not a placeholder pass.
+All explicit calls use the caller's unchanged normal command policy (131072
+in the parent window); actual scheduled day uses the unchanged registered
+world policy (64m), not a helper override. Full-map begin/step command-budget
+fit has NOT been measured. If over budget, this helper rejects and checks
+rollback rather than raising the limit. That is still a real runtime blocker
+for normal interactive warmup, not closed by source or catalog validation.
+Observed route counts do not prove cargo transport, and absent arrival or
+positive refinery observations are explicitly uncovered. Existing atomic
+pool-routing tests remain necessary. No claim of whole-world R9 completion.
+
+Parent mount checklist, checked against current workspace before integration
+-------------------------------------------------------------------------
+1. Daily: add exactly one apply_effect immediately after the real non-default
+   available_ic assignment in daily.dalgorithm (currently line 1616):
+     library = game.supply.sources
+     operator = record_refinery_available_ic
+     target = country
+     argument = yes
+   Do NOT put it after the default reset (currently line 1438). The existing
+   guarded run_supply_network_day call (currently line 4945) is already present;
+   keep it once. Refining is already inside prepare_supply_network.
+2. Root/imports: required namespaces network/warmup/convoys and source/demand/
+   startup context requirements are already present in native_world.druleset.
+   No new namespace/template/schema include is needed for this final slice.
+   country/native is imported recursively; supply rules use existing common
+   static contracts/definitions. Re-freeze changed contents/package digests.
+3. Startup is NOT automatically enabled by current root: world.mode is still
+   explicitly deferred, and initial_world_programs only invokes the small
+   supply initialization::network status initializer. An actual startup entry
+   must orchestrate native network::enable -> warmup::begin -> warmup::step
+   until the source-derived count -> warmup::finish AFTER real history/unit/
+   technology/modifier/commander initialization. begin already refreshes real
+   sources/demands, invokes the existing stock seed and inventory alias producer;
+   do not add a second seed or simulate warmup by advancing ordinary days.
+   Global command-budget fit remains unmeasured; do not auto-enable everywhere
+   or silently raise 131072 just because the namespaces freeze.
+4. Entity/schema mounts: country table already attaches country.supply;
+   world entity attaches supply.world; root attaches supply.province; OOB layout
+   and runtime_node template already attach supply.unit. Updated fields keep
+   those types/version 1. No additional entity or component attachment requested.
+5. Movement: no new mount requested. Existing movement records arrival_origin,
+   arrival_origin_known and arrival_pending; network consume owns settlement.
+   Do not call consume twice or reinterpret arrival receipt as private stock.
+6. Helper: include event_test/round9_supply_acceptance.hpp and invoke
+   apps::CheckRoundNineSupply(Session(), compilerCallback, Policy(), output).
+   Callback is exactly (effect, subjectType, library) -> transaction, e.g.
+   CompileCountryEffect(effect, "", subjectType, library). This helper adds no
+   probe target and does not access main private functions directly.
+
+Worker writes are frozen for parent integration. No builds/probes/tests run.
+Source-ready delivery is not proof of normal-budget full-map warmup, actual
+transport arrival coverage, complete low-crude income accounting or worldwide
+ready status. Those precise remaining items are listed above, not deferred
+silently or converted to default stock.
+

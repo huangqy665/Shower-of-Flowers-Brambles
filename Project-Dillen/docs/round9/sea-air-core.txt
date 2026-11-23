@@ -1,0 +1,301 @@
+Round 9 sea-air core continuation -- integration checkpoint
+2026-11-19, Asia/Shanghai
+
+Status
+------
+Continuation: sea-air-frame-handoff.txt describes the later guarded air encounter
+and air-supply suspension/resume changes plus the new window acceptance header.
+This file's primitive-only interface inventory below is the earlier checkpoint,
+not a claim that the new public air/advance contexts have already passed tests.
+Source implementation only; NO worker build, probe, test or live target run.
+Parent already mounted the return lifecycle. Do not mount it a second time.
+This checkpoint is NOT a complete sea/air battle manager or full round nine.
+The files below execute stock movement / target selection / real damage; they
+do not replace missing encounter and correction producers with success flags.
+
+Write set in this continuation
+------------------------------
+units/native/air_supply.dsource
+units/native/air_supply.txt
+units/contracts/components/air_supply.dcomponent
+units/native/sea_air_combat.dsource
+units/native/sea_air_combat.txt
+units/contracts/components/sea_air_combat.dcomponent
+units/contracts/static/schemas/sea_air_rules.ddefschema
+units/static/definitions/sea_air_rules.dstatic
+Project-Dillen/docs/round9/sea-air-core.txt
+Project-Dillen/docs/round9/sea-air-lifecycle.txt (cross-reference only)
+
+All units paths above are under Dillen-Game.
+No daily, app, manifest/digest, existing movement, land combat, reference,
+commander-growth, supply-network or root report edit in this continuation.
+
+A. Airborne supplies: actual consumers
+-------------------------------------
+Binding game.force.air_supply, file pattern native/air_supply.txt.
+Component dillen.force.air_supply v1 belongs on actual force nodes (historical
+OOB and runtime-node assembly). Inactive empty cargo is a new mission's state,
+NOT a default country/province stock or supply satisfaction.
+Static type dillen.sea_air.rules, definition dillen.sea_air.native, both v1.
+
+Frozen programs:
+  dillen.force.air_supply::start
+    subject force.node; roles actor country, destination map.region,
+    world world.state, each exactly_one.
+  dillen.force.air_supply::advance
+    subject world.state, invoke=explicit, no roles.
+
+Hourly apply after ordinary movement, and after the existing return observer:
+  apply_effect = { library = game.force.air_supply operator = advance_all
+                   target = <world binding> argument = yes }
+Do not call it per country or per force in addition to its own filtered loop.
+
+Start requires:
+- Existing native air_move eligibility, real base equal to actual departure,
+  one country owner/no rebel owner, distinct destination, source-ready actual
+  effective transport capacity. It neither substitutes a country for a rebel
+  nor uses integer cargo slots as airborne supplies capacity.
+- Existing initialized province pools and, for a capital alias, the actual
+  referenced country's supplies/fuel keys. Defaults alone do not pass.
+- Current world's completed network day, consumed stage, not warmup, and
+  prepared/flow_processed destination with request/used values.
+- No unfinished previous payload. A repeated start cannot overwrite cargo.
+
+00595490 behavior implemented:
+- Each of supplies and fuel independently loads
+    min(max(target.request - target.used, 0), effective_capacity * 0.5).
+  It adds that requested amount to the departure request BEFORE stock clamp,
+  then clamps payload by actual stock and debits that same authoritative pool.
+  Supplies+fuel do NOT share a single capacity cap in this reference function.
+- Capital pools read/write country.stockpiles.amounts; ordinary provinces use
+  supply.province.amounts. Snapshots are invalidated on mutation. It never
+  creates national stock, overwrites unrelated resource keys or uses a stale
+  cached available amount as authority.
+- Empty loads remain waiting_supply. Retry at most once per calendar unit.
+  A nonempty payload gets the existing air route execution (same geometry,
+  speed/range/path guards) in the same transaction as the debit.
+- Actual location == target credits the real target pool, stores a delivery
+  receipt and clears payload exactly once; delivery does not fake convoy
+  arrival receipts. Then the existing return lifecycle is requested.
+- Owner changes/missing sources preserve cargo with a diagnostic rather than
+  refunding, discarding or granting stock. Save contains phase, issuer,
+  departure/target, cargo, request/delivery receipt, and last_units.
+
+Actual current restrictions, not implicit support:
+- Existing air_move requires a friendly eligible airfield destination.
+  This increment deliberately does NOT turn old can_air_transport=false true.
+  Non-airfield aerial resupply, carrying troops and paradrop are not delivered.
+- There is no automatic repeated sortie/end-date/day-night schedule yet.
+- Arendt must confirm the shared request/used and snapshot interface before
+  mounting for actual network acceptance. Source pointers are phase08
+  supply_attrition.txt (+1A8 current request, +1F8 current throughput) and
+  decomp/0059/00595490.c. This is not a guessed private unit inventory.
+- Intercepted/destroyed carriers and changing/cancelling payload orders still
+  need the battle/order manager's explicit consumer; do not report those cases
+  as passed just because the standalone delivery works.
+- Movement copying is the same declared air_order execution extracted in the
+  return checkpoint; any later routing fix must update this extraction too.
+
+B. Actual air/naval damage and target consumers
+---------------------------------------------
+Binding game.force.sea_air_combat, pattern native/sea_air_combat.txt.
+Component dillen.force.sea_air_combat v1 on force nodes, also usable on a
+formation for temporary fleet aggregation. No world/country/province default
+combat inputs are introduced. NO public engage success command is exposed.
+
+Internal effect operators:
+  refresh_static_flags(source leaf, yes)
+  refresh_naval_stacking(navy formation, yes)
+  select_air_target(wing, yes)
+  fire_air(wing, yes)
+  fire_naval(ship, yes)
+  settle(wing or ship, yes)
+  remove_recorded_loss(wing or ship, yes)
+
+All use same-transaction apply_effect, existing dillen.combat.random,
+existing dynamic integer-range budget and actual force.military pending fields.
+
+Actual prerequisite interfaces:
+- paid_effective_ready, paid_definition, paid_components and actual
+  paid_effective_attributes must match the live definition/components.
+  Historical/component gaps do NOT receive raw-definition or zero fallbacks.
+- Battle-side producer supplies engagement (nonempty stable identity string),
+  the actual enemy wing references in opponents, and opponents_units=current
+  calendar units. This is a real side-membership contract, NOT arbitrary
+  all-world enemy scanning. Current selector rejects >1024 candidates.
+- Modifier producer supplies inputs.attack_efficiency, inputs_units=current
+  calendar units, attribute_snapshot=the actual paid_effective_attributes
+  consumed by that profile. Missing/stale/mismatched profiles reject firing.
+  Do not stamp inputs_units to work around missing weather/traits/mission rows.
+- Actual target selection supplies target and target_units. Air selector here
+  supplies them; the naval detection/range selector is still required.
+- Naval scene producer supplies convoy_attacker/convoy_defender booleans,
+  submarine_attack trait value. No absent trait becomes zero by this API.
+
+Implemented producers:
+1. refresh_static_flags reads only the selected frozen Definition keys
+   is_cag/is_bomber/is_sub. Explicit absent=false is source-backed:
+   005A3510 initializes packed bytes +30..+37 (word +30=0, +34=0x10000);
+   +32/+37/+31 are zero, and 005A3C80 sets authored true flags.
+   An absent/wrong Definition is still an error, not a false flag.
+2. refresh_naval_stacking requires a real nonempty navy whose ships all have
+   effective hull. It computes min(.8,max(0,sum(hull)-16)*.04), writes the same
+   side_stacking to each actual ship and stamps stack_units. It does NOT
+   stamp the other profile inputs as complete.
+3. select_air_target refreshes the real country's technology aggregate and
+   requires initialized/catalog_ready and no missing Definitions.
+   It collects current valid opponent wings once, excluding pending-killed
+   members, retains a still eligible old target, otherwise uses the source
+   formation's actual assigned commander skill and two real technology fields:
+     focus = skill*.01 + bomber_targeting + fighter_targeting
+     random branch iff rand[0,99] > trunc(focus*100)
+     best weight = priority * (.01*(max_strength-strength)+.25)
+                   * (1 + matching bomber/fighter_targeting).
+   Missing actual commander rejects NEW selection; no unresolved leader is
+   silently made skill 0. Leaderless authoritative-null support is outstanding.
+   Candidate ordering is the supplied stable side list; its producer must
+   supply unique actual references. This is not arbitrary best-target AI.
+
+Implemented damage:
+- Air and naval stochastic fractional shot count, fixed capped avoidance,
+  discrete dice and criticals using the existing transaction RNG.
+- Air CAG damage modifiers. Naval stacking dice increments, target hull
+  division, convoy defender scaling, submarine attack selection.
+- Stop shooting a pending-killed target. Append pending damage, not immediate
+  one-sided losses. No second damage ledger replaces force.military.
+- First fire per calendar unit creates shots/hits/criticals/target/engagement
+  receipt; repeated same-frame fire does not consume additional RNG.
+- After BOTH sides fire, settle applies min(pending*.01,current), clears pending
+  and records actual strength/organisation loss, timestamp and unit key.
+  Already-settled frames cannot be shot again by these consumers.
+- strength < .1 sets destroy_pending. Parent history/XP captures actual
+  settlement before assigning loss_recorded_units=current units; only then
+  remove_recorded_loss destroys the actual leaf via generic entity destruction.
+  This guard is not a fake record producer.
+
+Required parent execution order for a real combat frame:
+  actual encounter/side memberships -> fresh real attributes/modifiers ->
+  refresh_static_flags for all leaves -> naval stacking for each fleet ->
+  select_air_target or actual naval detection/range target producer ->
+  fire both sides in deterministic order -> settle both sides ->
+  history/XP callbacks -> recorded death removal ->
+  defeat/retreat / routed return.
+Do not interleave settle before the other side fires.
+Existing land battle functions and land XP formulas must not be called on
+naval/air leaves just to make this sequence appear wired.
+Current global land algorithm enumerates all dillen.battle: an independent
+sea/air manager needs a distinct compatible type/gate and must be visible to
+ordinary movement/transport "in battle" checks. This worker has not changed
+that shared manager or pretended current return mounting solves it.
+
+C. Retained evidence follow-up: old gaps actually closed
+------------------------------------------------------
+All following are STATIC findings from retained exports and readonly original
+binary. Executable SHA256:
+a742e7ff65d90c1195f437431aa5eb4fbfdc2d1fd8ddaf7e86fcc96a0eb2ec47.
+No writes to hoi3_code, no new runtime experiment.
+
+1. Focus fields are resolved, NOT still a user-rule question:
+   field_dict/all/00537db0.tsv + decomp/0053/00537db0.c:
+   token58A bomber_targeting -> +C8 (case at 0053854F);
+   token58B fighter_targeting -> +CC (00538582);
+   token510 targeting_choice -> +74, 511 targeting_chance -> +70.
+   005AC3C0 reads these offsets; 0056D500 applies the extra per-target factor.
+   country/native/initialization/technology_effects.dsource already initializes
+   and aggregates these scalar fields; reuse it with its readiness checks.
+
+2. Daylight table is resolved, NOT missing:
+   VA0170C8B0, PE .data raw file offset0130B8B0, 12 signed Int32 values:
+   [-6000,-3000,0,3000,6000,12000,6000,3000,0,-3000,-6000,-12000].
+   These are fixed-point multipliers [-6,-3,0,3,6,12,6,3,0,-3,-6,-12].
+
+3. Province+388 producer is resolved, but map coordinates must remain honest:
+   004963F0 computes raw fixed-point
+     trunc(max(0,mapProvince+60-trunc(mapHeight/2))*1000
+           /trunc(mapHeight/2)).
+   Listing00496410 is JNS and 00496412 XOR EAX,EAX. This is a one-sided clamp,
+   NOT abs(y-midpoint); do not silently "correct" the reference.
+   004917A0 initializes +60 from bounding-box center Y (+84 + +8C/2).
+   +64/+68 are unit X/Y, initially bbox center, later overridden by actual
+   positions.txt unit/label data in 0048FBB0 and setters such as 004AB2E0.
+   +A2 = (height/2 <= unit_y).
+   004A7390 local_hour=(trunc(unit_x*24/mapWidth)+12+world_hour)%24;
+   if !+A2, month_index=(month_index+6)%12.
+   shift=trunc(trunc(raw_lat*month_multiplier/1000)/2/1000);
+   day interval is inclusive [6-shift,18+shift], otherwise night.
+   Preserve signed truncation, not negative floor or Integer rounded divide.
+
+4. D08's 00588BC0 mode sentence is reversed:
+   Listing00588CB7..00588CD9 and decomp00588BC0 show:
+     mode0 + night -> cancellation-at-base or 005878C0 return, returns false;
+     mode1 + day   -> same;
+     otherwise allowed (true).
+   Thus mode0 permits DAY, mode1 NIGHT, other mode both.
+   It compares actual location to BASE, not command target, in the cancel/return
+   branch (vf of unit+98). 0058A5E0 caller observes return state.
+   Do not copy the old summary's "mode0 executes at night" into content.
+
+5. Existing Dillen map facts:
+   province_content_emitter.cpp:972..1008 writes area centroids
+   center_x=center.u*mapWidth / center_y=center.v*mapHeight,
+   plus province bounding-box extents width_pixels/height_pixels.
+   Those are NOT bbox center/unit positions/global map height.
+   We must not use height_pixels as mapHeight, read another raster into the
+   military module, or call centroid the original bbox center.
+   Exact reference-compatible input needs authoritative same-map importer to
+   export global height, bbox-center Y and resolved unit X/Y (orientation
+   explicit); OR parent/user explicitly chooses Dillen centroid semantics.
+   This integration decision is the minimal current geography question.
+
+D. Still genuine unclosed / unintegrated work
+-------------------------------------------
+- Battle encounter creation, side membership, complete modifier rows, naval
+  detection/current_distance/range positioning, defeat/retreat/return driving,
+  history/battlecount/XP handoff are not completed by the above firing library.
+  The formulas are largely evidenced; these are concrete implementation/input
+  gaps, not a claim that the entire original battle system is unknowable.
+- Herschel's commander trait Schema currently exposes xp_gain only. Needed
+  naval/air numeric rows include submarine_attack, spread_out, experience_bonus,
+  out_of_supply_modifier, night_attack and bombing-specific naval_attack /
+  tactical_attack / defender_softness. Extend the SAME trait registry, not a
+  second import/default-zero lookup. Commander gain remains Herschel's sink.
+- D08's vague target/end-date gaps were already closed: explicit command target,
+  SetOrder005E1F90 command+78 -> order+2C. They are NOT current unknown rules.
+  Start/stance thresholds 0058A090 are evidenced; actual order scheduling,
+  active end-date and day/night consumer still need implementation after the
+  same-map coordinate interface above is settled.
+- Troop loading 005E4750/005D0920 and drop00590C60/005D0AA0 require following the
+  actual carrier capacity, landing eligibility and loss cleanup paths. This
+  checkpoint neither fills can_air_transport nor labels air supplies as troops.
+- Distinguish user policy from source facts: no user needs to invent already
+  recovered dice, focus or month constants. Ask only the concrete geometry/
+  reference-bug adoption choice if necessary, not another general scope cut.
+
+Parent concentrated acceptance inputs (worker did NOT run)
+---------------------------------------------------------
+Air supplies:
+- Actual ready transport air formation at its real base; current completed
+  network day; target with unmet request and an eligible real airfield.
+- Freeze command query, stock prestate, destination request/used, capacity,
+  route coordinates. Start -> source debit/request; move -> actual target
+  credit once -> routed return. Conservation of held+source+target amounts.
+- Empty source waits (no fictional stock); partial stocks clamp each payload;
+  capital alias never credits/debits province mirror as an independent pool.
+- Missing demand/day/stock/capacity rejects or waits with cargo preserved.
+- Save while loaded/outbound/delivered/returning; repeat same units no duplicate.
+- Unsupported non-airfield/troop/paradrop input remains rejected.
+
+Combat primitives versus integrated combat:
+- Use truly source-ready effective attributes and actual frame producers;
+  missing trait/modifier/owner/leader does NOT get test-written zero to claim
+  real-world acceptance.
+- Parent may separately use a labelled isolated formula fixture to exercise
+  dice endpoints, fractional shots, critical strength-only multiplication,
+  CAG/hull/convoy scales, zero attacks, pending-kill stop, symmetric settlement,
+  <.1 loss, double-call guards, rollback and save/RNG continuation.
+- Such an isolated formula result is NOT a gameplay encounter PASS.
+- After actual side/profile integration, verify hostile actual formations,
+  original GUI/map hooks, disabled movement while in combat, loss record then
+  destruction, defeat and real return. These are still required before the
+  parent can mark naval/air round-nine combat complete.
+

@@ -1,0 +1,166 @@
+第九轮军品／现役升级／改装集中交接
+日期：2026-11-19
+状态：本子任务源码切片已交接，停止写入；未运行构建、冻结、探针或测试。
+父反馈：第一次集中C++构建已完成；helper局部province遮蔽警告已改为ownedProvince。
+内容冻结及runtime结果尚未取得。不得把源码存在、旧回归85/85或缓存部署通过当作本切片验收。
+
+一、当前独占写集
+Dillen-Game/units/native/modernization.dsource
+Dillen-Game/units/native/refit.dsource
+Dillen-Game/units/contracts/components/country_modernization.dcomponent
+Project-Dillen/apps/event_test/round9_production_acceptance.hpp
+Project-Dillen/docs/round9/modernization.txt
+未改unit_attributes缓存、daily、movement、root、main、manifest、Kernel或参考目录。
+父此前确认缓存后的正常部署122260/123086通过；本批没有再次改缓存，也未提高预算。
+
+二、父必须集成的项目（准确边界）
+1. root/template/movement：无新增挂载。
+   复用已有game.military.modernization、game.military.refit库和已有native/*.txt输入。
+   没有新增命名空间、原生输入文件、模板或关系；现有force.modernization组件不变。
+2. Schema：已有dillen.country.modernization version=1追加：
+   pricing_work:Object，默认空对象；refit_completion_discarded:Boolean，默认no。
+   所有现有国家已挂该组件，毋须增添实体/模板引用；父需按新schema重新冻结、启动新世界。
+   不把旧schema的进程或旧source digest当作新目录验证结果。
+3. 现有daily挂钩无需改名：
+   apply_refit_quote=yes现在内部执行reprice_refit，再写实际cost/Decimal duration。
+   scale_refit_practice=yes保留原位置（reserve实践处理之后、knowledge增加之前）。
+4. 唯一新增daily挂接：game.military.refit::check_refit_completion，country主体。
+   在daily.dalgorithm原约3011行，military的progress >= duration成功分支中，
+   在遍历parts发放实践、追加ready_military、增加next_id、扣remaining之前：
+     apply_effect = { library = game.military.refit operator = check_refit_completion target = country argument = yes }
+   随后把该分支原sequence全部实际完工effects包在：
+     effect_block = {
+       scope = { root = named context = country }
+       trigger = { compare = {
+         left = { field = { source = component component = dillen.country.modernization name = refit_completion_discarded context = country } }
+         op = eq right = no
+       } }
+       sequence = { 原有parts/实践/完成条目/remaining/经验收尾，保持原顺序 }
+     }
+   不用require_trigger：合法丢弃应跳过正常完工，不是回滚丢弃事务。
+   check_refit_completion每次先清标记；非改装项目不改状态。
+   改装必须remaining=1、真实progress>=Decimal duration、actual_source_destroyed=yes，
+   且实际owns_region数为0，才记丢弃收据、state=discarded_country_without_territory、remaining=0。
+   外部现有remaining>0才回队列的尾部自然不保留它。此路径不退IC/人力、不授实践、不造部署。
+   不移到每日入口，不按active=false提前清空全部队列；已证的是完工时无领土丢弃。
+   父尚未接这段前只能称“完工清理operator及独立边界用例已写”，不能称daily清理已接线。
+5. header无额外CMake源文件：
+   main文件作用域包含round9_production_acceptance.hpp，并在现有runCheck挂：
+     apps::CheckRoundNineProductionAcceptance(Session(), compileCallback, Policy());
+     apps::CheckRoundNineModernizationAcceptance(Session(), compileCallback, Policy());
+   compileCallback(effect,subjectType,library)返回CompileCountryEffect(effect,"",subjectType,library)。
+   两函数均在namespace dillen::apps，接受：
+     host::StandaloneSession&，
+     const std::function<kernel::AlgorithmSemanticContextTransaction(
+       const std::string&, const std::string&, const std::string&)>&，
+     const kernel::AlgorithmExecutionPolicy&，std::ostream&（默认std::cout）。
+   helper自有round9_production_detail，无main private依赖；同脚本/主体类型/library只编译一次，
+   保存重载及重复提交复用同一缓存；不覆盖正常policy或scheduler既有配置。
+
+三、已写的实际行为
+A. 共享现有价格实现，不另写“近似价”。
+price_prepared_design保留原force活体、唯一owner、非流亡及来源门禁；
+把已准备work交给新price_country_design(country)，随后取回并清pricing_work。
+原有千分截断、科技/实践、预备役和来源检查整段移动复用，非复制另一套公式。
+calculate_refit_discount同样把原cost/time/practice折扣与截断段抽为共享country计算。
+原quote_refit经过该函数，前后保留原force状态和原country.refit_work，不治疗现役伤损。
+
+B. 在建改装动态重报价。
+reprice_refit读取真实projects.work的一件项目及提交时保存的old/new quote。
+严格核对实际part.definition和component_levels等于已付目标设计。
+使用当前国家科技/实践/法律/任职/难度来源重新计算两种设计的价格，
+但不把后来研发的等级免费装入已付组件，不改变progress、经验或提交时旧兵力抵扣比例。
+再用同一折扣实现更新quote.cost_raw/time_raw/practical_ratio_raw、来源及实际时间，
+status=construction_repriced。缺部长、未就绪科技或缺修正仍严格拒绝。
+现有apply_refit_quote在投入前调用，不增加单独日循环或第二套进度。
+这不声称已实现参考程序所有全队列vf+38即时重报价通知；当前是现有daily消费前重报价。
+
+C. 原编制稳定身份与部署。
+submit_refit保存original_parent:Entity<dillen.force.node>；parent_key/kind只用于说明和类型核对，
+不再以可能重复的key/name决定归属。旧叶节点仍真实销毁，取消仍不恢复它。
+修正deploy_refit旧错误：game.production::deploy_unit保留completed并标记deployed，
+本包装现在要求唯一匹配的deployed结果，不再断言completed被删除。
+实际付费部署后，return_refit_to_parent按保存的父身份及当前国家归属选取原编制；
+要求同省、唯一owner、非rebel双owner、原kind一致，并复用现有can_reparent的完整谓词
+（仅把显式actor/parent角色换为已选命名上下文，保留战斗/载运/行军/层级门禁）。
+合法则在同一事务移交新叶parent边、使原父transport.weight_ready失效、
+删除新建临时空编制，并把completed.unit写为原父；不是复活已销毁旧叶。
+新建临时编制通过已存在graph start=goal的单节点路径定位，不为定位再扫全体国家部队。
+原父消失、变更owner或不满足既有门禁时保留已部署的新编制，
+refit_return=original_parent_unavailable_or_ineligible；绝不按同名节点替代或造原父。
+原父回归成功记录refit_return=original_parent，保存、重载、重复部署均沿用真实completed台账。
+
+D. 现役付费升级
+既有enable/quote/reserve_upgrade_budget/advance_upgrade_component/advance_unit_upgrades/
+release_upgrade_budget保留；没有新增自动全国分配策略。
+本批共享价格入口仍保留其原损伤和来源约束，不把升级改为新单位满兵/满组织。
+
+四、已有逆向的复核依据（全为静态证据）
+参考样本SHA：a742e7ff65d90c1195f437431aa5eb4fbfdc2d1fd8ddaf7e86fcc96a0eb2ec47。
+没有修改hoi3_code，也未调用新的运行时逆向。
+- phase_15/open_items_final.tsv P08-10已闭合于phase10：
+  +CF8是拥有省份数，出处phase_10/world_construction_phase10_report.txt第二节。
+  不再沿用phase08“+CF8未知”的旧缺口。
+- _ghidra/export/decomp/0048/00484a60.c：
+  非REB业主拥有省份数<1或无建造部件，完成直接返回清理；
+  +90/+94按稳定身份找原编制，已不存在则保留部署；
+  004E1010/005B96B0允许时进入005067D0。
+- _ghidra/export/decomp/0048/00485300.c及phase_08/construction_deployment.txt：
+  改装使用当前新旧价、已付新设计等级、旧兵力比例；成本/工期不小于0，
+  实践比例取实际剩余价格比；完工实践改变后其余项目会重新报价。
+- _ghidra/export/decomp/005d/005da7c0.c、0048/00482c80.c：
+  旧定义、旧比例/经验、父身份、新项目已付人力分别保留在建造数据，旧叶并非挂起活体。
+- listing/005d.asm 005DAEDC/005DAF5F/005DAF61及decomp/0068/00684ce0.c：
+  旧件脱离编制并析构。00548550/00483F20/005D3BC0取消只退项目剩余人力，不恢复旧件。
+- phase_15/open_items_final.tsv P05-29仍未闭合：
+  增援/升级全截断次序与换型规则未重建。不能用本轮源码或局部0051CE60证据宣称逐字节等价。
+- 004E1010/004E1360还包含原版旅数上限（静态数+国家科技+1C）及特殊舰载分支；
+  本批没有新猜该字段映射，没有宣称现有can_reparent已覆盖参考版所有特殊归并条件。
+
+五、集中验收helper做什么／不做什么
+CheckRoundNineProductionAcceptance：
+- 从当前真实session完整复制world及runtime保存状态；原live全部字节始终不变。
+- 先按实际日历推进一天，读取CHI真实人力/IC；选择已有完整资料的garrison regiment，
+  正式命令quote_refit/submit_refit到infantry，不写资源、科技、进度、completed或付费等级。
+- 只为身份回归，把另一个已有同kind编制的key改成原父key，这是明确隔离边界夹具。
+- 验证报价不治疗、不改history；真实源实体销毁、队列original_parent保存正确；
+  submit重载重跑字节一致；cancel精确退已记录manpower、旧源不复活、重复取消全回滚。
+- 从真实提交存档恢复，production_share=0.5，沿现有时钟/scheduler推进，最多120真实游戏日；
+  只观察真实项目progress、available_ic、production_left、重报价和ready_military。
+  不将进度跳至完成，不注入completed，不自行调用一个“免费完工”替代函数。
+- 实际部署调用付费属性/组织度输入生产者；验证同名干扰不改变原父身份；
+  completed仍为deployed且unit指向真实父，新子数量+1、原旧源不复活；部署重载/重跑/重复拒绝。
+- 使用刚才真实产生的完成存档另测两个隔离边界：
+  删除原父后部署保留新编制且不认同名节点；
+  移除实际owner边并同步active，再把真实completion交给清理hook，验证无退款及重载。
+  后者是清理hook边界用例，不是历史吞并、不是已证明daily挂接成功。
+
+CheckRoundNineModernizationAcceptance：
+- 独立复制真实世界；不改原世界、不填科技或已付等级。
+- 找CHI实际已付等级低于现有国家等级的真实regiment；不存在则明确报阻塞。
+- 通过实际daily生成IC，每日只从真实production_left转拨1.0；
+  enable→advance指定现有component→release；不足1.0实际剩余IC即失败，不补余额。
+- 最多120真实日，要求恰好安装一级；核对allocated=spent+returned、预算关闭，
+  每笔升级前后strength/organisation/history不变；保存重载、同笔三阶段重跑字节一致。
+- 输出observed_positive_charge；若该实际技术走允许的免费分支，不把它当作观察到正费用。
+  没有测试全国产业分配策略、所有单位类别或所有科技组合。
+两helper逐条输出实际指令数，正常policy不变；时钟使用现有scheduler预算，不改算法上限。
+目前均未运行，不能把这些断言写为已通过。
+
+六、真实阻塞／未覆盖项
+- 必须先集中目录冻结，再运行新世界；共享价格抽取、nested apply_effect静态类型及预算
+  尚待父实测。任何超正常预算都是本批待修问题，不授权升预算、删门禁或拆成非原子提交。
+- CHI需真实已初始化garrison、有明确paid components/experience/is_reserve、可用原父、省份
+  owner/controller和到首都的部署通路、足够真实人力。缺项helper直接失败，不伪造世界输入。
+- 若科技/实践、法律/部长/难度/Triggered/军官等任一来源不齐，真实报价、部署、daily仍拒绝；
+  全世界其他既有daily生产者失败也会报告，不隔离掉国家或关闭其机制以换PASS。
+- 真实升级候选若已全部装至国家科技等级，无法用当前历史证明安装成长；需实际后续研究
+  或另经明确授权的隔离设计，不把未成长的空调用算作通过。
+- 无领土完成清理需父按第二节接daily；没有将整国失活时即时清队、全部流亡生产、
+  所有普通军品/叛军清理规则一起扩大实现。
+- 原父归并当前依照已有Dillen编制规则和同省明确部署；自动远程部署、参考版完整特殊归并
+  条件、特殊航母载机交接未实现。本原生refit图只有陆军，不声称海军改装完成。
+- 尚未以真实变化的实践/法律输入实测重报价数值差异；helper先验证真实逐日刷新和完成。
+  原编制若在真实120日内失效，稳定父成功场景会明确失败，不强行恢复父/移动其位置。
+- 全国升级预算分配/多编制优先顺序未新定义；仍须显式调用现有预算入口。
+- 完成上述集中验收才可更新根报告；本文件是交接，不是整轮“游戏全部可玩”结论。

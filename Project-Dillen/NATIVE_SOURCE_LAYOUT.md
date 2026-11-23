@@ -137,6 +137,15 @@ without source rewriting. Missing optional fields stay absent; defaults and
 required checks remain Schema-controlled. Unknown fields, invalid values and
 incomplete syntax reject. `excluded_fields` names separately handled members.
 
+An optional field mapping may explicitly use `empty = omit` with `source = field`
+or `document_field`. Only an exactly empty scalar is omitted; whitespace,
+malformed numbers and empty blocks still undergo normal validation. Required
+fields, other policies and `repeat = collect` reject this declaration. With
+`duplicate_fields = last`, a final empty scalar removes the earlier value;
+with `reject`, duplicates still reject before omission. Undeclared empty-field
+handling is unchanged. This preserves blank optional CSV cells without turning
+them into a numeric zero or rewriting the source.
+
 A field may declare `repeat = collect` with `source = field`, an explicit
 `source_field`, and a List Schema. Each occurrence is read against the List's
 element Schema and appended in original order. A single occurrence becomes a
@@ -145,6 +154,34 @@ policy overrides `duplicate_fields` only for that field. It preserves repeated
 blocks rather than replacing, merging, deduplicating or summing them. Element
 types and the completed List are both validated; non-List targets, unknown
 repeat policies and non-field sources reject at the declaration.
+
+Structured field mappings may opt into two recursive reading policies:
+
+```text
+field = {
+    target = rules source = field source_field = rule repeat = collect
+    key_case = lower_ascii nested_repeat = collect
+}
+```
+
+`key_case = lower_ascii` normalizes ASCII uppercase Object member keys only;
+the default, also spelled `preserve`, keeps them unchanged. It does not rewrite
+String values, source text, the outer `source_field`, identities, or the String
+keys stored by `entry_key_field`. Unknown normalized keys still reject against
+the Schema. Colliding non-List keys still use the declared `duplicate_fields`
+policy; normalization does not implicitly permit duplicates.
+
+`nested_repeat = collect` treats each named assignment to a List-valued member
+inside an Object as ONE List element, read against that member's element Schema.
+It applies recursively within this field mapping only. Repeated blocks retain
+their separate values and per-key source order even under `duplicate_fields =
+last`; they are not merged or deduplicated. An explicitly empty block remains
+an element, while an absent member uses the normal Schema default/required rule.
+Non-List members retain the ordinary Object behavior. Without this opt-in,
+List-valued members still require their existing bare-value List syntax.
+Both policies reject unknown modes or scalar mapping targets. Required fields,
+types, nesting limits and diagnostic source spans continue to be checked.
+No logical meaning is attached to member names by this reader.
 
 `document_from = value` follows each selected item's scalar relative path to
 another loaded, complete native document in the same Content Package.
@@ -1117,3 +1154,69 @@ path without adding flag/variable subsystems, speculative state Schemas,
 dispatch scheduling, or semantic invocation Save/Replay. The accepted completion
 boundary is the generic Event path; undefined gameplay contracts still fail
 strict semantic binding with Source Map diagnostics.
+
+## Explicit role arguments and runtime assemblies
+
+Operators may declare `argument_roles = { TOKEN = role_name }` together with
+`argument_component` and `argument_identity_field`. Only bare tokens select a
+role; quoted tokens remain literal strings. Matching follows the interaction's
+case rule. The role identity is read through a typed Field expression while the
+original current Scope is preserved. Missing roles retain their declared query
+policy and cannot turn an Effect into a successful empty operation.
+
+`argument_field` and `value_field` may use dotted paths such as
+`settings.value`. Source text still contains nested blocks; a literal dotted
+source key, repeated group, unknown parameter, or absent required leaf is an
+error. This does not infer meaning from any parameter's name.
+
+An Effect can instantiate a declared native assembly transactionally:
+
+```text
+operator = {
+    name = import_tree role = effect argument_type = string
+    operation = instantiate_assembly
+    assembly_binding = sample.assembly.trees
+    prototype = sample.assembly.prototype
+    counter_role = allocator
+    counter_component = sample.assembly.data
+    counter_field = counter
+}
+```
+
+The literal argument names a file inside the assembly layout's `directory`.
+The binding environment must supply the loaded source catalog and Schemas.
+Nodes use the selected deferred prototype, declared parent/subject relations,
+typed member fields and identity-based reference relations. All nodes are
+created before initialization. The explicitly supplied counter is incremented
+in the same transaction; it is ordinary persisted state, not a hidden ID source.
+Any failure rolls back the entire parent transaction, including allocation.
+External identities are resolved once per distinct typed identity before this
+graph's allocations, against the current transaction state (including earlier
+Effects). Repeated references share the same lexical binding; no extra world
+index or cache is maintained. The normal Scope depth and execution budgets apply.
+
+This lowering currently accepts assigned scalar members, static-definition
+references and case-exact `set` reference relations. Unknown fields and other
+layout operations reject the source; initialization's `missing_target = report`
+does not silently permit incomplete runtime graphs. Sources must be complete,
+unique and bounded to 4096 nodes / 128 levels. Per-node provenance retains the
+source path, digest, record line and field locations. It does not interpret an
+unrecognized document as an empty assembly.
+
+### Province-targeted construction content (round eight)
+
+The native content operator `queue_building_at = { province = <source_id>
+building = <definition key> }` reuses the existing ordered production List.
+Each admitted item stores a typed province Reference and one stable project ID;
+the province building Object remains the only authoritative level store.
+Admission checks the declared supported building set, ownership, control, land
+status and existing plus pending levels against the static maximum. No building
+or country branch is added to the Kernel.
+
+The daily content program rechecks the target before spending IC. Loss of
+ownership/control or exhausted capacity retains the item and its progress as
+`blocked`; restored eligibility resumes investment. Completion increments the
+same province field and appends an `installed` ledger entry atomically. Historical
+levels above the maximum are not clipped. Unbound legacy queue entries remain
+unplaced completion records. Practical discounts, completion experience and
+special-building/deployment rules are not claimed by this initial bridge.

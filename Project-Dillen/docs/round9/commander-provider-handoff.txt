@@ -1,0 +1,256 @@
+Round 9 commander provider handoff - 2026-11-19
+
+Recipients:
+Arendt  01a1ed31-0892-7401-bf01-c9abef8f219d
+Laplace 01a1ed37-cdfd-7063-8fe2-7d74d49f8e10
+
+This worker has no send_input tool. This shared file is the coordinator-relay
+handoff, not a claim that either recipient has already received a message.
+No worker tests/builds/probes were run. Parent owns batch integration.
+
+Arendt: actual range and trait inputs
+-----------------------------------
+The existing library is dillen.commander.growth, declared by
+Dillen-Game/units/native/commander_growth.dsource.
+
+For a child land FORMATION (not its regiment):
+apply_effect = {
+ library = dillen.commander.growth
+ operator = refresh_land_command_range
+ target = child_formation
+ argument = yes
+}
+
+Then read component dillen.force.military, Object field command_range, on that
+same child_formation. inheritance_factor is Decimal. It is 0 without a parent
+or child location; with a child location it is 1 for an unlocated parent or
+a parent above the HQ level range. Otherwise it is 1 at d<=r, r/d at r<d<=2r,
+and 0 beyond 2r. distance/radio_radius are present only when calculated.
+All geometry comes from the existing map geography fields. Do not turn a
+missing geometry input into zero-distance or fully effective command.
+
+Source order for a multi-regiment HQ uses source.initialization.history:
+ path, digest, fields.type.status, fields.type.line, fields.type.column.
+Initial OOB and dynamic load_oob both supply these fields. Same path/digest as
+the HQ, applied type origins, positive coordinates and a unique earliest
+(line,column) are required. regiment reparentable=no currently preserves that
+direct-child order even when the whole HQ moves. Hash/EntityId order is NOT
+source order. A future direct-regiment reassembly producer must supply current
+attachment order. command_range.radio_order_sources records the evaluated
+origins. One direct child needs no ambiguous-order comparison.
+
+Radio is read from the chosen child's military.paid_attributes.radio_strength.
+Required: paid_attributes_ready=yes, paid_definition=current values.type,
+paid_components=current values.technology_components. A complete projection
+without radio_strength means the proved CSubUnitDefinition +180 default 0;
+an incomplete projection does not. This field has no organisation multiplier.
+The range helper never calls paid/effective/Triggered refresh and never clears
+paid_effective_ready. Do not refresh all fields or all military branches here.
+
+Real commander access:
+ formation --force.commander outgoing--> dillen.commander (at most one)
+ commander.state.values.skill is the live skill (including battle growth).
+ commander.source.static_profile.definition references dillen.commander.definition.
+ That Definition's optional traits is List<String>.
+ Resolve each string against dillen.commander.trait.definition.source_key.
+ Fields xp_gain and supply_consumption are optional Decimal; absent property
+ in a KNOWN trait means no contribution, not a fabricated trait identity.
+ Use definition_fields(target=trait, key=supply_consumption, numeric=decimal)
+ and object_get(default=0.0); do not use an unguarded optional field read.
+ Unknown referenced traits remain errors. Inherit trait corrections with the
+ proved 005D1120 parent-distance /2 rule, not by summing every ancestor whole.
+ Do not run refresh_land_experience_traits just to produce supply values: that
+ is an XP-specific pass. Supply command_reduction/leader_modifier remain the
+ supply worker's owned outputs; this worker does not edit supply declarations.
+
+Laplace: shared consumers and required battle evidence
+-----------------------------------------------------
+New shared consumer (already in source):
+apply_effect = {
+ library = dillen.commander.growth
+ operator = gain_unit_experience
+ target = eligible_leaf
+ argument = <Decimal gain>
+}
+Target kind must be regiment, ship or wing; gain must be nonnegative. It updates
+the existing force.node.values.experience, cap100; no RNG, scheduling, healing,
+current-country-tech substitution or independent battle selection occurs.
+Land's actual battle producer now uses this same consumer. It is not an award
+trigger: the caller owns real participation eligibility and one-pulse receipt.
+
+Existing shared commander consumer:
+apply_effect = {
+ library = dillen.commander.growth
+ operator = gain_commander_experience
+ target = actual_assigned_commander
+ argument = <Decimal commander gain>
+}
+Requires live experience/skill/max_skill/rank; retains accumulated experience,
+strict threshold crossing and the Dillen cap10. No manually injected XP should
+be presented as an integrated battle producer. Land-specific world sweep and
+land ancestor helper must not be called as naval/air sweep aliases.
+
+005C4200 inputs, BEFORE damage/removing the relevant memberships:
+ I = enemy side average organisation * enemy subunit count, accumulated across
+     the formation's actual relevant battles. Not hits, kills or own max org.
+ pulse = clamp(I*.01/4,0,12)/3 + U(1..6); I==0 returns without RNG/award.
+ g = pulse * domain_coefficient * (1 + actual XP_GAIN trait) * .01.
+ EXP_GAIN_NAVAL=5, EXP_GAIN_AIR=.25, EXP_GAIN_DIV=1.8,
+ EXP_GAIN_LEADER=240, EXP_GAIN_CONVOY_MODIFIER=.25 in common/defines.lua.
+ Award g*EXP_GAIN_DIV to eligible leaves and g*EXP_GAIN_LEADER to commanders.
+ Preserve actual scheduling/receipt and shared RNG transaction semantics; do
+ not call a full attribute/Triggered refresh to evaluate this expression.
+
+Important non-land differences established in retained exports:
+1. CSubUnit vf+28=00592360 (false), CShip vf+28=00A92590 (true), in vtables.tsv.
+   005C4200 awards ordinary subunits unconditionally, but CShip requires +C0!=0.
+   005675D0 sets +C0=1 after successful target selection, clears it when no
+   target exists; 00565190 clears it when initializing combat membership.
+   Therefore ship XP eligibility is NOT merely fleet participation, nor hits>0.
+   The naval producer needs authoritative successful-target state for each ship.
+2. The parent XP loop compares vf+3C (is-land), not full domain equality.
+   Naval and air both return false; do not silently replace this with a strict
+   same-domain check. Inspect actual parent relationships before propagation.
+3. 005D1250's convoy path explicitly calls 005C4200(param2=1) in the first
+   three of its five internal rounds. Do not assume ordinary once-hourly XP
+   receipts implement this special path or award convoy XP on every normal shot.
+4. 005D1120 trait inheritance and command range are distinct from the commander
+   XP propagation test. Do not silently assume non-land formations have no
+   parent influence. Current refresh_land_command_range is land-only.
+
+Static evidence files (no new runtime observation):
+hoi3_code/_ghidra/export/decomp/005c/005c4200.c
+hoi3_code/_ghidra/export/decomp/0056/005675d0.c
+hoi3_code/_ghidra/export/decomp/0056/00565190.c
+hoi3_code/_ghidra/export/decomp/005d/005d1250.c
+hoi3_code/_ghidra/export/decomp/005d/005d1120.c
+hoi3_code/_ghidra/export/decomp/005b/005b67b0.c
+hoi3_code/_ghidra/export/decomp/0058/00581ce0.c
+hoi3_code/_ghidra/export/vtables.tsv
+Reference sample SHA256:
+a742e7ff65d90c1195f437431aa5eb4fbfdc2d1fd8ddaf7e86fcc96a0eb2ec47
+
+Current caller integration, not completed by these consumers:
+The supply worker has now called refresh_land_command_range in supply_demands;
+this is not a claim that its full supply aggregation has passed acceptance.
+Naval/air real battle XP pulse, eligible-ship producer and atomic receipt remain
+caller work; no such call was found in sea_air_combat at this handoff.
+Reinforcement experience dilution, training initialization and gained-trait
+trackers are not claimed by these consumers.
+
+Historical final slice available for integration (2026-11-19)
+-----------------------------------------------------------
+Only game.technology.unit_attributes::refresh_paid_unit_effective_attributes
+changed in that file; the parent's unmodeled installer and other operators were
+not touched. Parent should refresh the package digest, not add new root/daily/
+movement/template/Schema mounts. Actual trait/military object mounts are already
+present. No tests/builds were run here; no PASS claim.
+
+Same public output: force.military.paid_effective_ready plus
+paid_effective_attributes.max_strength/max_organisation/max_organisation_raw.
+Do NOT read paid_attributes.default_organisation as the final maximum.
+New provenance: paid_effective_sources.hierarchy_bonus_raw and .hierarchy with
+army/assigned commander/skill/each child range/edge factor. Historical success
+uses ready_historical_formation; consumers must check the Boolean and real
+source gates, not an allow-list of old status names.
+
+After actual installed-component and country organisation producers, refresh
+final on each needed leaf. The live army bonus is per formation, not cached in
+country.unit_inputs[unit_kind].organisation. Army selection is bounded to the
+005AB700 chains; 005B6980 multiplies each eligible edge to army, without trait
+inheritance's half factor. Existing range helper needs relevant HQ's actual
+paid radio projection first. No full Triggered refresh is added in this operator.
+No army/real NullLeader gives the proved zero; assigned-but-missing skill fails.
+No troop healing, component replacement or historical provenance edits occur.
+
+Still strict real input prerequisites, NOT neutralized here:
+- actual leaf is_reserve; parent has now added the proven native historical
+  nonreserve initializer in initialize_military, not a test-only flag;
+- regular country owner, military officers and complete country modifiers;
+- relevant HQ installed/paid radio snapshot and valid location geometry;
+- reserve mobilized and applicable reserve modifier. A history leaf without a
+  production_reserve_factor_raw has no initial_strength output; its existing
+  strength is retained and its final max is independent of new-order payment.
+- Independent rebel ownership is not automatically converted to country.
+These are concrete producer dependencies for parent/consumers, not permission
+to mark the full historical world complete. No new default flag was invented.
+
+Parent's mounted helper API is CheckRoundNineCommanderAcceptance, taking the
+agreed session/compiler/normal-policy/output signature. It executes the actual
+land encounter and frozen combat stage on real OOB actors in an isolated copy,
+and separately labels threshold/cap/shared-consumer fixtures. It does not prove
+the whole scheduler or sea/air producer, and normal budgets were not increased.
+
+Sea-air awaiting_record sink: exact current boundary for parent
+-------------------------------------------------------------
+Read sea-air-frame-handoff.txt and supply-input-collaboration.txt in this batch.
+No ack or finalize was added by this worker. Parent may take this remaining
+shared-history/XP integration without conflicting with this frozen slice.
+Existing game.combat.history::capture_battle_history admits its first complete
+capture only at status=active, hours=0, strength_loss=0. An air frame already at
+sea_air_active/awaiting_record cannot be passed through it as though it were a
+fresh land battle: it would not produce a complete initial participant ledger.
+The sink therefore needs actual first-frame BEFORE capture (or encounter-time
+capture before damage), subsequent per-leaf settlement records in the SAME
+battle.resolution ledger, XP from frame.attacker_before/defender_before, and
+completion publication/battlecounts once. Only then may it set recorded_units
+and destroy_pending loss_recorded_units and call finalize_air_frame.
+This is real lifecycle integration, not a missing call to gain_unit_experience.
+
+Shared gain_unit_experience and gain_commander_experience are available now;
+do not call grant_land_commander_experience/refresh_land_experience_traits for
+air. Actual non-land parent trait/range and propagation must follow the retained
+005D1120/005C4200 branches documented above, not a neutral default or land alias.
+The immutable BEFORE rows supply the XP enemy organisation input, while current
+leaf settlement supplies loss/history; neither substitutes for the other.
+Supply already consumes refresh_land_command_range through its own real
+refresh_supply_command_inputs; no additional supply hook is requested here.
+
+Frozen handoff for the coordinator's concentrated catalog
+--------------------------------------------------------
+The historical final / land-XP / helper source slice is now frozen. The shared
+air sink has NOT been started here; parent may implement it without collision.
+No worker test/build/probe was run, and no source existence is called a PASS.
+No new mount is required beyond the already mounted traits/growth/combat/helper;
+only parent-managed affected source digests need refreshing.
+
+One concrete supply correction for parent/Arendt (not edited here):
+history/units/source_layout.dsource maps leader only to force.commander, NOT
+force.node.values.leader. native_state_binding.cpp records missing targets as
+source.initialization.history.fields.leader.status=unresolved. The current supply
+values.leader existence test can therefore miss a broken historical reference.
+Final's army lookup and XP trait traversal now reject that actual unresolved
+provenance when no live assignment exists. A new actual commander edge takes
+precedence; an old applied assignment subsequently dismissed is not unresolved.
+This preserves real NullLeader0 without treating missing OOB people as null.
+
+Freeze1 cumulative expansion diagnostic (read-only audit)
+--------------------------------------------------------
+Historical final and all gameplay declarations remain frozen and unchanged.
+defection_transfer.dsource:1353 is an ordinary set of strategic.mission=none,
+not a final call. It identifies where Charge exhausted its accumulated allowance,
+not necessarily the expansion responsible for most of that work.
+NativeEffectExpansion has one visited_ across the complete declared algorithm;
+Charge rejects depth>192 or visited>1048576. Call depth>=32/calls>1024 are separate
+limits. A call traverses its callee through CollectTokens, Clone, LocalNames,
+Rename, Substitute and Expand; the counter is not reset on returning a callee.
+Daily now includes the supply-network tree and the defection tree in addition
+to production. Exact parent instrumentation must separate total-work from depth
+before attributing this to the historical final addition.
+
+Potential reductions, NOT implemented and NOT evidence of a successful freeze:
+1. Per-expansion cache of read-only callee token/local-name analysis can avoid
+   repeated analysis of the same immutable source body while retaining fresh
+   lexical names, argument capture, SourceMap and cycle/call limits. Parent owns
+   binder changes; no global registry or increased limit is proposed here.
+2. Final repeatedly projects effective_record.value.sources/evidence and the
+   same snapshot. After the existing presence/type gates, bind the validated
+   object once in a lexical collection Scope and reuse that reference. Do not
+   move getters before existence checks or replace provenance checks by flags.
+3. Range's wrapped-distance expression repeats dx/dy expressions; lexical
+   scalar capture may shrink syntax. Preserve native thresholds, radio-source
+   completeness, map validation and geometry. This needs measured comparison.
+4. Merely extracting another apply_effect macro does NOT share the expanded
+   runtime body and can add traversal/wrapper cost. Do not use it as an assumed
+   size fix, nor remove final/range/source validation to pass the freeze.
+No source optimization or limit change has been made after the parent's correction.
