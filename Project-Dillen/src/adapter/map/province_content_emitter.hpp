@@ -64,12 +64,19 @@ struct DemoProductionSlice
     std::filesystem::path fontPath;
 };
 
+struct ProvinceContractSource
+{
+    std::string relativePath;
+    std::string bytes;
+};
+
 struct ProvinceContentOptions
 {
     // Root of a Dillen game tree. The emitter owns only map/contracts,
     // map/world, production/map_world and presentation/map_world beneath it;
     // regeneration never removes unrelated game Packages or source corpora.
     std::filesystem::path root;
+    std::vector<ProvinceContractSource> additionalContracts;
     // Names are content decisions, so they are parameters rather than
     // constants baked into the emitter.
     std::string packageName = "dillen.map.world";

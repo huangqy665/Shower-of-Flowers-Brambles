@@ -41,6 +41,7 @@ struct TextGlyph
 	std::int32_t advance = 0;
 	bool whitespace = false;
 	bool newline = false;
+	std::uint32_t colour = 0;
 };
 
 struct TextLine
@@ -92,6 +93,41 @@ GuiRect Intersect(const GuiRect& first, const GuiRect& second)
 	const int top = std::max(first.y, second.y);
 	return {left, top, std::max(0, std::min(first.x + first.width, second.x + second.width) - left),
 		std::max(0, std::min(first.y + first.height, second.y + second.height) - top)};
+}
+
+bool ConsumeColorControl(const std::string& text, std::size_t& cursor,
+	const std::unordered_map<char, GuiRgbaColor>& colorOverrides, char& code)
+{
+	if (cursor >= text.size() || colorOverrides.empty()) return false;
+	auto end = cursor;
+	const auto codepoint = DecodeGuiUtf8(text, end);
+	char candidate = 0;
+	if (codepoint == U'\u00A7')
+	{
+		if (end >= text.size()) return false;
+		const auto marker = DecodeGuiUtf8(text, end);
+		if (marker < U'!' || marker > U'~') return false;
+		candidate = static_cast<char>(marker);
+	}
+	else
+	{
+		switch (codepoint)
+		{
+		case U'\uE708': candidate = 'B'; break;
+		case U'\uE70D': candidate = 'G'; break;
+		case U'\uE718': candidate = 'R'; break;
+		case U'\uE71D': candidate = 'W'; break;
+		case U'\uE71F': candidate = 'Y'; break;
+		case U'\uE728': candidate = 'b'; break;
+		case U'\uE72D': candidate = 'g'; break;
+		case U'\uE738': candidate = 'r'; break;
+		default: return false;
+		}
+	}
+	if (colorOverrides.find(candidate) == colorOverrides.end()) return false;
+	cursor = end;
+	code = candidate;
+	return true;
 }
 
 }
@@ -155,10 +191,39 @@ char32_t DecodeGuiUtf8(const std::string& text, std::size_t& cursor)
 	return value;
 }
 
+namespace {
+
+std::string VisibleGuiText(const std::string& text,
+	const std::unordered_map<char, GuiRgbaColor>& colorOverrides)
+{
+	std::string visible;
+	visible.reserve(text.size());
+	for (std::size_t cursor = 0; cursor < text.size();)
+	{
+		char code = 0;
+		if (ConsumeColorControl(text, cursor, colorOverrides, code)) continue;
+		const auto begin = cursor;
+		DecodeGuiUtf8(text, cursor);
+		visible.append(text, begin, cursor - begin);
+	}
+	return visible;
+}
+
+}
+
+std::string GuiTextGlyphRepertoire(std::string_view text, const GuiInterpreter& interpreter)
+{
+	std::unordered_map<char, GuiRgbaColor> colorOverrides;
+	for (const auto& font : interpreter.BitmapFonts())
+		for (const auto& entry : font.second.colorOverrides) colorOverrides.emplace(entry);
+	return VisibleGuiText(std::string(text), colorOverrides);
+}
+
 std::int32_t MeasureGuiText(
 	const std::string& text,
 	std::string_view face,
-	const GuiFontSource& source
+	const GuiFontSource& source,
+	const std::unordered_map<char, GuiRgbaColor>& colorOverrides
 )
 {
 	if (!source.glyph)
@@ -169,6 +234,8 @@ std::int32_t MeasureGuiText(
 	std::size_t cursor = 0;
 	while (cursor < text.size())
 	{
+		char code = 0;
+		if (ConsumeColorControl(text, cursor, colorOverrides, code)) continue;
 		const char32_t codepoint = DecodeGuiUtf8(text, cursor);
 		if (const GuiGlyphBox* glyph = source.glyph(face, codepoint))
 		{
@@ -205,6 +272,7 @@ std::vector<GuiDrawQuad> BuildGuiTextQuads(
 		// passed through as a face name, because plenty of widgets name a
 		// baked face directly.
 		std::string style = command.font;
+		const BitmapFontResource* bitmapDeclaration = nullptr;
 		const OutlineFontResource* outlineDeclaration = nullptr;
 		GuiRgbaColor colour{
 			command.color[0], command.color[1], command.color[2], 1.0f};
@@ -219,6 +287,7 @@ std::vector<GuiDrawQuad> BuildGuiTextQuads(
 		if (const BitmapFontResource* declared =
 				interpreter.FindBitmapFont(style))
 		{
+			bitmapDeclaration = declared;
 			style = declared->fontName;
 			colour = declared->color;
 		}
@@ -266,6 +335,12 @@ std::vector<GuiDrawQuad> BuildGuiTextQuads(
 		std::size_t cursor = 0;
 		while (cursor < command.text.size())
 		{
+			char code = 0;
+			if (bitmapDeclaration && ConsumeColorControl(command.text, cursor, bitmapDeclaration->colorOverrides, code))
+			{
+				colour = bitmapDeclaration->colorOverrides.at(code);
+				continue;
+			}
 			const char32_t codepoint = DecodeGuiUtf8(command.text, cursor);
 			if (codepoint == U'\r' || codepoint == U'\n')
 			{
@@ -285,7 +360,8 @@ std::vector<GuiDrawQuad> BuildGuiTextQuads(
 				++report.missingGlyphs;
 				continue;
 			}
-			glyphs.push_back({glyph, glyph->advance, codepoint == U' ', false});
+			glyphs.push_back({glyph, glyph->advance, codepoint == U' ', false,
+				Colour(colour.r, colour.g, colour.b, colour.a)});
 		}
 		if (command.definition->writingMode == "vertical_rl")
 		{
@@ -309,7 +385,6 @@ std::vector<GuiDrawQuad> BuildGuiTextQuads(
 			else if (command.alignment == GuiTextAlignment::Left)
 				columnX = area.x + contentWidth - cellWidth;
 			const auto clip = command.hasClipRect ? Intersect(command.clipRect, area) : area;
-			const auto packed = Colour(colour.r, colour.g, colour.b, colour.a);
 			for (const auto& column : columns)
 			{
 				int rowY = area.y;
@@ -323,7 +398,7 @@ std::vector<GuiDrawQuad> BuildGuiTextQuads(
 							rowY + metrics.ascender - glyph->bearingY, glyph->width, glyph->height};
 						quad.source = {glyph->atlasX, glyph->atlasY, glyph->width, glyph->height};
 						quad.texture = face;
-						quad.colour = packed;
+						quad.colour = placed.colour;
 						quad.zOrder = command.zOrder;
 						quad.hasClip = true;
 						quad.clip = clip;
@@ -351,7 +426,6 @@ std::vector<GuiDrawQuad> BuildGuiTextQuads(
 			clip = hasClip ? Intersect(clip, area) : area;
 			hasClip = true;
 		}
-		const std::uint32_t packed = Colour(colour.r, colour.g, colour.b, colour.a);
 		for (std::size_t lineIndex = 0; lineIndex < lines.size(); ++lineIndex)
 		{
 			const auto& line = lines[lineIndex];
@@ -387,7 +461,7 @@ std::vector<GuiDrawQuad> BuildGuiTextQuads(
 					static_cast<int>(glyph->height)
 				};
 				quad.texture = face;
-				quad.colour = packed;
+				quad.colour = placed.colour;
 				quad.zOrder = command.zOrder;
 				quad.hasClip = hasClip;
 				quad.clip = clip;

@@ -3,6 +3,8 @@ dillen_add_component(
     SOURCES
         diagnostic.cpp
         diagnostic.hpp
+        delimited_source.cpp
+        delimited_source.hpp
         file_catalog.cpp
         file_catalog.hpp
         native_source_layout.cpp

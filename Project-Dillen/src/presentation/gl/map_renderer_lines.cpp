@@ -1,9 +1,71 @@
 #include "map_renderer_impl.hpp"
 
 #include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <limits>
+#include <stdexcept>
+#include <type_traits>
 #include <vector>
 
 namespace dillen::presentation::gl {
+
+namespace {
+
+template <typename Vertex>
+constexpr bool HasRibbonGeometryLayout()
+{
+    return std::is_standard_layout_v<Vertex>
+        && std::is_trivially_copyable_v<Vertex>
+        && offsetof(Vertex, u) == 0u
+        && offsetof(Vertex, v) == sizeof(float)
+        && offsetof(Vertex, normalU) == 2u * sizeof(float)
+        && offsetof(Vertex, normalV) == 3u * sizeof(float)
+        && offsetof(Vertex, tangentU) == 4u * sizeof(float)
+        && offsetof(Vertex, tangentV) == 5u * sizeof(float)
+        && offsetof(Vertex, side) == 6u * sizeof(float)
+        && offsetof(Vertex, cap) == 7u * sizeof(float);
+}
+
+static_assert(sizeof(float) == 4u);
+static_assert(HasRibbonGeometryLayout<MapLineRibbonVertex>()
+    && sizeof(MapLineRibbonVertex) == 9u * sizeof(float)
+    && offsetof(MapLineRibbonVertex, distance) == 8u * sizeof(float));
+static_assert(HasRibbonGeometryLayout<MapCoastlineRibbonVertex>()
+    && sizeof(MapCoastlineRibbonVertex) == 11u * sizeof(float)
+    && offsetof(MapCoastlineRibbonVertex, landCoverage) == 8u * sizeof(float)
+    && offsetof(MapCoastlineRibbonVertex, landProvince) == 9u * sizeof(float)
+    && offsetof(MapCoastlineRibbonVertex, waterKind) == 10u * sizeof(float));
+static_assert(HasRibbonGeometryLayout<MapProvinceCoverageRibbonVertex>()
+    && sizeof(MapProvinceCoverageRibbonVertex) == 11u * sizeof(float)
+    && offsetof(MapProvinceCoverageRibbonVertex, firstProvince) == 8u * sizeof(float)
+    && offsetof(MapProvinceCoverageRibbonVertex, secondProvince) == 9u * sizeof(float)
+    && offsetof(MapProvinceCoverageRibbonVertex, blend) == 10u * sizeof(float));
+
+template <typename Vertex>
+GLsizeiptr RibbonByteSize(std::size_t vertexCount)
+{
+    if (vertexCount > static_cast<std::size_t>(std::numeric_limits<GLsizei>::max())
+        || vertexCount > static_cast<std::size_t>(
+            std::numeric_limits<GLsizeiptr>::max()) / sizeof(Vertex))
+    {
+        throw std::length_error("map ribbon exceeds GL buffer capacity");
+    }
+    return static_cast<GLsizeiptr>(vertexCount * sizeof(Vertex));
+}
+
+template <typename Vertex>
+GLsizeiptr RibbonSegmentByteSize(std::size_t segmentCount)
+{
+    if (segmentCount > static_cast<std::size_t>(
+            std::numeric_limits<GLsizei>::max()) / 6u)
+    {
+        throw std::length_error("map coverage exceeds GL draw capacity");
+    }
+    return RibbonByteSize<Vertex>(segmentCount * 6u);
+}
+
+}
 
 void MapRenderer::Impl::UploadMapLines()
 {
@@ -11,7 +73,19 @@ void MapRenderer::Impl::UploadMapLines()
     {
         return;
     }
-    std::vector<float> vertices;
+    const std::size_t segmentCount = boundaryTopology.landBoundaryLines.segments.size();
+    if (segmentCount > static_cast<std::size_t>(
+            std::numeric_limits<GLsizei>::max()) / 6u)
+    {
+        throw std::length_error("map lines exceed GL draw capacity");
+    }
+    api.BindBuffer(GL_ARRAY_BUFFER, mapLineBuffer);
+    api.BufferData(GL_ARRAY_BUFFER,
+        RibbonByteSize<MapLineRibbonVertex>(segmentCount * 6u),
+        nullptr, GL_STATIC_DRAW);
+    MapLineRibbonMesh batch;
+    batch.vertices.reserve(std::min(segmentCount, kMapLineRibbonBatchSegments) * 6u);
+    std::size_t uploadedVertices = 0u;
     mapLineDraws.clear();
     const auto append = [&](const MapLineMesh& lines, MapLineKind kind)
     {
@@ -19,39 +93,41 @@ void MapRenderer::Impl::UploadMapLines()
         // pair with an independent square cap is what produced the dark knots
         // seen in the previous implementation; HOI3's cached border pixels and
         // Alice's border graph both use the shared node itself as the endpoint.
-        const MapLineRibbonMesh ribbon = BuildMapLineRibbonMesh(
-            lines, rasterWidth, rasterHeight, false);
-        if (ribbon.Empty())
-        {
-            return;
-        }
         MapLineDraw draw;
-        draw.first = static_cast<GLint>(vertices.size() / 9u);
-        draw.count = static_cast<GLsizei>(ribbon.vertices.size());
+        draw.first = static_cast<GLint>(uploadedVertices);
         draw.kind = kind;
-        for (const MapLineRibbonVertex& vertex : ribbon.vertices)
+        for (std::size_t first = 0u; first < lines.segments.size();)
         {
-            vertices.push_back(vertex.u);
-            vertices.push_back(vertex.v);
-            vertices.push_back(vertex.normalU);
-            vertices.push_back(vertex.normalV);
-            vertices.push_back(vertex.tangentU);
-            vertices.push_back(vertex.tangentV);
-            vertices.push_back(vertex.side);
-            vertices.push_back(vertex.cap);
-            vertices.push_back(vertex.distance);
+            const std::size_t count = std::min(
+                kMapLineRibbonBatchSegments, lines.segments.size() - first);
+            batch.vertices.clear();
+            AppendMapLineRibbonMesh(lines, rasterWidth, rasterHeight,
+                first, count, batch, false);
+            if (!batch.Empty())
+            {
+                api.BufferSubData(GL_ARRAY_BUFFER,
+                    RibbonByteSize<MapLineRibbonVertex>(uploadedVertices),
+                    RibbonByteSize<MapLineRibbonVertex>(batch.vertices.size()),
+                    batch.vertices.data());
+                uploadedVertices += batch.vertices.size();
+            }
+            first += count;
         }
-        mapLineDraws.push_back(draw);
+        draw.count = static_cast<GLsizei>(uploadedVertices) - draw.first;
+        if (draw.count != 0)
+        {
+            mapLineDraws.push_back(draw);
+        }
     };
-    append(provinceLines, MapLineKind::ProvinceBoundary);
-    append(regionLines, MapLineKind::RegionBoundary);
-    append(countryLines, MapLineKind::CountryBoundary);
-    api.BindBuffer(GL_ARRAY_BUFFER, mapLineBuffer);
-    api.BufferData(
-        GL_ARRAY_BUFFER,
-        static_cast<GLsizeiptr>(vertices.size() * sizeof(float)),
-        vertices.empty() ? nullptr : vertices.data(),
-        GL_STATIC_DRAW);
+    append(ExcludeGroupedBoundaryMesh(
+        ExcludeGroupedBoundaryMesh(BuildProvinceBoundaryMesh(boundaryTopology),
+            regionBoundaryGroups), countryBoundaryGroups),
+        MapLineKind::ProvinceBoundary);
+    append(ExcludeGroupedBoundaryMesh(
+        BuildGroupedBoundaryMesh(boundaryTopology, regionBoundaryGroups),
+        countryBoundaryGroups), MapLineKind::RegionBoundary);
+    append(BuildGroupedBoundaryMesh(boundaryTopology, countryBoundaryGroups),
+        MapLineKind::CountryBoundary);
 }
 
 void MapRenderer::Impl::UploadBoundaryTopology()
@@ -87,7 +163,10 @@ void MapRenderer::Impl::UploadBoundaryTopology()
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+}
 
+void MapRenderer::Impl::UploadBoundaryLookup()
+{
     if (boundaryLookupTexture == 0u || boundaryLookup.Empty())
     {
         return;
@@ -112,29 +191,25 @@ void MapRenderer::Impl::UploadCoastlineRibbon()
     {
         return;
     }
-    std::vector<float> vertices;
-    vertices.reserve(coastlineRibbon.vertices.size() * 11u);
-    for (const MapCoastlineRibbonVertex& vertex : coastlineRibbon.vertices)
-    {
-        vertices.push_back(vertex.u);
-        vertices.push_back(vertex.v);
-        vertices.push_back(vertex.normalU);
-        vertices.push_back(vertex.normalV);
-        vertices.push_back(vertex.tangentU);
-        vertices.push_back(vertex.tangentV);
-        vertices.push_back(vertex.side);
-        vertices.push_back(vertex.cap);
-        vertices.push_back(vertex.landCoverage);
-        vertices.push_back(vertex.landProvince);
-        vertices.push_back(vertex.waterKind);
-    }
     api.BindBuffer(GL_ARRAY_BUFFER, coastlineResolveBuffer);
     api.BufferData(
         GL_ARRAY_BUFFER,
-        static_cast<GLsizeiptr>(vertices.size() * sizeof(float)),
-        vertices.empty() ? nullptr : vertices.data(),
+        RibbonSegmentByteSize<MapCoastlineRibbonVertex>(boundaryTopology.coastlineLines.segments.size()),
+        nullptr,
         GL_STATIC_DRAW
     );
+    std::size_t uploadedVertices = 0u;
+    BuildCoastlineCoverageRibbonBatches(boundaryTopology, kMapLineRibbonBatchSegments,
+        [&](std::size_t, std::size_t, const MapCoastlineRibbonMesh& batch)
+        {
+            if (batch.Empty()) return;
+            api.BufferSubData(GL_ARRAY_BUFFER,
+                RibbonByteSize<MapCoastlineRibbonVertex>(uploadedVertices),
+                RibbonByteSize<MapCoastlineRibbonVertex>(batch.vertices.size()),
+                batch.vertices.data());
+            uploadedVertices += batch.vertices.size();
+        });
+    coastlineVertexCount = static_cast<GLsizei>(uploadedVertices);
 }
 
 void MapRenderer::Impl::UploadProvinceCoverageRibbon()
@@ -143,30 +218,25 @@ void MapRenderer::Impl::UploadProvinceCoverageRibbon()
     {
         return;
     }
-    std::vector<float> vertices;
-    vertices.reserve(provinceCoverageRibbon.vertices.size() * 11u);
-    for (const MapProvinceCoverageRibbonVertex& vertex
-         : provinceCoverageRibbon.vertices)
-    {
-        vertices.push_back(vertex.u);
-        vertices.push_back(vertex.v);
-        vertices.push_back(vertex.normalU);
-        vertices.push_back(vertex.normalV);
-        vertices.push_back(vertex.tangentU);
-        vertices.push_back(vertex.tangentV);
-        vertices.push_back(vertex.side);
-        vertices.push_back(vertex.cap);
-        vertices.push_back(vertex.firstProvince);
-        vertices.push_back(vertex.secondProvince);
-        vertices.push_back(vertex.blend);
-    }
     api.BindBuffer(GL_ARRAY_BUFFER, provinceResolveBuffer);
     api.BufferData(
         GL_ARRAY_BUFFER,
-        static_cast<GLsizeiptr>(vertices.size() * sizeof(float)),
-        vertices.empty() ? nullptr : vertices.data(),
+        RibbonSegmentByteSize<MapProvinceCoverageRibbonVertex>(boundaryTopology.landBoundaryLines.segments.size()),
+        nullptr,
         GL_STATIC_DRAW
     );
+    std::size_t uploadedVertices = 0u;
+    BuildProvinceCoverageRibbonBatches(boundaryTopology, kMapLineRibbonBatchSegments,
+        [&](std::size_t, std::size_t, const MapProvinceCoverageRibbonMesh& batch)
+        {
+            if (batch.Empty()) return;
+            api.BufferSubData(GL_ARRAY_BUFFER,
+                RibbonByteSize<MapProvinceCoverageRibbonVertex>(uploadedVertices),
+                RibbonByteSize<MapProvinceCoverageRibbonVertex>(batch.vertices.size()),
+                batch.vertices.data());
+            uploadedVertices += batch.vertices.size();
+        });
+    provinceCoverageVertexCount = static_cast<GLsizei>(uploadedVertices);
 }
 
 void MapRenderer::Impl::UploadRiverRibbon()
@@ -215,25 +285,23 @@ void MapRenderer::Impl::RebuildBoundaryTopology()
         rasterWidth,
         rasterHeight,
         waterCategory);
-    boundaryLookup = BuildMapBoundaryLookupRaster(
-        boundaryTopology, regionBoundaryGroups, countryBoundaryGroups);
-    countryLines = BuildGroupedBoundaryMesh(
-        boundaryTopology, countryBoundaryGroups);
-    regionLines = ExcludeGroupedBoundaryMesh(
-        BuildGroupedBoundaryMesh(boundaryTopology, regionBoundaryGroups),
-        countryBoundaryGroups);
-    provinceLines = ExcludeGroupedBoundaryMesh(
-        ExcludeGroupedBoundaryMesh(
-            BuildProvinceBoundaryMesh(boundaryTopology),
-            regionBoundaryGroups),
-        countryBoundaryGroups);
-    coastlineRibbon = BuildCoastlineCoverageRibbonMesh(boundaryTopology);
-    provinceCoverageRibbon = BuildProvinceCoverageRibbonMesh(
-        boundaryTopology);
-    provinceLinesBuilt = true;
     UploadBoundaryTopology();
     UploadCoastlineRibbon();
     UploadProvinceCoverageRibbon();
+    provinceLinesBuilt = true;
+    RebuildBoundaryHierarchy();
+}
+
+void MapRenderer::Impl::RebuildBoundaryHierarchy()
+{
+    if (!provinceLinesBuilt)
+    {
+        RebuildBoundaryTopology();
+        return;
+    }
+    boundaryLookup = BuildMapBoundaryLookupRaster(
+        boundaryTopology, regionBoundaryGroups, countryBoundaryGroups);
+    UploadBoundaryLookup();
     UploadMapLines();
 }
 
@@ -427,7 +495,8 @@ void MapRenderer::SetRegionBoundaryGroups(
     const std::vector<std::uint16_t>& groupsByProvinceIndex
 )
 {
-    if (impl_ == nullptr || impl_->provinceIndices.empty())
+    if (impl_ == nullptr || impl_->provinceIndices.empty()
+        || impl_->regionBoundaryGroups == groupsByProvinceIndex)
     {
         return;
     }
@@ -438,14 +507,15 @@ void MapRenderer::SetRegionBoundaryGroups(
         return;
     }
     impl_->regionBoundaryGroups = groupsByProvinceIndex;
-    impl_->RebuildBoundaryTopology();
+    impl_->RebuildBoundaryHierarchy();
 }
 
 void MapRenderer::SetCountryBoundaryGroups(
     const std::vector<std::uint16_t>& groupsByProvinceIndex
 )
 {
-    if (impl_ == nullptr || impl_->provinceIndices.empty())
+    if (impl_ == nullptr || impl_->provinceIndices.empty()
+        || impl_->countryBoundaryGroups == groupsByProvinceIndex)
     {
         return;
     }
@@ -456,7 +526,7 @@ void MapRenderer::SetCountryBoundaryGroups(
         return;
     }
     impl_->countryBoundaryGroups = groupsByProvinceIndex;
-    impl_->RebuildBoundaryTopology();
+    impl_->RebuildBoundaryHierarchy();
 }
 
 void MapRenderer::SetMapLineTextureAtlas(
@@ -487,7 +557,27 @@ void MapRenderer::SetMapLineTextureAtlas(
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     impl_->mapLineTextureColumns = cellsPerRow;
     impl_->mapLineTextureRows = cellsPerColumn;
+    impl_->mapLineTextureStep = {1.0f / cellsPerRow, 1.0f / cellsPerColumn};
+    impl_->mapLineTextureInset = {0.0f, 0.0f};
+    impl_->mapLineTextureSpan = impl_->mapLineTextureStep;
+    impl_->mapLineTextureColourAlpha = 0.0f;
     impl_->hasMapLineTexture = true;
+}
+
+void MapRenderer::SetMapLineTextureSampling(
+    float columnStep, float rowStep, float insetU, float insetV,
+    float spanU, float spanV, float colourAlphaExponent
+)
+{
+    if (!impl_ || !impl_->hasMapLineTexture) return;
+    for (const auto value : {columnStep, rowStep, insetU, insetV, spanU, spanV, colourAlphaExponent})
+        if (!std::isfinite(value) || value < 0.0f) return;
+    if (columnStep == 0.0f || rowStep == 0.0f || spanU == 0.0f || spanV == 0.0f
+        || insetU + spanU > 1.0f || insetV + spanV > 1.0f) return;
+    impl_->mapLineTextureStep = {columnStep, rowStep};
+    impl_->mapLineTextureInset = {insetU, insetV};
+    impl_->mapLineTextureSpan = {spanU, spanV};
+    impl_->mapLineTextureColourAlpha = colourAlphaExponent;
 }
 
 void MapRenderer::SetMapLineTextureStyle(

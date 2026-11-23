@@ -50,6 +50,7 @@ constexpr GLenum GL_TEXTURE_MAG_FILTER = 0x2800;
 constexpr GLenum GL_TEXTURE_WRAP_S = 0x2802;
 constexpr GLenum GL_TEXTURE_WRAP_T = 0x2803;
 constexpr GLenum GL_NEAREST = 0x2600;
+constexpr GLenum GL_LINEAR = 0x2601;
 constexpr GLenum GL_CLAMP_TO_EDGE = 0x812F;
 constexpr GLenum GL_UNPACK_ALIGNMENT = 0x0CF5;
 
@@ -371,7 +372,8 @@ bool GuiRenderer::UploadTexture(
     int width,
     int height,
     const std::vector<std::uint8_t>& rgba,
-    std::string& message
+    std::string& message,
+    bool linearFilter
 )
 {
     if (!IsOpen())
@@ -417,12 +419,8 @@ bool GuiRenderer::UploadTexture(
         GL_UNSIGNED_BYTE,
         rgba.data()
     );
-    // Nearest, not linear. These pages were authored for a renderer that drew
-    // them at one scale, and their frames sit next to each other with no
-    // padding -- linear filtering samples across a frame boundary and bleeds
-    // the neighbouring sprite into the edge of this one.
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, linearFilter ? GL_LINEAR : GL_NEAREST);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, linearFilter ? GL_LINEAR : GL_NEAREST);
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     api.BindTexture(GL_TEXTURE_2D, 0);

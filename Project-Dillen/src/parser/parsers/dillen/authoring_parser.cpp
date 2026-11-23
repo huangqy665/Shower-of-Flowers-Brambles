@@ -1,6 +1,7 @@
 #include "authoring_parser.hpp"
 
 #include "algorithm_semantic_ir.hpp"
+#include "native_semantic_binding.hpp"
 
 #include <algorithm>
 #include <cerrno>
@@ -41,6 +42,43 @@ struct ParsedRoot
     Token keyword;
     SyntaxNode body;
 };
+
+template <typename Parse>
+bool ParseWithSemanticDiagnostic(const SyntaxNode& node, ParserCursor& cursor,
+    std::string_view form, Parse parse)
+{
+    const auto errors = cursor.Diagnostics().ErrorCount();
+    if (parse()) return true;
+    if (cursor.Diagnostics().ErrorCount() == errors)
+        cursor.Diagnostics().Error("dillen.authoring.semantic_parse_failed",
+            "Semantic " + std::string(form) + " was rejected at this node without a more specific diagnostic",
+            node.span);
+    return false;
+}
+
+syntax::Node CopyAlgorithmSyntax(const syntax::Node& source, std::deque<std::string>& text)
+{
+    const auto copyToken = [&](syntax::Token token) {
+        text.emplace_back(token.text);
+        token.text = text.back();
+        return token;
+    };
+    syntax::Node output;
+    output.kind = source.kind;
+    output.span = source.span;
+    output.scalar = copyToken(source.scalar);
+    for (const auto& entry : source.entries)
+    {
+        syntax::Entry copied;
+        copied.span = entry.span;
+        copied.relation = entry.relation;
+        if (entry.key) copied.key = copyToken(*entry.key);
+        if (entry.value)
+            copied.value = std::make_unique<syntax::Node>(CopyAlgorithmSyntax(*entry.value, text));
+        output.entries.push_back(std::move(copied));
+    }
+    return output;
+}
 
 kernel::AlgorithmSourceSpan ToAlgorithmSourceSpan(SourceSpan source)
 {
@@ -2419,6 +2457,9 @@ kernel::AlgorithmSemanticExpressionNodeId AppendSemanticExpression(
     return child.root + offset;
 }
 
+bool ParseSemanticScope(const SyntaxNode& node, kernel::AlgorithmSemanticScope& output,
+    ParserCursor& cursor, std::size_t depth);
+
 bool ParseSemanticExpression(
     const SyntaxNode& node,
     kernel::AlgorithmSemanticExpression& output,
@@ -2426,11 +2467,12 @@ bool ParseSemanticExpression(
     std::size_t depth = 0
 )
 {
+    return ParseWithSemanticDiagnostic(node, cursor, "expression", [&]() -> bool {
     if (depth > 64)
     {
         cursor.Diagnostics().Error(
             "dillen.authoring.semantic_expression_too_deep",
-            "Semantic expression nesting exceeds the supported depth",
+            "Semantic expression nesting exceeds the supported depth: " + std::to_string(depth) + " > 64",
             node.span
         );
         return false;
@@ -2466,6 +2508,25 @@ bool ParseSemanticExpression(
         root.kind = kernel::AlgorithmSemanticExpressionKind::Constant;
         if (!ParseStaticValue(body, root.constant, cursor)) return false;
     }
+    else if (form == "calendar" || form == "calendar_date")
+    {
+        const bool reading = form == "calendar";
+        if (!body.block || !RejectUnknown(body, reading
+                ? std::initializer_list<std::string_view>{"part", "units_per_day", "units_per_tick", "month_lengths", "initialized", "origin_units", "origin_tick"}
+                : std::initializer_list<std::string_view>{"units_per_day", "units_per_tick", "month_lengths", "value"}, cursor, "Semantic calendar expression")) return false;
+        root.kind = reading ? kernel::AlgorithmSemanticExpressionKind::Calendar : kernel::AlgorithmSemanticExpressionKind::CalendarDate;
+        if (reading && !ReadStringProperty(body, "part", cursor, root.calendarPart)) return false;
+        const std::vector<std::string_view> fields = reading
+            ? std::vector<std::string_view>{"units_per_day", "units_per_tick", "month_lengths", "initialized", "origin_units", "origin_tick"}
+            : std::vector<std::string_view>{"units_per_day", "units_per_tick", "month_lengths", "value"};
+        for (const auto field : fields)
+        {
+            const auto* value = FindUnique(body, field, cursor, true);
+            kernel::AlgorithmSemanticExpression child;
+            if (!value || !ParseSemanticExpression(*value, child, cursor, depth + 1)) return false;
+            root.elements.push_back(AppendSemanticExpression(output, std::move(child)));
+        }
+    }
     else if (form == "event_payload")
     {
         bool enabled = false;
@@ -2482,9 +2543,10 @@ bool ParseSemanticExpression(
         }
         root.kind = kernel::AlgorithmSemanticExpressionKind::EventPayload;
     }
-    else if (form == "scope_value")
+    else if (form == "scope_value" || form == "graph_distance")
     {
-        root.kind = kernel::AlgorithmSemanticExpressionKind::ScopeValue;
+        root.kind = form == "graph_distance" ? kernel::AlgorithmSemanticExpressionKind::GraphDistance
+            : kernel::AlgorithmSemanticExpressionKind::ScopeValue;
         if (!body.block)
         {
             if (body.scalar.text != "current")
@@ -2510,14 +2572,98 @@ bool ParseSemanticExpression(
     else if (form == "read_path")
     {
         root.kind = kernel::AlgorithmSemanticExpressionKind::ReadPath;
-        if (!ParseReadPath(body, root.readPath, cursor)) return false;
+        auto readPath = std::make_shared<kernel::AlgorithmReadPathDefinition>();
+        if (!ParseReadPath(body, *readPath, cursor)) return false;
+        root.readPath = std::move(readPath);
+    }
+    else if (form == "context_condition")
+    {
+        if (!body.block || !body.items.empty()
+            || !RejectUnknown(body, {"namespace", "identity", "subject", "predicate", "roles"},
+                cursor, "Semantic Context condition")) return false;
+        root.kind = kernel::AlgorithmSemanticExpressionKind::ContextCondition;
+        if (!ReadStringProperty(body, "namespace", cursor, root.contextNamespace)) return false;
+        if (FindUnique(body, "predicate", cursor, false)
+            && (!ReadStringProperty(body, "predicate", cursor, root.contextPredicate)
+                || root.contextPredicate.empty()))
+        {
+            cursor.Diagnostics().Error("dillen.authoring.context_condition_predicate_invalid",
+                "Context condition predicate must be a nonempty name", body.span);
+            return false;
+        }
+        const auto* identity = FindUnique(body, "identity", cursor, true);
+        const auto* subject = FindUnique(body, "subject", cursor, true);
+        kernel::AlgorithmSemanticExpression identityExpression;
+        kernel::AlgorithmSemanticExpression subjectExpression;
+        if (!identity || !subject
+            || !ParseSemanticExpression(*identity, identityExpression, cursor, depth + 1)
+            || !ParseSemanticExpression(*subject, subjectExpression, cursor, depth + 1)) return false;
+        root.left = AppendSemanticExpression(output, std::move(identityExpression));
+        root.target = AppendSemanticExpression(output, std::move(subjectExpression));
+        if (const auto* roles = FindUnique(body, "roles", cursor, false))
+        {
+            if (!roles->block || !roles->items.empty())
+            {
+                cursor.Diagnostics().Error("dillen.authoring.context_condition_roles_invalid",
+                    "Context condition roles require named expression assignments", roles->span);
+                return false;
+            }
+            std::set<std::string> names;
+            for (std::size_t index = 0; index < roles->keys.size(); ++index)
+            {
+                const std::string name(roles->keys[index].text);
+                if (name.empty() || !names.insert(name).second)
+                {
+                    cursor.Diagnostics().Error("dillen.authoring.context_condition_role_duplicate",
+                        "Context condition roles must have distinct nonempty names", roles->keys[index].span);
+                    return false;
+                }
+                kernel::AlgorithmSemanticExpression role;
+                if (!ParseSemanticExpression(roles->values[index], role, cursor, depth + 1)) return false;
+                root.objectKeys.push_back(name);
+                root.elements.push_back(AppendSemanticExpression(output, std::move(role)));
+            }
+        }
+    }
+    else if (form == "definition_fields")
+    {
+        if (!body.block || !body.items.empty()
+            || !RejectUnknown(body, {"target", "numeric", "key"}, cursor,
+                "Semantic Definition fields expression")) return false;
+        const auto* target = FindUnique(body, "target", cursor, true);
+        kernel::AlgorithmSemanticExpression targetExpression;
+        if (!target || !ParseSemanticExpression(
+                *target, targetExpression, cursor, depth + 1)) return false;
+        root.kind = kernel::AlgorithmSemanticExpressionKind::DefinitionFields;
+        root.target = AppendSemanticExpression(output, std::move(targetExpression));
+        if (const auto* key = FindUnique(body, "key", cursor, false))
+        {
+            kernel::AlgorithmSemanticExpression keyExpression;
+            if (!ParseSemanticExpression(*key, keyExpression, cursor, depth + 1)) return false;
+            root.left = AppendSemanticExpression(output, std::move(keyExpression));
+        }
+        if (FindUnique(body, "numeric", cursor, false))
+        {
+            std::string numeric;
+            if (!ReadStringProperty(body, "numeric", cursor, numeric)) return false;
+            if (numeric == "decimal")
+                root.definitionNumeric = kernel::AlgorithmSemanticDefinitionNumeric::Decimal;
+            else if (numeric != "preserve")
+            {
+                cursor.Diagnostics().Error(
+                    "dillen.authoring.definition_fields_numeric_invalid",
+                    "Definition fields numeric mode must be preserve or decimal",
+                    body.span);
+                return false;
+            }
+        }
     }
     else if (form == "field")
     {
         if (!body.block
             || !RejectUnknown(
                 body,
-                {"source", "context", "component", "name"},
+                {"source", "context", "component", "name", "target"},
                 cursor,
                 "Semantic field expression"))
         {
@@ -2543,6 +2689,12 @@ bool ParseSemanticExpression(
         targetNode.sourceSpan = ToAlgorithmSourceSpan(body.span);
         target.nodes.push_back(std::move(targetNode));
         target.root = 0;
+        if (const auto* targetExpression = FindUnique(body, "target", cursor, false))
+        {
+            if (FindUnique(body, "context", cursor, false)) return false;
+            target = {};
+            if (!ParseSemanticExpression(*targetExpression, target, cursor, depth + 1)) return false;
+        }
         root.kind = kernel::AlgorithmSemanticExpressionKind::Field;
         root.target = AppendSemanticExpression(output, std::move(target));
         if (source == "mechanism")
@@ -2616,6 +2768,88 @@ bool ParseSemanticExpression(
         root.right = AppendSemanticExpression(
             output, std::move(rightExpression));
     }
+    else if (form == "integer_range")
+    {
+        if (!body.block || !RejectUnknown(body, {"begin", "end"}, cursor, "Semantic Integer range")) return false;
+        const auto* begin = FindUnique(body, "begin", cursor, true);
+        const auto* end = FindUnique(body, "end", cursor, true);
+        kernel::AlgorithmSemanticExpression beginExpression, endExpression;
+        if (!begin || !end || !ParseSemanticExpression(*begin, beginExpression, cursor, depth + 1)
+            || !ParseSemanticExpression(*end, endExpression, cursor, depth + 1)) return false;
+        root.kind = kernel::AlgorithmSemanticExpressionKind::IntegerRange;
+        root.left = AppendSemanticExpression(output, std::move(beginExpression));
+        root.right = AppendSemanticExpression(output, std::move(endExpression));
+    }
+    else if (form == "list_append")
+    {
+        if (!body.block || !RejectUnknown(body, {"list", "value"}, cursor, "Semantic List append")) return false;
+        const auto* list = FindUnique(body, "list", cursor, true);
+        const auto* value = FindUnique(body, "value", cursor, true);
+        kernel::AlgorithmSemanticExpression listExpression, valueExpression;
+        if (!list || !value || !ParseSemanticExpression(*list, listExpression, cursor, depth + 1)
+            || !ParseSemanticExpression(*value, valueExpression, cursor, depth + 1)) return false;
+        root.kind = kernel::AlgorithmSemanticExpressionKind::ListAppend;
+        root.left = AppendSemanticExpression(output, std::move(listExpression));
+        root.right = AppendSemanticExpression(output, std::move(valueExpression));
+    }
+    else if (form == "aggregate")
+    {
+        if (!body.block || !RejectUnknown(body, {"scope", "value", "reduce", "missing"}, cursor, "Semantic aggregate")) return false;
+        const auto* scope = FindUnique(body, "scope", cursor, true);
+        const auto* value = FindUnique(body, "value", cursor, false);
+        std::string reducer;
+        std::string missing = "fault";
+        if (!scope || !ReadStringProperty(body, "reduce", cursor, reducer)
+            || (FindUnique(body, "missing", cursor, false) && !ReadStringProperty(body, "missing", cursor, missing))) return false;
+        root.kind = kernel::AlgorithmSemanticExpressionKind::Aggregate;
+        root.aggregate = std::make_shared<kernel::AlgorithmSemanticAggregate>();
+        auto& aggregate = *root.aggregate;
+        if (!ParseSemanticScope(*scope, aggregate.scope, cursor, depth + 1)) return false;
+        if (reducer == "sum") aggregate.reducer = kernel::AlgorithmReduce::Sum;
+        else if (reducer == "count") aggregate.reducer = kernel::AlgorithmReduce::Count;
+        else if (reducer == "min") aggregate.reducer = kernel::AlgorithmReduce::Minimum;
+        else if (reducer == "max") aggregate.reducer = kernel::AlgorithmReduce::Maximum;
+        else if (reducer == "require_one") aggregate.reducer = kernel::AlgorithmReduce::RequireOne;
+        else if (reducer == "collect") aggregate.reducer = kernel::AlgorithmReduce::Collect;
+        else
+        {
+            cursor.Diagnostics().Error("dillen.authoring.semantic_aggregate_invalid", "Unknown aggregate reducer", body.span);
+            return false;
+        }
+        if (missing != "skip" && missing != "fault")
+        {
+            cursor.Diagnostics().Error("dillen.authoring.semantic_aggregate_invalid", "Aggregate missing policy must be skip or fault", body.span);
+            return false;
+        }
+        aggregate.skipMissing = missing == "skip";
+        if ((reducer == "count") == (value != nullptr))
+        {
+            cursor.Diagnostics().Error("dillen.authoring.semantic_aggregate_invalid", "Count has no value expression; other reducers require one", body.span);
+            return false;
+        }
+        if (value && !ParseSemanticExpression(*value, aggregate.value, cursor, depth + 1)) return false;
+    }
+    else if (form == "sqrt" || form == "floor")
+    {
+        kernel::AlgorithmSemanticExpression value;
+        if (!ParseSemanticExpression(body, value, cursor, depth + 1)) return false;
+        root.kind = form == "floor" ? kernel::AlgorithmSemanticExpressionKind::Floor : kernel::AlgorithmSemanticExpressionKind::SquareRoot;
+        root.left = AppendSemanticExpression(output, std::move(value));
+    }
+    else if (form == "object_filter")
+    {
+        if (!body.block || !RejectUnknown(body, {"object", "field", "op", "value"}, cursor, "Semantic Object filter")) return false;
+        const auto* object = FindUnique(body, "object", cursor, true);
+        const auto* value = FindUnique(body, "value", cursor, true);
+        kernel::AlgorithmSemanticExpression objectExpression, valueExpression;
+        if (!object || !value || !ReadStringProperty(body, "field", cursor, root.fieldName) || root.fieldName.empty()
+            || !ParseCompareOperator(body, root.comparisonOperator, cursor)
+            || !ParseSemanticExpression(*object, objectExpression, cursor, depth + 1)
+            || !ParseSemanticExpression(*value, valueExpression, cursor, depth + 1)) return false;
+        root.kind = kernel::AlgorithmSemanticExpressionKind::ObjectFilter;
+        root.target = AppendSemanticExpression(output, std::move(objectExpression));
+        root.left = AppendSemanticExpression(output, std::move(valueExpression));
+    }
     else if (form == "object_contains" || form == "object_set" || form == "object_erase" || form == "object_get")
     {
         if (!body.block || !body.items.empty())
@@ -2626,7 +2860,7 @@ bool ParseSemanticExpression(
         }
         if (!RejectUnknown(body,
                 form == "object_set" ? std::initializer_list<std::string_view>{"object", "key", "value"}
-                    : form == "object_get" ? std::initializer_list<std::string_view>{"object", "key", "value_kind", "default"}
+                    : form == "object_get" ? std::initializer_list<std::string_view>{"object", "key", "value_kind", "default", "reference_kind", "reference_type"}
                     : std::initializer_list<std::string_view>{"object", "key"},
                 cursor, "Semantic Object member expression")) return false;
         const auto* object = FindUnique(body, "object", cursor, true);
@@ -2651,6 +2885,20 @@ bool ParseSemanticExpression(
             const auto kind = ParseValueKind(kindToken, cursor);
             if (!kind) return false;
             root.memberKind = *kind;
+            if (*kind == kernel::MechanismValueKind::Reference)
+            {
+                std::string referenceKind;
+                if (!ReadStringProperty(body, "reference_kind", cursor, referenceKind)) return false;
+                Token referenceToken;
+                referenceToken.text = referenceKind;
+                referenceToken.span = body.span;
+                root.memberReferenceKind = ParseReferenceKind(referenceToken, cursor);
+                if (!root.memberReferenceKind
+                    || !ParseReferenceType(body, *root.memberReferenceKind, root.memberReferenceType, cursor)
+                    || !root.memberReferenceType) return false;
+            }
+            else if (FindUnique(body, "reference_kind", cursor, false) || FindUnique(body, "reference_type", cursor, false))
+                return false;
             const auto* fallback = FindUnique(body, "default", cursor, false);
             if (fallback)
             {
@@ -2700,9 +2948,13 @@ bool ParseSemanticExpression(
             }
             else
             {
-                if (body.keys[index].text != "field"
-                    || !value->block
-                    || !RejectUnknown(
+                if (body.keys[index].text != "field" || !value->block)
+                {
+                    cursor.Diagnostics().Error("dillen.authoring.semantic_object_field_expected",
+                        "Semantic objects require field = { name = ... value = ... } entries", body.keys[index].span);
+                    return false;
+                }
+                if (!RejectUnknown(
                         *value,
                         {"name", "value"},
                         cursor,
@@ -2750,20 +3002,36 @@ bool ParseSemanticExpression(
     output.root = static_cast<kernel::AlgorithmSemanticExpressionNodeId>(
         output.nodes.size() - 1);
     return true;
+    });
 }
+
+bool ParseSemanticPredicate(
+    const SyntaxNode& node,
+    kernel::AlgorithmSemanticPredicate& output,
+    ParserCursor& cursor,
+    std::size_t depth = 0
+);
 
 bool ParseSemanticScope(
     const SyntaxNode& node,
     kernel::AlgorithmSemanticScope& output,
-    ParserCursor& cursor
+    ParserCursor& cursor,
+    std::size_t graphDepth = 0
 )
 {
+    return ParseWithSemanticDiagnostic(node, cursor, "Scope", [&]() -> bool {
+    if (graphDepth > 64)
+    {
+        cursor.Diagnostics().Error("dillen.authoring.semantic_graph_too_deep",
+            "Graph Scope nesting exceeds the supported depth: " + std::to_string(graphDepth) + " > 64", node.span);
+        return false;
+    }
     if (!node.block
         || !RejectUnknown(
             node,
             {
                 "root", "name", "context", "role", "type",
-                "definition_type", "definition", "steps", "filters", "required_entity_type"
+                "definition_type", "definition", "steps", "filters", "where", "required_entity_type", "collection", "graph"
             },
             cursor,
             "Semantic Scope"))
@@ -2784,7 +3052,61 @@ bool ParseSemanticScope(
             || requiredType.empty()) return false;
         output.requiredEntityType = kernel::StableEntityTypeId(requiredType);
     }
-    if (root == "invocation")
+    if (root != "collection" && FindUnique(node, "collection", cursor, false)) return false;
+    if (root != "graph" && FindUnique(node, "graph", cursor, false)) return false;
+    if (root == "graph")
+    {
+        const auto* graph = FindUnique(node, "graph", cursor, true);
+        if (!graph || !graph->block || !RejectUnknown(*graph,
+                {"start", "goal", "cost", "neighbors", "from", "node_limit", "include_start", "order"},
+                cursor, "Semantic graph")) return false;
+        output.root = kernel::AlgorithmSemanticScopeRootKind::Graph;
+        const auto* start = FindUnique(*graph, "start", cursor, true);
+        const auto* neighbors = FindUnique(*graph, "neighbors", cursor, true);
+        output.graphStart.emplace();
+        output.graphNeighbors.emplace_back();
+        if (!start || !neighbors
+            || !ParseSemanticExpression(*start, *output.graphStart, cursor, graphDepth + 1)
+            || !ParseSemanticScope(*neighbors, output.graphNeighbors.front(), cursor, graphDepth + 1)
+            || !ReadStringProperty(*graph, "from", cursor, output.graphFrom)
+            || output.graphFrom.empty()
+            || !ReadUInt32Property(*graph, "node_limit", cursor, output.graphNodeLimit)
+            || output.graphNodeLimit == 0) return false;
+        if (const auto* goal = FindUnique(*graph, "goal", cursor, false))
+        {
+            output.graphGoal.emplace();
+            if (!ParseSemanticExpression(*goal, *output.graphGoal, cursor, graphDepth + 1)) return false;
+        }
+        if (const auto* cost = FindUnique(*graph, "cost", cursor, false))
+        {
+            output.graphCost.emplace();
+            if (!ParseSemanticExpression(*cost, *output.graphCost, cursor, graphDepth + 1)) return false;
+        }
+        if (FindUnique(*graph, "include_start", cursor, false)
+            && !ReadBoolProperty(*graph, "include_start", cursor, output.graphIncludeStart)) return false;
+        if (FindUnique(*graph, "order", cursor, false))
+        {
+            std::string order;
+            if (!ReadStringProperty(*graph, "order", cursor, order)) return false;
+            if (order == "default") output.graphOrder = kernel::AlgorithmSemanticGraphOrder::Default;
+            else if (order == "distance_asc") output.graphOrder = kernel::AlgorithmSemanticGraphOrder::DistanceAscending;
+            else if (order == "distance_desc") output.graphOrder = kernel::AlgorithmSemanticGraphOrder::DistanceDescending;
+            else
+            {
+                cursor.Diagnostics().Error("dillen.authoring.semantic_graph_order_invalid",
+                    "Graph order must be default, distance_asc or distance_desc", graph->span);
+                return false;
+            }
+        }
+    }
+    else if (root == "collection")
+    {
+        const auto* collection = FindUnique(node, "collection", cursor, true);
+        output.root = kernel::AlgorithmSemanticScopeRootKind::Collection;
+        output.collection.emplace();
+        if (!collection || !ParseSemanticExpression(*collection, *output.collection, cursor, graphDepth + 1)) return false;
+    }
+    else if (root == "invocation")
         output.root = kernel::AlgorithmSemanticScopeRootKind::Invocation;
     else if (root == "current")
         output.root = kernel::AlgorithmSemanticScopeRootKind::Current;
@@ -2954,7 +3276,7 @@ bool ParseSemanticScope(
             if (!stepNode.block
                 || !RejectUnknown(
                     stepNode,
-                    {"type", "direction"},
+                    {"type", "types", "direction"},
                     cursor,
                     "Semantic Scope relation step"))
             {
@@ -2962,8 +3284,36 @@ bool ParseSemanticScope(
             }
             std::string type;
             std::string direction = "outgoing";
-            if (!ReadStringProperty(stepNode, "type", cursor, type)
-                || (FindUnique(
+            const auto* types = FindUnique(stepNode, "types", cursor, false);
+            std::vector<kernel::RelationTypeId> relationTypes;
+            if (types)
+            {
+                if (!types->block || types->items.empty() || !types->keys.empty()
+                    || FindUnique(stepNode, "type", cursor, false))
+                {
+                    cursor.Diagnostics().Error("dillen.authoring.semantic_scope_step_unknown",
+                        "Relation types requires a nonempty scalar list, mutually exclusive with type", stepNode.span);
+                    return false;
+                }
+                std::set<kernel::RelationTypeId> unique;
+                for (const auto& item : types->items)
+                {
+                    const auto relation = kernel::StableRelationTypeId(item.text);
+                    if (item.text.empty() || !unique.insert(relation).second)
+                    {
+                        cursor.Diagnostics().Error("dillen.authoring.semantic_scope_step_unknown",
+                            "Relation alternatives must be nonempty and unique", item.span);
+                        return false;
+                    }
+                    relationTypes.push_back(relation);
+                }
+            }
+            else
+            {
+                if (!ReadStringProperty(stepNode, "type", cursor, type)) return false;
+                relationTypes.push_back(kernel::StableRelationTypeId(type));
+            }
+            if ((FindUnique(
                         stepNode, "direction", cursor, false) != nullptr
                     && !ReadStringProperty(
                         stepNode, "direction", cursor, direction)))
@@ -2971,9 +3321,12 @@ bool ParseSemanticScope(
                 return false;
             }
             kernel::AlgorithmSemanticScopeStep step;
-            step.relationType = kernel::StableRelationTypeId(type);
+            step.relationType = relationTypes.front();
+            step.additionalRelations.assign(relationTypes.begin() + 1, relationTypes.end());
             step.sourceSpan = ToAlgorithmSourceSpan(stepNode.span);
-            if (direction == "outgoing")
+            if (direction == "both")
+                step.bidirectional = true;
+            else if (direction == "outgoing")
                 step.direction = kernel::AlgorithmRelationDirection::Outgoing;
             else if (direction == "incoming")
                 step.direction = kernel::AlgorithmRelationDirection::Incoming;
@@ -2981,7 +3334,7 @@ bool ParseSemanticScope(
             {
                 cursor.Diagnostics().Error(
                     "dillen.authoring.semantic_scope_direction_unknown",
-                    "Semantic relation direction must be outgoing or incoming",
+                    "Semantic relation direction must be outgoing, incoming or both",
                     stepNode.span
                 );
                 return false;
@@ -3034,19 +3387,31 @@ bool ParseSemanticScope(
             output.filters.push_back(std::move(filter));
         }
     }
+    if (const auto* where = FindUnique(node, "where", cursor, false))
+    {
+        output.predicates.emplace_back();
+        if (!ParseSemanticPredicate(*where, output.predicates.back(), cursor, graphDepth + 1)) return false;
+    }
     output.sourceSpan = ToAlgorithmSourceSpan(node.span);
     return true;
+    });
 }
 
 bool ParseSemanticPredicate(
     const SyntaxNode& node,
     kernel::AlgorithmSemanticPredicate& output,
     ParserCursor& cursor,
-    std::size_t depth = 0
+    std::size_t depth
 )
 {
-    if (depth > 64
-        || !node.block
+    return ParseWithSemanticDiagnostic(node, cursor, "Trigger", [&]() -> bool {
+    if (depth > 64)
+    {
+        cursor.Diagnostics().Error("dillen.authoring.semantic_trigger_form_required",
+            "Semantic Trigger nesting exceeds the supported depth: " + std::to_string(depth) + " > 64", node.span);
+        return false;
+    }
+    if (!node.block
         || !node.items.empty()
         || node.keys.size() != 1)
     {
@@ -3137,7 +3502,7 @@ bool ParseSemanticPredicate(
                 : kernel::AlgorithmSemanticPredicateKind::Count;
         output.scope.emplace();
         if (scope == nullptr
-            || !ParseSemanticScope(*scope, *output.scope, cursor))
+            || !ParseSemanticScope(*scope, *output.scope, cursor, depth + 1))
         {
             return false;
         }
@@ -3261,6 +3626,7 @@ bool ParseSemanticPredicate(
         node.keys.front().span
     );
     return false;
+    });
 }
 
 bool ParseSemanticEffect(
@@ -3270,6 +3636,7 @@ bool ParseSemanticEffect(
     ParserCursor& cursor
 )
 {
+    return ParseWithSemanticDiagnostic(node, cursor, "Effect " + std::string(name), [&]() -> bool {
     output.sourceSpan = ToAlgorithmSourceSpan(node.span);
     if (name == "set_mechanism_field"
         || name == "add_mechanism_field"
@@ -3341,6 +3708,35 @@ bool ParseSemanticEffect(
         output.lifecycle = *lifecycle;
         return true;
     }
+    if (name == "sample_integer")
+    {
+        if (!node.block || !RejectUnknown(node, {"stream", "upper", "bind"}, cursor,
+                "Semantic integer sampling Effect")) return false;
+        std::string stream;
+        if (!ReadStringProperty(node, "stream", cursor, stream)
+            || !ReadStringProperty(node, "bind", cursor, output.resultContext)) return false;
+        const auto* upper = FindUnique(node, "upper", cursor, true);
+        output.operand.emplace();
+        if (!upper || !ParseSemanticExpression(*upper, *output.operand, cursor)) return false;
+        output.kind = kernel::AlgorithmSemanticEffectKind::SampleInteger;
+        output.rngStream = kernel::StableRngStreamId(stream);
+        return true;
+    }
+    if (name == "instantiate_entity")
+    {
+        if (!node.block || !RejectUnknown(node, {"entity_type", "definition", "ordinal", "bind"},
+                cursor, "Semantic instantiate Entity Effect")) return false;
+        std::string type, definition;
+        if (!ReadStringProperty(node, "entity_type", cursor, type)
+            || !ReadStringProperty(node, "definition", cursor, definition)
+            || !ReadStringProperty(node, "bind", cursor, output.resultContext)) return false;
+        const auto* ordinal = FindUnique(node, "ordinal", cursor, true);
+        output.operand.emplace();
+        if (!ordinal || !ParseSemanticExpression(*ordinal, *output.operand, cursor)) return false;
+        output.kind = kernel::AlgorithmSemanticEffectKind::InstantiateEntity;
+        output.entityDefinition = kernel::StableEntityDefinitionId(kernel::StableEntityTypeId(type), definition);
+        return true;
+    }
     if (name == "create_entity")
     {
         if (!node.block
@@ -3366,7 +3762,7 @@ bool ParseSemanticEffect(
         );
         return true;
     }
-    if (name == "add_relation")
+    if (name == "add_relation" || (name == "remove_relation" && FindUnique(node, "relation", cursor, false)))
     {
         if (!node.block
             || !RejectUnknown(
@@ -3386,7 +3782,8 @@ bool ParseSemanticEffect(
         {
             return false;
         }
-        output.kind = kernel::AlgorithmSemanticEffectKind::AddRelation;
+        output.kind = name == "add_relation" ? kernel::AlgorithmSemanticEffectKind::AddRelation
+            : kernel::AlgorithmSemanticEffectKind::RemoveRelation;
         output.relationType = kernel::StableRelationTypeId(relation);
         return true;
     }
@@ -3418,6 +3815,57 @@ bool ParseSemanticEffect(
             ),
             spawn
         );
+        return true;
+    }
+    if (name == "invoke_context")
+    {
+        if (!node.block || !node.items.empty()
+            || !RejectUnknown(node, {"target", "namespace", "identity", "entry", "roles"}, cursor, "Semantic Context invocation")) return false;
+        if (!ReadStringProperty(node, "namespace", cursor, output.contextNamespace)) return false;
+        if (FindUnique(node, "target", cursor, false)
+            && !ReadStringProperty(node, "target", cursor, output.targetContext)) return false;
+        if (FindUnique(node, "entry", cursor, false)
+            && (!ReadStringProperty(node, "entry", cursor, output.invocationEntry) || output.invocationEntry.empty())) return false;
+        const auto* identity = FindUnique(node, "identity", cursor, true);
+        output.operand.emplace();
+        if (!identity || !ParseSemanticExpression(*identity, *output.operand, cursor)) return false;
+        if (const auto* roles = FindUnique(node, "roles", cursor, false))
+        {
+            if (!roles->block || !roles->items.empty()) return false;
+            for (std::size_t index = 0; index < roles->keys.size(); ++index)
+            {
+                kernel::AlgorithmSemanticExpression expression;
+                if (!ParseSemanticExpression(roles->values[index], expression, cursor)
+                    || !output.invocationRoles.emplace(std::string(roles->keys[index].text), std::move(expression)).second) return false;
+            }
+        }
+        output.kind = kernel::AlgorithmSemanticEffectKind::InvokeContext;
+        return true;
+    }
+    if (name == "call_context")
+    {
+        if (!node.block || !RejectUnknown(node, {"target", "namespace", "identity", "delay", "roles", "if_eligible"}, cursor, "Semantic context call")) return false;
+        if (!ReadStringProperty(node, "namespace", cursor, output.contextNamespace)) return false;
+        if (FindUnique(node, "if_eligible", cursor, false) && !ReadBoolProperty(node, "if_eligible", cursor, output.callIfEligible)) return false;
+        if (FindUnique(node, "target", cursor, false)
+            && !ReadStringProperty(node, "target", cursor, output.targetContext)) return false;
+        std::uint32_t delay = 0;
+        if (FindUnique(node, "delay", cursor, false) && !ReadUInt32Property(node, "delay", cursor, delay)) return false;
+        const auto* identity = FindUnique(node, "identity", cursor, true);
+        output.operand.emplace();
+        if (!identity || !ParseSemanticExpression(*identity, *output.operand, cursor)) return false;
+        if (const auto* roles = FindUnique(node, "roles", cursor, false))
+        {
+            if (!roles->block) return false;
+            for (const auto& role : roles->keys)
+            {
+                std::string source;
+                if (!ReadStringProperty(*roles, role.text, cursor, source)
+                    || !output.callRoles.emplace(std::string(role.text), source).second) return false;
+            }
+        }
+        output.kind = kernel::AlgorithmSemanticEffectKind::CallContext;
+        output.dueTickOffset = delay;
         return true;
     }
     if (name == "schedule_event")
@@ -3609,26 +4057,42 @@ bool ParseSemanticEffect(
         node.span
     );
     return false;
+    });
 }
 
 bool ParseSemanticEffectBlock(
     const SyntaxNode& node,
     kernel::AlgorithmSemanticEffectBlock& output,
     ParserCursor& cursor,
-    std::size_t depth = 0
+    std::size_t depth = 0,
+    const SemanticTemplateCalls* calls = nullptr
 )
 {
-    if (depth > 64
-        || !node.block
-        || !RejectUnknown(
+    return ParseWithSemanticDiagnostic(node, cursor, "Effect Block", [&]() -> bool {
+    if (depth > 64)
+    {
+        cursor.Diagnostics().Error("dillen.authoring.semantic_effect_block_too_deep",
+            "Semantic Effect Block nesting exceeds the supported depth: " + std::to_string(depth) + " > 64",
+            node.span);
+        return false;
+    }
+    if (!node.block || !RejectUnknown(
             node,
-            {"scope", "trigger", "effects", "blocks", "sequence", "rng_stream", "weights"},
+            {"scope", "trigger", "require_trigger", "effects", "blocks", "sequence", "rng_stream", "weights", "minimum_matches", "maximum_matches"},
             cursor,
             "Semantic Effect Block"))
     {
         return false;
     }
     const SyntaxNode* scope = FindUnique(node, "scope", cursor, true);
+    if (FindUnique(node, "minimum_matches", cursor, false)
+        && !ReadUInt32Property(node, "minimum_matches", cursor, output.minimumMatches)) return false;
+    if (FindUnique(node, "maximum_matches", cursor, false))
+    {
+        std::uint32_t maximum = 0;
+        if (!ReadUInt32Property(node, "maximum_matches", cursor, maximum)) return false;
+        output.maximumMatches = maximum;
+    }
     if (scope == nullptr
         || !ParseSemanticScope(*scope, output.scope, cursor))
     {
@@ -3661,6 +4125,16 @@ bool ParseSemanticEffectBlock(
         }
     }
     const SyntaxNode* trigger = FindUnique(node, "trigger", cursor, false);
+    const SyntaxNode* requireTrigger = FindUnique(node, "require_trigger", cursor, false);
+    if (requireTrigger != nullptr
+        && !ReadBoolProperty(node, "require_trigger", cursor, output.requireTrigger)) return false;
+    if (output.requireTrigger && !trigger)
+    {
+        cursor.Diagnostics().Error("dillen.authoring.required_property_missing",
+            "Semantic Effect Block with require_trigger = yes requires a trigger property in the same block",
+            requireTrigger != nullptr ? requireTrigger->span : node.span);
+        return false;
+    }
     if (trigger != nullptr)
     {
         output.trigger.emplace();
@@ -3684,15 +4158,61 @@ bool ParseSemanticEffectBlock(
     }
     if (sequence != nullptr)
     {
-        if (!sequence->block || !sequence->items.empty()) return false;
+        if (!sequence->block || !sequence->items.empty())
+        {
+            cursor.Diagnostics().Error("dillen.authoring.semantic_effect_block_expected",
+                "Semantic sequence requires assigned Effect or effect_block entries",
+                sequence->items.empty() ? sequence->span : sequence->items.front().span);
+            return false;
+        }
         for (std::size_t index = 0; index < sequence->keys.size(); ++index)
         {
             const std::string_view name = sequence->keys[index].text;
-            if (name == "effect_block")
+            if (name == "instantiate_graph")
+            {
+                const auto& graph = sequence->values[index];
+                if (!graph.block || !RejectUnknown(graph, {"nodes", "body"}, cursor, "Semantic graph instantiation")) return false;
+                const auto* nodes = FindUnique(graph, "nodes", cursor, true);
+                const auto* body = FindUnique(graph, "body", cursor, true);
+                if (!nodes || !nodes->block || !nodes->items.empty() || nodes->keys.empty() || nodes->keys.size() > 4096 || !body)
+                {
+                    cursor.Diagnostics().Error("dillen.authoring.semantic_graph_nodes_invalid",
+                        "graph requires 1 to 4096 explicit nodes and a body", graph.span);
+                    return false;
+                }
+                kernel::AlgorithmSemanticEffectBlock child;
+                child.scope.root = kernel::AlgorithmSemanticScopeRootKind::Current;
+                child.scope.sourceSpan = ToAlgorithmSourceSpan(graph.span);
+                child.sourceSpan = ToAlgorithmSourceSpan(graph.span);
+                child.minimumMatches = 1;
+                child.maximumMatches = 1;
+                std::set<std::string> names;
+                for (std::size_t member = 0; member < nodes->keys.size(); ++member)
+                {
+                    kernel::AlgorithmSemanticEffect instance;
+                    if (nodes->keys[member].text != "node"
+                        || !ParseSemanticEffect("instantiate_entity", nodes->values[member], instance, cursor)) return false;
+                    if (instance.resultContext.empty() || !names.insert(instance.resultContext).second)
+                    {
+                        cursor.Diagnostics().Error("dillen.authoring.semantic_graph_binding_duplicate",
+                            "graph node bindings must be nonempty and unique", nodes->values[member].span);
+                        return false;
+                    }
+                    child.sequence.push_back({kernel::AlgorithmSemanticEffectBlock::StepKind::Effect, child.effects.size()});
+                    child.effects.push_back(std::move(instance));
+                }
+                kernel::AlgorithmSemanticEffectBlock initialization;
+                if (!ParseSemanticEffectBlock(*body, initialization, cursor, depth + 1, calls)) return false;
+                child.sequence.push_back({kernel::AlgorithmSemanticEffectBlock::StepKind::Block, 0});
+                child.blocks.push_back(std::move(initialization));
+                output.sequence.push_back({kernel::AlgorithmSemanticEffectBlock::StepKind::Block, output.blocks.size()});
+                output.blocks.push_back(std::move(child));
+            }
+            else if (name == "effect_block")
             {
                 kernel::AlgorithmSemanticEffectBlock child;
                 if (!ParseSemanticEffectBlock(
-                        sequence->values[index], child, cursor, depth + 1))
+                        sequence->values[index], child, cursor, depth + 1, calls))
                 {
                     return false;
                 }
@@ -3720,7 +4240,13 @@ bool ParseSemanticEffectBlock(
     }
     if (effects != nullptr)
     {
-        if (!effects->block || !effects->items.empty()) return false;
+        if (!effects->block || !effects->items.empty())
+        {
+            cursor.Diagnostics().Error("dillen.authoring.semantic_effect_block_expected",
+                "Semantic effects requires assigned Effect entries",
+                effects->items.empty() ? effects->span : effects->items.front().span);
+            return false;
+        }
         for (std::size_t index = 0; index < effects->keys.size(); ++index)
         {
             kernel::AlgorithmSemanticEffect effect;
@@ -3737,7 +4263,13 @@ bool ParseSemanticEffectBlock(
     }
     if (blocks != nullptr)
     {
-        if (!blocks->block || !blocks->items.empty()) return false;
+        if (!blocks->block || !blocks->items.empty())
+        {
+            cursor.Diagnostics().Error("dillen.authoring.semantic_effect_block_expected",
+                "Semantic blocks requires assigned effect_block entries",
+                blocks->items.empty() ? blocks->span : blocks->items.front().span);
+            return false;
+        }
         for (std::size_t index = 0; index < blocks->keys.size(); ++index)
         {
             if (blocks->keys[index].text != "effect_block")
@@ -3751,14 +4283,23 @@ bool ParseSemanticEffectBlock(
             }
             kernel::AlgorithmSemanticEffectBlock child;
             if (!ParseSemanticEffectBlock(
-                    blocks->values[index], child, cursor, depth + 1))
+                    blocks->values[index], child, cursor, depth + 1, calls))
             {
                 return false;
             }
             output.blocks.push_back(std::move(child));
         }
     }
-    if (output.effects.empty() && output.blocks.empty())
+    if (calls)
+    {
+        const auto call = calls->find(output.scope.name);
+        if (call != calls->end())
+        {
+            output.templateCall = call->second;
+            output.scope.name.clear();
+        }
+    }
+    if (output.effects.empty() && output.blocks.empty() && !output.templateCall)
     {
         cursor.Diagnostics().Error(
             "dillen.authoring.semantic_effect_block_empty",
@@ -3769,24 +4310,35 @@ bool ParseSemanticEffectBlock(
     }
     output.sourceSpan = ToAlgorithmSourceSpan(node.span);
     return true;
+    });
 }
 
 bool ParseSemanticProgram(
     const SyntaxNode& node,
     kernel::AlgorithmSemanticProgram& output,
-    ParserCursor& cursor
+    ParserCursor& cursor,
+    const SemanticTemplateCalls* calls = nullptr
 )
 {
+    return ParseWithSemanticDiagnostic(node, cursor, "program", [&]() -> bool {
     if (!node.block || !node.items.empty()) return false;
     output.backend = kernel::AlgorithmSemanticBackend::Declarative;
+    if (!ReadBoolProperty(node, "read_own_writes", cursor, output.readOwnWrites, false)) return false;
     for (std::size_t stageIndex = 0;
         stageIndex < node.keys.size();
         ++stageIndex)
     {
+        if (node.keys[stageIndex].text == "read_own_writes") continue;
         const auto entryPoint = ParseEntryPoint(node.keys[stageIndex], cursor);
         const SyntaxNode& stageNode = node.values[stageIndex];
-        if (!entryPoint || !stageNode.block || !stageNode.items.empty())
+        if (!entryPoint) return false;
+        if (!stageNode.block || !stageNode.items.empty())
+        {
+            cursor.Diagnostics().Error("dillen.authoring.semantic_effect_block_expected",
+                "Semantic stage requires assigned effect_block entries",
+                stageNode.items.empty() ? stageNode.span : stageNode.items.front().span);
             return false;
+        }
         std::vector<kernel::AlgorithmSemanticStatement> statements;
         for (std::size_t blockIndex = 0;
             blockIndex < stageNode.keys.size();
@@ -3808,7 +4360,7 @@ bool ParseSemanticProgram(
             if (!ParseSemanticEffectBlock(
                     stageNode.values[blockIndex],
                     statement.effectBlock,
-                    cursor))
+                    cursor, 0, calls))
             {
                 return false;
             }
@@ -3827,6 +4379,7 @@ bool ParseSemanticProgram(
         }
     }
     return !output.stages.empty();
+    });
 }
 
 bool ParseAlgorithmFieldInstruction(
@@ -6542,7 +7095,7 @@ bool ParsePresentationAssetQuery(
             node,
             {
                 "name", "subject", "result", "cardinality", "missing",
-                "scope", "scopes",
+                "scope", "scopes", "expression",
                 "component", "component_field", "component_version",
                 "relation", "relation_direction",
                 "relation_type",
@@ -6603,7 +7156,9 @@ bool ParsePresentationAssetQuery(
     {
         return false;
     }
-    if (result == "entity")
+    if (result == "expression")
+        output.binding.terminal = kernel::QueryTerminalKind::Expression;
+    else if (result == "entity")
         output.binding.terminal = kernel::QueryTerminalKind::EntityField;
     else if (result == "mechanism_instance")
         output.binding.terminal = kernel::QueryTerminalKind::MechanismField;
@@ -6612,6 +7167,8 @@ bool ParsePresentationAssetQuery(
             kernel::QueryTerminalKind::StaticDefinitionField;
     else if (result == "scope_value")
         output.binding.terminal = kernel::QueryTerminalKind::ScopeValue;
+    else if (result == "graph_distance")
+        output.binding.terminal = kernel::QueryTerminalKind::GraphDistance;
     else if (result == "relation")
         output.binding.terminal = kernel::QueryTerminalKind::ScopeValue;
     else
@@ -6619,7 +7176,7 @@ bool ParsePresentationAssetQuery(
         cursor.Diagnostics().Error(
             "dillen.authoring.presentation_query_result_unknown",
             "Query result must be entity, mechanism_instance, "
-            "static_definition, relation or scope_value",
+            "static_definition, relation, scope_value, graph_distance or expression",
             node.span);
         return false;
     }
@@ -6718,6 +7275,45 @@ bool ParsePresentationAssetQuery(
         }
     }
 
+    const auto* queryExpression = FindUnique(node, "expression", cursor, false);
+    if (output.binding.terminal == kernel::QueryTerminalKind::Expression)
+    {
+        if (!queryExpression || !output.binding.scopes.empty())
+        {
+            cursor.Diagnostics().Error("dillen.authoring.semantic_aggregate_invalid", "Expression Query requires expression and cannot use outer scope/scopes", node.span);
+            return false;
+        }
+        for (const auto* property : {"component", "component_field", "component_version", "relation", "relation_direction", "field"})
+            if (FindUnique(node, property, cursor, false))
+            {
+                cursor.Diagnostics().Error("dillen.authoring.semantic_aggregate_invalid", "Expression Query cannot combine a field terminal", node.span);
+                return false;
+            }
+        output.binding.expression.emplace();
+        if (output.binding.subject == kernel::QuerySubjectKind::StaticDefinition)
+        {
+            std::string type, definition;
+            if (!ReadStringProperty(node, "definition_type", cursor, type)
+                || !ReadStringProperty(node, "definition", cursor, definition)) return false;
+            output.binding.staticDefinitionType = kernel::StableStaticDefinitionTypeId(type);
+            output.binding.staticDefinition = kernel::StableStaticDefinitionId(output.binding.staticDefinitionType, definition);
+        }
+        if (output.binding.subject == kernel::QuerySubjectKind::MechanismInstance)
+        {
+            std::string mechanism, definition;
+            if (!ReadStringProperty(node, "mechanism", cursor, mechanism)
+                || !ReadStringProperty(node, "definition", cursor, definition)) return false;
+            output.binding.mechanismType = kernel::StableMechanismTypeId(mechanism);
+            output.binding.mechanismDefinition = kernel::StableMechanismDefinitionId(output.binding.mechanismType, definition);
+        }
+        return ParseSemanticExpression(*queryExpression, *output.binding.expression, cursor)
+            && ReadPresentationContent(node, cursor, 0, output.source);
+    }
+    if (queryExpression)
+    {
+        cursor.Diagnostics().Error("dillen.authoring.semantic_aggregate_invalid", "Query expression requires result=expression", node.span);
+        return false;
+    }
     switch (output.binding.terminal)
     {
     case kernel::QueryTerminalKind::EntityField:
@@ -6847,17 +7443,20 @@ bool ParsePresentationAssetQuery(
         }
         break;
     }
+    case kernel::QueryTerminalKind::GraphDistance:
     case kernel::QueryTerminalKind::ScopeValue:
         if (output.binding.scopes.empty()
-            && output.binding.subject == kernel::QuerySubjectKind::World)
+            && (output.binding.subject == kernel::QuerySubjectKind::World
+                || output.binding.terminal == kernel::QueryTerminalKind::GraphDistance))
         {
             cursor.Diagnostics().Error(
                 "dillen.authoring.presentation_query_scope_value_unscoped",
-                "scope_value Query result requires scope or scopes",
+                "This Query result requires scope or scopes",
                 node.span);
             return false;
         }
         break;
+    case kernel::QueryTerminalKind::Expression:
     case kernel::QueryTerminalKind::Automatic:
         return false;
     }
@@ -7297,7 +7896,7 @@ bool ParseEntityTable(
     {
         if (!root.body.items.empty() || !RejectUnknown(root.body,
                 {"entity_type", "name_prefix", "source_static_type", "source_static_package",
-                    "source_schema_version", "identity_field", "match_field", "match_value", "component"}, cursor, "static Entity table")) return false;
+                  "source_schema_version", "identity_field", "match_field", "match_value", "component", "identity_encoding"}, cursor, "static Entity table")) return false;
         EntityTableDocument document;
         document.declarationSpan = root.body.span;
         document.staticSource.emplace();
@@ -7309,6 +7908,8 @@ bool ParseEntityTable(
             || !ReadStringProperty(root.body, "source_static_package", cursor, binding.staticPackageName)
             || !ReadUInt32Property(root.body, "source_schema_version", cursor, binding.staticSchemaVersion)
             || !ReadStringProperty(root.body, "identity_field", cursor, binding.identityField)) return false;
+        if (FindUnique(root.body, "identity_encoding", cursor, false)
+            && !ReadStringProperty(root.body, "identity_encoding", cursor, binding.identityEncoding)) return false;
         if (!FindAll(root.body, "match_field").empty() || !FindAll(root.body, "match_value").empty())
             if (!ReadStringProperty(root.body, "match_field", cursor, binding.matchField)
                 || !ReadStringProperty(root.body, "match_value", cursor, binding.matchValue)) return false;
@@ -7519,7 +8120,9 @@ bool ParseRelationTable(
             {
                 "relation", "schema_version", "name_prefix",
                 "source_entity_type", "target_entity_type",
-                "source_prefix", "target_prefix", "rows"
+                "source_prefix", "target_prefix", "rows",
+                "source_static_type", "source_static_package", "source_schema_version", "identity_field", "members_field", "source_identity_encoding",
+                "repeated_sources", "match_field", "match_value"
             },
             cursor,
             "relation table"))
@@ -7564,6 +8167,51 @@ bool ParseRelationTable(
     {
         return false;
     }
+
+    if (FindUnique(root.body, "source_static_type", cursor, false))
+    {
+        RelationTableDocument document;
+        document.declarationSpan = root.body.span;
+        document.staticSource.emplace();
+        auto& binding = *document.staticSource;
+        binding.sourceSpan = root.body.span;
+        binding.relationName = relationName;
+        binding.schemaVersion = schemaVersion;
+        binding.namePrefix = namePrefix;
+        binding.sourceTypeName = sourceTypeName;
+        binding.targetTypeName = targetTypeName;
+        binding.sourcePrefix = sourcePrefix;
+        binding.targetPrefix = targetPrefix;
+        if (FindUnique(root.body, "source_identity_encoding", cursor, false)
+            && !ReadStringProperty(root.body, "source_identity_encoding", cursor, binding.sourceIdentityEncoding)) return false;
+        if (FindUnique(root.body, "repeated_sources", cursor, false)
+            && !ReadStringProperty(root.body, "repeated_sources", cursor, binding.repeatedSources)) return false;
+        if (FindUnique(root.body, "match_field", cursor, false) || FindUnique(root.body, "match_value", cursor, false))
+            if (!ReadStringProperty(root.body, "match_field", cursor, binding.matchField)
+                || !ReadStringProperty(root.body, "match_value", cursor, binding.matchValue)) return false;
+        if (FindUnique(root.body, "rows", cursor, false)
+            || !ReadStringProperty(root.body, "source_static_type", cursor, binding.staticTypeName)
+            || !ReadStringProperty(root.body, "source_static_package", cursor, binding.staticPackageName)
+            || !ReadUInt32Property(root.body, "source_schema_version", cursor, binding.staticSchemaVersion)
+            || !ReadStringProperty(root.body, "identity_field", cursor, binding.identityField)
+            || !ReadStringProperty(root.body, "members_field", cursor, binding.membersField))
+        {
+            cursor.Diagnostics().Error("dillen.authoring.static_relation_invalid",
+                "static Relation table requires explicit source fields and cannot also contain rows", root.body.span);
+            return false;
+        }
+        artifact.type = kRelationTableDocumentType;
+        artifact.value = std::move(document);
+        return true;
+    }
+    for (const auto* property : {"source_static_package", "source_schema_version", "identity_field", "members_field", "source_identity_encoding",
+            "repeated_sources", "match_field", "match_value"})
+        if (FindUnique(root.body, property, cursor, false))
+        {
+            cursor.Diagnostics().Error("dillen.authoring.static_relation_invalid",
+                "static Relation properties require source_static_type", root.body.span);
+            return false;
+        }
 
     // Each row is `{ name_suffix  source_suffix  target_suffix }`.
     std::vector<const SyntaxNode*> rows;
@@ -8007,6 +8655,45 @@ bool ParseCapabilityContract(
     return true;
 }
 
+bool ParseSemanticScopeNode(
+    const syntax::Node& node,
+    kernel::AlgorithmSemanticScope& output,
+    parser::DiagnosticBag& diagnostics
+)
+{
+    ParserCursor cursor(syntax::Document{}, diagnostics);
+    SyntaxNode bound;
+    return BindNode(node, bound, cursor) && ParseSemanticScope(bound, output, cursor);
+}
+
+bool ParseSemanticPredicateNode(const syntax::Node& node, kernel::AlgorithmSemanticPredicate& output,
+    parser::DiagnosticBag& diagnostics)
+{
+    ParserCursor cursor(syntax::Document{}, diagnostics);
+    SyntaxNode bound;
+    return BindNode(node, bound, cursor) && ParseSemanticPredicate(bound, output, cursor);
+}
+
+bool ParseSemanticEffectBlockNode(
+    const syntax::Node& node,
+    kernel::AlgorithmSemanticEffectBlock& output,
+    parser::DiagnosticBag& diagnostics,
+    const SemanticTemplateCalls* calls
+)
+{
+    ParserCursor cursor(syntax::Document{}, diagnostics);
+    SyntaxNode bound;
+    return BindNode(node, bound, cursor) && ParseSemanticEffectBlock(bound, output, cursor, 0, calls);
+}
+
+bool ParseSemanticProgramNode(const syntax::Node& node, kernel::AlgorithmSemanticProgram& output,
+    parser::DiagnosticBag& diagnostics, const SemanticTemplateCalls* calls)
+{
+    ParserCursor cursor(syntax::Document{}, diagnostics);
+    SyntaxNode bound;
+    return BindNode(node, bound, cursor) && ParseSemanticProgram(bound, output, cursor, calls);
+}
+
 bool ParseMechanismTemplate(
     ParserCursor& cursor,
     parser::ParseArtifact& artifact
@@ -8299,17 +8986,26 @@ bool ParseAlgorithmDescriptor(
             );
             return false;
         }
-        document.value.semanticProgram =
-            std::make_shared<kernel::AlgorithmSemanticProgram>();
-        if (!ParseSemanticProgram(
-                *semanticProgram,
-                *document.value.semanticProgram,
-                cursor))
+        const syntax::Node* semanticSyntax = nullptr;
+        for (const auto& entry : cursor.SyntaxDocument().root.entries.front().value->entries)
+            if (entry.key && entry.key->text == "semantic_program") semanticSyntax = entry.value.get();
+        bool containsCall = false;
+        if (!semanticSyntax || !ContainsNativeEffectCalls(*semanticSyntax, containsCall, cursor.Diagnostics()))
         {
             return false;
         }
-        document.value.semanticProgram->entryPoints =
-            document.value.entryPoints;
+        if (containsCall)
+        {
+            auto deferred = std::make_shared<DeferredAlgorithmSemanticProgram>();
+            deferred->node = CopyAlgorithmSyntax(*semanticSyntax, deferred->text);
+            document.deferredSemanticProgram = std::move(deferred);
+        }
+        else
+        {
+            document.value.semanticProgram = std::make_shared<kernel::AlgorithmSemanticProgram>();
+            if (!ParseSemanticProgram(*semanticProgram, *document.value.semanticProgram, cursor)) return false;
+            document.value.semanticProgram->entryPoints = document.value.entryPoints;
+        }
     }
     const SyntaxNode* script = FindUnique(
         root.body,
@@ -8346,7 +9042,7 @@ bool ParseAlgorithmDescriptor(
         );
         return false;
     }
-    if (semanticProgram != nullptr)
+    if (document.value.semanticProgram)
     {
         std::uint32_t declared = 0;
         for (const auto& stage : document.value.semanticProgram->stages)
@@ -8747,7 +9443,7 @@ bool ParseRuleset(
         ) != commonKeys.end();
         const bool rootOnly = key.text == "allow_additions"
             || key.text == "protected_contracts" || key.text == "initial_world_programs"
-            || key.text == "initial_entity_components";
+            || key.text == "initial_entity_components" || key.text == "required_context_namespaces";
         const bool extensionOnly = key.text == "priority"
             || key.text == "target_root"
             || key.text == "target_minimum_version"
@@ -8852,6 +9548,34 @@ bool ParseRuleset(
         value.ruleset.id = kernel::StableRulesetId(
             value.ruleset.canonicalName
         );
+        if (const auto* namespaces = FindUnique(root.body, "required_context_namespaces", cursor, false))
+        {
+            if (!namespaces->block || !namespaces->keys.empty() || namespaces->items.empty())
+            {
+                cursor.Diagnostics().Error("dillen.authoring.context_namespace_list_required",
+                    "required_context_namespaces must be a nonempty list of namespace names", namespaces->span);
+                return false;
+            }
+            std::set<std::string> seen;
+            for (const auto& token : namespaces->items)
+            {
+                const auto name = token.kind == TokenKind::String
+                    ? syntax::DecodeQuotedString(token.text) : std::string(token.text);
+                if (!kernel::IsValidMechanismSymbol(name) || name.find("::") != std::string::npos)
+                {
+                    cursor.Diagnostics().Error("dillen.authoring.context_namespace_invalid",
+                        "Context namespace must be a nonempty canonical symbol without '::'", token.span);
+                    return false;
+                }
+                if (!seen.insert(name).second)
+                {
+                    cursor.Diagnostics().Error("dillen.authoring.context_namespace_duplicate",
+                        "Context namespace is declared more than once: " + name, token.span);
+                    return false;
+                }
+                value.ruleset.requiredContextNamespaces.push_back(name);
+            }
+        }
         const SyntaxNode* additions = FindUnique(
             root.body,
             "allow_additions",

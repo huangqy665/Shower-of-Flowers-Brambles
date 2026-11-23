@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <string>
 #include <set>
 #include <vector>
@@ -28,8 +29,11 @@
 #include "template_registry.hpp"
 #include "initial_world_program.hpp"
 #include "native_assembly_binding.hpp"
+#include "native_source_layout.hpp"
 
 namespace dillen::authoring {
+
+class NativeSemanticBindingCache;
 
 struct SelectedRulesetVersion
 {
@@ -43,6 +47,14 @@ struct AuthoringLaunchSelection
     SelectedRulesetVersion root;
     std::vector<SelectedRulesetVersion> extensions;
     bool requireExplicitPackageRoles = false;
+};
+
+struct AuthoringRuntimeData
+{
+    kernel::FrozenRuntimeCatalog catalog;
+    kernel::StaticDefinitionRegistry staticDefinitions;
+    std::vector<presentation_contract::PresentationAsset> presentationAssets;
+    presentation_contract::PresentationFingerprint presentationFingerprint;
 };
 
 class AuthoringSession
@@ -69,15 +81,17 @@ public:
     const kernel::StaticDefinitionSchemaRegistry& StaticDefinitionSchemas()
         const noexcept;
     const kernel::StaticDefinitionRegistry& StaticDefinitions()
-        const noexcept;
+        const;
     const kernel::RulesetRegistry& Rulesets() const noexcept;
     const kernel::RulesetDefinition* ComposedRuleset() const noexcept;
-    const kernel::FrozenRuntimeCatalog& RuntimeCatalog() const noexcept;
+    const kernel::FrozenRuntimeCatalog& RuntimeCatalog() const;
     const kernel::PackageLock& LockedPackages() const noexcept;
     const kernel::SourceLock& LockedSources() const noexcept;
     const kernel::RuntimeCompileReport& CompileReport() const noexcept;
     const std::vector<InitialWorldProgram>& InitialWorldPrograms() const noexcept;
     const std::vector<NativeAssemblySelection>& NativeAssemblies() const noexcept;
+    std::vector<NativeAssemblySelection> ReleaseNativeAssemblies();
+    std::unique_ptr<AuthoringRuntimeData> ReleaseRuntimeData();
 
     // Presentation, which is deliberately NOT part of the Runtime Catalog.
     //
@@ -89,10 +103,12 @@ public:
     // only, so it moves when the skin moves and never when the simulation
     // does.
     const std::vector<presentation_contract::PresentationAsset>& PresentationAssets()
-        const noexcept;
-    presentation_contract::PresentationFingerprint PresentationFingerprint() const noexcept;
+        const;
+    presentation_contract::PresentationFingerprint PresentationFingerprint() const;
 
 private:
+    const AuthoringRuntimeData& RuntimeData() const;
+
     bool Declare(
         parser::ParseWorkspace& workspace,
         parser::DiagnosticBag& diagnostics
@@ -107,7 +123,10 @@ private:
     );
 
     AuthoringLaunchSelection selection_;
+    std::unique_ptr<AuthoringRuntimeData> runtimeData_;
     std::vector<NativeAssemblySelection> nativeAssemblies_;
+    std::vector<parser::NativeSourceBinding> resolvedNativeLayouts_;
+    std::shared_ptr<NativeSemanticBindingCache> nativeSemanticCache_;
     kernel::MechanismSchemaRegistry mechanismSchemas_;
     kernel::ComponentSchemaRegistry componentSchemas_;
     kernel::RelationSchemaRegistry relationSchemas_;
@@ -117,13 +136,10 @@ private:
     kernel::EntityDefinitionRegistry entityDefinitions_;
     kernel::RelationDefinitionRegistry relationDefinitions_;
     kernel::StaticDefinitionSchemaRegistry staticDefinitionSchemas_;
-    kernel::StaticDefinitionRegistry staticDefinitions_;
     kernel::MechanismSpawnDefinitionRegistry mechanismSpawns_;
     kernel::RuntimeCapabilityContractRegistry capabilityContracts_;
     kernel::PackageManifestRegistry packageManifests_;
     kernel::RulesetRegistry rulesets_;
-    std::vector<presentation_contract::PresentationAsset> presentationAssets_;
-    presentation_contract::PresentationFingerprint presentationFingerprint_;
     std::vector<kernel::RootRulesetDefinition> rootRulesets_;
     std::vector<kernel::ExtensionRulesetDefinition> extensionRulesets_;
     std::set<kernel::RulesetId> allStaticDefinitionRulesets_;
@@ -132,9 +148,9 @@ private:
     kernel::RulesetDefinition composedRuleset_;
     kernel::PackageLock packageLock_;
     kernel::SourceLock sourceLock_;
-    kernel::FrozenRuntimeCatalog runtimeCatalog_;
     kernel::RuntimeCompileReport compileReport_;
     bool composed_ = false;
+    bool runtimeDataReady_ = false;
 };
 
 }

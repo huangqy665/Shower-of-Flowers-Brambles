@@ -2,13 +2,16 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <fstream>
 #include <iterator>
+#include <set>
 #include <system_error>
 #include <utility>
 #include <vector>
 
 #include "package_content_digest.hpp"
+#include "raster_province_centroids.hpp"
 
 namespace dillen::adapter {
 
@@ -756,6 +759,29 @@ ProvinceContentReport EmitProvinceContent(
         );
     }
 
+    std::set<std::string> contractPaths{
+        "components/geography.dcomponent", "relations/schemas/borders.drelation",
+        "capabilities/site_development.dcapability", "packages/contracts.dpackage"};
+    for (const auto& source : options.additionalContracts)
+    {
+        const std::filesystem::path path(source.relativePath);
+        const auto normalized = path.lexically_normal().generic_string();
+        const auto extension = path.extension().string();
+        bool invalid = path.empty() || path.is_absolute() || path.has_root_name()
+            || normalized != source.relativePath || source.bytes.empty()
+            || source.relativePath.find(':') != std::string::npos
+            || source.relativePath.find('\0') != std::string::npos;
+        for (const auto& part : path)
+            invalid = invalid || part == ".." || part == ".";
+        invalid = invalid || (extension != ".dcomponent" && extension != ".drelation" && extension != ".dcapability");
+        auto identity = normalized;
+        std::transform(identity.begin(), identity.end(), identity.begin(), [](unsigned char character) {
+            return character >= 'A' && character <= 'Z' ? static_cast<char>(character - 'A' + 'a') : static_cast<char>(character);
+        });
+        if (invalid || !contractPaths.insert(identity).second)
+            return Fail(ProvinceContentStatus::RootNotWritable, "invalid or overlapping additional contract: " + source.relativePath);
+    }
+
     // Domain-first Dillen-Game layout. Each path is still a separate Source
     // Layer with exactly one Manifest; physical co-location by domain must not
     // blur the Package role boundary enforced by AuthoringSession.
@@ -823,7 +849,7 @@ ProvinceContentReport EmitProvinceContent(
     }
 
     // --- Contract Package -------------------------------------------------
-    PackageWriter contracts(contractRoot, 5);
+    PackageWriter contracts(contractRoot, 5 + options.additionalContracts.size());
 
     std::string component;
     component += "component_schema = {\n";
@@ -848,6 +874,14 @@ ProvinceContentReport EmitProvinceContent(
         component += "        field = { name = is_sea  kind = integer "
                      " required = yes  default = 0 }\n";
     }
+    component += "        field = { name = has_position kind = boolean required = yes default = no }\n";
+    component += "        field = { name = center_x kind = decimal required = yes default = 0.0 }\n";
+    component += "        field = { name = center_y kind = decimal required = yes default = 0.0 }\n";
+    component += "        field = { name = width_pixels kind = integer required = yes default = 0 }\n";
+    component += "        field = { name = height_pixels kind = integer required = yes default = 0 }\n";
+    component += "        field = { name = wrap_width kind = decimal required = yes default = "
+        + std::to_string(imported.width) + ".0 }\n";
+    component += "        field = { name = terrain kind = string required = no }\n";
     component += "    }\n";
     component += "}\n";
     if (!contracts.Emit(
@@ -904,6 +938,12 @@ ProvinceContentReport EmitProvinceContent(
     }
 
     const std::string contractName = options.packageName + ".contracts";
+    for (const auto& source : options.additionalContracts)
+    {
+        std::filesystem::create_directories((contractRoot / source.relativePath).parent_path(), error);
+        if (error || !contracts.Emit(source.relativePath, source.bytes, report))
+            return Fail(ProvinceContentStatus::WriteFailed, "additional contract: " + source.relativePath);
+    }
     if (!contracts.Emit(
             "packages/contracts.dpackage",
             Manifest(
@@ -924,6 +964,18 @@ ProvinceContentReport EmitProvinceContent(
     // --- Content Package --------------------------------------------------
     PackageWriter content(contentRoot, 8);
 
+    std::vector<RasterProvinceCentroid> centroids;
+    if (!BuildRasterProvinceCentroids(
+            imported.width, imported.height, imported.Count(), imported.indexRaster, centroids))
+    {
+        return Fail(ProvinceContentStatus::WriteFailed, "invalid centroid raster");
+    }
+    const auto coordinate = [](double value) {
+        const auto scaled = static_cast<std::uint64_t>(std::llround(value * 100.0));
+        return std::to_string(scaled / 100) + "."
+            + std::to_string(100 + scaled % 100).substr(1);
+    };
+
     std::string entities;
     entities.reserve(static_cast<std::size_t>(imported.Count()) * 24 + 512);
     entities += "entity_table = {\n";
@@ -933,8 +985,8 @@ ProvinceContentReport EmitProvinceContent(
     entities += "        type = " + options.componentName + "\n";
     entities += "        schema_version = 1\n";
     entities += imported.seaByIndex.empty()
-        ? "        columns = { source_id }\n"
-        : "        columns = { source_id is_sea }\n";
+        ? "        columns = { source_id has_position center_x center_y width_pixels height_pixels }\n"
+        : "        columns = { source_id is_sea has_position center_x center_y width_pixels height_pixels }\n";
     entities += "    }\n";
     entities += "    rows = {\n";
     for (std::uint32_t index = 1; index <= imported.Count(); ++index)
@@ -949,6 +1001,12 @@ ProvinceContentReport EmitProvinceContent(
             entities += "  ";
             entities += imported.seaByIndex[index] ? "1" : "0";
         }
+        const auto& centroid = centroids[index];
+        entities += centroid.pixels != 0 && centroid.longitudeDefined ? "  yes" : "  no";
+        entities += "  " + coordinate(centroid.u * imported.width)
+            + "  " + coordinate(centroid.v * imported.height);
+        entities += "  " + std::to_string(centroid.widthPixels)
+            + "  " + std::to_string(centroid.heightPixels);
         entities += " }\n";
     }
     entities += "    }\n";

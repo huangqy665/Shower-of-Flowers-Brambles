@@ -1,6 +1,8 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <vector>
 
 namespace dillen::presentation {
@@ -180,6 +182,16 @@ struct MapBoundaryLookupRaster
     }
 };
 
+struct MapBoundaryBuildCounts
+{
+    std::uint64_t topology = 0u;
+    std::uint64_t lookup = 0u;
+    std::uint64_t coastlineCoverage = 0u;
+    std::uint64_t provinceCoverage = 0u;
+};
+
+MapBoundaryBuildCounts GetThreadMapBoundaryBuildCounts() noexcept;
+
 MapBoundaryTopology BuildMapBoundaryTopology(
     const std::vector<std::uint16_t>& provinceIndices,
     const std::vector<std::uint8_t>& terrainCategories,
@@ -207,6 +219,10 @@ MapLineMesh ExcludeGroupedBoundaryMesh(
     const MapLineMesh& boundaries,
     const std::vector<std::uint16_t>& groupsByProvinceIndex
 );
+MapLineMesh ExcludeGroupedBoundaryMesh(
+    MapLineMesh&& boundaries,
+    const std::vector<std::uint16_t>& groupsByProvinceIndex
+);
 MapLineMesh BuildCoastlineBoundaryMesh(const MapBoundaryTopology& topology);
 
 MapLineMesh BuildCategoricalBoundaryMesh(
@@ -232,11 +248,40 @@ MapLineMesh BuildThinFeatureMesh(
     float simplificationPixels = 0.5f
 );
 
+inline constexpr std::size_t kMapLineRibbonBatchSegments = 4096u;
+
+void AppendMapLineRibbonMesh(
+    const MapLineMesh& centreLines,
+    std::uint32_t width,
+    std::uint32_t height,
+    std::size_t firstSegment,
+    std::size_t segmentCount,
+    MapLineRibbonMesh& mesh,
+    bool endCaps = true
+);
+
 MapLineRibbonMesh BuildMapLineRibbonMesh(
     const MapLineMesh& centreLines,
     std::uint32_t width,
     std::uint32_t height,
     bool endCaps = true
+);
+
+using MapCoastlineRibbonBatchConsumer = std::function<void(
+    std::size_t, std::size_t, const MapCoastlineRibbonMesh&)>;
+using MapProvinceCoverageRibbonBatchConsumer = std::function<void(
+    std::size_t, std::size_t, const MapProvinceCoverageRibbonMesh&)>;
+
+void BuildCoastlineCoverageRibbonBatches(
+    const MapBoundaryTopology& topology,
+    std::size_t segmentBatchSize,
+    const MapCoastlineRibbonBatchConsumer& consume
+);
+
+void BuildProvinceCoverageRibbonBatches(
+    const MapBoundaryTopology& topology,
+    std::size_t segmentBatchSize,
+    const MapProvinceCoverageRibbonBatchConsumer& consume
 );
 
 MapCoastlineRibbonMesh BuildCoastlineCoverageRibbonMesh(

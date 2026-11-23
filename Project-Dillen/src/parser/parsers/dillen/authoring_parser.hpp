@@ -1,9 +1,14 @@
 #pragma once
 
 #include <optional>
+#include <deque>
+#include <memory>
+#include <map>
+#include <string>
 #include <variant>
 
 #include "algorithm_registry.hpp"
+#include "algorithm_semantic_ir.hpp"
 #include "component_schema.hpp"
 #include "entity_definition.hpp"
 #include "mechanism_definition.hpp"
@@ -23,6 +28,31 @@
 #include "initial_world_program.hpp"
 
 namespace dillen::authoring {
+
+using SemanticTemplateCalls = std::map<std::string, std::shared_ptr<kernel::AlgorithmSemanticTemplateCall>>;
+
+bool ParseSemanticScopeNode(
+    const syntax::Node& node,
+    kernel::AlgorithmSemanticScope& output,
+    parser::DiagnosticBag& diagnostics
+);
+
+bool ParseSemanticEffectBlockNode(
+    const syntax::Node& node,
+    kernel::AlgorithmSemanticEffectBlock& output,
+    parser::DiagnosticBag& diagnostics,
+    const SemanticTemplateCalls* calls = nullptr
+);
+
+bool ParseSemanticProgramNode(
+    const syntax::Node& node,
+    kernel::AlgorithmSemanticProgram& output,
+    parser::DiagnosticBag& diagnostics,
+    const SemanticTemplateCalls* calls = nullptr
+);
+
+bool ParseSemanticPredicateNode(const syntax::Node& node, kernel::AlgorithmSemanticPredicate& output,
+    parser::DiagnosticBag& diagnostics);
 
 inline constexpr parser::DialectId kDillenAuthoringDialect =
     0x44494C4C454E0001ULL;
@@ -119,8 +149,16 @@ struct AuthoringDocument
 
 using MechanismTemplateDocument =
     AuthoringDocument<kernel::MechanismSchema>;
-using AlgorithmDescriptorDocument =
-    AuthoringDocument<kernel::AlgorithmDescriptor>;
+struct DeferredAlgorithmSemanticProgram
+{
+    std::deque<std::string> text;
+    syntax::Node node;
+};
+
+struct AlgorithmDescriptorDocument : AuthoringDocument<kernel::AlgorithmDescriptor>
+{
+    std::shared_ptr<const DeferredAlgorithmSemanticProgram> deferredSemanticProgram;
+};
 using MechanismDefinitionDocument =
     AuthoringDocument<kernel::MechanismDefinition>;
 using MechanismSpawnDocument =
@@ -158,8 +196,12 @@ struct EntityTableDocument
     parser::SourceSpan declarationSpan;
     std::optional<StaticEntityTableBinding> staticSource;
 };
-using RelationTableDocument =
-    AuthoringDocument<std::vector<kernel::RelationDefinition>>;
+struct RelationTableDocument
+{
+    std::vector<kernel::RelationDefinition> value;
+    parser::SourceSpan declarationSpan;
+    std::optional<StaticRelationTableBinding> staticSource;
+};
 using SpawnTableDocument =
     AuthoringDocument<std::vector<kernel::MechanismSpawnDefinition>>;
 using PresentationAssetDocument =

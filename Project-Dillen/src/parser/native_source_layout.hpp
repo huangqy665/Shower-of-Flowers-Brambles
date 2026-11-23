@@ -1,10 +1,12 @@
 #pragma once
 
 #include <cstdint>
+#include <deque>
 #include <memory>
 #include <map>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "diagnostic.hpp"
@@ -19,7 +21,8 @@ enum class NativeSourceMode
 {
     Document,
     Tokens,
-    DocumentOrTokens
+    DocumentOrTokens,
+    Delimited
 };
 
 enum class NativeInteractionFieldRole
@@ -59,6 +62,7 @@ struct NativeInteractionLayout
     std::vector<std::string> itemPath;
     std::string identityField;
     std::string identityNamespace;
+    std::vector<std::string> selectedIdentities;
     std::string choiceIdentityField;
     std::vector<std::string> commitPredicateFields;
     std::string unguardedInvocationField;
@@ -70,6 +74,7 @@ struct NativeInteractionLayout
     bool identityFromKey = false;
     std::vector<std::string> predicateFields;
     std::vector<std::string> emptyPredicateTrueFields;
+    std::vector<std::string> missingPredicateTrueFields;
     std::vector<std::string> effectFields;
     std::vector<std::string> choiceFields;
     std::vector<std::string> choiceDataFields;
@@ -97,6 +102,7 @@ struct NativeStateLayout
         std::string identityComponent;
         std::string identityField;
         bool identityCaseInsensitive = false;
+        bool reportMissingTarget = false;
     };
 
     struct Relation
@@ -120,6 +126,7 @@ struct NativeStateLayout
     bool identityFilenameInteger = false;
     bool identityCaseInsensitive = false;
     bool baselineThenChronological = false;
+    bool reportInvalidDates = false;
     std::string relationBaseline;
     std::string provenanceComponent;
     std::string provenanceField;
@@ -138,6 +145,8 @@ struct NativeStateDate
     std::uint32_t month = 0;
     std::uint32_t day = 0;
 };
+
+bool ParseNativeStateDate(std::string_view text, NativeStateDate& output);
 
 struct NativeAssemblyLayout
 {
@@ -165,12 +174,13 @@ struct NativeStateEntry
 {
     const syntax::Entry* entry = nullptr;
     std::optional<NativeStateDate> date;
+    bool invalidDate = false;
 };
 
 struct NativeStateTimeline
 {
     std::string subjectKey;
-    NativeStateLayout layout;
+    std::shared_ptr<const NativeStateLayout> layout;
     std::vector<NativeStateEntry> entries;
     SourceSpan sourceSpan;
 };
@@ -181,12 +191,35 @@ struct NativeStateSelection
     std::vector<const NativeStateEntry*> dated;
 };
 
+struct NativeLayoutSyntax
+{
+    SourceBuffer source;
+    syntax::Document document;
+};
+
+struct NativeOperatorLibraries;
+
 struct NativeOperatorDeclaration
 {
     std::string name;
     std::string role;
     std::map<std::string, std::string> properties;
     SourceSpan declarationSpan;
+    std::shared_ptr<const NativeLayoutSyntax> syntaxOwner;
+    std::map<std::string, std::string> argumentRoles;
+    std::vector<std::vector<const syntax::Node*>> scopePaths;
+    const syntax::Node* effectBody = nullptr;
+    const syntax::Node* afterAssembly = nullptr;
+    const syntax::Node* predicateBody = nullptr;
+    std::shared_ptr<const NativeOperatorLibraries> effectLibraries;
+};
+
+using NativeOperatorTable = std::vector<NativeOperatorDeclaration>;
+using NativeOperatorTableRef = std::shared_ptr<const NativeOperatorTable>;
+
+struct NativeOperatorLibraries
+{
+    std::map<std::string, std::vector<NativeOperatorDeclaration>> declarations;
 };
 
 struct NativeDefinitionLayout
@@ -205,15 +238,26 @@ struct NativeSourceBinding
     int priority = 0;
     NativeSourceMode mode = NativeSourceMode::Document;
     std::string textEncoding;
+    std::string delimiter;
+    std::string endRow;
     std::vector<NativeInteractionLayout> interactions;
     std::vector<NativeDefinitionLayout> definitions;
     std::optional<NativeStateLayout> state;
     std::optional<NativeAssemblyLayout> assembly;
-    std::vector<NativeOperatorDeclaration> operators;
+    NativeOperatorTable operators;
     std::string operatorsFrom;
     SourceSpan operatorsFromSpan;
     bool reportUnavailableStructure = false;
     SourceSpan declarationSpan;
+
+    void FreezeOperators();
+    const NativeOperatorTableRef& SharedOperators() const noexcept;
+    void FreezeStateLayout();
+    const std::shared_ptr<const NativeStateLayout>& SharedStateLayout() const noexcept;
+
+private:
+    NativeOperatorTableRef sharedOperators_;
+    std::shared_ptr<const NativeStateLayout> sharedStateLayout_;
 };
 
 struct NativeInteractionField
@@ -251,6 +295,7 @@ struct NativeSourceDocument
 
     SourceBuffer source;
     std::string decodedBytes;
+    std::deque<std::string> delimitedStorage;
     std::string bindingName;
     std::string contentType;
     syntax::Document syntax;
@@ -258,12 +303,16 @@ struct NativeSourceDocument
     std::vector<syntax::Diagnostic> structuralIssues;
     std::vector<NativeInteraction> interactions;
     std::vector<NativeDefinitionLayout> definitionLayouts;
-    std::optional<NativeStateLayout> stateLayout;
+    std::shared_ptr<const NativeStateLayout> stateLayout;
     std::optional<NativeStateTimeline> state;
     std::optional<NativeAssemblyLayout> assemblyLayout;
     std::vector<NativeStateTimeline> stateRecords;
     bool reportUnavailableStructure = false;
-    std::vector<NativeOperatorDeclaration> operators;
+    NativeOperatorTableRef operatorTable;
+
+    const NativeOperatorTable& Operators() const noexcept;
+    const NativeOperatorTableRef& SharedOperators() const noexcept;
+    void SetOperators(NativeOperatorTableRef operators) noexcept;
 };
 
 inline constexpr TemplateId kSourceLayoutTemplate =

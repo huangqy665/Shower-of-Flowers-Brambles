@@ -34,7 +34,7 @@ enum class MapLineKind
 // It does not draw provinces. It draws one tessellated lat/lon grid, and the
 // fragment shader turns (u,v) into a colour from three immutable views:
 //
-//   * an R16UI identity texture -- the exact province used for picking;
+//   * an R16UI identity texture -- the source province identity;
 //   * an R16UI presentation-surface texture produced by MapBoundaryTopology;
 //   * an RGBA8 palette, 128x128, indexed by that number.
 //
@@ -176,7 +176,7 @@ public:
     // map/source/fx/hoi3/terrain_2_0.fx's province lookup state. Three bytes
     // per palette
     // slot: R is visibility, G is additive fog and B is winter strength.
-    // Identity remains point-sampled through the existing province index.
+    // Boundary coverage selects identities without interpolating their IDs.
     void SetProvinceEnvironment(
         const std::vector<std::uint8_t>& environmentRgb
     );
@@ -215,8 +215,8 @@ public:
     void SetTerrainMix(float mix);
 
     // Visual edges and the fill surface come from one presentation-only CPU
-    // MapBoundaryTopology. The original province-id texture remains exact for
-    // picking and is never filtered.
+    // MapBoundaryTopology. Picking uses the dominant side of that coverage;
+    // province IDs themselves are never filtered.
     void SetProvinceBorderStyle(
         float red,
         float green,
@@ -286,6 +286,11 @@ public:
         std::uint32_t cellRow,
         float repeatPixels,
         float strength
+    );
+    void SetMapLineTextureSampling(
+        float columnStep, float rowStep,
+        float insetU, float insetV, float spanU, float spanV,
+        float colourAlphaExponent
     );
 
     // The real HOI3/Vic2 river technique -- confirmed not against Alice's

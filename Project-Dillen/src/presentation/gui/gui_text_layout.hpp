@@ -4,6 +4,7 @@
 #include <functional>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <vector>
 
 #include "gui_draw_list.hpp"
@@ -83,8 +84,11 @@ enum class GuiTextAnchor
 std::int32_t MeasureGuiText(
 	const std::string& text,
 	std::string_view face,
-	const GuiFontSource& source
+	const GuiFontSource& source,
+	const std::unordered_map<char, GuiRgbaColor>& colorOverrides = {}
 );
+
+std::string GuiTextGlyphRepertoire(std::string_view text, const GuiInterpreter& interpreter);
 
 // Decodes one UTF-8 sequence at `cursor`, advancing it. Malformed input
 // yields U+FFFD and advances one byte, so a bad string costs a wrong glyph

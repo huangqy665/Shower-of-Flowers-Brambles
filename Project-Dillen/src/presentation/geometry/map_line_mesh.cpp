@@ -5,12 +5,15 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <stdexcept>
 #include <utility>
 #include <vector>
 
 namespace dillen::presentation {
 
 namespace {
+
+thread_local MapBoundaryBuildCounts boundaryBuildCounts;
 
 struct GridPoint
 {
@@ -539,6 +542,11 @@ MapLineMesh TraceTopologyEdges(
 
 }
 
+MapBoundaryBuildCounts GetThreadMapBoundaryBuildCounts() noexcept
+{
+    return boundaryBuildCounts;
+}
+
 MapBoundaryTopology BuildMapBoundaryTopology(
     const std::vector<std::uint16_t>& provinceIndices,
     const std::vector<std::uint8_t>& terrainCategories,
@@ -548,6 +556,7 @@ MapBoundaryTopology BuildMapBoundaryTopology(
     std::uint32_t waterCategory
 )
 {
+    ++boundaryBuildCounts.topology;
     if (!ValidSize(provinceIndices.size(), width, height))
     {
         return {};
@@ -698,13 +707,7 @@ MapBoundaryTopology BuildMapBoundaryTopology(
             });
         }
     }
-    // HOI3's border_bitmap cache is not a copy of provinces.bmp's staircase:
-    // its paths are simplified and displaced into continuous border runs
-    // before map/source/fx/hoi3/terrain_2_0.fx applies borders.tga. One
-    // conservative Chaikin
-    // pass removes the raster stair without rounding Province corners into
-    // the over-smoothed coastline treatment used below.
-    topology.landBoundaryLines = TraceTopologyEdges(topology, landEdges, 1u);
+    topology.landBoundaryLines = TraceTopologyEdges(topology, landEdges, 0u);
     topology.coastlineLines = TraceTopologyEdges(
         topology, coastEdges, kBoundarySmoothingIterations);
     return topology;
@@ -716,6 +719,7 @@ MapBoundaryLookupRaster BuildMapBoundaryLookupRaster(
     const std::vector<std::uint16_t>& countryGroupsByProvinceIndex
 )
 {
+    ++boundaryBuildCounts.lookup;
     if (topology.Empty()
         || !ValidSize(
             topology.surfaceKinds.size(), topology.width, topology.height))
@@ -883,6 +887,34 @@ MapLineMesh ExcludeGroupedBoundaryMesh(
     return result;
 }
 
+MapLineMesh ExcludeGroupedBoundaryMesh(
+    MapLineMesh&& boundaries,
+    const std::vector<std::uint16_t>& groupsByProvinceIndex
+)
+{
+    if (!groupsByProvinceIndex.empty())
+    {
+        const auto excluded = [&](const MapLineSegment& segment)
+        {
+            const std::uint16_t firstProvince = static_cast<std::uint16_t>(
+                segment.group & 0xFFFFu);
+            const std::uint16_t secondProvince = static_cast<std::uint16_t>(
+                segment.group >> 16u);
+            return firstProvince < groupsByProvinceIndex.size()
+                && secondProvince < groupsByProvinceIndex.size()
+                && groupsByProvinceIndex[firstProvince] != 0u
+                && groupsByProvinceIndex[secondProvince] != 0u
+                && groupsByProvinceIndex[firstProvince]
+                    != groupsByProvinceIndex[secondProvince];
+        };
+        boundaries.segments.erase(
+            std::remove_if(boundaries.segments.begin(),
+                boundaries.segments.end(), excluded),
+            boundaries.segments.end());
+    }
+    return std::move(boundaries);
+}
+
 MapLineMesh BuildCoastlineBoundaryMesh(const MapBoundaryTopology& topology)
 {
     if (topology.Empty())
@@ -973,9 +1005,32 @@ MapLineRibbonMesh BuildMapLineRibbonMesh(
     bool endCaps
 )
 {
-    if (centreLines.Empty() || width == 0u || height == 0u)
+    MapLineRibbonMesh mesh;
+    AppendMapLineRibbonMesh(centreLines, width, height,
+        0u, centreLines.segments.size(), mesh, endCaps);
+    return mesh;
+}
+
+void AppendMapLineRibbonMesh(
+    const MapLineMesh& centreLines,
+    std::uint32_t width,
+    std::uint32_t height,
+    std::size_t firstSegment,
+    std::size_t segmentCount,
+    MapLineRibbonMesh& mesh,
+    bool endCaps
+)
+{
+    if (firstSegment >= centreLines.segments.size()
+        || segmentCount == 0u || width == 0u || height == 0u)
     {
-        return {};
+        return;
+    }
+    segmentCount = std::min(
+        segmentCount, centreLines.segments.size() - firstSegment);
+    if (segmentCount > (mesh.vertices.max_size() - mesh.vertices.size()) / 6u)
+    {
+        throw std::length_error("map line ribbon exceeds vertex capacity");
     }
 
     struct Vector
@@ -1034,10 +1089,11 @@ MapLineRibbonMesh BuildMapLineRibbonMesh(
         return dx * dx + dy * dy < 1e-8;
     };
 
-    MapLineRibbonMesh mesh;
-    mesh.vertices.reserve(centreLines.segments.size() * 6u);
-    for (const MapLineSegment& segment : centreLines.segments)
+    mesh.vertices.reserve(mesh.vertices.size() + segmentCount * 6u);
+    for (std::size_t segmentAt = firstSegment;
+         segmentAt < firstSegment + segmentCount; ++segmentAt)
     {
+        const MapLineSegment& segment = centreLines.segments[segmentAt];
         const Vector first = pixelPoint(segment.first);
         const Vector second = unwrapNear(pixelPoint(segment.second), first);
         const Vector previous = unwrapNear(
@@ -1102,24 +1158,101 @@ MapLineRibbonMesh BuildMapLineRibbonMesh(
         mesh.vertices.push_back(firstRight);
         mesh.vertices.push_back(secondRight);
     }
-    return mesh;
+}
+
+namespace {
+
+template <typename Mesh>
+void ReserveCoverageVertices(Mesh& mesh, std::size_t segmentCount)
+{
+    if (segmentCount > mesh.vertices.max_size() / 6u)
+    {
+        throw std::length_error("map coverage exceeds vertex capacity");
+    }
+    mesh.vertices.reserve(segmentCount * 6u);
+}
+
+template <typename Mesh, typename Convert, typename Consume>
+void BuildCoverageBatches(
+    const MapLineMesh& centreLines,
+    std::uint32_t width,
+    std::uint32_t height,
+    bool endCaps,
+    std::size_t segmentBatchSize,
+    const Convert& convert,
+    const Consume& consume)
+{
+    if (centreLines.Empty() || width == 0u || height == 0u || segmentBatchSize == 0u)
+    {
+        return;
+    }
+    Mesh batch;
+    ReserveCoverageVertices(batch, std::min(segmentBatchSize, centreLines.segments.size()));
+    MapLineRibbonMesh ribbon;
+    ribbon.vertices.reserve(6u);
+    std::size_t ribbonSegment = 0u;
+    for (std::size_t first = 0u; first < centreLines.segments.size();)
+    {
+        batch.vertices.clear();
+        const std::size_t count = std::min(segmentBatchSize, centreLines.segments.size() - first);
+        std::size_t consumed = 0u;
+        for (; consumed < count; ++consumed)
+        {
+            ribbon.vertices.clear();
+            while (ribbon.Empty() && ribbonSegment < centreLines.segments.size())
+            {
+                AppendMapLineRibbonMesh(centreLines, width, height,
+                    ribbonSegment, 1u, ribbon, endCaps);
+                ++ribbonSegment;
+            }
+            if (ribbon.Empty())
+            {
+                break;
+            }
+            convert(centreLines.segments[first + consumed], ribbon, batch);
+        }
+        if (consumed == 0u)
+        {
+            break;
+        }
+        consume(first, consumed, batch);
+        first += consumed;
+        if (consumed < count)
+        {
+            break;
+        }
+    }
+}
+
 }
 
 MapCoastlineRibbonMesh BuildCoastlineCoverageRibbonMesh(
     const MapBoundaryTopology& topology
 )
 {
+    MapCoastlineRibbonMesh result;
+    if (!topology.Empty())
+    {
+        ReserveCoverageVertices(result, topology.coastlineLines.segments.size());
+    }
+    BuildCoastlineCoverageRibbonBatches(topology, kMapLineRibbonBatchSegments,
+        [&](std::size_t, std::size_t, const MapCoastlineRibbonMesh& batch)
+        {
+            result.vertices.insert(result.vertices.end(), batch.vertices.begin(), batch.vertices.end());
+        });
+    return result;
+}
+
+void BuildCoastlineCoverageRibbonBatches(
+    const MapBoundaryTopology& topology,
+    std::size_t segmentBatchSize,
+    const MapCoastlineRibbonBatchConsumer& consume
+)
+{
+    ++boundaryBuildCounts.coastlineCoverage;
     if (topology.Empty())
     {
-        return {};
-    }
-
-    const MapLineMesh centreLines = BuildCoastlineBoundaryMesh(topology);
-    const MapLineRibbonMesh ribbon = BuildMapLineRibbonMesh(
-        centreLines, topology.width, topology.height);
-    if (ribbon.Empty())
-    {
-        return {};
+        return;
     }
 
     struct SurfaceSample
@@ -1144,15 +1277,10 @@ MapCoastlineRibbonMesh BuildCoastlineCoverageRibbonMesh(
         };
     };
 
-    MapCoastlineRibbonMesh result;
-    result.vertices.reserve(ribbon.vertices.size());
-    std::size_t ribbonAt = 0u;
-    for (const MapLineSegment& segment : centreLines.segments)
+    const auto convert = [&](const MapLineSegment& segment,
+                             const MapLineRibbonMesh& ribbon,
+                             MapCoastlineRibbonMesh& result)
     {
-        if (ribbonAt + 6u > ribbon.vertices.size())
-        {
-            break;
-        }
         double firstX = static_cast<double>(segment.first.u) * topology.width;
         const double firstY =
             static_cast<double>(segment.first.v) * topology.height;
@@ -1168,8 +1296,7 @@ MapCoastlineRibbonMesh BuildCoastlineCoverageRibbonMesh(
             deltaX * deltaX + deltaY * deltaY);
         if (length <= 1e-8)
         {
-            ribbonAt += 6u;
-            continue;
+            return;
         }
         const double normalX = -deltaY / length;
         const double normalY = deltaX / length;
@@ -1226,7 +1353,7 @@ MapCoastlineRibbonMesh BuildCoastlineCoverageRibbonMesh(
 
         for (std::size_t local = 0u; local < 6u; ++local)
         {
-            const MapLineRibbonVertex& source = ribbon.vertices[ribbonAt++];
+            const MapLineRibbonVertex& source = ribbon.vertices[local];
             const float landCoverage = landOnPositive
                 ? source.side
                 : 1.0f - source.side;
@@ -1244,25 +1371,38 @@ MapCoastlineRibbonMesh BuildCoastlineCoverageRibbonMesh(
                 static_cast<float>(water.kind)
             });
         }
-    }
-    return result;
+    };
+    BuildCoverageBatches<MapCoastlineRibbonMesh>(topology.coastlineLines,
+        topology.width, topology.height, true, segmentBatchSize, convert, consume);
 }
 
 MapProvinceCoverageRibbonMesh BuildProvinceCoverageRibbonMesh(
     const MapBoundaryTopology& topology
 )
 {
+    MapProvinceCoverageRibbonMesh result;
+    if (!topology.Empty())
+    {
+        ReserveCoverageVertices(result, topology.landBoundaryLines.segments.size());
+    }
+    BuildProvinceCoverageRibbonBatches(topology, kMapLineRibbonBatchSegments,
+        [&](std::size_t, std::size_t, const MapProvinceCoverageRibbonMesh& batch)
+        {
+            result.vertices.insert(result.vertices.end(), batch.vertices.begin(), batch.vertices.end());
+        });
+    return result;
+}
+
+void BuildProvinceCoverageRibbonBatches(
+    const MapBoundaryTopology& topology,
+    std::size_t segmentBatchSize,
+    const MapProvinceCoverageRibbonBatchConsumer& consume
+)
+{
+    ++boundaryBuildCounts.provinceCoverage;
     if (topology.Empty())
     {
-        return {};
-    }
-
-    const MapLineMesh& centreLines = topology.landBoundaryLines;
-    const MapLineRibbonMesh ribbon = BuildMapLineRibbonMesh(
-        centreLines, topology.width, topology.height, false);
-    if (ribbon.Empty())
-    {
-        return {};
+        return;
     }
 
     const auto sampleProvince = [&](double x, double y)
@@ -1279,16 +1419,10 @@ MapProvinceCoverageRibbonMesh BuildProvinceCoverageRibbonMesh(
         return topology.surfaceProvinceIndices[at];
     };
 
-    MapProvinceCoverageRibbonMesh result;
-    result.vertices.reserve(ribbon.vertices.size());
-    std::size_t ribbonAt = 0u;
-    for (const MapLineSegment& segment : centreLines.segments)
+    const auto convert = [&](const MapLineSegment& segment,
+                             const MapLineRibbonMesh& ribbon,
+                             MapProvinceCoverageRibbonMesh& result)
     {
-        if (ribbonAt + 6u > ribbon.vertices.size())
-        {
-            break;
-        }
-
         const std::uint16_t low = static_cast<std::uint16_t>(
             segment.group & 0xFFFFu);
         const std::uint16_t high = static_cast<std::uint16_t>(
@@ -1308,8 +1442,7 @@ MapProvinceCoverageRibbonMesh BuildProvinceCoverageRibbonMesh(
             deltaX * deltaX + deltaY * deltaY);
         if (length <= 1e-8)
         {
-            ribbonAt += 6u;
-            continue;
+            return;
         }
 
         const double normalX = -deltaY / length;
@@ -1355,7 +1488,7 @@ MapProvinceCoverageRibbonMesh BuildProvinceCoverageRibbonMesh(
         const std::uint16_t positiveProvince = lowOnPositive ? low : high;
         for (std::size_t local = 0u; local < 6u; ++local)
         {
-            const MapLineRibbonVertex& source = ribbon.vertices[ribbonAt++];
+            const MapLineRibbonVertex& source = ribbon.vertices[local];
             result.vertices.push_back({
                 source.u,
                 source.v,
@@ -1370,8 +1503,9 @@ MapProvinceCoverageRibbonMesh BuildProvinceCoverageRibbonMesh(
                 source.side
             });
         }
-    }
-    return result;
+    };
+    BuildCoverageBatches<MapProvinceCoverageRibbonMesh>(topology.landBoundaryLines,
+        topology.width, topology.height, false, segmentBatchSize, convert, consume);
 }
 
 // Zhang-Suen skeletonisation of a binary mask down to a 1-pixel-wide

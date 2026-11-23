@@ -21,6 +21,10 @@ struct NativeInteractionPanelSpec
     std::string choiceListSource;
     std::string choiceAction;
     bool allowPreviewInteraction = false;
+    bool submitWithoutChoice = false;
+    std::string visibilityPredicate;
+    std::string directSubmitWidget;
+    std::uint64_t contextCallSequence = 0;
 };
 
 class NativeInteractionPanel
@@ -74,8 +78,10 @@ private:
     presentation::gui::GuiDataRegistry data_;
     std::vector<std::uint64_t> itemIds_;
     kernel::ContextProgramId program_;
+    runtime::SemanticPredicateResult eligibility_;
     std::string message_;
     bool open_ = false;
+    bool visible_ = false;
 };
 
 }

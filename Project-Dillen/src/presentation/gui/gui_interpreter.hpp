@@ -268,6 +268,12 @@ struct GuiActionBinding
     std::string onDragEnd;
 };
 
+enum class GuiSpriteSizing
+{
+    Declared,
+    Selected
+};
+
 struct WidgetDefinition
 {
 	WidgetType type = WidgetType::Unknown;
@@ -276,6 +282,7 @@ struct WidgetDefinition
 	std::string spriteName;
 	std::string spriteSource;
 	std::string spriteValuePrefix;
+	GuiSpriteSizing spriteSizing = GuiSpriteSizing::Declared;
 	std::string frameSource;
 	std::string rotationSource;
 	std::string transformScaleSource;
@@ -465,6 +472,7 @@ struct StaticDataListDefinition
 struct WindowDefinition : WidgetDefinition
 {
 	std::string layoutVariant;
+	bool defaultLayout = false;
 	std::vector<StaticDataValueDefinition> staticValues;
 	std::vector<StaticDataListDefinition> staticLists;
 };
@@ -481,6 +489,8 @@ struct GuiLayoutContext
 	bool hasRootClientRect = false;
     int windowOffsetX = 0;
     int windowOffsetY = 0;
+    bool orientationUsesParentOrigin = false;
+    bool localizeStaticText = false;
 };
 
 struct GuiResolvedWidget
@@ -713,6 +723,7 @@ public:
 		const std::string& name
 	) const;
 	const WindowDefinition* FindWindow(const std::string& name, const GuiLayoutContext& context) const;
+	bool ValidateWindowSprites(const std::string& name, const GuiLayoutContext& context, std::string& error) const;
 
 	const WidgetDefinition* FindTemplate(const std::string& name, const std::string& variant = {}) const;
 
@@ -727,7 +738,8 @@ public:
 
 	GuiRect ResolveChildRect(
 		const GuiRect& parent,
-		const WidgetDefinition& child
+		const WidgetDefinition& child,
+        bool orientationUsesParentOrigin = false
 	) const;
 
 	std::vector<GuiResolvedWidget> ResolveWindowLayout(

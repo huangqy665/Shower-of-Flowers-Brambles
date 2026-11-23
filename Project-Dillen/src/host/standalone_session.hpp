@@ -1,6 +1,7 @@
 #pragma once
 
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -12,6 +13,8 @@
 #include "kernel_runtime.hpp"
 #include "native_source_layout.hpp"
 #include "native_semantic_binding.hpp"
+#include "world_clock.hpp"
+#include "standalone_memory_profile.hpp"
 
 namespace dillen::host {
 
@@ -25,6 +28,20 @@ struct StandaloneSourceLayerConfig
     std::vector<std::string> includePatterns;
 };
 
+// Which parsed native documents the session keeps once it is ready.
+//
+// All keeps every document and its operator table, for tools that re-bind
+// or edit sources after Start. Interactions keeps only the documents of
+// bindings that declare interactions -- what event / decision panels open --
+// and detaches their operator tables, so the AST of every history, static
+// and assembly file and the shared operator-library syntax are released
+// once compilation and history initialization no longer need them.
+enum class NativeSourceRetention
+{
+    All,
+    Interactions
+};
+
 struct StandaloneSessionConfig
 {
     std::vector<StandaloneSourceLayerConfig> sources;
@@ -33,7 +50,13 @@ struct StandaloneSessionConfig
     int sourcePriority = 0;
     authoring::AuthoringLaunchSelection rulesets;
     bool requireNativeSemanticBinding = false;
+    NativeSourceRetention nativeSourceRetention = NativeSourceRetention::All;
+    runtime::WorldEventRetention eventRetention = runtime::WorldEventRetention::Retained;
     std::optional<parser::NativeStateDate> nativeStateDate;
+    std::optional<WorldClockConfiguration> worldClock;
+    std::function<void(const std::string&)> progress;
+    StandaloneMemoryProfileSink memoryProfile;
+    std::string memoryProfileProgram;
 };
 
 enum class StandaloneSessionStatus
@@ -48,7 +71,8 @@ enum class StandaloneSessionStatus
     WorldBuildFailed,
     NativeStateBindFailed,
     NativeStateApplyFailed,
-    InitialWorldProgramFailed
+    InitialWorldProgramFailed,
+    ClockInitializationFailed
 };
 
 struct StandaloneSessionReport
@@ -72,6 +96,7 @@ public:
 
     bool IsReady() const noexcept;
     const kernel::FrozenRuntimeCatalog& Catalog() const;
+    const kernel::StaticDefinitionRegistry& StaticDefinitions() const;
     // Presentation, which is not in the Runtime Catalog and must not be: a
     // Presentation Package is outside the determinism closure, so it has its
     // own identity rather than a place in the one a save validates against.
@@ -87,7 +112,7 @@ public:
     const runtime::KernelRuntime& Runtime() const;
 
 private:
-    std::unique_ptr<authoring::AuthoringSession> authoring_;
+    std::unique_ptr<authoring::AuthoringRuntimeData> runtimeData_;
     std::vector<std::shared_ptr<const parser::NativeSourceDocument>>
         nativeSources_;
     std::vector<authoring::BoundNativeInteraction> boundNativeInteractions_;

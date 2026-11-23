@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <map>
 #include <set>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -37,6 +38,8 @@ inline constexpr parser::TemplateId kRelationDefinitionTemplate =
     0x44494C4C454E3009ULL;
 inline constexpr parser::TemplateId kPackageTemplate =
     0x44494C4C454E300AULL;
+inline constexpr parser::TemplateId kMountedPackageTemplate =
+    0x44494C4C454E300FULL;
 inline constexpr parser::TemplateId kSpawnTableTemplate =
     0x44494C4C454E0FF4ULL;
 inline constexpr parser::TemplateId kPresentationAssetTemplate =
@@ -411,7 +414,8 @@ bool PackageRoleAllows(
 }
 
 AuthoringSession::AuthoringSession(AuthoringLaunchSelection selection)
-    : selection_(std::move(selection))
+    : selection_(std::move(selection)),
+      runtimeData_(std::make_unique<AuthoringRuntimeData>())
 {
 }
 
@@ -421,6 +425,7 @@ bool AuthoringSession::Register(
     parser::Resolver& resolver
 )
 {
+    if (!runtimeData_) return false;
     const auto addTemplate = [&templates](
         parser::TemplateId id,
         std::string name,
@@ -505,6 +510,11 @@ bool AuthoringSession::Register(
             kPackageTemplate,
             "dillen_package_manifest",
             "packages/**/*.dpackage",
+            kPackageManifestParser)
+        || !addTemplate(
+            kMountedPackageTemplate,
+            "dillen_mounted_package_manifest",
+            "**/*/packages/**/*.dpackage",
             kPackageManifestParser)
         || !addTemplate(
             kCapabilityTemplate,
@@ -683,12 +693,44 @@ bool AuthoringSession::Declare(
     parser::DiagnosticBag& diagnostics
 )
 {
+    if (!runtimeData_)
+    {
+        diagnostics.Error("dillen.authoring.runtime_data_released", "Authoring runtime data was already released");
+        return false;
+    }
+    runtimeDataReady_ = false;
+    nativeSemanticCache_ = CreateNativeSemanticBindingCache();
     rootRulesets_.clear();
     extensionRulesets_.clear();
     allStaticDefinitionRulesets_.clear();
     initialWorldPrograms_.clear();
     initialEntityComponents_.clear();
+    resolvedNativeLayouts_.clear();
     for (const parser::ParsedFile& file : workspace.files)
+    {
+        if (!file.result.success || file.catalog.disposition != parser::CatalogDisposition::Active) continue;
+        const auto* layouts = file.result.artifact.As<std::vector<parser::NativeSourceBinding>>();
+        if (layouts) resolvedNativeLayouts_.insert(resolvedNativeLayouts_.end(), layouts->begin(), layouts->end());
+    }
+    const auto libraryErrors = diagnostics.ErrorCount();
+    if (!parser::ResolveNativeSourceOperators(resolvedNativeLayouts_, diagnostics))
+    {
+        if (diagnostics.ErrorCount() == libraryErrors)
+            diagnostics.Error("source_layout.binding_registration_failed",
+                "Algorithm/native operator library resolution failed without a more specific diagnostic");
+        return false;
+    }
+    std::shared_ptr<const parser::NativeOperatorLibraries> effectLibraries;
+    for (const auto& layout : resolvedNativeLayouts_)
+    {
+        const auto& operators = *layout.SharedOperators();
+        if (!operators.empty())
+        {
+            effectLibraries = operators.front().effectLibraries;
+            break;
+        }
+    }
+    for (parser::ParsedFile& file : workspace.files)
     {
         if (!file.result.success
             || file.catalog.disposition
@@ -723,7 +765,10 @@ bool AuthoringSession::Declare(
                 diagnostics,
                 "Algorithm Descriptor"))
         {
-            kernel::AlgorithmDescriptor descriptor = document->value;
+            auto& boundDocument = *file.result.artifact.As<AlgorithmDescriptorDocument>();
+            if (!BindAlgorithmNativeEffects(boundDocument, effectLibraries, diagnostics,
+                    nativeSemanticCache_.get())) return false;
+            kernel::AlgorithmDescriptor descriptor = boundDocument.value;
             descriptor.source.sourceName = file.catalog.sourceLayerName;
             descriptor.source.virtualPath = std::string(
                 file.source.VirtualPath()
@@ -1186,14 +1231,14 @@ bool AuthoringSession::Resolve(
     if (!ComposeAndDeclareStaticDefinitions(
             staticDrafts,
             staticDraftSites,
-            staticDefinitions_,
+            runtimeData_->staticDefinitions,
             staticDefinitionSchemas_,
             diagnostics))
     {
         return false;
     }
     kernel::StaticDefinitionFreezeReport staticFreezeReport;
-    if (!staticDefinitions_.Freeze(staticFreezeReport))
+    if (!runtimeData_->staticDefinitions.Freeze(staticFreezeReport))
     {
         for (const kernel::StaticDefinitionFreezeIssue& issue
             : staticFreezeReport.issues)
@@ -1239,7 +1284,7 @@ bool AuthoringSession::Resolve(
         }
         std::vector<const kernel::StaticDefinition*> definitions;
         const auto staticType = kernel::StableStaticDefinitionTypeId(binding.staticTypeName);
-        for (const auto& definition : staticDefinitions_.All())
+        for (const auto& definition : runtimeData_->staticDefinitions.All())
         {
             const auto source = entitySourcePackages.find(definition.source.sourceName);
             if (definition.type == staticType && source != entitySourcePackages.end()
@@ -1425,7 +1470,33 @@ bool AuthoringSession::Resolve(
             {
                 continue;
             }
-            for (const kernel::RelationDefinition& row : table->value)
+            auto rows = table->value;
+            if (table->staticSource)
+            {
+                const auto& binding = *table->staticSource;
+                const auto package = kernel::StablePackageId(binding.staticPackageName);
+                const auto owning = entitySourcePackages.find(file.catalog.sourceLayerName);
+                const auto type = kernel::StableStaticDefinitionTypeId(binding.staticTypeName);
+                const auto* schema = staticDefinitionSchemas_.Find(type, binding.staticSchemaVersion);
+                if (!schema || owning == entitySourcePackages.end()
+                    || (owning->second->value.id != package
+                        && std::none_of(owning->second->value.dependencies.begin(), owning->second->value.dependencies.end(),
+                            [package](const auto& dependency) { return dependency.package == package && dependency.required; })))
+                {
+                    diagnostics.Error("dillen.authoring.static_relation_invalid",
+                        "static Relation source Schema is missing or source Package is not explicitly required", binding.sourceSpan);
+                    return false;
+                }
+                std::vector<const kernel::StaticDefinition*> definitions;
+                for (const auto& definition : runtimeData_->staticDefinitions.All())
+                {
+                    const auto source = entitySourcePackages.find(definition.source.sourceName);
+                    if (definition.type == type && source != entitySourcePackages.end()
+                        && source->second->value.id == package) definitions.push_back(&definition);
+                }
+                if (!BindStaticRelationTable(binding, definitions, *schema, rows, diagnostics)) return false;
+            }
+            for (const kernel::RelationDefinition& row : rows)
             {
                 kernel::RelationDefinition relation = row;
                 relation.origin.sourceName = file.catalog.sourceLayerName;
@@ -1913,7 +1984,7 @@ bool AuthoringSession::ValidateAndCompile(
     {
         std::set<kernel::StaticDefinitionId> selected(
             composedRuleset_.requiredStaticDefinitions.begin(), composedRuleset_.requiredStaticDefinitions.end());
-        for (const auto& definition : staticDefinitions_.All())
+        for (const auto& definition : runtimeData_->staticDefinitions.All())
         {
             const auto layer = sourceLayers.find(definition.source.sourceName);
             if (layer == sourceLayers.end() || !layer->second.manifest
@@ -1986,7 +2057,7 @@ bool AuthoringSession::ValidateAndCompile(
                         .string();
                 bool duplicate = false;
                 for (const presentation_contract::PresentationAsset& existing
-                    : presentationAssets_)
+                    : runtimeData_->presentationAssets)
                 {
                     duplicate = duplicate
                         || existing.canonicalName == declared.canonicalName;
@@ -2000,7 +2071,7 @@ bool AuthoringSession::ValidateAndCompile(
                     );
                     continue;
                 }
-                presentationAssets_.push_back(std::move(declared));
+                runtimeData_->presentationAssets.push_back(std::move(declared));
             }
             continue;
         }
@@ -2031,8 +2102,8 @@ bool AuthoringSession::ValidateAndCompile(
             });
         }
     }
-    presentationFingerprint_ =
-        presentation_contract::ComputePresentationFingerprint(presentationAssets_);
+    runtimeData_->presentationFingerprint =
+        presentation_contract::ComputePresentationFingerprint(runtimeData_->presentationAssets);
 
     if (diagnostics.HasErrors())
     {
@@ -2064,16 +2135,16 @@ bool AuthoringSession::ValidateAndCompile(
         );
         return false;
     }
-    std::vector<parser::NativeSourceBinding> resolvedNativeLayouts;
+    std::map<std::string, const parser::NativeSourceBinding*> nativeLayouts;
+    for (const auto& layout : resolvedNativeLayouts_) nativeLayouts.emplace(layout.name, &layout);
+    NativeAssemblyBindingContext assemblyContext;
+    assemblyContext.schemas = &componentSchemas_;
     for (const auto& file : workspace.files)
     {
-        const auto* layouts = file.result.artifact.As<std::vector<parser::NativeSourceBinding>>();
-        if (layouts)
-            resolvedNativeLayouts.insert(resolvedNativeLayouts.end(), layouts->begin(), layouts->end());
+        if (!file.result.success || file.catalog.disposition != parser::CatalogDisposition::Active) continue;
+        const auto* document = file.result.artifact.As<std::shared_ptr<parser::NativeSourceDocument>>();
+        if (document && *document && (*document)->assemblyLayout) assemblyContext.sources.push_back(document->get());
     }
-    if (!parser::ResolveNativeSourceOperators(resolvedNativeLayouts, diagnostics)) return false;
-    std::map<std::string, const parser::NativeSourceBinding*> nativeLayouts;
-    for (const auto& layout : resolvedNativeLayouts) nativeLayouts.emplace(layout.name, &layout);
     for (const auto& file : workspace.files)
     {
         const auto* artifact = file.result.artifact.As<std::shared_ptr<parser::NativeSourceDocument>>();
@@ -2085,7 +2156,7 @@ bool AuthoringSession::ValidateAndCompile(
             diagnostics.Error("native_binding.layout_missing", "native document layout is not loaded");
             return false;
         }
-        document.operators = declared->second->operators;
+        document.SetOperators(declared->second->SharedOperators());
         for (auto& interaction : document.interactions)
             for (const auto& layout : declared->second->interactions)
                 if (interaction.layout.itemPath == layout.itemPath) interaction.layout = layout;
@@ -2094,12 +2165,23 @@ bool AuthoringSession::ValidateAndCompile(
             [](const auto& layout) { return !layout.identityNamespace.empty(); });
         if (!registered) continue;
         std::vector<BoundNativeInteraction> bound;
-        if (!BindNativeSourceDocument(document, bound, diagnostics)) return false;
+        if (!BindNativeSourceDocument(document, bound, diagnostics, &runtimeData_->staticDefinitions,
+                &assemblyContext, nativeSemanticCache_.get()))
+        {
+            if (!diagnostics.HasErrors())
+                diagnostics.Error("native_binding.document_failed", "Native binding failed: " + file.catalog.virtualPath);
+            return false;
+        }
         for (const auto& interaction : bound)
         {
             if (interaction.identityNamespace.empty()) continue;
             kernel::ContextProgramDefinition definition;
-            if (!BuildNativeContextProgram(interaction, definition, diagnostics)) return false;
+            if (!BuildNativeContextProgram(interaction, definition, diagnostics))
+            {
+                if (!diagnostics.HasErrors())
+                    diagnostics.Error("native_binding.program_failed", "Context construction failed: " + file.catalog.virtualPath);
+                return false;
+            }
             const auto* previous = contextPrograms_.Find(definition.id);
             if (contextPrograms_.Register(definition) != kernel::ContextProgramRegisterResult::Added)
             {
@@ -2125,10 +2207,10 @@ bool AuthoringSession::ValidateAndCompile(
             mechanismDefinitions_,
             entityDefinitions_,
             relationDefinitions_,
-            staticDefinitions_,
+            runtimeData_->staticDefinitions,
             mechanismSpawns_,
             capabilityContracts_,
-            runtimeCatalog_,
+            runtimeData_->catalog,
             compileReport_,
             &authoritativeSourceMap,
             &contextPrograms_))
@@ -2153,10 +2235,10 @@ bool AuthoringSession::ValidateAndCompile(
     }
     for (const auto& initializer : InitialWorldPrograms())
     {
-        const auto* program = runtimeCatalog_.FindContextProgram(kernel::StableContextProgramId(initializer.programName));
+        const auto* program = runtimeData_->catalog.FindContextProgram(kernel::StableContextProgramId(initializer.programName));
         const auto type = kernel::StableEntityTypeId(initializer.entityTypeName);
-        if (!program || program->precondition.subject.subjectKind != kernel::AlgorithmSemanticScopeSubjectKind::Entity
-            || program->precondition.subject.type.referenceType != std::optional<std::uint64_t>(type.value)
+        if (!program || program->Precondition().subject.subjectKind != kernel::AlgorithmSemanticScopeSubjectKind::Entity
+            || program->Precondition().subject.type.referenceType != std::optional<std::uint64_t>(type.value)
             || std::none_of(program->entries.begin(), program->entries.end(), [](const auto& entry) { return !entry.id; })
             || !program->entries.front().transaction.effects.subject.roles.empty())
         {
@@ -2168,12 +2250,13 @@ bool AuthoringSession::ValidateAndCompile(
     // question can be answered. A Binding claims something about the Ruleset;
     // the Ruleset does not exist until here.
     if (!ValidatePresentationRequirements(
-            presentationAssets_,
-            runtimeCatalog_,
+            runtimeData_->presentationAssets,
+            runtimeData_->catalog,
             diagnostics))
     {
         return false;
     }
+    runtimeDataReady_ = true;
     return true;
 }
 
@@ -2188,11 +2271,33 @@ const std::vector<NativeAssemblySelection>& AuthoringSession::NativeAssemblies()
     return nativeAssemblies_;
 }
 
+std::vector<NativeAssemblySelection> AuthoringSession::ReleaseNativeAssemblies()
+{
+    if (!runtimeDataReady_ || !runtimeData_ || !runtimeData_->catalog.IsFrozen())
+        throw std::logic_error("Native assembly transfer requires successful validation and a frozen catalog");
+    return std::exchange(nativeAssemblies_, {});
+}
+
 const std::vector<InitialWorldProgram>& AuthoringSession::InitialWorldPrograms() const noexcept
 {
     static const std::vector<InitialWorldProgram> empty;
     const auto found = initialWorldPrograms_.find(selection_.root.id);
     return found == initialWorldPrograms_.end() ? empty : found->second;
+}
+
+std::unique_ptr<AuthoringRuntimeData> AuthoringSession::ReleaseRuntimeData()
+{
+    if (!runtimeDataReady_ || !runtimeData_ || !runtimeData_->catalog.IsFrozen())
+        throw std::logic_error("Authoring runtime data requires successful validation and a frozen catalog");
+    runtimeDataReady_ = false;
+    return std::move(runtimeData_);
+}
+
+const AuthoringRuntimeData& AuthoringSession::RuntimeData() const
+{
+    if (!runtimeData_)
+        throw std::logic_error("Authoring runtime data was already released");
+    return *runtimeData_;
 }
 
 const kernel::AlgorithmRegistry&
@@ -2232,9 +2337,9 @@ AuthoringSession::StaticDefinitionSchemas() const noexcept
 }
 
 const kernel::StaticDefinitionRegistry&
-AuthoringSession::StaticDefinitions() const noexcept
+AuthoringSession::StaticDefinitions() const
 {
-    return staticDefinitions_;
+    return RuntimeData().staticDefinitions;
 }
 
 const kernel::RulesetRegistry& AuthoringSession::Rulesets() const noexcept
@@ -2249,9 +2354,9 @@ AuthoringSession::ComposedRuleset() const noexcept
 }
 
 const kernel::FrozenRuntimeCatalog&
-AuthoringSession::RuntimeCatalog() const noexcept
+AuthoringSession::RuntimeCatalog() const
 {
-    return runtimeCatalog_;
+    return RuntimeData().catalog;
 }
 
 const kernel::PackageLock&
@@ -2273,15 +2378,15 @@ AuthoringSession::CompileReport() const noexcept
 }
 
 const std::vector<presentation_contract::PresentationAsset>&
-AuthoringSession::PresentationAssets() const noexcept
+AuthoringSession::PresentationAssets() const
 {
-    return presentationAssets_;
+    return RuntimeData().presentationAssets;
 }
 
 presentation_contract::PresentationFingerprint
-AuthoringSession::PresentationFingerprint() const noexcept
+AuthoringSession::PresentationFingerprint() const
 {
-    return presentationFingerprint_;
+    return RuntimeData().presentationFingerprint;
 }
 
 }

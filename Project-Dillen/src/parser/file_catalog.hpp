@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -45,6 +46,44 @@ struct CatalogOptions
     std::size_t probeBytes = 16 * 1024;
 };
 
+struct FileCatalogSnapshotOptions
+{
+    std::size_t maxCachedBytes = 32 * 1024 * 1024;
+    std::size_t maxCachedFiles = 4096;
+    std::size_t maxDirectoryBytes = 8 * 1024 * 1024;
+    bool collectStats = false;
+};
+
+struct FileCatalogSnapshotStats
+{
+    std::uint64_t filesRead = 0;
+    std::uint64_t bytesRead = 0;
+    std::uint64_t filesReused = 0;
+    std::uint64_t bytesReused = 0;
+    std::uint64_t directoriesEnumerated = 0;
+    std::uint64_t directoriesReused = 0;
+    std::size_t cachedBytes = 0;
+    std::size_t peakCachedBytes = 0;
+    std::size_t directoryBytes = 0;
+};
+
+class FileCatalogSnapshot
+{
+public:
+    explicit FileCatalogSnapshot(FileCatalogSnapshotOptions options = {});
+    ~FileCatalogSnapshot();
+    FileCatalogSnapshot(const FileCatalogSnapshot&) = delete;
+    FileCatalogSnapshot& operator=(const FileCatalogSnapshot&) = delete;
+
+    FileCatalogSnapshotStats Stats() const noexcept;
+    void Clear();
+
+private:
+    friend class FileCatalog;
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
+};
+
 struct CatalogFile
 {
     std::string virtualPath;
@@ -80,7 +119,10 @@ std::uint64_t ComputeSourceFingerprint(std::string_view bytes) noexcept;
 class FileCatalog
 {
 public:
-    explicit FileCatalog(CatalogOptions options = {});
+    explicit FileCatalog(
+        CatalogOptions options = {},
+        std::shared_ptr<FileCatalogSnapshot> snapshot = {}
+    );
 
     bool AddLayer(SourceLayer layer);
     void ClearLayers();
@@ -105,6 +147,7 @@ public:
 
 private:
     CatalogOptions options_;
+    std::shared_ptr<FileCatalogSnapshot> snapshot_;
     std::vector<SourceLayer> layers_;
     std::vector<CatalogFile> files_;
     bool built_ = false;

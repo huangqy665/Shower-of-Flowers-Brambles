@@ -1,9 +1,10 @@
 #include "file_catalog.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <fstream>
-#include <iterator>
+#include <map>
 #include <unordered_set>
 #include <utility>
 
@@ -45,47 +46,18 @@ std::uint64_t HashBytes(std::string_view bytes)
     return hash;
 }
 
-bool ReadFileBytes(
-    const std::filesystem::path& path,
-    std::string& output
-)
+bool ReadFileBytes(const std::filesystem::path& path, std::string& output)
 {
+    output.clear();
     std::ifstream stream(path, std::ios::binary);
-    if (!stream)
+    if (!stream) return false;
+    std::array<char, 64 * 1024> buffer;
+    while (stream)
     {
-        return false;
+        stream.read(buffer.data(), static_cast<std::streamsize>(buffer.size()));
+        output.append(buffer.data(), static_cast<std::size_t>(stream.gcount()));
     }
-    output.assign(
-        std::istreambuf_iterator<char>(stream),
-        std::istreambuf_iterator<char>()
-    );
-    return stream.good() || stream.eof();
-}
-
-bool ReadSource(
-    const CatalogFile& file,
-    SourceId sourceId,
-    SourceBuffer& output,
-    DiagnosticBag& diagnostics
-)
-{
-    std::string bytes;
-    if (!ReadFileBytes(file.physicalPath, bytes))
-    {
-        diagnostics.Error(
-            "file_catalog.source_read_failed",
-            "could not read " + file.physicalPath.u8string()
-        );
-        return false;
-    }
-    output = SourceBuffer(
-        sourceId,
-        file.virtualPath,
-        file.physicalPath.u8string(),
-        std::move(bytes),
-        file.encoding
-    );
-    return true;
+    return stream.eof() && !stream.bad();
 }
 
 bool IncludedByLayer(
@@ -137,8 +109,252 @@ const SourceLayer* FindLayer(
 
 }
 
-FileCatalog::FileCatalog(CatalogOptions options)
-    : options_(options)
+struct FileCatalogSnapshot::Impl
+{
+    struct CachedFile
+    {
+        std::string bytes;
+    };
+
+    struct DirectoryFile
+    {
+        std::filesystem::path physicalSuffix;
+        std::string relativePath;
+    };
+
+    explicit Impl(FileCatalogSnapshotOptions requested) : options(requested)
+    {
+        options.maxCachedBytes = std::min<std::size_t>(options.maxCachedBytes, 32 * 1024 * 1024);
+        options.maxCachedFiles = std::min<std::size_t>(options.maxCachedFiles, 4096);
+        options.maxDirectoryBytes = std::min<std::size_t>(options.maxDirectoryBytes, 8 * 1024 * 1024);
+    }
+
+    static std::filesystem::path Key(const std::filesystem::path& path)
+    {
+        std::error_code error;
+        auto absolute = std::filesystem::absolute(path, error);
+        return error ? std::filesystem::path{} : absolute;
+    }
+
+    bool Read(
+        const std::filesystem::path& path,
+        std::string& bytes
+    )
+    {
+        const auto key = Key(path);
+        auto cached = files.find(key);
+        if (cached != files.end())
+        {
+            stats.cachedBytes -= cached->second.bytes.capacity();
+            bytes = std::move(cached->second.bytes);
+            files.erase(cached);
+            if (options.collectStats)
+            {
+                ++stats.filesReused;
+                stats.bytesReused += bytes.size();
+            }
+            return true;
+        }
+        const bool succeeded = ReadFileBytes(path, bytes);
+        if (options.collectStats)
+        {
+            ++stats.filesRead;
+            stats.bytesRead += bytes.size();
+        }
+        return succeeded;
+    }
+
+    void Store(
+        const std::filesystem::path& path,
+        std::string bytes
+    )
+    {
+        if (bytes.capacity() > options.maxCachedBytes
+            || options.maxCachedFiles == 0)
+        {
+            return;
+        }
+        const auto key = Key(path);
+        if (key.empty()) return;
+        const auto previous = files.find(key);
+        if (previous != files.end())
+        {
+            stats.cachedBytes -= previous->second.bytes.capacity();
+            files.erase(previous);
+        }
+        while (!files.empty()
+            && (bytes.capacity() > options.maxCachedBytes - stats.cachedBytes
+                || files.size() >= options.maxCachedFiles))
+        {
+            stats.cachedBytes -= files.begin()->second.bytes.capacity();
+            files.erase(files.begin());
+        }
+        const auto capacity = bytes.capacity();
+        files.emplace(key, CachedFile{std::move(bytes)});
+        stats.cachedBytes += capacity;
+        stats.peakCachedBytes = std::max(stats.peakCachedBytes, stats.cachedBytes);
+    }
+
+    template<class Visitor>
+    void VisitDirectory(
+        const SourceLayer& layer,
+        DiagnosticBag& diagnostics,
+        const Visitor& visit
+    )
+    {
+        const auto key = Key(layer.root);
+        const auto cached = directories.find(key);
+        if (cached != directories.end())
+        {
+            if (options.collectStats) ++stats.directoriesReused;
+            for (const auto& file : cached->second)
+            {
+                visit(layer.root / file.physicalSuffix, file.relativePath);
+            }
+            return;
+        }
+        if (options.collectStats) ++stats.directoriesEnumerated;
+        std::vector<DirectoryFile> listing;
+        std::size_t listingBytes = sizeof(listing)
+            + key.native().capacity() * sizeof(std::filesystem::path::value_type);
+        const std::size_t available = options.maxDirectoryBytes - stats.directoryBytes;
+        bool capture = !key.empty() && directories.size() < 64
+            && listingBytes <= available;
+        bool complete = true;
+        std::error_code error;
+        std::vector<std::filesystem::directory_iterator> pending;
+        pending.emplace_back(layer.root, error);
+        if (error) complete = false;
+        const std::filesystem::directory_iterator end;
+        while (!pending.empty())
+        {
+            if (pending.back() == end)
+            {
+                pending.pop_back();
+                continue;
+            }
+            const std::filesystem::directory_entry entry = *pending.back();
+            error.clear();
+            pending.back().increment(error);
+            if (error)
+            {
+                complete = false;
+                diagnostics.Warning(
+                    "file_catalog.enumeration_error",
+                    "failed while enumerating source layer " + layer.name
+                );
+                pending.pop_back();
+            }
+            error.clear();
+            if (!entry.is_regular_file(error))
+            {
+                if (error)
+                {
+                    complete = false;
+                    continue;
+                }
+                const bool directory = entry.is_directory(error);
+                if (error)
+                {
+                    complete = false;
+                    continue;
+                }
+                if (directory)
+                {
+                    const bool symlink = entry.is_symlink(error);
+                    if (error) complete = false;
+                    else if (!symlink)
+                    {
+                        std::filesystem::directory_iterator child(entry.path(), error);
+                        if (error)
+                        {
+                            complete = false;
+                            if (error != std::errc::permission_denied)
+                            {
+                                diagnostics.Warning(
+                                    "file_catalog.enumeration_error",
+                                    "failed while enumerating source layer " + layer.name
+                                );
+                            }
+                        }
+                        else pending.push_back(std::move(child));
+                    }
+                }
+                continue;
+            }
+            const auto relative = std::filesystem::relative(entry.path(), layer.root, error);
+            if (error)
+            {
+                complete = false;
+                diagnostics.Warning(
+                    "file_catalog.relative_path_failed",
+                    "could not create virtual path for " + entry.path().u8string()
+                );
+                continue;
+            }
+            const auto relativePath = relative.generic_u8string();
+            if (capture)
+            {
+                DirectoryFile file{
+                    entry.path().lexically_relative(layer.root), relativePath
+                };
+                const auto capacity = listing.size() == listing.capacity()
+                    ? std::max<std::size_t>(1, listing.capacity() * 2)
+                    : listing.capacity();
+                const auto addedBytes = (capacity - listing.capacity()) * sizeof(DirectoryFile)
+                    + file.physicalSuffix.native().capacity()
+                        * sizeof(std::filesystem::path::value_type)
+                    + file.relativePath.capacity() + 1;
+                if (file.physicalSuffix.empty() || listing.size() >= 65536
+                    || addedBytes > available - listingBytes)
+                {
+                    capture = false;
+                    std::vector<DirectoryFile>().swap(listing);
+                }
+                else
+                {
+                    listing.reserve(capacity);
+                    listingBytes += addedBytes;
+                    listing.push_back(std::move(file));
+                }
+            }
+            visit(entry.path(), relativePath);
+        }
+        if (complete && capture)
+        {
+            directories.emplace(key, std::move(listing));
+            stats.directoryBytes += listingBytes;
+        }
+    }
+
+    FileCatalogSnapshotOptions options;
+    FileCatalogSnapshotStats stats;
+    std::map<std::filesystem::path, CachedFile> files;
+    std::map<std::filesystem::path, std::vector<DirectoryFile>> directories;
+};
+
+FileCatalogSnapshot::FileCatalogSnapshot(FileCatalogSnapshotOptions options)
+    : impl_(std::make_unique<Impl>(options))
+{
+}
+
+FileCatalogSnapshot::~FileCatalogSnapshot() = default;
+
+FileCatalogSnapshotStats FileCatalogSnapshot::Stats() const noexcept
+{
+    return impl_->stats;
+}
+
+void FileCatalogSnapshot::Clear()
+{
+    impl_ = std::make_unique<Impl>(impl_->options);
+}
+
+FileCatalog::FileCatalog(
+    CatalogOptions options,
+    std::shared_ptr<FileCatalogSnapshot> snapshot
+)
+    : options_(options), snapshot_(std::move(snapshot))
 {
 }
 
@@ -229,6 +445,9 @@ bool FileCatalog::Build(
         }
     );
 
+    FileCatalogSnapshot::Impl uncached({0, 0, 0, false});
+    auto& snapshot = snapshot_ ? *snapshot_->impl_ : uncached;
+
     for (const SourceLayer& layer : orderedLayers)
     {
         std::error_code error;
@@ -242,58 +461,27 @@ bool FileCatalog::Build(
             continue;
         }
 
-        std::filesystem::recursive_directory_iterator iterator(
-            layer.root,
-            std::filesystem::directory_options::skip_permission_denied,
-            error
-        );
-        const std::filesystem::recursive_directory_iterator end;
-        for (; iterator != end; iterator.increment(error))
+        snapshot.VisitDirectory(layer, diagnostics, [&](
+            const std::filesystem::path& physicalPath,
+            const std::string& relativeName
+        )
         {
-            if (error)
-            {
-                diagnostics.Warning(
-                    "file_catalog.enumeration_error",
-                    "failed while enumerating source layer " + layer.name
-                );
-                error.clear();
-                continue;
-            }
-            if (!iterator->is_regular_file(error))
-            {
-                error.clear();
-                continue;
-            }
-
-            const std::filesystem::path relative =
-                std::filesystem::relative(iterator->path(), layer.root, error);
-            if (error)
-            {
-                diagnostics.Warning(
-                    "file_catalog.relative_path_failed",
-                    "could not create virtual path for "
-                        + iterator->path().u8string()
-                );
-                error.clear();
-                continue;
-            }
-
             const std::string relativePath = NormalizeVirtualPath(
-                relative.generic_u8string(),
+                relativeName,
                 options_.caseInsensitivePaths
             );
             if (!IncludedByLayer(layer, relativePath))
             {
-                continue;
+                return;
             }
 
             CatalogFile file;
             file.virtualPath = MountedVirtualPath(layer, relativePath);
-            file.physicalPath = iterator->path();
+            file.physicalPath = physicalPath;
             file.sourceLayer = layer.id;
             file.sourceLayerName = layer.name;
             file.sourcePriority = layer.priority;
-            file.size = iterator->file_size(error);
+            file.size = std::filesystem::file_size(physicalPath, error);
             if (error)
             {
                 file.size = 0;
@@ -301,7 +489,7 @@ bool FileCatalog::Build(
             }
 
             std::string bytes;
-            if (!ReadFileBytes(file.physicalPath, bytes))
+            if (!snapshot.Read(file.physicalPath, bytes))
             {
                 file.disposition = CatalogDisposition::ReadError;
                 diagnostics.Error(
@@ -318,9 +506,13 @@ bool FileCatalog::Build(
                     std::min(options_.probeBytes, bytes.size())
                 );
                 file.match = templates.Match(file.virtualPath, probe);
+                if (file.match)
+                {
+                    snapshot.Store(file.physicalPath, std::move(bytes));
+                }
             }
             files_.push_back(std::move(file));
-        }
+        });
     }
 
     for (CatalogFile& file : files_)
@@ -447,6 +639,8 @@ bool FileCatalog::Parse(
     }
 
     workspace.files.reserve(ActiveClassifiedFileCount());
+    FileCatalogSnapshot::Impl uncached({0, 0, 0, false});
+    auto& snapshot = snapshot_ ? *snapshot_->impl_ : uncached;
     SourceId nextSource = 1;
     bool succeeded = true;
     for (const CatalogFile& file : files_)
@@ -458,11 +652,30 @@ bool FileCatalog::Parse(
 
         ParsedFile parsed;
         parsed.catalog = file;
-        if (!ReadSource(file, nextSource++, parsed.source, diagnostics))
+        const SourceId sourceId = nextSource++;
+        std::string bytes;
+        if (!snapshot.Read(file.physicalPath, bytes))
         {
+            diagnostics.Error(
+                "file_catalog.source_read_failed",
+                "could not read " + file.physicalPath.u8string()
+            );
             succeeded = false;
             continue;
         }
+        if (snapshot_ && HashBytes(bytes) != file.fingerprint)
+        {
+            diagnostics.Error(
+                "file_catalog.source_changed",
+                "source changed after catalog construction: " + file.physicalPath.u8string()
+            );
+            succeeded = false;
+            continue;
+        }
+        parsed.source = SourceBuffer(
+            sourceId, file.virtualPath, file.physicalPath.u8string(),
+            std::move(bytes), file.encoding
+        );
         workspace.files.push_back(std::move(parsed));
         ParsedFile& stored = workspace.files.back();
         if (workspace.sourceMap.RegisterDocument(stored.source.Identity())

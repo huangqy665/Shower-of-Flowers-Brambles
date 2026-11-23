@@ -60,7 +60,8 @@ public:
         int width,
         int height,
         const std::vector<std::uint8_t>& rgba,
-        std::string& message
+        std::string& message,
+        bool linearFilter = false
     );
 
     bool HasTexture(std::string_view name) const;

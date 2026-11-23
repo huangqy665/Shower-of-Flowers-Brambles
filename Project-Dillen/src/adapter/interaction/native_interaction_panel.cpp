@@ -74,8 +74,15 @@ bool NativeInteractionPanel::Open(
         return false;
     }
     const auto& interaction = document->interactions[interactionIndex];
+    if ((spec.submitWithoutChoice && !interaction.choices.empty())
+        || (!spec.directSubmitWidget.empty() && !spec.submitWithoutChoice))
+    {
+        message = message_ = "direct submission cannot replace declared choices";
+        return false;
+    }
     std::uint64_t firstItemId = 0;
-    if (!ReserveItemIds(interaction.choices.size(), firstItemId))
+    const auto itemCount = spec.submitWithoutChoice ? std::size_t{1} : interaction.choices.size();
+    if (!ReserveItemIds(itemCount, firstItemId))
     {
         message = message_ = "panel item identity space exhausted";
         return false;
@@ -85,12 +92,14 @@ bool NativeInteractionPanel::Open(
     spec_ = std::move(spec);
     arguments_ = std::move(arguments);
     open_ = true;
-    for (std::size_t index = 0; index < interaction.choices.size(); ++index)
+    visible_ = spec_.visibilityPredicate.empty();
+    for (std::size_t index = 0; index < itemCount; ++index)
         itemIds_.push_back(firstItemId + index);
     ProjectData(interaction.fields, interaction.layout.caseInsensitive, [&](std::string name, std::string value) {
         data_.Set(spec_.dataPrefix + ".fields." + name, std::move(value));
     });
     data_.Set(spec_.dataPrefix + ".open", true);
+    data_.Set(spec_.dataPrefix + ".identity", interaction.identity);
     PublishChoices(false);
     return true;
 }
@@ -128,6 +137,16 @@ bool NativeInteractionPanel::ValidateProgram(const kernel::FrozenRuntimeCatalog&
         return false;
     }
     std::set<kernel::ContextEntryId> entries;
+    if (spec_.submitWithoutChoice)
+    {
+        if (!interaction->choices.empty() || compiled->entries.size() != 1 || compiled->entries.front().id)
+        {
+            message_ = "direct submission requires exactly one registered unnamed entry";
+            return false;
+        }
+        program_ = program;
+        return true;
+    }
     if (interaction->choices.empty() || compiled->entries.size() != interaction->choices.size())
     {
         message_ = "panel requires registered explicit choices";
@@ -155,12 +174,37 @@ bool NativeInteractionPanel::Refresh(
 )
 {
     bool enabled = ValidateProgram(runtime.Catalog());
+    eligibility_ = {};
+    visible_ = spec_.visibilityPredicate.empty();
+    if (enabled && spec_.contextCallSequence)
+    {
+        runtime::PendingContextCall call;
+        if (!runtime.FindContextCall(spec_.contextCallSequence, call) || call.program != program_
+            || call.dueTick > runtime.Query().Tick())
+        {
+            enabled = false;
+            message_ = "pending context call is missing, mismatched or not due";
+        }
+        else arguments_ = std::move(call.arguments);
+    }
+    if (enabled && !spec_.visibilityPredicate.empty())
+    {
+        const auto visibility = runtime.QueryContextPredicate(program_,
+            kernel::StableContextPredicateId(program_, spec_.visibilityPredicate), arguments_, policy);
+        visible_ = visibility.outcome == kernel::AlgorithmSemanticPredicateOutcome::Match;
+        if (!visible_)
+        {
+            eligibility_ = visibility;
+            message_ = visibility.message.empty() ? "interaction visibility check rejected the invocation" : visibility.message;
+            enabled = false;
+        }
+    }
     if (enabled)
     {
-        const auto guard = runtime.CheckContextProgram(program_, arguments_, policy);
-        enabled = guard.outcome == kernel::AlgorithmSemanticPredicateOutcome::Match;
-        message_ = enabled ? std::string{} : guard.message.empty()
-            ? "interaction eligibility check rejected the invocation" : guard.message;
+        eligibility_ = runtime.CheckContextProgram(program_, arguments_, policy);
+        enabled = eligibility_.outcome == kernel::AlgorithmSemanticPredicateOutcome::Match;
+        message_ = enabled ? std::string{} : eligibility_.message.empty()
+            ? "interaction eligibility check rejected the invocation" : eligibility_.message;
     }
     PublishChoices(enabled);
     return enabled;
@@ -168,10 +212,22 @@ bool NativeInteractionPanel::Refresh(
 
 void NativeInteractionPanel::PublishChoices(bool enabled)
 {
-    const bool interactive = open_ && (enabled || (spec_.allowPreviewInteraction && !program_));
+    const bool interactive = open_ && visible_ && (enabled || (spec_.allowPreviewInteraction && !program_));
     presentation::gui::GuiListModel model;
     if (const auto* interaction = Interaction())
     {
+        if (spec_.submitWithoutChoice)
+        {
+            presentation::gui::GuiListItem item;
+            item.id = itemIds_.front();
+            item.fields["enabled"] = interactive;
+            item.fields["visible"] = open_ && visible_;
+            item.fields["identity"] = interaction->identity;
+            ProjectData(interaction->fields, interaction->layout.caseInsensitive, [&](std::string name, std::string value) {
+                item.fields["fields." + name] = std::move(value);
+            });
+            model.items.push_back(std::move(item));
+        }
         for (std::size_t index = 0; index < interaction->choices.size(); ++index)
         {
             presentation::gui::GuiListItem item;
@@ -186,6 +242,7 @@ void NativeInteractionPanel::PublishChoices(bool enabled)
     if (!spec_.dataPrefix.empty())
     {
         data_.Set(spec_.dataPrefix + ".ready", enabled && open_);
+        data_.Set(spec_.dataPrefix + ".visible", visible_ && open_);
         data_.Set(spec_.dataPrefix + ".interactive", interactive);
         data_.Set(spec_.dataPrefix + ".reason", message_);
         data_.SetList(spec_.choiceListSource, std::move(model));
@@ -203,17 +260,31 @@ runtime::SemanticTransactionResult NativeInteractionPanel::Submit(
     result.precondition.message = "action does not identify an open panel choice";
     if (!open_ || action.action != spec_.choiceAction || action.phase != "click"
         || action.windowName != spec_.windowName || action.listName != spec_.choiceListName
+        || (!spec_.directSubmitWidget.empty() && action.widgetName != spec_.directSubmitWidget)
         || !action.hasListItemId) return result;
     const auto selected = std::find(itemIds_.begin(), itemIds_.end(), action.listItemId);
     if (selected == itemIds_.end()) return result;
     const auto index = static_cast<std::size_t>(selected - itemIds_.begin());
     if (!Refresh(runtime, policy))
     {
+        if (program_)
+        {
+            result.status = runtime::SemanticTransactionStatus::PreconditionRejected;
+            result.precondition = eligibility_;
+        }
         result.precondition.message = message_;
         return result;
     }
-    const auto entry = kernel::StableContextEntryId(program_, Interaction()->choices[index].identity);
-    result = runtime.ApplyContextProgram(program_, entry, arguments_, currentTick, policy);
+    const auto entry = spec_.submitWithoutChoice ? std::optional<kernel::ContextEntryId>{}
+        : std::optional<kernel::ContextEntryId>{kernel::StableContextEntryId(program_, Interaction()->choices[index].identity)};
+    if (spec_.contextCallSequence && currentTick != runtime.Query().Tick())
+    {
+        result.status = runtime::SemanticTransactionStatus::TickRegression;
+        result.precondition.message = "pending context call requires the current authoritative tick";
+        return result;
+    }
+    result = spec_.contextCallSequence ? runtime.ApplyContextCall(spec_.contextCallSequence, entry, policy)
+        : runtime.ApplyContextProgram(program_, entry, arguments_, currentTick, policy);
     if (result) Close();
     else
     {
@@ -235,6 +306,23 @@ std::vector<presentation::gui::GuiResolvedWidget> NativeInteractionPanel::Resolv
 {
     if (!open_ || !window.IsBound() || window.Name() != spec_.windowName) return {};
     auto widgets = window.ResolveLayout(context);
+    if (!spec_.directSubmitWidget.empty())
+    {
+        const auto count = std::count_if(widgets.begin(), widgets.end(), [&](const auto& widget) {
+            return widget.definition && widget.definition->name == spec_.directSubmitWidget
+                && widget.definition->type == presentation::gui::WidgetType::Button;
+        });
+        for (auto& widget : widgets)
+        {
+            widget.visible = widget.visible && visible_;
+            if (!widget.definition || widget.definition->name != spec_.directSubmitWidget) continue;
+            widget.enabled = widget.enabled && count == 1 && data_.ResolveBool(spec_.dataPrefix + ".interactive");
+            widget.listName = spec_.choiceListName;
+            widget.listIndex = 0;
+            widget.listItemId = itemIds_.front();
+        }
+        return widgets;
+    }
     presentation::gui::GuiListBinding binding;
     const auto* model = data_.FindList(spec_.choiceListSource);
     if (!model || !window.ResolveListBinding(spec_.choiceListName, binding, context)) return widgets;
@@ -289,6 +377,7 @@ std::vector<presentation::gui::GuiTextCommand> NativeInteractionPanel::BuildText
 {
     if (!open_ || !window.IsBound() || window.Name() != spec_.windowName) return {};
     auto commands = window.BuildTextCommands(context);
+    if (!spec_.directSubmitWidget.empty()) return visible_ ? commands : std::vector<presentation::gui::GuiTextCommand>{};
     presentation::gui::GuiListBinding binding;
     const auto* model = data_.FindList(spec_.choiceListSource);
     if (!model || !window.ResolveListBinding(spec_.choiceListName, binding, context)) return commands;

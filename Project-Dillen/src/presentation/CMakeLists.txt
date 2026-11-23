@@ -72,6 +72,7 @@ dillen_add_component(
         dillen::runtime
         dillen::presentation::gui
     PRIVATE_LINKS
+        dillen::map_adapter
         freetype
     # Every subdirectory is on the same public include path as the root, so
     # an existing #include "map_byte_raster.hpp" (in gl/, apps/, debug/,

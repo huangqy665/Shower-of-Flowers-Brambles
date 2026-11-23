@@ -4,10 +4,12 @@
 #include <charconv>
 #include <cmath>
 #include <filesystem>
+#include <regex>
 #include <set>
 #include <string_view>
 
 #include "file_catalog.hpp"
+#include "source_identity.hpp"
 
 namespace dillen::authoring {
 namespace {
@@ -45,6 +47,18 @@ bool Assigned(const syntax::Entry& entry)
         && *entry.relation == syntax::RelationOperator::Assign && entry.value;
 }
 
+struct ValueReadOptions
+{
+    bool lowerObjectKeys = false;
+    bool collectNestedLists = false;
+};
+
+ValueReadOptions ReadOptions(const Properties& properties)
+{
+    return {Property(properties, "key_case") == "lower_ascii",
+        Property(properties, "nested_repeat") == "collect"};
+}
+
 bool ReadValue(
     const syntax::Node& node,
     const kernel::StaticDefinitionValueSchema& schema,
@@ -52,6 +66,7 @@ bool ReadValue(
     bool lastWins,
     kernel::MechanismValue& output,
     parser::DiagnosticBag& diagnostics,
+    const ValueReadOptions& options = {},
     std::size_t depth = 0
 )
 {
@@ -124,7 +139,11 @@ bool ReadValue(
         for (const auto& entry : node.entries)
         {
             if (!Assigned(entry)) return reject("static Object expects named assignments");
-            const std::string key = Text(*entry.key);
+            std::string key = Text(*entry.key);
+            if (options.lowerObjectKeys)
+                for (char& character : key)
+                    if (character >= 'A' && character <= 'Z')
+                        character = static_cast<char>(character - 'A' + 'a');
             const auto field = std::find_if(schema.objectFields.begin(), schema.objectFields.end(),
                 [&key](const auto& candidate) { return candidate.name == key; });
             if (field == schema.objectFields.end())
@@ -134,8 +153,17 @@ bool ReadValue(
                 return false;
             }
             kernel::MechanismValue value;
+            if (options.collectNestedLists && field->value.kind == kernel::MechanismValueKind::List)
+            {
+                if (!field->value.listElement) return reject("collected static field requires a List element Schema");
+                if (!ReadValue(*entry.value, *field->value.listElement, referencePrefix, lastWins,
+                        value, diagnostics, options, depth + 1)) return false;
+                object.try_emplace(key, kernel::MechanismValue(kernel::MechanismValue::List{}));
+                std::get<kernel::MechanismValue::List>(object.at(key).data).push_back(std::move(value));
+                continue;
+            }
             if (!ReadValue(*entry.value, field->value, referencePrefix, lastWins,
-                    value, diagnostics, depth + 1)) return false;
+                    value, diagnostics, options, depth + 1)) return false;
             if (!lastWins && object.find(key) != object.end())
                 return reject("duplicate static Object field: " + key);
             object.insert_or_assign(key, std::move(value));
@@ -151,7 +179,7 @@ bool ReadValue(
                 return reject("static List expects bare values");
             kernel::MechanismValue value;
             if (!ReadValue(*entry.value, *schema.listElement, referencePrefix, lastWins,
-                    value, diagnostics, depth + 1)) return false;
+                    value, diagnostics, options, depth + 1)) return false;
             list.push_back(std::move(value));
         }
         output = kernel::MechanismValue(std::move(list));
@@ -194,7 +222,7 @@ bool ReadEntries(
         if (!Assigned(entry)) return reject("keyed entries require named assignments");
         kernel::MechanismValue value;
         if (!ReadValue(*entry.value, valueField->value, Property(properties, "reference_prefix"),
-                lastWins, value, diagnostics)) return false;
+                lastWins, value, diagnostics, ReadOptions(properties))) return false;
         kernel::MechanismValue record(kernel::MechanismValue::Object{
             {keyName, kernel::MechanismValue(Text(*entry.key))}, {valueName, std::move(value)}});
         if (!kernel::ValidateAndCompleteStaticDefinitionValue(element, record))
@@ -240,7 +268,8 @@ bool BindNativeDefinitions(
             if (property.first != "type" && property.first != "schema_version"
                 && property.first != "item_path" && property.first != "item_keys" && property.first != "item_excluded_keys"
                 && property.first != "name_prefix" && property.first != "duplicate_fields"
-                && property.first != "excluded_fields"
+                && property.first != "excluded_fields" && property.first != "identity_encoding"
+                && property.first != "identity_fields"
                 && property.first != "duplicate_definitions"
                 && property.first != "file_order_source"
                 && property.first != "document_from" && property.first != "document_excluded_fields")
@@ -252,12 +281,21 @@ bool BindNativeDefinitions(
         const auto parsedVersion = std::from_chars(
             versionText.data(), versionText.data() + versionText.size(), version);
         const std::string prefix = Property(layout.properties, "name_prefix");
+        const std::string identityEncoding = Property(layout.properties, "identity_encoding");
+        const auto identityFields = Split(Property(layout.properties, "identity_fields"), ',');
+        if (layout.properties.count("identity_fields")
+            && (identityFields.empty() || identityEncoding != "escaped"
+                || std::set<std::string>(identityFields.begin(), identityFields.end()).size() != identityFields.size()
+                || std::any_of(identityFields.begin(), identityFields.end(), [](const auto& name) { return name.empty(); })
+                || Property(layout.properties, "identity_fields").back() == ','))
+            return reject("layout_invalid", "composite identities require unique fields and escaped encoding", layout.declarationSpan);
         const std::string path = Property(layout.properties, "item_path");
         const std::string duplicates = Property(layout.properties, "duplicate_fields");
         const std::string duplicateDefinitions = Property(layout.properties, "duplicate_definitions");
         const std::string orderSource = Property(layout.properties, "file_order_source");
         const std::string documentFrom = Property(layout.properties, "document_from");
         if (typeName.empty() || prefix.empty() || path.empty() || version == 0
+            || !ValidSourceIdentityEncoding(identityEncoding)
             || parsedVersion.ec != std::errc{}
             || parsedVersion.ptr != versionText.data() + versionText.size()
             || (duplicates != "reject" && duplicates != "last")
@@ -272,6 +310,7 @@ bool BindNativeDefinitions(
         if (!schema) return reject("schema_missing", "static Schema is not loaded: " + typeName,
             layout.declarationSpan);
         std::map<std::string, const Properties*> mappings;
+        std::map<std::string, std::regex> itemPatterns;
         std::set<std::string> sourceFields;
         for (const auto& field : layout.fields)
         {
@@ -279,7 +318,9 @@ bool BindNativeDefinitions(
                 if (property.first != "target" && property.first != "source"
                     && property.first != "source_field" && property.first != "reference_prefix"
                     && property.first != "repeat" && property.first != "entry_key_field"
-                    && property.first != "entry_value_field" && property.first != "value")
+                    && property.first != "entry_value_field" && property.first != "value"
+                    && property.first != "item_pattern" && property.first != "format" && property.first != "empty"
+                    && property.first != "key_case" && property.first != "nested_repeat")
                     return reject("layout_invalid", "unknown static field property: " + property.first,
                         layout.declarationSpan);
             const std::string target = Property(field, "target");
@@ -287,17 +328,37 @@ bool BindNativeDefinitions(
             const std::string repeat = Property(field, "repeat");
             const std::string entryKey = Property(field, "entry_key_field");
             const std::string entryValue = Property(field, "entry_value_field");
+            const std::string format = Property(field, "format");
+            const std::string empty = Property(field, "empty");
+            const std::string keyCase = Property(field, "key_case");
+            const std::string nestedRepeat = Property(field, "nested_repeat");
             const auto declared = std::find_if(schema->fields.begin(), schema->fields.end(),
                 [&target](const auto& candidate) { return candidate.name == target; });
             if (declared == schema->fields.end() || !mappings.emplace(target, &field).second
                 || (source != "key" && source != "parent_key" && source != "ordinal"
-                    && source != "value" && source != "field" && source != "document_field" && source != "constant")
+                    && source != "value" && source != "field" && source != "document_field" && source != "constant"
+                    && source != "items")
                 || (source == "constant") != field.count("value")
+                || (field.count("key_case") && keyCase != "preserve" && keyCase != "lower_ascii")
+                || (field.count("nested_repeat") && nestedRepeat != "collect")
+                || ((field.count("key_case") || field.count("nested_repeat"))
+                    && declared->value.kind != kernel::MechanismValueKind::Object
+                    && declared->value.kind != kernel::MechanismValueKind::List)
+                || (field.count("empty") && (empty != "omit" || declared->required
+                    || (source != "field" && source != "document_field") || !repeat.empty()))
                 || (source == "field" || source == "document_field") != !Property(field, "source_field").empty()
                 || (source == "document_field" && documentFrom.empty())
+                || (source == "items") != field.count("item_pattern")
+                || (source == "items" && (Property(field, "item_pattern").empty()
+                    || declared->value.kind != kernel::MechanismValueKind::List
+                    || !declared->value.listElement || !entryKey.empty() || !repeat.empty()))
                 || (!repeat.empty() && (repeat != "collect" || source != "field"
                     || declared->value.kind != kernel::MechanismValueKind::List
                     || !declared->value.listElement))
+                || (!format.empty() && (format != "ymd_dots" || !repeat.empty() || !entryKey.empty()
+                    || source == "items" || declared->value.kind != kernel::MechanismValueKind::List
+                    || !declared->value.listElement
+                    || declared->value.listElement->kind != kernel::MechanismValueKind::Integer))
                 || entryKey.empty() != entryValue.empty()
                 || (!entryKey.empty() && (entryKey == entryValue || !repeat.empty()
                     || declared->value.kind != kernel::MechanismValueKind::List
@@ -307,6 +368,15 @@ bool BindNativeDefinitions(
                     && declared->value.kind != kernel::MechanismValueKind::Reference))
                 return reject("layout_invalid", "invalid or duplicate static field mapping: " + target,
                     layout.declarationSpan);
+            if (source == "items")
+            {
+                try { itemPatterns.emplace(target, std::regex(Property(field, "item_pattern"))); }
+                catch (const std::regex_error&)
+                {
+                    return reject("layout_invalid", "item_pattern must be a valid ECMAScript regular expression",
+                        layout.declarationSpan);
+                }
+            }
             if (source == "field" && !sourceFields.emplace(Property(field, "source_field")).second)
                 return reject("layout_invalid", "static source field is mapped twice", layout.declarationSpan);
             if (!entryKey.empty())
@@ -320,6 +390,10 @@ bool BindNativeDefinitions(
                     return reject("layout_invalid", "keyed entries require declared String key and value fields", layout.declarationSpan);
             }
         }
+        if (!itemPatterns.empty() && std::any_of(layout.fields.begin(), layout.fields.end(),
+                [](const auto& field) { return Property(field, "source") == "value"; }))
+            return reject("layout_invalid", "whole-value and selected-item mappings cannot share a source block",
+                layout.declarationSpan);
         const auto excluded = Split(Property(layout.properties, "excluded_fields"), ',');
         for (const auto& name : excluded)
             if (sourceFields.count(name) || std::any_of(schema->fields.begin(), schema->fields.end(),
@@ -378,7 +452,22 @@ bool BindNativeDefinitions(
                 auto& definition = item.draft.definition;
                 definition.type = type;
                 definition.schemaVersion = version;
-                definition.canonicalName = kernel::NormalizeMechanismSymbol(prefix + key);
+                std::string identity = EncodeSourceIdentity(key, identityEncoding);
+                for (const auto& identityField : identityFields)
+                {
+                    const syntax::Entry* selected = nullptr;
+                    for (const auto& member : entry.value->entries)
+                        if (member.key && Text(*member.key) == identityField)
+                        {
+                            if (selected || !Assigned(member) || member.value->kind != syntax::NodeKind::Scalar)
+                                return reject("identity_invalid", "identity fields must be unique scalar assignments: " + identityField, span);
+                            selected = &member;
+                        }
+                    if (!selected || Text(selected->value->scalar).empty())
+                        return reject("identity_invalid", "identity field is missing or empty: " + identityField, span);
+                    identity += "." + EncodeSourceIdentity(Text(selected->value->scalar), identityEncoding);
+                }
+                definition.canonicalName = kernel::NormalizeMechanismSymbol(prefix + identity);
                 if (!kernel::IsValidMechanismSymbol(definition.canonicalName))
                     return reject("identity_invalid", "invalid static identity: " + key, span);
                 definition.id = kernel::StableStaticDefinitionId(type, definition.canonicalName);
@@ -392,6 +481,30 @@ bool BindNativeDefinitions(
                     const std::string source = mapping == mappings.end() ? "field" : Property(properties, "source");
                     const std::string referencePrefix = Property(properties, "reference_prefix");
                     const bool collectRepeated = Property(properties, "repeat") == "collect";
+                    if (source == "items")
+                    {
+                        if (entry.value->kind != syntax::NodeKind::Block)
+                            return reject("value_invalid", "selected items require a block", span);
+                        kernel::MechanismValue::List selected;
+                        for (const auto& member : entry.value->entries)
+                        {
+                            if (member.key || member.relation || !member.value
+                                || member.value->kind != syntax::NodeKind::Scalar
+                                || !std::regex_match(Text(member.value->scalar), itemPatterns.at(field.name))) continue;
+                            if (!consumed.insert(&member).second)
+                                return reject("layout_invalid", "a source item matches more than one field",
+                                    parser::ConvertSyntaxSpan(member.span));
+                            kernel::MechanismValue value;
+                            if (!ReadValue(*member.value, *field.value.listElement, referencePrefix,
+                                    duplicates == "last", value, diagnostics, ReadOptions(properties))) return false;
+                            selected.push_back(std::move(value));
+                        }
+                        kernel::MechanismValue value(std::move(selected));
+                        if (!kernel::ValidateAndCompleteStaticDefinitionValue(field.value, value))
+                            return reject("value_invalid", "selected items violate their List Schema", span);
+                        definition.fields.insert_or_assign(field.name, std::move(value));
+                        continue;
+                    }
                     std::vector<const syntax::Node*> values;
                     syntax::Node synthetic;
                     std::string syntheticText;
@@ -433,7 +546,7 @@ bool BindNativeDefinitions(
                         {
                             kernel::MechanismValue parsed;
                             if (!ReadValue(*value, *field.value.listElement, referencePrefix,
-                                    duplicates == "last", parsed, diagnostics)) return false;
+                                    duplicates == "last", parsed, diagnostics, ReadOptions(properties))) return false;
                             collected.push_back(std::move(parsed));
                         }
                         kernel::MechanismValue value(std::move(collected));
@@ -446,12 +559,32 @@ bool BindNativeDefinitions(
                         return reject("field_duplicate", "static field is assigned more than once: " + field.name, span);
                     for (const auto* value : values)
                     {
+                        if (Property(properties, "empty") == "omit" && value->kind == syntax::NodeKind::Scalar
+                            && Text(value->scalar).empty())
+                        {
+                            definition.fields.erase(field.name);
+                            continue;
+                        }
                         kernel::MechanismValue parsed;
-                        if (!Property(properties, "entry_key_field").empty())
+                        if (Property(properties, "format") == "ymd_dots")
+                        {
+                            parser::NativeStateDate date;
+                            if (value->kind != syntax::NodeKind::Scalar
+                                || !parser::ParseNativeStateDate(Text(value->scalar), date))
+                                return reject("value_invalid", "expected a positive year.month.day tuple", parser::ConvertSyntaxSpan(value->span));
+                            parsed = kernel::MechanismValue(kernel::MechanismValue::List{
+                                kernel::MechanismValue(static_cast<std::int64_t>(date.year)),
+                                kernel::MechanismValue(static_cast<std::int64_t>(date.month)),
+                                kernel::MechanismValue(static_cast<std::int64_t>(date.day))});
+                            if (!kernel::ValidateAndCompleteStaticDefinitionValue(field.value, parsed))
+                                return reject("value_invalid", "date tuple violates its List Schema", parser::ConvertSyntaxSpan(value->span));
+                        }
+                        else if (!Property(properties, "entry_key_field").empty())
                         {
                             if (!ReadEntries(*value, field.value, properties, duplicates == "last", parsed, diagnostics)) return false;
                         }
-                        else if (!ReadValue(*value, field.value, referencePrefix, duplicates == "last", parsed, diagnostics)) return false;
+                        else if (!ReadValue(*value, field.value, referencePrefix, duplicates == "last", parsed, diagnostics,
+                                ReadOptions(properties))) return false;
                         definition.fields.insert_or_assign(field.name, std::move(parsed));
                     }
                 }

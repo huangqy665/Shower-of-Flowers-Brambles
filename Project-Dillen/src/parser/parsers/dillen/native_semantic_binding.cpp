@@ -4,15 +4,41 @@
 #include <charconv>
 #include <cctype>
 #include <cmath>
+#include <deque>
 #include <limits>
+#include <regex>
 #include <set>
 #include <string_view>
+#include <tuple>
 #include <utility>
 
 #include "diagnostic.hpp"
+#include "authoring_parser.hpp"
+#include "native_assembly_binding.hpp"
+#include "source_identity.hpp"
 #include "mechanism_ids.hpp"
 
 namespace dillen::authoring {
+
+class NativeSemanticBindingCache
+{
+public:
+    std::set<const parser::NativeOperatorDeclaration*> contracts;
+    std::set<const parser::NativeOperatorTable*> validatedTables;
+    using EffectKey = std::tuple<const syntax::Node*, const parser::NativeOperatorLibraries*, std::string, std::string>;
+    std::map<EffectKey, std::shared_ptr<const kernel::AlgorithmSemanticEffectTemplate>> effects;
+    std::map<const syntax::Node*, kernel::AlgorithmSemanticPredicate> predicates;
+    std::map<const syntax::Node*, kernel::AlgorithmSemanticScope> scopes;
+    std::set<const syntax::Node*> compiling;
+    std::vector<std::shared_ptr<const parser::NativeLayoutSyntax>> owners;
+    std::vector<parser::NativeOperatorTableRef> tables;
+    std::map<const parser::NativeOperatorLibraries*, std::shared_ptr<const parser::NativeOperatorLibraries>> libraries;
+};
+
+std::shared_ptr<NativeSemanticBindingCache> CreateNativeSemanticBindingCache()
+{
+    return std::make_shared<NativeSemanticBindingCache>();
+}
 
 namespace {
 
@@ -22,6 +48,23 @@ using syntax::Node;
 using syntax::NodeKind;
 using kernel::AlgorithmSemanticEffectBlock;
 using kernel::AlgorithmSemanticPredicate;
+
+struct NativeRoleArgument
+{
+    std::string role;
+    std::string context;
+    kernel::ComponentTypeId component;
+    std::string field;
+};
+
+void BindBodyArgument(AlgorithmSemanticPredicate& predicate, const kernel::MechanismValue& argument,
+    const kernel::AlgorithmSourceSpan& span, const kernel::MechanismValue* value,
+    const NativeRoleArgument* role);
+
+std::shared_ptr<const kernel::AlgorithmSemanticEffectTemplate> CompileEffectTemplate(
+    const NativeOperatorDeclaration& declaration, parser::DiagnosticBag& diagnostics,
+    NativeSemanticBindingCache& cache,
+    std::shared_ptr<const parser::NativeOperatorLibraries> libraries = {});
 
 bool KeyEquals(std::string_view left, std::string_view right, bool insensitive)
 {
@@ -106,10 +149,122 @@ bool ParseScalarValue(const std::string& value, const std::string& kind, kernel:
 
 bool ValidateDeclaration(
     const NativeOperatorDeclaration& declaration,
-    parser::DiagnosticBag& diagnostics
+    parser::DiagnosticBag& diagnostics,
+    bool parseBody = true,
+    NativeSemanticBindingCache* cache = nullptr
 )
 {
     const std::string& role = declaration.role;
+    if (Property(declaration, "operation") == "instantiate_assembly")
+    {
+        const std::set<std::string> properties = {"name", "role", "operation", "argument_type",
+            "assembly_binding", "prototype", "counter_role", "counter_component", "counter_field"};
+        if (role != "effect" || Property(declaration, "argument_type") != "string"
+            || declaration.effectBody || declaration.predicateBody || !declaration.scopePaths.empty()
+            || !declaration.argumentRoles.empty()
+            || std::any_of(declaration.properties.begin(), declaration.properties.end(), [&](const auto& property) {
+                return !properties.count(property.first) || property.second.empty();
+            }) || declaration.properties.size() != properties.size())
+            return Error(diagnostics, "native_binding.assembly_contract_invalid",
+                "assembly instantiation requires an explicit binding, prototype and counter role/Component/field", declaration.declarationSpan);
+        return true;
+    }
+    if (declaration.afterAssembly)
+        return Error(diagnostics, "native_binding.assembly_after_invalid",
+            "after_assembly is only valid for instantiate_assembly", declaration.declarationSpan);
+    const bool hasArgumentIdentity = declaration.properties.count("argument_component")
+        || declaration.properties.count("argument_identity_field");
+    if ((!declaration.argumentRoles.empty() || hasArgumentIdentity)
+        && (declaration.argumentRoles.empty() || Property(declaration, "argument_component").empty()
+            || Property(declaration, "argument_identity_field").empty()
+            || Property(declaration, "argument_type") != "string"
+            || (role != "predicate" && role != "effect")
+            || (role == "effect" && !declaration.effectBody)
+            || (role == "predicate" && !Property(declaration, "operation").empty()
+                && Property(declaration, "operation") != "related_field")))
+        return Error(diagnostics, "native_binding.argument_role_invalid",
+            "role arguments require String identity fields and a field predicate or Effect body", declaration.declarationSpan);
+    const auto argumentPattern = Property(declaration, "argument_pattern");
+    if (declaration.properties.count("argument_pattern"))
+    {
+        if (role != "effect" || argumentPattern.empty() || !Property(declaration, "argument_field").empty())
+            return Error(diagnostics, "native_binding.effect_contract_invalid",
+                "argument_pattern requires a scalar Effect declaration", declaration.declarationSpan);
+        try { const std::regex pattern(argumentPattern); }
+        catch (const std::regex_error&)
+        {
+            return Error(diagnostics, "native_binding.scope_key_pattern_invalid",
+                "argument_pattern must be a valid ECMAScript regular expression", declaration.declarationSpan);
+        }
+    }
+    if (declaration.predicateBody)
+    {
+        const auto type = Property(declaration, "argument_type");
+        if (role != "predicate" || declaration.effectBody || !declaration.syntaxOwner || !declaration.scopePaths.empty()
+            || (type != "string" && type != "integer" && type != "decimal" && type != "boolean")
+            || std::any_of(declaration.properties.begin(), declaration.properties.end(), [](const auto& property) {
+                return property.first != "name" && property.first != "role" && property.first != "argument_type"
+                    && property.first != "argument_component" && property.first != "argument_identity_field";
+            })) return Error(diagnostics, "native_binding.predicate_contract_invalid", "predicate body requires a typed argument without flat properties", declaration.declarationSpan);
+        if (!parseBody) return true;
+        if (cache && cache->predicates.count(declaration.predicateBody)) return true;
+        AlgorithmSemanticPredicate predicate;
+        if (!ParseSemanticPredicateNode(*declaration.predicateBody, predicate, diagnostics)) return false;
+        if (cache) cache->predicates.emplace(declaration.predicateBody, std::move(predicate));
+        return true;
+    }
+    if (declaration.effectBody)
+    {
+        const auto argumentType = Property(declaration, "argument_type");
+        const auto argumentCase = Property(declaration, "argument_case");
+        const auto argumentField = Property(declaration, "argument_field");
+        const auto valueField = Property(declaration, "value_field");
+        const auto valueType = Property(declaration, "value_type");
+        if (role != "effect" || !declaration.syntaxOwner || !declaration.scopePaths.empty()
+            || (argumentType != "string" && argumentType != "integer" && argumentType != "decimal" && argumentType != "boolean")
+            || (!argumentCase.empty() && (argumentCase != "upper" || argumentType != "string"))
+            || (declaration.properties.count("argument_field") && argumentField.empty())
+            || (declaration.properties.count("value_field") && valueField.empty())
+            || (declaration.properties.count("value_type") && valueType.empty())
+            || (valueField.empty() != valueType.empty())
+            || (!valueField.empty() && (argumentField.empty() || argumentField == valueField
+                || (valueType != "integer" && valueType != "decimal" && valueType != "boolean" && valueType != "string")))
+            || std::any_of(declaration.properties.begin(), declaration.properties.end(), [](const auto& property)
+                { return property.first != "name" && property.first != "role" && property.first != "argument_type"
+                    && property.first != "argument_case" && property.first != "argument_pattern"
+                    && property.first != "argument_component" && property.first != "argument_identity_field"
+                    && property.first != "argument_field" && property.first != "value_field" && property.first != "value_type"; }))
+            return Error(diagnostics, "native_binding.effect_contract_invalid",
+                "Effect body requires typed declared arguments and cannot mix operation or Scope properties", declaration.declarationSpan);
+        if (!parseBody) return true;
+        NativeSemanticBindingCache localCache;
+        return static_cast<bool>(CompileEffectTemplate(declaration, diagnostics, cache ? *cache : localCache));
+    }
+    if (!declaration.scopePaths.empty())
+    {
+        if ((role != "predicate_scope" && role != "effect_scope") || !declaration.syntaxOwner
+            || (role == "effect_scope" && (declaration.scopePaths.size() != 1
+                || declaration.properties.count("quantifier")))
+            || (!Property(declaration, "quantifier").empty() && Property(declaration, "quantifier") != "exists")
+            || std::any_of(declaration.properties.begin(), declaration.properties.end(), [](const auto& property)
+                { return property.first != "name" && property.first != "role" && property.first != "quantifier"; }))
+            return Error(diagnostics, "native_binding.scope_path_invalid",
+                "Scope paths require predicate_scope/exists or one effect_scope path without flat properties", declaration.declarationSpan);
+        for (const auto& path : declaration.scopePaths)
+        {
+            if (path.empty() || path.size() > 64)
+                return Error(diagnostics, "native_binding.scope_path_invalid", "Scope path must contain 1 to 64 scopes", declaration.declarationSpan);
+            for (const auto* node : path)
+            {
+                kernel::AlgorithmSemanticScope scope;
+                if (!node) return false;
+                if (cache && cache->scopes.count(node)) continue;
+                if (!ParseSemanticScopeNode(*node, scope, diagnostics)) return false;
+                if (cache) cache->scopes.emplace(node, std::move(scope));
+            }
+        }
+        return true;
+    }
     if (role != "predicate" && role != "predicate_scope"
         && role != "effect" && role != "effect_scope"
         && role != "effect_filter" && role != "effect_choice")
@@ -121,7 +276,8 @@ bool ValidateDeclaration(
         );
         return false;
     }
-    const std::set<std::string> common = {"name", "role", "scope_type"};
+    const std::set<std::string> common = {"name", "role", "scope_type", "argument_pattern",
+        "argument_component", "argument_identity_field"};
     const std::set<std::string> predicateProperties = {
         "argument_type", "argument_field", "value_field", "value_type", "decimal_places", "field_source", "component", "field", "compare", "assignment_compare", "operation", "scope_role", "relation", "direction", "member_key", "guard_component", "guard_field"
     };
@@ -129,7 +285,9 @@ bool ValidateDeclaration(
         "argument_type", "argument_field", "value_field", "value_type", "decimal_places", "operation", "component", "field", "target", "scope_role", "member_type", "member_value", "missing_member_value"
     };
     const std::set<std::string> scopeProperties = {
-        "root", "role_name", "relation", "direction", "filter_component", "filter_field"
+        "root", "role_name", "relation", "direction", "filter_component", "filter_field",
+        "query_type", "key_pattern", "key_type", "key_case", "identity_component", "identity_field",
+        "key_definition_type", "key_definition_prefix", "key_definition_field", "key_definition_encoding"
     };
     const std::set<std::string> choiceProperties = {"rng_stream", "weight_type"};
     for (const auto& property : declaration.properties)
@@ -145,10 +303,12 @@ bool ValidateDeclaration(
             || ((role == "predicate_scope" || role == "effect_scope")
                 && scopeProperties.find(property.first)
                     != scopeProperties.end())
+            || (role == "effect_scope" && (property.first == "members_relation" || property.first == "members_direction"))
             || (role == "predicate_scope"
                 && (property.first == "quantifier"
                     || property.first == "minimum"
-                    || property.first == "maximum")))
+                    || property.first == "maximum" || property.first == "members_relation"
+                    || property.first == "members_direction" || property.first == "require_nonempty")))
         {
             continue;
         }
@@ -408,14 +568,65 @@ bool ValidateDeclaration(
     if (role == "predicate_scope" || role == "effect_scope")
     {
         const std::string root = Property(declaration, "root");
-        if (root != "current" && root != "subject" && root != "role")
+        if (root != "current" && root != "subject" && root != "role" && root != "entity_type")
         {
             diagnostics.Error(
                 "native_binding.scope_root_unknown",
-                "Scope root must be current, subject or role",
+                "Scope root must be current, subject, role or entity_type",
                 declaration.declarationSpan
             );
             return false;
+        }
+        if ((root == "entity_type") != !Property(declaration, "query_type").empty())
+        {
+            diagnostics.Error("native_binding.scope_contract_invalid",
+                "query_type is required only for an entity_type Scope", declaration.declarationSpan);
+            return false;
+        }
+        const auto keyPattern = Property(declaration, "key_pattern");
+        const auto keyType = Property(declaration, "key_type");
+        const auto keyCase = Property(declaration, "key_case");
+        const auto definitionType = Property(declaration, "key_definition_type");
+        const bool hasDefinition = declaration.properties.count("key_definition_type")
+            || declaration.properties.count("key_definition_prefix") || declaration.properties.count("key_definition_field")
+            || declaration.properties.count("key_definition_encoding");
+        if (hasDefinition && (keyPattern.empty() || definitionType.empty()
+                || Property(declaration, "key_definition_prefix").empty()
+                || Property(declaration, "key_definition_field").empty()
+                || !ValidSourceIdentityEncoding(Property(declaration, "key_definition_encoding"))
+                || (!keyCase.empty() && keyCase != "preserve")))
+        {
+            diagnostics.Error("native_binding.scope_identity_invalid",
+                "Definition-selected keys require an explicit type, prefix and identity field without case conversion",
+                declaration.declarationSpan);
+            return false;
+        }
+        const bool hasIdentity = declaration.properties.count("identity_component")
+            || declaration.properties.count("identity_field") || declaration.properties.count("key_type")
+            || declaration.properties.count("key_case");
+        if ((!keyPattern.empty() && (root != "entity_type"
+                || (keyType != "string" && keyType != "integer")
+                || Property(declaration, "identity_component").empty()
+                || Property(declaration, "identity_field").empty()
+                || !Property(declaration, "relation").empty()
+                || (!keyCase.empty() && (keyType != "string"
+                    || (keyCase != "upper" && keyCase != "lower" && keyCase != "preserve")))))
+            || (keyPattern.empty() && (hasIdentity || declaration.properties.count("key_pattern"))))
+        {
+            diagnostics.Error("native_binding.scope_identity_invalid",
+                "key selection requires an entity_type root, key_pattern, typed identity field and no relation step",
+                declaration.declarationSpan);
+            return false;
+        }
+        if (!keyPattern.empty())
+        {
+            try { const std::regex pattern(keyPattern); }
+            catch (const std::regex_error&)
+            {
+                diagnostics.Error("native_binding.scope_key_pattern_invalid",
+                    "key_pattern must be a valid ECMAScript regular expression", declaration.declarationSpan);
+                return false;
+            }
         }
         if (root == "role" && Property(declaration, "role_name").empty())
         {
@@ -445,6 +656,19 @@ bool ValidateDeclaration(
         {
             const std::string quantifier = Property(
                 declaration, "quantifier");
+            const auto membersRelation = Property(declaration, "members_relation");
+            const auto membersDirection = Property(declaration, "members_direction");
+            const auto nonempty = Property(declaration, "require_nonempty");
+            if ((!membersRelation.empty() && (keyPattern.empty() || quantifier != "all"))
+                || (!membersDirection.empty() && (membersRelation.empty()
+                    || (membersDirection != "outgoing" && membersDirection != "incoming")))
+                || (!nonempty.empty() && (quantifier != "all" || (nonempty != "yes" && nonempty != "no"))))
+            {
+                diagnostics.Error("native_binding.scope_contract_invalid",
+                    "member aggregation requires an all-quantified identity Scope and an explicit nonempty policy",
+                    declaration.declarationSpan);
+                return false;
+            }
             if (!quantifier.empty() && quantifier != "exists"
                 && quantifier != "all" && quantifier != "count")
             {
@@ -467,6 +691,507 @@ bool ValidateDeclaration(
                 return false;
             }
         }
+        if (role == "effect_scope")
+        {
+            const auto members = Property(declaration, "members_relation");
+            const auto memberDirection = Property(declaration, "members_direction");
+            if ((!members.empty() && keyPattern.empty()) || (!memberDirection.empty()
+                && (members.empty() || (memberDirection != "outgoing" && memberDirection != "incoming"))))
+                return Error(diagnostics, "native_binding.scope_contract_invalid",
+                    "Effect members require an identity selector and valid member direction", declaration.declarationSpan);
+        }
+    }
+    return true;
+}
+
+class NativeEffectExpansion
+{
+public:
+    NativeEffectExpansion(const NativeOperatorDeclaration& declaration, parser::DiagnosticBag& diagnostics,
+        NativeSemanticBindingCache& cache,
+        std::shared_ptr<const parser::NativeOperatorLibraries> libraries = {})
+        : declaration_(declaration), diagnostics_(diagnostics), cache_(cache),
+          libraries_(libraries ? std::move(libraries) : declaration.effectLibraries) {}
+
+    bool Parse(AlgorithmSemanticEffectBlock& output)
+    {
+        return ParseExpanded(output, ParseSemanticEffectBlockNode);
+    }
+
+    bool Parse(kernel::AlgorithmSemanticProgram& output)
+    {
+        return ParseExpanded(output, ParseSemanticProgramNode);
+    }
+
+    std::size_t ExpandedCalls() const noexcept { return calls_; }
+
+private:
+
+    bool ParseArgument(const Node& argument, kernel::AlgorithmSemanticExpression& output)
+    {
+        auto comparison = Block(argument.span);
+        Add(*comparison, "left", Clone(argument));
+        Add(*comparison, "right", Clone(argument));
+        Add(*comparison, "op", Scalar("eq", argument.span));
+        auto predicateNode = Form("compare", std::move(comparison));
+        AlgorithmSemanticPredicate predicate;
+        if (!ParseSemanticPredicateNode(*predicateNode, predicate, diagnostics_)) return false;
+        output = std::move(predicate.left);
+        return true;
+    }
+
+    template <typename Output, typename ParseNode>
+    bool ParseExpanded(Output& output, ParseNode parse)
+    {
+        try
+        {
+            CollectTokens(*declaration_.effectBody);
+            stack_.push_back(declaration_.effectBody);
+            auto body = Clone(*declaration_.effectBody);
+            const auto expansionErrors = diagnostics_.ErrorCount();
+            if (!Expand(*body, "body", 0))
+            {
+                if (diagnostics_.ErrorCount() == expansionErrors)
+                    Error(diagnostics_, "native_binding.apply_effect_callee_invalid",
+                        "Semantic body expansion failed without a more specific diagnostic", body->span);
+                return false;
+            }
+            const auto parseErrors = diagnostics_.ErrorCount();
+            const auto diagnosticBegin = diagnostics_.All().size();
+            if (parse(*body, output, diagnostics_, &templateCalls_))
+            {
+                return true;
+            }
+            if (diagnostics_.ErrorCount() == parseErrors)
+                Error(diagnostics_, "native_binding.apply_effect_callee_invalid",
+                    "Expanded Semantic body parsing failed without a more specific diagnostic", body->span);
+            const auto failure = std::find_if(diagnostics_.All().begin() + diagnosticBegin, diagnostics_.All().end(),
+                [](const auto& issue) {
+                    return issue.severity == parser::DiagnosticSeverity::Error
+                        || issue.severity == parser::DiagnosticSeverity::Fatal;
+                });
+            const auto failureSpan = failure == diagnostics_.All().end()
+                ? parser::ConvertSyntaxSpan(body->span) : failure->span;
+            for (const auto& site : callSites_)
+                if (failureSpan.begin.source == site.definition.begin.source
+                    && failureSpan.begin.offset >= site.definition.begin.offset
+                    && failureSpan.begin.offset < site.definition.end.offset)
+                    diagnostics_.Note("native_binding.apply_effect_call",
+                        "Call site importing the rejected Semantic body: " + site.name,
+                        parser::ConvertSyntaxSpan(site.call));
+            return false;
+        }
+        catch (const ExpansionLimit& limit)
+        {
+            return Error(diagnostics_, "native_binding.apply_effect_budget",
+                "apply_effect exceeds its syntax depth or work budget (depth="
+                    + std::to_string(limit.depth) + ", work=" + std::to_string(limit.work) + ")", limit.span);
+        }
+    }
+
+    using NodePtr = std::unique_ptr<Node>;
+    struct ExpansionLimit { syntax::SourceSpan span; std::size_t depth; std::size_t work; };
+    struct ExpansionCallSite
+    {
+        syntax::SourceSpan definition;
+        syntax::SourceSpan call;
+        std::string name;
+    };
+    const NativeOperatorDeclaration& declaration_;
+    parser::DiagnosticBag& diagnostics_;
+    NativeSemanticBindingCache& cache_;
+    std::shared_ptr<const parser::NativeOperatorLibraries> libraries_;
+    std::map<std::string, std::shared_ptr<kernel::AlgorithmSemanticTemplateCall>> templateCalls_;
+    std::deque<std::string> strings_;
+    std::set<std::string> tokens_;
+    std::set<const Node*> collectedTokens_;
+    std::vector<const Node*> stack_;
+    std::vector<ExpansionCallSite> callSites_;
+    std::size_t serial_ = 0;
+    std::size_t visited_ = 0;
+    std::size_t calls_ = 0;
+
+    void Charge(syntax::SourceSpan span, std::size_t depth = 0)
+    {
+        if (depth > 192 || ++visited_ > 1048576) throw ExpansionLimit{span, depth, visited_};
+    }
+
+    std::string_view Keep(std::string text)
+    {
+        strings_.push_back(std::move(text));
+        return strings_.back();
+    }
+
+    static std::string Text(const Node& node)
+    {
+        return node.scalar.kind == syntax::TokenKind::QuotedString
+            ? syntax::DecodeQuotedString(node.scalar.text) : std::string(node.scalar.text);
+    }
+
+    static const Node* Member(const Node& node, std::string_view name)
+    {
+        for (const auto& entry : node.entries)
+            if (entry.key && entry.key->text == name) return entry.value.get();
+        return nullptr;
+    }
+
+    void CollectTokens(const Node& node, std::size_t depth = 0)
+    {
+        if (depth == 0 && !collectedTokens_.insert(&node).second) return;
+        Charge(node.span, depth);
+        if (node.kind == NodeKind::Scalar) tokens_.insert(Text(node));
+        for (const auto& entry : node.entries)
+            if (entry.value) CollectTokens(*entry.value, depth + 1);
+    }
+
+    std::string Fresh()
+    {
+        std::string result;
+        do { result = "__dillen_apply_" + std::to_string(++serial_); }
+        while (!tokens_.insert(result).second);
+        return result;
+    }
+
+    NodePtr Clone(const Node& source, std::size_t depth = 0)
+    {
+        Charge(source.span, depth);
+        auto result = std::make_unique<Node>();
+        result->kind = source.kind;
+        result->span = source.span;
+        result->scalar = source.scalar;
+        for (const auto& entry : source.entries)
+        {
+            Entry copy;
+            copy.key = entry.key;
+            copy.relation = entry.relation;
+            copy.span = entry.span;
+            if (entry.value) copy.value = Clone(*entry.value, depth + 1);
+            result->entries.push_back(std::move(copy));
+        }
+        return result;
+    }
+
+    NodePtr Block(syntax::SourceSpan span)
+    {
+        Charge(span);
+        auto result = std::make_unique<Node>();
+        result->kind = NodeKind::Block;
+        result->span = span;
+        return result;
+    }
+
+    NodePtr Scalar(std::string text, syntax::SourceSpan span, bool quoted = false)
+    {
+        Charge(span);
+        auto result = std::make_unique<Node>();
+        result->span = span;
+        result->scalar = {quoted ? syntax::TokenKind::QuotedString : syntax::TokenKind::BareScalar,
+            Keep(std::move(text)), span};
+        return result;
+    }
+
+    void Add(Node& node, std::string key, NodePtr value)
+    {
+        Entry entry;
+        entry.span = value->span;
+        entry.key = syntax::Token{syntax::TokenKind::BareScalar, Keep(std::move(key)), value->span};
+        entry.relation = syntax::RelationOperator::Assign;
+        entry.value = std::move(value);
+        node.entries.push_back(std::move(entry));
+    }
+
+    NodePtr Form(std::string key, NodePtr value)
+    {
+        auto result = Block(value->span);
+        Add(*result, std::move(key), std::move(value));
+        return result;
+    }
+
+    NodePtr Scope(std::string root, std::string context, std::string name, syntax::SourceSpan span)
+    {
+        auto result = Block(span);
+        Add(*result, "root", Scalar(std::move(root), span));
+        if (!context.empty()) Add(*result, "context", Scalar(std::move(context), span));
+        if (!name.empty()) Add(*result, "name", Scalar(std::move(name), span));
+        return result;
+    }
+
+
+    bool CheckArgument(const Node& argument, const std::string& kind)
+    {
+        auto comparison = Block(argument.span);
+        Add(*comparison, "left", Clone(argument));
+        Add(*comparison, "right", Clone(argument));
+        Add(*comparison, "op", Scalar("eq", argument.span));
+        AlgorithmSemanticPredicate parsed;
+        if (!ParseSemanticPredicateNode(*Form("compare", std::move(comparison)), parsed, diagnostics_)) return false;
+        const auto& root = parsed.left.nodes[parsed.left.root];
+        if (root.kind != kernel::AlgorithmSemanticExpressionKind::Constant) return true;
+        if (root.constant == kernel::MechanismValue("$argument") || root.constant == kernel::MechanismValue("$value"))
+        {
+            const auto expected = Property(declaration_, root.constant == kernel::MechanismValue("$argument")
+                ? "argument_type" : "value_type");
+            if (expected == kind) return true;
+        }
+        else
+        {
+            const auto expected = kind == "integer" ? kernel::MechanismValueKind::Integer
+                : kind == "decimal" ? kernel::MechanismValueKind::Decimal
+                : kind == "boolean" ? kernel::MechanismValueKind::Boolean : kernel::MechanismValueKind::String;
+            if (root.constant.Kind() == expected) return true;
+        }
+        return Error(diagnostics_, "native_binding.apply_effect_argument_type",
+            "apply_effect argument must have the callee's exact declared type: " + kind, argument.span);
+    }
+
+    bool Call(Entry& entry)
+    {
+        const auto span = entry.span;
+        const auto& call = *entry.value;
+        if (call.kind != NodeKind::Block)
+            return Error(diagnostics_, "native_binding.apply_effect_contract_invalid", "apply_effect requires a property block", span);
+        std::map<std::string, const Node*> properties;
+        for (const auto& property : call.entries)
+        {
+            if (!property.key || !property.value || !property.relation || *property.relation != syntax::RelationOperator::Assign
+                || (property.key->text != "library" && property.key->text != "operator" && property.key->text != "target"
+                    && property.key->text != "argument" && property.key->text != "value")
+                || !properties.emplace(std::string(property.key->text), property.value.get()).second)
+                return Error(diagnostics_, "native_binding.apply_effect_contract_invalid", "unknown, duplicate or unassigned apply_effect property", span);
+        }
+        for (const auto* name : {"library", "operator", "target", "argument"})
+            if (!properties.count(name))
+                return Error(diagnostics_, "native_binding.apply_effect_contract_invalid", "missing apply_effect property: " + std::string(name), span);
+        for (const auto* name : {"library", "operator", "target"})
+            if (properties[name]->kind != NodeKind::Scalar || Text(*properties[name]).empty())
+                return Error(diagnostics_, "native_binding.apply_effect_contract_invalid", "apply_effect identity and target must be nonempty scalars", span);
+        const auto library = Text(*properties["library"]);
+        const auto operation = Text(*properties["operator"]);
+        const auto target = Text(*properties["target"]);
+        const NativeOperatorDeclaration* callee = nullptr;
+        if (libraries_)
+        {
+            const auto found = libraries_->declarations.find(library);
+            if (found != libraries_->declarations.end())
+                for (const auto& candidate : found->second)
+                    if (candidate.name == operation && candidate.role == "effect")
+                    {
+                        if (callee)
+                            return Error(diagnostics_, "native_binding.apply_effect_ambiguous", "apply_effect cannot select an overloaded operator", span);
+                        callee = &candidate;
+                    }
+        }
+        if (!callee)
+            return Error(diagnostics_, "native_binding.apply_effect_missing", "effect library/operator is not declared: " + library + "::" + operation, span);
+        if (!callee->effectBody || !callee->argumentRoles.empty() || !Property(*callee, "argument_case").empty()
+            || !Property(*callee, "argument_pattern").empty()
+            || (!cache_.contracts.count(callee) && !ValidateDeclaration(*callee, diagnostics_, false, &cache_)))
+            return Error(diagnostics_, "native_binding.apply_effect_callee_invalid",
+                "apply_effect requires a typed Semantic body without text-token transforms or role argument dispatch", span);
+        if (std::find(stack_.begin(), stack_.end(), callee->effectBody) != stack_.end())
+            return Error(diagnostics_, "native_binding.apply_effect_cycle", "cyclic apply_effect: " + library + "::" + operation, span);
+        if (stack_.size() >= 32 || ++calls_ > 1024)
+            return Error(diagnostics_, "native_binding.apply_effect_budget", "apply_effect exceeds its binding depth or call budget", span);
+        callSites_.push_back({callee->effectBody->span, span, library + "::" + operation});
+        const auto argumentType = Property(*callee, "argument_type");
+        const auto valueType = Property(*callee, "value_type");
+        if (properties.count("value") != static_cast<std::size_t>(!valueType.empty()))
+            return Error(diagnostics_, "native_binding.apply_effect_value_invalid", "apply_effect value must be present exactly when the callee declares it", span);
+        if (!CheckArgument(*properties["argument"], argumentType)
+            || (!valueType.empty() && !CheckArgument(*properties["value"], valueType))) return false;
+        auto definition = CompileEffectTemplate(*callee, diagnostics_, cache_, libraries_);
+        if (!definition)
+        {
+            diagnostics_.Note("native_binding.apply_effect_call", "while expanding " + library + "::" + operation,
+                parser::ConvertSyntaxSpan(span));
+            return false;
+        }
+        if (definition->expandedCalls > 1024 - calls_)
+            return Error(diagnostics_, "native_binding.apply_effect_budget", "apply_effect exceeds its call budget", span);
+        calls_ += definition->expandedCalls;
+        auto callTemplate = std::make_shared<kernel::AlgorithmSemanticTemplateCall>();
+        callTemplate->definition = std::move(definition);
+        callTemplate->targetContext = target == "current" ? std::string{} : target;
+        callTemplate->arguments.emplace_back();
+        if (!ParseArgument(*properties["argument"], callTemplate->arguments.back())) return false;
+        if (!valueType.empty())
+        {
+            callTemplate->arguments.emplace_back();
+            if (!ParseArgument(*properties["value"], callTemplate->arguments.back())) return false;
+        }
+        const auto marker = Fresh();
+        templateCalls_.emplace(marker, std::move(callTemplate));
+        entry.value = Block(span);
+        Add(*entry.value, "scope", Scope("current", {}, marker, span));
+        entry.key->text = Keep("effect_block");
+        return true;
+    }
+
+    bool Expand(Node& node, std::string_view form, std::size_t depth)
+    {
+        Charge(node.span, depth);
+        if (form == "constant") return true;
+        for (auto& entry : node.entries)
+        {
+            if (!entry.value || !entry.key) continue;
+            if (form == "sequence" && entry.key->text == "apply_effect")
+            {
+                if (!entry.relation || *entry.relation != syntax::RelationOperator::Assign)
+                    return Error(diagnostics_, "native_binding.apply_effect_contract_invalid",
+                        "apply_effect must use '='", entry.span);
+                if (!Call(entry)) return false;
+            }
+            else if (!Expand(*entry.value, entry.key->text, depth + 1)) return false;
+        }
+        return true;
+    }
+};
+
+void PrepareTemplateParameters(kernel::AlgorithmSemanticExpression& expression,
+    const std::vector<kernel::MechanismValueKind>& parameters);
+void PrepareTemplateParameters(kernel::AlgorithmSemanticScope& scope,
+    const std::vector<kernel::MechanismValueKind>& parameters);
+
+void PrepareTemplateParameters(AlgorithmSemanticPredicate& predicate,
+    const std::vector<kernel::MechanismValueKind>& parameters)
+{
+    PrepareTemplateParameters(predicate.left, parameters);
+    PrepareTemplateParameters(predicate.right, parameters);
+    if (predicate.scope) PrepareTemplateParameters(*predicate.scope, parameters);
+    for (auto& child : predicate.children) PrepareTemplateParameters(child, parameters);
+}
+
+void PrepareTemplateParameters(kernel::AlgorithmSemanticScope& scope,
+    const std::vector<kernel::MechanismValueKind>& parameters)
+{
+    if (scope.collection) PrepareTemplateParameters(*scope.collection, parameters);
+    if (scope.graphStart) PrepareTemplateParameters(*scope.graphStart, parameters);
+    if (scope.graphGoal) PrepareTemplateParameters(*scope.graphGoal, parameters);
+    if (scope.graphCost) PrepareTemplateParameters(*scope.graphCost, parameters);
+    for (auto& child : scope.graphNeighbors) PrepareTemplateParameters(child, parameters);
+    for (auto& predicate : scope.predicates) PrepareTemplateParameters(predicate, parameters);
+    for (auto& filter : scope.filters)
+    {
+        PrepareTemplateParameters(filter.left, parameters);
+        PrepareTemplateParameters(filter.right, parameters);
+    }
+}
+
+void PrepareTemplateParameters(kernel::AlgorithmSemanticExpression& expression,
+    const std::vector<kernel::MechanismValueKind>& parameters)
+{
+    for (auto& node : expression.nodes)
+    {
+        if (node.aggregate)
+        {
+            node.aggregate = std::make_shared<kernel::AlgorithmSemanticAggregate>(*node.aggregate);
+            PrepareTemplateParameters(node.aggregate->scope, parameters);
+            PrepareTemplateParameters(node.aggregate->value, parameters);
+        }
+        if (node.kind != kernel::AlgorithmSemanticExpressionKind::Constant) continue;
+        const auto* token = std::get_if<std::string>(&node.constant.data);
+        if (!token || (*token != "$argument" && (*token != "$value" || parameters.size() < 2))) continue;
+        node.templateParameter = *token == "$argument" ? 0 : 1;
+        node.kind = kernel::AlgorithmSemanticExpressionKind::TemplateParameter;
+        node.constant = {};
+    }
+}
+
+void PrepareTemplateParameters(AlgorithmSemanticEffectBlock& block,
+    const std::vector<kernel::MechanismValueKind>& parameters)
+{
+    PrepareTemplateParameters(block.scope, parameters);
+    if (block.trigger) PrepareTemplateParameters(*block.trigger, parameters);
+    for (auto& effect : block.effects)
+    {
+        if (effect.operand) PrepareTemplateParameters(*effect.operand, parameters);
+        for (auto& role : effect.invocationRoles) PrepareTemplateParameters(role.second, parameters);
+    }
+    if (block.templateCall)
+    {
+        block.templateCall = std::make_shared<kernel::AlgorithmSemanticTemplateCall>(*block.templateCall);
+        for (auto& argument : block.templateCall->arguments) PrepareTemplateParameters(argument, parameters);
+    }
+    for (auto& nested : block.blocks) PrepareTemplateParameters(nested, parameters);
+}
+
+std::shared_ptr<const kernel::AlgorithmSemanticEffectTemplate> CompileEffectTemplate(
+    const NativeOperatorDeclaration& declaration, parser::DiagnosticBag& diagnostics,
+    NativeSemanticBindingCache& cache,
+    std::shared_ptr<const parser::NativeOperatorLibraries> libraries)
+{
+    if (!libraries) libraries = declaration.effectLibraries;
+    if (libraries) cache.libraries.emplace(libraries.get(), libraries);
+    const auto argumentType = Property(declaration, "argument_type");
+    const auto valueType = Property(declaration, "value_type");
+    const NativeSemanticBindingCache::EffectKey key{declaration.effectBody, libraries.get(), argumentType, valueType};
+    const auto found = cache.effects.find(key);
+    if (found != cache.effects.end()) return found->second;
+    if (!declaration.effectBody || (!cache.contracts.count(&declaration)
+            && !ValidateDeclaration(declaration, diagnostics, false, &cache))) return {};
+    cache.contracts.insert(&declaration);
+    if (cache.compiling.count(declaration.effectBody))
+    {
+        Error(diagnostics, "native_binding.apply_effect_cycle", "cyclic apply_effect template", declaration.effectBody->span);
+        return {};
+    }
+    if (cache.compiling.size() >= 32)
+    {
+        Error(diagnostics, "native_binding.apply_effect_budget", "apply_effect exceeds its binding depth", declaration.effectBody->span);
+        return {};
+    }
+    cache.compiling.insert(declaration.effectBody);
+    struct Guard
+    {
+        NativeSemanticBindingCache& cache;
+        const Node* body;
+        ~Guard() { cache.compiling.erase(body); }
+    } guard{cache, declaration.effectBody};
+    auto compiled = std::make_shared<kernel::AlgorithmSemanticEffectTemplate>();
+    compiled->identity = declaration.name;
+    const auto kind = [](const std::string& type) {
+        return type == "integer" ? kernel::MechanismValueKind::Integer
+            : type == "decimal" ? kernel::MechanismValueKind::Decimal
+            : type == "boolean" ? kernel::MechanismValueKind::Boolean : kernel::MechanismValueKind::String;
+    };
+    compiled->parameterTypes.push_back(kind(argumentType));
+    if (!valueType.empty()) compiled->parameterTypes.push_back(kind(valueType));
+    bool containsCall = false;
+    if (!ContainsNativeEffectCalls(*declaration.effectBody, containsCall, diagnostics)) return {};
+    if (containsCall)
+    {
+        NativeEffectExpansion parser(declaration, diagnostics, cache, libraries);
+        if (!parser.Parse(compiled->body)) return {};
+        compiled->expandedCalls = parser.ExpandedCalls();
+    }
+    else if (!ParseSemanticEffectBlockNode(*declaration.effectBody, compiled->body, diagnostics)) return {};
+    PrepareTemplateParameters(compiled->body, compiled->parameterTypes);
+    cache.effects.emplace(key, compiled);
+    if (declaration.syntaxOwner) cache.owners.push_back(declaration.syntaxOwner);
+    return compiled;
+}
+
+bool ScanNativeEffectCalls(const Node& node, bool& containsCall, parser::DiagnosticBag& diagnostics)
+{
+    struct Pending { const Node* node; std::string_view form; std::size_t depth; };
+    std::vector<Pending> pending{{&node, "body", 0}};
+    std::size_t visited = 0;
+    containsCall = false;
+    while (!pending.empty())
+    {
+        const auto next = pending.back();
+        pending.pop_back();
+        if (next.depth > 192 || ++visited > 1048576)
+            return Error(diagnostics, "native_binding.apply_effect_budget", "Semantic body exceeds its syntax scan budget", next.node->span);
+        if (next.form == "constant") continue;
+        for (const auto& entry : next.node->entries)
+            if (entry.key && entry.value)
+            {
+                containsCall = containsCall || (next.form == "sequence" && entry.key->text == "apply_effect");
+                if (pending.size() >= 1048576)
+                    return Error(diagnostics, "native_binding.apply_effect_budget", "Semantic body exceeds its syntax scan budget", entry.span);
+                pending.push_back({entry.value.get(), entry.key->text, next.depth + 1});
+            }
     }
     return true;
 }
@@ -479,16 +1204,48 @@ const NativeOperatorDeclaration* FindOperator(
     bool insensitive
 )
 {
-    for (const NativeOperatorDeclaration& declaration : document.operators)
+    for (const NativeOperatorDeclaration& declaration : document.Operators())
     {
         if ((declaration.role == firstRole
                 || declaration.role == secondRole)
+            && Property(declaration, "key_pattern").empty()
             && KeyEquals(name, declaration.name, insensitive))
         {
             return &declaration;
         }
     }
     return nullptr;
+}
+
+bool FindKeyScope(
+    const parser::NativeSourceDocument& document,
+    const Entry& entry,
+    std::string_view role,
+    const NativeOperatorDeclaration*& output,
+    parser::DiagnosticBag& diagnostics,
+    const kernel::StaticDefinitionRegistry* definitions
+)
+{
+    if (!entry.key || !entry.value || entry.value->kind != NodeKind::Block) return true;
+    for (const auto& declaration : document.Operators())
+    {
+        const auto pattern = Property(declaration, "key_pattern");
+        if (declaration.role != role || pattern.empty()
+            || !std::regex_match(entry.key->text.begin(), entry.key->text.end(), std::regex(pattern))) continue;
+        const auto definitionType = Property(declaration, "key_definition_type");
+        if (!definitionType.empty())
+        {
+            if (!definitions || !definitions->IsFrozen()) continue;
+            const auto name = kernel::NormalizeMechanismSymbol(Property(declaration, "key_definition_prefix")
+                + EncodeSourceIdentity(entry.key->text, Property(declaration, "key_definition_encoding")));
+            if (!definitions->Find(kernel::StableStaticDefinitionTypeId(definitionType), name)) continue;
+        }
+        if (output != nullptr)
+            return Error(diagnostics, "native_binding.scope_key_ambiguous",
+                "more than one declared Scope selects this key: " + std::string(entry.key->text), entry.key->span);
+        output = &declaration;
+    }
+    return true;
 }
 
 bool DecimalPrecision(std::string_view text, std::uint32_t maximum)
@@ -604,19 +1361,47 @@ bool ReadArguments(
             "parameter names overlap under the layout's case matching rule", declaration.declarationSpan);
     const Entry* argument = nullptr;
     const Entry* value = nullptr;
-    for (const auto& member : entry.value->entries)
+    const auto scan = [&](const auto& recurse, const Node& node, const std::string& prefix, std::size_t depth) -> bool
     {
-        const bool isArgument = member.key && KeyEquals(member.key->text, argumentField, insensitive);
-        const bool isValue = member.key && !valueField.empty() && KeyEquals(member.key->text, valueField, insensitive);
-        if (!isArgument && !isValue)
-            return Error(diagnostics, "native_binding.parameter_undefined",
-                "operator parameter is not declared: " + declaration.name, member.span);
-        auto& selected = isArgument ? argument : value;
-        if (selected)
-            return Error(diagnostics, "native_binding.parameter_duplicate",
-                "operator parameter is assigned more than once: " + declaration.name, member.span);
-        selected = &member;
-    }
+        if (depth > 64) return Error(diagnostics, "native_binding.parameter_depth",
+            "operator parameter nesting exceeds 64 levels", node.span);
+        std::set<std::string> groups;
+        for (const auto& member : node.entries)
+        {
+            if (!member.key || member.key->text.find('.') != std::string_view::npos)
+                return Error(diagnostics, "native_binding.parameter_undefined", "operator parameter requires a declared path", member.span);
+            const auto path = prefix + std::string(member.key->text);
+            const bool isArgument = KeyEquals(path, argumentField, insensitive);
+            const bool isValue = !valueField.empty() && KeyEquals(path, valueField, insensitive);
+            if (isArgument || isValue)
+            {
+                auto& selected = isArgument ? argument : value;
+                if (selected) return Error(diagnostics, "native_binding.parameter_duplicate",
+                    "operator parameter is assigned more than once: " + declaration.name, member.span);
+                selected = &member;
+                continue;
+            }
+            const auto nestedPrefix = path + ".";
+            const auto hasPrefix = [&](const std::string& declared)
+            {
+                return declared.size() > nestedPrefix.size()
+                    && KeyEquals(std::string_view(declared).substr(0, nestedPrefix.size()), nestedPrefix, insensitive);
+            };
+            if ((!hasPrefix(argumentField) && !hasPrefix(valueField)) || !member.relation
+                || *member.relation != syntax::RelationOperator::Assign || !member.value
+                || member.value->kind != NodeKind::Block || member.value->entries.empty())
+                return Error(diagnostics, "native_binding.parameter_undefined",
+                    "operator parameter is not declared: " + declaration.name, member.span);
+            auto normalized = path;
+            if (insensitive) for (auto& character : normalized)
+                character = static_cast<char>(std::tolower(static_cast<unsigned char>(character)));
+            if (!groups.insert(normalized).second)
+                return Error(diagnostics, "native_binding.parameter_duplicate", "operator parameter group is repeated", member.span);
+            if (!recurse(recurse, *member.value, nestedPrefix, depth + 1)) return false;
+        }
+        return true;
+    };
+    if (!scan(scan, *entry.value, "", 0)) return false;
     if (!argument || (!valueField.empty() && !value))
         return Error(diagnostics, "native_binding.parameter_missing",
             "operator is missing a declared parameter: " + declaration.name, entry.span);
@@ -858,7 +1643,9 @@ bool CompareOperator(
 bool Scope(
     const NativeOperatorDeclaration& declaration,
     kernel::AlgorithmSemanticScope& output,
-    parser::DiagnosticBag& diagnostics
+    parser::DiagnosticBag& diagnostics,
+    const Entry* invocation = nullptr,
+    const kernel::StaticDefinitionRegistry* definitions = nullptr
 )
 {
     const std::string requiredType = Property(declaration, "scope_type");
@@ -869,6 +1656,11 @@ bool Scope(
         output.root = kernel::AlgorithmSemanticScopeRootKind::Current;
     else if (root == "subject")
         output.root = kernel::AlgorithmSemanticScopeRootKind::Subject;
+    else if (root == "entity_type")
+    {
+        output.root = kernel::AlgorithmSemanticScopeRootKind::EntityType;
+        output.queryType = kernel::StableEntityTypeId(Property(declaration, "query_type")).value;
+    }
     else if (root == "role")
     {
         output.root = kernel::AlgorithmSemanticScopeRootKind::Role;
@@ -932,6 +1724,44 @@ bool Scope(
         output.filters.push_back({Field(filter, sourceSpan), Constant(kernel::MechanismValue(true), sourceSpan),
             kernel::AlgorithmCompareOperator::Equal, span});
     }
+    if (!Property(declaration, "key_pattern").empty())
+    {
+        if (!invocation || !invocation->key) return false;
+        std::string key(invocation->key->text);
+        const auto keyCase = Property(declaration, "key_case");
+        for (auto& character : key)
+        {
+            const auto byte = static_cast<unsigned char>(character);
+            if (keyCase == "upper") character = static_cast<char>(std::toupper(byte));
+            else if (keyCase == "lower") character = static_cast<char>(std::tolower(byte));
+        }
+        kernel::MechanismValue identity;
+        if (!ParseScalarValue(key, Property(declaration, "key_type"), identity))
+            return Error(diagnostics, "native_binding.scope_key_invalid",
+                "Scope key does not fit the declared identity type", invocation->key->span);
+        const auto definitionType = Property(declaration, "key_definition_type");
+        if (!definitionType.empty())
+        {
+            const auto name = kernel::NormalizeMechanismSymbol(Property(declaration, "key_definition_prefix")
+                + EncodeSourceIdentity(key, Property(declaration, "key_definition_encoding")));
+            const auto* definition = definitions
+                ? definitions->Find(kernel::StableStaticDefinitionTypeId(definitionType), name) : nullptr;
+            if (!definition) return Error(diagnostics, "native_binding.scope_identity_invalid",
+                "Scope key requires a loaded static Definition", invocation->key->span);
+            const auto value = definition->fields.find(Property(declaration, "key_definition_field"));
+            if (value == definition->fields.end() || value->second.Kind() != identity.Kind())
+                return Error(diagnostics, "native_binding.scope_identity_invalid",
+                    "static Definition identity field is missing or has the wrong type", invocation->key->span);
+            identity = value->second;
+        }
+        NativeOperatorDeclaration field;
+        field.properties = {{"field_source", "component"},
+            {"component", Property(declaration, "identity_component")},
+            {"field", Property(declaration, "identity_field")}};
+        output.filters.push_back({Field(field, invocation->key->span),
+            Constant(std::move(identity), invocation->key->span), kernel::AlgorithmCompareOperator::Equal,
+            parser::ConvertSyntaxSpan(invocation->key->span)});
+    }
     return true;
 }
 
@@ -957,12 +1787,143 @@ void GuardPredicate(AlgorithmSemanticPredicate& predicate, const std::string& co
     predicate = std::move(combined);
 }
 
+bool ReadRoleArgument(const NativeOperatorDeclaration& declaration, const NativeArguments& arguments,
+    bool insensitive, std::optional<NativeRoleArgument>& output, parser::DiagnosticBag& diagnostics)
+{
+    const auto* token = std::get_if<std::string>(&arguments.argument.data);
+    if (!token || declaration.argumentRoles.empty() || !arguments.argumentSource
+        || !arguments.argumentSource->value || arguments.argumentSource->value->kind != NodeKind::Scalar
+        || arguments.argumentSource->value->scalar.kind == syntax::TokenKind::QuotedString) return true;
+    for (const auto& mapping : declaration.argumentRoles)
+    {
+        if (!KeyEquals(*token, mapping.first, insensitive)) continue;
+        if (output) return Error(diagnostics, "native_binding.argument_role_ambiguous",
+            "multiple argument role declarations match this token", arguments.argumentSource->span);
+        const auto span = parser::ConvertSyntaxSpan(arguments.argumentSource->span);
+        output = NativeRoleArgument{mapping.second, "native_operand_" + std::to_string(span.begin.source)
+            + "_" + std::to_string(span.begin.offset), kernel::StableComponentTypeId(Property(declaration, "argument_component")),
+            Property(declaration, "argument_identity_field")};
+    }
+    return true;
+}
+
+kernel::AlgorithmSemanticExpression RoleArgumentExpression(const NativeRoleArgument& argument,
+    const kernel::AlgorithmSourceSpan& span)
+{
+    kernel::AlgorithmSemanticExpression result;
+    kernel::AlgorithmSemanticExpressionNode context;
+    context.kind = kernel::AlgorithmSemanticExpressionKind::ScopeValue;
+    context.contextName = argument.context;
+    context.sourceSpan = span;
+    result.nodes.push_back(std::move(context));
+    kernel::AlgorithmSemanticExpressionNode field;
+    field.kind = kernel::AlgorithmSemanticExpressionKind::Field;
+    field.fieldKind = kernel::AlgorithmSemanticFieldKind::Component;
+    field.component = argument.component;
+    field.fieldName = argument.field;
+    field.target = 0;
+    field.sourceSpan = span;
+    result.nodes.push_back(std::move(field));
+    result.root = 1;
+    return result;
+}
+
+void WrapRoleArgument(AlgorithmSemanticPredicate& predicate, const NativeRoleArgument& argument)
+{
+    const auto span = predicate.sourceSpan;
+    const auto origin = argument.context + "_origin";
+    const auto wrap = [&](kernel::AlgorithmSemanticScope scope)
+    {
+        AlgorithmSemanticPredicate wrapper;
+        wrapper.kind = kernel::AlgorithmSemanticPredicateKind::Exists;
+        wrapper.sourceSpan = span;
+        scope.sourceSpan = span;
+        wrapper.scope = std::move(scope);
+        wrapper.children.push_back(std::move(predicate));
+        predicate = std::move(wrapper);
+    };
+    kernel::AlgorithmSemanticScope restore;
+    restore.root = kernel::AlgorithmSemanticScopeRootKind::Named;
+    restore.contextName = origin;
+    wrap(std::move(restore));
+    kernel::AlgorithmSemanticScope role;
+    role.root = kernel::AlgorithmSemanticScopeRootKind::Role;
+    role.role = argument.role;
+    role.name = argument.context;
+    wrap(std::move(role));
+    kernel::AlgorithmSemanticScope caller;
+    caller.root = kernel::AlgorithmSemanticScopeRootKind::Current;
+    caller.name = origin;
+    wrap(std::move(caller));
+}
+
+void WrapRoleArgument(AlgorithmSemanticEffectBlock& block, const NativeRoleArgument& argument)
+{
+    const auto span = block.sourceSpan;
+    const auto origin = argument.context + "_origin";
+    const auto wrap = [&](kernel::AlgorithmSemanticScope scope)
+    {
+        AlgorithmSemanticEffectBlock wrapper;
+        wrapper.sourceSpan = span;
+        scope.sourceSpan = span;
+        wrapper.scope = std::move(scope);
+        wrapper.minimumMatches = 1;
+        wrapper.maximumMatches = 1;
+        wrapper.blocks.push_back(std::move(block));
+        wrapper.sequence.push_back({AlgorithmSemanticEffectBlock::StepKind::Block, 0});
+        block = std::move(wrapper);
+    };
+    kernel::AlgorithmSemanticScope restore;
+    restore.root = kernel::AlgorithmSemanticScopeRootKind::Named;
+    restore.contextName = origin;
+    wrap(std::move(restore));
+    kernel::AlgorithmSemanticScope role;
+    role.root = kernel::AlgorithmSemanticScopeRootKind::Role;
+    role.role = argument.role;
+    role.name = argument.context;
+    wrap(std::move(role));
+    kernel::AlgorithmSemanticScope caller;
+    caller.root = kernel::AlgorithmSemanticScopeRootKind::Current;
+    caller.name = origin;
+    wrap(std::move(caller));
+}
+
+bool ParseCachedScope(const Node& node, kernel::AlgorithmSemanticScope& output,
+    parser::DiagnosticBag& diagnostics, NativeSemanticBindingCache& cache)
+{
+    auto found = cache.scopes.find(&node);
+    if (found == cache.scopes.end())
+    {
+        kernel::AlgorithmSemanticScope scope;
+        if (!ParseSemanticScopeNode(node, scope, diagnostics)) return false;
+        found = cache.scopes.emplace(&node, std::move(scope)).first;
+    }
+    output = found->second;
+    return true;
+}
+
+bool ParseCachedPredicate(const Node& node, AlgorithmSemanticPredicate& output,
+    parser::DiagnosticBag& diagnostics, NativeSemanticBindingCache& cache)
+{
+    auto found = cache.predicates.find(&node);
+    if (found == cache.predicates.end())
+    {
+        AlgorithmSemanticPredicate predicate;
+        if (!ParseSemanticPredicateNode(node, predicate, diagnostics)) return false;
+        found = cache.predicates.emplace(&node, std::move(predicate)).first;
+    }
+    output = found->second;
+    return true;
+}
+
 bool BindPredicate(
     const parser::NativePredicate& source,
     const parser::NativeSourceDocument& document,
     const parser::NativeInteractionLayout& layout,
     AlgorithmSemanticPredicate& output,
     parser::DiagnosticBag& diagnostics,
+    const kernel::StaticDefinitionRegistry* definitions,
+    NativeSemanticBindingCache& cache,
     std::size_t depth = 0
 )
 {
@@ -1007,7 +1968,7 @@ bool BindPredicate(
         {
             AlgorithmSemanticPredicate bound;
             success = BindPredicate(
-                child, document, layout, bound, diagnostics, depth + 1
+                child, document, layout, bound, diagnostics, definitions, cache, depth + 1
             ) && success;
             if (success) output.children.push_back(std::move(bound));
         }
@@ -1024,6 +1985,8 @@ bool BindPredicate(
     const NativeOperatorDeclaration* declaration = FindOperator(
         document, name, "predicate", "predicate_scope", layout.caseInsensitive
     );
+    if (declaration == nullptr
+        && !FindKeyScope(document, *source.entry, "predicate_scope", declaration, diagnostics, definitions)) return false;
     if (declaration == nullptr)
     {
         return Error(
@@ -1045,6 +2008,36 @@ bool BindPredicate(
                 source.entry->span
             );
         }
+        if (!declaration->scopePaths.empty())
+        {
+            AlgorithmSemanticPredicate body;
+            body.kind = source.children.empty() ? kernel::AlgorithmSemanticPredicateKind::Literal
+                : kernel::AlgorithmSemanticPredicateKind::And;
+            body.sourceSpan = output.sourceSpan;
+            for (const auto& child : source.children)
+            {
+                AlgorithmSemanticPredicate bound;
+                if (!BindPredicate(child, document, layout, bound, diagnostics, definitions, cache, depth + 1)) return false;
+                body.children.push_back(std::move(bound));
+            }
+            output.kind = kernel::AlgorithmSemanticPredicateKind::Or;
+            for (const auto& path : declaration->scopePaths)
+            {
+                auto branch = body;
+                for (auto scope = path.rbegin(); scope != path.rend(); ++scope)
+                {
+                    AlgorithmSemanticPredicate step;
+                    step.kind = kernel::AlgorithmSemanticPredicateKind::Exists;
+                    step.sourceSpan = output.sourceSpan;
+                    step.scope.emplace();
+                    if (!ParseCachedScope(**scope, *step.scope, diagnostics, cache)) return false;
+                    step.children.push_back(std::move(branch));
+                    branch = std::move(step);
+                }
+                output.children.push_back(std::move(branch));
+            }
+            return true;
+        }
         const std::string quantifier = Property(*declaration, "quantifier");
         if (quantifier.empty() || quantifier == "exists")
             output.kind = kernel::AlgorithmSemanticPredicateKind::Exists;
@@ -1061,7 +2054,7 @@ bool BindPredicate(
             );
         }
         output.scope.emplace();
-        if (!Scope(*declaration, *output.scope, diagnostics)) return false;
+        if (!Scope(*declaration, *output.scope, diagnostics, source.entry, definitions)) return false;
         output.scope->sourceSpan = output.sourceSpan;
         for (auto& step : output.scope->steps) step.sourceSpan = output.sourceSpan;
         if (output.kind == kernel::AlgorithmSemanticPredicateKind::Count)
@@ -1109,7 +2102,7 @@ bool BindPredicate(
         {
             AlgorithmSemanticPredicate bound;
             const bool childSuccess = BindPredicate(
-                child, document, layout, bound, diagnostics, depth + 1
+                child, document, layout, bound, diagnostics, definitions, cache, depth + 1
             );
             success = childSuccess && success;
             if (childSuccess) body.children.push_back(std::move(bound));
@@ -1118,8 +2111,64 @@ bool BindPredicate(
         {
             if (body.children.empty()) body.kind = kernel::AlgorithmSemanticPredicateKind::Literal;
             output.children.push_back(std::move(body));
+            const auto membersRelation = Property(*declaration, "members_relation");
+            std::optional<kernel::AlgorithmSemanticScope> selection;
+            if (!membersRelation.empty())
+            {
+                selection = std::move(output.scope);
+                output.scope.emplace();
+                output.scope->root = kernel::AlgorithmSemanticScopeRootKind::Current;
+                output.scope->sourceSpan = output.sourceSpan;
+                kernel::AlgorithmSemanticScopeStep step;
+                step.kind = kernel::AlgorithmSemanticScopeStepKind::Relation;
+                step.relationType = kernel::StableRelationTypeId(membersRelation);
+                step.sourceSpan = declaration->declarationSpan;
+                step.direction = Property(*declaration, "members_direction") == "incoming"
+                    ? kernel::AlgorithmRelationDirection::Incoming : kernel::AlgorithmRelationDirection::Outgoing;
+                output.scope->steps.push_back(step);
+            }
+            if (Property(*declaration, "require_nonempty") == "yes")
+            {
+                AlgorithmSemanticPredicate exists;
+                exists.kind = kernel::AlgorithmSemanticPredicateKind::Exists;
+                exists.sourceSpan = output.sourceSpan;
+                exists.scope = output.scope;
+                AlgorithmSemanticPredicate literal;
+                literal.kind = kernel::AlgorithmSemanticPredicateKind::Literal;
+                literal.literal = true;
+                literal.sourceSpan = output.sourceSpan;
+                exists.children.push_back(std::move(literal));
+                AlgorithmSemanticPredicate combined;
+                combined.kind = kernel::AlgorithmSemanticPredicateKind::And;
+                combined.sourceSpan = output.sourceSpan;
+                combined.children.push_back(std::move(exists));
+                combined.children.push_back(std::move(output));
+                output = std::move(combined);
+            }
+            if (selection)
+            {
+                AlgorithmSemanticPredicate selected;
+                selected.kind = kernel::AlgorithmSemanticPredicateKind::Exists;
+                selected.sourceSpan = output.sourceSpan;
+                selected.scope = std::move(selection);
+                selected.children.push_back(std::move(output));
+                output = std::move(selected);
+            }
         }
         return success;
+    }
+    if (declaration->predicateBody)
+    {
+        NativeArguments arguments;
+        if (!ReadArguments(*source.entry, *declaration, layout.caseInsensitive, arguments, diagnostics)
+            || !ParseCachedPredicate(*declaration->predicateBody, output, diagnostics, cache)) return false;
+        std::optional<NativeRoleArgument> roleArgument;
+        if (!ReadRoleArgument(*declaration, arguments, layout.caseInsensitive, roleArgument, diagnostics)) return false;
+        BindBodyArgument(output, arguments.argument, parser::ConvertSyntaxSpan(source.entry->span), nullptr,
+            roleArgument ? &*roleArgument : nullptr);
+        output.sourceSpan = parser::ConvertSyntaxSpan(source.entry->span);
+        if (roleArgument) WrapRoleArgument(output, *roleArgument);
+        return true;
     }
     const std::string field = Property(*declaration, "field");
     const std::string fieldSource = Property(*declaration, "field_source");
@@ -1154,6 +2203,8 @@ bool BindPredicate(
     {
         return false;
     }
+    std::optional<NativeRoleArgument> roleArgument;
+    if (!ReadRoleArgument(*declaration, arguments, layout.caseInsensitive, roleArgument, diagnostics)) return false;
     output.kind = kernel::AlgorithmSemanticPredicateKind::Compare;
     if (Property(*declaration, "operation") == "object_contains")
     {
@@ -1187,7 +2238,8 @@ bool BindPredicate(
     else
     {
         output.left = Field(*declaration, source.entry->span);
-        output.right = Constant(std::move(arguments.argument), arguments.argumentSource->span);
+        output.right = roleArgument ? RoleArgumentExpression(*roleArgument, parser::ConvertSyntaxSpan(arguments.argumentSource->span))
+            : Constant(std::move(arguments.argument), arguments.argumentSource->span);
     }
     const auto scopeType = Property(*declaration, "scope_type");
     if (!scopeType.empty())
@@ -1229,6 +2281,7 @@ bool BindPredicate(
         scoped.children.push_back(std::move(output));
         output = std::move(scoped);
     }
+    if (roleArgument) WrapRoleArgument(output, *roleArgument);
     return true;
 }
 
@@ -1289,12 +2342,78 @@ bool ValidateChoiceIdentities(
     return true;
 }
 
+void BindBodyArgument(kernel::AlgorithmSemanticScope& scope, const kernel::MechanismValue& argument,
+    const kernel::AlgorithmSourceSpan& span, const kernel::MechanismValue* value, const NativeRoleArgument* role);
+
+void BindBodyArgument(kernel::AlgorithmSemanticExpression& expression, const kernel::MechanismValue& argument,
+    const kernel::AlgorithmSourceSpan& span, const kernel::MechanismValue* value = nullptr, const NativeRoleArgument* role = nullptr)
+{
+    const auto originalSize = expression.nodes.size();
+    for (std::size_t index = 0; index < originalSize; ++index)
+    {
+        auto& node = expression.nodes[index];
+        if (node.aggregate)
+        {
+            node.aggregate = std::make_shared<kernel::AlgorithmSemanticAggregate>(*node.aggregate);
+            BindBodyArgument(node.aggregate->scope, argument, span, value, role);
+            BindBodyArgument(node.aggregate->value, argument, span, value, role);
+        }
+        if (node.kind == kernel::AlgorithmSemanticExpressionKind::Constant
+            && (node.constant == kernel::MechanismValue("$argument")
+                || (value && node.constant == kernel::MechanismValue("$value"))))
+        {
+            if (role && node.constant == kernel::MechanismValue("$argument"))
+            {
+                auto replacement = RoleArgumentExpression(*role, span);
+                replacement.nodes[1].target = static_cast<kernel::AlgorithmSemanticExpressionNodeId>(expression.nodes.size());
+                node = std::move(replacement.nodes[1]);
+                expression.nodes.push_back(std::move(replacement.nodes[0]));
+                continue;
+            }
+            node.constant = node.constant == kernel::MechanismValue("$argument") ? argument : *value;
+            node.sourceSpan = span;
+        }
+    }
+}
+
+void BindBodyArgument(AlgorithmSemanticPredicate& predicate, const kernel::MechanismValue& argument,
+    const kernel::AlgorithmSourceSpan& span, const kernel::MechanismValue* value, const NativeRoleArgument* role);
+
+void BindBodyArgument(kernel::AlgorithmSemanticScope& scope, const kernel::MechanismValue& argument,
+    const kernel::AlgorithmSourceSpan& span, const kernel::MechanismValue* value = nullptr, const NativeRoleArgument* role = nullptr)
+{
+    if (scope.collection) BindBodyArgument(*scope.collection, argument, span, value, role);
+    if (scope.graphStart) BindBodyArgument(*scope.graphStart, argument, span, value, role);
+    if (scope.graphGoal) BindBodyArgument(*scope.graphGoal, argument, span, value, role);
+    if (scope.graphCost) BindBodyArgument(*scope.graphCost, argument, span, value, role);
+    for (auto& neighbors : scope.graphNeighbors) BindBodyArgument(neighbors, argument, span, value, role);
+    for (auto& predicate : scope.predicates) BindBodyArgument(predicate, argument, span, value, role);
+    for (auto& filter : scope.filters)
+    {
+        BindBodyArgument(filter.left, argument, span, value, role);
+        BindBodyArgument(filter.right, argument, span, value, role);
+    }
+}
+
+void BindBodyArgument(AlgorithmSemanticPredicate& predicate, const kernel::MechanismValue& argument,
+    const kernel::AlgorithmSourceSpan& span, const kernel::MechanismValue* value = nullptr, const NativeRoleArgument* role = nullptr)
+{
+    BindBodyArgument(predicate.left, argument, span, value, role);
+    BindBodyArgument(predicate.right, argument, span, value, role);
+    if (predicate.scope) BindBodyArgument(*predicate.scope, argument, span, value, role);
+    for (auto& child : predicate.children) BindBodyArgument(child, argument, span, value, role);
+}
+
+
 bool BindEffects(
     const Node& source,
     const parser::NativeSourceDocument& document,
     const parser::NativeInteractionLayout& layout,
     AlgorithmSemanticEffectBlock& output,
     parser::DiagnosticBag& diagnostics,
+    const kernel::StaticDefinitionRegistry* definitions,
+    const NativeAssemblyBindingContext* assemblies,
+    NativeSemanticBindingCache& cache,
     const std::vector<std::string>* ignored = nullptr,
     std::size_t depth = 0
 )
@@ -1335,14 +2454,38 @@ bool BindEffects(
         {
             continue;
         }
-        const NativeOperatorDeclaration* declaration = FindOperator(
-            document, name, "effect", "effect_scope", layout.caseInsensitive
-        );
-        if (declaration == nullptr)
+        const NativeOperatorDeclaration* declaration = nullptr;
+        bool ambiguous = false;
+        for (const auto& candidate : document.Operators())
         {
-            declaration = FindOperator(
-                document, name, "effect_filter", "effect_choice", layout.caseInsensitive
-            );
+            if ((candidate.role != "effect" && candidate.role != "effect_scope"
+                    && candidate.role != "effect_filter" && candidate.role != "effect_choice")
+                || !Property(candidate, "key_pattern").empty()
+                || !KeyEquals(name, candidate.name, layout.caseInsensitive)) continue;
+            const auto pattern = Property(candidate, "argument_pattern");
+            if (!pattern.empty())
+            {
+                if (!entry.value || entry.value->kind != NodeKind::Scalar) continue;
+                const auto argument = entry.value->scalar.kind == syntax::TokenKind::QuotedString
+                    ? syntax::DecodeQuotedString(entry.value->scalar.text) : std::string(entry.value->scalar.text);
+                const bool roleMatch = entry.value->scalar.kind != syntax::TokenKind::QuotedString
+                    && std::any_of(candidate.argumentRoles.begin(), candidate.argumentRoles.end(), [&](const auto& mapping)
+                        { return KeyEquals(argument, mapping.first, layout.caseInsensitive); });
+                if (!roleMatch && !std::regex_match(argument, std::regex(pattern))) continue;
+            }
+            if (declaration) { ambiguous = true; break; }
+            declaration = &candidate;
+        }
+        if (ambiguous)
+        {
+            success = Error(diagnostics, "native_binding.effect_contract_invalid",
+                "more than one Effect declaration matches this argument: " + std::string(name), entry.span) && success;
+            continue;
+        }
+        if (declaration == nullptr && !FindKeyScope(document, entry, "effect_scope", declaration, diagnostics, definitions))
+        {
+            success = false;
+            continue;
         }
         if (declaration == nullptr)
         {
@@ -1395,7 +2538,7 @@ bool BindEffects(
                 body.scope.root = kernel::AlgorithmSemanticScopeRootKind::Current;
                 body.scope.sourceSpan = parser::ConvertSyntaxSpan(branch.span);
                 body.sourceSpan = body.scope.sourceSpan;
-                const auto bodySuccess = BindEffects(*branch.value, document, layout, body, diagnostics, nullptr, depth + 1);
+                const auto bodySuccess = BindEffects(*branch.value, document, layout, body, diagnostics, definitions, assemblies, cache, nullptr, depth + 1);
                 choiceSuccess = bodySuccess && choiceSuccess;
                 choice.weights.push_back(weight);
                 choice.blocks.push_back(std::move(body));
@@ -1432,7 +2575,7 @@ bool BindEffects(
                 AlgorithmSemanticPredicate bound;
                 const bool childSuccess = BindPredicate(
                     parser::BuildNativePredicate(child, layout),
-                    document, layout, bound, diagnostics, depth + 1
+                    document, layout, bound, diagnostics, definitions, cache, depth + 1
                 );
                 success = childSuccess && success;
                 if (childSuccess)
@@ -1454,18 +2597,53 @@ bool BindEffects(
             }
             AlgorithmSemanticEffectBlock nested;
             nested.sourceSpan = parser::ConvertSyntaxSpan(entry.span);
-            const bool scopeSuccess = Scope(
-                *declaration, nested.scope, diagnostics
-            );
+            if (!Property(*declaration, "key_pattern").empty())
+            {
+                nested.minimumMatches = 1;
+                nested.maximumMatches = 1;
+            }
+            const bool scopeSuccess = declaration->scopePaths.empty()
+                ? Scope(*declaration, nested.scope, diagnostics, &entry, definitions)
+                : ParseCachedScope(*declaration->scopePaths.front().back(), nested.scope, diagnostics, cache);
             nested.scope.sourceSpan = nested.sourceSpan;
             for (auto& step : nested.scope.steps) step.sourceSpan = nested.sourceSpan;
+            auto* body = &nested;
+            const auto members = Property(*declaration, "members_relation");
+            if (!members.empty())
+            {
+                nested.blocks.emplace_back();
+                nested.sequence.push_back({AlgorithmSemanticEffectBlock::StepKind::Block, 0});
+                body = &nested.blocks.back();
+                body->sourceSpan = nested.sourceSpan;
+                body->scope.root = kernel::AlgorithmSemanticScopeRootKind::Current;
+                body->scope.sourceSpan = nested.sourceSpan;
+                kernel::AlgorithmSemanticScopeStep step;
+                step.relationType = kernel::StableRelationTypeId(members);
+                step.direction = Property(*declaration, "members_direction") == "incoming"
+                    ? kernel::AlgorithmRelationDirection::Incoming : kernel::AlgorithmRelationDirection::Outgoing;
+                step.sourceSpan = nested.sourceSpan;
+                body->scope.steps.push_back(std::move(step));
+            }
             const bool bodySuccess = BindEffects(
-                *entry.value, document, layout, nested, diagnostics,
+                *entry.value, document, layout, *body, diagnostics, definitions, assemblies, cache,
                 nullptr, depth + 1
             );
             success = scopeSuccess && bodySuccess && success;
             if (scopeSuccess && bodySuccess)
             {
+                if (!declaration->scopePaths.empty())
+                {
+                    const auto& path = declaration->scopePaths.front();
+                    for (std::size_t index = path.size() - 1; index > 0; --index)
+                    {
+                        AlgorithmSemanticEffectBlock parent;
+                        parent.sourceSpan = nested.sourceSpan;
+                        if (!ParseCachedScope(*path[index - 1], parent.scope, diagnostics, cache)) return false;
+                        parent.blocks.push_back(std::move(nested));
+                        parent.sequence.push_back({AlgorithmSemanticEffectBlock::StepKind::Block, 0});
+                        nested = std::move(parent);
+                    }
+                }
                 output.sequence.push_back({
                     AlgorithmSemanticEffectBlock::StepKind::Block,
                     output.blocks.size()
@@ -1478,6 +2656,62 @@ bool BindEffects(
         if (!ReadArguments(entry, *declaration, layout.caseInsensitive, arguments, diagnostics))
         {
             success = false;
+            continue;
+        }
+        if (Property(*declaration, "operation") == "instantiate_assembly")
+        {
+            AlgorithmSemanticEffectBlock body;
+            if (!assemblies || !definitions)
+            {
+                success = Error(diagnostics, "native_binding.assembly_sources_missing",
+                    "assembly instantiation requires the declared native source catalog", entry.span) && success;
+                continue;
+            }
+            if (!BindNativeAssemblyEffect(entry, *declaration, *assemblies, *definitions, body, diagnostics))
+            {
+                success = false;
+                continue;
+            }
+            output.sequence.push_back({AlgorithmSemanticEffectBlock::StepKind::Block, output.blocks.size()});
+            output.blocks.push_back(std::move(body));
+            if (declaration->afterAssembly
+                && !BindEffects(*declaration->afterAssembly, document, layout, output, diagnostics, definitions, assemblies, cache, nullptr, depth + 1))
+                success = false;
+            continue;
+        }
+        if (declaration->effectBody)
+        {
+            std::optional<NativeRoleArgument> roleArgument;
+            if (!ReadRoleArgument(*declaration, arguments, layout.caseInsensitive, roleArgument, diagnostics))
+            {
+                success = false;
+                continue;
+            }
+            AlgorithmSemanticEffectBlock body;
+            const auto effectTemplate = CompileEffectTemplate(*declaration, diagnostics, cache);
+            if (!effectTemplate)
+            {
+                success = false;
+                continue;
+            }
+            if (Property(*declaration, "argument_case") == "upper")
+            {
+                auto& text = std::get<std::string>(arguments.argument.data);
+                for (auto& character : text)
+                    if (character >= 'a' && character <= 'z') character = static_cast<char>(character - 'a' + 'A');
+            }
+            body.scope.root = kernel::AlgorithmSemanticScopeRootKind::Current;
+            body.scope.sourceSpan = parser::ConvertSyntaxSpan(entry.span);
+            body.templateCall = std::make_shared<kernel::AlgorithmSemanticTemplateCall>();
+            body.templateCall->definition = effectTemplate;
+            body.templateCall->arguments.push_back(roleArgument
+                ? RoleArgumentExpression(*roleArgument, parser::ConvertSyntaxSpan(entry.span))
+                : Constant(arguments.argument, entry.span));
+            if (arguments.value) body.templateCall->arguments.push_back(Constant(*arguments.value, entry.span));
+            body.sourceSpan = parser::ConvertSyntaxSpan(entry.span);
+            if (roleArgument) WrapRoleArgument(body, *roleArgument);
+            output.sequence.push_back({AlgorithmSemanticEffectBlock::StepKind::Block, output.blocks.size()});
+            output.blocks.push_back(std::move(body));
             continue;
         }
         kernel::AlgorithmSemanticEffect effect;
@@ -1569,10 +2803,62 @@ bool BindEffects(
 
 }
 
+bool ContainsNativeEffectCalls(const syntax::Node& node, bool& containsCall, parser::DiagnosticBag& diagnostics)
+{
+    return ScanNativeEffectCalls(node, containsCall, diagnostics);
+}
+
+bool BindAlgorithmNativeEffects(AlgorithmDescriptorDocument& document,
+    std::shared_ptr<const parser::NativeOperatorLibraries> libraries, parser::DiagnosticBag& diagnostics,
+    NativeSemanticBindingCache* suppliedCache)
+{
+    if (!document.deferredSemanticProgram) return true;
+    NativeSemanticBindingCache localCache;
+    auto& cache = suppliedCache ? *suppliedCache : localCache;
+    NativeOperatorDeclaration declaration;
+    declaration.effectBody = &document.deferredSemanticProgram->node;
+    declaration.effectLibraries = std::move(libraries);
+    auto program = std::make_shared<kernel::AlgorithmSemanticProgram>();
+    const auto errors = diagnostics.ErrorCount();
+    if (!NativeEffectExpansion(declaration, diagnostics, cache).Parse(*program))
+    {
+        if (diagnostics.ErrorCount() == errors)
+            diagnostics.Error("dillen.authoring.algorithm_rejected",
+                "Algorithm native Effect binding failed: " + document.value.canonicalName,
+                document.declarationSpan);
+        diagnostics.Note("native_binding.apply_effect_call",
+            "while binding Algorithm " + document.value.canonicalName,
+            document.declarationSpan);
+        return false;
+    }
+    if (!program->readOwnWrites)
+    {
+        diagnostics.Error("dillen.authoring.apply_effect_read_own_writes_required",
+            "Synchronous apply_effect requires semantic_program.read_own_writes = yes",
+            document.declarationSpan);
+        return false;
+    }
+    std::uint32_t declared = 0;
+    for (const auto& stage : program->stages) declared |= static_cast<std::uint32_t>(stage.first);
+    if (declared != static_cast<std::uint32_t>(document.value.entryPoints))
+    {
+        diagnostics.Error("dillen.authoring.algorithm_program_entry_mismatch",
+            "semantic_program stages must exactly match entry_points", document.declarationSpan);
+        return false;
+    }
+    program->entryPoints = document.value.entryPoints;
+    document.value.semanticProgram = std::move(program);
+    document.deferredSemanticProgram.reset();
+    return true;
+}
+
 bool BindNativeSourceDocument(
     const parser::NativeSourceDocument& document,
     std::vector<BoundNativeInteraction>& output,
-    parser::DiagnosticBag& diagnostics
+    parser::DiagnosticBag& diagnostics,
+    const kernel::StaticDefinitionRegistry* definitions,
+    const NativeAssemblyBindingContext* assemblies,
+    NativeSemanticBindingCache* suppliedCache
 )
 {
     output.clear();
@@ -1589,10 +2875,19 @@ bool BindNativeSourceDocument(
         );
         return false;
     }
+    NativeSemanticBindingCache localCache;
+    auto& cache = suppliedCache ? *suppliedCache : localCache;
     bool success = true;
-    for (const NativeOperatorDeclaration& declaration : document.operators)
+    const auto& table = document.SharedOperators();
+    if (!cache.validatedTables.count(table.get()))
     {
-        success = ValidateDeclaration(declaration, diagnostics) && success;
+        for (const NativeOperatorDeclaration& declaration : document.Operators())
+            success = ValidateDeclaration(declaration, diagnostics, true, &cache) && success;
+        if (success)
+        {
+            cache.validatedTables.insert(table.get());
+            cache.tables.push_back(table);
+        }
     }
     if (!success) return false;
     std::vector<BoundNativeInteraction> bound;
@@ -1602,7 +2897,7 @@ bool BindNativeSourceDocument(
         item.identity = interaction.identity;
         item.identityNamespace = interaction.layout.identityNamespace;
         item.source = interaction.entry;
-        if (!item.identityNamespace.empty())
+        if (!item.identityNamespace.empty() || !interaction.layout.selectedIdentities.empty())
         {
             std::size_t identityFields = 0;
             if (interaction.layout.identityFromKey)
@@ -1625,6 +2920,9 @@ bool BindNativeSourceDocument(
                 continue;
             }
         }
+        if (!interaction.layout.selectedIdentities.empty()
+            && std::find(interaction.layout.selectedIdentities.begin(), interaction.layout.selectedIdentities.end(), item.identity)
+                == interaction.layout.selectedIdentities.end()) continue;
         if (!interaction.layout.subjectEntityType.empty())
         {
             item.subject.emplace();
@@ -1673,7 +2971,7 @@ bool BindNativeSourceDocument(
                 fieldSuccess = field.predicate
                     ? BindPredicate(
                         *field.predicate, document, interaction.layout,
-                        *result.predicate, diagnostics
+                        *result.predicate, diagnostics, definitions, cache
                     )
                     : Error(
                         diagnostics, "native_binding.predicate_missing",
@@ -1702,7 +3000,7 @@ bool BindNativeSourceDocument(
                     && field.entry->value
                     ? BindEffects(
                         *field.entry->value, document, interaction.layout,
-                        *result.effect, diagnostics,
+                        *result.effect, diagnostics, definitions, assemblies, cache,
                         field.role == parser::NativeInteractionFieldRole::Choice
                             ? &choiceData : nullptr
                     )
@@ -1727,6 +3025,30 @@ bool BindNativeSourceDocument(
                 GuardPredicate(*result.predicate, interaction.layout.subjectGuardComponent,
                     interaction.layout.subjectGuardField, parser::ConvertSyntaxSpan(interaction.entry->span));
             success = fieldSuccess && success;
+            item.fields.push_back(std::move(result));
+        }
+        for (const auto& name : interaction.layout.missingPredicateTrueFields)
+        {
+            const bool present = std::any_of(interaction.fields.begin(), interaction.fields.end(),
+                [&](const auto& field) {
+                    return field.entry->key && KeyEquals(field.entry->key->text, name,
+                        interaction.layout.caseInsensitive);
+                });
+            if (present) continue;
+            BoundNativeField result;
+            result.role = parser::NativeInteractionFieldRole::Predicate;
+            result.identity = name;
+            result.source = interaction.entry;
+            result.predicate.emplace();
+            result.predicate->kind = kernel::AlgorithmSemanticPredicateKind::Literal;
+            result.predicate->literal = true;
+            result.predicate->sourceSpan = parser::ConvertSyntaxSpan(interaction.entry->span);
+            GuardPredicate(*result.predicate, interaction.layout.subjectGuardComponent,
+                interaction.layout.subjectGuardField, result.predicate->sourceSpan);
+            if (std::any_of(interaction.layout.commitPredicateFields.begin(),
+                    interaction.layout.commitPredicateFields.end(), [&](const auto& field) {
+                        return KeyEquals(field, name, interaction.layout.caseInsensitive);
+                    })) item.commitPredicateIndices.push_back(item.fields.size());
             item.fields.push_back(std::move(result));
         }
         if (!interaction.layout.unguardedInvocationField.empty())
@@ -1759,6 +3081,8 @@ bool BindNativeSourceDocument(
                     item.unguardedInvocation->kind = kernel::AlgorithmSemanticPredicateKind::Literal;
                     item.unguardedInvocation->literal = true;
                     item.unguardedInvocation->sourceSpan = parser::ConvertSyntaxSpan(marker->span);
+                    GuardPredicate(*item.unguardedInvocation, interaction.layout.subjectGuardComponent,
+                        interaction.layout.subjectGuardField, parser::ConvertSyntaxSpan(interaction.entry->span));
                 }
             }
         }
@@ -1817,9 +3141,12 @@ bool ResolveNativeInteractionPredicates(
 bool ResolveNativeInteractionEffects(
     std::vector<BoundNativeInteraction>& interactions,
     const kernel::FrozenRuntimeCatalog& catalog,
-    parser::DiagnosticBag& diagnostics
+    parser::DiagnosticBag& diagnostics,
+    kernel::AlgorithmSemanticResolutionCache* suppliedCache
 )
 {
+    const auto localCache = suppliedCache ? nullptr : kernel::CreateAlgorithmSemanticResolutionCache();
+    auto* cache = suppliedCache ? suppliedCache : localCache.get();
     for (auto& interaction : interactions)
         for (auto& field : interaction.fields)
             field.resolvedEffect.reset();
@@ -1846,7 +3173,7 @@ bool ResolveNativeInteractionEffects(
             kernel::AlgorithmSemanticBuildReport report;
             field.resolvedEffect.emplace();
             if (!kernel::ResolveContextSemanticEffects(*field.effect,
-                    *interaction.subject, catalog, *field.resolvedEffect, report))
+                    *interaction.subject, catalog, *field.resolvedEffect, report, cache))
             {
                 for (const auto& issue : report.issues)
                     diagnostics.Error("native_binding.effect_resolution_failed",
@@ -2014,10 +3341,11 @@ bool BuildNativeContextProgram(
     output = {};
     const auto span = interaction.source ? parser::ConvertSyntaxSpan(interaction.source->span)
         : kernel::AlgorithmSourceSpan{};
+    auto commitPredicate = NativeCommitPredicate(interaction);
     if (interaction.identityNamespace.empty() || interaction.identity.empty()
         || interaction.identityNamespace.find("::") != std::string::npos
         || interaction.identity.find("::") != std::string::npos
-        || !interaction.subject || !NativeCommitPredicate(interaction))
+        || !interaction.subject || !commitPredicate)
     {
         diagnostics.Error("native_binding.program_contract_invalid",
             "registered interaction requires explicit namespace, identity, subject and commit predicate; '::' is reserved",
@@ -2029,8 +3357,42 @@ bool BuildNativeContextProgram(
     definition.canonicalName = interaction.identityNamespace + "::" + interaction.identity;
     definition.id = kernel::StableContextProgramId(definition.canonicalName);
     definition.subject = *interaction.subject;
-    definition.precondition = *NativeCommitPredicate(interaction);
+    definition.precondition = std::move(*commitPredicate);
     definition.sourceSpan = span;
+    auto common = std::make_shared<kernel::AlgorithmSemanticEffectTemplate>();
+    common->identity = definition.canonicalName + "::common_effect";
+    common->contextProgramBody = true;
+    common->body.scope.root = kernel::AlgorithmSemanticScopeRootKind::Current;
+    common->body.sourceSpan = span;
+    const auto append = [&diagnostics, span](AlgorithmSemanticEffectBlock& sequence, const BoundNativeField& field) {
+        if (!field.effect)
+        {
+            diagnostics.Error("native_binding.effect_missing",
+                "native Effect sequence contains an unbound Effect field",
+                field.source ? parser::ConvertSyntaxSpan(field.source->span) : span);
+            return false;
+        }
+        sequence.sequence.push_back({AlgorithmSemanticEffectBlock::StepKind::Block, sequence.blocks.size()});
+        sequence.blocks.push_back(*field.effect);
+        return true;
+    };
+    for (const auto& field : interaction.fields)
+        if (field.role == parser::NativeInteractionFieldRole::Effect && !append(common->body, field))
+            return false;
+    const std::shared_ptr<const kernel::AlgorithmSemanticEffectTemplate> commonDefinition = std::move(common);
+    const auto makeSequence = [&commonDefinition, span](kernel::AlgorithmSourceSpan callSpan) {
+        AlgorithmSemanticEffectBlock sequence;
+        sequence.scope.root = kernel::AlgorithmSemanticScopeRootKind::Subject;
+        sequence.sourceSpan = span;
+        AlgorithmSemanticEffectBlock call;
+        call.scope.root = kernel::AlgorithmSemanticScopeRootKind::Current;
+        call.sourceSpan = callSpan;
+        call.templateCall = std::make_shared<kernel::AlgorithmSemanticTemplateCall>();
+        call.templateCall->definition = commonDefinition;
+        sequence.blocks.push_back(std::move(call));
+        sequence.sequence.push_back({AlgorithmSemanticEffectBlock::StepKind::Block, 0});
+        return sequence;
+    };
     std::set<kernel::ContextPredicateId> predicates;
     for (const auto& field : interaction.fields)
     {
@@ -2062,15 +3424,14 @@ bool BuildNativeContextProgram(
         kernel::ContextEntryDefinition entry;
         entry.name = field.identity;
         entry.id = kernel::StableContextEntryId(definition.id, entry.name);
-        if (!BuildNativeInteractionEffectSequence(interaction, entry.name, entry.effects, diagnostics))
-            return false;
+        entry.effects = makeSequence(field.source ? parser::ConvertSyntaxSpan(field.source->span) : span);
+        if (!append(entry.effects, field)) return false;
         definition.entries.push_back(std::move(entry));
     }
     if (definition.entries.empty())
     {
         kernel::ContextEntryDefinition entry;
-        if (!BuildNativeInteractionEffectSequence(interaction, std::nullopt, entry.effects, diagnostics))
-            return false;
+        entry.effects = makeSequence(span);
         definition.entries.push_back(std::move(entry));
     }
     output = std::move(definition);

@@ -36,6 +36,107 @@ std::string WidgetKey(const GuiResolvedWidget* widget)
     return widget->definition->name;
 }
 
+bool ValidateEditText(std::string_view text)
+{
+    for (std::size_t offset = 0; offset < text.size();)
+    {
+        const auto lead = static_cast<unsigned char>(text[offset]);
+        std::size_t length = 0;
+        std::uint32_t codepoint = 0;
+        if (lead < 0x80) { length = 1; codepoint = lead; }
+        else if (lead >= 0xC2 && lead <= 0xDF) { length = 2; codepoint = lead & 0x1F; }
+        else if (lead >= 0xE0 && lead <= 0xEF) { length = 3; codepoint = lead & 0x0F; }
+        else if (lead >= 0xF0 && lead <= 0xF4) { length = 4; codepoint = lead & 0x07; }
+        else return false;
+        if (length > text.size() - offset) return false;
+        for (std::size_t continuation = 1; continuation < length; ++continuation)
+        {
+            const auto byte = static_cast<unsigned char>(text[offset + continuation]);
+            if ((byte & 0xC0) != 0x80) return false;
+            codepoint = (codepoint << 6) | (byte & 0x3F);
+        }
+        if ((length == 2 && codepoint < 0x80)
+            || (length == 3 && codepoint < 0x800)
+            || (length == 4 && codepoint < 0x10000)
+            || codepoint > 0x10FFFF
+            || (codepoint >= 0xD800 && codepoint <= 0xDFFF)
+            || codepoint < 0x20 || (codepoint >= 0x7F && codepoint <= 0x9F)) return false;
+        offset += length;
+    }
+    return true;
+}
+
+std::size_t CodepointCount(std::string_view text)
+{
+    return static_cast<std::size_t>(std::count_if(text.begin(), text.end(), [](unsigned char byte) {
+        return (byte & 0xC0) != 0x80;
+    }));
+}
+
+std::size_t CodepointOffset(std::string_view text, std::size_t index)
+{
+    std::size_t current = 0;
+    for (std::size_t offset = 0; offset < text.size(); ++offset)
+    {
+        if ((static_cast<unsigned char>(text[offset]) & 0xC0) == 0x80) continue;
+        if (current == index) return offset;
+        ++current;
+    }
+    return text.size();
+}
+
+bool IsInputAvailable(const GuiResolvedWidget& widget)
+{
+    if (!widget.definition || !widget.visible || !widget.enabled || widget.opacity <= 0.0f
+        || widget.rect.width <= 0 || widget.rect.height <= 0
+        || widget.transform.scaleX == 0.0f || widget.transform.scaleY == 0.0f) return false;
+    if (!widget.hasClipRect) return true;
+    const auto& clip = widget.clipRect;
+    return clip.width > 0 && clip.height > 0
+        && widget.rect.x < clip.x + clip.width && widget.rect.y < clip.y + clip.height
+        && widget.rect.x + widget.rect.width > clip.x && widget.rect.y + widget.rect.height > clip.y;
+}
+
+bool IsFocusable(const GuiResolvedWidget& widget)
+{
+    if (!IsInputAvailable(widget) || widget.definition->draggable) return false;
+    const auto type = widget.definition->type;
+    return type == WidgetType::EditBox || type == WidgetType::Button || type == WidgetType::Checkbox;
+}
+
+const GuiResolvedWidget* HitTestRuntimeWidgets(
+    const std::vector<GuiResolvedWidget>& widgets, int mouseX, int mouseY, bool hover)
+{
+    const auto* original = hover ? HitTestGuiHoverWidgets(widgets, mouseX, mouseY)
+        : HitTestGuiWidgets(widgets, mouseX, mouseY);
+    for (auto iterator = widgets.rbegin(); iterator != widgets.rend(); ++iterator)
+    {
+        if (&*iterator == original) return original;
+        if (!IsInputAvailable(*iterator)) continue;
+        const auto type = iterator->definition->type;
+        if (type != WidgetType::EditBox && type != WidgetType::Checkbox) continue;
+        if (iterator->hasClipRect)
+        {
+            const auto& clip = iterator->clipRect;
+            if (mouseX < clip.x || mouseY < clip.y || mouseX >= clip.x + clip.width
+                || mouseY >= clip.y + clip.height) continue;
+        }
+        if (PointInsideTransformedWidget(*iterator, mouseX, mouseY)) return &*iterator;
+    }
+    return original;
+}
+
+const GuiResolvedWidget* FindFocusedWidget(
+    const std::vector<GuiResolvedWidget>& widgets, const GuiRuntimeInputState& state)
+{
+    if (state.focusedKey.empty()) return nullptr;
+    const auto found = std::find_if(widgets.begin(), widgets.end(), [&](const auto& widget) {
+        return widget.definition == state.focusedDefinition
+            && IsFocusable(widget) && GuiInputWidgetKey(widget) == state.focusedKey;
+    });
+    return found == widgets.end() ? nullptr : &*found;
+}
+
 std::string Trim(std::string value)
 {
     const auto notSpace = [](unsigned char character)
@@ -117,6 +218,115 @@ std::string ReplaceItemId(
 	return value;
 }
 
+}
+
+std::string GuiInputWidgetKey(const GuiResolvedWidget& widget)
+{
+    if (!widget.definition || widget.definition->name.empty()) return {};
+    std::string key;
+    for (const auto& part : {widget.definition->parent, widget.listName,
+        std::to_string(widget.listItemId), widget.listItemId == 0 ? std::to_string(widget.listIndex) : std::string{},
+        widget.definition->name, std::to_string(static_cast<int>(widget.definition->type))})
+    {
+        key += std::to_string(part.size()) + ":" + part;
+    }
+    return key;
+}
+
+void GuiTextEditState::ClearPreedit()
+{
+    preedit_.clear();
+    preeditStart_ = 0;
+    preeditLength_ = 0;
+}
+
+bool GuiTextEditState::ReplaceSelection(std::string_view text)
+{
+    const auto start = std::min(anchor_, caret_);
+    const auto firstByte = CodepointOffset(text_, start);
+    const auto lastByte = CodepointOffset(text_, std::max(anchor_, caret_));
+    const std::string replacement(text);
+    const bool changed = text_.compare(firstByte, lastByte - firstByte, replacement) != 0;
+    text_.replace(firstByte, lastByte - firstByte, replacement);
+    anchor_ = caret_ = start + CodepointCount(replacement);
+    ClearPreedit();
+    return changed;
+}
+
+std::vector<GuiTextEditVisual> BuildGuiTextEditVisuals(
+    const std::vector<GuiResolvedWidget>& widgets,
+    const GuiRuntimeInputState& state,
+    const GuiLayoutContext& context)
+{
+    std::vector<GuiTextEditVisual> visuals;
+    const auto* focused = FindFocusedWidget(widgets, state);
+    for (const auto& widget : widgets)
+    {
+        if (!widget.definition || widget.definition->type != WidgetType::EditBox
+            || !widget.visible || widget.opacity <= 0.0f) continue;
+        const auto& definition = *widget.definition;
+        GuiTextEditVisual visual;
+        visual.widgetKey = GuiInputWidgetKey(widget);
+        auto& command = visual.command;
+        command.definition = &definition;
+        command.rect = widget.rect;
+        command.text = definition.text;
+        if (!definition.textSource.empty() && context.textResolver)
+            command.text = context.textResolver(ReplaceItemId(definition.textSource, widget.listItemId));
+        if (!definition.localizationKey.empty() && context.localizationResolver)
+            command.text = context.localizationResolver(definition.localizationKey);
+        else if (definition.localized && context.localizationResolver)
+            command.text = context.localizationResolver(command.text);
+        command.font = definition.font;
+        command.fontSize = definition.fontSize > 0 ? definition.fontSize : std::max(12, widget.rect.height * 2 / 3);
+        const auto alignment = Lower(definition.alignment);
+        if (alignment == "center" || alignment == "centre") command.alignment = GuiTextAlignment::Center;
+        else if (alignment == "right") command.alignment = GuiTextAlignment::Right;
+        command.lineSpacing = definition.lineSpacing;
+        command.wrap = definition.wrap;
+        std::copy_n(definition.textColor, 3, command.color);
+        command.zOrder = widget.zOrder;
+        command.listName = widget.listName;
+        command.listIndex = widget.listIndex;
+        command.listItemId = widget.listItemId;
+        command.hasClipRect = true;
+        command.clipRect = widget.rect;
+        if (widget.hasClipRect)
+        {
+            const auto right = std::min(widget.rect.x + widget.rect.width, widget.clipRect.x + widget.clipRect.width);
+            const auto bottom = std::min(widget.rect.y + widget.rect.height, widget.clipRect.y + widget.clipRect.height);
+            command.clipRect.x = std::max(widget.rect.x, widget.clipRect.x);
+            command.clipRect.y = std::max(widget.rect.y, widget.clipRect.y);
+            command.clipRect.width = std::max(0, right - command.clipRect.x);
+            command.clipRect.height = std::max(0, bottom - command.clipRect.y);
+        }
+        const auto found = state.textEdits.find(visual.widgetKey);
+        if (found != state.textEdits.end() && found->second.Definition() == widget.definition && IsFocusable(widget))
+        {
+            const auto& edit = found->second;
+            command.text = edit.Text();
+            visual.focused = focused == &widget;
+            if (visual.focused)
+            {
+                visual.caretCodepoint = edit.Caret();
+                visual.selectionStartCodepoint = std::min(edit.Anchor(), edit.Caret());
+                visual.selectionLengthCodepoints = std::max(edit.Anchor(), edit.Caret()) - visual.selectionStartCodepoint;
+                if (!edit.Preedit().empty())
+                {
+                    const auto firstByte = CodepointOffset(command.text, visual.selectionStartCodepoint);
+                    const auto lastByte = CodepointOffset(command.text, visual.selectionStartCodepoint + visual.selectionLengthCodepoints);
+                    command.text.replace(firstByte, lastByte - firstByte, edit.Preedit());
+                    visual.preeditStartCodepoint = visual.selectionStartCodepoint;
+                    visual.preeditLengthCodepoints = CodepointCount(edit.Preedit());
+                    visual.caretCodepoint = visual.preeditStartCodepoint + edit.PreeditStart();
+                    visual.selectionStartCodepoint = visual.caretCodepoint;
+                    visual.selectionLengthCodepoints = edit.PreeditLength();
+                }
+            }
+        }
+        visuals.push_back(std::move(visual));
+    }
+    return visuals;
 }
 
 void GuiConditionEnvironment::Set(
@@ -923,6 +1133,298 @@ void AttachDragParameters(
 
 }
 
+bool GuiEventRouter::SynchronizeInput(
+    const std::vector<GuiResolvedWidget>& widgets, GuiRuntimeInputState& state) const
+{
+    const bool lostFocus = !state.focusedKey.empty() && !FindFocusedWidget(widgets, state);
+    if (lostFocus)
+    {
+        const auto found = state.textEdits.find(state.focusedKey);
+        if (found != state.textEdits.end()) found->second.ClearPreedit();
+        state.focusedKey.clear();
+        state.focusedDefinition = nullptr;
+    }
+    std::unordered_map<std::string, const WidgetDefinition*> editableKeys;
+    for (const auto& widget : widgets)
+    {
+        if (IsFocusable(widget) && widget.definition->type == WidgetType::EditBox)
+            editableKeys.emplace(GuiInputWidgetKey(widget), widget.definition);
+    }
+    for (auto iterator = state.textEdits.begin(); iterator != state.textEdits.end();)
+    {
+        const auto current = editableKeys.find(iterator->first);
+        if (current == editableKeys.end() || current->second != iterator->second.definition_)
+            iterator = state.textEdits.erase(iterator);
+        else ++iterator;
+    }
+    const auto synchronizePointer = [&](std::string& key, const GuiResolvedWidget*& pointer,
+        GuiResolvedWidget& snapshot) {
+        const auto found = std::find_if(widgets.begin(), widgets.end(), [&](const auto& widget) {
+            return !key.empty() && widget.definition && widget.definition == snapshot.definition
+                && widget.visible && widget.enabled && widget.opacity > 0.0f && WidgetKey(&widget) == key;
+        });
+        if (found == widgets.end())
+        {
+            key.clear();
+            pointer = nullptr;
+            snapshot = {};
+        }
+        else
+        {
+            pointer = &*found;
+            snapshot = *found;
+        }
+    };
+    synchronizePointer(state.hoveredKey, state.hovered, state.hoveredSnapshot);
+    synchronizePointer(state.pressedKey, state.pressed, state.pressedSnapshot);
+    if (state.pressedKey.empty()) state.dragging = false;
+    return lostFocus;
+}
+
+void GuiEventRouter::ResetInput(GuiRuntimeInputState& state) const
+{
+    state = {};
+}
+
+bool GuiEventRouter::SetFocus(
+    const std::vector<GuiResolvedWidget>& widgets, GuiRuntimeInputState& state,
+    const GuiResolvedWidget* target) const
+{
+    SynchronizeInput(widgets, state);
+    std::string key;
+    if (target)
+    {
+        const auto found = std::find_if(widgets.begin(), widgets.end(), [&](const auto& widget) {
+            return &widget == target;
+        });
+        if (found == widgets.end() || !IsFocusable(*found)) return false;
+        key = GuiInputWidgetKey(*found);
+        if (key.empty()) return false;
+        if (found->definition->type == WidgetType::EditBox && state.textEdits.find(key) == state.textEdits.end())
+        {
+            if (!SetEditText(widgets, state, *found, found->definition->text)) return false;
+        }
+    }
+    if (state.focusedKey != key)
+    {
+        const auto previous = state.textEdits.find(state.focusedKey);
+        if (previous != state.textEdits.end())
+        {
+            previous->second.ClearPreedit();
+            previous->second.anchor_ = previous->second.caret_;
+        }
+        state.focusedKey = std::move(key);
+    }
+    state.focusedDefinition = target ? target->definition : nullptr;
+    return true;
+}
+
+bool GuiEventRouter::SetEditText(
+    const std::vector<GuiResolvedWidget>& widgets, GuiRuntimeInputState& state,
+    const GuiResolvedWidget& target, std::string_view text) const
+{
+    SynchronizeInput(widgets, state);
+    const auto found = std::find_if(widgets.begin(), widgets.end(), [&](const auto& widget) {
+        return &widget == &target;
+    });
+    if (found == widgets.end() || !IsFocusable(*found)
+        || found->definition->type != WidgetType::EditBox || !ValidateEditText(text)) return false;
+    const auto key = GuiInputWidgetKey(*found);
+    if (key.empty()) return false;
+    auto& edit = state.textEdits[key];
+    edit.definition_ = found->definition;
+    edit.text_ = text;
+    edit.anchor_ = edit.caret_ = CodepointCount(text);
+    edit.ClearPreedit();
+    return true;
+}
+
+bool GuiEventRouter::SetTextSelection(
+    const std::vector<GuiResolvedWidget>& widgets, GuiRuntimeInputState& state,
+    std::size_t anchor, std::size_t caret) const
+{
+    SynchronizeInput(widgets, state);
+    const auto found = state.textEdits.find(state.focusedKey);
+    if (found == state.textEdits.end()) return false;
+    auto& edit = found->second;
+    const auto length = CodepointCount(edit.text_);
+    edit.anchor_ = std::min(anchor, length);
+    edit.caret_ = std::min(caret, length);
+    edit.ClearPreedit();
+    return true;
+}
+
+const GuiTextEditState* GuiEventRouter::FocusedText(const GuiRuntimeInputState& state) const
+{
+    const auto found = state.textEdits.find(state.focusedKey);
+    return found == state.textEdits.end() ? nullptr : &found->second;
+}
+
+bool GuiEventRouter::WantsTextInput(const GuiRuntimeInputState& state) const
+{
+    return FocusedText(state) != nullptr;
+}
+
+GuiKeyboardResult GuiEventRouter::ProcessTextInput(
+    const std::vector<GuiResolvedWidget>& widgets, GuiRuntimeInputState& state, std::string_view text) const
+{
+    GuiKeyboardResult result;
+    result.focusChanged = SynchronizeInput(widgets, state);
+    const auto found = state.textEdits.find(state.focusedKey);
+    if (found == state.textEdits.end()) return result;
+    result.consumed = true;
+    result.widgetKey = state.focusedKey;
+    auto& edit = found->second;
+    if (!ValidateEditText(text)) result.error = "EditBox input must be single-line UTF-8 text";
+    else if (!text.empty()) result.textChanged = edit.ReplaceSelection(text);
+    result.text = edit.Text();
+    return result;
+}
+
+GuiKeyboardResult GuiEventRouter::ProcessTextEditing(
+    const std::vector<GuiResolvedWidget>& widgets, GuiRuntimeInputState& state,
+    std::string_view preedit, int start, int length) const
+{
+    GuiKeyboardResult result;
+    result.focusChanged = SynchronizeInput(widgets, state);
+    const auto found = state.textEdits.find(state.focusedKey);
+    if (found == state.textEdits.end()) return result;
+    result.consumed = true;
+    result.widgetKey = state.focusedKey;
+    auto& edit = found->second;
+    if (!ValidateEditText(preedit)) result.error = "EditBox preedit must be single-line UTF-8 text";
+    else
+    {
+        edit.preedit_ = preedit;
+        const auto count = CodepointCount(preedit);
+        edit.preeditStart_ = std::min(static_cast<std::size_t>(std::max(0, start)), count);
+        edit.preeditLength_ = std::min(static_cast<std::size_t>(std::max(0, length)), count - edit.preeditStart_);
+    }
+    result.text = edit.Text();
+    return result;
+}
+
+GuiKeyboardResult GuiEventRouter::ProcessKey(
+    const std::vector<GuiResolvedWidget>& widgets, GuiRuntimeInputState& state, const GuiKeyEvent& event) const
+{
+    GuiKeyboardResult result;
+    result.focusChanged = SynchronizeInput(widgets, state);
+    if (event.key == GuiKey::Unknown || event.alt || (event.control && event.key != GuiKey::SelectAll)) return result;
+    const auto* focused = FindFocusedWidget(widgets, state);
+    if (event.key == GuiKey::Tab)
+    {
+        std::vector<const GuiResolvedWidget*> candidates;
+        for (const auto& widget : widgets)
+        {
+            if (IsFocusable(widget) && !GuiInputWidgetKey(widget).empty()) candidates.push_back(&widget);
+        }
+        std::stable_sort(candidates.begin(), candidates.end(), [](const auto* left, const auto* right) {
+            return left->order < right->order;
+        });
+        if (candidates.empty()) return result;
+        result.consumed = true;
+        if (event.repeat) return result;
+        auto current = std::find(candidates.begin(), candidates.end(), focused);
+        const auto currentIndex = static_cast<std::size_t>(current - candidates.begin());
+        const std::size_t index = current == candidates.end()
+            ? (event.shift ? candidates.size() - 1 : 0)
+            : event.shift ? (currentIndex == 0 ? candidates.size() - 1 : currentIndex - 1)
+                : (currentIndex + 1) % candidates.size();
+        const auto previous = state.focusedKey;
+        const auto* edit = FocusedText(state);
+        result.cancelComposition = edit && !edit->Preedit().empty();
+        if (!SetFocus(widgets, state, candidates[index]))
+        {
+            result.cancelComposition = false;
+            result.error = "EditBox focus requires a valid single-line UTF-8 binding";
+        }
+        result.focusChanged = result.focusChanged || previous != state.focusedKey;
+        result.widgetKey = state.focusedKey;
+        return result;
+    }
+    if (!focused) return result;
+    result.widgetKey = state.focusedKey;
+    const auto editable = state.textEdits.find(state.focusedKey);
+    auto* edit = editable == state.textEdits.end() ? nullptr : &editable->second;
+    if (edit) result.text = edit->Text();
+    if (event.key == GuiKey::Escape)
+    {
+        result.consumed = true;
+        if (edit && !edit->Preedit().empty())
+        {
+            edit->ClearPreedit();
+            result.cancelComposition = true;
+        }
+        else if (!event.repeat)
+        {
+            SetFocus(widgets, state, nullptr);
+            result.focusChanged = true;
+        }
+        return result;
+    }
+    if (edit && !edit->Preedit().empty())
+    {
+        result.consumed = true;
+        return result;
+    }
+    if (event.key == GuiKey::Text)
+    {
+        result.consumed = edit != nullptr;
+        return result;
+    }
+    if (event.key == GuiKey::Enter || event.key == GuiKey::Space)
+    {
+        if (edit)
+        {
+            result.consumed = true;
+            result.submitted = event.key == GuiKey::Enter && !event.repeat;
+        }
+        else if (!edit && !focused->definition->actions.onClick.empty())
+        {
+            result.consumed = true;
+            if (!event.repeat) AddAction(result.actions, focused, GuiActionPhase::Click, focused->definition->actions.onClick);
+        }
+        return result;
+    }
+    if (!edit) return result;
+    result.consumed = true;
+    const auto count = CodepointCount(edit->text_);
+    switch (event.key)
+    {
+    case GuiKey::SelectAll:
+        edit->anchor_ = 0;
+        edit->caret_ = count;
+        break;
+    case GuiKey::Left:
+    case GuiKey::Right:
+    case GuiKey::Home:
+    case GuiKey::End:
+        if (event.key == GuiKey::Home) edit->caret_ = 0;
+        else if (event.key == GuiKey::End) edit->caret_ = count;
+        else if (!event.shift && edit->anchor_ != edit->caret_)
+            edit->caret_ = event.key == GuiKey::Left ? std::min(edit->anchor_, edit->caret_)
+                : std::max(edit->anchor_, edit->caret_);
+        else if (event.key == GuiKey::Left && edit->caret_ > 0) --edit->caret_;
+        else if (event.key == GuiKey::Right && edit->caret_ < count) ++edit->caret_;
+        if (!event.shift) edit->anchor_ = edit->caret_;
+        break;
+    case GuiKey::Backspace:
+    case GuiKey::Delete:
+        if (edit->anchor_ == edit->caret_)
+        {
+            if (event.key == GuiKey::Backspace && edit->caret_ > 0) --edit->anchor_;
+            else if (event.key == GuiKey::Delete && edit->caret_ < count) ++edit->anchor_;
+        }
+        result.textChanged = edit->ReplaceSelection({});
+        break;
+    default:
+        result.consumed = false;
+        break;
+    }
+    result.text = edit->Text();
+    return result;
+}
+
 std::vector<GuiActionEvent> GuiEventRouter::ProcessMove(
     const std::vector<GuiResolvedWidget>& widgets,
     GuiRuntimeInputState& state,
@@ -930,11 +1432,13 @@ std::vector<GuiActionEvent> GuiEventRouter::ProcessMove(
     int mouseY
 ) const
 {
+    SynchronizeInput(widgets, state);
     std::vector<GuiActionEvent> output;
-    const GuiResolvedWidget* target = gui::HitTestGuiHoverWidgets(
+    const GuiResolvedWidget* target = HitTestRuntimeWidgets(
         widgets,
         mouseX,
-        mouseY
+        mouseY,
+        true
     );
 
     const std::string targetKey = WidgetKey(target);
@@ -986,6 +1490,7 @@ std::vector<GuiActionEvent> GuiEventRouter::ProcessDragMove(
 	int mouseY
 ) const
 {
+	SynchronizeInput(widgets, state);
 	std::vector<GuiActionEvent> output;
 	if (state.pressedKey.empty()
 		|| !state.pressedSnapshot.definition
@@ -1045,11 +1550,13 @@ std::vector<GuiActionEvent> GuiEventRouter::ProcessPress(
     int mouseY
 ) const
 {
+    SynchronizeInput(widgets, state);
     std::vector<GuiActionEvent> output;
-    state.pressed = gui::HitTestGuiWidgets(
+    state.pressed = HitTestRuntimeWidgets(
         widgets,
         mouseX,
-        mouseY
+        mouseY,
+        false
     );
     state.pressedKey = WidgetKey(state.pressed);
     if (state.pressed)
@@ -1067,6 +1574,9 @@ std::vector<GuiActionEvent> GuiEventRouter::ProcessPress(
     {
         state.pressedSnapshot = {};
     }
+
+    if (!SetFocus(widgets, state, state.pressed && IsFocusable(*state.pressed) ? state.pressed : nullptr))
+        SetFocus(widgets, state, nullptr);
 
     if (state.pressed && state.pressed->definition)
     {
@@ -1108,11 +1618,13 @@ std::vector<GuiActionEvent> GuiEventRouter::ProcessRelease(
     int mouseY
 ) const
 {
+    SynchronizeInput(widgets, state);
     std::vector<GuiActionEvent> output;
-    const GuiResolvedWidget* target = gui::HitTestGuiWidgets(
+    const GuiResolvedWidget* target = HitTestRuntimeWidgets(
         widgets,
         mouseX,
-        mouseY
+        mouseY,
+        false
     );
     const GuiResolvedWidget* pressed = state.pressedKey.empty()
         ? nullptr

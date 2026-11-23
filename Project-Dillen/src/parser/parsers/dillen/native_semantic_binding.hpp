@@ -8,8 +8,28 @@
 #include "algorithm_semantic_ir.hpp"
 #include "context_program.hpp"
 #include "native_source_layout.hpp"
+#include "static_definition_registry.hpp"
 
 namespace dillen::authoring {
+
+struct NativeAssemblyBindingContext;
+struct AlgorithmDescriptorDocument;
+class NativeSemanticBindingCache;
+
+std::shared_ptr<NativeSemanticBindingCache> CreateNativeSemanticBindingCache();
+
+bool ContainsNativeEffectCalls(
+    const syntax::Node& node,
+    bool& containsCall,
+    parser::DiagnosticBag& diagnostics
+);
+
+bool BindAlgorithmNativeEffects(
+    AlgorithmDescriptorDocument& document,
+    std::shared_ptr<const parser::NativeOperatorLibraries> libraries,
+    parser::DiagnosticBag& diagnostics,
+    NativeSemanticBindingCache* cache = nullptr
+);
 
 struct BoundNativeField
 {
@@ -37,7 +57,10 @@ struct BoundNativeInteraction
 bool BindNativeSourceDocument(
     const parser::NativeSourceDocument& document,
     std::vector<BoundNativeInteraction>& output,
-    parser::DiagnosticBag& diagnostics
+    parser::DiagnosticBag& diagnostics,
+    const kernel::StaticDefinitionRegistry* definitions = nullptr,
+    const NativeAssemblyBindingContext* assemblies = nullptr,
+    NativeSemanticBindingCache* cache = nullptr
 );
 
 bool BuildNativeContextProgram(
@@ -55,7 +78,8 @@ bool ResolveNativeInteractionPredicates(
 bool ResolveNativeInteractionEffects(
     std::vector<BoundNativeInteraction>& interactions,
     const kernel::FrozenRuntimeCatalog& catalog,
-    parser::DiagnosticBag& diagnostics
+    parser::DiagnosticBag& diagnostics,
+    kernel::AlgorithmSemanticResolutionCache* cache = nullptr
 );
 
 bool ResolveNativeInteractionEffectSequence(

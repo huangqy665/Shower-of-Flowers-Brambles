@@ -115,6 +115,7 @@ constexpr GLenum GL_RED_INTEGER = 0x8D94;
 constexpr GLenum GL_RGB8 = 0x8051;
 constexpr GLenum GL_RGB = 0x1907;
 constexpr GLenum GL_RGBA8 = 0x8058;
+constexpr GLenum GL_RGBA16 = 0x805B;
 constexpr GLenum GL_RGBA = 0x1908;
 constexpr GLenum GL_FRAMEBUFFER = 0x8D40;
 constexpr GLenum GL_READ_FRAMEBUFFER = 0x8CA8;
@@ -472,7 +473,10 @@ struct MapRenderer::Impl
     GLint mapLineWidthUniform = -1;
     GLint mapLineVisibleMapPointUniform = -1;
     GLint mapLineTextureUniform = -1;
-    GLint mapLineTextureGridUniform = -1;
+    GLint mapLineTextureStepUniform = -1;
+    GLint mapLineTextureInsetUniform = -1;
+    GLint mapLineTextureSpanUniform = -1;
+    GLint mapLineTextureColourAlphaUniform = -1;
     GLint mapLineTextureCellUniform = -1;
     GLint mapLineTextureRepeatUniform = -1;
     GLint mapLineTextureStrengthUniform = -1;
@@ -506,10 +510,12 @@ struct MapRenderer::Impl
     GLint provinceResolveBendUniform = -1;
     GLint provinceResolveAspectUniform = -1;
     GLint provinceResolveWidthUniform = -1;
-    GLint provinceResolvePaletteUniform = -1;
-    GLint provinceResolvePaletteSideUniform = -1;
     std::uint32_t mapLineTextureColumns = 1;
     std::uint32_t mapLineTextureRows = 1;
+    std::array<float, 2> mapLineTextureStep = {1.0f, 1.0f};
+    std::array<float, 2> mapLineTextureInset = {0.0f, 0.0f};
+    std::array<float, 2> mapLineTextureSpan = {1.0f, 1.0f};
+    float mapLineTextureColourAlpha = 0.0f;
     std::array<MapLineStyle, 4> mapLineStyles = {{
         {{0.03f, 0.035f, 0.04f, 0.76f}, 0.56f, 1.10f, 1.80f,
          {0.0f, 0.0f, 0.0f, 0.0f}, 0.0f, 0.20f},
@@ -526,11 +532,8 @@ struct MapRenderer::Impl
         {{0.64f, 0.78f, 0.90f, 0.96f}, 5.5f, 0.70f, 1.35f,
          {0.0f, 0.0f, 0.0f, 0.0f}, 0.0f, 0.90f}
     }};
-    MapLineMesh provinceLines;
-    MapLineMesh regionLines;
-    MapLineMesh countryLines;
-    MapCoastlineRibbonMesh coastlineRibbon;
-    MapProvinceCoverageRibbonMesh provinceCoverageRibbon;
+    GLsizei coastlineVertexCount = 0;
+    GLsizei provinceCoverageVertexCount = 0;
     RiverRibbonMesh riverRibbon;
     std::vector<std::uint16_t> regionBoundaryGroups;
     std::vector<std::uint16_t> countryBoundaryGroups;
@@ -591,11 +594,13 @@ struct MapRenderer::Impl
 
     void UploadMapLines();
     void UploadBoundaryTopology();
+    void UploadBoundaryLookup();
     void UploadCoastlineRibbon();
     void UploadProvinceCoverageRibbon();
     void UploadRiverRibbon();
     void EnsureProvinceLines();
     void RebuildBoundaryTopology();
+    void RebuildBoundaryHierarchy();
     void RebuildInlandWater();
 };
 

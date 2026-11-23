@@ -6,6 +6,7 @@
 
 #include "entity_definition_registry.hpp"
 #include "native_state_binding.hpp"
+#include "algorithm_semantic_ir.hpp"
 
 namespace dillen::authoring {
 
@@ -14,6 +15,22 @@ struct NativeAssemblySource
     std::string sourceLayer;
     std::shared_ptr<const parser::NativeSourceDocument> document;
 };
+
+struct NativeAssemblyBindingContext
+{
+    std::vector<const parser::NativeSourceDocument*> sources;
+    const kernel::ComponentSchemaRegistry* schemas = nullptr;
+    const kernel::FrozenRuntimeCatalog* catalog = nullptr;
+};
+
+bool BindNativeAssemblyEffect(
+    const syntax::Entry& entry,
+    const parser::NativeOperatorDeclaration& declaration,
+    const NativeAssemblyBindingContext& context,
+    const kernel::StaticDefinitionRegistry& definitions,
+    kernel::AlgorithmSemanticEffectBlock& output,
+    parser::DiagnosticBag& diagnostics
+);
 
 struct NativeAssemblyDeclaration
 {

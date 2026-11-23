@@ -1,6 +1,8 @@
 dillen_add_component(
     project_dillen_map_adapter
     SOURCES
+        raster_province_centroids.cpp
+        raster_province_centroids.hpp
         province_content_emitter.cpp
         province_content_emitter.hpp
         province_raster_import.cpp

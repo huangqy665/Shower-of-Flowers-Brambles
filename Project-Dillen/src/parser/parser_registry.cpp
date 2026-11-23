@@ -182,7 +182,7 @@ ParseResult ParserRegistry::Parse(
     {
         diagnostics.Error(
             "parser_registry.parse_failed",
-            "parser rejected the source without a diagnostic"
+            "parser rejected " + std::string(source.VirtualPath()) + " without a diagnostic"
         );
     }
 

@@ -1,4 +1,5 @@
 #include "native_source_layout.hpp"
+#include "delimited_source.hpp"
 
 #include <algorithm>
 #include <charconv>
@@ -294,6 +295,16 @@ bool ReadInteractionLayout(
             target = value;
             continue;
         }
+        if (key == "select_identity")
+        {
+            if (std::find(layout.selectedIdentities.begin(), layout.selectedIdentities.end(), value) != layout.selectedIdentities.end())
+            {
+                diagnostics.Error("source_layout.duplicate_property", "interaction identity selection is repeated", ConvertSyntaxSpan(property.span));
+                return false;
+            }
+            layout.selectedIdentities.push_back(value);
+            continue;
+        }
         if (key == "namespace")
         {
             if (!layout.identityNamespace.empty() || value.empty()
@@ -328,6 +339,11 @@ bool ReadInteractionLayout(
         if (key == "empty_predicate_true")
         {
             layout.emptyPredicateTrueFields.push_back(value);
+            continue;
+        }
+        if (key == "missing_predicate_true")
+        {
+            layout.missingPredicateTrueFields.push_back(value);
             continue;
         }
         if (key == "unguarded_invocation_field" || key == "unguarded_invocation_value")
@@ -531,6 +547,19 @@ bool ReadInteractionLayout(
             return false;
         }
     }
+    for (std::size_t index = 0; index < layout.missingPredicateTrueFields.size(); ++index)
+    {
+        const auto& field = layout.missingPredicateTrueFields[index];
+        if (std::none_of(layout.predicateFields.begin(), layout.predicateFields.end(),
+                [&layout, &field](const auto& name) { return KeyEquals(name, field, layout.caseInsensitive); })
+            || std::any_of(layout.missingPredicateTrueFields.begin(), layout.missingPredicateTrueFields.begin() + index,
+                [&layout, &field](const auto& name) { return KeyEquals(name, field, layout.caseInsensitive); }))
+        {
+            diagnostics.Error("source_layout.invalid_missing_predicate",
+                "missing_predicate_true must name distinct declared predicate fields", ConvertSyntaxSpan(entry.span));
+            return false;
+        }
+    }
     layout.identityFromKey = identity == "key";
     if (!layout.identityFromKey)
     {
@@ -718,6 +747,7 @@ bool ReadStateLayout(
                         && part.key->text != "reference_prefix"
                         && part.key->text != "identity_component"
                         && part.key->text != "identity_field"
+                        && part.key->text != "missing_target"
                         && part.key->text != "case_insensitive")
                     || !fieldProperties.emplace(
                         std::string(part.key->text),
@@ -752,6 +782,13 @@ bool ReadStateLayout(
             const auto& identityComponent = fieldProperties["identity_component"];
             const auto& identityField = fieldProperties["identity_field"];
             const auto& caseRule = fieldProperties["case_insensitive"];
+            const auto& missingTarget = fieldProperties["missing_target"];
+            if ((!missingTarget.empty() && missingTarget != "error" && missingTarget != "report")
+                || (!missingTarget.empty() && (referenceKind.empty() || member.empty())))
+            {
+                diagnostics.Error("source_layout.invalid_state_reference", "missing_target requires a Reference Object member and error or report", ConvertSyntaxSpan(property.span));
+                return false;
+            }
             if ((!caseRule.empty() && caseRule != "yes" && caseRule != "no")
                 || (referenceKind.empty() && (!referenceType.empty() || !referencePrefix.empty()
                     || !identityComponent.empty() || !identityField.empty() || !caseRule.empty()))
@@ -788,6 +825,7 @@ bool ReadStateLayout(
             field.identityComponent = identityComponent;
             field.identityField = identityField;
             field.identityCaseInsensitive = caseRule == "yes";
+            field.reportMissingTarget = missingTarget == "report";
             layout.fields.push_back(std::move(field));
             continue;
         }
@@ -812,7 +850,7 @@ bool ReadStateLayout(
             && key != "provenance_component" && key != "provenance_field"
             && key != "item_path" && key != "identity_from_key" && key != "timeline_field"
             && key != "record_definition_type" && key != "record_definition_prefix"
-            && key != "date_format" && key != "precedence")
+            && key != "date_format" && key != "precedence" && key != "invalid_dates")
         {
             diagnostics.Error(
                 "source_layout.unknown_state_property",
@@ -845,6 +883,16 @@ bool ReadStateLayout(
             );
             return false;
         }
+    }
+    const auto invalidDates = properties.find("invalid_dates");
+    if (invalidDates != properties.end())
+    {
+        if (invalidDates->second != "report" && invalidDates->second != "reject")
+        {
+            diagnostics.Error("source_layout.invalid_date_policy", "invalid_dates must be reject or report", ConvertSyntaxSpan(entry.span));
+            return false;
+        }
+        layout.reportInvalidDates = invalidDates->second == "report";
     }
     if (properties["date_format"] != "ymd_dots")
     {
@@ -913,8 +961,11 @@ bool ReadStateLayout(
     if (layout.provenanceComponent.empty() != layout.provenanceField.empty()
         || (!layout.provenanceComponent.empty()
             && targets.count({layout.provenanceComponent, layout.provenanceField}))
-        || (layout.provenanceComponent.empty() && std::any_of(layout.relations.begin(), layout.relations.end(),
-            [](const auto& relation) { return relation.reportMissingTarget; })))
+          || (layout.provenanceComponent.empty()
+              && (std::any_of(layout.relations.begin(), layout.relations.end(),
+                      [](const auto& relation) { return relation.reportMissingTarget; })
+                  || std::any_of(layout.fields.begin(), layout.fields.end(),
+                      [](const auto& field) { return field.reportMissingTarget; }))))
     {
         diagnostics.Error("source_layout.invalid_state_provenance", "provenance requires an unmapped component/field pair; missing_target=report requires provenance", ConvertSyntaxSpan(entry.span));
         return false;
@@ -1089,7 +1140,8 @@ bool ReadProperty(
     const std::string key(entry.key->text);
     if (key != "name" && key != "pattern"
         && key != "content_type" && key != "priority" && key != "mode"
-        && key != "text_encoding" && key != "unavailable_structure")
+        && key != "text_encoding" && key != "unavailable_structure"
+        && key != "operators_from" && key != "delimiter" && key != "end_row")
     {
         diagnostics.Error(
             "source_layout.unknown_property",
@@ -1130,6 +1182,90 @@ bool ReadOperatorDeclaration(
     output.declarationSpan = ConvertSyntaxSpan(entry.span);
     for (const Entry& property : entry.value->entries)
     {
+        if (property.key && property.key->text == "argument_roles")
+        {
+            if (!output.argumentRoles.empty() || !property.relation
+                || *property.relation != syntax::RelationOperator::Assign
+                || !property.value || property.value->kind != NodeKind::Block || property.value->entries.empty())
+            {
+                diagnostics.Error("source_layout.invalid_argument_roles", "argument_roles requires one nonempty token-to-role block",
+                    ConvertSyntaxSpan(property.span));
+                return false;
+            }
+            for (const auto& mapping : property.value->entries)
+            {
+                if (!mapping.key || !mapping.relation || *mapping.relation != syntax::RelationOperator::Assign
+                    || !mapping.value || mapping.value->kind != NodeKind::Scalar
+                    || mapping.key->text.empty() || ScalarText(*mapping.value).empty()
+                    || !output.argumentRoles.emplace(std::string(mapping.key->text), ScalarText(*mapping.value)).second)
+                {
+                    diagnostics.Error("source_layout.invalid_argument_roles", "argument role tokens must be unique nonempty scalar assignments",
+                        ConvertSyntaxSpan(mapping.span));
+                    return false;
+                }
+            }
+            continue;
+        }
+        if (property.key && property.key->text == "predicate_body")
+        {
+            if (output.predicateBody || !property.relation || *property.relation != syntax::RelationOperator::Assign
+                || !property.value || property.value->kind != NodeKind::Block)
+            {
+                diagnostics.Error("source_layout.invalid_operator_body", "predicate body requires one assigned block", ConvertSyntaxSpan(property.span));
+                return false;
+            }
+            output.predicateBody = property.value.get();
+            continue;
+        }
+        if (property.key && property.key->text == "after_assembly")
+        {
+            if (output.afterAssembly || !property.relation || *property.relation != syntax::RelationOperator::Assign
+                || !property.value || property.value->kind != NodeKind::Block)
+            {
+                diagnostics.Error("source_layout.invalid_assembly_after", "after_assembly requires one assigned Effect block", ConvertSyntaxSpan(property.span));
+                return false;
+            }
+            output.afterAssembly = property.value.get();
+            continue;
+        }
+        if (property.key && property.key->text == "body")
+        {
+            if (output.effectBody || !property.relation || *property.relation != syntax::RelationOperator::Assign
+                || !property.value || property.value->kind != NodeKind::Block)
+            {
+                diagnostics.Error("source_layout.invalid_operator_body", "operator body requires one assigned block",
+                    ConvertSyntaxSpan(property.span));
+                return false;
+            }
+            output.effectBody = property.value.get();
+            continue;
+        }
+        if (property.key && property.key->text == "path")
+        {
+            if (!property.relation || *property.relation != syntax::RelationOperator::Assign
+                || !property.value || property.value->kind != NodeKind::Block
+                || property.value->entries.empty())
+            {
+                diagnostics.Error("source_layout.invalid_operator_path", "operator path requires nonempty scope blocks",
+                    ConvertSyntaxSpan(property.span));
+                return false;
+            }
+            std::vector<const Node*> path;
+            for (const auto& scope : property.value->entries)
+            {
+                if (!scope.key || scope.key->text != "scope" || !scope.relation
+                    || *scope.relation != syntax::RelationOperator::Assign
+                    || !scope.value || scope.value->kind != NodeKind::Block)
+                {
+                    diagnostics.Error("source_layout.invalid_operator_path", "operator path accepts only assigned scope blocks",
+                        ConvertSyntaxSpan(scope.span));
+                    return false;
+                }
+                path.push_back(scope.value.get());
+            }
+            output.scopePaths.push_back(std::move(path));
+            continue;
+        }
         if (!property.key || !property.relation
             || *property.relation != syntax::RelationOperator::Assign
             || !property.value || property.value->kind != NodeKind::Scalar)
@@ -1430,15 +1566,26 @@ bool ReadBinding(
         {
             binding.mode = NativeSourceMode::DocumentOrTokens;
         }
+        else if (text == "delimited") binding.mode = NativeSourceMode::Delimited;
         else if (text != "document")
         {
             diagnostics.Error(
                 "source_layout.invalid_mode",
-                "source binding mode must be document, tokens or document_or_tokens",
+                "source binding mode must be document, tokens, document_or_tokens or delimited",
                 ConvertSyntaxSpan(mode->second->span)
             );
             return false;
         }
+    }
+    if (const auto value = properties.find("delimiter"); value != properties.end()) binding.delimiter = ScalarText(*value->second);
+    if (const auto value = properties.find("end_row"); value != properties.end()) binding.endRow = ScalarText(*value->second);
+    if ((binding.mode == NativeSourceMode::Delimited && (binding.delimiter.size() != 1
+            || binding.delimiter.find_first_of("\r\n\"") != std::string::npos
+            || !binding.interactions.empty() || binding.state || binding.assembly))
+        || (binding.mode != NativeSourceMode::Delimited && (!binding.delimiter.empty() || !binding.endRow.empty())))
+    {
+        diagnostics.Error("source_layout.invalid_mode", "delimited Definition sources require one separator and no interaction/state extraction", binding.declarationSpan);
+        return false;
     }
     const auto unavailable = properties.find("unavailable_structure");
     if (unavailable != properties.end())
@@ -1481,7 +1628,7 @@ bool ReadBinding(
             return false;
         }
     }
-    std::set<std::pair<std::string, std::string>> operatorNames;
+    std::set<std::tuple<std::string, std::string, std::string>> operatorNames;
     for (const NativeOperatorDeclaration& declared : binding.operators)
     {
         const std::string family = declared.role == "predicate"
@@ -1495,8 +1642,9 @@ bool ReadBinding(
                 return static_cast<char>(std::tolower(character));
             }
         );
-        if (!operatorNames.emplace(
-                family, std::move(operatorName)).second)
+        const auto argumentPattern = declared.properties.find("argument_pattern");
+        if (!operatorNames.emplace(family, std::move(operatorName),
+                argumentPattern == declared.properties.end() ? "" : argumentPattern->second).second)
         {
             diagnostics.Error(
                 "source_layout.duplicate_operator",
@@ -1852,7 +2000,7 @@ bool ExtractState(
             0, prefixLength
         ));
     }
-    state.layout = layout;
+    state.layout = document.stateLayout;
     std::vector<const Entry*> entries;
     for (const auto& entry : root.entries)
     {
@@ -1918,6 +2066,12 @@ bool ExtractState(
                     entry.key->text.front()))
                 && entry.key->text.find('.') != std::string_view::npos)
             {
+                if (layout.reportInvalidDates)
+                {
+                    diagnostics.Warning("native_source.state_date_invalid", "invalid date retained as a gap; its assignments are not applied", ConvertSyntaxSpan(entry.key->span));
+                    state.entries.push_back({&entry, std::nullopt, true});
+                    continue;
+                }
                 diagnostics.Error(
                     "native_source.state_date_invalid",
                     "numeric dotted state key is not a valid ymd_dots date",
@@ -1991,8 +2145,10 @@ bool ParseSourceLayout(
     ParseArtifact& artifact
 )
 {
+    auto owner = std::make_shared<NativeLayoutSyntax>();
+    owner->source = source;
     syntax::ParseResult parsed = syntax::ParseStructuredText(
-        source.Bytes(), source.Id()
+        owner->source.Bytes(), source.Id()
     );
     for (const syntax::Diagnostic& issue : parsed.diagnostics)
     {
@@ -2006,7 +2162,9 @@ bool ParseSourceLayout(
     {
         return false;
     }
-    const Node& root = parsed.document.root;
+    owner->document = std::move(parsed.document);
+    owner->document.tokens = std::vector<syntax::Token>{};
+    const Node& root = owner->document.root;
     if (root.entries.size() != 1
         || !root.entries.front().key
         || root.entries.front().key->text != "source_layout"
@@ -2030,6 +2188,8 @@ bool ParseSourceLayout(
         {
             return false;
         }
+        for (auto& declaration : binding.operators)
+            if (!declaration.scopePaths.empty() || declaration.effectBody || declaration.predicateBody || declaration.afterAssembly) declaration.syntaxOwner = owner;
         bindings.push_back(std::move(binding));
     }
     artifact.value = std::move(bindings);
@@ -2047,11 +2207,11 @@ bool ParseNativeSource(
     document->source = source;
     document->bindingName = binding.name;
     document->contentType = binding.contentType;
-    document->stateLayout = binding.state;
+    document->stateLayout = binding.SharedStateLayout();
     document->assemblyLayout = binding.assembly;
     document->reportUnavailableStructure = binding.reportUnavailableStructure;
     document->definitionLayouts = binding.definitions;
-    document->operators = binding.operators;
+    document->SetOperators(binding.SharedOperators());
     std::vector<std::size_t> originalOffsets;
     if (!DecodeSourceText(document->source.Bytes(), binding.textEncoding,
             document->decodedBytes, originalOffsets))
@@ -2065,7 +2225,15 @@ bool ParseNativeSource(
     }
     const std::string_view parseBytes = binding.textEncoding.empty()
         ? document->source.Bytes() : std::string_view(document->decodedBytes);
-    syntax::ParseResult parsed = syntax::ParseStructuredText(
+    if (binding.mode == NativeSourceMode::Delimited && (binding.delimiter.size() != 1
+        || binding.delimiter.find_first_of("\r\n\"") != std::string::npos))
+    {
+        diagnostics.Error("native_source.delimited_invalid", "delimited source requires one non-quote separator", binding.declarationSpan);
+        return false;
+    }
+    syntax::ParseResult parsed = binding.mode == NativeSourceMode::Delimited
+        ? ParseDelimitedSource(parseBytes, source.Id(), binding.delimiter.front(), binding.endRow, document->delimitedStorage)
+        : syntax::ParseStructuredText(
         parseBytes,
         document->source.Id(),
         binding.mode == NativeSourceMode::Tokens
@@ -2138,6 +2306,50 @@ bool ParseNativeSource(
 
 }
 
+void NativeSourceBinding::FreezeOperators()
+{
+    sharedOperators_ = std::make_shared<const NativeOperatorTable>(operators);
+}
+
+const NativeOperatorTableRef& NativeSourceBinding::SharedOperators() const noexcept
+{
+    return sharedOperators_;
+}
+
+void NativeSourceBinding::FreezeStateLayout()
+{
+    sharedStateLayout_ = state ? std::make_shared<const NativeStateLayout>(*state) : nullptr;
+}
+
+const std::shared_ptr<const NativeStateLayout>& NativeSourceBinding::SharedStateLayout() const noexcept
+{
+    return sharedStateLayout_;
+}
+
+const NativeOperatorTable& NativeSourceDocument::Operators() const noexcept
+{
+    static const NativeOperatorTable empty;
+    return operatorTable ? *operatorTable : empty;
+}
+
+const NativeOperatorTableRef& NativeSourceDocument::SharedOperators() const noexcept
+{
+    return operatorTable;
+}
+
+void NativeSourceDocument::SetOperators(NativeOperatorTableRef operators) noexcept
+{
+    operatorTable = std::move(operators);
+}
+
+bool ParseNativeStateDate(std::string_view text, NativeStateDate& output)
+{
+    NativeStateDate parsed;
+    if (!ParseStateDate(text, parsed)) return false;
+    output = parsed;
+    return true;
+}
+
 NativePredicate BuildNativePredicate(
     const syntax::Entry& entry,
     const NativeInteractionLayout& layout,
@@ -2160,6 +2372,7 @@ std::optional<NativeStateSelection> SelectNativeStateEntries(
     NativeStateSelection selected;
     for (const NativeStateEntry& entry : timeline.entries)
     {
+        if (entry.invalidDate) continue;
         if (!entry.date)
         {
             selected.undated.push_back(&entry);
@@ -2239,14 +2452,16 @@ bool ResolveNativeSourceOperators(
             const auto& imported = resolved[source->second].operators;
             binding.operators.insert(binding.operators.begin(), imported.begin(), imported.end());
         }
-        std::set<std::pair<std::string, std::string>> operators;
+        std::set<std::tuple<std::string, std::string, std::string>> operators;
         for (const auto& declared : binding.operators)
         {
             auto name = declared.name;
             std::transform(name.begin(), name.end(), name.begin(),
                 [](unsigned char character) { return static_cast<char>(std::tolower(character)); });
             const auto family = declared.role == "predicate" || declared.role == "predicate_scope" ? "predicate" : "effect";
-            if (!operators.emplace(family, name).second)
+            const auto argumentPattern = declared.properties.find("argument_pattern");
+            if (!operators.emplace(family, name,
+                    argumentPattern == declared.properties.end() ? "" : argumentPattern->second).second)
             {
                 diagnostics.Error("source_layout.duplicate_operator", "operator import conflicts with declaration: " + name, declared.declarationSpan);
                 return false;
@@ -2258,6 +2473,24 @@ bool ResolveNativeSourceOperators(
     };
     for (std::size_t index = 0; index < resolved.size(); ++index)
         if (!resolve(index)) return false;
+    auto libraries = std::make_shared<NativeOperatorLibraries>();
+    for (const auto& binding : resolved)
+        for (const auto& declaration : binding.operators)
+            if (declaration.effectLibraries)
+                for (const auto& library : declaration.effectLibraries->declarations)
+                    libraries->declarations.emplace(library.first, library.second);
+    for (const auto& binding : resolved)
+        libraries->declarations.insert_or_assign(binding.name, binding.operators);
+    for (auto& library : libraries->declarations)
+        for (auto& declaration : library.second)
+            declaration.effectLibraries.reset();
+    for (auto& binding : resolved)
+    {
+        for (auto& declaration : binding.operators)
+            declaration.effectLibraries = libraries;
+        binding.FreezeOperators();
+        binding.FreezeStateLayout();
+    }
     bindings = std::move(resolved);
     return true;
 }

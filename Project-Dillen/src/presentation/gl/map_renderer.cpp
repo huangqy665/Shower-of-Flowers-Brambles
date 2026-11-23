@@ -498,17 +498,12 @@ void main()
     ivec2 texel = sourceTexel(
         ivec2(floor(mapPoint * uIndexSize)), rasterSize);
     uint index = texelFetch(uIndexTexture, texel, 0).r;
-    oIndex = index;
     oMapPoint = mapPoint;
     // The palette is square rather than a single row: GL 3.3 only guarantees
     // a maximum texture size of 1024, so a 16384-wide strip is not a texture
     // anywhere. The side is a uniform because it is computed from how many
     // provinces the map has -- a fixed 128 was a rendering ceiling of 16383
     // that the content had no way to know about.
-    // The resolve pass rasterises the same projected map immediately before
-    // this draw, then replaces only the coastline band with a directed CPU
-    // ribbon. Province identity used by picking remains the exact uIndexTexture
-    // value above; this is presentation ownership only.
     uint surfaceIndex = 0u;
     uint waterSurfaceKind = 0u;
     float landCoverage = 0.0;
@@ -533,17 +528,30 @@ void main()
     }
     float seaCoverage = 1.0 - landCoverage;
     vec4 politicalColour = paletteColour(surfaceIndex);
+    uint firstProvince = surfaceIndex;
+    uint secondProvince = surfaceIndex;
+    float provinceBlend = 0.0;
     if (uUseSurfaceResolve == 1)
     {
         ivec2 screenTexel = clamp(
             ivec2(gl_FragCoord.xy), ivec2(0), ivec2(uViewport) - ivec2(1));
         vec4 provinceResolve = texelFetch(
             uProvinceResolveTexture, screenTexel, 0);
-        politicalColour.rgb = mix(
-            politicalColour.rgb,
-            provinceResolve.rgb,
-            provinceResolve.a);
+        if (provinceResolve.a > 0.5)
+        {
+            firstProvince = uint(round(provinceResolve.r * 65535.0));
+            secondProvince = uint(round(provinceResolve.g * 65535.0));
+            provinceBlend = provinceResolve.b;
+            politicalColour = mix(
+                paletteColour(firstProvince),
+                paletteColour(secondProvince),
+                provinceBlend);
+            surfaceIndex = provinceBlend < 0.5
+                ? firstProvince : secondProvince;
+        }
     }
+    oIndex = landCoverage >= 0.5 && surfaceIndex != 0u
+        ? surfaceIndex : index;
     vec4 colour = mix(
         paletteColour(0u), politicalColour, landCoverage);
 
@@ -947,10 +955,10 @@ const char* kFragmentShaderPart3 = R"(
         colour = vec4(mix(base, overlaid, 0.35), colour.a);
     }
 
-    vec3 landEnvironmentColour = applyProvinceEnvironment(
-        colour.rgb,
-        surfaceIndex
-    );
+    vec3 landEnvironmentColour = mix(
+        applyProvinceEnvironment(colour.rgb, firstProvince),
+        applyProvinceEnvironment(colour.rgb, secondProvince),
+        provinceBlend);
     vec3 waterEnvironmentColour = colour.rgb * mapVisibility(mapPoint);
     colour.rgb = mix(
         waterEnvironmentColour,
@@ -958,18 +966,12 @@ const char* kFragmentShaderPart3 = R"(
         landCoverage
     );
 
-    // The selection highlight, decided in the same invocation that wrote
-    // oIndex. A separate outline pass would have to reconstruct which pixels
-    // belong to the province; here it is the comparison that already happened.
-    if (index != 0u && index == uSelected)
-    {
-        colour = vec4(
-            mix(
-                colour.rgb,
-                vec3(1.0, 0.95, 0.6),
-                0.55 * landCoverage),
-            colour.a);
-    }
+    float selectedCoverage = uSelected == 0u ? 0.0 : mix(
+        firstProvince == uSelected ? 1.0 : 0.0,
+        secondProvince == uSelected ? 1.0 : 0.0,
+        provinceBlend);
+    float selectionBrightness = mix(0.1 * 0.3 * 1.5, 25.0 / 255.0, uTerrainMix);
+    colour.rgb += vec3(selectionBrightness) * landCoverage * selectedCoverage;
 
     oColour = colour;
 }
@@ -1090,7 +1092,10 @@ uniform sampler2D uVisibleMapPoint;
 uniform sampler2D uLineTexture;
 uniform vec2 uViewport;
 uniform vec2 uRasterSize;
-uniform vec2 uLineTextureGrid;
+uniform vec2 uLineTextureStep;
+uniform vec2 uLineTextureInset;
+uniform vec2 uLineTextureSpan;
+uniform float uLineTextureColourAlpha;
 uniform vec2 uLineTextureCell;
 uniform float uLineTextureRepeat;
 uniform float uLineTextureStrength;
@@ -1133,10 +1138,6 @@ void main()
         float along = uLineTextureRepeat > 0.0
             ? fract(vAlong / uLineTextureRepeat)
             : 0.5;
-        // The source pass combines the two pixels beside one boundary. Keep
-        // that pair for both the continuous Province/Region profile and the
-        // Country profile; the latter additionally repeats the authored
-        // capsule along the path once per source pixel.
         if (across < 0.5)
         {
             cellPoint = vec2(0.5 + across, along);
@@ -1146,10 +1147,12 @@ void main()
             cell.x += 1.0;
             cellPoint = vec2(across - 0.5, along);
         }
-        vec2 atlasPoint = (cell + cellPoint)
-            / max(uLineTextureGrid, vec2(1.0));
+        vec2 atlasPoint = cell * uLineTextureStep
+            + uLineTextureInset + cellPoint * uLineTextureSpan;
         vec4 brush = texture(uLineTexture, atlasPoint);
-        colour = mix(colour, brush.rgb, uLineTextureStrength);
+        float colourCoverage = uLineTextureColourAlpha > 0.0
+            ? pow(brush.a, uLineTextureColourAlpha) : 1.0;
+        colour = mix(colour, brush.rgb * colourCoverage, uLineTextureStrength);
         coverage *= mix(1.0, brush.a, uLineTextureStrength);
     }
     oColour = vec4(colour, uLineColour.a * coverage);
@@ -1390,25 +1393,14 @@ flat in float vSecondProvince;
 in float vBlend;
 layout(location = 0) out vec4 oProvince;
 
-uniform sampler2D uPalette;
-uniform int uPaletteSide;
-
-vec3 paletteColour(uint index)
-{
-    ivec2 slot = ivec2(
-        int(index) % uPaletteSide,
-        int(index) / uPaletteSide);
-    return texelFetch(uPalette, slot, 0).rgb;
-}
-
 void main()
 {
-    float blend = smoothstep(0.0, 1.0, clamp(vBlend, 0.0, 1.0));
+    float footprint = max(fwidth(vBlend), 1e-5);
+    float blend = clamp((vBlend - 0.5) / footprint + 0.5, 0.0, 1.0);
     oProvince = vec4(
-        mix(
-            paletteColour(uint(round(vFirstProvince))),
-            paletteColour(uint(round(vSecondProvince))),
-            blend),
+        vFirstProvince / 65535.0,
+        vSecondProvince / 65535.0,
+        blend,
         1.0);
 }
 )";
@@ -2170,8 +2162,14 @@ MapRendererStatus MapRenderer::Open(
         impl_->mapLineProgram, "uVisibleMapPoint");
     impl_->mapLineTextureUniform = api.GetUniformLocation(
         impl_->mapLineProgram, "uLineTexture");
-    impl_->mapLineTextureGridUniform = api.GetUniformLocation(
-        impl_->mapLineProgram, "uLineTextureGrid");
+    impl_->mapLineTextureStepUniform = api.GetUniformLocation(
+        impl_->mapLineProgram, "uLineTextureStep");
+    impl_->mapLineTextureInsetUniform = api.GetUniformLocation(
+        impl_->mapLineProgram, "uLineTextureInset");
+    impl_->mapLineTextureSpanUniform = api.GetUniformLocation(
+        impl_->mapLineProgram, "uLineTextureSpan");
+    impl_->mapLineTextureColourAlphaUniform = api.GetUniformLocation(
+        impl_->mapLineProgram, "uLineTextureColourAlpha");
     impl_->mapLineTextureCellUniform = api.GetUniformLocation(
         impl_->mapLineProgram, "uLineTextureCell");
     impl_->mapLineTextureRepeatUniform = api.GetUniformLocation(
@@ -2398,10 +2396,6 @@ MapRendererStatus MapRenderer::Open(
         impl_->provinceResolveProgram, "uMapAspect");
     impl_->provinceResolveWidthUniform = api.GetUniformLocation(
         impl_->provinceResolveProgram, "uBoundaryWidth");
-    impl_->provinceResolvePaletteUniform = api.GetUniformLocation(
-        impl_->provinceResolveProgram, "uPalette");
-    impl_->provinceResolvePaletteSideUniform = api.GetUniformLocation(
-        impl_->provinceResolveProgram, "uPaletteSide");
 
     api.GenVertexArrays(1, &impl_->provinceResolveVao);
     api.BindVertexArray(impl_->provinceResolveVao);
@@ -3017,8 +3011,8 @@ bool MapRenderer::BuildTargets()
     api.GenTextures(1, &impl_->provinceResolveTarget);
     api.BindTexture(GL_TEXTURE_2D, impl_->provinceResolveTarget);
     api.TexImage2D(
-        GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA8),
-        width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr
+        GL_TEXTURE_2D, 0, static_cast<GLint>(GL_RGBA16),
+        width, height, 0, GL_RGBA, GL_UNSIGNED_SHORT, nullptr
     );
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
@@ -3606,7 +3600,7 @@ void MapRenderer::Draw(
         GL_UNSIGNED_INT,
         nullptr);
 
-    if (!impl_->hasLandCoverage && !impl_->coastlineRibbon.Empty())
+    if (!impl_->hasLandCoverage && impl_->coastlineVertexCount != 0)
     {
         api.UseProgram(impl_->coastlineResolveProgram);
         api.UniformMatrix4fv(
@@ -3630,14 +3624,14 @@ void MapRenderer::Draw(
         api.DrawArrays(
             GL_TRIANGLES,
             0,
-            static_cast<GLsizei>(impl_->coastlineRibbon.vertices.size()));
+            impl_->coastlineVertexCount);
     }
 
     const GLenum provinceTarget = GL_COLOR_ATTACHMENT1;
     api.DrawBuffers(1, &provinceTarget);
     api.ClearColor(0.0f, 0.0f, 0.0f, 0.0f);
     api.Clear(GL_COLOR_BUFFER_BIT);
-    if (!impl_->provinceCoverageRibbon.Empty())
+    if (impl_->provinceCoverageVertexCount != 0)
     {
         api.DepthMask(GL_FALSE);
         api.UseProgram(impl_->provinceResolveProgram);
@@ -3658,18 +3652,11 @@ void MapRenderer::Draw(
             impl_->provinceResolveAspectUniform,
             static_cast<float>(projection.Aspect()));
         api.Uniform1f(impl_->provinceResolveWidthUniform, 1.5f);
-        api.ActiveTexture(GL_TEXTURE0);
-        api.BindTexture(GL_TEXTURE_2D, impl_->paletteTexture);
-        api.Uniform1i(impl_->provinceResolvePaletteUniform, 0);
-        api.Uniform1i(
-            impl_->provinceResolvePaletteSideUniform,
-            static_cast<GLint>(impl_->paletteSide));
         api.BindVertexArray(impl_->provinceResolveVao);
         api.DrawArrays(
             GL_TRIANGLES,
             0,
-            static_cast<GLsizei>(
-                impl_->provinceCoverageRibbon.vertices.size()));
+            impl_->provinceCoverageVertexCount);
         api.BindVertexArray(0);
         api.DepthMask(GL_TRUE);
     }
@@ -3989,10 +3976,13 @@ void MapRenderer::Draw(
         api.ActiveTexture(GL_TEXTURE1);
         api.BindTexture(GL_TEXTURE_2D, impl_->mapLineTexture);
         api.Uniform1i(impl_->mapLineTextureUniform, 1);
-        api.Uniform2f(
-            impl_->mapLineTextureGridUniform,
-            static_cast<float>(impl_->mapLineTextureColumns),
-            static_cast<float>(impl_->mapLineTextureRows));
+        api.Uniform2f(impl_->mapLineTextureStepUniform,
+            impl_->mapLineTextureStep[0], impl_->mapLineTextureStep[1]);
+        api.Uniform2f(impl_->mapLineTextureInsetUniform,
+            impl_->mapLineTextureInset[0], impl_->mapLineTextureInset[1]);
+        api.Uniform2f(impl_->mapLineTextureSpanUniform,
+            impl_->mapLineTextureSpan[0], impl_->mapLineTextureSpan[1]);
+        api.Uniform1f(impl_->mapLineTextureColourAlphaUniform, impl_->mapLineTextureColourAlpha);
         api.BindVertexArray(impl_->mapLineVao);
 
         const auto visibilityFor = [&](const Impl::MapLineStyle& style)

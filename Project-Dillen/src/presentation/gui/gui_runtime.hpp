@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -58,6 +59,71 @@ struct GuiActionEvent
     int sourceListIndex = -1;
 };
 
+enum class GuiKey
+{
+    Unknown,
+    Left,
+    Right,
+    Home,
+    End,
+    Backspace,
+    Delete,
+    Tab,
+    Enter,
+    Escape,
+    Space,
+    Text,
+    SelectAll
+};
+
+struct GuiKeyEvent
+{
+    GuiKey key = GuiKey::Unknown;
+    bool shift = false;
+    bool control = false;
+    bool alt = false;
+    bool repeat = false;
+};
+
+class GuiTextEditState
+{
+public:
+    const WidgetDefinition* Definition() const { return definition_; }
+    const std::string& Text() const { return text_; }
+    std::size_t Caret() const { return caret_; }
+    std::size_t Anchor() const { return anchor_; }
+    const std::string& Preedit() const { return preedit_; }
+    std::size_t PreeditStart() const { return preeditStart_; }
+    std::size_t PreeditLength() const { return preeditLength_; }
+
+private:
+    friend class GuiEventRouter;
+    const WidgetDefinition* definition_ = nullptr;
+    std::string text_;
+    std::size_t caret_ = 0;
+    std::size_t anchor_ = 0;
+    std::string preedit_;
+    std::size_t preeditStart_ = 0;
+    std::size_t preeditLength_ = 0;
+    void ClearPreedit();
+    bool ReplaceSelection(std::string_view text);
+};
+
+struct GuiKeyboardResult
+{
+    bool consumed = false;
+    bool textChanged = false;
+    bool submitted = false;
+    bool focusChanged = false;
+    bool cancelComposition = false;
+    std::string error;
+    std::string widgetKey;
+    std::string text;
+    std::vector<GuiActionEvent> actions;
+};
+
+std::string GuiInputWidgetKey(const GuiResolvedWidget& widget);
+
 struct GuiRuntimeInputState
 {
     const GuiResolvedWidget* hovered = nullptr;
@@ -73,7 +139,28 @@ struct GuiRuntimeInputState
 	int dragLastMouseY = 0;
 	int dragGrabOffsetX = 0;
 	int dragGrabOffsetY = 0;
+    std::string focusedKey;
+    const WidgetDefinition* focusedDefinition = nullptr;
+    std::unordered_map<std::string, GuiTextEditState> textEdits;
 };
+
+struct GuiTextEditVisual
+{
+    GuiTextCommand command;
+    std::string widgetKey;
+    bool focused = false;
+    std::size_t caretCodepoint = 0;
+    std::size_t selectionStartCodepoint = 0;
+    std::size_t selectionLengthCodepoints = 0;
+    std::size_t preeditStartCodepoint = 0;
+    std::size_t preeditLengthCodepoints = 0;
+};
+
+std::vector<GuiTextEditVisual> BuildGuiTextEditVisuals(
+    const std::vector<GuiResolvedWidget>& widgets,
+    const GuiRuntimeInputState& state,
+    const GuiLayoutContext& context = {}
+);
 
 struct GuiListRuntimeState
 {
@@ -236,6 +323,56 @@ private:
 class GuiEventRouter
 {
 public:
+    bool SynchronizeInput(
+        const std::vector<GuiResolvedWidget>& widgets,
+        GuiRuntimeInputState& state
+    ) const;
+
+    void ResetInput(GuiRuntimeInputState& state) const;
+
+    bool SetFocus(
+        const std::vector<GuiResolvedWidget>& widgets,
+        GuiRuntimeInputState& state,
+        const GuiResolvedWidget* target
+    ) const;
+
+    bool SetEditText(
+        const std::vector<GuiResolvedWidget>& widgets,
+        GuiRuntimeInputState& state,
+        const GuiResolvedWidget& target,
+        std::string_view text
+    ) const;
+
+    bool SetTextSelection(
+        const std::vector<GuiResolvedWidget>& widgets,
+        GuiRuntimeInputState& state,
+        std::size_t anchor,
+        std::size_t caret
+    ) const;
+
+    const GuiTextEditState* FocusedText(const GuiRuntimeInputState& state) const;
+    bool WantsTextInput(const GuiRuntimeInputState& state) const;
+
+    GuiKeyboardResult ProcessKey(
+        const std::vector<GuiResolvedWidget>& widgets,
+        GuiRuntimeInputState& state,
+        const GuiKeyEvent& event
+    ) const;
+
+    GuiKeyboardResult ProcessTextInput(
+        const std::vector<GuiResolvedWidget>& widgets,
+        GuiRuntimeInputState& state,
+        std::string_view text
+    ) const;
+
+    GuiKeyboardResult ProcessTextEditing(
+        const std::vector<GuiResolvedWidget>& widgets,
+        GuiRuntimeInputState& state,
+        std::string_view preedit,
+        int start,
+        int length
+    ) const;
+
     std::vector<GuiActionEvent> ProcessMove(
         const std::vector<GuiResolvedWidget>& widgets,
         GuiRuntimeInputState& state,

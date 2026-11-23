@@ -3,10 +3,13 @@ dillen_add_component(
     SOURCES
         native_interaction_panel.cpp
         native_interaction_panel.hpp
+        gui_query_publisher.cpp
+        gui_query_publisher.hpp
     PUBLIC_LINKS
         dillen::parser
         dillen::runtime
         dillen::kernel
+        dillen::presentation_contract
         dillen::presentation::gui
     PUBLIC_INCLUDE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}"
 )

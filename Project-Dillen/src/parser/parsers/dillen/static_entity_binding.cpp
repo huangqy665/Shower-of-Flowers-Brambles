@@ -1,10 +1,114 @@
 #include "static_entity_binding.hpp"
+#include "source_identity.hpp"
 
 #include <algorithm>
 #include <set>
 #include <utility>
 
 namespace dillen::authoring {
+
+bool BindStaticRelationTable(
+    const StaticRelationTableBinding& binding,
+    const std::vector<const kernel::StaticDefinition*>& definitions,
+    const kernel::StaticDefinitionSchema& schema,
+    std::vector<kernel::RelationDefinition>& output,
+    parser::DiagnosticBag& diagnostics
+)
+{
+    output.clear();
+    const auto reject = [&](const std::string& message)
+    {
+        diagnostics.Error("dillen.authoring.static_relation_invalid", message, binding.sourceSpan);
+        return false;
+    };
+    const auto identity = std::find_if(schema.fields.begin(), schema.fields.end(),
+        [&](const auto& field) { return field.name == binding.identityField; });
+    const auto members = std::find_if(schema.fields.begin(), schema.fields.end(),
+        [&](const auto& field) { return field.name == binding.membersField; });
+    const auto match = std::find_if(schema.fields.begin(), schema.fields.end(),
+        [&](const auto& field) { return field.name == binding.matchField; });
+    const auto scalarIdentity = [](kernel::MechanismValueKind kind)
+        { return kind == kernel::MechanismValueKind::String || kind == kernel::MechanismValueKind::Integer; };
+    if (schema.type != kernel::StableStaticDefinitionTypeId(binding.staticTypeName)
+        || schema.version != binding.staticSchemaVersion || !binding.staticSchemaVersion || !binding.schemaVersion
+        || binding.staticPackageName.empty() || binding.namePrefix.empty()
+        || binding.sourcePrefix.empty() || binding.targetPrefix.empty()
+        || !ValidSourceIdentityEncoding(binding.sourceIdentityEncoding)
+        || (!binding.repeatedSources.empty() && binding.repeatedSources != "merge")
+        || binding.matchField.empty() != binding.matchValue.empty()
+        || (!binding.matchField.empty() && (match == schema.fields.end()
+            || match->value.kind != kernel::MechanismValueKind::String))
+        || !kernel::IsValidMechanismSymbol(binding.relationName)
+        || !kernel::IsValidMechanismSymbol(binding.sourceTypeName)
+        || !kernel::IsValidMechanismSymbol(binding.targetTypeName)
+        || identity == schema.fields.end() || !scalarIdentity(identity->value.kind)
+        || members == schema.fields.end() || members->value.kind != kernel::MechanismValueKind::List
+        || !members->value.listElement || !scalarIdentity(members->value.listElement->kind))
+        return reject("static Relation table requires a scalar source identity and a typed List of target identities");
+    const auto suffix = [](const kernel::MechanismValue& value)
+    {
+        if (const auto* text = std::get_if<std::string>(&value.data)) return *text;
+        if (const auto* integer = std::get_if<std::int64_t>(&value.data)) return std::to_string(*integer);
+        return std::string{};
+    };
+    std::vector<kernel::RelationDefinition> relations;
+    std::set<kernel::EntityDefinitionId> sources;
+    std::map<kernel::RelationDefinitionId, std::pair<kernel::EntityDefinitionId, kernel::EntityDefinitionId>> relationIds;
+    for (const auto* definition : definitions)
+    {
+        if (!definition || definition->type != schema.type || definition->schemaVersion != schema.version)
+            return reject("static Relation source type or version disagrees with its declaration");
+        if (!binding.matchField.empty())
+        {
+            const auto field = definition->fields.find(binding.matchField);
+            if (field == definition->fields.end() || field->second.Kind() != kernel::MechanismValueKind::String)
+                return reject("static Relation match field must be a declared String");
+            if (std::get<std::string>(field->second.data) != binding.matchValue) continue;
+        }
+        const auto sourceValue = definition->fields.find(binding.identityField);
+        const auto listValue = definition->fields.find(binding.membersField);
+        if (sourceValue == definition->fields.end() || sourceValue->second.Kind() != identity->value.kind
+            || listValue == definition->fields.end()) return reject("static Relation source fields are missing");
+        const auto* list = std::get_if<kernel::MechanismValue::List>(&listValue->second.data);
+        const auto sourceSuffix = suffix(sourceValue->second);
+        const auto sourceName = kernel::NormalizeMechanismSymbol(binding.sourcePrefix
+            + EncodeSourceIdentity(sourceSuffix, binding.sourceIdentityEncoding));
+        const auto source = kernel::StableEntityDefinitionId(kernel::StableEntityTypeId(binding.sourceTypeName), sourceName);
+        if (!list || sourceSuffix.empty() || !kernel::IsValidMechanismSymbol(sourceName)
+            || (!sources.insert(source).second && binding.repeatedSources != "merge"))
+            return reject("static Relation source has an invalid List or duplicate source identity");
+        std::set<kernel::EntityDefinitionId> targets;
+        for (const auto& member : *list)
+        {
+            if (member.Kind() != members->value.listElement->kind) return reject("static Relation member type is invalid");
+            const auto targetSuffix = suffix(member);
+            const auto targetName = kernel::NormalizeMechanismSymbol(binding.targetPrefix + targetSuffix);
+            const auto target = kernel::StableEntityDefinitionId(kernel::StableEntityTypeId(binding.targetTypeName), targetName);
+            if (targetSuffix.empty() || !kernel::IsValidMechanismSymbol(targetName)) return reject("static Relation target identity is invalid");
+            if (!targets.insert(target).second) continue;
+            kernel::RelationDefinition relation;
+            relation.type = kernel::StableRelationTypeId(binding.relationName);
+            relation.schemaVersion = binding.schemaVersion;
+            relation.canonicalName = kernel::NormalizeMechanismSymbol(binding.namePrefix
+                + std::to_string(source.value) + "." + std::to_string(target.value));
+            relation.id = kernel::StableRelationDefinitionId(relation.type, relation.canonicalName);
+            relation.source = source;
+            relation.target = target;
+            if (!kernel::IsValidMechanismSymbol(relation.canonicalName))
+                return reject("static Relation identity is invalid");
+            const auto endpoints = std::make_pair(source, target);
+            const auto inserted = relationIds.emplace(relation.id, endpoints);
+            if (!inserted.second)
+            {
+                if (binding.repeatedSources == "merge" && inserted.first->second == endpoints) continue;
+                return reject("static Relation identity collision");
+            }
+            relations.push_back(std::move(relation));
+        }
+    }
+    output = std::move(relations);
+    return true;
+}
 
 bool BindStaticEntityTable(
     const StaticEntityTableBinding& binding,
@@ -24,6 +128,7 @@ bool BindStaticEntityTable(
     if (!schemas.IsFrozen() || binding.components.empty()
         || binding.staticSchemaVersion == 0 || binding.identityField.empty()
         || binding.namePrefix.empty() || binding.staticPackageName.empty()
+        || !ValidSourceIdentityEncoding(binding.identityEncoding)
         || binding.matchField.empty() != binding.matchValue.empty()
         || !kernel::IsValidMechanismSymbol(binding.entityTypeName)
         || !kernel::IsValidMechanismSymbol(binding.staticTypeName))
@@ -102,7 +207,7 @@ bool BindStaticEntityTable(
         else return reject("static Entity identity must be String or Integer", binding.sourceSpan);
         kernel::EntityDefinition entity;
         entity.type = kernel::StableEntityTypeId(binding.entityTypeName);
-        entity.canonicalName = kernel::NormalizeMechanismSymbol(binding.namePrefix + suffix);
+        entity.canonicalName = kernel::NormalizeMechanismSymbol(binding.namePrefix + EncodeSourceIdentity(suffix, binding.identityEncoding));
         entity.id = kernel::StableEntityDefinitionId(entity.type, entity.canonicalName);
         if (suffix.empty() || !kernel::IsValidMechanismSymbol(entity.canonicalName)
             || !identities.insert(entity.id).second)
