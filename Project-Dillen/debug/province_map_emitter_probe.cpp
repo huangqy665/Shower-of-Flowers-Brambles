@@ -1,5 +1,7 @@
 #include <cstdint>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <iostream>
 #include <string>
 #include <system_error>
@@ -194,6 +196,67 @@ int main()
         ticked = ticked && session.Runtime().RunTick(tick);
     }
     Check(ticked, "a map with no mechanisms could not tick");
+
+    const auto read = [](const fs::path& path) {
+        std::ifstream stream(path, std::ios::binary);
+        return std::string(std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>());
+    };
+    const auto originalManifest = read(root / "map/contracts/packages/contracts.dpackage");
+    const std::string authored = "component_schema = { name = sample.map.extra version = 1 fields = { field = { name = enabled kind = boolean default = no } } }\r\n";
+    options.additionalContracts.push_back({"components/extra.dcomponent", authored});
+    Check(static_cast<bool>(adapter::EmitProvinceContent(imported, options)), "additional contract emission failed");
+    const auto mergedManifest = read(root / "map/contracts/packages/contracts.dpackage");
+    Check(mergedManifest != originalManifest, "additional contract was omitted from package digest");
+    Check(read(root / "map/contracts/components/extra.dcomponent") == authored, "authored contract bytes were not preserved");
+    for (const auto* invalid : {"../escape.dcomponent", "components/../extra.dcomponent", "components/GEOGRAPHY.dcomponent", "components/extra.dcomponent", "components/extra:stream.dcomponent", "packages/extra.dpackage"})
+    {
+        auto rejected = options;
+        rejected.additionalContracts.push_back({invalid, authored});
+        Check(!adapter::EmitProvinceContent(imported, rejected), "invalid additional contract was accepted");
+        Check(read(root / "map/contracts/packages/contracts.dpackage") == mergedManifest,
+            "invalid input changed the existing package before refusal");
+    }
+    Check(static_cast<bool>(adapter::EmitProvinceContent(imported, options)), "repeated additional contract emission failed");
+    Check(read(root / "map/contracts/packages/contracts.dpackage") == mergedManifest,
+        "repeated emission changed the merged digest");
+    host::StandaloneSession mergedSession;
+    host::StandaloneSessionReport mergedReport;
+    Check(mergedSession.Start(config, mergedReport), "merged contract package failed strict loading");
+
+    adapter::ProvinceRasterImport bounded;
+    bounded.width = 4;
+    bounded.height = 2;
+    bounded.sourceIdByIndex = {0, 11, 22, 33};
+    bounded.indexRaster = {1, 0, 0, 1, 0, 2, 0, 0};
+    for (const bool withSea : {false, true})
+    {
+        if (withSea)
+        {
+            bounded.seaByIndex = {0, 0, 0, 0};
+        }
+        adapter::ProvinceContentOptions boundsOptions;
+        boundsOptions.root = root / (withSea ? "bounds_with_sea" : "bounds_without_sea");
+        Check(static_cast<bool>(adapter::EmitProvinceContent(bounded, boundsOptions)),
+            "bounding box fixture emission failed");
+        const auto geography = read(boundsOptions.root / "map/contracts/components/geography.dcomponent");
+        Check(geography.find("field = { name = width_pixels kind = integer required = yes default = 0 }") != std::string::npos
+            && geography.find("field = { name = height_pixels kind = integer required = yes default = 0 }") != std::string::npos,
+            "raw bounding box metadata was not declared as integer geography fields");
+        const auto table = read(boundsOptions.root / "map/world/entities/world.dentitytable");
+        const std::string columns = withSea
+            ? "columns = { source_id is_sea has_position center_x center_y width_pixels height_pixels }"
+            : "columns = { source_id has_position center_x center_y width_pixels height_pixels }";
+        Check(table.find(columns) != std::string::npos, "bounding box columns were not appended in schema order");
+        const auto firstRow = table.find("row = { 1  11 ");
+        Check(firstRow != std::string::npos
+            && table.substr(firstRow, table.find('\n', firstRow) - firstRow).find("  4  1 }") != std::string::npos,
+            "emitted bounding box wrapped across the raster seam");
+        const std::string seaValue = withSea ? "  0" : "";
+        Check(table.find("row = { 2  22" + seaValue + "  yes  1.50  1.50  1  1 }") != std::string::npos,
+            "emitted single-pixel row changed its centroid or bounding box");
+        Check(table.find("row = { 3  33" + seaValue + "  no  0.00  0.00  0  0 }") != std::string::npos,
+            "emitted absent province acquired a position or bounding box");
+    }
 
     fs::remove_all(root, error);
 

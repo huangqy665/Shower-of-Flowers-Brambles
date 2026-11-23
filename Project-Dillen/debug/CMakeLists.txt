@@ -13,6 +13,12 @@
 # Nothing here is exempt from the standard verification gate.
 
 if(DILLEN_BUILD_STANDALONE_RUNTIME)
+    add_executable(port_link_import "port_link_import.cpp")
+    dillen_configure_target(port_link_import)
+    target_link_libraries(port_link_import PRIVATE dillen::map_adapter dillen::syntax)
+    add_executable(province_terrain_import "province_terrain_import.cpp")
+    dillen_configure_target(province_terrain_import)
+    target_link_libraries(province_terrain_import PRIVATE dillen::map_adapter dillen::syntax)
     # No presentation dependency: raw raster import and the headless map
     # scale/performance probe both build without a window or a GL context.
     dillen_add_probe(province_raster_import_probe dillen::map_adapter)
@@ -47,6 +53,7 @@ if(DILLEN_BUILD_STANDALONE_RUNTIME)
         dillen_add_probe(
             province_centroids_probe
             dillen::presentation
+            dillen::map_adapter
         )
         dillen_add_probe(
             world_map_durability_probe

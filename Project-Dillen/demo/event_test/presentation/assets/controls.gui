@@ -1,5 +1,44 @@
 guiTypes = {
     windowType = {
+        name = dillen_world_session_controls
+        position = { x = 1020 y = 40 }
+        size = { x = 560 y = 840 }
+        zOrder = 5000
+        colorboxType = { name = session_back size = { x = 560 y = 840 } color = { 0.04 0.06 0.09 } }
+        instantTextBoxType = { name = session_title position = { x = 14 y = 12 } size = { x = 530 y = 30 } font = Arial14chi text = "ROUND 2 / COUNTRY AND PROVINCE" }
+        instantTextBoxType = { name = session_state position = { x = 14 y = 52 } size = { x = 530 y = 84 } font = Arial14chi textSource = test.state wrap = yes }
+        instantTextBoxType = { name = session_result position = { x = 14 y = 148 } size = { x = 530 y = 60 } font = Arial14chi textSource = test.result wrap = yes }
+        instantTextBoxType = { name = session_inspection position = { x = 14 y = 216 } size = { x = 530 y = 290 } font = Arial14chi textSource = test.inspection wrap = yes }
+        colorboxType = {
+            name = session_open position = { x = 14 y = 520 } size = { x = 530 y = 34 } color = { 0.16 0.26 0.38 } onClick = session.open
+            instantTextBoxType = { name = session_open_text position = { x = 10 y = 0 } size = { x = 510 y = 34 } font = Arial14chi text = "Open native Event 1001 (same world)" }
+        }
+        colorboxType = {
+            name = session_close position = { x = 14 y = 558 } size = { x = 530 y = 34 } color = { 0.16 0.26 0.38 } onClick = session.close
+            instantTextBoxType = { name = session_close_text position = { x = 10 y = 0 } size = { x = 510 y = 34 } font = Arial14chi text = "Close event / show authoritative map" }
+        }
+        colorboxType = {
+            name = session_restart position = { x = 14 y = 596 } size = { x = 530 y = 34 } color = { 0.16 0.26 0.38 } onClick = session.restart
+            instantTextBoxType = { name = session_restart_text position = { x = 10 y = 0 } size = { x = 510 y = 34 } font = Arial14chi text = "New game / discard this session and reload history" }
+        }
+        colorboxType = {
+            name = session_gaps position = { x = 14 y = 634 } size = { x = 530 y = 34 } color = { 0.16 0.26 0.38 } onClick = session.gaps
+            instantTextBoxType = { name = session_gaps_text position = { x = 10 y = 0 } size = { x = 510 y = 34 } font = Arial14chi text = "Initialization coverage and source locations" }
+        }
+        colorboxType = {
+            name = session_audit position = { x = 14 y = 672 } size = { x = 530 y = 34 } color = { 0.16 0.26 0.38 } onClick = session.audit
+            instantTextBoxType = { name = session_audit_text position = { x = 10 y = 0 } size = { x = 510 y = 34 } font = Arial14chi text = "Audit identity / ownership / control / active / capital" }
+        }
+        colorboxType = {
+            name = session_player position = { x = 14 y = 710 } size = { x = 530 y = 34 } color = { 0.16 0.26 0.38 } onClick = session.player
+            instantTextBoxType = { name = session_player_text position = { x = 10 y = 0 } size = { x = 510 y = 34 } font = Arial14chi text = "Inspect player country (map click inspects province)" }
+        }
+        instantTextBoxType = { name = session_help position = { x = 14 y = 752 } size = { x = 530 y = 78 } font = Arial14chi wrap = yes text = "Map: right/middle drag, wheel zoom, left click province.
+~ console: country CHI | province 630 | audit | save test.save
+effect CHI 630 = { change_controller = JAP }
+Only declared effects; missing data is not zero." }
+    }
+    windowType = {
         name = dillen_event_test_background
         position = { x = 0 y = 0 }
         size = { x = 1600 y = 900 }

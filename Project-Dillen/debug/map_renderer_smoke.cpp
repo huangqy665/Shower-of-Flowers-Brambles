@@ -1,4 +1,6 @@
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -13,6 +15,7 @@
 #include "map_command.hpp"
 #include "map_entity_index.hpp"
 #include "map_index_raster.hpp"
+#include "map_line_mesh.hpp"
 #include "map_renderer.hpp"
 #include "map_view.hpp"
 #include "mechanism_panel.hpp"
@@ -66,10 +69,345 @@ void Check(bool condition, const std::string& what)
     }
 }
 
+struct BoundarySample
+{
+    std::uint32_t column = 0;
+    std::uint32_t row = 0;
+    std::uint16_t picked = 0;
+    std::array<int, 3> colour{};
+    std::array<double, 3> weights{};
+};
+
+std::array<int, 3> BoundaryChannels(std::uint32_t colour)
+{
+    return {static_cast<int>(colour & 255u), static_cast<int>((colour >> 8u) & 255u),
+        static_cast<int>((colour >> 16u) & 255u)};
 }
 
-int main()
+bool SameStaticBoundaryBuilds(const presentation::MapBoundaryBuildCounts& first,
+    const presentation::MapBoundaryBuildCounts& second)
 {
+    return first.topology == second.topology
+        && first.coastlineCoverage == second.coastlineCoverage
+        && first.provinceCoverage == second.provinceCoverage;
+}
+
+struct BoundaryFrameSample
+{
+    std::uint32_t colour = 0u;
+    std::uint16_t province = 0u;
+    bool hasMapPoint = false;
+    double horizontal = 0.0;
+    double vertical = 0.0;
+};
+
+std::vector<BoundaryFrameSample> CaptureBoundaryFrame(presentation::gl::MapRenderer& renderer)
+{
+    std::vector<BoundaryFrameSample> samples;
+    for (std::uint32_t row = 4u; row < 120u; row += 8u)
+    {
+        for (std::uint32_t column = 4u; column < 160u; column += 8u)
+        {
+            BoundaryFrameSample sample;
+            sample.colour = renderer.ColourAt(column, row);
+            sample.province = renderer.PickAt(column, row);
+            sample.hasMapPoint = renderer.MapPointAt(column, row,
+                sample.horizontal, sample.vertical);
+            samples.push_back(sample);
+        }
+    }
+    return samples;
+}
+
+void CheckBoundaryGroupUpdates(presentation::gl::MapRenderer& renderer,
+    const presentation::MapProjection& projection)
+{
+    renderer.SetMapLineStyle(presentation::gl::MapLineKind::ProvinceBoundary,
+        1.0f, 0.1f, 0.1f, 1.0f, 1.5f);
+    renderer.SetMapLineStyle(presentation::gl::MapLineKind::RegionBoundary,
+        0.1f, 1.0f, 0.1f, 1.0f, 2.0f);
+    renderer.SetMapLineStyle(presentation::gl::MapLineKind::CountryBoundary,
+        0.1f, 0.1f, 1.0f, 1.0f, 2.5f);
+    for (const auto kind : {presentation::gl::MapLineKind::ProvinceBoundary,
+             presentation::gl::MapLineKind::RegionBoundary,
+             presentation::gl::MapLineKind::CountryBoundary})
+    {
+        renderer.SetMapLineOutlineStyle(kind, 0.0f, 0.0f, 0.0f, 1.0f, 0.5f);
+    }
+    const std::vector<std::vector<std::uint16_t>> regionGroups = {
+        {0u, 1u, 1u, 2u}, {0u, 0u, 0u, 0u}, {0u, 3u, 2u, 1u}, {0u, 1u, 2u, 3u}
+    };
+    const std::vector<std::vector<std::uint16_t>> countryGroups = {
+        {0u, 1u, 2u, 2u}, {0u, 0u, 0u, 0u}, {0u, 7u, 7u, 7u}, {0u, 1u, 2u, 3u}
+    };
+    for (std::size_t group = 0u; group < regionGroups.size(); ++group)
+    {
+        const auto before = presentation::GetThreadMapBoundaryBuildCounts();
+        renderer.SetRegionBoundaryGroups(regionGroups[group]);
+        renderer.SetCountryBoundaryGroups(countryGroups[group]);
+        const auto changed = presentation::GetThreadMapBoundaryBuildCounts();
+        Check(SameStaticBoundaryBuilds(before, changed),
+            "group update rebuilt canonical topology or static coverage");
+        Check(changed.lookup == before.lookup + 2u,
+            "changed groups did not update both hierarchy lookups");
+        renderer.SetRegionBoundaryGroups(regionGroups[group]);
+        renderer.SetBoundaryGroups(countryGroups[group]);
+        renderer.SetRegionBoundaryGroups({0u});
+        renderer.SetCountryBoundaryGroups({0u});
+        const auto unchanged = presentation::GetThreadMapBoundaryBuildCounts();
+        Check(SameStaticBoundaryBuilds(changed, unchanged) && changed.lookup == unchanged.lookup,
+            "unchanged or invalid groups rebuilt boundary data");
+        for (std::size_t view = 0u; view < 3u; ++view)
+        {
+            presentation::MapCamera camera;
+            camera.lookAtU = view == 1u ? 0.98 : 0.5031;
+            camera.lookAtV = 0.4979;
+            camera.distance = view == 0u ? 0.9 : view == 1u ? 2.6 : 1.4;
+            camera.bend = static_cast<double>(view) * 0.5;
+            renderer.SetSelection(view == 2u ? 2u : 0u);
+            renderer.SetTerrainMix(view == 2u ? 1.0f : 0.0f);
+            const auto beforeDraw = presentation::GetThreadMapBoundaryBuildCounts();
+            renderer.Draw(projection, camera);
+            const auto incremental = CaptureBoundaryFrame(renderer);
+            const auto beforeFull = presentation::GetThreadMapBoundaryBuildCounts();
+            Check(SameStaticBoundaryBuilds(beforeDraw, beforeFull)
+                    && beforeDraw.lookup == beforeFull.lookup,
+                "drawing after group update rebuilt boundary data");
+            renderer.SetTerrainWaterCategory(0xffffffffu);
+            const auto full = presentation::GetThreadMapBoundaryBuildCounts();
+            Check(full.topology == beforeFull.topology + 1u
+                    && full.coastlineCoverage == beforeFull.coastlineCoverage + 1u
+                    && full.provinceCoverage == beforeFull.provinceCoverage + 1u
+                    && full.lookup == beforeFull.lookup + 1u,
+                "surface update failed to rebuild static boundary data");
+            renderer.Draw(projection, camera);
+            const auto rebuilt = CaptureBoundaryFrame(renderer);
+            bool identical = incremental.size() == rebuilt.size();
+            for (std::size_t index = 0u; index < incremental.size() && identical; ++index)
+            {
+                const auto& first = incremental[index];
+                const auto& second = rebuilt[index];
+                identical = first.colour == second.colour && first.province == second.province
+                    && first.hasMapPoint == second.hasMapPoint
+                    && (!first.hasMapPoint || (first.horizontal == second.horizontal
+                        && first.vertical == second.vertical));
+            }
+            Check(identical,
+                "incremental hierarchy differs from full rebuild in pixels, picking, or map coordinates");
+        }
+    }
+}
+
+int BoundaryCheck()
+{
+    constexpr double pi = 3.14159265358979323846;
+    for (const std::string fixture : {"long-corner", "three-country", "stair"})
+    {
+        presentation::MapIndexRaster raster;
+        raster.width = 64;
+        raster.height = 64;
+        raster.provinceCount = 3;
+        raster.indices.resize(64u * 64u);
+        for (std::uint32_t row = 0; row < raster.height; ++row)
+        {
+            for (std::uint32_t column = 0; column < raster.width; ++column)
+            {
+                const std::uint16_t province = fixture == "long-corner"
+                    ? (column >= 32u && row >= 32u ? 2u : 1u)
+                    : fixture == "three-country"
+                        ? (row >= 32u ? 3u : column >= 32u ? 2u : 1u)
+                        : (column >= 16u + row / 3u ? 1u : 2u);
+                raster.indices[static_cast<std::size_t>(row) * raster.width + column] = province;
+            }
+        }
+        presentation::gl::MapRendererOptions options;
+        options.visible = false;
+        options.windowWidth = 160;
+        options.windowHeight = 120;
+        options.gridColumns = 64;
+        options.gridRows = 64;
+        options.mapPointReadback = true;
+        presentation::gl::MapRenderer renderer;
+        std::string message;
+        const auto opened = renderer.Open(options, raster, message);
+        if (opened != presentation::gl::MapRendererStatus::Ok)
+        {
+            std::cerr << "boundary check: could not open: " << message << '\n';
+            const bool unavailable = opened == presentation::gl::MapRendererStatus::SdlInitFailed
+                || opened == presentation::gl::MapRendererStatus::WindowFailed
+                || opened == presentation::gl::MapRendererStatus::ContextFailed
+                || opened == presentation::gl::MapRendererStatus::ExtensionMissing;
+            return unavailable && failures == 0 ? 77 : 1;
+        }
+        std::vector<std::uint32_t> palette(renderer.PaletteSize(), 0xff303030u);
+        palette[1] = 0xff303070u;
+        palette[2] = 0xff307030u;
+        palette[3] = 0xff703030u;
+        renderer.SetPalette(palette);
+        const auto beforeInitialization = presentation::GetThreadMapBoundaryBuildCounts();
+        renderer.SetRegionBoundaryGroups({0, 1, 2, 3});
+        const auto initialized = presentation::GetThreadMapBoundaryBuildCounts();
+        Check(initialized.topology == beforeInitialization.topology + 1u
+                && initialized.coastlineCoverage == beforeInitialization.coastlineCoverage + 1u
+                && initialized.provinceCoverage == beforeInitialization.provinceCoverage + 1u,
+            "first boundary groups did not initialize static coverage exactly once");
+        renderer.SetCountryBoundaryGroups({0, 1, 2, 3});
+        const auto regrouped = presentation::GetThreadMapBoundaryBuildCounts();
+        Check(SameStaticBoundaryBuilds(initialized, regrouped)
+                && regrouped.lookup == initialized.lookup + 1u,
+            "country groups after initial region groups rebuilt static coverage");
+        for (const auto kind : {presentation::gl::MapLineKind::ProvinceBoundary,
+                 presentation::gl::MapLineKind::RegionBoundary,
+                 presentation::gl::MapLineKind::CountryBoundary})
+        {
+            renderer.SetMapLineStyle(kind, 0, 0, 0, 0, 0);
+            renderer.SetMapLineOutlineStyle(kind, 0, 0, 0, 0, 0);
+        }
+        const presentation::MapProjection projection{raster.width, raster.height};
+        for (const double distance : {1.4, 2.6})
+        {
+            presentation::MapCamera camera;
+            camera.lookAtU = 0.5031;
+            camera.lookAtV = 0.4979;
+            camera.distance = distance;
+            camera.bend = 0.0;
+            renderer.SetTerrainMix(0.0f);
+            renderer.SetSelection(0);
+            renderer.Draw(projection, camera);
+            const std::string context = fixture + " distance=" + std::to_string(distance);
+            const std::uint32_t scanRow = fixture == "three-country" ? 48u : 72u;
+            const double sourcePerScreenPixel = 2.0 * distance * std::tan(pi / 8.0)
+                * raster.width / (2.0 * pi * options.windowHeight);
+            std::vector<BoundarySample> samples;
+            std::size_t mixedSamples = 0;
+            std::size_t scanMixed = 0;
+            std::size_t farSamples = 0;
+            bool mapPointsValid = true;
+            bool weightsValid = true;
+            bool fillMatchesPick = true;
+            bool noRemoteCut = true;
+            for (std::uint32_t row = 8; row + 8u < options.windowHeight; ++row)
+            {
+                for (std::uint32_t column = 8; column + 8u < options.windowWidth; ++column)
+                {
+                    const bool patch = column >= 73u && column <= 87u && row >= 53u && row <= 67u;
+                    if (!patch && row != scanRow && column != 80u
+                        && !(row % 12u == 0u && column % 12u == 0u)) continue;
+                    double mapHorizontal = 0;
+                    double mapVertical = 0;
+                    if (!renderer.MapPointAt(column, row, mapHorizontal, mapVertical))
+                    {
+                        mapPointsValid = false;
+                        continue;
+                    }
+                    BoundarySample sample;
+                    sample.column = column;
+                    sample.row = row;
+                    sample.picked = renderer.PickAt(column, row);
+                    sample.colour = BoundaryChannels(renderer.ColourAt(column, row));
+                    double total = 0;
+                    for (std::size_t channel = 0; channel < 3; ++channel)
+                    {
+                        sample.weights[channel] = (sample.colour[channel] - 48.0) / 64.0;
+                        total += sample.weights[channel];
+                        weightsValid = weightsValid && sample.weights[channel] >= -0.02
+                            && sample.weights[channel] <= 1.02;
+                    }
+                    weightsValid = weightsValid && std::abs(total - 1.0) <= 0.05;
+                    const auto greatest = std::max_element(sample.weights.begin(), sample.weights.end());
+                    auto ordered = sample.weights;
+                    std::sort(ordered.begin(), ordered.end());
+                    if (ordered[2] - ordered[1] > 0.04)
+                        fillMatchesPick = fillMatchesPick
+                            && sample.picked == static_cast<std::uint16_t>(greatest - sample.weights.begin() + 1);
+                    const bool mixed = ordered[1] > 0.02 && ordered[2] < 0.98;
+                    mixedSamples += mixed ? 1u : 0u;
+                    if (row == scanRow) scanMixed += mixed ? 1u : 0u;
+                    const double sourceColumn = mapHorizontal * raster.width;
+                    const double sourceRow = mapVertical * raster.height;
+                    const double boundaryDistance = fixture == "long-corner"
+                        ? std::min(std::hypot(std::max(32.0 - sourceColumn, 0.0), sourceRow - 32.0),
+                            std::hypot(sourceColumn - 32.0, std::max(32.0 - sourceRow, 0.0)))
+                        : fixture == "three-country"
+                            ? std::min(std::abs(sourceRow - 32.0),
+                                std::hypot(sourceColumn - 32.0, std::max(sourceRow - 32.0, 0.0)))
+                            : std::max(std::abs(sourceColumn - 16.0 - sourceRow / 3.0) - 1.0, 0.0) / std::sqrt(1.0 + 1.0 / 9.0);
+                    if (boundaryDistance > 0.8 + sourcePerScreenPixel)
+                    {
+                        ++farSamples;
+                        const auto sourceOffset = std::min(static_cast<std::uint32_t>(sourceRow), raster.height - 1u)
+                            * raster.width + std::min(static_cast<std::uint32_t>(sourceColumn), raster.width - 1u);
+                        const auto expected = raster.indices[sourceOffset];
+                        noRemoteCut = noRemoteCut && sample.picked == expected
+                            && sample.weights[expected - 1u] >= 0.97;
+                    }
+                    samples.push_back(sample);
+                }
+            }
+            Check(mapPointsValid && !samples.empty(), context + ": synthetic map points missing");
+            Check(weightsValid, context + ": fill is not a categorical palette mixture");
+            Check(fillMatchesPick, context + ": filled ownership and picking disagree");
+            Check(farSamples > 20u && noRemoteCut, context + ": remote corner cutting or junction ownership drift");
+            Check(mixedSamples > 0u, context + ": fixture did not exercise fractional edge coverage");
+            Check(scanMixed <= 2u, context + ": AA band exceeds one screen-pixel footprint");
+            for (const float terrainMix : {0.0f, 1.0f})
+            {
+                renderer.SetTerrainMix(terrainMix);
+                const double fullGain = (1.0 - terrainMix) * (255.0 * 0.1 * 0.3 * 1.5) + terrainMix * 25.0;
+                for (std::uint16_t selected = 1; selected <= 3; ++selected)
+                {
+                    renderer.SetSelection(selected);
+                    renderer.Draw(projection, camera);
+                    bool whiteGain = true;
+                    bool sharedCoverage = true;
+                    bool pickUnchanged = true;
+                    for (const auto& sample : samples)
+                    {
+                        const auto colour = BoundaryChannels(renderer.ColourAt(sample.column, sample.row));
+                        const std::array<int, 3> delta{colour[0] - sample.colour[0],
+                            colour[1] - sample.colour[1], colour[2] - sample.colour[2]};
+                        const auto extremes = std::minmax_element(delta.begin(), delta.end());
+                        whiteGain = whiteGain && *extremes.second - *extremes.first <= 2 && *extremes.first >= -1;
+                        const double expectedGain = fullGain * std::clamp(sample.weights[selected - 1u], 0.0, 1.0);
+                        for (const int gain : delta)
+                            sharedCoverage = sharedCoverage && std::abs(gain - expectedGain) <= 2.0;
+                        pickUnchanged = pickUnchanged
+                            && renderer.PickAt(sample.column, sample.row) == sample.picked;
+                    }
+                    const auto selectionContext = context + " selected=" + std::to_string(selected)
+                        + " terrain_mix=" + std::to_string(terrainMix);
+                    Check(whiteGain, selectionContext + ": selection is tinted instead of additive white");
+                    Check(sharedCoverage, selectionContext + ": highlight gain does not share fill coverage");
+                    Check(pickUnchanged, selectionContext + ": selection changed picking");
+                }
+            }
+        }
+        if (fixture == "three-country")
+        {
+            std::vector<std::uint8_t> water(64u * 64u, 0u);
+            for (std::uint32_t row = 28u; row < 36u; ++row)
+                for (std::uint32_t column = 28u; column < 36u; ++column)
+                    water[row * 64u + column] = 0x02u;
+            renderer.SetWaterRaster(water, 64u, 64u);
+        }
+        CheckBoundaryGroupUpdates(renderer, projection);
+        renderer.Close();
+    }
+    if (failures != 0) return 1;
+    std::cout << "Map boundary check: passed (3 synthetic rasters, 2 zooms, shared fill/pick/highlight coverage)\n";
+    return 0;
+}
+
+}
+
+int main(int count, char** arguments)
+{
+    if (count == 2 && std::string(arguments[1]) == "--boundary-check") return BoundaryCheck();
+    if (count != 1)
+    {
+        std::cerr << "usage: map_renderer_smoke [--boundary-check]\n";
+        return 2;
+    }
     host::StandaloneSessionConfig config;
     config.sources.push_back({
         "world_map_contracts", kMapContractsRoot, 0, {}, {}, {}

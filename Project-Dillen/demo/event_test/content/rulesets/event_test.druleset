@@ -2,15 +2,19 @@ root_ruleset = {
     name = dillen.demo.event_test.root
     version = 1
     required_packages = {
+        requirement = { name = dillen.common.static_contracts minimum_major = 1 minimum_minor = 0 minimum_patch = 0 }
+        requirement = { name = dillen.map.area.contracts minimum_major = 1 minimum_minor = 0 minimum_patch = 0 }
+        requirement = { name = dillen.map.world.contracts minimum_major = 1 minimum_minor = 0 minimum_patch = 0 }
+        requirement = { name = dillen.diplomacy.contracts minimum_major = 1 minimum_minor = 0 minimum_patch = 0 }
+        requirement = { name = dillen.decisions.global_flags minimum_major = 1 minimum_minor = 0 minimum_patch = 0 }
         requirement = { name = dillen.events.fleet minimum_major = 1 minimum_minor = 0 minimum_patch = 0 maximum_major = 2 maximum_minor = 0 maximum_patch = 0 }
         requirement = { name = dillen.events.global_flags minimum_major = 1 minimum_minor = 0 minimum_patch = 0 maximum_major = 2 maximum_minor = 0 maximum_patch = 0 }
         requirement = { name = sample.event.session minimum_major = 1 minimum_minor = 0 minimum_patch = 0 maximum_major = 2 maximum_minor = 0 maximum_patch = 0 }
         requirement = { name = dillen.country.contracts minimum_major = 1 minimum_minor = 0 minimum_patch = 0 maximum_major = 2 maximum_minor = 0 maximum_patch = 0 }
         requirement = { name = dillen.demo.event_test minimum_major = 1 minimum_minor = 0 minimum_patch = 0 maximum_major = 2 maximum_minor = 0 maximum_patch = 0 }
     }
-    required_components = { dillen.country.identity = 1 dillen.country.sentiment = 1 dillen.script.flags = 1 dillen.country.lifecycle = 1 }
+    required_components = { dillen.world.clock = 1 dillen.country.identity = 1 dillen.country.sentiment = 1 dillen.script.flags = 1 dillen.country.lifecycle = 1 }
     required_entity_definitions = {
-        requirement = { entity_type = dillen.country name = sample.event.subject }
         requirement = { entity_type = dillen.country name = sample.event.chi }
         requirement = { entity_type = dillen.country name = sample.event.chc }
         requirement = { entity_type = dillen.country name = sample.event.jap }

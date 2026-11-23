@@ -48,6 +48,10 @@ std::vector<char32_t> Repertoire(const Asset& asset, std::string_view extraText)
         if (high < low || high > 0xffff || high - low > 100000) throw std::runtime_error("invalid system font repertoire");
         for (auto codepoint = low; codepoint <= high; ++codepoint) result.push_back(static_cast<char32_t>(codepoint));
     }
+    const auto dynamic = asset.properties.find("dynamic_repertoire");
+    if (dynamic != asset.properties.end() && dynamic->second != "yes" && dynamic->second != "no")
+        throw std::runtime_error("invalid system font dynamic_repertoire declaration");
+    if (dynamic != asset.properties.end() && dynamic->second == "no") extraText = {};
     for (std::size_t offset = 0; offset < extraText.size();)
     {
         const auto first = static_cast<unsigned char>(extraText[offset++]);
@@ -88,8 +92,9 @@ FontPage SystemFont(const gui::OutlineFontResource& declaration, const Asset& as
         || std::stoi(asset.properties.at("pixel_size")) != declaration.height
         || asset.properties.at("charset") != declaration.charset)
         throw std::runtime_error("system font request does not match the native GFX declaration");
-    if (declaration.charset != "GB2312" || declaration.height <= 0)
+    if ((declaration.charset != "GB2312" && declaration.charset != "ANSI") || declaration.height <= 0)
         throw std::runtime_error("unsupported system font charset or size");
+    const BYTE charset = declaration.charset == "ANSI" ? ANSI_CHARSET : GB2312_CHARSET;
     std::wstring family(declaration.fontName.size(), L'\0');
     const int length = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, declaration.fontName.data(),
         static_cast<int>(declaration.fontName.size()), family.data(), static_cast<int>(family.size()));
@@ -97,7 +102,7 @@ FontPage SystemFont(const gui::OutlineFontResource& declaration, const Asset& as
     family.resize(length);
     HDC device = CreateCompatibleDC(nullptr);
     HFONT font = CreateFontW(-declaration.height, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
-        GB2312_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH, family.c_str());
+        charset, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH, family.c_str());
     if (!device || !font)
     {
         if (font) DeleteObject(font);
@@ -110,7 +115,7 @@ FontPage SystemFont(const gui::OutlineFontResource& declaration, const Asset& as
         wchar_t actual[LF_FACESIZE]{};
         GetTextFaceW(device, LF_FACESIZE, actual);
         LOGFONTW requested{};
-        requested.lfCharSet = GB2312_CHARSET;
+        requested.lfCharSet = charset;
         family.copy(requested.lfFaceName, std::min(family.size(), std::size_t(LF_FACESIZE - 1)));
         SystemFontMatch match{actual};
         EnumFontFamiliesExW(device, &requested, MatchSystemFont, reinterpret_cast<LPARAM>(&match), 0);
@@ -131,7 +136,7 @@ FontPage SystemFont(const gui::OutlineFontResource& declaration, const Asset& as
             const wchar_t character = static_cast<wchar_t>(codepoint);
             WORD index = 0xffff;
             if (GetGlyphIndicesW(device, &character, 1, &index, GGI_MARK_NONEXISTING_GLYPHS) == GDI_ERROR || index == 0xffff)
-                throw std::runtime_error("declared system font has no requested glyph");
+                throw std::runtime_error("declared system font has no requested glyph: " + declaration.fontName + " / " + std::to_string(codepoint));
             GLYPHMETRICS glyph{};
             const DWORD size = GetGlyphOutlineW(device, index, GGO_GLYPH_INDEX | GGO_GRAY8_BITMAP, &glyph, 0, nullptr, &identity);
             if (size == GDI_ERROR) throw std::runtime_error("system glyph rasterization failed");
@@ -179,6 +184,7 @@ FontPage SystemFont(const gui::OutlineFontResource& declaration, const Asset& as
 void FontBackend::Load(const std::vector<Asset>& assets, const gui::GuiInterpreter& interpreter,
     const std::set<std::string>& styles, std::string_view extraText)
 {
+    const auto glyphText = gui::GuiTextGlyphRepertoire(extraText, interpreter);
     pages_.clear();
     for (const auto& style : styles)
     {
@@ -197,11 +203,11 @@ void FontBackend::Load(const std::vector<Asset>& assets, const gui::GuiInterpret
                     && candidate.properties.count("charset") && candidate.properties.at("charset") == outline->charset;
             };
             const auto asset = std::find_if(assets.begin(), assets.end(), matches);
-            if (asset == assets.end()) throw std::runtime_error("the native outline font has no explicit provider declaration");
+            if (asset == assets.end()) throw std::runtime_error("the native outline font has no explicit provider declaration: " + style);
             if (std::count_if(assets.begin(), assets.end(), matches) != 1)
                 throw std::runtime_error("the native outline font has ambiguous provider declarations");
 #ifdef _WIN32
-            pages_.emplace(name, SystemFont(*outline, *asset, extraText));
+            pages_.emplace(name, SystemFont(*outline, *asset, glyphText));
 #else
             throw std::runtime_error("the declared system font requires an available platform provider");
 #endif

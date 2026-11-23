@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "province_centroids.hpp"
+#include "raster_province_centroids.hpp"
 
 // Where a province sits, as one point.
 //
@@ -252,6 +253,62 @@ int main()
         Check(!centroids.Find(1, u, v), "an unbuilt table answered a query");
     }
 
+    {
+        auto raster = Make(4, 1, 2);
+        raster.indices = {1, 1, 1, 1};
+        std::vector<adapter::RasterProvinceCentroid> shared;
+        Check(adapter::BuildRasterProvinceCentroids(raster.width, raster.height, raster.provinceCount, raster.indices, shared),
+            "shared centroid builder rejected a consistent raster");
+        Check(shared.size() == 3 && shared[1].pixels == 4 && !shared[1].longitudeDefined && shared[2].pixels == 0,
+            "shared centroid builder invented a location for an ambiguous or absent province");
+        Check(shared[1].widthPixels == 4 && shared[1].heightPixels == 1,
+            "ambiguous longitude discarded the province's raster bounds");
+        Check(shared[0].widthPixels == 0 && shared[0].heightPixels == 0
+            && shared[2].widthPixels == 0 && shared[2].heightPixels == 0,
+            "an absent province or index zero acquired raster bounds");
+        raster.indices = {1, 0, 0, 1};
+        Check(adapter::BuildRasterProvinceCentroids(raster.width, raster.height, raster.provinceCount, raster.indices, shared),
+            "wrapped shared centroid did not build");
+        presentation::ProvinceCentroids displayed;
+        double longitude = 0.0, latitude = 0.0;
+        Check(displayed.Build(raster) && displayed.Find(1, longitude, latitude)
+            && shared[1].longitudeDefined && longitude == shared[1].u && latitude == shared[1].v,
+            "display and imported authoritative centroids diverged");
+        Check(shared[1].widthPixels == 4 && shared[1].heightPixels == 1 && shared[1].pixels == 2,
+            "raw bounding box wrapped across the map seam or changed the pixel count");
+    }
+    {
+        auto raster = Make(8, 6, 3);
+        Put(raster, 6, 1, 1);
+        Put(raster, 1, 5, 1);
+        Put(raster, 3, 4, 2);
+        Put(raster, 0, 0, 4);
+        std::vector<adapter::RasterProvinceCentroid> shared;
+        Check(adapter::BuildRasterProvinceCentroids(raster.width, raster.height, raster.provinceCount, raster.indices, shared),
+            "sparse bounding box raster did not build");
+        Check(shared[1].widthPixels == 6 && shared[1].heightPixels == 5 && shared[1].pixels == 2,
+            "sparse province bounds did not include both extremal pixels");
+        Check(shared[2].widthPixels == 1 && shared[2].heightPixels == 1 && shared[2].pixels == 1,
+            "a single pixel did not produce a 1x1 bounding box");
+        Check(shared[0].widthPixels == 0 && shared[0].heightPixels == 0 && shared[0].pixels == 0
+            && shared[3].widthPixels == 0 && shared[3].heightPixels == 0 && shared[3].pixels == 0,
+            "ignored indices or absent provinces acquired raster bounds");
+        Check(std::abs(shared[2].u - 3.5 / 8.0) < 1e-9
+            && std::abs(shared[2].v - 4.5 / 6.0) < 1e-9 && shared[2].longitudeDefined,
+            "bounding box accumulation changed a single pixel's centroid");
+        raster.indices.assign(raster.indices.size(), 0);
+        Check(adapter::BuildRasterProvinceCentroids(raster.width, raster.height, raster.provinceCount, raster.indices, shared),
+            "empty province raster did not rebuild");
+        for (const auto& centroid : shared)
+        {
+            Check(centroid.widthPixels == 0 && centroid.heightPixels == 0
+                && centroid.pixels == 0 && centroid.u == 0.0 && centroid.v == 0.0 && !centroid.longitudeDefined,
+                "rebuilding retained previous raster metadata");
+        }
+        raster.indices.pop_back();
+        Check(!adapter::BuildRasterProvinceCentroids(raster.width, raster.height, raster.provinceCount, raster.indices, shared)
+            && shared.empty(), "invalid raster left previous metadata accessible");
+    }
     if (failures != 0)
     {
         std::cerr << "province centroids: " << failures << " failure(s)\n";

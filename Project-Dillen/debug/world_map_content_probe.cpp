@@ -98,6 +98,8 @@ const std::vector<std::string>& EmittedFiles()
     static const std::vector<std::string> files = {
         "map/contracts/capabilities/site_development.dcapability",
         "map/contracts/components/geography.dcomponent",
+        "map/contracts/components/buildings.dcomponent",
+        "map/contracts/components/base_values.dcomponent",
         "map/contracts/relations/schemas/borders.drelation",
         "map/contracts/packages/contracts.dpackage",
         "production/map_world/mechanisms/production_site.dmechanism",
@@ -168,8 +170,34 @@ const std::vector<std::string>& EmittedFiles()
 
 }
 
-int main()
+int main(int argumentCount, char* arguments[])
 {
+    fs::path temporaryOutput;
+    const bool rewriting = EnvironmentFlagIsSet("DILLEN_REGENERATE_WORLD_MAP");
+    if (argumentCount != 1)
+    {
+        if (argumentCount != 3 || std::string(arguments[1]) != "--emit-temp" || std::string(arguments[2]).empty())
+        {
+            std::cerr << "usage: world_map_content_probe [--emit-temp <new-directory>]\n";
+            return 1;
+        }
+        if (rewriting)
+        {
+            std::cerr << "world map content: --emit-temp cannot be combined with DILLEN_REGENERATE_WORLD_MAP=1\n";
+            return 1;
+        }
+        std::error_code error;
+        temporaryOutput = fs::absolute(arguments[2], error);
+        if (!error)
+        {
+            temporaryOutput = fs::weakly_canonical(temporaryOutput, error);
+        }
+        if (error || fs::exists(temporaryOutput, error) || error)
+        {
+            std::cerr << "world map content: temporary output must be a new directory\n";
+            return 1;
+        }
+    }
     for (const std::string& file : MapReferenceFxFiles())
     {
         const fs::path unified = kMapSourceRoot / "fx/hoi3" / file;
@@ -217,8 +245,6 @@ int main()
         return 2;
     }
 
-    const bool rewriting = EnvironmentFlagIsSet("DILLEN_REGENERATE_WORLD_MAP");
-
     adapter::ProvinceContentOptions options;
     // The demo's gameplay, asked for by name. Leaving it out emits a plain
     // map -- regions, borders, a raster and an id table -- which is what
@@ -256,9 +282,22 @@ int main()
     options.terrainGrainNoise = kMapSourceRoot / "terrain" / "test_noise.dds";
     options.terrainPoliticalRelief =
         kMapSourceRoot / "terrain" / "colormap_political.dds";
-    options.root = rewriting
+    options.root = !temporaryOutput.empty()
+        ? temporaryOutput
+        : rewriting
         ? kGameRoot
         : fs::temp_directory_path() / "dillen_world_map_check";
+    for (const auto* relative : {"components/buildings.dcomponent", "components/base_values.dcomponent"})
+    {
+        adapter::ProvinceContractSource source;
+        source.relativePath = relative;
+        if (!ReadFile(kGameRoot / "map/contracts" / relative, source.bytes))
+        {
+            std::cerr << "world map content: missing authored contract " << relative << '\n';
+            return 3;
+        }
+        options.additionalContracts.push_back(std::move(source));
+    }
     const adapter::ProvinceContentReport emitted =
         adapter::EmitProvinceContent(imported, options);
     if (!emitted)
@@ -266,6 +305,14 @@ int main()
         std::cerr << "world map content: emit failed: " << emitted.message
                   << '\n';
         return 3;
+    }
+
+    if (!temporaryOutput.empty())
+    {
+        std::cout << "World map content: EMITTED " << temporaryOutput << " ("
+                  << emitted.entities << " entities, " << emitted.relations
+                  << " relations, digest " << emitted.contentDigest << ")\n";
+        return 0;
     }
 
     if (rewriting)
@@ -311,7 +358,7 @@ int main()
     }
 
     std::error_code error;
-    fs::remove_all(options.root, error);
+    if (failures == 0) fs::remove_all(options.root, error);
 
     if (failures != 0)
     {
