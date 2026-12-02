@@ -36,6 +36,31 @@ int main()
         Require(!dillen::presentation::LoadGuiButtonStateEffect("absent_shader.fx", shader, message),
             "missing shader was silently accepted");
 
+        gui::GuiInterpreter politics;
+        Require(politics.LoadFile("Dillen-Game/presentation/interface/country_politics.gfx", message), message);
+        const auto* portrait = politics.FindSprite("GFX_empty_position");
+        Require(portrait && !portrait->effectFile.empty(), "native minister placeholder lost its FX");
+        const auto portraitFx = politics.ResolveAssetPath(portrait->effectFile, "Dillen-Game/presentation");
+        dillen::presentation::GuiButtonStateEffect interpolated;
+        Require(dillen::presentation::LoadGuiButtonStateEffect(portraitFx, interpolated, message), message);
+        for (auto visual : {gui::GuiVisualState::Up, gui::GuiVisualState::Over,
+                 gui::GuiVisualState::Down, gui::GuiVisualState::Disabled})
+        {
+            auto point = shader.Sample(visual);
+            const auto linear = interpolated.Sample(visual);
+            Require(point.sampler == gui::GuiSampler::PointWrap && linear.sampler == gui::GuiSampler::LinearWrap,
+                "native FX lost its per-draw sampler");
+            point.sampler = linear.sampler;
+            Require(point == linear, "interpolated button changed the native colour operation");
+        }
+        std::ifstream linearInput(portraitFx, std::ios::binary);
+        std::string mixed{std::istreambuf_iterator<char>(linearInput), std::istreambuf_iterator<char>()};
+        mixed.replace(mixed.find("MagFilter = Linear"), sizeof("MagFilter = Linear") - 1, "MagFilter = Point");
+        Require(!dillen::presentation::CompileGuiButtonStateEffect(mixed, interpolated, message)
+            && message.find("gui.effect_unsupported") == 0, "unverified mixed filter accepted as a known button FX");
+        Require(!dillen::presentation::LoadGuiButtonStateEffect("Dillen-Game/presentation/gfx/FX/progress.fx", interpolated, message)
+            && message.find("gui.effect_unsupported") == 0, "progress FX accepted as a button FX");
+
         gui::GuiInterpreter interpreter;
         Require(interpreter.LoadFile("Dillen-Game/presentation/interface/core.gfx", message), message);
         const auto* sprite = interpreter.FindSprite("GFX_button_standard_511");

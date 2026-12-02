@@ -15,9 +15,9 @@
 //     row sit at different heights only when one of them happens to have no
 //     tall letters.
 //
-// The face here is synthetic and monospace, so every expected position is
-// arithmetic this file states. Driving it with a real corpus font would test
-// the font more than the layout.
+// The size-based controls use a synthetic monospace face. The native box
+// probes use the production file and selected Arial14chi/Arial16chi glyph
+// metrics so their expected quads can also be checked against a GUI capture.
 //
 // Links only dillen::presentation::gui.
 #include <algorithm>
@@ -88,6 +88,88 @@ std::string Show(const gui::GuiRect& rect)
 {
     return "(" + std::to_string(rect.x) + "," + std::to_string(rect.y) + " "
         + std::to_string(rect.width) + "x" + std::to_string(rect.height) + ")";
+}
+
+void CheckNativeTextBoxes(gui::GuiInterpreter& interpreter, const fs::path& interfaceDirectory)
+{
+    std::string error;
+    if (!interpreter.LoadFile(interfaceDirectory / "country_production.gui", error)
+        || !interpreter.LoadSource("text_anchors_probe.gui", R"(
+guiTypes = { windowType = { name = anchors position = { x = 48 y = 30 } size = { x = 200 y = 100 } clipChildren = yes
+    instantTextBoxType = { name = edge position = { x = -70 y = -1 } orientation = UPPER_RIGHT
+        maxWidth = 60 maxHeight = 8 borderSize = { x = 4 y = 3 } format = centre font = Arial12 text = "0" }
+    instantTextBoxType = { name = middle position = { x = -40 y = -25 } orientation = Center
+        maxWidth = 60 maxHeight = 8 borderSize = { x = 4 y = 3 } format = centre font = Arial12 text = "0" }
+    textBoxType = { name = content position = { x = 10 y = 10 } maxWidth = 60
+        borderSize = { x = 4 y = 3 } format = right font = Arial12 text = "0" }
+    textBoxType = { name = fitted position = { x = 18 y = 58 } maxWidth = 60 maxHeight = 16
+        borderSize = { x = 4 y = 3 } format = centre font = Arial12 text = "0" }
+} })", error))
+    {
+        Check(false, "native text fixture: " + error);
+        return;
+    }
+    gui::GuiFontSource source;
+    source.face = [](std::string_view style, std::string& face, gui::GuiFontFace& metrics) {
+        face = style;
+        if (face == "Arial14chi") metrics = {16, 14};
+        else if (face == "Arial16chi") metrics = {18, 16};
+        else return false;
+        return true;
+    };
+    const gui::GuiGlyphBox trade{501, 408, 13, 14, 0, 13, 13}, smallZero{110, 0, 6, 14, 0, 14, 6};
+    const gui::GuiGlyphBox largeZero{153, 0, 9, 20, 0, 20, 9}, industry{383, 66, 15, 16, 0, 16, 15};
+    source.glyph = [&](std::string_view face, char32_t codepoint) -> const gui::GuiGlyphBox* {
+        if (face == "Arial14chi") return codepoint == U'贸' ? &trade : codepoint == U'0' ? &smallZero : nullptr;
+        if (face == "Arial16chi") return codepoint == U'工' ? &industry : codepoint == U'0' ? &largeZero : nullptr;
+        return nullptr;
+    };
+    gui::GuiLayoutContext context;
+    context.hasRootClientRect = true;
+    context.orientationUsesParentOrigin = true;
+    context.rootClientRect = {0, 0, 1600, 900};
+    const auto sameRect = [](const gui::GuiRect& first, const gui::GuiRect& second) {
+        return first.x == second.x && first.y == second.y && first.width == second.width && first.height == second.height;
+    };
+    const auto inspect = [&](const auto& commands, const char* name, const char* text,
+        const std::vector<gui::GuiRect>& expected, const gui::GuiRect* expectedClip, const gui::GuiRect* ancestor = nullptr) {
+        const auto found = std::find_if(commands.begin(), commands.end(),
+            [&](const auto& item) { return item.definition->name == name; });
+        if (found == commands.end()) { Check(false, std::string("missing native text command: ") + name); return; }
+        auto command = *found;
+        command.text = text;
+        if (ancestor) { command.clipRect = *ancestor; command.hasClipRect = true; }
+        gui::GuiTextLayoutReport report;
+        const auto placed = gui::BuildGuiTextQuads({command}, interpreter, source, report);
+        Check(placed.size() == expected.size() && !report.unresolvedFont && !report.missingGlyphs,
+            std::string(name) + " glyph count/face");
+        for (std::size_t index = 0; index < std::min(placed.size(), expected.size()); ++index)
+        {
+            const auto& quad = placed[index];
+            Check(sameRect(quad.destination, expected[index]),
+                std::string(name) + " placed " + Show(quad.destination) + ", expected " + Show(expected[index]));
+            Check(quad.hasClip == (expectedClip != nullptr) && (!expectedClip || sameRect(quad.clip, *expectedClip)),
+                std::string(name) + " clip " + Show(quad.clip));
+        }
+    };
+    const auto production = interpreter.BuildTextCommands("country_production", context);
+    const gui::GuiRect titleClip{1085, 182, 196, 32}, valueClip{1158, 182, 114, 32};
+    inspect(production, "trades_label", "贸", {{924, 563, 13, 14}}, nullptr);
+    inspect(production, "transports_value", "0", {{1134, 655, 6, 14}}, nullptr);
+    inspect(production, "energy_value", "0", {{959, 224, 6, 14}}, nullptr);
+    inspect(production, "IC_title", "工", {{1089, 182, 15, 16}}, &titleClip);
+    inspect(production, "ic_value", "0", {{1262, 178, 9, 20}}, &valueClip);
+    const gui::GuiRect ancestor{1263, 198, 20, 2}, intersection{1263, 198, 9, 2};
+    inspect(production, "ic_value", "0\n0", {{1262, 196, 9, 20}}, &intersection, &ancestor);
+    inspect(interpreter.BuildTextCommands("queue_entry", context), "ic_cost", "0", {{141, 23, 6, 14}}, nullptr);
+    const auto anchors = interpreter.BuildTextCommands("anchors", context);
+    const gui::GuiRect parent{48, 30, 200, 100}, content{58, 40, 14, 38}, fitted{66, 88, 56, 13};
+    inspect(anchors, "edge", "贸\n0", {{210, 33, 13, 14}, {213, 48, 6, 14}}, &parent);
+    inspect(anchors, "middle", "贸\n0", {{130, 59, 13, 14}, {133, 74, 6, 14}}, &parent);
+    inspect(anchors, "content", "0\n0", {{62, 43, 6, 14}, {62, 59, 6, 14}}, &content);
+    inspect(anchors, "fitted", "贸", {{90, 92, 13, 14}}, &fitted);
+    context.rootClientRect = {31, 17, 1400, 820};
+    inspect(interpreter.BuildTextCommands("country_production", context), "transports_value", "0", {{1065, 632, 6, 14}}, nullptr);
 }
 
 }
@@ -463,6 +545,7 @@ int main()
                         "tables -- the layout prefers the bitmap one, and "
                         "somebody should confirm that is still right");
                 }
+                CheckNativeTextBoxes(real, corpus.parent_path());
             }
         }
     }

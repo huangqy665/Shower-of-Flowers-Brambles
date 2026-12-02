@@ -20,23 +20,31 @@ void Require(bool condition, const std::string& message)
     if (!condition) throw std::runtime_error(message);
 }
 
-void VerifyReadouts()
+dillen::presentation_contract::PresentationAsset LoadReadoutAsset(const std::string& filename)
 {
-    namespace gui = dillen::presentation::gui;
-    const std::string path = "Dillen-Game/presentation/player/assets/status_readouts.dasset";
+    const std::string path = "Dillen-Game/presentation/player/assets/" + filename;
     std::ifstream input(path, std::ios::binary);
-    Require(static_cast<bool>(input), "status readouts declaration missing");
+    Require(static_cast<bool>(input), path + ": missing readout asset");
     const std::string bytes{std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()};
     dillen::parser::SourceBuffer source(2, path, path, bytes);
     dillen::parser::DiagnosticBag diagnostics;
     dillen::parser::ParserCursor cursor(source, diagnostics);
     dillen::parser::ParseArtifact artifact;
     Require(dillen::authoring::ParsePresentationAsset(cursor, artifact) && cursor.AtEnd() && !diagnostics.HasErrors(),
-        "status readout declaration parse failed");
+        path + ": readout declaration parse failed");
     const auto* document = artifact.As<dillen::authoring::PresentationAssetDocument>();
-    Require(document != nullptr, "status readouts are not a presentation asset");
+    Require(document != nullptr, path + ": not a presentation asset");
+    return document->value;
+}
+
+void VerifyReadouts()
+{
+    namespace gui = dillen::presentation::gui;
+    const auto status = LoadReadoutAsset("status_readouts.dasset");
+    const auto values = LoadReadoutAsset("player_values.dasset");
     gui::GuiInterpreter interpreter;
     std::string message;
+    Require(interpreter.LoadFile("Dillen-Game/presentation/interface/topbar.gfx", message), message);
     Require(interpreter.LoadFile("Dillen-Game/presentation/interface/topbar.gui", message), message);
     Require(interpreter.LoadFile("Dillen-Game/presentation/interface/alerts.gfx", message), message);
     Require(interpreter.LoadFile("Dillen-Game/presentation/interface/alerts.gui", message), message);
@@ -52,10 +60,10 @@ void VerifyReadouts()
     };
     dillen::apps::PlayerTopbarReadings readouts;
     readouts.SetLocalizer(localize);
-    readouts.Bind({document->value}, interpreter);
+    readouts.Bind({status}, interpreter);
     for (const auto* missingField : {"action", "tooltip"})
     {
-        auto invalid = document->value;
+        auto invalid = status;
         for (auto& node : invalid.content)
             if (node.key == "notice")
                 node.children.erase(std::remove_if(node.children.begin(), node.children.end(), [&](const auto& child) {
@@ -69,7 +77,7 @@ void VerifyReadouts()
     }
     for (const std::string mode : {"both", "neither", "empty", "duplicate"})
     {
-        auto invalid = document->value;
+        auto invalid = status;
         bool changed = false;
         for (auto& node : invalid.content)
             if (node.key == "notice")
@@ -105,16 +113,30 @@ void VerifyReadouts()
     };
     const auto* topbar = interpreter.FindWindow("topbar");
     Require(topbar != nullptr, "native topbar window missing");
-    for (const auto& reading : document->value.content)
+    for (const auto& reading : status.content)
     {
         if (reading.key != "reading") continue;
+        const auto name = value(reading, "name");
+        const bool split = name == "topbar.officers" || name == "topbar.diplomacy" || name == "topbar.espionage";
+        for (const auto& part : reading.children)
+            if (part.key == "part" || part.key == "tooltip_part")
+                Require(std::any_of(values.queries.begin(), values.queries.end(), [&](const auto& query) {
+                    return query.name == value(part, "query");
+                }), "readout references a query absent from the player asset");
         for (const auto* field : {"widget", "icon"})
         {
             const auto target = std::find_if(topbar->children.begin(), topbar->children.end(), [&](const auto& widget) {
                 return widget.name == value(reading, field);
             });
-            Require(target != topbar->children.end() && target->tooltipSource == value(reading, "name") + ".tooltip",
+            const bool icon = std::string_view(field) == "icon";
+            Require(target != topbar->children.end() && target->tooltipSource == name + (split && icon ? ".icon_tooltip" : ".tooltip"),
                 "native icon or number lost its declared CSV tooltip binding");
+            if (split && icon)
+                Require(target->spriteName == "GFX_" + target->name && interpreter.FindSprite(target->spriteName),
+                    "political readout lost its native sprite");
+            if (split && !icon)
+                Require(target->font == "Arial12" && target->textSource == (name == "topbar.officers" ? name + ".styled" : name),
+                    "political readout lost its native number font or text binding");
         }
     }
     gui::GuiDataRegistry data;
@@ -157,6 +179,67 @@ void VerifyReadouts()
     Require(std::any_of(readouts.Diagnostics().begin(), readouts.Diagnostics().end(), [](const auto& diagnostic) {
         return diagnostic.find("IC_NUMBER_IRO $WASTED$") != std::string::npos;
     }), "unresolved tooltip placeholder has no diagnostic");
+    {
+        auto selected = data;
+        const auto missing = status.properties.at("missing_text");
+        const auto replaceToken = [](std::string& text, std::string_view token, std::string_view replacement) {
+            const auto position = text.find(token);
+            Require(position != std::string::npos, "missing native political tooltip token");
+            text.replace(position, token.size(), replacement);
+        };
+        const auto officer = [&](double ratio, std::string number, std::string color) {
+            selected.Set("player.officers_ratio", ratio);
+            readouts.Publish(selected);
+            Require(selected.ResolveText("topbar.officers") == number && selected.ResolveText("topbar.officers.styled") == color + number,
+                "officer percentage or native threshold color is incorrect");
+        };
+        officer(0.29, "29%", "§R");
+        officer(0.499, "49%", "§R");
+        officer(0.50, "50%", "§Y");
+        officer(0.899, "89%", "§Y");
+        officer(0.90, "90%", "§G");
+        selected.Set("player.diplomacy", 4.99);
+        selected.Set("player.espionage", 0.999);
+        selected.Set("player.diplomacy_produced_milli", std::int64_t{1239});
+        selected.Set("player.officers_pool", 12.99);
+        selected.Set("player.officers_required", 8.9);
+        selected.Set("player.officers_units", std::int64_t{3});
+        for (const auto* query : {"player.diplomacy_produced_milli", "player.officers_pool", "player.officers_required", "player.officers_units"})
+            selected.Set(std::string(query) + ".available", true);
+        readouts.Publish(selected);
+        auto diplomacy = localize("DIPDETAILS_IRO");
+        replaceToken(diplomacy, "$PRODUCED$", "1.23");
+        auto officers = localize("OFFICER_NUMBER2_IRO");
+        replaceToken(officers, "$OFFICERS$", "12");
+        replaceToken(officers, "$NEED$", "8");
+        replaceToken(officers, "$DIVISIONS$", "3");
+        Require(selected.ResolveText("topbar.diplomacy") == "4" && selected.ResolveText("topbar.espionage") == "0"
+            && selected.ResolveText("topbar.diplomacy.tooltip") == diplomacy && selected.ResolveText("topbar.officers.tooltip") == officers
+            && !localize("FREE_SPIES").empty() && selected.ResolveText("topbar.espionage.tooltip") == localize("FREE_SPIES"),
+            "political number readouts do not match their native hover templates");
+        Require(selected.ResolveText("topbar.diplomacy.icon_tooltip") == localize("DIPLOINF_IRO") + "\n" + localize("DIPLOINF_DRO")
+            && selected.ResolveText("topbar.officers.icon_tooltip") == localize("OFFICERS_IRO") + "\n" + localize("OFFICERS_DRO")
+            && selected.ResolveText("topbar.espionage.icon_tooltip") == localize("ESPIONAGE_IRO") + "\n" + localize("ESPIONAGE_DRO"),
+            "political icon hover templates were confused with number details");
+        selected.Set("player.espionage", 99.999);
+        selected.Set("player.diplomacy_produced_milli", std::int64_t{0});
+        readouts.Publish(selected);
+        diplomacy = localize("DIPDETAILS_IRO");
+        replaceToken(diplomacy, "$PRODUCED$", "0.00");
+        Require(selected.ResolveText("topbar.espionage") == "99" && selected.ResolveText("topbar.diplomacy.tooltip") == diplomacy,
+            "last two-digit spy count or known zero production was lost");
+        selected.Set("player.espionage", 100.0);
+        selected.Set("player.diplomacy_produced_milli.available", false);
+        selected.Set("player.officers_ratio.available", std::string{"yes"});
+        readouts.Publish(selected);
+        Require(selected.ResolveText("topbar.espionage") == "99+" && selected.ResolveText("topbar.officers.styled") == missing
+            && !selected.ResolveBool("topbar.officers.available") && selected.ResolveText("topbar.diplomacy.tooltip") == localize("DIPDETAILS_IRO"),
+            "spy overflow, unknown officer color or stale diplomatic production was displayed incorrectly");
+        selected.Set("player.espionage.available", false);
+        readouts.Publish(selected);
+        Require(selected.ResolveText("topbar.espionage") == missing && selected.ResolveText("topbar.espionage.tooltip") == localize("FREE_SPIES"),
+            "missing spy stock retained the prior country's overflow or hid the native hover");
+    }
     data.Set("app.world", true);
     data.Set("player.pending_choices", 0);
     data.Set("player.ic_complete", true);

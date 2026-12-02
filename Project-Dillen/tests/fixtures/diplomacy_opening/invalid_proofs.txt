@@ -1,0 +1,7 @@
+relation_absent = { observer = GER target = BEL bookmark = 1936.1.4 source = fixture_conflicts_with_explicit_zero }
+relation_absent = { observer = BEL target = GER bookmark = 1936.1.5 source = fixture_absent_one }
+relation_absent = { observer = BEL target = GER bookmark = 1936.1.5 source = fixture_absent_two }
+last_war_date = { observer = ITA target = GER bookmark = 1936.1.6 source = fixture_date_one last_war_units = 0 }
+last_war_date = { observer = ITA target = GER bookmark = 1936.1.6 source = fixture_date_two last_war_units = 0 }
+last_war_none = { observer = unregistered_observer target = GER bookmark = 1936.1.7 source = fixture_unknown_observer }
+relation_absent = { observer = GER target = unregistered_target bookmark = 1936.1.8 source = fixture_unknown_target }

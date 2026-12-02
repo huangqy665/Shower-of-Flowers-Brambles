@@ -10,11 +10,20 @@ int main()
     host::StandaloneSessionConfig config;
     config.contentRoot = "Project-Dillen/tests/fixtures/native_assembly";
     config.rulesets.root = {kernel::StableRulesetId("sample.assembly.root"), "sample.assembly.root", 1};
+    config.workerThreads = 1;
     host::StandaloneSession session;
     host::StandaloneSessionReport report;
+    host::StandaloneSession::Prepared prepared;
+    const auto launch = [&](host::StandaloneSession& target) {
+        if (!prepared) return target.Start(config, report);
+        host::StandaloneStartOptions options;
+        options.nativeStateDate = config.nativeStateDate;
+        options.workerThreads = config.workerThreads;
+        return target.StartPrepared(prepared, options, report);
+    };
     const auto start = [&]()
     {
-        if (session.Start(config, report)) return true;
+        if (launch(session)) return true;
         std::cerr << report.message << '\n';
         for (const auto& diagnostic : report.diagnostics) std::cerr << diagnostic << '\n';
         return false;
@@ -45,7 +54,10 @@ int main()
         || session.World().Relations().FindByType(kernel::StableRelationTypeId("sample.assembly.target")).size() != 1) return 6;
     persistence::RuntimePersistenceService persistence;
     std::vector<std::uint8_t> saved, restored;
-    if (!persistence.Save(session.Runtime(), saved) || !start()
+    if (!persistence.Save(session.Runtime(), saved)) return 7;
+    prepared = host::StandaloneSession::Prepare(config, report);
+    host::StandaloneSession sibling;
+    if (!prepared || !launch(sibling) || !start() || &session.Catalog() != &sibling.Catalog()
         || !persistence.Save(session.Runtime(), restored) || restored != saved) return 7;
     config.nativeStateDate = parser::NativeStateDate{2, 1, 1};
     if (!start() || session.World().Entities().Size() != 3
@@ -53,8 +65,12 @@ int main()
     if (!persistence.Load(session.Runtime(), saved) || session.World().Entities().Size() != 5
         || !persistence.Save(session.Runtime(), restored) || restored != saved) return 9;
     config.nativeStateDate = parser::NativeStateDate{3, 1, 1};
-    if (session.Start(config, report) || session.IsReady()
+    if (launch(session) || session.IsReady()
         || report.status != host::StandaloneSessionStatus::NativeStateBindFailed) return 10;
+    config.nativeStateDate = parser::NativeStateDate{1, 1, 1};
+    if (!start() || !persistence.Save(session.Runtime(), restored) || restored != saved
+        || !persistence.Save(sibling.Runtime(), restored) || restored != saved) return 20;
+    sibling.Reset();
     config.nativeStateDate = parser::NativeStateDate{4, 1, 1};
     if (!start() || session.World().Entities().Size() != 1) return 11;
     const auto owner = kernel::StableEntityId(kernel::StableEntityDefinitionId(

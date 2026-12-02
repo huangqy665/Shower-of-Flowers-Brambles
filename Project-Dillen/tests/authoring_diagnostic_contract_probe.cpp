@@ -292,11 +292,13 @@ int main()
     using namespace dillen;
 
     const std::filesystem::path parserRoot =
-        "Project-Dillen/src/parser/parsers/dillen";
+    "Project-Dillen/src/parser";
     std::set<std::string> found;
     bool ok = true;
-    ScanCodes(parserRoot / "authoring_parser.cpp", found, ok);
-    ScanCodes(parserRoot / "authoring_pipeline.cpp", found, ok);
+
+    ScanCodes(parserRoot / "frontend/language_syntax.cpp",found,ok);
+    ScanCodes(parserRoot / "connector/semantic_lowering.cpp",found,ok);
+    ScanCodes(parserRoot / "connector/authoring_pipeline.cpp",found,ok);
     if (!ok)
     {
         return 1;
@@ -359,21 +361,47 @@ int main()
         enum Front { Algorithm = 0, Spawn, EntityTable, Asset, SpawnTable, Ruleset };
         Front front = Algorithm;
         std::string_view expectedSpan;
+        bool expectSuccess = false;
+        std::size_t expectedDepth = 0;
     };
     const std::string deepestEffectBlock =
         "{\n scope = { root = invocation name = deepest_scope }\n"
         " effects = { set_component_field = { component = a.c field = f value = 1 } }\n}";
-    std::string nestedEffectBlocks = deepestEffectBlock;
-    for (std::size_t depth = 0; depth < 65; ++depth)
+    const auto makeDeepSource =
+    [&deepestEffectBlock](std::size_t layers,
+                          bool useSequence = false)
     {
-        nestedEffectBlocks = "{\n scope = { root = invocation }\n blocks = { effect_block = "
-            + nestedEffectBlocks + "\n }\n}";
+    std::string source =
+        "algorithm_descriptor = { "
+        "name = a.b version = 1 backend = declarative "
+        "entry_points = { tick }\n"
+        "semantic_program = { tick = { effect_block = ";
+
+    for (std::size_t i = 0; i < layers; ++i)
+    {
+        source += useSequence
+            ? "{ scope = { root = invocation } "
+              "sequence = { effect_block = "
+            : "{ scope = { root = invocation } "
+              "blocks = { effect_block = ";
     }
+
+    source += deepestEffectBlock;
+
+    for (std::size_t i = 0; i < layers; ++i)
+    {
+        source += " } }";
+    }
+
+    source += " } } }";
+    return source;
+};
     const Case cases[] = {
-        {"dillen.authoring.semantic_effect_block_too_deep",
-         "algorithm_descriptor = { name = a.b version = 1 backend = declarative entry_points = { tick }\n"
-         " semantic_program = { tick = { effect_block = " + nestedEffectBlocks + " } } }",
-         Case::Algorithm, deepestEffectBlock},
+        {"valid.effect_block.depth_65",makeDeepSource(65),Case::Algorithm,{},true,65},
+        {"valid.effect_block.depth_500",makeDeepSource(500),Case::Algorithm,{},true,500},
+        {"valid.effect_block.depth_1024",makeDeepSource(1024),Case::Algorithm,{},true,1024},
+        {"valid.effect_sequence.depth_500",makeDeepSource(500, true),Case::Algorithm,{},true,500},
+        {"dillen.authoring.semantic_effect_block_too_deep",makeDeepSource(1025),Case::Algorithm,deepestEffectBlock},
         {"dillen.authoring.semantic_parse_failed",
          "algorithm_descriptor = { name = a.b version = 1 backend = declarative entry_points = { tick }\n"
          " semantic_program = { tick = { effect_block = { scope = { root = invocation }\n"
@@ -627,16 +655,48 @@ int main()
          "     definition = a.second } } } }",
          Case::Spawn},
     };
+    std::size_t caseIndex = 0;
 
     for (const Case& probe : cases)
     {
-        // Cases are not all algorithms any more, and a Spawn parsed by the
-        // algorithm parser would fail on its root keyword and never reach the
-        // diagnostic under test.
+        // 仅追踪深度压力测试，避免把原有诊断用例的日志淹没。
+        const bool trace =
+            (probe.expectSuccess && probe.expectedDepth >= 500)
+            || std::string_view(probe.code)
+                == "dillen.authoring.semantic_effect_block_too_deep";
+
+        // 这个哨兵必须定义在 SourceBuffer 等变量之前：
+        // C++ 局部变量按逆序析构，因此它的输出表示所有测试局部变量
+        // 已正常析构完毕；如果析构时栈溢出，该日志不会出现。
+        struct TraceAfter
+        {
+            bool enabled = false;
+            const char* message = nullptr;
+
+            ~TraceAfter()
+            {
+                if (enabled)
+                    std::cerr << "[TRACE] " << message << std::endl;
+            }
+        };
+
+        const auto traceMark = [trace](const char* message)
+        {
+            if (trace)
+                std::cerr << "[TRACE] " << message << std::endl;
+        };
+
+        TraceAfter afterCase{trace, "all case locals destroyed"};
+        std::cerr << "[CASE " << caseIndex++ << "] "
+                  << probe.code << std::endl;
+
         const bool isSpawn = probe.front == Case::Spawn;
         const bool isEntityTable = probe.front == Case::EntityTable;
         const bool isAsset = probe.front == Case::Asset;
         const bool isSpawnTable = probe.front == Case::SpawnTable;
+
+        traceMark("before SourceBuffer construction");
+        TraceAfter afterSource{trace, "SourceBuffer destroyed"};
         parser::SourceBuffer source(
             1,
             isSpawn
@@ -652,22 +712,142 @@ int main()
             probe.source,
             parser::SourceEncoding::Utf8
         );
+        traceMark("SourceBuffer constructed");
+
+        TraceAfter afterDiagnostics{trace, "DiagnosticBag destroyed"};
         parser::DiagnosticBag diagnostics;
+        traceMark("DiagnosticBag constructed");
+
+        TraceAfter afterCursor{trace, "ParserCursor destroyed"};
+        traceMark("before ParserCursor construction");
         parser::ParserCursor cursor(source, diagnostics);
+        traceMark("ParserCursor constructed");
+
+        TraceAfter afterArtifact{trace, "ParseArtifact destroyed"};
         parser::ParseArtifact artifact;
+        traceMark("ParseArtifact constructed");
+        traceMark("before front-end parse");
+
         const bool parsed = probe.front == Case::Ruleset
             ? authoring::ParseRuleset(cursor, artifact)
             : isSpawn
-            ? authoring::ParseMechanismSpawn(cursor, artifact)
-            : (isEntityTable
-                ? authoring::ParseEntityTable(cursor, artifact)
-                : (isAsset
-                    ? authoring::ParsePresentationAsset(cursor, artifact)
-                    : (isSpawnTable
-                        ? authoring::ParseSpawnTable(cursor, artifact)
-                        : authoring::ParseAlgorithmDescriptor(
-                        cursor,
-                        artifact))));
+                ? authoring::ParseMechanismSpawn(cursor, artifact)
+                : (isEntityTable
+                    ? authoring::ParseEntityTable(cursor, artifact)
+                    : (isAsset
+                        ? authoring::ParsePresentationAsset(cursor, artifact)
+                        : (isSpawnTable
+                            ? authoring::ParseSpawnTable(cursor, artifact)
+                            : authoring::ParseAlgorithmDescriptor(
+                                cursor, artifact))));
+
+        if (trace)
+            std::cerr << "[TRACE] front-end parse returned: "
+                      << (parsed ? "true" : "false")
+                      << ", errors=" << diagnostics.ErrorCount()
+                      << std::endl;
+
+        if (probe.expectSuccess)
+        {
+            if (!parsed || diagnostics.HasErrors())
+            {
+                std::cerr
+                    << "diagnostic contract: valid deep nesting rejected: "
+                    << probe.code << '\n';
+
+                for (const auto& diagnostic : diagnostics.All())
+                    std::cerr << "  " << diagnostic.code << '\n';
+
+                ++failures;
+                traceMark("invalid success case: leaving scope");
+                continue;
+            }
+
+            traceMark("before ParseArtifact::As<AlgorithmDescriptorDocument>");
+            const auto* document =
+                artifact.As<authoring::AlgorithmDescriptorDocument>();
+            traceMark("ParseArtifact::As returned");
+
+            if (!document || !document->value.semanticProgram)
+            {
+                std::cerr
+                    << "diagnostic contract: semantic IR missing: "
+                    << probe.code << '\n';
+
+                ++failures;
+                continue;
+            }
+
+            const auto& program = *document->value.semanticProgram;
+            const auto stage =
+                program.stages.find(kernel::AlgorithmEntryPoint::Tick);
+
+            if (stage == program.stages.end()
+                || stage->second.size() != 1)
+            {
+                std::cerr
+                    << "diagnostic contract: tick stage missing: "
+                    << probe.code << '\n';
+
+                ++failures;
+                continue;
+            }
+
+            const kernel::AlgorithmSemanticEffectBlock* block =
+                &stage->second.front().effectBlock;
+            std::size_t actualDepth = 0;
+            bool structureValid = true;
+            traceMark("begin iterative IR depth verification");
+
+            while (!block->blocks.empty())
+            {
+                if (block->blocks.size() != 1)
+                {
+                    structureValid = false;
+                    break;
+                }
+
+                block = &block->blocks.front();
+                ++actualDepth;
+
+                if (trace && actualDepth % 64 == 0)
+                    std::cerr << "[TRACE] IR depth reached "
+                              << actualDepth << std::endl;
+
+                if (actualDepth > probe.expectedDepth)
+                {
+                    structureValid = false;
+                    break;
+                }
+            }
+
+            if (trace)
+                std::cerr << "[TRACE] IR traversal finished, depth="
+                          << actualDepth << std::endl;
+
+            if (!structureValid
+                || actualDepth != probe.expectedDepth
+                || block->effects.size() != 1
+                || block->scope.name != "deepest_scope")
+            {
+                std::cerr
+                    << "diagnostic contract: deep IR structure mismatch: "
+                    << probe.code
+                    << " expected=" << probe.expectedDepth
+                    << " actual=" << actualDepth << '\n';
+
+                ++failures;
+                continue;
+            }
+
+            // 使用 std::cerr + std::endl 强制刷新，避免 CTest 缓冲
+            // stdout，让已完成的解析被误判为解析期间崩溃。
+            std::cerr << "[PASS] " << probe.code
+                      << " depth=" << actualDepth << std::endl;
+            traceMark("success case: about to destroy local objects");
+            continue;
+        }
+
         bool sawCode = false;
         for (const parser::Diagnostic& diagnostic : diagnostics.All())
         {
@@ -676,31 +856,50 @@ int main()
                 sawCode = true;
                 if (!probe.expectedSpan.empty())
                 {
-                    const auto expectedOffset = probe.source.find(probe.expectedSpan);
-                    const auto matchesLocation = [&](const parser::SourceLocation& location,
-                        std::size_t expectedPosition) {
-                        if (location.source != source.Id() || location.offset != expectedPosition
-                            || expectedPosition > probe.source.size()) return false;
-                        const std::string_view prefix(probe.source.data(), expectedPosition);
+                    const auto expectedOffset =
+                        probe.source.find(probe.expectedSpan);
+                    const auto matchesLocation =
+                        [&](const parser::SourceLocation& location,
+                            std::size_t expectedPosition)
+                    {
+                        if (location.source != source.Id()
+                            || location.offset != expectedPosition
+                            || expectedPosition > probe.source.size())
+                        {
+                            return false;
+                        }
+
+                        const std::string_view prefix(
+                            probe.source.data(), expectedPosition);
                         const auto lastNewline = prefix.rfind('\n');
-                        return location.line == 1 + std::count(prefix.begin(), prefix.end(), '\n')
+                        return location.line == 1 + std::count(
+                            prefix.begin(), prefix.end(), '\n')
                             && location.column == expectedPosition + 1
-                                - (lastNewline == std::string_view::npos ? 0 : lastNewline + 1);
+                                - (lastNewline == std::string_view::npos
+                                    ? 0 : lastNewline + 1);
                     };
+
                     if (parsed || diagnostics.ErrorCount() != 1
-                        || diagnostic.severity != parser::DiagnosticSeverity::Error
+                        || diagnostic.severity
+                            != parser::DiagnosticSeverity::Error
                         || expectedOffset == std::string::npos
-                        || !matchesLocation(diagnostic.span.begin, expectedOffset)
-                        || !matchesLocation(diagnostic.span.end, expectedOffset + probe.expectedSpan.size())
+                        || !matchesLocation(
+                            diagnostic.span.begin, expectedOffset)
+                        || !matchesLocation(
+                            diagnostic.span.end,
+                            expectedOffset + probe.expectedSpan.size())
                         || source.Slice(diagnostic.span) != probe.expectedSpan)
                     {
-                        std::cerr << "diagnostic contract: expected one rejection at the exact source span for "
-                                  << probe.code << '\n';
+                        std::cerr
+                            << "diagnostic contract: expected one rejection "
+                               "at the exact source span for "
+                            << probe.code << '\n';
                         ++failures;
                     }
                 }
             }
         }
+
         if (parsed && !sawCode)
         {
             std::cerr << "diagnostic contract: source parsed cleanly but "
@@ -712,12 +911,12 @@ int main()
             std::cerr << "diagnostic contract: expected " << probe.code
                       << " but got:";
             for (const parser::Diagnostic& diagnostic : diagnostics.All())
-            {
                 std::cerr << ' ' << diagnostic.code;
-            }
             std::cerr << '\n';
             ++failures;
         }
+
+        traceMark("diagnostic case: about to destroy local objects");
     }
 
     {

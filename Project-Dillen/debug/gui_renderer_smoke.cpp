@@ -251,6 +251,45 @@ int main()
     }
 
     {
+        const std::vector<std::uint8_t> ramp{0, 0, 0, 255, 255, 255, 255, 255};
+        Check(renderer.UploadTexture("point-page", 2, 1, ramp, message), message);
+        Check(renderer.UploadTexture("linear-page", 2, 1, ramp, message, true), message);
+        const auto rampSize = [](std::string_view name, int& width, int& height) {
+            width = 2; height = 1;
+            return name == "point-page" || name == "linear-page";
+        };
+        using Sampler = gui::GuiSampler;
+        const Sampler sequence[] = {Sampler::TextureDefault, Sampler::LinearWrap, Sampler::PointWrap, Sampler::TextureDefault};
+        std::vector<gui::GuiDrawQuad> draws;
+        for (int row = 0; row < 2; ++row)
+            for (int column = 0; column < 4; ++column)
+            {
+                auto sample = quad;
+                sample.texture = row == 0 ? "point-page" : "linear-page";
+                sample.source = {0, 0, 2, 1};
+                sample.destination = {16 * column, 16 * row, 16, 16};
+                sample.effect.sampler = sequence[column];
+                draws.push_back(sample);
+            }
+        auto reduced = draws[1];
+        reduced.destination = {0, 32, 1, 1};
+        draws.push_back(reduced);
+        const auto sampled = gui::BuildGuiVertices(draws, rampSize);
+        Check(sampled.batches.size() == draws.size(), "same texture with different sampler merged into one batch");
+        renderer.Draw(sampled, kWidth, kHeight, report);
+        for (int row = 0; row < 2; ++row)
+            for (int column = 0; column < 4; ++column)
+            {
+                const bool linear = column == 1 || (row == 1 && column != 2);
+                const auto pixel = ReadAt(16 * column + 7, 16 * row + 8, kWidth, kHeight);
+                Check(Near(pixel.r, linear ? 112 : 0), "per-draw magnification or the uploaded page default leaked: " + Show(pixel));
+            }
+        Check(Near(ReadAt(16, 8, kWidth, kHeight).r, 112) && Near(ReadAt(0, 24, kWidth, kHeight).r, 0),
+            "native linear wrap and the font-style default clamp were not distinct at the edge");
+        Check(Near(ReadAt(0, 32, kWidth, kHeight).r, 128), "native minification did not interpolate both texels");
+    }
+
+    {
         auto shaded = quad;
         shaded.effect.additive = {0.1f, 0.1f, 0.1f, 0.0f};
         renderer.Draw(gui::BuildGuiVertices({shaded}, pageSize), kWidth, kHeight, report);

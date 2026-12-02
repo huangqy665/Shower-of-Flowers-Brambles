@@ -173,6 +173,24 @@ int main()
             "a 16-bit TGA was accepted");
     }
 
+    {
+        auto indexed = Header(2, 1, 8, 1);
+        indexed[1] = 1;
+        indexed[3] = 5;
+        indexed[5] = 2;
+        indexed[7] = 24;
+        indexed.insert(indexed.end(), {30, 20, 10, 60, 50, 40, 5, 6});
+        const auto decoded = presentation::DecodeTga(indexed);
+        Check(decoded && decoded.rgba == std::vector<std::uint8_t>{10, 20, 30, 255, 40, 50, 60, 255},
+            "indexed portrait did not respect the palette origin or BGR order");
+        indexed[2] = 9;
+        indexed[indexed.size() - 2] = 0x81;
+        const auto repeated = presentation::DecodeTga(indexed);
+        Check(repeated && repeated.rgba == std::vector<std::uint8_t>{40, 50, 60, 255, 40, 50, 60, 255},
+            "indexed RLE portrait did not repeat its palette entry");
+        indexed.back() = 4;
+        Check(!presentation::DecodeTga(indexed), "invalid portrait palette index was accepted");
+    }
     if (failures != 0)
     {
         std::cerr << "tga image: " << failures << " failure(s)\n";

@@ -48,7 +48,7 @@ std::shared_ptr<parser::NativeSourceDocument> ParseHistory(
         parser::kSourceLayoutParser
     );
     parser::ParseArtifact layoutArtifact;
-    const parser::SourceBuffer layoutSource(
+    const auto layoutSource = std::make_shared<const parser::SourceBuffer>(
         821, "sample/source_layout.dsource",
         "sample/source_layout.dsource",
         stateDeclaration.empty() ? R"(source_layout = {
@@ -97,7 +97,7 @@ std::shared_ptr<parser::NativeSourceDocument> ParseHistory(
     parser::ParserRegistry parsers;
     if (!bindings || !parser::RegisterNativeSourceBindings(
             *bindings, templates, parsers, diagnostics)) return {};
-    const parser::SourceBuffer source(
+    const auto source = std::make_shared<const parser::SourceBuffer>(
         822, "sample/actor.txt", std::move(physicalPath),
         std::move(body)
     );
@@ -175,6 +175,12 @@ bool BuildCatalog(
     numbers.listElementKind = kernel::MechanismValueKind::Integer;
     numbers.defaultValue = kernel::MechanismValue(kernel::MechanismValue::List{});
     state.fields.push_back(std::move(numbers));
+    kernel::MechanismFieldSchema records;
+    records.name = "records";
+    records.kind = kernel::MechanismValueKind::List;
+    records.listElementKind = kernel::MechanismValueKind::Object;
+    records.defaultValue = kernel::MechanismValue(kernel::MechanismValue::List{});
+    state.fields.push_back(std::move(records));
     kernel::MechanismFieldSchema origin;
     origin.name = "origin";
     origin.kind = kernel::MechanismValueKind::Object;
@@ -391,6 +397,69 @@ bool TestStructuredState(const kernel::FrozenRuntimeCatalog& catalog)
         || std::get<kernel::ComponentSetFieldCommand>(writes[0].command.payload)
             .value != Value(Value::List{
                 Value(std::int64_t{1}), Value(std::int64_t{-2})})) return false;
+    return true;
+}
+
+bool TestRecordList(const kernel::FrozenRuntimeCatalog& catalog)
+{
+    using Value = kernel::MechanismValue;
+    const std::string prefix =
+        "subject_type = sample.actor identity_component = sample.identity identity_field = code "
+        "identity_prefix_bytes = 3 date_format = ymd_dots precedence = baseline_then_chronological "
+        "field = { source = note component = sample.state target = ";
+    const std::string declaration = prefix + "records operation = append_record record_date_member = day }";
+    parser::DiagnosticBag diagnostics;
+    const auto document = ParseHistory("sample/ABC.txt", R"(
+        1936.1.2 = { note = { tag = later } }
+        1936.1.1 = { note = { tag = "first" } note = { tag = 007 extra = yes } }
+        note = { tag = base }
+        1936.1.1 = { note = { tag = "first" } }
+    )", diagnostics, declaration);
+    if (!document) return false;
+    const Value firstDay(Value::List{Value(std::int64_t{1936}), Value(std::int64_t{1}), Value(std::int64_t{1})});
+    const Value secondDay(Value::List{Value(std::int64_t{1936}), Value(std::int64_t{1}), Value(std::int64_t{2})});
+    const Value base(Value::Object{{"tag", Value("base")}});
+    const Value first(Value::Object{{"tag", Value("first")}, {"day", firstDay}});
+    const Value second(Value::Object{{"tag", Value("007")}, {"extra", Value("yes")}, {"day", firstDay}});
+    const Value later(Value::Object{{"tag", Value("later")}, {"day", secondDay}});
+    std::vector<authoring::BoundNativeStateWrite> writes;
+    const auto matches = [&](parser::NativeStateDate date, Value::List expected)
+    {
+        return authoring::BindNativeStateWrites(*document, catalog, date, writes, diagnostics)
+            && !diagnostics.HasErrors() && writes.size() == expected.size()
+            && std::get<kernel::ComponentSetFieldCommand>(writes.back().command.payload).value == Value(std::move(expected));
+    };
+    if (!matches({1935, 12, 31}, {base}) || !matches({1936, 1, 2}, {base, first, second, first, later})
+        || !matches({1936, 1, 1}, {base, first, second, first})) return false;
+    const auto named = ParseHistory("sample/ABC.txt", R"(
+        1936.1.2 = { drop = x drop = absent }
+        note = x
+        1936.1.1 = { note = y note = x }
+    )", diagnostics, prefix + "records operation = append_record record_value_member = name record_date_member = day } "
+        "field = { source = drop component = sample.state target = records operation = remove_first_record record_value_member = name }");
+    const Value undated(Value::Object{{"name", Value("x")}});
+    const Value datedX(Value::Object{{"name", Value("x")}, {"day", firstDay}});
+    const Value datedY(Value::Object{{"name", Value("y")}, {"day", firstDay}});
+    if (!named || !authoring::BindNativeStateWrites(*named, catalog, {1936, 1, 2}, writes, diagnostics) || writes.empty()
+        || std::get<kernel::ComponentSetFieldCommand>(writes.back().command.payload).value != Value(Value::List{datedY, datedX})
+        || !authoring::BindNativeStateWrites(*named, catalog, {1936, 1, 1}, writes, diagnostics) || writes.empty()
+        || std::get<kernel::ComponentSetFieldCommand>(writes.back().command.payload).value != Value(Value::List{undated, datedY, datedX})) return false;
+    for (const std::string body : {"note = bad", "note = { tag = { nested = value } }",
+             "note = { tag = first tag = second }", "note = { day = collision }"})
+    {
+        parser::DiagnosticBag invalidDiagnostics;
+        const auto invalid = ParseHistory("sample/ABC.txt", "note = { tag = valid } " + body, invalidDiagnostics, declaration);
+        if (!invalid || authoring::BindNativeStateWrites(*invalid, catalog, {1936, 1, 1}, writes, invalidDiagnostics)
+            || !invalidDiagnostics.HasErrors() || !writes.empty()) return false;
+    }
+    for (const std::string target : {"numbers", "settings"})
+    {
+        parser::DiagnosticBag invalidDiagnostics;
+        const auto invalid = ParseHistory("sample/ABC.txt", "1937.1.1 = { note = { tag = later } }",
+            invalidDiagnostics, prefix + target + " operation = append_record }");
+        if (!invalid || authoring::BindNativeStateWrites(*invalid, catalog, {1936, 1, 1}, writes, invalidDiagnostics)
+            || !HasCode(invalidDiagnostics, "native_state.record_schema_invalid") || !writes.empty()) return false;
+    }
     return true;
 }
 
@@ -780,6 +849,11 @@ int main()
     {
         std::cerr << "Structured state or cross-document conflict contract failed\n";
         return 11;
+    }
+    if (!TestRecordList(catalog))
+    {
+        std::cerr << "Dated record list initialization failed\n";
+        return 27;
     }
     if (!TestRelationInitialization())
     {

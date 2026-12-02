@@ -48,7 +48,35 @@ bool CheckResourceStockpileInitialization()
     files["components/identity.dcomponent"] = R"(
         component_schema = { name = sample.resource.identity version = 1 fields = {
             field = { name = code kind = string required = yes }
+            field = { name = checkpoint kind = boolean required = yes default = no }
+            field = { name = preview_events kind = list required = yes default = { list = {} } }
+            field = { name = play_events kind = list required = yes default = { list = {} } }
         } }
+    )";
+    files["initialization/checkpoint.dsource"] = R"(
+        source_layout = { binding = {
+            name = sample.resource.checkpoint pattern = initialization/checkpoint.txt content_type = sample.resource.checkpoint
+            interaction = { namespace = sample.resource.stage item_path = initializer identity = field:id subject_type = dillen.country
+                predicate = trigger commit_predicate = trigger unguarded_invocation_field = invoke unguarded_invocation_value = explicit effect = effect }
+            operator = { name = mark_checkpoint role = effect argument_type = boolean operation = set_component_field
+                component = sample.resource.identity field = checkpoint }
+        } binding = {
+            name = sample.resource.commands pattern = commands/unused.txt content_type = sample.resource.commands
+            operator = { name = change_marked role = effect argument_type = boolean body = {
+                scope = { root = current name = country required_entity_type = dillen.country }
+                minimum_matches = 1 require_trigger = yes
+                trigger = { compare = { left = { field = { source = component component = sample.resource.identity name = checkpoint context = country } } op = eq right = yes } }
+                sequence = { set_component_field = { target = country component = sample.resource.identity field = checkpoint value = "$argument" } }
+            } }
+            operator = { name = change role = effect argument_type = boolean body = {
+                scope = { root = current }
+                sequence = { apply_effect = { library = sample.resource.commands operator = change_marked target = current argument = "$argument" } }
+            } }
+        } }
+    )";
+    files["initialization/checkpoint.txt"] = R"(
+        initializer = { id = checkpoint invoke = explicit effect = { mark_checkpoint = yes } }
+        samples = { preview = { effect = { mark_checkpoint = no } } play = { effect = { mark_checkpoint = yes } } }
     )";
     files["static/definitions/calendar.dstatic"] = R"(
         static_definition = { name = sample.resource.calendar type = dillen.calendar.definition schema_version = 1 fields = {
@@ -97,6 +125,10 @@ bool CheckResourceStockpileInitialization()
                 subject_type = dillen.country identity_component = sample.resource.identity identity_field = code identity_source_field = id
                 date_format = ymd_dots precedence = baseline_then_chronological
                 provenance_component = dillen.source.initialization provenance_field = history
+                field = { source = preview_event component = sample.resource.identity target = preview_events operation = append_record record_value_member = name
+                    replay_content_type = sample.resource.checkpoint replay_group = samples replay_effect = effect replay_after = sample.resource.stage::checkpoint }
+                field = { source = play_event component = sample.resource.identity target = play_events operation = append_record record_value_member = name
+                    replay_content_type = sample.resource.checkpoint replay_group = samples replay_effect = effect replay_after = dillen.country.resource_initialization::initialize }
     )" + countryFields + R"(
             } }
             binding = { name = sample.resource.province pattern = history/provinces/*.txt content_type = sample.resource.province mode = document state = {
@@ -108,7 +140,7 @@ bool CheckResourceStockpileInitialization()
                 relation = { source = owner type = dillen.country.owns_region direction = incoming operation = set
                     entity_type = dillen.country identity_component = sample.resource.identity identity_field = code }
     )" + provinceFields + " } } }";
-    files["history/countries/a.txt"] = "id = a energy = 0.0 supplies = 8.5 money = 2.0";
+    files["history/countries/a.txt"] = "id = a energy = 0.0 supplies = 8.5 money = 2.0 preview_event = preview play_event = play";
     files["history/countries/b.txt"] = "id = b fuel = 0.0";
     files["history/countries/c.txt"] = "id = c metal = 55.0";
     files["history/countries/d.txt"] = "id = d";
@@ -122,10 +154,11 @@ bool CheckResourceStockpileInitialization()
                 dillen.map.base_values = 1 dillen.source.initialization = 1 dillen.world.clock = 1 dillen.country.resource_initialization = 1 }
             required_relations = { dillen.country.controls_region = 1 dillen.country.owns_region = 1 }
             required_static_definitions = { all = yes } required_entity_definitions = { all = yes } required_relation_definitions = { all = yes }
-            required_context_programs = { dillen.country.resource_initialization::initialize }
+            required_context_programs = { sample.resource.stage::checkpoint dillen.country.resource_initialization::initialize }
             initial_entity_components = { attach = { source_package = sample.resource.package entity_type = dillen.country
                 component = dillen.country.resource_initialization schema_version = 1 } }
-            initial_world_programs = { program = { name = dillen.country.resource_initialization::initialize
+            initial_world_programs = { program = { name = sample.resource.stage::checkpoint entity_type = dillen.country instruction_budget = 512 }
+                program = { name = dillen.country.resource_initialization::initialize
                 entity_type = dillen.world.state instruction_budget = 200000 } }
         }
     )";
@@ -253,6 +286,85 @@ bool CheckResourceStockpileInitialization()
     persistence::RuntimePersistenceService persistence;
     std::vector<std::uint8_t> baseline, altered, restored, unchanged;
     if (!persistence.Save(session.Runtime(), baseline)) return false;
+    {
+        host::StandaloneSession preview;
+        if (preview.HasDeferredInitialization() || preview.FinishInitialization(report)) return false;
+        auto frozenConfig = config;
+        frozenConfig.nativeSourceRetention = host::NativeSourceRetention::Interactions;
+        frozenConfig.requireNativeSemanticBinding = false;
+        frozenConfig.rulesets.nativeCommandGroups = {
+            {"sample.resource.checkpoint", "sample.resource.stage", "sample.resource.commands", {"change"}}
+        };
+        frozenConfig.workerThreads = 1;
+        auto prepared = host::StandaloneSession::Prepare(frozenConfig, report);
+        host::StandaloneStartOptions options;
+        options.nativeStateDate = config.nativeStateDate;
+        options.worldClock = config.worldClock;
+        options.workerThreads = 1;
+        options.progress = config.progress;
+        options.pauseAfterInitialProgram = "sample.resource.stage::absent";
+        if (!prepared || preview.StartPrepared(prepared, options, report) || preview.IsReady()
+            || report.status != host::StandaloneSessionStatus::InvalidConfiguration) return false;
+        const auto historyFile = fixture.path / "history/countries/a.txt";
+        const auto detachedHistory = fixture.path / "detached-history";
+        std::filesystem::rename(historyFile, detachedHistory);
+        options.pauseAfterInitialProgram = "dillen.country.resource_initialization::initialize";
+        if (!preview.StartPrepared(prepared, options, report) || preview.HasDeferredInitialization()
+            || !persistence.Save(preview.Runtime(), restored) || restored != baseline) return false;
+        options.pauseAfterInitialProgram = "sample.resource.stage::checkpoint";
+        if (!preview.StartPrepared(prepared, options, report)) return false;
+        const auto identity = kernel::StableComponentTypeId("sample.resource.identity");
+        const auto marker = preview.Catalog().ResolveComponentFieldSlot(identity, 1, "checkpoint");
+        if (!marker) return false;
+        kernel::WorldTransaction edit;
+        edit.commands.push_back(kernel::WorldCommand::SetComponentField(country("b"), identity, *marker, Value(false)));
+        if (!preview.Runtime().ApplyImmediate(edit, 0) || preview.FinishInitialization(report) || preview.IsReady()) return false;
+        progressPhases.clear();
+        if (!preview.StartPrepared(prepared, options, report) || !preview.IsReady() || !preview.HasDeferredInitialization()) return false;
+        for (const std::string phase : {"source_layouts", "parse_content", "resolve_and_freeze", "build_world",
+                "initialize_program: dillen.country.resource_initialization::initialize"})
+            if (std::find(progressPhases.begin(), progressPhases.end(), phase) != progressPhases.end()) return false;
+        prepared.reset();
+        const auto previewField = [&](const std::string& code, const std::string& component, const std::string& field, const Value& expected) {
+            const auto type = kernel::StableComponentTypeId(component);
+            const auto slot = preview.Catalog().ResolveComponentFieldSlot(type, 1, field);
+            const auto* record = preview.World().Components().Find(country(code), type);
+            return slot && record && record->values[slot->value] == expected;
+        };
+        const auto* runtime = &preview.Runtime();
+        const auto* worldInstance = &preview.World();
+        if (!previewField("b", "sample.resource.identity", "checkpoint", Value(true))
+            || !previewField("a", "sample.resource.identity", "checkpoint", Value(false))
+            || !previewField("a", "dillen.country.resource_initialization", "initialized", Value(false))
+            || !preview.FinishInitialization(report) || preview.HasDeferredInitialization()
+            || !previewField("a", "sample.resource.identity", "checkpoint", Value(true))
+            || &preview.Runtime() != runtime || &preview.World() != worldInstance
+            || !persistence.Save(preview.Runtime(), restored) || restored != baseline
+            || !preview.FinishInitialization(report)
+            || !persistence.Save(preview.Runtime(), unchanged) || unchanged != baseline) return false;
+        for (const auto& document : preview.NativeSources())
+            if (!document->Operators().empty()) return false;
+        const auto* command = preview.FindNativeEffectCommand("sample.resource.commands", "change");
+        if (!command || preview.FindNativeEffectCommand("sample.resource.commands", "change_marked")
+            || session.FindNativeEffectCommand("sample.resource.commands", "change")) return false;
+        kernel::AlgorithmSemanticBuildReport build;
+        kernel::AlgorithmSemanticContextTransaction transaction;
+        if (authoring::ResolveNativeEffectCommand(*command, {Value(std::int64_t{1})}, preview.Catalog(), transaction, build)
+            || transaction.resolved || !authoring::ResolveNativeEffectCommand(*command, {Value(false)}, preview.Catalog(), transaction, build))
+            return false;
+        runtime::SemanticEffectArguments input;
+        input.subject = runtime::SemanticScopeSubject{kernel::AlgorithmSemanticScopeSubjectKind::Entity,
+            kernel::StableEntityTypeId("dillen.country").value, country("a").value, {}};
+        kernel::AlgorithmExecutionPolicy policy;
+        policy.instructionBudget = 512;
+        const auto apply = [&] { return preview.Runtime().ApplySemanticTransaction(transaction, input, preview.World().Tick(), policy); };
+        const auto changed = apply();
+        if (!changed || !changed.commit || !changed.commit->Changed() || !previewField("a", "sample.resource.identity", "checkpoint", Value(false)))
+            return false;
+        const auto revision = preview.World().Revision();
+        if (apply().status != runtime::SemanticTransactionStatus::EffectsRejected || preview.World().Revision() != revision) return false;
+        std::filesystem::rename(detachedHistory, historyFile);
+    }
     runtime::SemanticEffectArguments arguments;
     arguments.subject = runtime::SemanticScopeSubject{kernel::AlgorithmSemanticScopeSubjectKind::Entity,
         kernel::StableEntityTypeId("dillen.world.state").value, world.value, {}};

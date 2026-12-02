@@ -1,0 +1,10 @@
+static_definition = {
+    type = dillen.diplomacy.history_interval schema_version = 1
+    name = dillen.diplomacy.relation_history.fixture_positive
+    fields = {
+        kind = relation first = GER second = BEL
+        start = { list = { 1935 1 1 } } start_text = "1935.1.1"
+        end = { list = { 1936 1 9 } } end_text = "1936.1.9"
+        source_order = 0 value = 0.0
+    }
+}

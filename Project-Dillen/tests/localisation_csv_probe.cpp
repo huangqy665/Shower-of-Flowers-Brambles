@@ -63,6 +63,12 @@ int main()
         Require(!dillen::presentation::DecodeEncodedText("\xff", "UTF-8", text), "invalid UTF-8 was accepted");
 #ifdef _WIN32
         Require(dillen::presentation::DecodeEncodedText("\xc4\xe3\xba\xc3", "GBK", text) && text == "你好", "declared GBK did not convert to UTF-8");
+        Write(root / "markup.csv", "offer;\xa7Y$ACTOR$\xa7! \xd1\xa7Y\ninvalid;\xa7 \n");
+        Write(root / "order.tsv", "File\tEncoding\nmarkup.csv\tGBK\n");
+        Write(root / "exclude.tsv", "File\tKey\n");
+        Require(catalog.Load(root, root / "order.tsv", root / "exclude.tsv", message)
+            && catalog.Find("offer") && catalog.Find("offer")->valid && catalog.Find("offer")->text == "§Y$ACTOR$§! 学Y"
+            && catalog.Find("invalid") && !catalog.Find("invalid")->valid, "GBK formatting controls must not consume character trail bytes or mask invalid input");
 #endif
         Cleanup(root);
         std::cout << "Localisation CSV: passed (encoding, ordered last-wins, exclusions, CSV fields, byte provenance, strict invalid values)\n";

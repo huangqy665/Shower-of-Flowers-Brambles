@@ -57,7 +57,7 @@ bool CheckInitializerRuntimeLifetime()
             && !session.NativeSources().empty()
             && !session.AuthoringSourceMap().Documents().empty();
         for (const auto& document : session.NativeSources())
-            valid = valid && document && session.AuthoringSourceMap().FindDocument(document->source.Id());
+            valid = valid && document && session.AuthoringSourceMap().FindDocument(document->source->Id());
     };
     host::StandaloneSessionReport report;
     if (!session.Start(config, report) || !valid || !initializerObserved

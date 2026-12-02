@@ -1,0 +1,27 @@
+source_layout = {
+    binding = {
+        name = fixture.opening.repeat pattern = repeat_opening.txt
+        content_type = fixture.initialization mode = document text_encoding = UTF-8
+        interaction = {
+            namespace = fixture.opening item_path = initializer identity = field:id subject_type = dillen.world.state
+            predicate = trigger commit_predicate = trigger unguarded_invocation_field = invoke unguarded_invocation_value = explicit effect = effect
+        }
+        operator = { name = publish_again role = effect argument_type = boolean body = {
+            scope = { root = current name = world required_entity_type = dillen.world.state }
+            sequence = {
+                effect_block = {
+                    scope = { root = entity_type type = dillen.diplomacy.dispatch_pair name = directed filters = {
+                        compare = { left = { object_contains = { object = { field = { source = component component = dillen.diplomacy.dispatch_window name = standing context = directed } } key = history_value } } op = eq right = yes }
+                    } }
+                    minimum_matches = 1 maximum_matches = 1
+                    sequence = {
+                        set_component_field = { target = directed component = dillen.diplomacy.dispatch_window field = standing value = {
+                            object_set = { object = { field = { source = component component = dillen.diplomacy.dispatch_window name = standing context = directed } } key = value value = 47.0 }
+                        } }
+                    }
+                }
+                invoke_context = { namespace = dillen.diplomacy.opening_evidence identity = initialize target = world }
+            }
+        } }
+    }
+}

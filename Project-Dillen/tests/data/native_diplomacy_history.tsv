@@ -1,0 +1,22 @@
+# --history-check expectations only. Start a fresh native world for each bookmark.
+# Sources: Dillen-Game/history/diplomacy/relation.txt and NAPs.txt. No opening_evidence.txt or fixture overlay.
+# Bookmark, subject kind, source ID, component/program/relation, field/predicate/target, member, expected.
+1933.1.1	country	GER	dillen.source.initialization	history	/opening_relation/ITA	missing
+1933.1.1	country-pair	GER	dillen.diplomacy.opening_evidence::pair	relation_absent	ITA	no
+1936.1.1	country	GER	dillen.source.initialization	history	/opening_relation/ITA/event	start
+1936.1.1	country	GER	dillen.source.initialization	history	/opening_relation/ITA/value	200
+1936.1.1	country	SOV	dillen.source.initialization	history	/opening_relation/CHI/value	100
+1936.1.1	country	ITA	dillen.source.initialization	history	/opening_relation/GER	missing
+1936.1.1	country	CHI	dillen.source.initialization	history	/opening_relation/SOV	missing
+1936.1.1	country-pair	ITA	dillen.diplomacy.opening_evidence::pair	relation_absent	GER	no
+1936.1.1	outgoing	GER	dillen.diplomacy.non_aggression	SOV	-	no
+1939.8.23	outgoing	GER	dillen.diplomacy.non_aggression	SOV	-	yes
+1939.8.23	outgoing	SOV	dillen.diplomacy.non_aggression	GER	-	yes
+1939.8.23	country	GER	dillen.source.initialization	history	/opening_relation/SOV	missing
+1941.6.22	outgoing	GER	dillen.diplomacy.non_aggression	SOV	-	no
+1941.6.22	outgoing	SOV	dillen.diplomacy.non_aggression	GER	-	no
+1944.1.1	country-pair	GER	dillen.diplomacy.opening_evidence::pair	relation_found	ITA	yes
+1944.1.1	country	GER	dillen.source.initialization	history	/opening_relation/ITA/event	end
+1944.1.1	country	GER	dillen.source.initialization	history	/opening_relation/ITA/value	0
+1944.1.1	country	SOV	dillen.source.initialization	history	/opening_relation/CHI/event	end
+1944.1.1	country	SOV	dillen.source.initialization	history	/opening_relation/CHI/value	0

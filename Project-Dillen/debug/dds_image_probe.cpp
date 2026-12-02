@@ -1,14 +1,21 @@
+#include <algorithm>
 #include <array>
 #include <cctype>
 #include <cstdint>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
+#include <iterator>
+#include <map>
+#include <set>
 #include <string>
 #include <vector>
 
 #include "dds_image.hpp"
+#include "gui_interpreter.hpp"
+#include "syntax_parser.hpp"
 
-// The DDS decoder: BC1, BC2, BC3 and uncompressed, on the real corpus and on
+// The DDS decoder: BC1, BC2, BC3, uncompressed RGB and P8, on the real corpus and on
 // hand-built surfaces.
 //
 // It began as BC2 alone, for the map source's baked colour map, and grew to
@@ -38,6 +45,7 @@ using namespace dillen;
 
 const fs::path kColormap =
     "Dillen-Game/map/source/terrain/colormap_no_shadow.dds";
+constexpr std::size_t kCorpusDdsCount = 4147;
 
 int failures = 0;
 
@@ -50,7 +58,7 @@ void Check(bool condition, const std::string& what)
     }
 }
 
-// FNV-1a over a decoded surface. Used to pin BC2's output byte for byte.
+// FNV-1a over a decoded surface. Used to pin BC2 and the P8 research icons.
 std::uint64_t Fnv(const std::vector<std::uint8_t>& bytes)
 {
     std::uint64_t hash = 1469598103934665603ull;
@@ -166,6 +174,134 @@ std::string Show(const std::array<int, 4>& rgba)
 {
     return std::to_string(rgba[0]) + "," + std::to_string(rgba[1]) + ","
         + std::to_string(rgba[2]) + "," + std::to_string(rgba[3]);
+}
+
+void CheckPaletteIndices()
+{
+    constexpr std::size_t surface = 0x480u;
+    auto bytes = Header(3, 2, 2);
+    WriteU32(bytes.data() + 4, 124u);
+    WriteU32(bytes.data() + 8, 0xa1007u);
+    WriteU32(bytes.data() + 20, 6u);
+    WriteU32(bytes.data() + 76, 32u);
+    WriteU32(bytes.data() + 80, 0x20u);
+    WriteU32(bytes.data() + 88, 8u);
+    WriteU32(bytes.data() + 108, 0x401008u);
+    bytes.resize(surface);
+    WriteU32(bytes.data() + 128u, 0xffa92713u);
+    WriteU32(bytes.data() + 128u + 4u * 0x80u, 0x00248152u);
+    WriteU32(bytes.data() + 128u + 4u * 0xffu, 0x7a3108c4u);
+    bytes.insert(bytes.end(), {0, 0xff, 0x80, 0x80, 0, 0xff, 0x52});
+    const std::vector<std::uint8_t> expected = {
+        0x13, 0x27, 0xa9, 0xff,  0xc4, 0x08, 0x31, 0x7a,  0x52, 0x81, 0x24, 0,
+        0x52, 0x81, 0x24, 0,     0x13, 0x27, 0xa9, 0xff,  0xc4, 0x08, 0x31, 0x7a
+    };
+    const auto tight = presentation::DecodeDds(bytes);
+    Check(tight && tight.width == 3 && tight.height == 2 && tight.rgba == expected,
+        "P8 level 0 must use unsigned indices and straight RGBA, not LINEARSIZE as row pitch: "
+            + tight.message);
+
+    WriteU32(bytes.data() + 8, 0x2100fu);
+    WriteU32(bytes.data() + 20, 4u);
+    bytes.resize(surface);
+    bytes.insert(bytes.end(), {0, 0xff, 0x80, 0x52, 0x80, 0, 0xff, 0x52, 0x52});
+    const auto padded = presentation::DecodeDds(bytes);
+    Check(padded && padded.rgba == expected,
+        "P8 DDSD_PITCH must skip row padding and not consume mip 1: " + padded.message);
+    WriteU32(bytes.data() + 20, 2u);
+    Check(presentation::DecodeDds(bytes).status == presentation::DdsStatus::DimensionsInvalid,
+        "P8 accepted a declared pitch smaller than the index row");
+    WriteU32(bytes.data() + 20, 4u);
+    bytes.resize(surface + 6u);
+    Check(presentation::DecodeDds(bytes).status == presentation::DdsStatus::Truncated,
+        "P8 accepted a missing last level-0 index");
+    bytes.resize(surface - 1u);
+    Check(presentation::DecodeDds(bytes).status == presentation::DdsStatus::Truncated,
+        "P8 accepted an incomplete 256-entry palette");
+}
+
+void CheckResearchKnowledgeIcons()
+{
+    const fs::path root = "Dillen-Game/presentation";
+    std::ifstream input(root.parent_path() / "common/technology.txt", std::ios::binary);
+    const std::string source{std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()};
+    const auto parsed = syntax::ParseStructuredText(source);
+    if (source.empty() || !parsed.Succeeded())
+    {
+        Check(false, "could not read the native research categories in common/technology.txt");
+        return;
+    }
+    presentation::gui::GuiInterpreter gui;
+    std::string error;
+    if (!gui.LoadFile(root / "interface/country_technology.gfx", error))
+    {
+        Check(false, "could not load the research sprite bindings: " + error);
+        return;
+    }
+    const std::map<std::string, std::uint64_t> p8Hashes = {
+        {"icon_infantry_practical",       0xd9cd33a1b0307854ull},
+        {"icon_infantry_practical_small", 0x89fff6901870f8e1ull},
+        {"icon_infantry_theory",          0x4edcf80d35649e98ull},
+        {"icon_infantry_theory_small",    0xe61f08afbe974ee7ull},
+        {"icon_militia_practical",        0xafec1a2f2626366bull},
+        {"icon_militia_practical_small",  0xb8d7f8da445c7129ull},
+        {"icon_militia_theory",           0xe76220ddec640d8aull},
+        {"icon_militia_theory_small",     0x94617a1fd8a02c38ull}
+    };
+    std::size_t theoretical = 0, practical = 0, pinned = 0;
+    std::set<fs::path> paths;
+    for (const auto& group : parsed.document.root.entries)
+    {
+        if (!group.key || !group.value || group.value->kind != syntax::NodeKind::Block
+            || (group.key->text != "theoretical" && group.key->text != "practical"))
+        {
+            continue;
+        }
+        auto& count = group.key->text == "theoretical" ? theoretical : practical;
+        for (const auto& category : group.value->entries)
+        {
+            if (category.key || !category.value || category.value->kind != syntax::NodeKind::Scalar)
+            {
+                Check(false, "non-scalar research category in common/technology.txt");
+                continue;
+            }
+            ++count;
+            for (const bool small : {false, true})
+            {
+                const auto sprite = "icon_" + std::string(category.value->scalar.text)
+                    + (small ? "_small" : "");
+                const auto path = gui.ResolveTexture(sprite, root);
+                if (path.empty())
+                {
+                    Check(false, "missing native research sprite: " + sprite);
+                    continue;
+                }
+                paths.insert(path.lexically_normal());
+                const auto image = presentation::LoadDds(path.string());
+                const auto extent = small ? 16u : 24u;
+                Check(image && image.width == extent && image.height == extent
+                        && image.rgba.size() == extent * extent * 4u,
+                    sprite + " did not decode its native " + std::to_string(extent)
+                        + "px surface: " + path.string() + " " + image.message);
+                if (const auto found = p8Hashes.find(sprite); found != p8Hashes.end())
+                {
+                    ++pinned;
+                    const auto hash = Fnv(image.rgba);
+                    Check(hash == found->second, sprite + " level-0 RGBA hash "
+                        + Hex(hash) + ", expected " + Hex(found->second));
+                }
+                if (sprite == "icon_infantry_practical")
+                {
+                    const std::array<std::uint8_t, 8> firstTwo = {26, 18, 13, 0, 39, 35, 33, 146};
+                    Check(image.rgba.size() >= firstTwo.size()
+                            && std::equal(firstTwo.begin(), firstTwo.end(), image.rgba.begin()),
+                        "infantry_practical indices 0 and 4 lost their colour or palette alpha");
+                }
+            }
+        }
+    }
+    Check(theoretical == 25 && practical == 23 && paths.size() == 96 && pinned == p8Hashes.size(),
+        "expected both native icons for 25 theory and 23 practical categories, including eight P8 surfaces");
 }
 
 }
@@ -514,6 +650,9 @@ int main()
         }
     }
 
+    CheckPaletteIndices();
+    CheckResearchKnowledgeIcons();
+
     // --- a mip chain is read at level 0, not refused -----------------------
     {
         std::vector<std::uint8_t> bytes =
@@ -560,15 +699,17 @@ int main()
             "a DDS volume texture was accepted as a 2D surface");
     }
     {
-        // DDPF_PALETTEINDEXED8. Eight files in the corpus, deliberately not
-        // supported -- but named, so the failure is diagnosable.
-        std::vector<std::uint8_t> dds = Header(4, 4, 1);
-        WriteU32(dds.data() + 80, 0x20u);
-        dds.resize(dds.size() + 1024u + 16u, 0u);
+        std::vector<std::uint8_t> dds = Header(1, 1, 1);
+        WriteU32(dds.data() + 80, 0x21u);
+        WriteU32(dds.data() + 88, 16u);
+        dds.resize(128u + 1024u + 2u);
         const presentation::DdsImage image = presentation::DecodeDds(dds);
         Check(image.status == presentation::DdsStatus::UnsupportedFormat
                 && image.message.find("palette") != std::string::npos,
-            "a palette-indexed DDS was not refused by name");
+            "A8P8 with separate per-pixel alpha was accepted as P8");
+        WriteU32(dds.data() + 80, 0x20u);
+        Check(presentation::DecodeDds(dds).status == presentation::DdsStatus::UnsupportedFormat,
+            "16-bit indices were accepted as P8");
     }
     for (const char* tag : {"DX10", "DXT2", "DXT4", "ATI2"})
     {
@@ -613,24 +754,8 @@ int main()
 
     // --- the whole GUI sprite corpus, decoded ------------------------------
     //
-    // The cases above prove each code path in isolation. This proves the
-    // corpus is actually covered, which is the claim that justified writing
-    // them: before BC1, BC3 and the uncompressed path existed, this decoder
-    // read 526 of these files; it now reads 3006. A sweep is the only gate
-    // that holds that number, because every synthetic case would still pass
-    // with three quarters of the real art unreadable.
-    //
-    // Failures are not merely counted -- each must fall into a category that
-    // was decided on, so a NEW kind of failure fails the probe rather than
-    // being absorbed into a tolerance. The two allowed categories are both
-    // content problems rather than decoder ones:
-    //
-    //   * 34 files are a PNG or a JPEG with a .dds extension.
-    //   * 8 are palette-indexed, deliberately unsupported (see the header).
-    //
-    // Files beginning "._" are skipped entirely: 1154 of them are macOS
-    // AppleDouble resource forks (magic 0x00051607) that were copied in with
-    // the art and are not images at all.
+    // All real DDS files, including the P8 icons, must decode. The 34 PNG or
+    // JPEG files named .dds are not DDS; AppleDouble sidecars are not images.
     {
         const fs::path corpus = "Dillen-Game/presentation/gfx";
         if (!fs::is_directory(corpus))
@@ -641,7 +766,6 @@ int main()
         {
             std::size_t decoded = 0;
             std::size_t notImage = 0;
-            std::size_t palette = 0;
             std::vector<std::string> unexpected;
             for (const auto& entry : fs::recursive_directory_iterator(corpus))
             {
@@ -683,26 +807,19 @@ int main()
                 {
                     ++notImage;
                 }
-                else if (image.message.find("palette") != std::string::npos)
-                {
-                    ++palette;
-                }
                 else
                 {
                     unexpected.push_back(
                         path.filename().string() + ": " + image.message);
                 }
             }
-            Check(decoded == 3006u,
+            Check(decoded == kCorpusDdsCount,
                 "the corpus decoded " + std::to_string(decoded)
-                    + " DDS files, expected 3006");
+                    + " DDS files, expected " + std::to_string(kCorpusDdsCount));
             Check(notImage == 34u,
                 std::to_string(notImage)
                     + " files carry a .dds extension without DDS magic,"
                       " expected 34");
-            Check(palette == 8u,
-                std::to_string(palette)
-                    + " palette-indexed DDS files, expected 8");
             for (const std::string& problem : unexpected)
             {
                 Check(false, "unexpected corpus failure -- " + problem);
@@ -717,6 +834,7 @@ int main()
     }
     std::cout << "DDS image: passed (colormap " << map.width << "x"
               << map.height << " pinned, BC1/BC2/BC3 and six uncompressed "
-              << "layouts, 3006 corpus files decoded)\n";
+              << "layouts, 96 research icons including eight pinned P8 surfaces, "
+              << kCorpusDdsCount << " corpus files decoded)\n";
     return 0;
 }
