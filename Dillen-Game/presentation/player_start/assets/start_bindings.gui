@@ -17,7 +17,7 @@ guiBindings = {
   widgetBinding = { name = savedgame_tab enabledWhen = no }
   widgetBinding = { name = victoryconditions_button enabledWhen = no }
   widgetBinding = { name = newgame_tab enabledWhen = app.idle onClick = app.start_preview }
-  widgetBinding = { name = bookmarks_list path = bookmarks/bookmarks_list enabledWhen = app.idle dataSource = start.bookmarks }
+  widgetBinding = { name = bookmarks_list path = bookmarks/bookmarks_list enabledWhen = app.bookmarks dataSource = start.bookmarks }
   widgetBinding = { name = year_label textSource = start.heading localized = no }
   widgetBinding = { name = select_label textSource = start.status localized = no }
   widgetBinding = { name = selected_nation_label textSource = start.country_title localized = no }

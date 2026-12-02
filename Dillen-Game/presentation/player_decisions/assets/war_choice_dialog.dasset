@@ -1,0 +1,7 @@
+presentation_asset = {
+    name = dillen.presentation.diplomacy.war_choice_dialog
+    kind = gui_source
+    asset = war_choice_dialog.gui
+    asset_digest = "89fa6726d3214cc3af047727ffca4ea0fbbd328143d91488dcdbb8fad353b686"
+    properties = { format = clausewitz_gui_v1 load_order = 416 entry_window = DeclareWarDialog }
+}

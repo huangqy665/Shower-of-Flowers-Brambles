@@ -1,0 +1,21 @@
+presentation_asset = {
+    name = dillen.presentation.war_statistics.controls
+    kind = gui_source
+    asset = war_statistics_controls.gui
+    asset_digest = "22146a69fab43824f5edb7321fc552379b217c23b7ee86b89d11ac927b2b60d5"
+    properties = {
+        format = clausewitz_gui_v1 load_order = 305
+        missing_value = "—"
+        unknown = "未记录"
+        no_world = "世界数据不可用"
+        no_opponents = "暂无已确认对手"
+        no_selection = "未选择对手"
+        no_series = "缺少完整战损序列"
+        convoy_receipt = "$DATE$ 单次结算：$VICTIM$ 损失运输船 $SHIPS$ 艘、护航舰 $ESCORTS$ 艘。按袭击部队现属筛选。"
+        convoy_impact = "该次团结度影响：$IMPACT$。"
+        convoy_transport_delta = "该次运输船 IC、货吨增量均为 $DELTA$。"
+        raid_ic_sample = "单次：$VALUE$ IC（非合计）"
+        raid_tons_sample = "单次：$VALUE$ 吨（非合计）"
+        land_receipt = "最近结案 $DATE$：全场攻方实损兵力 $ATT$、守方 $DEF$。按参战部队现属筛选；非 IC 或人力。"
+    }
+}

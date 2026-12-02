@@ -1,0 +1,7 @@
+presentation_asset = {
+    name = dillen.presentation.government.politics
+    kind = gui_source
+    asset = country_politics.gui
+    asset_digest = "e87b05766f38cace56c9f9f3cfbfef2f3457be71f3371b176cb0fe941eddfdcd"
+    properties = { format = clausewitz_gui_v1 load_order = 289 entry_window = country_politics }
+}

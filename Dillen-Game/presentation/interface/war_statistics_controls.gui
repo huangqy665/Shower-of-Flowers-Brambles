@@ -1,0 +1,83 @@
+guiTypes = {
+    instantTextBoxType = {
+        name = swm_chart_note font = Arial12_black maxWidth = 154 maxHeight = 88 format = center
+    }
+    instantTextBoxType = {
+        name = swm_receipt_note font = Arial12_black maxWidth = 223 maxHeight = 96 format = left wrap = yes
+    }
+}
+guiBindings = {
+    windowBinding = {
+        name = swm_window
+        widgetBinding = { name = close_button onClick = swm.close }
+        widgetBinding = { name = tab_naval onClick = swm.tab_naval frameSource = swm.naval_frame tooltipSource = SWM_TOOLTIP_TAB_NAVAL }
+        widgetBinding = { name = tab_air onClick = swm.tab_air frameSource = swm.air_frame tooltipSource = SWM_TOOLTIP_TAB_AIR }
+        widgetBinding = { name = tab_land onClick = swm.tab_land frameSource = swm.land_frame tooltipSource = SWM_TOOLTIP_TAB_LAND }
+        widgetBinding = { name = sub_naval visibleWhen = swm.naval }
+        widgetBinding = { name = sub_air visibleWhen = swm.air }
+        widgetBinding = { name = sub_land visibleWhen = swm.land }
+        widgetBinding = { name = duration_1 onClick = swm.duration_1 frameSource = swm.duration_1_frame }
+        widgetBinding = { name = duration_2 onClick = swm.duration_2 frameSource = swm.duration_2_frame }
+        widgetBinding = { name = duration_3 onClick = swm.duration_3 frameSource = swm.duration_3_frame }
+        widgetBinding = { name = select_all onClick = swm.select_all }
+        widgetBinding = { name = select_present onClick = swm.select_present }
+        widgetBinding = { name = select_none onClick = swm.select_none }
+
+        widgetBinding = { name = linechart_our_convoy_ic tooltipSource = SWM_TOOLTIP_NAVAL_OUR_CONVOYS }
+        widgetBinding = { name = linechart_our_enemy_ic tooltipSource = SWM_TOOLTIP_NAVAL_OUR_ATTACKERS }
+        widgetBinding = { name = linechart_our_convoy_cargo tooltipSource = SWM_TOOLTIP_NAVAL_OUR_CARGO }
+        widgetBinding = { name = linechart_their_convoy_ic tooltipSource = SWM_TOOLTIP_NAVAL_THEIR_CONVOYS }
+        widgetBinding = { name = linechart_their_enemy_ic tooltipSource = SWM_TOOLTIP_NAVAL_THEIR_ATTACKERS }
+        widgetBinding = { name = linechart_their_convoy_cargo tooltipSource = SWM_TOOLTIP_NAVAL_THEIR_CARGO }
+        widgetBinding = { name = comparator_our visibleWhen = swm.cmp_top_known frameSource = swm.cmp_top }
+        widgetBinding = { name = comparator_their visibleWhen = swm.cmp_bottom_known frameSource = swm.cmp_bottom }
+        widgetBinding = { name = our_defender_avg_ic textSource = swm.our_defender localized = no }
+        widgetBinding = { name = our_attacker_avg_ic textSource = swm.our_attacker localized = no }
+        widgetBinding = { name = their_defender_avg_ic textSource = swm.their_defender localized = no }
+        widgetBinding = { name = their_attacker_avg_ic textSource = swm.their_attacker localized = no }
+        widgetBinding = { name = our_graph_ic_max path = sub_naval/our_graph_ic_max textSource = swm.max_top localized = no }
+        widgetBinding = { name = their_graph_ic_max path = sub_naval/their_graph_ic_max textSource = swm.max_bottom localized = no }
+        widgetBinding = { name = our_cargo_max textSource = swm.max_our_cargo localized = no }
+        widgetBinding = { name = their_cargo_max textSource = swm.max_their_cargo localized = no }
+        widgetBinding = { name = cargo_desc_our textSource = swm.cargo_lost localized = no wrap = yes }
+        widgetBinding = { name = cargo_desc_their textSource = swm.cargo_sunk localized = no wrap = yes }
+
+        widgetBinding = { name = linechart_our_province tooltipSource = SWM_TOOLTIP_AIR_OUR_PROVINCE }
+        widgetBinding = { name = linechart_our_bombers tooltipSource = SWM_TOOLTIP_AIR_OUR_BOMBERS }
+        widgetBinding = { name = linechart_their_province tooltipSource = SWM_TOOLTIP_AIR_THEIR_PROVINCE }
+        widgetBinding = { name = linechart_their_bombers tooltipSource = SWM_TOOLTIP_AIR_THEIR_BOMBERS }
+        widgetBinding = { name = our_graph_ic_max path = sub_air/our_graph_ic_max textSource = swm.max_top localized = no }
+        widgetBinding = { name = their_graph_ic_max path = sub_air/their_graph_ic_max textSource = swm.max_bottom localized = no }
+        widgetBinding = { name = our_province_total_dam textSource = swm.our_province_damage localized = no }
+        widgetBinding = { name = our_bombers_total_dam textSource = swm.our_bombers_damage localized = no }
+        widgetBinding = { name = their_province_total_dam textSource = swm.their_province_damage localized = no }
+        widgetBinding = { name = their_bombers_total_dam textSource = swm.their_bombers_damage localized = no }
+        widgetBinding = { name = our_province_desc textSource = swm.our_province localized = no wrap = yes }
+        widgetBinding = { name = their_province_desc textSource = swm.their_province localized = no wrap = yes }
+        widgetBinding = { name = our_bombers_desc textSource = swm.their_bombers localized = no wrap = yes }
+        widgetBinding = { name = their_bombers_desc textSource = swm.our_bombers localized = no wrap = yes }
+
+        widgetBinding = { name = linechart_ic_loss_to_us tooltipSource = SWM_TOOLTIP_LAND_IC_US }
+        widgetBinding = { name = linechart_ic_loss_to_them tooltipSource = SWM_TOOLTIP_LAND_IC_THEM }
+        widgetBinding = { name = linechart_man_loss_to_us tooltipSource = SWM_TOOLTIP_LAND_MAN_US }
+        widgetBinding = { name = linechart_man_loss_to_them tooltipSource = SWM_TOOLTIP_LAND_MAN_THEM }
+        widgetBinding = { name = comparator_ic visibleWhen = swm.cmp_top_known frameSource = swm.cmp_top }
+        widgetBinding = { name = comparator_man visibleWhen = swm.cmp_bottom_known frameSource = swm.cmp_bottom }
+        widgetBinding = { name = ic_loss_max_val textSource = swm.max_top localized = no }
+        widgetBinding = { name = man_loss_max_val textSource = swm.max_bottom localized = no }
+        widgetBinding = { name = ic_loss_avg_us textSource = swm.our_defender localized = no }
+        widgetBinding = { name = ic_loss_avg_them textSource = swm.their_defender localized = no }
+        widgetBinding = { name = man_loss_avg_us textSource = swm.our_attacker localized = no }
+        widgetBinding = { name = man_loss_avg_them textSource = swm.their_attacker localized = no }
+    }
+    windowBinding = {
+        name = swm_list_entry
+        widgetBinding = { name = background_button_present visibleWhen = swm.present onClick = swm.toggle_enemy }
+        widgetBinding = { name = background_button_past visibleWhen = "!swm.present" onClick = swm.toggle_enemy }
+        widgetBinding = { name = country_flag visibleWhen = swm.flag }
+        widgetBinding = { name = color_icon visibleWhen = swm.colour }
+        widgetBinding = { name = country textSource = swm.country localized = no }
+        widgetBinding = { name = date_begin textSource = swm.begin localized = no }
+        widgetBinding = { name = date_end textSource = swm.end localized = no }
+    }
+}

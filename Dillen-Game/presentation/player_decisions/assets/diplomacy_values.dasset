@@ -1,0 +1,55 @@
+presentation_asset = {
+    name = dillen.presentation.diplomacy.values
+    kind = gui_query_binding
+    properties = { subject_role = country }
+    queries = {
+        query = { name = diplomacy.victory.provinces subject = world result = entity cardinality = many missing = fault
+            scope = { root = component_owners type = dillen.map.base_values
+                filters = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.map.base_values name = amounts } } key = points } } op = eq right = yes } } }
+            component = dillen.map.base_values component_version = 1 component_field = amounts }
+        query = { name = diplomacy.victory.owner subject = entity cardinality = zero_or_one missing = empty
+            scope = { root = subject steps = { relation = { type = dillen.country.owns_region direction = incoming } } }
+            component = dillen.country.identity component_version = 1 component_field = source_tag }
+        query = { name = diplomacy.victory.rebel_controller subject = entity cardinality = zero_or_one missing = empty
+            scope = { root = subject steps = { relation = { type = dillen.rebel.controls_region direction = incoming } } }
+            component = dillen.rebel.identity component_version = 1 component_field = source_tag }
+        query = { name = diplomacy.victory.faction subject = entity cardinality = zero_or_one missing = empty
+            scope = { root = subject steps = { relation = { type = dillen.country.controls_region direction = incoming }
+                relation = { type = dillen.country.in_faction direction = outgoing } } }
+            component = dillen.faction.identity component_version = 1 component_field = identifier }
+        query = { name = diplomacy.alignment subject = entity cardinality = zero_or_one missing = empty
+            scope = { root = subject }
+            component = dillen.country.political_values component_version = 1 component_field = alignment }
+        query = { name = diplomacy.capital_continents subject = entity cardinality = many missing = empty
+            scope = { root = subject steps = { relation = { type = dillen.country.capital_region direction = outgoing } relation = { type = dillen.supply.continent.member direction = incoming } } }
+            component = dillen.map.area.identity component_version = 1 component_field = source_key }
+        query = { name = diplomacy.active_tag subject = entity cardinality = zero_or_one missing = empty
+            scope = { root = subject filters = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active } } op = eq right = yes } } }
+            component = dillen.country.identity component_version = 1 component_field = source_tag }
+        query = { name = diplomacy.faction subject = entity cardinality = zero_or_one missing = empty
+            scope = { root = subject steps = { relation = { type = dillen.country.in_faction direction = outgoing } } }
+            component = dillen.faction.identity component_version = 1 component_field = identifier }
+        query = { name = diplomacy.neutrality subject = entity result = expression cardinality = zero_or_one missing = empty
+            expression = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = subject } } key = neutrality value_kind = decimal } } }
+        query = { name = diplomacy.controlled_land subject = entity cardinality = many missing = empty
+            scope = { root = subject steps = { relation = { type = dillen.country.controls_region direction = outgoing } }
+                filters = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea } } op = eq right = 0 } } }
+            component = dillen.map.geography component_version = 1 component_field = source_id }
+        query = { name = diplomacy.adjacent_land subject = entity cardinality = many missing = empty
+            scope = { root = subject steps = { relation = { type = dillen.map.borders direction = outgoing } }
+                filters = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea } } op = eq right = 0 } } }
+            component = dillen.map.geography component_version = 1 component_field = source_id }
+        query = { name = diplomacy.controller subject = entity cardinality = zero_or_one missing = empty
+            scope = { root = subject steps = { relation = { type = dillen.country.controls_region direction = incoming } } }
+            component = dillen.country.identity component_version = 1 component_field = source_tag }
+        query = { name = diplomacy.allies subject = entity cardinality = many missing = empty
+            scope = { root = subject steps = { relation = { type = dillen.diplomacy.alliance direction = both } } }
+            component = dillen.country.identity component_version = 1 component_field = source_tag }
+        query = { name = diplomacy.defenders subject = entity cardinality = many missing = empty
+            scope = { root = subject steps = { relation = { type = dillen.war.attacker direction = incoming } relation = { type = dillen.war.defender direction = outgoing } } }
+            component = dillen.country.identity component_version = 1 component_field = source_tag }
+        query = { name = diplomacy.attackers subject = entity cardinality = many missing = empty
+            scope = { root = subject steps = { relation = { type = dillen.war.defender direction = incoming } relation = { type = dillen.war.attacker direction = outgoing } } }
+            component = dillen.country.identity component_version = 1 component_field = source_tag }
+    }
+}

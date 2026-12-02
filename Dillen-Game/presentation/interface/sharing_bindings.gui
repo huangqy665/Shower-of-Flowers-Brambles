@@ -1,0 +1,19 @@
+guiBindings = {
+    windowBinding = {
+        name = ShareTechnologyDialog
+        widgetBinding = { name = Title localizationKey = SHARE_TECHTITLE }
+        widgetBinding = { name = Description textSource = sharing.description }
+        widgetBinding = { name = LeftShield visibleWhen = sharing.left }
+        widgetBinding = { name = RightShield visibleWhen = sharing.right }
+        widgetBinding = { name = AgreeButton localizationKey = ACCEPT enabledWhen = sharing.chosen onClick = sharing.accept }
+        widgetBinding = { name = DeclineButton localizationKey = DECLINE onClick = sharing.decline }
+    }
+    windowBinding = {
+        name = share_tech_category_entry
+        widgetBinding = { name = select_frame onClick = sharing.select }
+        widgetBinding = { name = tech_icon spriteSource = sharing.icon visibleWhen = sharing.has_icon }
+        widgetBinding = { name = info textSource = sharing.theory }
+        widgetBinding = { name = our_ability textSource = sharing.ours }
+        widgetBinding = { name = their_ability textSource = sharing.theirs }
+    }
+}

@@ -13,13 +13,6 @@ presentation_asset = {
                 root = component_owners
                 type = dillen.map.geography
                 name = province
-                filters = {
-                    compare = {
-                        left = { field = { source = component component = dillen.map.geography name = is_sea } }
-                        op = eq
-                        right = 0
-                    }
-                }
             }
             component = dillen.map.geography
             component_version = 1

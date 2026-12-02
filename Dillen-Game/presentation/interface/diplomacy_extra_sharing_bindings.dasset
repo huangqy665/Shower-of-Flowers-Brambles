@@ -1,0 +1,7 @@
+presentation_asset = {
+    name = dillen.presentation.diplomacy.diplomacy_extra_sharing_bindings
+    kind = gui_source
+    asset = sharing_bindings.gui
+    asset_digest = "13b207904fbb08d0dba1fcfbc2c26a194b981a4978b57e4f07b6371e2f0c18dc"
+    properties = { format = clausewitz_gui_v1 load_order = 413 entry_window = ShareTechnologyDialog }
+}

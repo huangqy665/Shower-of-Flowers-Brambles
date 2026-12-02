@@ -6,16 +6,40 @@ guiBindings = {
         widgetBinding = { name = decisions_listbox dataSource = player.decisions.rows }
         widgetBinding = { name = headline_diplo localized = yes }
         widgetBinding = { name = cgm_diplo_bg visibleWhen = no }
-        widgetBinding = { name = country_info visibleWhen = no }
+        widgetBinding = { name = country_info visibleWhen = dip.target }
+        widgetBinding = { name = label_nation textSource = dip.name }
+        widgetBinding = { name = label_neutrality_value textSource = dip.neutrality }
+        widgetBinding = { name = label_our_neutrality_value textSource = dip.our_neutrality }
+        widgetBinding = { name = ruler_value visibleWhen = dip.has_ruling_party textSource = dip.ruling_party }
+        widgetBinding = { name = label_relation_value visibleWhen = dip.has_current_relation textSource = dip.current_relation }
+        widgetBinding = { name = label_threat_us_value visibleWhen = no }
+        widgetBinding = { name = label_threat_them_value visibleWhen = no }
+        widgetBinding = { name = label_highest_threat_value visibleWhen = no }
+        widgetBinding = { name = highest_threat_flag visibleWhen = no }
+        widgetBinding = { name = faction_symbol_icon visibleWhen = dip.has_faction frameSource = dip.target_faction_frame }
+        widgetBinding = { name = surrender_progress visibleWhen = dip.has_owned_vp valueSource = dip.retained_vp_share }
+        widgetBinding = { name = diplostatus_list visibleWhen = dip.info_tab }
+        widgetBinding = { name = relation_list_window visibleWhen = dip.relations_tab }
+        widgetBinding = { name = goal_list_window visibleWhen = dip.goals_tab }
+        widgetBinding = { name = toggle_diploview_button_country onClick = diplomacy.info }
+        widgetBinding = { name = toggle_diploview_button_relation onClick = diplomacy.relations }
+        widgetBinding = { name = toggle_diploview_button_goals onClick = diplomacy.goals }
+        widgetBinding = { name = info_label onClick = diplomacy.info }
+        widgetBinding = { name = relation_label onClick = diplomacy.relations }
+        widgetBinding = { name = wargoals_label onClick = diplomacy.goals }
+        widgetBinding = { name = sortby_nation_button onClick = diplomacy.sort_relation_name }
+        widgetBinding = { name = sortby_relation_button enabledWhen = dip.has_relation_values onClick = diplomacy.sort_relation_value }
         widgetBinding = { name = automation_setting visibleWhen = no }
         widgetBinding = { name = mode_arrow_left enabledWhen = no }
         widgetBinding = { name = mode_arrow_right enabledWhen = no }
-        widgetBinding = { name = alignment enabledWhen = no }
-        widgetBinding = { name = country_listbox enabledWhen = no }
+        widgetBinding = { name = self_button onClick = diplomacy.self }
+        widgetBinding = { name = all_button onClick = diplomacy.all }
+        widgetBinding = { name = unaligned_button onClick = diplomacy.unaligned }
+        widgetBinding = { name = neighbours_button onClick = diplomacy.neighbours }
+        widgetBinding = { name = majors_button onClick = diplomacy.majors }
         widgetBinding = { name = drift_list enabledWhen = no }
-        widgetBinding = { name = diploaction_list enabledWhen = no }
         widgetBinding = { name = trade_automate_checkbox enabledWhen = no }
-        widgetBinding = { name = sortby_name_button enabledWhen = no }
+        widgetBinding = { name = sortby_name_button onClick = diplomacy.sort_name }
         widgetBinding = { name = sortby_threat_button enabledWhen = no }
         widgetBinding = { name = sortby_energy_button enabledWhen = no }
         widgetBinding = { name = sortby_metal_button enabledWhen = no }
@@ -26,10 +50,111 @@ guiBindings = {
         widgetBinding = { name = sortby_money_button enabledWhen = no }
     }
     windowBinding = {
+        name = faction_box_window
+        widgetBinding = { name = name textSource = dip.faction_name }
+        widgetBinding = { name = faction_symbol_button visibleWhen = dip.faction_icon frameSource = dip.faction_frame onClick = diplomacy.faction }
+        widgetBinding = { name = victory_progress visibleWhen = dip.has_world_vp valueSource = dip.faction_vp_share tooltipSource = dip.faction_vp_tip }
+    }
+    windowBinding = {
+        name = faction_member_entry
+        widgetBinding = { name = faction_button onClick = diplomacy.member }
+        widgetBinding = { name = cgm_faction_leave_icon visibleWhen = no }
+    }
+    windowBinding = {
+        name = diplomacy_faction_sort_window
+        widgetBinding = { name = faction_symbol_big_button spriteSource = dip.filter_sprite textSource = dip.filter_title onClick = diplomacy.faction }
+    }
+    windowBinding = {
+        name = diplomatic_country_entry
+        widgetBinding = { name = country_button onClick = diplomacy.country }
+        widgetBinding = { name = name textSource = dip.country_name onClick = diplomacy.country }
+        widgetBinding = { name = country_icon onClick = diplomacy.country }
+        widgetBinding = { name = threat visibleWhen = no }
+        widgetBinding = { name = icon_energy visibleWhen = no }
+        widgetBinding = { name = icon_metal visibleWhen = no }
+        widgetBinding = { name = icon_raremet visibleWhen = no }
+        widgetBinding = { name = icon_oil visibleWhen = no }
+        widgetBinding = { name = icon_supplies visibleWhen = no }
+        widgetBinding = { name = icon_fuel visibleWhen = no }
+        widgetBinding = { name = icon_money visibleWhen = no }
+    }
+    windowBinding = {
+        name = goal_overview_entry
+        widgetBinding = { name = wargoal_icon visibleWhen = dip.goal_has_icon frameSource = dip.goal_frame }
+    }
+    windowBinding = {
+        name = domesticpanel_relation_entry
+        widgetBinding = { name = name textSource = dip.relation_name enabledWhen = dip.relation_selectable onClick = diplomacy.relation_country }
+        widgetBinding = { name = value textSource = dip.relation_value visibleWhen = dip.has_relation_value enabledWhen = dip.relation_selectable onClick = diplomacy.relation_country }
+    }
+    windowBinding = {
+        name = diplo_status_entry
+        widgetBinding = { name = text textSource = dip.status }
+    }
+    windowBinding = {
+        name = diploactionentry
+        widgetBinding = { name = button_diploaction textSource = dip.action localized = no tooltipSource = dip.description enabledWhen = dip.enabled onClick = diplomacy.submit }
+    }
+    windowBinding = {
+        name = DefaultDiplomacyDialog visibleWhen = dip.offer.open
+        widgetBinding = { name = Title textSource = dip.offer.title localized = no }
+        widgetBinding = { name = Description textSource = dip.offer.description localized = no }
+        widgetBinding = { name = chance_string visibleWhen = no }
+        widgetBinding = { name = diplo_popup_chance_bg visibleWhen = no }
+        widgetBinding = { name = AgreeButton textSource = dip.offer.agree_title localized = no enabledWhen = dip.offer.can_agree onClick = diplomacy.offer.agree }
+        widgetBinding = { name = DeclineButton textSource = dip.offer.decline_title localized = no enabledWhen = dip.offer.can_decline onClick = diplomacy.offer.decline }
+    }
+    windowBinding = {
+        name = TradeDiplomacyDialog visibleWhen = dip.trade.open
+        widgetBinding = { name = Title textSource = dip.offer.title localized = no }
+        widgetBinding = { name = Description textSource = dip.offer.description localized = no }
+        widgetBinding = { name = chance_string visibleWhen = no }
+        widgetBinding = { name = diplo_popup_chance_bg visibleWhen = no }
+        widgetBinding = { name = debt_desc visibleWhen = no }
+        widgetBinding = { name = AgreeButton textSource = dip.offer.agree_title localized = no enabledWhen = dip.trade.can_send onClick = diplomacy.trade.send }
+        widgetBinding = { name = DeclineButton textSource = dip.offer.decline_title localized = no onClick = diplomacy.trade.cancel }
+        widgetBinding = { name = value_crude_oil textSource = dip.trade.crude_oil.text localized = no }
+        widgetBinding = { name = reset_crude_oil onClick = diplomacy.trade.reset.crude_oil }
+        widgetBinding = { name = landslider_upButton path = crude_slider/landslider_upButton onClick = diplomacy.trade.sell.crude_oil }
+        widgetBinding = { name = landslider_downButton path = crude_slider/landslider_downButton onClick = diplomacy.trade.buy.crude_oil }
+        widgetBinding = { name = landslider_SliderButton path = crude_slider/landslider_SliderButton onClick = diplomacy.trade.position.crude_oil onDragStart = diplomacy.trade.position.crude_oil onDrag = diplomacy.trade.position.crude_oil onDragEnd = diplomacy.trade.position.crude_oil }
+        widgetBinding = { name = landslider_TrackButton path = crude_slider/landslider_TrackButton onClick = diplomacy.trade.position.crude_oil onDragStart = diplomacy.trade.position.crude_oil onDrag = diplomacy.trade.position.crude_oil onDragEnd = diplomacy.trade.position.crude_oil }
+        widgetBinding = { name = value_fuel textSource = dip.trade.fuel.text localized = no }
+        widgetBinding = { name = reset_fuel onClick = diplomacy.trade.reset.fuel }
+        widgetBinding = { name = landslider_upButton path = fuel_slider/landslider_upButton onClick = diplomacy.trade.sell.fuel }
+        widgetBinding = { name = landslider_downButton path = fuel_slider/landslider_downButton onClick = diplomacy.trade.buy.fuel }
+        widgetBinding = { name = landslider_SliderButton path = fuel_slider/landslider_SliderButton onClick = diplomacy.trade.position.fuel onDragStart = diplomacy.trade.position.fuel onDrag = diplomacy.trade.position.fuel onDragEnd = diplomacy.trade.position.fuel }
+        widgetBinding = { name = landslider_TrackButton path = fuel_slider/landslider_TrackButton onClick = diplomacy.trade.position.fuel onDragStart = diplomacy.trade.position.fuel onDrag = diplomacy.trade.position.fuel onDragEnd = diplomacy.trade.position.fuel }
+        widgetBinding = { name = value_supplies textSource = dip.trade.supplies.text localized = no }
+        widgetBinding = { name = reset_supplies onClick = diplomacy.trade.reset.supplies }
+        widgetBinding = { name = landslider_upButton path = supplies_slider/landslider_upButton onClick = diplomacy.trade.sell.supplies }
+        widgetBinding = { name = landslider_downButton path = supplies_slider/landslider_downButton onClick = diplomacy.trade.buy.supplies }
+        widgetBinding = { name = landslider_SliderButton path = supplies_slider/landslider_SliderButton onClick = diplomacy.trade.position.supplies onDragStart = diplomacy.trade.position.supplies onDrag = diplomacy.trade.position.supplies onDragEnd = diplomacy.trade.position.supplies }
+        widgetBinding = { name = landslider_TrackButton path = supplies_slider/landslider_TrackButton onClick = diplomacy.trade.position.supplies onDragStart = diplomacy.trade.position.supplies onDrag = diplomacy.trade.position.supplies onDragEnd = diplomacy.trade.position.supplies }
+        widgetBinding = { name = value_metal textSource = dip.trade.metal.text localized = no }
+        widgetBinding = { name = reset_metal onClick = diplomacy.trade.reset.metal }
+        widgetBinding = { name = landslider_upButton path = metal_slider/landslider_upButton onClick = diplomacy.trade.sell.metal }
+        widgetBinding = { name = landslider_downButton path = metal_slider/landslider_downButton onClick = diplomacy.trade.buy.metal }
+        widgetBinding = { name = landslider_SliderButton path = metal_slider/landslider_SliderButton onClick = diplomacy.trade.position.metal onDragStart = diplomacy.trade.position.metal onDrag = diplomacy.trade.position.metal onDragEnd = diplomacy.trade.position.metal }
+        widgetBinding = { name = landslider_TrackButton path = metal_slider/landslider_TrackButton onClick = diplomacy.trade.position.metal onDragStart = diplomacy.trade.position.metal onDrag = diplomacy.trade.position.metal onDragEnd = diplomacy.trade.position.metal }
+        widgetBinding = { name = value_rare_met textSource = dip.trade.rare_materials.text localized = no }
+        widgetBinding = { name = reset_rare_met onClick = diplomacy.trade.reset.rare_materials }
+        widgetBinding = { name = landslider_upButton path = rare_met_slider/landslider_upButton onClick = diplomacy.trade.sell.rare_materials }
+        widgetBinding = { name = landslider_downButton path = rare_met_slider/landslider_downButton onClick = diplomacy.trade.buy.rare_materials }
+        widgetBinding = { name = landslider_SliderButton path = rare_met_slider/landslider_SliderButton onClick = diplomacy.trade.position.rare_materials onDragStart = diplomacy.trade.position.rare_materials onDrag = diplomacy.trade.position.rare_materials onDragEnd = diplomacy.trade.position.rare_materials }
+        widgetBinding = { name = landslider_TrackButton path = rare_met_slider/landslider_TrackButton onClick = diplomacy.trade.position.rare_materials onDragStart = diplomacy.trade.position.rare_materials onDrag = diplomacy.trade.position.rare_materials onDragEnd = diplomacy.trade.position.rare_materials }
+        widgetBinding = { name = value_energy textSource = dip.trade.energy.text localized = no }
+        widgetBinding = { name = reset_energy onClick = diplomacy.trade.reset.energy }
+        widgetBinding = { name = landslider_upButton path = energy_slider/landslider_upButton onClick = diplomacy.trade.sell.energy }
+        widgetBinding = { name = landslider_downButton path = energy_slider/landslider_downButton onClick = diplomacy.trade.buy.energy }
+        widgetBinding = { name = landslider_SliderButton path = energy_slider/landslider_SliderButton onClick = diplomacy.trade.position.energy onDragStart = diplomacy.trade.position.energy onDrag = diplomacy.trade.position.energy onDragEnd = diplomacy.trade.position.energy }
+        widgetBinding = { name = landslider_TrackButton path = energy_slider/landslider_TrackButton onClick = diplomacy.trade.position.energy onDragStart = diplomacy.trade.position.energy onDrag = diplomacy.trade.position.energy onDragEnd = diplomacy.trade.position.energy }
+    }
+    windowBinding = {
         name = diplomatic_decision_entry
         visibleWhen = decision.visible
-        widgetBinding = { name = name textSource = decision.title localized = no onClick = player.decisions.inspect }
-        widgetBinding = { name = info_icon onClick = player.decisions.inspect }
-        widgetBinding = { name = select_button enabledWhen = event.interactive onClick = player.decisions.submit }
+        widgetBinding = { name = name textSource = decision.title tooltipSource = decision.description localized = no onClick = player.decisions.inspect }
+        widgetBinding = { name = info_icon tooltipSource = decision.description onClick = player.decisions.inspect }
+        widgetBinding = { name = select_button localizationKey = Select enabledWhen = event.interactive onClick = player.decisions.submit }
     }
 }

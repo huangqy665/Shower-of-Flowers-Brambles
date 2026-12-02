@@ -7,8 +7,50 @@ presentation_asset = {
   query = { name = player.ic_base subject = entity component = dillen.country.daily component_version = 1 component_field = base_ic cardinality = zero_or_one missing = empty scope = { root = subject name = subject filters = { compare = { left = { field = { source = component component = dillen.country.daily name = base_ic_known context = subject } } op = eq right = yes } } } }
   query = { name = player.ic_available subject = entity component = dillen.country.daily component_version = 1 component_field = available_ic cardinality = zero_or_one missing = empty scope = { root = subject name = subject filters = { compare = { left = { field = { source = component component = dillen.country.daily name = capacity_known context = subject } } op = eq right = yes } } } }
   query = { name = player.diplomacy subject = entity result = expression cardinality = exactly_one missing = empty expression = { object_get = { object = { field = { source = component component = dillen.country.stockpiles name = amounts context = subject } } key = diplo_influence value_kind = decimal } } }
+  query = { name = player.diplomacy_produced_milli subject = entity result = expression cardinality = zero_or_one missing = empty
+   expression = { aggregate = {
+    scope = { root = collection name = receipt collection = { field = { source = component component = dillen.country.political_leadership name = growth context = subject } }
+     where = { and = {
+      predicate = { compare = { left = { object_get = { object = { scope_value = receipt } key = key value_kind = string } } op = eq right = diplo_influence } }
+      predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = receipt } key = value value_kind = object } } key = status value_kind = string } } op = eq right = complete } }
+      predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = receipt } key = value value_kind = object } } key = basis value_kind = string } } op = eq right = net } }
+     } }
+    }
+    reduce = require_one missing = skip
+    value = { aggregate = {
+     scope = { root = component_owners type = dillen.world.clock name = clock where = { and = {
+      predicate = { compare = { left = { field = { source = component component = dillen.world.clock name = initialized context = clock } } op = eq right = yes } }
+      predicate = { compare = {
+       left = { object_get = { object = { object_get = { object = { scope_value = receipt } key = value value_kind = object } } key = day value_kind = integer } }
+       op = eq right = { floor = { binary = {
+        left = { binary = { left = { calendar = { part = units
+         units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } }
+         units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } }
+         month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } }
+         initialized = { field = { source = component component = dillen.world.clock name = initialized context = clock } }
+         origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = clock } }
+         origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = clock } }
+        } } op = mul right = 1.0 } }
+        op = div right = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } }
+       } } }
+      } }
+     } } }
+     reduce = require_one missing = skip
+     value = { object_get = { object = { object_get = { object = { scope_value = receipt } key = value value_kind = object } } key = gain_milli value_kind = integer } }
+    } }
+   } }
+  }
   query = { name = player.espionage subject = entity result = expression cardinality = exactly_one missing = empty expression = { object_get = { object = { field = { source = component component = dillen.country.stockpiles name = amounts context = subject } } key = spies value_kind = decimal } } }
-  query = { name = player.officers_ratio subject = entity component = dillen.country.officers component_version = 1 component_field = ratio cardinality = exactly_one missing = empty }
+  query = { name = player.officers_ratio subject = entity component = dillen.country.officers component_version = 1 component_field = ratio cardinality = zero_or_one missing = empty scope = { root = subject name = subject filters = { compare = { left = { field = { source = component component = dillen.country.officers name = initialized context = subject } } op = eq right = yes } } } }
+  query = { name = player.officers_pool subject = entity component = dillen.country.officers component_version = 1 component_field = pool cardinality = zero_or_one missing = empty scope = { root = subject name = subject filters = { compare = { left = { field = { source = component component = dillen.country.officers name = initialized context = subject } } op = eq right = yes } } } }
+  query = { name = player.officers_required subject = entity component = dillen.country.officers component_version = 1 component_field = required cardinality = zero_or_one missing = empty scope = { root = subject name = subject filters = { compare = { left = { field = { source = component component = dillen.country.officers name = initialized context = subject } } op = eq right = yes } } } }
+  query = { name = player.officers_units subject = entity result = expression cardinality = zero_or_one missing = empty
+   expression = { aggregate = {
+    scope = { root = named context = subject name = country where = { compare = { left = { field = { source = component component = dillen.country.officers name = initialized context = country } } op = eq right = yes } } }
+    reduce = require_one missing = skip
+    value = { aggregate = { scope = { root = collection name = unit collection = { field = { source = component component = dillen.country.officers name = sources context = country } } } reduce = count missing = fault } }
+   } }
+  }
   query = { name = player.completed_projects subject = entity result = expression cardinality = exactly_one missing = fault expression = { aggregate = { scope = { root = collection name = project collection = { field = { source = component component = dillen.country.projects name = completed context = subject } } } reduce = count missing = fault } } }
   query = { name = player.energy subject = entity result = expression cardinality = exactly_one missing = empty expression = { object_get = { object = { field = { source = component component = dillen.country.stockpiles name = amounts context = subject } } key = energy value_kind = decimal } } }
   query = { name = player.metal subject = entity result = expression cardinality = exactly_one missing = empty expression = { object_get = { object = { field = { source = component component = dillen.country.stockpiles name = amounts context = subject } } key = metal value_kind = decimal } } }

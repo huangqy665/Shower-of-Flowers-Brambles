@@ -1,0 +1,101 @@
+guiTypes = {
+    colorBoxType = { name = ledger_pie_colour_0 color = { 1.000000 0.000000 0.000000 } size = { x = 1 y = 1 } }
+    colorBoxType = { name = ledger_pie_colour_1 color = { 0.000000 0.000000 1.000000 } size = { x = 1 y = 1 } }
+    colorBoxType = { name = ledger_pie_colour_2 color = { 0.000000 1.000000 0.000000 } size = { x = 1 y = 1 } }
+    colorBoxType = { name = ledger_pie_colour_3 color = { 0.901961 0.098039 0.294118 } size = { x = 1 y = 1 } }
+    colorBoxType = { name = ledger_pie_colour_4 color = { 0.235294 0.705882 0.294118 } size = { x = 1 y = 1 } }
+    colorBoxType = { name = ledger_pie_colour_5 color = { 1.000000 0.882353 0.098039 } size = { x = 1 y = 1 } }
+    colorBoxType = { name = ledger_pie_colour_6 color = { 0.262745 0.388235 0.847059 } size = { x = 1 y = 1 } }
+    colorBoxType = { name = ledger_pie_colour_7 color = { 0.960784 0.509804 0.192157 } size = { x = 1 y = 1 } }
+    colorBoxType = { name = ledger_pie_colour_8 color = { 0.568627 0.117647 0.705882 } size = { x = 1 y = 1 } }
+    colorBoxType = { name = ledger_pie_colour_9 color = { 0.274510 0.941176 0.941176 } size = { x = 1 y = 1 } }
+    colorBoxType = { name = ledger_pie_colour_10 color = { 0.941176 0.196078 0.901961 } size = { x = 1 y = 1 } }
+    colorBoxType = { name = ledger_pie_colour_11 color = { 0.737255 0.964706 0.047059 } size = { x = 1 y = 1 } }
+    colorBoxType = { name = ledger_pie_colour_12 color = { 0.980392 0.745098 0.745098 } size = { x = 1 y = 1 } }
+    colorBoxType = { name = ledger_pie_colour_13 color = { 0.000000 0.501961 0.501961 } size = { x = 1 y = 1 } }
+    colorBoxType = { name = ledger_pie_colour_14 color = { 0.901961 0.745098 1.000000 } size = { x = 1 y = 1 } }
+    colorBoxType = { name = ledger_pie_colour_15 color = { 0.603922 0.388235 0.141176 } size = { x = 1 y = 1 } }
+    colorBoxType = { name = ledger_pie_colour_16 color = { 1.000000 0.980392 0.784314 } size = { x = 1 y = 1 } }
+    colorBoxType = { name = ledger_pie_colour_17 color = { 0.501961 0.000000 0.000000 } size = { x = 1 y = 1 } }
+    colorBoxType = { name = ledger_pie_colour_18 color = { 0.666667 1.000000 0.764706 } size = { x = 1 y = 1 } }
+    colorBoxType = { name = ledger_pie_colour_19 color = { 0.501961 0.501961 0.000000 } size = { x = 1 y = 1 } }
+    colorBoxType = { name = ledger_pie_colour_20 color = { 1.000000 0.847059 0.694118 } size = { x = 1 y = 1 } }
+    colorBoxType = { name = ledger_pie_colour_21 color = { 0.000000 0.000000 0.458824 } size = { x = 1 y = 1 } }
+    colorBoxType = { name = ledger_pie_colour_22 color = { 0.501961 0.501961 0.501961 } size = { x = 1 y = 1 } }
+    windowType = {
+        name = theatre_oob_entry position = { x = 0 y = 0 } size = { x = 582 y = 22 }
+        windowType = {
+            name = formation_toggle position = { x = 0 y = 0 } size = { x = 582 y = 22 }
+            onClick = theatre.fold enabledWhen = theatre.branch
+        }
+        instantTextBoxType = {
+            name = formation_name position = { x = 2 y = 2 } maxWidth = 396 maxHeight = 20
+            font = Arial12_black textSource = theatre.formation localized = no
+        }
+        instantTextBoxType = {
+            name = formation_type position = { x = 402 y = 2 } maxWidth = 174 maxHeight = 20
+            font = Arial12_black textSource = theatre.type localized = no
+        }
+    }
+    windowType = {
+        name = ledger_header_hit position = { x = 0 y = 0 } size = { x = 1 y = 30 }
+        windowType = {
+            name = column_sort position = { x = 0 y = 0 } size = { x = 1 y = 30 }
+            onClick = ledger.sort
+        }
+    }
+}
+guiBindings = {
+    windowBinding = {
+        name = country_theatres
+        widgetBinding = { name = close_button onClick = theatre.close }
+        widgetBinding = { name = selected_theatre visibleWhen = theatre.selected }
+        widgetBinding = { name = title path = selected_theatre/title textSource = theatre.name localized = no }
+        widgetBinding = { name = country_icon path = selected_theatre/country_icon visibleWhen = theatre.flag }
+        widgetBinding = { name = forces textSource = theatre.forces localized = no }
+        widgetBinding = { name = areas_label textSource = theatre.oob_label localized = no }
+        widgetBinding = { name = land_stance_icon visibleWhen = no }
+        widgetBinding = { name = air_stance_icon visibleWhen = no }
+        widgetBinding = { name = naval_stance_icon visibleWhen = no }
+        widgetBinding = { name = land_stance visibleWhen = no }
+        widgetBinding = { name = air_stance visibleWhen = no }
+        widgetBinding = { name = naval_stance visibleWhen = no }
+        widgetBinding = { name = goto_button path = selected_theatre/goto_button visibleWhen = theatre.own_hq enabledWhen = theatre.can_focus onClick = theatre.goto }
+        widgetBinding = { name = immediate_needs_label visibleWhen = no }
+        widgetBinding = { name = immediate_needs visibleWhen = no }
+        widgetBinding = { name = build visibleWhen = no }
+        widgetBinding = { name = build_text visibleWhen = no }
+        widgetBinding = { name = objective_label visibleWhen = no }
+        widgetBinding = { name = objective visibleWhen = no }
+        widgetBinding = { name = current_operation_label visibleWhen = no }
+        widgetBinding = { name = current_operation visibleWhen = no }
+    }
+    windowBinding = {
+        name = area_entry
+        widgetBinding = { name = goto_button visibleWhen = no enabledWhen = no }
+    }
+    windowBinding = {
+        name = theatre_entry
+        widgetBinding = { name = background_button onClick = theatre.select }
+        widgetBinding = { name = country_icon visibleWhen = theatre.flag onClick = theatre.select }
+        widgetBinding = { name = title textSource = theatre.name localized = no }
+        widgetBinding = { name = theatre_plupp visibleWhen = no }
+    }
+    windowBinding = {
+        name = ledger
+        widgetBinding = { name = header textSource = ledger.title localized = no }
+        widgetBinding = { name = page_number textSource = ledger.page localized = no }
+        widgetBinding = { name = close_button onClick = ledger.close }
+        widgetBinding = { name = ledger_overview onClick = ledger.overview }
+        widgetBinding = { name = ledger_economy onClick = ledger.economy }
+        widgetBinding = { name = ledger_misc onClick = ledger.misc }
+        widgetBinding = { name = ledger_military onClick = ledger.military }
+        widgetBinding = { name = previous_button onClick = ledger.previous }
+        widgetBinding = { name = next_button onClick = ledger.next }
+        widgetBinding = { name = graph_background visibleWhen = no }
+        widgetBinding = { name = no_graph_data visibleWhen = ledger.no_graph }
+        widgetBinding = { name = ledger_overlay visibleWhen = ledger.table }
+        widgetBinding = { name = checkbox_autosend visibleWhen = no }
+        widgetBinding = { name = textbox_autosend visibleWhen = no }
+    }
+}

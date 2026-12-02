@@ -1,0 +1,300 @@
+presentation_asset = {
+    name = dillen.presentation.diplomacy.offers
+    kind = gui_query_binding
+    properties = {
+        player_type = dillen.country
+        world_type = dillen.world.state
+        bilateral_proposals = "alliance non_aggression request_access offer_access request_debt invite_faction join_faction trade request_lend_lease offer_lend_lease"
+        direct_commands = "cancel_nap cancel_trade embargo_on embargo_off revoke_debt start_align stop_align start_influence stop_influence cancel_lend_lease stop_lend_lease"
+        menu_order = "declare_war declare_limited_war call_ally send_expedition return_expedition recall_expedition share_technology stop_sharing white_peace add_war_goal alliance dissolve_alliance non_aggression cancel_nap guarantee request_access renounce_access offer_access revoke_access invite_faction join_faction start_align stop_align embargo_on embargo_off buy_licence request_debt revoke_debt start_influence stop_influence trade cancel_trade request_lend_lease cancel_lend_lease offer_lend_lease stop_lend_lease"
+        declare_war_title = WARTITLE
+        declare_war_description = ACT_WARDESC
+        declare_limited_war_title = LIMWARTITLE
+        declare_limited_war_description = LIM_WARDESC
+        add_war_goal_title = WARGOALTITLE
+        add_war_goal_description = WARGOALDESC
+        call_ally_title = CALLTITLE
+        call_ally_description = CALLDESC
+        trade_kind = trade
+        buy_licence_title = BUYLICENCETITLE
+        stop_sharing_title = CANCEL_SHARE_TECHTITLE
+        request_lend_lease_program = "dillen.diplomacy.lend_lease::request_lend_lease"
+        request_lend_lease_list_program = "dillen.diplomacy.lend_lease::rows"
+        request_lend_lease_list_predicate = request_lend_lease
+        request_lend_lease_title = REQLENDTITLE
+        request_lend_lease_description = LEND_LEASE_DESC
+        request_lend_lease_proposal = LEND_LEASE_DESCRIPTION
+        request_lend_lease_reply = ASK_LEND_LEASE_DESC
+        request_lend_lease_respond = "dillen.diplomacy.lend_lease::respond"
+        offer_lend_lease_program = "dillen.diplomacy.lend_lease::offer_lend_lease"
+        offer_lend_lease_list_program = "dillen.diplomacy.lend_lease::rows"
+        offer_lend_lease_list_predicate = offer_lend_lease
+        offer_lend_lease_title = OFFERLLTITLE
+        offer_lend_lease_description = OFFERLL_DESCRIPTION
+        offer_lend_lease_proposal = OFFERLL_DESCRIPTION
+        offer_lend_lease_reply = OFFER_LEND_LEASE_DESC
+        offer_lend_lease_respond = "dillen.diplomacy.lend_lease::respond"
+        cancel_lend_lease_program = "dillen.diplomacy.lend_lease::cancel_lend_lease"
+        cancel_lend_lease_list_program = "dillen.diplomacy.lend_lease::rows"
+        cancel_lend_lease_list_predicate = cancel_lend_lease
+        cancel_lend_lease_title = CANCELLENDTITLE
+        cancel_lend_lease_description = LEND_LEASE_CANCEL_DESC
+        cancel_lend_lease_proposal = LEND_LEASE_BREAK_DESCRIPTION
+        stop_lend_lease_program = "dillen.diplomacy.lend_lease::stop_lend_lease"
+        stop_lend_lease_list_program = "dillen.diplomacy.lend_lease::rows"
+        stop_lend_lease_list_predicate = stop_lend_lease
+        stop_lend_lease_title = STOPLLTITLE
+        stop_lend_lease_description = LEND_LEASE_CANCEL_DESC
+        stop_lend_lease_proposal = STOPLL_DESCRIPTION
+        share_technology_title = SHARE_TECHTITLE
+        send_expedition_title = SENDEXPEDTITLE
+        send_expedition_description = SENDEXPEDDESC
+        return_expedition_title = RESENDEXPEDTITLE
+        return_expedition_description = RESENDEXPEDDESC
+        recall_expedition_title = RETRIEVEEXPEDTITLE
+        recall_expedition_description = RETRIEVEEXPEDDESC
+        trade_edit = "dillen.diplomacy.economic::edit_trade"
+        trade_send = "dillen.diplomacy.economic::propose_trade"
+        trade_payload = dillen.diplomacy.trade_payload
+        offer_component = dillen.diplomacy.offer_state
+        faction_type = dillen.faction
+        faction_identity = dillen.faction.identity
+        offered_faction_relation = dillen.diplomacy.offered_faction
+        pact_type = dillen.diplomacy.faction_pact
+        pact_component = dillen.diplomacy.faction_pact_state
+        pact_actor_relation = dillen.diplomacy.faction_pact_actor
+        pact_recipient_relation = dillen.diplomacy.faction_pact_recipient
+        invite_faction_faction_owner = player
+        join_faction_faction_owner = recipient
+        start_align_faction_owner = recipient
+        stop_align_faction_owner = recipient
+        start_influence_faction_owner = player
+        stop_influence_faction_owner = player
+        stop_align_pact_kind = align
+        stop_influence_pact_kind = influence
+        add_barbarossa_war_goal_choice_predicate = choice
+        add_china_war_goal_choice_predicate = choice
+        request_debt_program = "dillen.diplomacy.economic::request_debt"
+        request_debt_list_program = "dillen.diplomacy.economic::rows"
+        request_debt_list_predicate = request_debt
+        request_debt_title = ALLOWDEBTTITLE
+        request_debt_description = ALLOWDEBTDESC
+        request_debt_proposal = ALLOWDEBTNEWDESC
+        request_debt_reply = ASKDEBTREQDESC
+        request_debt_respond = "dillen.diplomacy.economic::respond_debt"
+        trade_program = "dillen.diplomacy.economic::begin_trade"
+        trade_list_program = "dillen.diplomacy.economic::rows"
+        trade_list_predicate = trade
+        trade_title = TRADETITLE
+        trade_description = TRADEDESC
+        trade_proposal = TRADENEWDESC
+        trade_reply = TRADEREQDESC
+        trade_respond = "dillen.diplomacy.economic::respond_trade"
+        cancel_trade_program = "dillen.diplomacy.economic::cancel_trade"
+        cancel_trade_title = CANCELTRADETITLE
+        cancel_trade_description = CANCELTRADEDESC
+        cancel_trade_proposal = CANCELTRADENEWDESC
+        invite_faction_program = "dillen.diplomacy.faction::invite_faction"
+        invite_faction_list_program = "dillen.diplomacy.faction::rows"
+        invite_faction_list_predicate = invite_faction
+        invite_faction_title = INVITEFACTIONTITLE
+        invite_faction_description = INVITEFACTIONDESC
+        invite_faction_proposal = INVITEFACTIONNEWDESC
+        invite_faction_reply = INVITEFACTIONREQDESC
+        invite_faction_respond = "dillen.diplomacy.faction::respond"
+        join_faction_program = "dillen.diplomacy.faction::join_faction"
+        join_faction_list_program = "dillen.diplomacy.faction::rows"
+        join_faction_list_predicate = join_faction
+        join_faction_title = JOINFACTIONTITLE
+        join_faction_description = JOINFACTIONDESC
+        join_faction_proposal = JOINFACTIONNEWDESC
+        join_faction_reply = ASKFACTIONREQDESC
+        join_faction_respond = "dillen.diplomacy.faction::respond"
+        cancel_nap_program = "dillen.diplomacy.treaty::cancel_nap"
+        cancel_nap_list_program = "dillen.diplomacy.treaty::rows"
+        cancel_nap_list_predicate = cancel_nap
+        cancel_nap_title = CANCELNAPTITLE
+        cancel_nap_description = CANCELNAPDESC
+        cancel_nap_proposal = BREAKNAPNEWDESC
+        embargo_on_program = "dillen.diplomacy.economic::embargo_on"
+        embargo_on_list_program = "dillen.diplomacy.economic::rows"
+        embargo_on_list_predicate = embargo_on
+        embargo_on_title = EMBARGOTITLE
+        embargo_on_description = EMBARGODESC
+        embargo_on_proposal = EMBARGONEWDESC
+        embargo_off_program = "dillen.diplomacy.economic::embargo_off"
+        embargo_off_list_program = "dillen.diplomacy.economic::rows"
+        embargo_off_list_predicate = embargo_off
+        embargo_off_title = CANCELEMBARGOTITLE
+        embargo_off_description = CANCELEMBARGODESC
+        embargo_off_proposal = CANCELEMBARGONEWDESC
+        revoke_debt_program = "dillen.diplomacy.economic::revoke_debt"
+        revoke_debt_list_program = "dillen.diplomacy.economic::rows"
+        revoke_debt_list_predicate = revoke_debt
+        revoke_debt_title = REVOKEDEBTTITLE
+        revoke_debt_description = REVOKEDEBTDESC
+        revoke_debt_proposal = REVOKEDEBTNEWDESC
+        start_align_program = "dillen.diplomacy.faction::start_align"
+        start_align_list_program = "dillen.diplomacy.faction::rows"
+        start_align_list_predicate = start_align
+        start_align_title = ALIGNTITLE
+        start_align_description = ALIGNDESC
+        start_align_proposal = ALIGNNEWDESC
+        stop_align_program = "dillen.diplomacy.faction::stop_align"
+        stop_align_list_program = "dillen.diplomacy.faction::rows"
+        stop_align_list_predicate = stop_align
+        stop_align_title = STOPALIGNTITLE
+        stop_align_description = STOPALIGNDESC
+        stop_align_proposal = STOPALIGNNEWDESC
+        start_influence_program = "dillen.diplomacy.faction::start_influence"
+        start_influence_list_program = "dillen.diplomacy.faction::rows"
+        start_influence_list_predicate = start_influence
+        start_influence_title = INFLTITLE
+        start_influence_description = INFLDESC
+        start_influence_proposal = INFLNEWDESC
+        stop_influence_program = "dillen.diplomacy.faction::stop_influence"
+        stop_influence_list_program = "dillen.diplomacy.faction::rows"
+        stop_influence_list_predicate = stop_influence
+        stop_influence_title = STOPINFLTITLE
+        stop_influence_description = STOPNFLDESC
+        stop_influence_proposal = STOPINFLNEWDESC
+        add_barbarossa_war_goal_program = "dillen.diplomacy.treaty::add_barbarossa_war_goal"
+        add_barbarossa_war_goal_list_program = "dillen.diplomacy.treaty::rows"
+        add_barbarossa_war_goal_list_predicate = add_barbarossa_war_goal
+        add_barbarossa_war_goal_title = WARGOALTITLE
+        add_barbarossa_war_goal_description = barbarossa_war_goal_setup
+        add_barbarossa_war_goal_proposal = barbarossa_war_goal
+        add_china_war_goal_program = "dillen.diplomacy.treaty::add_china_war_goal"
+        add_china_war_goal_list_program = "dillen.diplomacy.treaty::rows"
+        add_china_war_goal_list_predicate = add_china_war_goal
+        add_china_war_goal_title = WARGOALTITLE
+        add_china_war_goal_description = china_war_goal_setup
+        add_china_war_goal_proposal = china_war_goal
+        declare_conquer_list_program = "dillen.diplomacy.menu::rows"
+        declare_conquer_list_predicate = declaration
+        alliance_list_program = "dillen.diplomacy.menu::rows"
+        alliance_list_predicate = alliance
+        non_aggression_list_program = "dillen.diplomacy.menu::rows"
+        non_aggression_list_predicate = non_aggression
+        request_access_list_program = "dillen.diplomacy.menu::rows"
+        request_access_list_predicate = request_access
+        offer_access_list_program = "dillen.diplomacy.menu::rows"
+        offer_access_list_predicate = offer_access
+        renounce_access_list_program = "dillen.diplomacy.menu::rows"
+        renounce_access_list_predicate = renounce_access
+        guarantee_list_program = "dillen.diplomacy.menu::rows"
+        guarantee_list_predicate = guarantee
+        proposal_eligible_predicate = eligible
+        offer_type = dillen.diplomacy.offer
+        alliance_program = "dillen.diplomacy.offer::alliance"
+        alliance_title = ALLIANCETITLE
+        alliance_description = OFFERALLIANCEDESC
+        alliance_proposal = ALLIANCENEWDESC
+        alliance_reply = ALLIANCEREQDESC
+        request_access_program = "dillen.diplomacy.offer::request_access"
+        request_access_title = MILACCTITLE
+        request_access_description = MILACCDESC
+        request_access_proposal = MILACCNEWDESC
+        request_access_reply = MILACCREQDESC
+        offer_access_program = "dillen.diplomacy.offer::offer_access"
+        offer_access_title = OFFERMILACCTITLE
+        offer_access_description = OFFERMILACCDESC
+        offer_access_proposal = OFFERMILACCNEWDESC
+        offer_access_reply = MILACCOFFDESC
+        non_aggression_program = "dillen.diplomacy.offer::non_aggression"
+        non_aggression_title = NAPTITLE
+        non_aggression_description = NAPEDESC
+        non_aggression_proposal = NAPNEWDESC
+        non_aggression_reply = NAPREQDESC
+        respond_program = "dillen.diplomacy.offer::respond"
+        accept_predicate = can_accept
+        accept_title = ACCEPT
+        reject_title = DECLINE
+        cancel_title = CANCEL
+        send_title = PW_SEND
+        sent_title = TS_WAITING
+        declare_conquer_program = "dillen.diplomacy.settlement::declare_conquer"
+        declare_conquer_title = WARTITLE
+        declare_conquer_description = conquer_setup
+        declare_conquer_proposal = WARREQDESC
+        dissolve_alliance_program = "dillen.diplomacy.pact::dissolve_alliance"
+        dissolve_alliance_title = CANCELALIANCETITLE
+        dissolve_alliance_description = CANCELALLIANCEDESC
+        dissolve_alliance_proposal = BREAKALLIANCENEWDESC
+        guarantee_program = "dillen.diplomacy.pact::guarantee"
+        guarantee_title = GUARANTTITLE
+        guarantee_description = GUARANTDESC
+        guarantee_proposal = GUARANTNEWDESC
+        guarantee_reverse = THEYGUARANT
+        guarantee_faction_notice = ALLIES_GUARANT
+        guarantee_faction_predicate = faction_wide
+        guarantee_cost_pattern = DIP_INFLUENCECOST
+        guarantee_fee = "5.00"
+        renounce_access_program = "dillen.diplomacy.pact::renounce_access"
+        renounce_access_title = CANCELMILACCTITLE
+        renounce_access_description = CANCELMILACCDESC
+        renounce_access_proposal = CANCELMILACCNEWDESC
+        white_peace_program = "dillen.diplomacy.white_peace::propose"
+        white_peace_terms_program = "dillen.diplomacy.white_peace::terms"
+        white_peace_respond_program = "dillen.diplomacy.white_peace::respond"
+        white_peace_title = PEACETITLE
+        white_peace_description = PEACEDESC
+        white_peace_proposal = PEACENEWDESC
+        white_peace_reply = PEACEREQDESC
+        white_peace_self = PEACESELF
+        white_peace_empty_terms = PEACENEWWITHE
+        white_peace_type = dillen.diplomacy.white_peace
+        white_peace_component = dillen.diplomacy.white_peace_state
+        dispatch_type = dillen.diplomacy.dispatch_pair
+        dispatch_component = dillen.diplomacy.dispatch_window
+        war_type = dillen.war
+        war_component = dillen.war.state
+        alliance_relation = dillen.diplomacy.alliance
+        access_relation = dillen.diplomacy.military_access
+        guarantee_relation = dillen.diplomacy.guarantee
+        guarantee_component = dillen.diplomacy.guarantee_book
+        membership_relation = dillen.country.in_faction
+        sender_relation = dillen.diplomacy.offer_sender
+        recipient_relation = dillen.diplomacy.offer_recipient
+        attacker_relation = dillen.war.attacker
+        defender_relation = dillen.war.defender
+    }
+    queries = {
+        query = { name = country_tag subject = entity cardinality = exactly_one missing = fault
+            component = dillen.country.identity component_version = 1 component_field = source_tag }
+        query = { name = offer_status subject = entity cardinality = exactly_one missing = fault
+            component = dillen.diplomacy.offer_state component_version = 1 component_field = status }
+        query = { name = offer_kind subject = entity cardinality = exactly_one missing = fault
+            component = dillen.diplomacy.offer_state component_version = 1 component_field = kind }
+        query = { name = offer_created_units subject = entity cardinality = exactly_one missing = fault
+            component = dillen.diplomacy.offer_state component_version = 1 component_field = created_units }
+        query = { name = offer_answered_units subject = entity cardinality = exactly_one missing = fault
+            component = dillen.diplomacy.offer_state component_version = 1 component_field = answered_units }
+        query = { name = white_peace_status subject = entity cardinality = exactly_one missing = fault
+            component = dillen.diplomacy.white_peace_state component_version = 1 component_field = status }
+        query = { name = white_peace_sender subject = entity cardinality = exactly_one missing = fault
+            component = dillen.diplomacy.white_peace_state component_version = 1 component_field = sender }
+        query = { name = white_peace_receiver subject = entity cardinality = exactly_one missing = fault
+            component = dillen.diplomacy.white_peace_state component_version = 1 component_field = receiver }
+        query = { name = white_peace_war subject = entity cardinality = exactly_one missing = fault
+            component = dillen.diplomacy.white_peace_state component_version = 1 component_field = war }
+        query = { name = white_peace_created_units subject = entity cardinality = exactly_one missing = fault
+            component = dillen.diplomacy.white_peace_state component_version = 1 component_field = created_units }
+        query = { name = white_peace_answered_units subject = entity cardinality = exactly_one missing = fault
+            component = dillen.diplomacy.white_peace_state component_version = 1 component_field = answered_units }
+        query = { name = incoming subject = entity cardinality = many missing = fault
+            scope = { root = subject steps = { relation = { type = dillen.diplomacy.offer_recipient direction = incoming } }
+                filters = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = status } } op = eq right = "pending" } } }
+            component = dillen.diplomacy.offer_state component_version = 1 component_field = kind }
+        query = { name = outgoing subject = entity cardinality = many missing = fault
+            scope = { root = subject steps = { relation = { type = dillen.diplomacy.offer_sender direction = incoming } }
+                filters = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = status } } op = eq right = "pending" } } }
+            component = dillen.diplomacy.offer_state component_version = 1 component_field = kind }
+        query = { name = sender subject = entity cardinality = exactly_one missing = fault
+            scope = { root = subject steps = { relation = { type = dillen.diplomacy.offer_sender direction = outgoing } } }
+            component = dillen.country.identity component_version = 1 component_field = source_tag }
+        query = { name = recipient subject = entity cardinality = exactly_one missing = fault
+            scope = { root = subject steps = { relation = { type = dillen.diplomacy.offer_recipient direction = outgoing } } }
+            component = dillen.country.identity component_version = 1 component_field = source_tag }
+    }
+}

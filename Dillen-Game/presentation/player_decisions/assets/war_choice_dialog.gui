@@ -1,0 +1,404 @@
+guiTypes = {
+
+	eu3dialogtype = {
+		name = "DeclareWarDialog"
+		backGround=""
+		position = { x=300 y=0 }
+		size = { x=520 y=500 }
+		moveable = 0
+		dontRender = ""
+		horizontalBorder= ""
+		verticalBorder= ""
+		fullScreen = no
+
+		iconType =
+		{
+			name ="bg_diplo_new"
+			spriteType = "GFX_bg_diplo_new"
+			position = { x= 16 y = 22 }
+			Orientation = "UPPER_LEFT"
+		}
+
+		iconType =
+		{
+			name ="WarBackground"
+			spriteType = "GFX_bg_declare_war"
+			position = { x= 29 y = 123 }
+			Orientation = "UPPER_LEFT"
+		}
+
+
+		iconType =
+		{
+			name ="diplo_popup_banner_red"
+			spriteType = "GFX_diplo_popup_banner_red"
+			position = { x= 25 y = 41 }
+			Orientation = "UPPER_LEFT"
+		}
+
+
+
+		textBoxType = {
+				name = "Title"
+				position = { x = 0 y = 53 }
+				textureFile = ""
+				font = "Arial16"
+				borderSize = {x = 4 y = 6}
+				text = ""
+				maxWidth = 520
+				maxHeight = 32
+
+				format = centre
+			}
+
+		shieldtype =
+		{
+			name ="LeftShield"
+			spriteType = "GFX_thinshield"
+			position = { x= 32 y = 52 }
+			rotation = -1.5708
+		}
+
+		shieldtype =
+		{
+			name ="RightShield"
+			spriteType = "GFX_thinshield"
+			position = { x= 420 y = 52 }
+			rotation = -1.5708
+		}
+
+		instantTextBoxType = {
+			name = "Description"
+			position = { x = 275 y = 135 }
+			textureFile = ""
+			font = "Arial12_black"
+			borderSize = {x = 4 y = 4}
+			text = ""
+			maxWidth = 200
+			maxHeight = 275
+			format = centre
+		}
+
+		windowType = {
+			name = "wargoal_setup"
+			position = { x = 50 y =128 }
+			size = { x=200 y=40 }
+			horizontalBorder = "0"
+			orientation="UPPER_LEFT"
+
+			listboxType = 	{
+				name ="wargoal_list"
+				position = { x = 0 y = 0 }
+				backGround=""
+				size = { x=192 y =260 }
+				Orientation = "UPPER_LEFT"
+				spacing = 1
+				scrollbartype = "standardlistbox_slider"
+				borderSize = {x = 0 y = 0}
+			}
+		}
+
+		windowType = {
+			name = "wargoal_state_select"
+			position = { x = 50 y =128 }
+			size = { x=200 y=40 }
+			horizontalBorder = "0"
+			orientation = "UPPER_LEFT"
+
+			listboxType = 	{
+				name ="state_list"
+				position = { x =0 y = 0 }
+				backGround=""
+				size = { x=192 y = 234 }
+				Orientation = "UPPER_LEFT"
+				spacing = 1
+				scrollbartype = "standardlistbox_slider"
+				borderSize = {x = 0 y = 0}
+			}
+
+			guiButtonType = {
+				name = "cancel_select"
+				position = { x=-5 y =255}
+				quadTextureSprite ="GFX_small_listbutton_1"
+				buttonText = "CANCEL"
+				buttonFont = "Arial12_black"
+				shortcut = "ESCAPE"
+			}
+		}
+
+
+		windowType = {
+			name = "wargoal_country_select"
+			position = { x = 50 y =128 }
+			size = { x=200 y=40 }
+			horizontalBorder = "0"
+			orientation = "UPPER_LEFT"
+
+			listboxType = 	{
+				name ="country_list"
+				position = { x = 19 y = 2 }
+				backGround=""
+				size = { x=192 y = 234 }
+				Orientation = "UPPER_LEFT"
+				spacing = 1
+				scrollbartype = "standardlistbox_slider"
+				borderSize = {x = 0 y = 0}
+			}
+
+			guiButtonType = {
+				name = "cancel_select"
+				position = { x=-5 y =255}
+				quadTextureSprite ="GFX_small_listbutton_1"
+				buttonText = "CANCEL"
+				buttonFont = "Arial12_black"
+				shortcut = "ESCAPE"
+			}
+		}
+
+
+		guiButtonType = {
+			name = "AgreeButton"
+			position = { x=269 y =430}
+			quadTextureSprite ="GFX_button_212wide"
+			tooltip = ""
+			tooltipText =""
+			delayedTooltipText = ""
+			buttonText = "PW_I_DO"
+			buttonFont = "Arial12_black"
+		}
+
+
+		guiButtonType = {
+			name = "DeclineButton"
+			position = { x=39 y =430}
+			quadTextureSprite ="GFX_button_212wide"
+			tooltip = ""
+			tooltipText =""
+			delayedTooltipText = ""
+			buttonText = "PW_RUN_AWAY"
+			buttonFont = "Arial12_black"
+		}
+
+	}
+
+
+	windowType = {
+		name = "wargoal_item"
+		position = { x=0 y=0 }
+		size = { x=120 y=26 }
+		horizontalBorder = "0"
+		orientation="UPPER_LEFT"
+
+		iconType =
+		{
+			name ="wargoal_icon"
+			spriteType = "GFX_diplo_wargoal_icons"
+			position = { x= -19 y = 0 }
+			Orientation = "UPPER_LEFT"
+		}
+
+		guiButtonType = {
+			name = "select_goal"
+			position = { x = 0 y = 0 }
+			quadTextureSprite ="GFX_small_listbutton_1"
+			buttonFont = "Arial12_black"
+			buttonText = ""
+			clicksound = click
+		}
+	}
+
+	windowType = {
+		name = "wargoal_state_item"
+		position = { x=0 y=0 }
+		size = { x=200 y=26 }
+		horizontalBorder = "0"
+		orientation="UPPER_LEFT"
+
+
+		guiButtonType = {
+			name = "select_state"
+			position = { x = 0 y = 0 }
+			quadTextureSprite ="GFX_small_listbutton_1"
+			buttonFont = "Arial12_black"
+			clicksound = click
+		}
+	}
+
+	windowType = {
+		name = "wargoal_country_item"
+		position = { x=0 y=0 }
+		size = { x=200 y=26 }
+		horizontalBorder = "0"
+		orientation="UPPER_LEFT"
+
+
+		guiButtonType = {
+			name = "select_country"
+			position = { x = 0 y = 0 }
+			quadTextureSprite ="GFX_small_listbutton_1"
+			buttonFont = "Arial12_black"
+			clicksound = click
+		}
+	}
+eu3dialogtype = {
+		name = "WarCallRequestDialog"
+		backGround=""
+		position = { x=300 y=0 }
+		size = { x=520 y=360 }
+		moveable = 0
+		dontRender = ""
+		horizontalBorder= ""
+		verticalBorder= ""
+		fullScreen = no
+
+
+		iconType =
+		{
+			name ="bg_diplo_new"
+			spriteType = "GFX_bg_diplo_new"
+			position = { x= 16 y = 22 }
+			Orientation = "UPPER_LEFT"
+		}
+
+		iconType =
+		{
+			name ="bg_default_diplo"
+			spriteType = "GFX_bg_default_diplo"
+			position = { x= 29 y = 124 }
+			Orientation = "UPPER_LEFT"
+		}
+
+		iconType =
+		{
+			name ="diplo_popup_banner"
+			spriteType = "GFX_diplo_popup_banner"
+			position = { x= 25 y = 41 }
+			Orientation = "UPPER_LEFT"
+		}
+
+		textBoxType = {
+				name = "Title"
+				position = { x = 0 y = 53 }
+				textureFile = ""
+				font = "Arial16"
+				borderSize = {x = 4 y = 6}
+				text = ""
+				maxWidth = 520
+				maxHeight = 32
+
+				format = centre
+			}
+
+		textBoxType = {
+				name = "Description"
+				position = { x = 110 y = 140 }
+				textureFile = ""
+				font = "Arial12_black"
+				borderSize = {x = 4 y = 4}
+				text = ""
+				maxWidth = 300
+				maxHeight = 200
+
+				format = centre
+			}
+
+		iconType =
+		{
+			name ="diplo_popup_chance_bg"
+			spriteType = "GFX_diplo_popup_chance_bg"
+			position = { x= 160 y = 386 }
+			Orientation = "UPPER_LEFT"
+		}
+
+		textBoxType = {
+				name = "chance_string"
+				position = { x = 100 y = 390 }
+				textureFile = ""
+				font = "Arial12_headline"
+				borderSize = {x = 4 y = 4}
+				text = ""
+				maxWidth = 320
+				maxHeight = 200
+
+				format = centre
+			}
+
+		shieldtype =
+		{
+			name ="LeftShield"
+			spriteType = "GFX_thinshield"
+			position = { x= 32 y = 52 }
+			rotation = -1.5708
+		}
+
+		shieldtype =
+		{
+			name ="RightShield"
+			spriteType = "GFX_thinshield"
+			position = { x= 420 y = 52 }
+			rotation = -1.5708
+		}
+
+
+		guiButtonType = {
+			name = "AgreeButton"
+			position = { x=269 y =430}
+			quadTextureSprite ="GFX_button_212wide"
+			tooltip = ""
+			tooltipText =""
+			delayedTooltipText = ""
+			buttonText = "PW_I_DO"
+			buttonFont = "Arial12_black"
+		}
+
+
+		guiButtonType = {
+			name = "DeclineButton"
+			position = { x=39 y =430}
+			quadTextureSprite ="GFX_button_212wide"
+			tooltip = ""
+			tooltipText =""
+			delayedTooltipText = ""
+			buttonText = "PW_RUN_AWAY"
+			buttonFont = "Arial12_black"
+		}
+
+
+	}
+}
+
+guiBindings = {
+    windowBinding = {
+        name = DeclareWarDialog
+        widgetBinding = { name = Title textSource = war_choice.title localized = no }
+        widgetBinding = { name = Description textSource = war_choice.description localized = no }
+        widgetBinding = { name = LeftShield visibleWhen = war_choice.left }
+        widgetBinding = { name = RightShield visibleWhen = war_choice.right }
+        widgetBinding = { name = AgreeButton textSource = war_choice.agree localized = no enabledWhen = war_choice.can_agree onClick = diplomacy.war_choice.agree tooltipSource = war_choice.tip }
+        widgetBinding = { name = DeclineButton textSource = war_choice.decline localized = no onClick = diplomacy.war_choice.close }
+        widgetBinding = { name = wargoal_setup visibleWhen = war_choice.goals }
+        widgetBinding = { name = wargoal_state_select visibleWhen = no }
+        widgetBinding = { name = wargoal_country_select visibleWhen = war_choice.enemies }
+        widgetBinding = { name = cancel_select path = wargoal_country_select/cancel_select onClick = diplomacy.war_choice.close }
+    }
+    windowBinding = {
+        name = WarCallRequestDialog
+        widgetBinding = { name = Title textSource = war_choice.title localized = no }
+        widgetBinding = { name = Description textSource = war_choice.description localized = no }
+        widgetBinding = { name = LeftShield visibleWhen = war_choice.left }
+        widgetBinding = { name = RightShield visibleWhen = war_choice.right }
+        widgetBinding = { name = AgreeButton textSource = war_choice.agree localized = no enabledWhen = war_choice.can_agree onClick = diplomacy.war_choice.agree tooltipSource = war_choice.tip }
+        widgetBinding = { name = DeclineButton textSource = war_choice.decline localized = no onClick = diplomacy.war_choice.close }
+        widgetBinding = { name = chance_string visibleWhen = no }
+        widgetBinding = { name = diplo_popup_chance_bg visibleWhen = no }
+    }
+    windowBinding = {
+        name = wargoal_item
+        widgetBinding = { name = wargoal_icon visibleWhen = war_choice.has_icon frameSource = war_choice.frame }
+        widgetBinding = { name = select_goal textSource = war_choice.name localized = no onClick = diplomacy.war_choice.goal tooltipSource = war_choice.row_tip }
+    }
+    windowBinding = {
+        name = wargoal_country_item
+        widgetBinding = { name = select_country textSource = war_choice.name localized = no enabledWhen = war_choice.selectable onClick = diplomacy.war_choice.enemy tooltipSource = war_choice.row_tip }
+    }
+}

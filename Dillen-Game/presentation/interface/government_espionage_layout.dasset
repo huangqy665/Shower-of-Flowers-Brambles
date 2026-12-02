@@ -1,0 +1,7 @@
+presentation_asset = {
+    name = dillen.presentation.government.espionage
+    kind = gui_source
+    asset = country_espionage.gui
+    asset_digest = "e65f91f645dde94a2041ce5efdc5c7004c3c8ef18a9adc7b24970b8b908591b7"
+    properties = { format = clausewitz_gui_v1 load_order = 290 entry_window = country_espionage }
+}

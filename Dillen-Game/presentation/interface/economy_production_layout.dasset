@@ -1,0 +1,7 @@
+presentation_asset = {
+    name = dillen.presentation.economy_panels.production
+    kind = gui_source
+    asset = country_production.gui
+    asset_digest = "0aea8bf65a5c858ffd3141bfa58db0a240989aaea97d607b38d0572605563bfb"
+    properties = { format = clausewitz_gui_v1 load_order = 340 }
+}

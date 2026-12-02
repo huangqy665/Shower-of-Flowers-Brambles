@@ -1,0 +1,7 @@
+presentation_asset = {
+    name = dillen.presentation.diplomacy.offers.dialog
+    kind = gui_source
+    asset = diplomacy_offers_dialog.gui
+    asset_digest = "3fce9342d636bd29f7c9dfef7754c9ae29f538ed2703c571acca05f3c0f13a2e"
+    properties = { format = clausewitz_gui_v1 load_order = 419 entry_window = DefaultDiplomacyDialog }
+}

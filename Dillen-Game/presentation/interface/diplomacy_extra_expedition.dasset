@@ -1,0 +1,7 @@
+presentation_asset = {
+    name = dillen.presentation.diplomacy.diplomacy_extra_expedition
+    kind = gui_source
+    asset = expedition.gui
+    asset_digest = "73507a4937e84e3d8e00c9b7bdfd380f8875e3154f9eb94ea7479408edae8f00"
+    properties = { format = clausewitz_gui_v1 load_order = 411 entry_window = ExpeditionDialog }
+}

@@ -1,0 +1,126 @@
+guiBindings = {
+    windowBinding = {
+        name = country_production
+        widgetBinding = { name = build_division_button enabledWhen = economy.producer onClick = division.open }
+    }
+    windowBinding = {
+        name = division_designer
+        widgetBinding = { name = accept enabledWhen = division.can_order onClick = division.order }
+        widgetBinding = { name = cancel onClick = division.back }
+        widgetBinding = { name = serial_plus enabledWhen = division.can_increase onClick = division.serial_more }
+        widgetBinding = { name = serial_minus enabledWhen = division.can_decrease onClick = division.serial_less }
+        widgetBinding = { name = serial_value textSource = division.serial }
+        widgetBinding = { name = paralell_value textSource = division.parallel }
+        widgetBinding = { name = parallell_plus enabledWhen = no }
+        widgetBinding = { name = parallel_minus enabledWhen = no }
+        widgetBinding = { name = as_reserves enabledWhen = no }
+        widgetBinding = { name = save_template visibleWhen = no }
+        widgetBinding = { name = size_value textSource = division.size }
+        widgetBinding = { name = allowed_value textSource = division.allowed }
+        widgetBinding = { name = mp_cost_value textSource = division.manpower }
+        widgetBinding = { name = build_time_value textSource = division.duration }
+        widgetBinding = { name = ic_cost_value textSource = division.ic }
+        widgetBinding = { name = combined_arms_bonus_value visibleWhen = no }
+        widgetBinding = { name = selected_brigade_green visibleWhen = no }
+        widgetBinding = { name = selected_brigade_red visibleWhen = no }
+        widgetBinding = { name = selected_brigade_orange visibleWhen = no }
+        widgetBinding = { name = combined_arms_indicator_1 visibleWhen = no }
+        widgetBinding = { name = combined_arms_indicator_2 visibleWhen = no }
+        widgetBinding = { name = combined_arms_indicator_3 visibleWhen = no }
+        widgetBinding = { name = combined_arms_indicator_4 visibleWhen = no }
+        widgetBinding = { name = combined_arms_indicator_5 visibleWhen = no }
+        widgetBinding = { name = selected_photo visibleWhen = division.has_photo }
+        widgetBinding = { name = model_overlay visibleWhen = division.has_photo }
+        widgetBinding = { name = str_value textSource = division.total.str }
+        widgetBinding = { name = org_value textSource = division.total.org }
+        widgetBinding = { name = cw_value textSource = division.total.cw }
+        widgetBinding = { name = sa_value textSource = division.total.sa }
+        widgetBinding = { name = ha_value textSource = division.total.ha }
+        widgetBinding = { name = piercing_value textSource = division.total.piercing }
+        widgetBinding = { name = armored_value textSource = division.total.armored }
+        widgetBinding = { name = aa_value textSource = division.total.aa }
+        widgetBinding = { name = def_value textSource = division.total.def }
+        widgetBinding = { name = tou_value textSource = division.total.tou }
+        widgetBinding = { name = ad_value textSource = division.total.ad }
+        widgetBinding = { name = sof_value textSource = division.total.sof }
+        widgetBinding = { name = speed_value textSource = division.total.speed }
+        widgetBinding = { name = sup_value textSource = division.total.sup }
+        widgetBinding = { name = sc_value textSource = division.total.sc }
+        widgetBinding = { name = divdesign_button1 visibleWhen = division.template.1.show enabledWhen = division.template.1.enabled textSource = division.template.1.name frameSource = division.template.1.frame onClick = division.template }
+        widgetBinding = { name = divdesign_button2 visibleWhen = division.template.2.show enabledWhen = division.template.2.enabled textSource = division.template.2.name frameSource = division.template.2.frame onClick = division.template }
+        widgetBinding = { name = divdesign_button3 visibleWhen = division.template.3.show enabledWhen = division.template.3.enabled textSource = division.template.3.name frameSource = division.template.3.frame onClick = division.template }
+        widgetBinding = { name = divdesign_button4 visibleWhen = division.template.4.show enabledWhen = division.template.4.enabled textSource = division.template.4.name frameSource = division.template.4.frame onClick = division.template }
+        widgetBinding = { name = divdesign_button5 visibleWhen = division.template.5.show enabledWhen = division.template.5.enabled textSource = division.template.5.name frameSource = division.template.5.frame onClick = division.template }
+        widgetBinding = { name = divdesign_button6 visibleWhen = division.template.6.show enabledWhen = division.template.6.enabled textSource = division.template.6.name frameSource = division.template.6.frame onClick = division.template }
+        widgetBinding = { name = divdesign_button7 visibleWhen = division.template.7.show enabledWhen = division.template.7.enabled textSource = division.template.7.name frameSource = division.template.7.frame onClick = division.template }
+        widgetBinding = { name = divdesign_button8 visibleWhen = division.template.8.show enabledWhen = division.template.8.enabled textSource = division.template.8.name frameSource = division.template.8.frame onClick = division.template }
+        widgetBinding = { name = divdesign_button9 visibleWhen = division.template.9.show enabledWhen = division.template.9.enabled textSource = division.template.9.name frameSource = division.template.9.frame onClick = division.template }
+        widgetBinding = { name = divdesign_button10 visibleWhen = division.template.10.show enabledWhen = division.template.10.enabled textSource = division.template.10.name frameSource = division.template.10.frame onClick = division.template }
+        widgetBinding = { name = divdesign_button11 visibleWhen = division.template.11.show enabledWhen = division.template.11.enabled textSource = division.template.11.name frameSource = division.template.11.frame onClick = division.template }
+        widgetBinding = { name = divdesign_button12 visibleWhen = division.template.12.show enabledWhen = division.template.12.enabled textSource = division.template.12.name frameSource = division.template.12.frame onClick = division.template }
+    }
+    windowBinding = {
+        name = brigade_picker
+        widgetBinding = { name = sort_prio enabledWhen = division.sort.prio onClick = division.sort }
+        widgetBinding = { name = sort_str enabledWhen = division.sort.str onClick = division.sort }
+        widgetBinding = { name = sort_org enabledWhen = division.sort.org onClick = division.sort }
+        widgetBinding = { name = sort_cw enabledWhen = division.sort.cw onClick = division.sort }
+        widgetBinding = { name = sort_sa enabledWhen = division.sort.sa onClick = division.sort }
+        widgetBinding = { name = sort_ha enabledWhen = division.sort.ha onClick = division.sort }
+        widgetBinding = { name = sort_piercing enabledWhen = division.sort.piercing onClick = division.sort }
+        widgetBinding = { name = sort_armored enabledWhen = division.sort.armored onClick = division.sort }
+        widgetBinding = { name = sort_aa enabledWhen = division.sort.aa onClick = division.sort }
+        widgetBinding = { name = sort_def enabledWhen = division.sort.def onClick = division.sort }
+        widgetBinding = { name = sort_tou enabledWhen = division.sort.tou onClick = division.sort }
+        widgetBinding = { name = sort_ad enabledWhen = division.sort.ad onClick = division.sort }
+        widgetBinding = { name = sort_sof enabledWhen = division.sort.sof onClick = division.sort }
+        widgetBinding = { name = sort_speed enabledWhen = division.sort.speed onClick = division.sort }
+        widgetBinding = { name = sort_sup enabledWhen = division.sort.sup onClick = division.sort }
+        widgetBinding = { name = sort_sc enabledWhen = division.sort.sc onClick = division.sort }
+        widgetBinding = { name = sort_fc enabledWhen = division.sort.fc onClick = division.sort }
+        widgetBinding = { name = sort_off enabledWhen = division.sort.off onClick = division.sort }
+        widgetBinding = { name = sort_ic enabledWhen = division.sort.ic onClick = division.sort }
+        widgetBinding = { name = sort_mp enabledWhen = division.sort.mp onClick = division.sort }
+        widgetBinding = { name = sort_time enabledWhen = division.sort.time onClick = division.sort }
+    }
+    windowBinding = {
+        name = brigade_entry_2
+        widgetBinding = { name = select onClick = division.add enabledWhen = division.can_add spriteSource = division.list_button }
+        widgetBinding = { name = counter_type visibleWhen = division.has_counter spriteSource = division.counter spriteSizing = selected }
+        widgetBinding = { name = counter_size visibleWhen = division.has_size frameSource = division.counter_frame }
+        widgetBinding = { name = name textSource = division.unit_name }
+        widgetBinding = { name = str textSource = division.stat.str }
+        widgetBinding = { name = org textSource = division.stat.org }
+        widgetBinding = { name = cw textSource = division.stat.cw }
+        widgetBinding = { name = sa textSource = division.stat.sa }
+        widgetBinding = { name = ha textSource = division.stat.ha }
+        widgetBinding = { name = piercing textSource = division.stat.piercing }
+        widgetBinding = { name = armored textSource = division.stat.armored }
+        widgetBinding = { name = aa textSource = division.stat.aa }
+        widgetBinding = { name = def textSource = division.stat.def }
+        widgetBinding = { name = tou textSource = division.stat.tou }
+        widgetBinding = { name = ad textSource = division.stat.ad }
+        widgetBinding = { name = sof textSource = division.stat.sof }
+        widgetBinding = { name = speed textSource = division.stat.speed }
+        widgetBinding = { name = sup textSource = division.stat.sup }
+        widgetBinding = { name = sc textSource = division.stat.sc }
+        widgetBinding = { name = fc textSource = division.stat.fc }
+        widgetBinding = { name = off textSource = division.stat.off }
+        widgetBinding = { name = ic textSource = division.stat.ic }
+        widgetBinding = { name = mp textSource = division.stat.mp }
+        widgetBinding = { name = time textSource = division.stat.time }
+    }
+    windowBinding = {
+        name = brigade_entry
+        widgetBinding = { name = counter_type visibleWhen = division.has_counter spriteSource = division.counter spriteSizing = selected }
+        widgetBinding = { name = counter_size visibleWhen = division.has_size frameSource = division.counter_frame }
+        widgetBinding = { name = name textSource = division.unit_name }
+        widgetBinding = { name = cancel onClick = division.remove }
+    }
+    windowBinding = {
+        name = on_complete_entry
+        widgetBinding = { name = on_complete_icon visibleWhen = division.has_practical spriteSource = division.practical }
+        widgetBinding = { name = on_complete_frame visibleWhen = division.has_practical }
+        widgetBinding = { name = on_complete_impact textSource = division.impact }
+    }
+}

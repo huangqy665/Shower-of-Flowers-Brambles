@@ -1,0 +1,178 @@
+guiBindings = {
+    windowBinding = {
+        name = tech_slider
+        widgetBinding = { name = title textSource = economy.budget_title }
+        widgetBinding = { name = value textSource = economy.budget_value }
+        widgetBinding = { name = need visibleWhen = no }
+        widgetBinding = { name = ic_need_button visibleWhen = no }
+        widgetBinding = { name = ds_upButton visibleWhen = no }
+        widgetBinding = { name = ds_downButton visibleWhen = no }
+    }
+    windowBinding = {
+        name = domesticpanel_slider
+        widgetBinding = { name = title textSource = economy.ic_title }
+        widgetBinding = { name = value textSource = economy.ic_amount }
+        widgetBinding = { name = need textSource = economy.ic_need }
+        widgetBinding = { name = ic_need_button onClick = economy.ic_need enabledWhen = economy.ic_can_pin }
+        widgetBinding = { name = limit visibleWhen = economy.ic_show_limit }
+        widgetBinding = { name = ds_SliderButton onClick = economy.ic_drag onRightClick = economy.ic_lock enabledWhen = economy.ic_can_move }
+        widgetBinding = { name = ds_TrackButton onClick = economy.ic_drag onRightClick = economy.ic_lock }
+        widgetBinding = { name = ds_upButton onClick = economy.ic_less onRightClick = economy.ic_lock enabledWhen = economy.ic_can_move }
+        widgetBinding = { name = ds_downButton onClick = economy.ic_more onRightClick = economy.ic_lock enabledWhen = economy.ic_can_move }
+    }
+    windowBinding = {
+        name = country_production
+        widgetBinding = { name = close_button onClick = economy.close }
+        widgetBinding = { name = convoy onClick = economy.build_convoy enabledWhen = economy.can_convoy }
+        widgetBinding = { name = escort onClick = economy.build_escort enabledWhen = economy.can_escort }
+        widgetBinding = { name = energy_value textSource = economy.energy }
+        widgetBinding = { name = metal_value textSource = economy.metal }
+        widgetBinding = { name = rm_value textSource = economy.rare_materials }
+        widgetBinding = { name = oil_value textSource = economy.crude_oil }
+        widgetBinding = { name = supplies_value textSource = economy.supplies }
+        widgetBinding = { name = money_value textSource = economy.money }
+        widgetBinding = { name = fuel_value textSource = economy.fuel }
+        widgetBinding = { name = ic_value textSource = economy.ic }
+        widgetBinding = { name = transports_value textSource = economy.convoys }
+        widgetBinding = { name = escorts_value textSource = economy.escorts }
+        widgetBinding = { name = automation_setting visibleWhen = no }
+        widgetBinding = { name = slider_automation_setting visibleWhen = no }
+        widgetBinding = { name = nukes_value textSource = economy.nukes }
+        widgetBinding = { name = mode_arrow_left enabledWhen = no }
+        widgetBinding = { name = mode_arrow_right enabledWhen = no }
+        widgetBinding = { name = build_air_button onClick = economy.builder.air enabledWhen = economy.producer }
+        widgetBinding = { name = build_ship_button onClick = economy.builder.naval enabledWhen = economy.producer }
+        widgetBinding = { name = auto_deployment_checkbox enabledWhen = no }
+        widgetBinding = { name = theatres_calc_button enabledWhen = no }
+        widgetBinding = { name = theatres_assign_button enabledWhen = no }
+        widgetBinding = { name = brig_attach onClick = economy.builder.land enabledWhen = economy.producer }
+        widgetBinding = { name = air_base onClick = economy.building.air_base enabledWhen = economy.buildable.air_base }
+        widgetBinding = { name = naval_base onClick = economy.building.naval_base enabledWhen = economy.buildable.naval_base }
+        widgetBinding = { name = industry onClick = economy.building.industry enabledWhen = economy.buildable.industry }
+        widgetBinding = { name = anti_air onClick = economy.building.anti_air enabledWhen = economy.buildable.anti_air }
+        widgetBinding = { name = radar_station onClick = economy.building.radar_station enabledWhen = economy.buildable.radar_station }
+        widgetBinding = { name = nuclear_reactor onClick = economy.building.nuclear_reactor enabledWhen = economy.buildable.nuclear_reactor }
+        widgetBinding = { name = rocket_test onClick = economy.building.rocket_test enabledWhen = economy.buildable.rocket_test }
+        widgetBinding = { name = underground enabledWhen = no }
+        widgetBinding = { name = slider_arrow_left enabledWhen = no }
+        widgetBinding = { name = slider_arrow_right enabledWhen = no }
+        widgetBinding = { name = convoy_button enabledWhen = no }
+    }
+    windowBinding = {
+        name = queue_entry
+        widgetBinding = { name = cancel onClick = economy.cancel_production }
+        widgetBinding = { name = unit_name textSource = economy.name }
+        widgetBinding = { name = unit_target textSource = economy.target }
+        widgetBinding = { name = series_info textSource = economy.remaining }
+        widgetBinding = { name = eta_date visibleWhen = no }
+        widgetBinding = { name = production_speed visibleWhen = no }
+        widgetBinding = { name = ic_cost visibleWhen = no }
+        widgetBinding = { name = prodqueue_progress visibleWhen = no }
+        widgetBinding = { name = counter_type visibleWhen = no }
+        widgetBinding = { name = production_queue_red visibleWhen = no }
+        widgetBinding = { name = production_queue_green visibleWhen = no }
+        widgetBinding = { name = production_queue_orange visibleWhen = no }
+        widgetBinding = { name = production_queue_naval visibleWhen = no }
+        widgetBinding = { name = production_queue_division visibleWhen = no }
+        widgetBinding = { name = production_queue_air visibleWhen = no }
+        widgetBinding = { name = production_queue_buildings visibleWhen = no }
+        widgetBinding = { name = original_country visibleWhen = no }
+        widgetBinding = { name = max_prio enabledWhen = no }
+        widgetBinding = { name = prio enabledWhen = no }
+        widgetBinding = { name = non_prio enabledWhen = no }
+        widgetBinding = { name = max_non_prio enabledWhen = no }
+    }
+    windowBinding = {
+        name = country_technology
+        widgetBinding = { name = close_button onClick = economy.close }
+        widgetBinding = { name = automation_setting visibleWhen = no }
+        widgetBinding = { name = tech_categories visibleWhen = no }
+        widgetBinding = { name = photo visibleWhen = no }
+        widgetBinding = { name = tech_photo_overlay visibleWhen = no }
+        widgetBinding = { name = icon_finish_type visibleWhen = no }
+        widgetBinding = { name = tech_status_finnished visibleWhen = no }
+        widgetBinding = { name = mode_arrow_left enabledWhen = no }
+        widgetBinding = { name = mode_arrow_right enabledWhen = no }
+        widgetBinding = { name = tech_details visibleWhen = economy.detail }
+        widgetBinding = { name = close onClick = economy.detail_close }
+        widgetBinding = { name = start onClick = economy.research_start enabledWhen = economy.can_start }
+        widgetBinding = { name = tech_status_researching visibleWhen = economy.selected_queued }
+        widgetBinding = { name = current_research_label textSource = economy.research_count }
+        widgetBinding = { name = name textSource = economy.selected_name }
+        widgetBinding = { name = name_expl textSource = economy.selected_level }
+        widgetBinding = { name = desc textSource = economy.selected_desc }
+        widgetBinding = { name = difficulty textSource = economy.selected_difficulty }
+        widgetBinding = { name = year textSource = economy.selected_year }
+        widgetBinding = { name = bg_tech_infantry_folder visibleWhen = economy.folder.infantry_folder }
+        widgetBinding = { name = techtree_infantry_folder onClick = economy.folder.infantry_folder }
+        widgetBinding = { name = infantry_text wrap = yes }
+        widgetBinding = { name = bg_tech_armour_folder visibleWhen = economy.folder.armour_folder }
+        widgetBinding = { name = techtree_armour_folder onClick = economy.folder.armour_folder }
+        widgetBinding = { name = armour_text wrap = yes }
+        widgetBinding = { name = bg_tech_smallship_folder visibleWhen = economy.folder.smallship_folder }
+        widgetBinding = { name = techtree_smallship_folder onClick = economy.folder.smallship_folder }
+        widgetBinding = { name = escorts_text wrap = yes }
+        widgetBinding = { name = bg_tech_submarine_and_anti_submarine_folder visibleWhen = economy.folder.submarine_and_anti_submarine_folder }
+        widgetBinding = { name = techtree_submarine_and_anti_submarine_folder onClick = economy.folder.submarine_and_anti_submarine_folder }
+        widgetBinding = { name = submarine_and_anti_submarine_text wrap = yes }
+        widgetBinding = { name = bg_tech_capitalship_folder visibleWhen = economy.folder.capitalship_folder }
+        widgetBinding = { name = techtree_capitalship_folder onClick = economy.folder.capitalship_folder }
+        widgetBinding = { name = capital_text wrap = yes }
+        widgetBinding = { name = bg_tech_bomber_folder visibleWhen = economy.folder.bomber_folder }
+        widgetBinding = { name = techtree_bomber_folder onClick = economy.folder.bomber_folder }
+        widgetBinding = { name = bomber_text wrap = yes }
+        widgetBinding = { name = bg_tech_fighter_folder visibleWhen = economy.folder.fighter_folder }
+        widgetBinding = { name = techtree_fighter_folder onClick = economy.folder.fighter_folder }
+        widgetBinding = { name = fighter_text wrap = yes }
+        widgetBinding = { name = bg_tech_industry_folder visibleWhen = economy.folder.industry_folder }
+        widgetBinding = { name = techtree_industry_folder onClick = economy.folder.industry_folder }
+        widgetBinding = { name = industry_text wrap = yes }
+        widgetBinding = { name = bg_tech_sophisticated_equipment_folder visibleWhen = economy.folder.sophisticated_equipment_folder }
+        widgetBinding = { name = techtree_sophisticated_equipment_folder onClick = economy.folder.sophisticated_equipment_folder }
+        widgetBinding = { name = sophisticated_equipment_text wrap = yes }
+        widgetBinding = { name = bg_tech_secretweapon_folder visibleWhen = economy.folder.secretweapon_folder }
+        widgetBinding = { name = techtree_secretweapon_folder onClick = economy.folder.secretweapon_folder }
+        widgetBinding = { name = secret_text wrap = yes }
+        widgetBinding = { name = bg_tech_theory_folder visibleWhen = economy.folder.theory_folder }
+        widgetBinding = { name = techtree_theory_folder onClick = economy.folder.theory_folder }
+        widgetBinding = { name = theory_text wrap = yes }
+        widgetBinding = { name = bg_tech_land_doctrine_folder visibleWhen = economy.folder.land_doctrine_folder }
+        widgetBinding = { name = techtree_land_doctrine_folder onClick = economy.folder.land_doctrine_folder }
+        widgetBinding = { name = land_text wrap = yes }
+        widgetBinding = { name = bg_tech_naval_doctrine_folder visibleWhen = economy.folder.naval_doctrine_folder }
+        widgetBinding = { name = techtree_naval_doctrine_folder onClick = economy.folder.naval_doctrine_folder }
+        widgetBinding = { name = naval_text wrap = yes }
+        widgetBinding = { name = bg_tech_air_doctrine_folder visibleWhen = economy.folder.air_doctrine_folder }
+        widgetBinding = { name = techtree_air_doctrine_folder onClick = economy.folder.air_doctrine_folder }
+        widgetBinding = { name = air_text wrap = yes }
+    }
+    windowBinding = {
+        name = current_research_entry
+        widgetBinding = { name = cancel onClick = economy.cancel_research }
+        widgetBinding = { name = current_research_entry onClick = economy.research_select }
+        widgetBinding = { name = bg_current_green visibleWhen = no }
+        widgetBinding = { name = bg_current_orange visibleWhen = no }
+        widgetBinding = { name = bg_current_red visibleWhen = no }
+        widgetBinding = { name = tech_prio_maxup enabledWhen = no }
+        widgetBinding = { name = tech_prio_up enabledWhen = no }
+        widgetBinding = { name = tech_prio_down enabledWhen = no }
+        widgetBinding = { name = tech_prio_maxdown enabledWhen = no }
+        widgetBinding = { name = name textSource = economy.name }
+        widgetBinding = { name = level textSource = economy.level }
+        widgetBinding = { name = data textSource = economy.progress_text }
+        widgetBinding = { name = progress visibleWhen = economy.has_progress valueSource = economy.fraction }
+    }
+    windowBinding = {
+        name = tech_entry
+        widgetBinding = { name = bg_oneshot onClick = economy.research_select visibleWhen = economy.oneshot }
+        widgetBinding = { name = bg_endless onClick = economy.research_select visibleWhen = economy.repeat }
+        widgetBinding = { name = bg_finnished onClick = economy.research_select visibleWhen = economy.finished }
+        widgetBinding = { name = bg_cant visibleWhen = no }
+        widgetBinding = { name = icon_finish_type visibleWhen = no }
+        widgetBinding = { name = tech_status_researching visibleWhen = economy.queued }
+        widgetBinding = { name = progress visibleWhen = economy.has_progress valueSource = economy.fraction }
+        widgetBinding = { name = name textSource = economy.name }
+        widgetBinding = { name = difficulty textSource = economy.difficulty }
+        widgetBinding = { name = year textSource = economy.year }
+    }
+}

@@ -3,6 +3,7 @@ presentation_asset = {
  kind = player_start_catalog
  properties = {
   bookmarks = common/bookmarks.txt
+  preview_through = dillen.country.initialization::lifecycle
   countries = common/countries.txt
   flag_directory = presentation/gfx/flags
   flag_extension = .tga

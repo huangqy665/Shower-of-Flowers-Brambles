@@ -1,0 +1,56 @@
+presentation_asset = {
+    name = dillen.presentation.diplomacy.details
+    kind = gui_query_binding
+    properties = { subject_role = country }
+    queries = {
+        query = { name = diplomacy.details.landed_countries subject = world result = entity cardinality = many missing = fault
+            scope = { root = relation_type type = dillen.country.owns_region steps = { endpoint = source } }
+            component = dillen.country.identity component_version = 1 component_field = source_tag }
+        query = { name = diplomacy.details.pair_senders subject = world result = entity cardinality = many missing = skip
+            scope = { root = entity_type type = dillen.diplomacy.dispatch_pair }
+            component = dillen.diplomacy.dispatch_window component_version = 1 component_field = sender }
+        query = { name = diplomacy.details.pair_receiver subject = entity cardinality = zero_or_one missing = empty
+            component = dillen.diplomacy.dispatch_window component_version = 1 component_field = receiver }
+        query = { name = diplomacy.details.current_standing subject = entity result = expression cardinality = zero_or_one missing = empty
+            expression = { object_get = { object = { field = { source = component component = dillen.diplomacy.dispatch_window name = standing context = subject } }
+                key = value value_kind = decimal } } }
+        query = { name = diplomacy.details.opening_relations subject = entity result = expression cardinality = zero_or_one missing = empty
+            expression = { object_get = { object = { field = { source = component component = dillen.source.initialization name = history context = subject } }
+                key = opening_relation value_kind = object } } }
+        query = { name = diplomacy.details.allies subject = entity cardinality = many missing = fault
+            scope = { root = subject steps = { relation = { type = dillen.diplomacy.alliance direction = both } } }
+            component = dillen.country.identity component_version = 1 component_field = source_tag }
+        query = { name = diplomacy.details.overlords subject = entity cardinality = many missing = fault
+            scope = { root = subject steps = { relation = { type = dillen.diplomacy.overlord direction = outgoing } } }
+            component = dillen.country.identity component_version = 1 component_field = source_tag }
+        query = { name = diplomacy.details.subjects subject = entity cardinality = many missing = fault
+            scope = { root = subject steps = { relation = { type = dillen.diplomacy.overlord direction = incoming } } }
+            component = dillen.country.identity component_version = 1 component_field = source_tag }
+        query = { name = diplomacy.details.access_from subject = entity cardinality = many missing = fault
+            scope = { root = subject steps = { relation = { type = dillen.diplomacy.military_access direction = outgoing } } }
+            component = dillen.country.identity component_version = 1 component_field = source_tag }
+        query = { name = diplomacy.details.access_to subject = entity cardinality = many missing = fault
+            scope = { root = subject steps = { relation = { type = dillen.diplomacy.military_access direction = incoming } } }
+            component = dillen.country.identity component_version = 1 component_field = source_tag }
+        query = { name = diplomacy.details.wars_as_attacker subject = entity cardinality = many missing = fault
+            scope = { root = subject steps = { relation = { type = dillen.war.attacker direction = incoming } } }
+            component = dillen.war.state component_version = 1 component_field = values }
+        query = { name = diplomacy.details.wars_as_defender subject = entity cardinality = many missing = fault
+            scope = { root = subject steps = { relation = { type = dillen.war.defender direction = incoming } } }
+            component = dillen.war.state component_version = 1 component_field = values }
+        query = { name = diplomacy.details.attackers subject = entity cardinality = many missing = fault
+            scope = { root = subject steps = { relation = { type = dillen.war.attacker direction = outgoing } } }
+            component = dillen.country.identity component_version = 1 component_field = source_tag }
+        query = { name = diplomacy.details.defenders subject = entity cardinality = many missing = fault
+            scope = { root = subject steps = { relation = { type = dillen.war.defender direction = outgoing } } }
+            component = dillen.country.identity component_version = 1 component_field = source_tag }
+        query = { name = diplomacy.details.government subject = entity cardinality = zero_or_one missing = empty
+            component = dillen.country.government component_version = 1 component_field = identifier }
+        query = { name = diplomacy.details.ruling_ideology subject = entity result = expression cardinality = zero_or_one missing = empty
+            expression = { field = { source = static_definition name = source_key target = { object_get = {
+                object = { field = { source = component component = dillen.country.political_values name = values context = subject } }
+                key = ruling_ideology value_kind = reference reference_kind = static_definition reference_type = dillen.ideology.definition } } } } }
+        query = { name = diplomacy.details.country_tag subject = entity cardinality = zero_or_one missing = empty
+            component = dillen.country.identity component_version = 1 component_field = source_tag }
+    }
+}

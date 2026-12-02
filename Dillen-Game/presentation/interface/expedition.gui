@@ -1,0 +1,247 @@
+guiTypes = {
+	eu3dialogtype = {
+		name = "ExpeditionDialog"
+		backGround=""
+		position = { x=300 y=0 }
+		size = { x=520 y=500 }
+		moveable = 0
+		dontRender = ""
+		horizontalBorder= ""
+		verticalBorder= ""
+		fullScreen = no
+
+		iconType =
+		{
+			name ="bg_diplo_new"
+			spriteType = "GFX_bg_diplo_new"
+			position = { x= 16 y = 22 }
+			Orientation = "UPPER_LEFT"
+		}
+
+		iconType =
+		{
+			name ="bg_exp_force"
+			spriteType = "GFX_bg_exp_force"
+			position = { x= 52 y = 117 }
+			Orientation = "UPPER_LEFT"
+		}
+
+		iconType =
+		{
+			name ="diplo_popup_banner"
+			spriteType = "GFX_diplo_popup_banner"
+			position = { x= 25 y = 41 }
+			Orientation = "UPPER_LEFT"
+		}
+
+		textBoxType = {
+				name = "Title"
+			textSource = exp.title
+				position = { x = 0 y = 53 }
+				textureFile = ""
+				font = "Arial16"
+				borderSize = {x = 4 y = 6}
+				text = ""
+				maxWidth = 520
+				maxHeight = 32
+
+				format = centre
+			}
+
+		textBoxType = {
+				name = "Description"
+			textSource = exp.description wrap = yes
+				position = { x = 21 y = 340 }
+				textureFile = ""
+				font = "Arial12"
+				borderSize = {x = 4 y = 4}
+				text = ""
+				maxWidth = 477
+				maxHeight = 200
+
+				format = centre
+			}
+
+		iconType =
+		{
+			name ="diplo_popup_chance_bg"
+			visibleWhen = no
+			spriteType = "GFX_diplo_popup_chance_bg"
+			position = { x= 160 y = 406 }
+			Orientation = "UPPER_LEFT"
+		}
+
+		textBoxType = {
+				name = "chance_string"
+			visibleWhen = no
+				position = { x = 250 y = 410 }
+				textureFile = ""
+				font = "Arial12_headline"
+				borderSize = {x = 4 y = 4}
+				text = ""
+				maxWidth = 320
+				maxHeight = 200
+
+				format = centre
+			}
+
+		shieldtype =
+		{
+			name ="LeftShield"
+			spriteType = "GFX_thinshield"
+			position = { x= 32 y = 52 }
+			rotation = -1.5708
+		}
+
+		shieldtype =
+		{
+			name ="RightShield"
+			spriteType = "GFX_thinshield"
+			position = { x= 420 y = 52 }
+			rotation = -1.5708
+		}
+
+		#######list
+
+		listboxType = {
+				name ="unitlist_list"
+				position = { x = 70 y =121 }
+				backGround=""
+				size = { x=370 y =216}
+				Orientation = "UPPER_LEFT"
+				spacing = 2
+				scrollbartype = "standardlistbox_slider"
+				borderSize = {x = 10 y = 0}
+			}
+
+		guiButtonType = {
+			name = "ArmyButton"
+			onClick = exp.army
+			position = { x=95 y =92}
+			quadTextureSprite ="GFX_army_button_small"
+			buttonText = "UNIT_ARMY_NAME"
+			buttonFont = "Arial12"
+		}
+
+		guiButtonType = {
+			name = "AirButton"
+			onClick = exp.air
+			position = { x=203 y =92}
+			quadTextureSprite ="GFX_airwing_button_small"
+			buttonText = "UNIT_AIR_NAME"
+			buttonFont = "Arial12"
+		}
+
+		guiButtonType = {
+			name = "NavyButton"
+			onClick = exp.navy
+			position = { x=311 y =92}
+			quadTextureSprite ="GFX_flotilla_button_small"
+			buttonText = "UNIT_NAVY_NAME"
+			buttonFont = "Arial12"
+		}
+
+		guiButtonType = {
+			name = "AgreeButton"
+			onClick = exp.agree enabledWhen = exp.can_agree
+			position = { x=269 y =430}
+			quadTextureSprite ="GFX_button_212wide"
+			tooltip = ""
+			tooltipText =""
+			delayedTooltipText = ""
+			buttonText = "ACCEPT"
+			buttonFont = "Arial12_black"
+		}
+
+
+		guiButtonType = {
+			name = "DeclineButton"
+			onClick = exp.decline
+			position = { x=39 y =430}
+			quadTextureSprite ="GFX_button_212wide"
+			tooltip = ""
+			tooltipText =""
+			delayedTooltipText = ""
+			buttonText = "DECLINE"
+			buttonFont = "Arial12_black"
+		}
+
+
+	}
+
+	windowType = {
+		name = "expedition_entry"
+		backGround=""
+		position = { x=0 y=0 }
+		size = { x=500 y= 30 }
+		moveable = 0
+		dontRender = ""
+		horizontalBorder= ""
+		verticalBorder= ""
+		fullScreen = no
+
+		guiButtonType = {
+			name = "expand"
+			onClick = exp.expand enabledWhen = exp.expandable
+			position = { x=10 y =4}
+			quadTextureSprite ="GFX_unit_browse_button"
+			tooltip = ""
+			tooltipText =""
+			delayedTooltipText = ""
+			buttonText = ">"
+			buttonFont = "Arial12_black"
+		}
+
+		checkboxType = {
+			name = "select_frame"
+			onClick = exp.select enabledWhen = exp.selectable frameSource = exp.check_frame
+			position = { x=30 y = -4 }
+			quadTextureSprite ="GFX_unit_banner2"
+			buttonFont = "Arial12"
+			buttonText = ""
+		}
+
+		iconType = {
+			name ="counter_type"
+			spriteSource = exp.counter visibleWhen = exp.has_counter
+			spriteType = "GFX_temp_unit_icon"
+			position = { x= 28 y = -10 }
+			Orientation = "UPPER_LEFT"
+		}
+		iconType = {
+			name ="counter_size"
+			frameSource = exp.size
+			spriteType = "GFX_counter_size"
+			position = { x= 28 y = -8 }
+			Orientation = "UPPER_LEFT"
+		}
+
+		instantTextBoxType = {
+			name = "name"
+			textSource = exp.name
+			position = { x = 80 y =-1 }
+			textureFile = ""
+			font = "Arial12_black"
+			borderSize = {x = 4 y = 0}
+			text = ""
+			maxWidth = 500
+			maxHeight = 32
+			Orientation = "UPPER_LEFT"
+		}
+
+		instantTextBoxType = {
+			name = "location"
+			textSource = exp.location
+			position = { x = 80 y =12 }
+			textureFile = ""
+			font = "Arial12_black"
+			borderSize = {x = 4 y = 0}
+			text = ""
+			maxWidth = 500
+			maxHeight = 32
+			Orientation = "UPPER_LEFT"
+		}
+
+
+	}
+}

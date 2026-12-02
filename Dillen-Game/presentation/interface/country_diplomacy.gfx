@@ -198,7 +198,7 @@ spriteTypes = {
 	spriteType = {
 		norefcount = yes
 		name = "GFX_icon_factions"
-		texturefile = "gfx\\test\\factions.tga"
+		texturefile = "gfx\\interface\\factions.dds"
 		norefcount = yes
 		noOfFrames = 3
 	}
@@ -206,7 +206,7 @@ spriteTypes = {
 	spriteType = {
 		norefcount = yes
 		name = "GFX_icon_factions_small"
-		texturefile = "gfx\\interface\\factions_small.tga"
+		texturefile = "gfx\\interface\\factions_small.dds"
 		loadType = "INGAME"
 		norefcount = yes
 		noOfFrames = 3
@@ -242,4 +242,3 @@ spriteTypes = {
 	}
 	
 }
-	

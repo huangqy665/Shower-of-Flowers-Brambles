@@ -1,0 +1,580 @@
+guiTypes = {
+eu3dialogtype = {
+		name = "TradeDiplomacyDialog"
+		backGround=""
+		position = { x=300 y=0 }
+		size = { x=520 y=360 }
+		moveable = 0
+		dontRender = ""
+		horizontalBorder= ""
+		verticalBorder= ""
+		fullScreen = no
+
+		iconType =
+		{
+			name ="bg_diplo_new"
+			spriteType = "GFX_bg_diplo_new"
+			position = { x= 16 y = 22 }
+			Orientation = "UPPER_LEFT"
+		}
+
+		iconType =
+		{
+			name ="trade_bg"
+			spriteType = "GFX_trade_bg"
+			position = { x= 36 y = 112 }
+			Orientation = "UPPER_LEFT"
+		}
+
+		iconType =
+		{
+			name ="diplo_popup_banner"
+			spriteType = "GFX_diplo_popup_banner"
+			position = { x= 25 y = 41 }
+			Orientation = "UPPER_LEFT"
+		}
+
+		textBoxType = {
+				name = "Title"
+				position = { x = 0 y = 53 }
+				textureFile = ""
+				font = "Arial16"
+				borderSize = {x = 4 y = 6}
+				text = ""
+				maxWidth = 520
+				maxHeight = 32
+
+				format = centre
+			}
+
+		textBoxType = {
+				name = "Description"
+				position = { x = 110 y = 265 }
+				textureFile = ""
+				font = "Arial12"
+				borderSize = {x = 4 y = 4}
+				text = "desc"
+				maxWidth = 300
+				maxHeight = 200
+
+				format = centre
+			}
+
+		iconType =
+		{
+			name ="diplo_popup_chance_bg"
+			spriteType = "GFX_diplo_popup_chance_bg"
+			position = { x= 160 y = 386 }
+			Orientation = "UPPER_LEFT"
+		}
+
+		textBoxType = {
+				name = "chance_string"
+				position = { x = 100 y = 390 }
+				textureFile = ""
+				font = "Arial12_headline"
+				borderSize = {x = 4 y = 4}
+				text = ""
+				maxWidth = 320
+				maxHeight = 200
+
+				format = centre
+			}
+
+		shieldtype =
+		{
+			name ="LeftShield"
+			spriteType = "GFX_thinshield"
+			position = { x= 32 y = 52 }
+			rotation = -1.5708
+		}
+
+		shieldtype =
+		{
+			name ="RightShield"
+			spriteType = "GFX_thinshield"
+			position = { x= 420 y = 52 }
+			rotation = -1.5708
+		}
+
+		iconType =
+		{
+			name ="icon_fuel"
+			spriteType = "GFX_icon_fuel_small"
+			position = { x= 50 y = 135 }
+			Orientation = "UPPER_LEFT"
+		}
+
+		textBoxType = {
+				name = "value_fuel"
+				position = { x = 325 y = 136 }
+				textureFile = ""
+				font = "Arial12"
+				borderSize = {x = 4 y = 4}
+				text = "TRADE_DAY"
+				maxWidth = 128
+				maxHeight = 32
+
+				format = centre
+			}
+
+		guiButtonType =
+			{
+				name = "reset_fuel"
+				quadTextureSprite = "GFX_button_reset"
+				position = { x=450 y =138}
+			}
+
+		scrollbarType = {
+				name = "fuel_slider"
+				slider = "landslider_SliderButton"
+				track= "landslider_TrackButton"
+				leftbutton = "landslider_upButton"
+				rightbutton = "landslider_downButton"
+				size = {x =240 y =16 }
+				position = {x= 90 y =140}
+				borderSize = {x =16 y = 16}
+				maxValue = 1
+				minValue = 0
+				stepSize = 0.001
+				startValue = 0.5
+				horizontal = 1
+
+				guiButtonType = {
+					name = "landslider_SliderButton"
+					quadTextureSprite = "yearslider_slider"
+					position = { x=0 y =0}
+				}
+
+				guiButtonType = {
+					name = "landslider_TrackButton"
+					quadTextureSprite = "techslider_background"
+					position = { x=0 y =20}
+				}
+
+				guiButtonType = {
+					name = "landslider_upButton"
+					quadTextureSprite = "GFX_button_buysell"
+					position = { x=0 y =0}
+					buttonText = "SELL"
+					buttonFont = "Arial12_black"
+				}
+				guiButtonType = {
+					name = "landslider_downButton"
+					quadTextureSprite = "GFX_button_buysell"
+					position = { x=0 y =120}
+					buttonText = "BUY"
+					buttonFont = "Arial12_black"
+
+				}
+
+				}
+
+
+
+
+		iconType =
+		{
+			name ="icon_supplies"
+			spriteType = "GFX_icon_supplies_small"
+			position = { x= 50 y = 115 }
+			Orientation = "UPPER_LEFT"
+		}
+
+		textBoxType = {
+				name = "value_supplies"
+				position = { x = 325 y = 116 }
+				textureFile = ""
+				font = "Arial12"
+				borderSize = {x = 4 y = 4}
+				text = "TRADE_DAY"
+				maxWidth = 128
+				maxHeight = 32
+
+				format = centre
+			}
+
+		guiButtonType =
+			{
+				name = "reset_supplies"
+				quadTextureSprite = "GFX_button_reset"
+				position = { x=450 y =118}
+			}
+
+		scrollbarType = {
+				name = "supplies_slider"
+				slider = "landslider_SliderButton"
+				track= "landslider_TrackButton"
+				leftbutton = "landslider_upButton"
+				rightbutton = "landslider_downButton"
+				size = {x =240 y =16 }
+				position = {x= 90 y =120}
+				borderSize = {x =16 y = 16}
+				maxValue = 1
+				minValue = 0
+				stepSize =0.001
+				startValue = 0.5
+				horizontal = 1
+
+				guiButtonType = {
+					name = "landslider_SliderButton"
+					quadTextureSprite = "yearslider_slider"
+					position = { x=0 y =0}
+				}
+
+				guiButtonType = {
+					name = "landslider_TrackButton"
+					quadTextureSprite = "techslider_background"
+					position = { x=0 y =20}
+				}
+
+				guiButtonType = {
+					name = "landslider_upButton"
+					quadTextureSprite = "GFX_button_buysell"
+					position = { x=0 y =0}
+					buttonText = "SELL"
+					buttonFont = "Arial12_black"
+				}
+				guiButtonType = {
+					name = "landslider_downButton"
+					quadTextureSprite = "GFX_button_buysell"
+					position = { x=0 y =120}
+					buttonText = "BUY"
+					buttonFont = "Arial12_black"
+
+				}
+		}
+
+
+		iconType =
+		{
+			name ="icon_crude_oil"
+			spriteType = "GFX_icon_oil_small"
+			position = { x= 50 y = 175 }
+			Orientation = "UPPER_LEFT"
+		}
+
+		textBoxType = {
+				name = "value_crude_oil"
+				position = { x = 325 y = 176 }
+				textureFile = ""
+				font = "Arial12"
+				borderSize = {x = 4 y = 4}
+				text = "TRADE_DAY"
+				maxWidth = 128
+				maxHeight = 32
+
+				format = centre
+			}
+
+		guiButtonType =
+			{
+				name = "reset_crude_oil"
+				quadTextureSprite = "GFX_button_reset"
+				position = { x=450 y =178}
+			}
+
+		scrollbarType = {
+				name = "crude_slider"
+				slider = "landslider_SliderButton"
+				track= "landslider_TrackButton"
+				leftbutton = "landslider_upButton"
+				rightbutton = "landslider_downButton"
+				size = {x =240 y =16 }
+				position = {x= 90 y =180}
+				borderSize = {x =16 y = 16}
+				maxValue = 1
+				minValue = 0
+				stepSize =0.001
+				startValue = 0.5
+				horizontal = 1
+
+				guiButtonType = {
+					name = "landslider_SliderButton"
+					quadTextureSprite = "yearslider_slider"
+					position = { x=0 y =0}
+				}
+
+				guiButtonType = {
+					name = "landslider_TrackButton"
+					quadTextureSprite = "techslider_background"
+					position = { x=0 y =20}
+				}
+
+				guiButtonType = {
+					name = "landslider_upButton"
+					quadTextureSprite = "GFX_button_buysell"
+					position = { x=0 y =0}
+					buttonText = "SELL"
+					buttonFont = "Arial12_black"
+				}
+				guiButtonType = {
+					name = "landslider_downButton"
+					quadTextureSprite = "GFX_button_buysell"
+					position = { x=0 y =120}
+					buttonText = "BUY"
+					buttonFont = "Arial12_black"
+
+				}
+
+			}
+
+			iconType =
+			{
+				name ="icon_metal"
+				spriteType = "GFX_icon_metal_small"
+				position = { x= 50 y = 195 }
+				Orientation = "UPPER_LEFT"
+			}
+
+			textBoxType = {
+				name = "value_metal"
+				position = { x = 325 y = 196 }
+				textureFile = ""
+				font = "Arial12"
+				borderSize = {x = 4 y = 4}
+				text = "TRADE_DAY"
+				maxWidth = 128
+				maxHeight = 32
+
+				format = centre
+			}
+
+			guiButtonType =
+			{
+				name = "reset_metal"
+				quadTextureSprite = "GFX_button_reset"
+				position = { x=450 y =198}
+			}
+
+			scrollbarType = {
+				name = "metal_slider"
+				slider = "landslider_SliderButton"
+				track= "landslider_TrackButton"
+				leftbutton = "landslider_upButton"
+				rightbutton = "landslider_downButton"
+				size = {x =240 y =16 }
+				position = {x= 90 y =200}
+				borderSize = {x =16 y = 16}
+				maxValue = 1
+				minValue = 0
+				stepSize =0.001
+				startValue = 0.5
+				horizontal = 1
+
+				guiButtonType = {
+					name = "landslider_SliderButton"
+					quadTextureSprite = "yearslider_slider"
+					position = { x=0 y =0}
+				}
+
+				guiButtonType = {
+					name = "landslider_TrackButton"
+					quadTextureSprite = "techslider_background"
+					position = { x=0 y =20}
+				}
+
+				guiButtonType = {
+					name = "landslider_upButton"
+					quadTextureSprite = "GFX_button_buysell"
+					position = { x=0 y =0}
+					buttonText = "SELL"
+					buttonFont = "Arial12_black"
+				}
+				guiButtonType = {
+					name = "landslider_downButton"
+					quadTextureSprite = "GFX_button_buysell"
+					position = { x=0 y =120}
+					buttonText = "BUY"
+					buttonFont = "Arial12_black"
+
+				}
+
+			}
+
+			iconType =
+			{
+				name ="icon_energy"
+				spriteType = "GFX_icon_energy_small"
+				position = { x= 50 y = 215 }
+				Orientation = "UPPER_LEFT"
+			}
+
+			guiButtonType =
+			{
+				name = "reset_energy"
+				quadTextureSprite = "GFX_button_reset"
+				position = { x=450 y =218}
+			}
+
+			textBoxType = {
+				name = "value_energy"
+				position = { x = 325 y = 216 }
+				textureFile = ""
+				font = "Arial12"
+				borderSize = {x = 4 y = 4}
+				text = "TRADE_DAY"
+				maxWidth = 128
+				maxHeight = 32
+
+				format = centre
+			}
+
+			scrollbarType = {
+				name = "energy_slider"
+				slider = "landslider_SliderButton"
+				track= "landslider_TrackButton"
+				leftbutton = "landslider_upButton"
+				rightbutton = "landslider_downButton"
+				size = {x =240 y =16 }
+				position = {x= 90 y =220}
+				borderSize = {x =16 y = 16}
+				maxValue = 1
+				minValue = 0
+				stepSize =0.001
+				startValue = 0.5
+				horizontal = 1
+
+				guiButtonType = {
+					name = "landslider_SliderButton"
+					quadTextureSprite = "yearslider_slider"
+					position = { x=0 y =0}
+				}
+
+				guiButtonType = {
+					name = "landslider_TrackButton"
+					quadTextureSprite = "techslider_background"
+					position = { x=0 y =20}
+				}
+
+				guiButtonType = {
+					name = "landslider_upButton"
+					quadTextureSprite = "GFX_button_buysell"
+					position = { x=0 y =0}
+					buttonText = "SELL"
+					buttonFont = "Arial12_black"
+				}
+				guiButtonType = {
+					name = "landslider_downButton"
+					quadTextureSprite = "GFX_button_buysell"
+					position = { x=0 y =120}
+					buttonText = "BUY"
+					buttonFont = "Arial12_black"
+
+				}
+
+				}
+
+				iconType =
+				{
+					name ="icon_rare_met"
+					spriteType = "GFX_icon_raremat_small"
+					position = { x= 50 y = 156 }
+					Orientation = "UPPER_LEFT"
+				}
+
+				textBoxType = {
+				name = "value_rare_met"
+				position = { x = 325 y = 156 }
+				textureFile = ""
+				font = "Arial12"
+				borderSize = {x = 4 y = 4}
+				text = "TRADE_DAY"
+				maxWidth = 128
+				maxHeight = 32
+
+				format = centre
+				}
+
+				guiButtonType =
+				{
+				name = "reset_rare_met"
+				quadTextureSprite = "GFX_button_reset"
+				position = { x=450 y =158}
+				}
+
+				scrollbarType = {
+				name = "rare_met_slider"
+				slider = "landslider_SliderButton"
+				track= "landslider_TrackButton"
+				leftbutton = "landslider_upButton"
+				rightbutton = "landslider_downButton"
+				size = {x =240 y =16 }
+				position = {x= 90 y =160}
+				borderSize = {x =16 y = 16}
+				maxValue = 1
+				minValue = 0
+				stepSize =0.001
+				startValue = 0.5
+				horizontal = 1
+
+				guiButtonType = {
+					name = "landslider_SliderButton"
+					quadTextureSprite = "yearslider_slider"
+					position = { x=0 y =0}
+				}
+
+				guiButtonType = {
+					name = "landslider_TrackButton"
+					quadTextureSprite = "techslider_background"
+					position = { x=0 y =20}
+				}
+
+				guiButtonType = {
+					name = "landslider_upButton"
+					quadTextureSprite = "GFX_button_buysell"
+					position = { x=0 y =0}
+					buttonText = "SELL"
+					buttonFont = "Arial12_black"
+				}
+				guiButtonType = {
+					name = "landslider_downButton"
+					quadTextureSprite = "GFX_button_buysell"
+					position = { x=0 y =120}
+					buttonText = "BUY"
+					buttonFont = "Arial12_black"
+
+				}
+
+				}
+
+
+
+
+		guiButtonType = {
+			name = "AgreeButton"
+			position = { x=269 y =430}
+			quadTextureSprite ="GFX_button_212wide"
+			tooltip = ""
+			tooltipText =""
+			delayedTooltipText = ""
+			buttonText = "PW_I_DO"
+			buttonFont = "Arial12_black"
+		}
+
+
+		guiButtonType = {
+			name = "DeclineButton"
+			position = { x=39 y =430}
+			quadTextureSprite ="GFX_button_212wide"
+			tooltip = ""
+			tooltipText =""
+			delayedTooltipText = ""
+			buttonText = "PW_RUN_AWAY"
+			buttonFont = "Arial12_black"
+		}
+
+		instantTextBoxType = {
+			name = "debt_desc"
+			position = { x = 140 y = 250 }
+			textureFile = ""
+			font = "Arial12_black"
+			borderSize = {x = 0 y = 0}
+			text = "IS_BOUGHT_WITH_DEBT"
+			format = centre
+			maxWidth = 240
+			maxHeight = 32
+			Orientation = "UPPER_LEFT"
+		}
+	}
+}

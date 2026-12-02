@@ -963,21 +963,25 @@ guiTypes = {
 		
 		guiButtonType = {
 			name = "tech_prio_maxup"
+			tooltipLocalizationKey = "PEN_MAX_PRIO"
 			position = { x=181 y =18}
 			quadTextureSprite ="GFX_tech_prio_maxup"
 		}
 		guiButtonType = {
 			name = "tech_prio_up"
+			tooltipLocalizationKey = "PEN_PRIO"
 			position = { x=164 y =18}
 			quadTextureSprite ="GFX_tech_prio_up"
 		}
 		guiButtonType = {
 			name = "tech_prio_down"
+			tooltipLocalizationKey = "PEN_NON_PRIO"
 			position = { x=147 y =18}
 			quadTextureSprite ="GFX_tech_prio_down"
 		}
 		guiButtonType = {
 			name = "tech_prio_maxdown"
+			tooltipLocalizationKey = "PEN_MAX_NON_PRIO"
 			position = { x=130 y =18}
 			quadTextureSprite ="GFX_tech_prio_maxdown"
 		}
@@ -986,6 +990,7 @@ guiTypes = {
 			name = "cancel"
 			position = { x=208 y =18}
 			quadTextureSprite ="GFX_tech_stop_button"
+			tooltipLocalizationKey = "TECH_SUSPEND"
 			tooltip = ""
 			tooltipText =""
 			delayedTooltipText = ""
@@ -1286,6 +1291,12 @@ guiTypes = {
 				guiButtonType = {
 					name = "ds_SliderButton"	
 					quadTextureSprite = "yearslider_slider"
+					draggable = yes
+					dragAxis = x
+					dragTrack = "ds_TrackButton"
+					onDragStart = economy.leadership_drag
+					onDrag = economy.leadership_drag
+					onDragEnd = economy.leadership_drag
 					tooltip = ""
 					tooltipText =""	
 					delayedTooltipText = ""
@@ -1295,6 +1306,12 @@ guiTypes = {
 				guiButtonType = {
 					name = "ds_TrackButton"
 					quadTextureSprite = "techslider_background"
+					draggable = yes
+					dragAxis = x
+					dragTrack = "ds_TrackButton"
+					onDragStart = economy.leadership_drag
+					onDrag = economy.leadership_drag
+					onDragEnd = economy.leadership_drag
 					position = { x=0 y =20}	
 					tooltip = ""
 					tooltipText =""

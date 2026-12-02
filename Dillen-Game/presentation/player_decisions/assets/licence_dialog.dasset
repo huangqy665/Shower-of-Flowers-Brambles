@@ -1,0 +1,7 @@
+presentation_asset = {
+    name = dillen.presentation.diplomacy.licence_dialog
+    kind = gui_source
+    asset = licence_dialog.gui
+    asset_digest = "0ab588425ae217fed3738d5934073249a0055731530bdc5d7ed9fc5f72c914ec"
+    properties = { format = clausewitz_gui_v1 load_order = 417 entry_window = LicenceDialog }
+}

@@ -1,0 +1,7 @@
+presentation_asset = {
+    name = dillen.presentation.war_statistics.layout
+    kind = gui_source
+    asset = stratwarfaremanager.gui
+    asset_digest = "8aa3b54f6f6af0841f9c6bc14f2fb7deb69765f2e25f11824996dc7ca3e757db"
+    properties = { format = clausewitz_gui_v1 load_order = 304 entry_window = swm_window }
+}

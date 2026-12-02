@@ -1,0 +1,254 @@
+guiBindings = {
+    windowBinding = {
+        name = air_builder_window
+        widgetBinding = { name = accept onClick = economy.unit_order enabledWhen = economy.can_order }
+        widgetBinding = { name = cancel onClick = economy.builder_close }
+        widgetBinding = { name = serial_plus onClick = economy.serial_add enabledWhen = builder.serial_less_than_limit }
+        widgetBinding = { name = serial_minus onClick = economy.serial_sub enabledWhen = economy.serial_multiple }
+        widgetBinding = { name = serial_value textSource = economy.serial }
+        widgetBinding = { name = mp_cost_value textSource = builder.total_mp }
+        widgetBinding = { name = parallell_plus enabledWhen = no }
+        widgetBinding = { name = parallel_minus enabledWhen = no }
+        widgetBinding = { name = paralell_value textSource = builder.parallel }
+        widgetBinding = { name = ic_cost_value textSource = builder.ic }
+        widgetBinding = { name = build_time_value textSource = builder.duration }
+        widgetBinding = { name = on_complete_impact textSource = builder.impact }
+        widgetBinding = { name = on_complete_icon visibleWhen = builder.has_practical spriteSource = builder.practical spriteSizing = selected }
+        widgetBinding = { name = on_complete_frame visibleWhen = builder.has_impact }
+        widgetBinding = { name = selected_brigade_green visibleWhen = builder.green }
+        widgetBinding = { name = selected_brigade_orange visibleWhen = builder.orange }
+        widgetBinding = { name = selected_brigade_red visibleWhen = builder.red }
+        widgetBinding = { name = model_overlay visibleWhen = builder.has_photo }
+        widgetBinding = { name = selected_plane_photo visibleWhen = builder.has_photo }
+        widgetBinding = { name = selected_plane_label textSource = economy.unit_name }
+        widgetBinding = { name = sort_prio onClick = economy.builder_sort enabledWhen = builder.sort_prio }
+        widgetBinding = { name = sort_org onClick = economy.builder_sort enabledWhen = builder.sort_org }
+        widgetBinding = { name = sort_soft_a onClick = economy.builder_sort enabledWhen = builder.sort_soft_a }
+        widgetBinding = { name = sort_hard_a onClick = economy.builder_sort enabledWhen = builder.sort_hard_a }
+        widgetBinding = { name = sort_sea_a onClick = economy.builder_sort enabledWhen = builder.sort_sea_a }
+        widgetBinding = { name = sort_air_a onClick = economy.builder_sort enabledWhen = builder.sort_air_a }
+        widgetBinding = { name = sort_strat_a onClick = economy.builder_sort enabledWhen = builder.sort_strat_a }
+        widgetBinding = { name = sort_surf_d onClick = economy.builder_sort enabledWhen = builder.sort_surf_d }
+        widgetBinding = { name = sort_air_d onClick = economy.builder_sort enabledWhen = builder.sort_air_d }
+        widgetBinding = { name = sort_sur_det onClick = economy.builder_sort enabledWhen = builder.sort_sur_det }
+        widgetBinding = { name = sort_air_det onClick = economy.builder_sort enabledWhen = builder.sort_air_det }
+        widgetBinding = { name = sort_trans onClick = economy.builder_sort enabledWhen = builder.sort_trans }
+        widgetBinding = { name = sort_range onClick = economy.builder_sort enabledWhen = builder.sort_range }
+        widgetBinding = { name = sort_speed onClick = economy.builder_sort enabledWhen = builder.sort_speed }
+        widgetBinding = { name = sort_sc onClick = economy.builder_sort enabledWhen = builder.sort_sc }
+        widgetBinding = { name = sort_fc onClick = economy.builder_sort enabledWhen = builder.sort_fc }
+        widgetBinding = { name = sort_off onClick = economy.builder_sort enabledWhen = builder.sort_off }
+        widgetBinding = { name = sort_ic onClick = economy.builder_sort enabledWhen = builder.sort_ic }
+        widgetBinding = { name = sort_mp onClick = economy.builder_sort enabledWhen = builder.sort_mp }
+        widgetBinding = { name = sort_time onClick = economy.builder_sort enabledWhen = builder.sort_time }
+    }
+    windowBinding = {
+        name = build_air_entry
+        widgetBinding = { name = select onClick = economy.unit_select enabledWhen = builder.pick }
+        widgetBinding = { name = counter_type visibleWhen = builder.has_counter spriteSource = builder.counter spriteSizing = selected }
+        widgetBinding = { name = counter_size visibleWhen = builder.has_size frameSource = builder.size_frame }
+        widgetBinding = { name = name textSource = economy.name }
+        widgetBinding = { name = org textSource = builder.col.org }
+        widgetBinding = { name = soft_a textSource = builder.col.soft_a }
+        widgetBinding = { name = hard_a textSource = builder.col.hard_a }
+        widgetBinding = { name = sea_a textSource = builder.col.sea_a }
+        widgetBinding = { name = air_a textSource = builder.col.air_a }
+        widgetBinding = { name = strat_a textSource = builder.col.strat_a }
+        widgetBinding = { name = surf_d textSource = builder.col.surf_d }
+        widgetBinding = { name = air_d textSource = builder.col.air_d }
+        widgetBinding = { name = sur_det textSource = builder.col.sur_det }
+        widgetBinding = { name = air_det textSource = builder.col.air_det }
+        widgetBinding = { name = trans textSource = builder.col.trans }
+        widgetBinding = { name = range textSource = builder.col.range }
+        widgetBinding = { name = speed textSource = builder.col.speed }
+        widgetBinding = { name = sc textSource = builder.col.sc }
+        widgetBinding = { name = fc textSource = builder.col.fc }
+        widgetBinding = { name = off textSource = builder.col.off }
+        widgetBinding = { name = ic textSource = builder.col.ic }
+        widgetBinding = { name = mp textSource = builder.col.mp }
+        widgetBinding = { name = time textSource = builder.col.time }
+    }
+    windowBinding = {
+        name = ship_builder_window
+        widgetBinding = { name = accept onClick = economy.unit_order enabledWhen = economy.can_order }
+        widgetBinding = { name = cancel onClick = economy.builder_close }
+        widgetBinding = { name = serial_plus onClick = economy.serial_add enabledWhen = builder.serial_less_than_limit }
+        widgetBinding = { name = serial_minus onClick = economy.serial_sub enabledWhen = economy.serial_multiple }
+        widgetBinding = { name = serial_value textSource = economy.serial }
+        widgetBinding = { name = mp_cost_value textSource = builder.total_mp }
+        widgetBinding = { name = parallell_plus enabledWhen = no }
+        widgetBinding = { name = parallel_minus enabledWhen = no }
+        widgetBinding = { name = paralell_value textSource = builder.parallel }
+        widgetBinding = { name = ic_cost_value textSource = builder.ic }
+        widgetBinding = { name = build_time_value textSource = builder.duration }
+        widgetBinding = { name = on_complete_impact textSource = builder.impact }
+        widgetBinding = { name = on_complete_icon visibleWhen = builder.has_practical spriteSource = builder.practical spriteSizing = selected }
+        widgetBinding = { name = on_complete_frame visibleWhen = builder.has_impact }
+        widgetBinding = { name = selected_brigade_green visibleWhen = builder.green }
+        widgetBinding = { name = selected_brigade_orange visibleWhen = builder.orange }
+        widgetBinding = { name = selected_brigade_red visibleWhen = builder.red }
+        widgetBinding = { name = model_overlay visibleWhen = builder.has_photo }
+        widgetBinding = { name = selected_ship_photo visibleWhen = builder.has_photo }
+        widgetBinding = { name = selected_ship_label textSource = economy.unit_name }
+        widgetBinding = { name = shipbuild_model_selection visibleWhen = no }
+        widgetBinding = { name = add_cag enabledWhen = no }
+        widgetBinding = { name = sort_prio onClick = economy.builder_sort enabledWhen = builder.sort_prio }
+        widgetBinding = { name = sort_org onClick = economy.builder_sort enabledWhen = builder.sort_org }
+        widgetBinding = { name = sort_con_a onClick = economy.builder_sort enabledWhen = builder.sort_con_a }
+        widgetBinding = { name = sort_sea_a onClick = economy.builder_sort enabledWhen = builder.sort_sea_a }
+        widgetBinding = { name = sort_sub_a onClick = economy.builder_sort enabledWhen = builder.sort_sub_a }
+        widgetBinding = { name = sort_air_a onClick = economy.builder_sort enabledWhen = builder.sort_air_a }
+        widgetBinding = { name = sort_shore onClick = economy.builder_sort enabledWhen = builder.sort_shore }
+        widgetBinding = { name = sort_sea_d onClick = economy.builder_sort enabledWhen = builder.sort_sea_d }
+        widgetBinding = { name = sort_air_d onClick = economy.builder_sort enabledWhen = builder.sort_air_d }
+        widgetBinding = { name = sort_sur_det onClick = economy.builder_sort enabledWhen = builder.sort_sur_det }
+        widgetBinding = { name = sort_air_det onClick = economy.builder_sort enabledWhen = builder.sort_air_det }
+        widgetBinding = { name = sort_sub_det onClick = economy.builder_sort enabledWhen = builder.sort_sub_det }
+        widgetBinding = { name = sort_visibi onClick = economy.builder_sort enabledWhen = builder.sort_visibi }
+        widgetBinding = { name = sort_trans onClick = economy.builder_sort enabledWhen = builder.sort_trans }
+        widgetBinding = { name = sort_range onClick = economy.builder_sort enabledWhen = builder.sort_range }
+        widgetBinding = { name = sort_distance onClick = economy.builder_sort enabledWhen = builder.sort_distance }
+        widgetBinding = { name = sort_speed onClick = economy.builder_sort enabledWhen = builder.sort_speed }
+        widgetBinding = { name = sort_hull onClick = economy.builder_sort enabledWhen = builder.sort_hull }
+        widgetBinding = { name = sort_pos onClick = economy.builder_sort enabledWhen = builder.sort_pos }
+        widgetBinding = { name = sort_sc onClick = economy.builder_sort enabledWhen = builder.sort_sc }
+        widgetBinding = { name = sort_fc onClick = economy.builder_sort enabledWhen = builder.sort_fc }
+        widgetBinding = { name = sort_off onClick = economy.builder_sort enabledWhen = builder.sort_off }
+        widgetBinding = { name = sort_ic onClick = economy.builder_sort enabledWhen = builder.sort_ic }
+        widgetBinding = { name = sort_mp onClick = economy.builder_sort enabledWhen = builder.sort_mp }
+        widgetBinding = { name = sort_time onClick = economy.builder_sort enabledWhen = builder.sort_time }
+    }
+    windowBinding = {
+        name = build_ship_entry
+        widgetBinding = { name = select onClick = economy.unit_select enabledWhen = builder.pick }
+        widgetBinding = { name = counter_type visibleWhen = builder.has_counter spriteSource = builder.counter spriteSizing = selected }
+        widgetBinding = { name = counter_size visibleWhen = builder.has_size frameSource = builder.size_frame }
+        widgetBinding = { name = name textSource = economy.name }
+        widgetBinding = { name = org textSource = builder.col.org }
+        widgetBinding = { name = con_a textSource = builder.col.con_a }
+        widgetBinding = { name = sea_a textSource = builder.col.sea_a }
+        widgetBinding = { name = sub_a textSource = builder.col.sub_a }
+        widgetBinding = { name = air_a textSource = builder.col.air_a }
+        widgetBinding = { name = shore textSource = builder.col.shore }
+        widgetBinding = { name = sea_d textSource = builder.col.sea_d }
+        widgetBinding = { name = air_d textSource = builder.col.air_d }
+        widgetBinding = { name = sur_det textSource = builder.col.sur_det }
+        widgetBinding = { name = air_det textSource = builder.col.air_det }
+        widgetBinding = { name = sub_det textSource = builder.col.sub_det }
+        widgetBinding = { name = visibi textSource = builder.col.visibi }
+        widgetBinding = { name = trans textSource = builder.col.trans }
+        widgetBinding = { name = range textSource = builder.col.range }
+        widgetBinding = { name = distance textSource = builder.col.distance }
+        widgetBinding = { name = speed textSource = builder.col.speed }
+        widgetBinding = { name = hull textSource = builder.col.hull }
+        widgetBinding = { name = pos textSource = builder.col.pos }
+        widgetBinding = { name = sc textSource = builder.col.sc }
+        widgetBinding = { name = fc textSource = builder.col.fc }
+        widgetBinding = { name = off textSource = builder.col.off }
+        widgetBinding = { name = ic textSource = builder.col.ic }
+        widgetBinding = { name = mp textSource = builder.col.mp }
+        widgetBinding = { name = time textSource = builder.col.time }
+    }
+    windowBinding = {
+        name = brigade_builder_window
+        widgetBinding = { name = accept onClick = economy.unit_order enabledWhen = economy.can_order }
+        widgetBinding = { name = cancel onClick = economy.builder_close }
+        widgetBinding = { name = serial_plus onClick = economy.serial_add enabledWhen = builder.serial_less_than_limit }
+        widgetBinding = { name = serial_minus onClick = economy.serial_sub enabledWhen = economy.serial_multiple }
+        widgetBinding = { name = serial_value textSource = economy.serial }
+        widgetBinding = { name = mp_cost_value textSource = builder.total_mp }
+        widgetBinding = { name = parallell_plus enabledWhen = no }
+        widgetBinding = { name = parallel_minus enabledWhen = no }
+        widgetBinding = { name = paralell_value textSource = builder.parallel }
+        widgetBinding = { name = ic_cost_value textSource = builder.ic }
+        widgetBinding = { name = build_time_value textSource = builder.duration }
+        widgetBinding = { name = on_complete_impact textSource = builder.impact }
+        widgetBinding = { name = on_complete_icon visibleWhen = builder.has_practical spriteSource = builder.practical spriteSizing = selected }
+        widgetBinding = { name = on_complete_frame visibleWhen = builder.has_impact }
+        widgetBinding = { name = selected_brigade_green visibleWhen = builder.green }
+        widgetBinding = { name = selected_brigade_orange visibleWhen = builder.orange }
+        widgetBinding = { name = selected_brigade_red visibleWhen = builder.red }
+        widgetBinding = { name = model_overlay visibleWhen = builder.has_photo }
+        widgetBinding = { name = selected_brigade_photo visibleWhen = builder.has_photo }
+        widgetBinding = { name = selected_brigade_label textSource = economy.unit_name }
+        widgetBinding = { name = as_reserves onClick = economy.reserve }
+        widgetBinding = { name = selected_brigade_description textSource = economy.unit_desc }
+        widgetBinding = { name = sort_prio onClick = economy.builder_sort enabledWhen = builder.sort_prio }
+        widgetBinding = { name = sort_str onClick = economy.builder_sort enabledWhen = builder.sort_str }
+        widgetBinding = { name = sort_org onClick = economy.builder_sort enabledWhen = builder.sort_org }
+        widgetBinding = { name = sort_cw onClick = economy.builder_sort enabledWhen = builder.sort_cw }
+        widgetBinding = { name = sort_sa onClick = economy.builder_sort enabledWhen = builder.sort_sa }
+        widgetBinding = { name = sort_ha onClick = economy.builder_sort enabledWhen = builder.sort_ha }
+        widgetBinding = { name = sort_piercing onClick = economy.builder_sort enabledWhen = builder.sort_piercing }
+        widgetBinding = { name = sort_armored onClick = economy.builder_sort enabledWhen = builder.sort_armored }
+        widgetBinding = { name = sort_aa onClick = economy.builder_sort enabledWhen = builder.sort_aa }
+        widgetBinding = { name = sort_def onClick = economy.builder_sort enabledWhen = builder.sort_def }
+        widgetBinding = { name = sort_tou onClick = economy.builder_sort enabledWhen = builder.sort_tou }
+        widgetBinding = { name = sort_ad onClick = economy.builder_sort enabledWhen = builder.sort_ad }
+        widgetBinding = { name = sort_sof onClick = economy.builder_sort enabledWhen = builder.sort_sof }
+        widgetBinding = { name = sort_speed onClick = economy.builder_sort enabledWhen = builder.sort_speed }
+        widgetBinding = { name = sort_sup onClick = economy.builder_sort enabledWhen = builder.sort_sup }
+        widgetBinding = { name = sort_sc onClick = economy.builder_sort enabledWhen = builder.sort_sc }
+        widgetBinding = { name = sort_fc onClick = economy.builder_sort enabledWhen = builder.sort_fc }
+        widgetBinding = { name = sort_off onClick = economy.builder_sort enabledWhen = builder.sort_off }
+        widgetBinding = { name = sort_ic onClick = economy.builder_sort enabledWhen = builder.sort_ic }
+        widgetBinding = { name = sort_mp onClick = economy.builder_sort enabledWhen = builder.sort_mp }
+        widgetBinding = { name = sort_time onClick = economy.builder_sort enabledWhen = builder.sort_time }
+    }
+    windowBinding = {
+        name = brigade_entry_3
+        widgetBinding = { name = select onClick = economy.unit_select enabledWhen = builder.pick spriteSource = builder.button spriteSizing = selected }
+        widgetBinding = { name = counter_type visibleWhen = builder.has_counter spriteSource = builder.counter spriteSizing = selected }
+        widgetBinding = { name = counter_size visibleWhen = builder.has_size frameSource = builder.size_frame }
+        widgetBinding = { name = name textSource = economy.name }
+        widgetBinding = { name = str textSource = builder.col.str }
+        widgetBinding = { name = org textSource = builder.col.org }
+        widgetBinding = { name = cw textSource = builder.col.cw }
+        widgetBinding = { name = sa textSource = builder.col.sa }
+        widgetBinding = { name = ha textSource = builder.col.ha }
+        widgetBinding = { name = piercing textSource = builder.col.piercing }
+        widgetBinding = { name = armored textSource = builder.col.armored }
+        widgetBinding = { name = aa textSource = builder.col.aa }
+        widgetBinding = { name = def textSource = builder.col.def }
+        widgetBinding = { name = tou textSource = builder.col.tou }
+        widgetBinding = { name = ad textSource = builder.col.ad }
+        widgetBinding = { name = sof textSource = builder.col.sof }
+        widgetBinding = { name = speed textSource = builder.col.speed }
+        widgetBinding = { name = sup textSource = builder.col.sup }
+        widgetBinding = { name = sc textSource = builder.col.sc }
+        widgetBinding = { name = fc textSource = builder.col.fc }
+        widgetBinding = { name = off textSource = builder.col.off }
+        widgetBinding = { name = ic textSource = builder.col.ic }
+        widgetBinding = { name = mp textSource = builder.col.mp }
+        widgetBinding = { name = time textSource = builder.col.time }
+    }
+    windowBinding = {
+        name = air_desc_entry
+        widgetBinding = { name = selected_plane_description textSource = builder.equipment }
+    }
+    windowBinding = {
+        name = shipbuild_model_entry
+        widgetBinding = { name = title textSource = builder.component }
+        widgetBinding = { name = name textSource = builder.level }
+        widgetBinding = { name = select enabledWhen = no }
+    }
+    windowBinding = {
+        name = sidebar_deploy
+        widgetBinding = { name = close onClick = economy.deploy_close }
+    }
+    windowBinding = {
+        name = deployment_entry
+        widgetBinding = { name = select onClick = economy.deploy_select }
+        widgetBinding = { name = name textSource = economy.name }
+        widgetBinding = { name = counter_type visibleWhen = no }
+        widgetBinding = { name = counter_size visibleWhen = no }
+    }
+    windowBinding = {
+        name = deployment_target_entry
+        widgetBinding = { name = select onClick = economy.deploy_target }
+        widgetBinding = { name = name textSource = economy.name }
+        widgetBinding = { name = counter_type visibleWhen = no }
+        widgetBinding = { name = counter_size visibleWhen = no }
+        widgetBinding = { name = location textSource = economy.location }
+    }
+}

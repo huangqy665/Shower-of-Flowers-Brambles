@@ -16,7 +16,7 @@ guiBindings = {
   widgetBinding = { name = ic_number textSource = topbar.ic tooltipSource = topbar.ic.tooltip localized = no }
   widgetBinding = { name = diplomacy_number textSource = topbar.diplomacy tooltipSource = topbar.diplomacy.tooltip localized = no }
   widgetBinding = { name = espionage_number textSource = topbar.espionage tooltipSource = topbar.espionage.tooltip localized = no }
-  widgetBinding = { name = leadership_number textSource = topbar.officers tooltipSource = topbar.officers.tooltip localized = no }
+  widgetBinding = { name = leadership_number textSource = topbar.officers.styled tooltipSource = topbar.officers.tooltip localized = no }
   widgetBinding = { name = icon_energy_small tooltipSource = topbar.energy.tooltip }
   widgetBinding = { name = icon_metal_small tooltipSource = topbar.metal.tooltip }
   widgetBinding = { name = icon_raremat_small tooltipSource = topbar.rare_materials.tooltip }
@@ -24,26 +24,27 @@ guiBindings = {
   widgetBinding = { name = icon_supplies_small tooltipSource = topbar.supplies.tooltip }
   widgetBinding = { name = icon_fuel_small tooltipSource = topbar.fuel.tooltip }
   widgetBinding = { name = icon_money_small tooltipSource = topbar.money.tooltip }
-  widgetBinding = { name = icon_manpower tooltipSource = topbar.manpower.tooltip }
-  widgetBinding = { name = icon_dissent tooltipSource = topbar.dissent.tooltip }
+  widgetBinding = { name = icon_manpower tooltipSource = topbar.manpower.icon_tooltip }
+  widgetBinding = { name = icon_dissent tooltipSource = topbar.dissent.icon_tooltip }
   widgetBinding = { name = icon_national_unity tooltipSource = topbar.national_unity.tooltip }
-  widgetBinding = { name = icon_ic_small tooltipSource = topbar.ic.tooltip }
-  widgetBinding = { name = icon_diplomacy tooltipSource = topbar.diplomacy.tooltip }
-  widgetBinding = { name = icon_espionage tooltipSource = topbar.espionage.tooltip }
-  widgetBinding = { name = icon_leadership tooltipSource = topbar.officers.tooltip }
-  widgetBinding = { name = pause_bg onClick = app.pause }
-  widgetBinding = { name = speed_indicator onClick = app.pause }
-  widgetBinding = { name = button_speedup onClick = app.faster }
+  widgetBinding = { name = icon_ic_small tooltipSource = topbar.ic.icon_tooltip }
+  widgetBinding = { name = icon_diplomacy tooltipSource = topbar.diplomacy.icon_tooltip }
+  widgetBinding = { name = icon_espionage tooltipSource = topbar.espionage.icon_tooltip }
+  widgetBinding = { name = icon_leadership tooltipSource = topbar.officers.icon_tooltip }
+  widgetBinding = { name = pause_bg frameSource = app.pause_bg_frame onClick = app.pause }
+  widgetBinding = { name = speed_indicator frameSource = app.speed_indicator_frame onClick = app.pause }
+  widgetBinding = { name = button_speedup zOrder = 1 onClick = app.faster }
   widgetBinding = { name = button_speeddown onClick = app.slower }
   widgetBinding = { name = topbar_menubutton onClick = app.menu }
   widgetBinding = { name = topbar_outlinerbutton onClick = app.country }
-  widgetBinding = { name = topbarbutton_diplo onClick = app.decisions }
+  widgetBinding = { name = topbarbutton_diplo onClick = app.diplomacy }
   widgetBinding = { name = topbarbutton_prod onClick = panel.prod }
   widgetBinding = { name = topbarbutton_tech onClick = panel.tech }
   widgetBinding = { name = topbarbutton_politics onClick = panel.politics }
   widgetBinding = { name = topbarbutton_intelligence onClick = panel.intelligence }
   widgetBinding = { name = topbarbutton_theatre onClick = panel.theatre }
   widgetBinding = { name = topbarbutton_statistics onClick = panel.statistics }
+  widgetBinding = { name = swm_open onClick = panel.war_statistics tooltipSource = SWM_BUTTON_SHOW }
  }
  windowBinding = {
   name = country_selection_panel visibleWhen = "app.menu && !app.world"
