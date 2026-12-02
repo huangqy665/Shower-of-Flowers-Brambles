@@ -1,0 +1,31 @@
+add_executable(dillen_game main.cpp frontend.hpp presentation_sources.hpp decision_panel.hpp province_panel.hpp map_labels.hpp ../native_map_view.hpp ../event_test/font_backend.cpp)
+dillen_configure_target(dillen_game)
+if(MSVC)
+    target_compile_options(dillen_game PRIVATE /bigobj)
+endif()
+target_link_libraries(dillen_game PRIVATE dillen::host dillen::persistence dillen::interaction_adapter dillen::presentation dillen::presentation::gl SDL3::SDL3-static)
+if(WIN32)
+    target_link_libraries(dillen_game PRIVATE gdi32)
+endif()
+if(BUILD_TESTING)
+    add_test(NAME native_player_menu_window_check COMMAND dillen_game --menu-check)
+    add_test(NAME native_player_world_window_check COMMAND dillen_game --world-check --date 1936.1.1 --player USA --check-tags CHI,GER,USA,SOV,ENG,FRA,JAP,ITA)
+    add_test(NAME native_player_bookmark_revisit COMMAND dillen_game
+        --check-bookmarks 1944.6.22,1941.12.7,1944.6.22 --check-history "${PROJECT_SOURCE_DIR}/tests/data/openhoi3_history_samples.tsv")
+    add_test(NAME native_player_panels_and_economy_day COMMAND dillen_game
+        --date 1936.1.1 --player CHI --check-panels --check-event-drag --check-history "${PROJECT_SOURCE_DIR}/tests/data/openhoi3_history_samples.tsv"
+        --check-tags CHI,GER,USA,SOV,ENG,FRA,JAP,ITA --check-economy-day)
+    set_tests_properties(native_player_menu_window_check PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}/.." TIMEOUT 120 RUN_SERIAL TRUE)
+    set_tests_properties(native_player_world_window_check PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}/.." TIMEOUT 1800 RUN_SERIAL TRUE)
+    set_tests_properties(native_player_bookmark_revisit native_player_panels_and_economy_day
+        PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}/.." TIMEOUT 1200 RUN_SERIAL TRUE)
+    foreach(bookmark IN ITEMS 1933.1.1 1936.1.1 1933.1.2 1936.1.2 1933.4.15 1933.4.16)
+        set(reading_checks)
+        if(bookmark STREQUAL "1936.1.1")
+            set(reading_checks --check-tags CHI,GER,USA,SOV,ENG,FRA,JAP,ITA)
+        endif()
+        add_test(NAME native_player_opening_decision_${bookmark} COMMAND dillen_game
+            --history-check "${PROJECT_SOURCE_DIR}/tests/data/player_opening_decisions.tsv" --date ${bookmark} --player CHI ${reading_checks})
+        set_tests_properties(native_player_opening_decision_${bookmark} PROPERTIES WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}/.." TIMEOUT 600 RUN_SERIAL TRUE)
+    endforeach()
+endif()
