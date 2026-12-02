@@ -396,15 +396,165 @@ public:
     {
     }
 
-    Node ParseRoot()
+    
+Node ParseRoot()
+{
+    Node root;
+    root.kind = NodeKind::Block;
+    root.span.begin = Peek().span.begin;
+
+    struct Frame
     {
-        Node root;
-        root.kind = NodeKind::Block;
-        root.span.begin = Peek().span.begin;
-        ParseEntries(root, false, Peek());
-        root.span.end = Peek().span.end;
-        return root;
+        Node* block;
+        Entry pendingEntry;
+        Token opening;
+        bool expectsClose;
+    };
+
+    std::vector<Frame> frames;
+    frames.push_back({&root, {}, Peek(), false});
+    const auto enterBlock = [&](Entry entry, const Token& opening)
+    {
+        entry.value = std::make_unique<Node>();
+        entry.value->kind = NodeKind::Block;
+        entry.value->span.begin = opening.span.begin;
+
+        Node* child = entry.value.get();
+
+        frames.push_back({
+            child, std::move(entry), opening, true
+        });
+    };
+
+    while (!frames.empty())
+    {
+        Frame& frame = frames.back();
+        const Token token = Peek();
+
+        if (token.kind == TokenKind::End)
+        {
+            if (frame.expectsClose)
+            {
+                Report(
+                    frame.opening,
+                    "syntax.unterminated_block",
+                    "block opened here is not closed before end of file"
+                );
+            }
+            break;
+        }
+
+        if (token.kind == TokenKind::RightBrace)
+        {
+            if (!frame.expectsClose)
+            {
+                Report(
+                    token,
+                    "syntax.unexpected_closing_brace",
+                    "unexpected closing brace"
+                );
+                Consume();
+                break;
+            }
+
+            const Token closing = Consume();
+
+            frame.block->span.end = closing.span.end;
+            frame.pendingEntry.span.end = closing.span.end;
+
+            Entry completed = std::move(frame.pendingEntry);
+            frames.pop_back();
+            frames.back().block->entries.push_back(
+                std::move(completed)
+            );
+            continue;
+        }
+
+        Entry entry;
+        if (token.kind == TokenKind::LeftBrace)
+        {
+            const Token opening = Consume();
+            entry.span.begin = opening.span.begin;
+            enterBlock(std::move(entry), opening);
+            continue;
+        }
+
+        if (!IsScalar(token.kind))
+        {
+            Report(
+                token,
+                "syntax.expected_entry",
+                "expected a scalar or block entry"
+            );
+            Consume();
+            break;
+        }
+
+        const Token first = Consume();
+        if (!IsRelation(Peek().kind))
+        {
+            entry.value = std::make_unique<Node>();
+            entry.value->kind = NodeKind::Scalar;
+            entry.value->scalar = first;
+            entry.value->span = first.span;
+            entry.span = first.span;
+
+            frame.block->entries.push_back(std::move(entry));
+            continue;
+        }
+
+        // key <operator> value
+        entry.key = first;
+        const Token relationToken = Consume();
+        entry.relation = ToRelation(relationToken.kind);
+
+        if (IsScalar(Peek().kind)
+            && IsRelation(LookAhead(1).kind))
+        {
+            Report(
+                relationToken,
+                "syntax.expected_value",
+                "assignment has no value before the next relation"
+            );
+            break;
+        }
+
+        if (IsScalar(Peek().kind))
+        {
+            const Token scalar = Consume();
+
+            entry.value = std::make_unique<Node>();
+            entry.value->kind = NodeKind::Scalar;
+            entry.value->scalar = scalar;
+            entry.value->span = scalar.span;
+            entry.span.begin = first.span.begin;
+            entry.span.end = scalar.span.end;
+
+            frame.block->entries.push_back(std::move(entry));
+            continue;
+        }
+
+        if (Peek().kind == TokenKind::LeftBrace)
+        {
+            const Token opening = Consume();
+            entry.span.begin = first.span.begin;
+            enterBlock(std::move(entry), opening);
+            continue;
+        }
+
+        Report(
+            Peek(),
+            "syntax.expected_value",
+            "expected a scalar or block value"
+        );
+        Consume();
+        break;
     }
+
+    root.span.end = Peek().span.end;
+    return root;
+}
+
 
 private:
     bool ParseEntries(

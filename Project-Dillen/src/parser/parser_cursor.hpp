@@ -2,8 +2,8 @@
 
 #include <cstdint>
 #include <string_view>
-#include <vector>
-
+#include <cstddef>
+#include <memory>
 #include "diagnostic.hpp"
 #include "syntax_document.hpp"
 #include "syntax_parser.hpp"
@@ -29,6 +29,11 @@ public:
     ParserCursor(
         syntax::Document document,
         DiagnosticBag& diagnostics
+    );
+    ParserCursor(
+    std::shared_ptr<const syntax::Document> document,
+    DiagnosticBag& diagnostics,
+    bool valid = true
     );
 
     const Token& Peek();
@@ -59,10 +64,8 @@ private:
         std::string_view context
     );
 
-    void BuildTokenView();
-
     syntax::Document document_;
-    std::vector<Token> tokens_;
+    std::shared_ptr<const syntax::Document> sharedDocument_;
     std::size_t position_ = 0;
     bool valid_ = true;
     DiagnosticBag& diagnostics_;

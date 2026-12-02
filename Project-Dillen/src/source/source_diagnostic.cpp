@@ -26,6 +26,16 @@ void SourceDiagnosticBag::Report(
     });
 }
 
+void SourceDiagnosticBag::Append(SourceDiagnostic diagnostic)
+{
+    if (diagnostic.severity == SourceDiagnosticSeverity::Error
+        || diagnostic.severity == SourceDiagnosticSeverity::Fatal)
+    {
+        ++errorCount_;
+    }
+    diagnostics_.push_back(std::move(diagnostic));
+}
+
 void SourceDiagnosticBag::Note(
     std::string code,
     std::string message,

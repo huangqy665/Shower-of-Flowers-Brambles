@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -102,7 +103,7 @@ struct CatalogFile
 struct ParsedFile
 {
     CatalogFile catalog;
-    SourceBuffer source;
+    std::shared_ptr<const SourceBuffer> source;
     ParseResult result;
 };
 
@@ -116,6 +117,14 @@ struct ParseWorkspace
 
 std::uint64_t ComputeSourceFingerprint(std::string_view bytes) noexcept;
 
+// Runs task(index) for every index in [0, count), possibly on several threads,
+// and returns when all have finished. The catalog combines the results in
+// index order, so what it produces does not depend on how this runs them.
+using ParallelFor = std::function<void(
+    std::size_t count,
+    const std::function<void(std::size_t)>& task
+)>;
+
 class FileCatalog
 {
 public:
@@ -126,6 +135,9 @@ public:
 
     bool AddLayer(SourceLayer layer);
     void ClearLayers();
+    // File reads, hashing, classification and parsing go through this;
+    // unset runs them on the calling thread.
+    void SetParallelFor(ParallelFor parallelFor);
     bool Build(
         const TemplateRegistry& templates,
         DiagnosticBag& diagnostics
@@ -146,8 +158,14 @@ public:
     );
 
 private:
+    void RunParallel(
+        std::size_t count,
+        const std::function<void(std::size_t)>& task
+    ) const;
+
     CatalogOptions options_;
     std::shared_ptr<FileCatalogSnapshot> snapshot_;
+    ParallelFor parallelFor_;
     std::vector<SourceLayer> layers_;
     std::vector<CatalogFile> files_;
     bool built_ = false;

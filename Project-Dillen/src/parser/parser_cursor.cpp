@@ -89,7 +89,6 @@ ParserCursor::ParserCursor(
         );
     }
     document_ = std::move(parsed.document);
-    BuildTokenView();
 }
 
 ParserCursor::ParserCursor(
@@ -99,24 +98,49 @@ ParserCursor::ParserCursor(
     : document_(std::move(document)),
       diagnostics_(diagnostics)
 {
-    BuildTokenView();
+}
+
+ParserCursor::ParserCursor(
+    std::shared_ptr<const syntax::Document> document,
+    DiagnosticBag& diagnostics,
+    bool valid
+)
+    : sharedDocument_(std::move(document)),
+      valid_(valid && sharedDocument_ != nullptr),
+      diagnostics_(diagnostics)
+{
 }
 
 const Token& ParserCursor::Peek()
 {
-    return tokens_[position_ < tokens_.size()
+    const auto& tokens = SyntaxDocument().tokens;
+
+    if (tokens.empty())
+    {
+        static const Token end{};
+        return end;
+    }
+
+    return tokens[position_ < tokens.size()
         ? position_
-        : tokens_.size() - 1];
+        : tokens.size() - 1];
 }
 
 Token ParserCursor::Consume()
 {
     Token token = Peek();
-    if (position_ < tokens_.size())
+
+    if (position_ < SyntaxDocument().tokens.size())
     {
         ++position_;
     }
+
     return token;
+}
+
+const syntax::Document& ParserCursor::SyntaxDocument() const noexcept
+{
+    return sharedDocument_ ? *sharedDocument_ : document_;
 }
 
 bool ParserCursor::ConsumeIf(
@@ -359,28 +383,9 @@ bool ParserCursor::Valid() const noexcept
     return valid_;
 }
 
-const syntax::Document& ParserCursor::SyntaxDocument() const noexcept
-{
-    return document_;
-}
-
 DiagnosticBag& ParserCursor::Diagnostics() noexcept
 {
     return diagnostics_;
-}
-
-void ParserCursor::BuildTokenView()
-{
-    tokens_.clear();
-    tokens_.reserve(document_.tokens.size());
-    for (const syntax::Token& token : document_.tokens)
-    {
-        tokens_.push_back(ConvertSyntaxToken(token));
-    }
-    if (tokens_.empty())
-    {
-        tokens_.push_back({});
-    }
 }
 
 void ParserCursor::Unexpected(
@@ -392,7 +397,7 @@ void ParserCursor::Unexpected(
     std::string message = "expected ";
     message.append(expected);
     message.append(", found ");
-    message.append(TokenKindName(token.kind));
+    message.append(TokenKindName(token));
     if (!context.empty())
     {
         message.push_back(' ');

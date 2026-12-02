@@ -82,25 +82,28 @@ bool ParserRegistry::Contains(ParserId id) const
 }
 
 ParseResult ParserRegistry::Parse(
-    const SourceBuffer& source,
+    std::shared_ptr<const SourceBuffer> source,
     const TemplateMatch& fileTemplate,
     DiagnosticBag& diagnostics
 ) const
 {
     ParseResult result;
-    result.source = source.Id();
+    result.source = source
+    ? source->Id()
+    : kInvalidSourceId;
     result.fileTemplate = fileTemplate.fileTemplate;
     result.parser = fileTemplate.parser;
     result.diagnosticBegin = diagnostics.All().size();
 
-    if (!frozen_)
+    if (!source)
     {
         diagnostics.Fatal(
-            "parser_registry.not_frozen",
-            "parser registry must be frozen before parsing"
-        );
-        result.diagnosticEnd = diagnostics.All().size();
-        return result;
+        "parser_registry.null_source",
+        "source buffer is null"
+    );
+
+    result.diagnosticEnd = diagnostics.All().size();
+    return result;
     }
 
     const ParserDescriptor* descriptor = Find(fileTemplate.parser);
@@ -140,7 +143,7 @@ ParseResult ParserRegistry::Parse(
         else
         {
             ParserCursor cursor(
-                source,
+                *source,
                 diagnostics,
                 descriptor->requiresSyntaxDocument
                     ? syntax::ParseMode::Document
@@ -182,7 +185,7 @@ ParseResult ParserRegistry::Parse(
     {
         diagnostics.Error(
             "parser_registry.parse_failed",
-            "parser rejected " + std::string(source.VirtualPath()) + " without a diagnostic"
+            "parser rejected " + std::string(source->VirtualPath()) + " without a diagnostic"
         );
     }
 

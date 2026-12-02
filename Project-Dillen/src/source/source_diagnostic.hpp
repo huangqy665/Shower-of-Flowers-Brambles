@@ -61,6 +61,10 @@ public:
         std::string message,
         SourceSpan span = {}
     );
+    // Adds a diagnostic made elsewhere, related locations included -- how
+    // work done on another thread into a bag of its own joins this one in
+    // order.
+    void Append(SourceDiagnostic diagnostic);
 
     bool HasErrors() const noexcept;
     std::size_t ErrorCount() const noexcept;

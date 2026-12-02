@@ -7,45 +7,28 @@
 
 namespace dillen::parser {
 
-enum class TokenKind
+using TokenKind = syntax::TokenKind;
+using RelationOperator = syntax::RelationOperator;
+using Token = syntax::Token;
+
+enum class ScalarKind
 {
-    End,
+    NotScalar,
     Identifier,
     String,
     Number,
-    Date,
-    LeftBrace,
-    RightBrace,
-    Equals,
-    Less,
-    LessEqual,
-    Greater,
-    GreaterEqual,
-    NotEqual,
-    Invalid
+    Date
 };
 
-enum class RelationOperator
-{
-    Assign,
-    Less,
-    LessEqual,
-    Greater,
-    GreaterEqual,
-    NotEqual
-};
-
-struct Token
-{
-    TokenKind kind = TokenKind::End;
-    std::string_view text;
-    SourceSpan span;
-};
+ScalarKind ClassifyScalarToken(const Token& token);
 
 bool IsScalarToken(TokenKind kind) noexcept;
 bool IsRelationToken(TokenKind kind) noexcept;
+
 std::string_view TokenKindName(TokenKind kind) noexcept;
-Token ConvertSyntaxToken(const syntax::Token& token);
+std::string_view TokenKindName(const Token& token);
+
+Token ConvertSyntaxToken(const syntax::Token& token) noexcept;
 SourceSpan ConvertSyntaxSpan(const syntax::SourceSpan& span) noexcept;
 
 }

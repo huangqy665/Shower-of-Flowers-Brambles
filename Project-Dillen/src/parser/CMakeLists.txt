@@ -7,8 +7,6 @@ dillen_add_component(
         delimited_source.hpp
         file_catalog.cpp
         file_catalog.hpp
-        native_source_layout.cpp
-        native_source_layout.hpp
         parse_result.hpp
         parser_cursor.cpp
         parser_cursor.hpp

@@ -4,6 +4,7 @@
 #include <functional>
 #include <string>
 #include <vector>
+#include <memory>
 
 #include "diagnostic.hpp"
 #include "parse_result.hpp"
@@ -19,7 +20,7 @@ using ParseFunction = std::function<bool(
 )>;
 
 using SourceParseFunction = std::function<bool(
-    const SourceBuffer& source,
+    std::shared_ptr<const SourceBuffer> source,
     DiagnosticBag& diagnostics,
     ParseArtifact& artifact
 )>;
@@ -48,7 +49,7 @@ public:
     const ParserDescriptor* Find(ParserId id) const;
     bool Contains(ParserId id) const;
     ParseResult Parse(
-        const SourceBuffer& source,
+        std::shared_ptr<const SourceBuffer> source,
         const TemplateMatch& fileTemplate,
         DiagnosticBag& diagnostics
     ) const;

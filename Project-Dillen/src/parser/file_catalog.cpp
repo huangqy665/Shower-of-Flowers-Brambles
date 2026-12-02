@@ -164,6 +164,34 @@ struct FileCatalogSnapshot::Impl
         return succeeded;
     }
 
+    // A cached copy only; a miss reads nothing.
+    bool Take(
+        const std::filesystem::path& path,
+        std::string& bytes
+    )
+    {
+        const auto key = Key(path);
+        auto cached = files.find(key);
+        if (cached == files.end()) return false;
+        stats.cachedBytes -= cached->second.bytes.capacity();
+        bytes = std::move(cached->second.bytes);
+        files.erase(cached);
+        if (options.collectStats)
+        {
+            ++stats.filesReused;
+            stats.bytesReused += bytes.size();
+        }
+        return true;
+    }
+
+    // A read made outside the cache, counted as Read would have.
+    void CountRead(std::size_t bytes) noexcept
+    {
+        if (!options.collectStats) return;
+        ++stats.filesRead;
+        stats.bytesRead += bytes;
+    }
+
     void Store(
         const std::filesystem::path& path,
         std::string bytes
@@ -364,6 +392,24 @@ std::uint64_t ComputeSourceFingerprint(std::string_view bytes) noexcept
     return fingerprint == 0 ? 1 : fingerprint;
 }
 
+void FileCatalog::SetParallelFor(ParallelFor parallelFor)
+{
+    parallelFor_ = std::move(parallelFor);
+}
+
+void FileCatalog::RunParallel(
+    std::size_t count,
+    const std::function<void(std::size_t)>& task
+) const
+{
+    if (parallelFor_ && count > 1)
+    {
+        parallelFor_(count, task);
+        return;
+    }
+    for (std::size_t index = 0; index < count; ++index) task(index);
+}
+
 void ParseWorkspace::Clear()
 {
     files.clear();
@@ -461,7 +507,25 @@ bool FileCatalog::Build(
             continue;
         }
 
-        snapshot.VisitDirectory(layer, diagnostics, [&](
+        // Enumeration records files in visit order and keeps its own
+        // diagnostics apart, with how many came before each file, so the bag
+        // receives everything in the order a one-file-at-a-time pass made it.
+        struct Candidate
+        {
+            std::filesystem::path physicalPath;
+            std::string virtualPath;
+            std::size_t enumerationBefore = 0;
+            std::string bytes;
+            bool cached = false;
+            bool read = false;
+            std::uintmax_t size = 0;
+            std::uint64_t fingerprint = 0;
+            SourceEncoding encoding = SourceEncoding::Unknown;
+            std::optional<TemplateMatch> match;
+        };
+        DiagnosticBag enumeration;
+        std::vector<Candidate> candidates;
+        snapshot.VisitDirectory(layer, enumeration, [&](
             const std::filesystem::path& physicalPath,
             const std::string& relativeName
         )
@@ -474,45 +538,77 @@ bool FileCatalog::Build(
             {
                 return;
             }
-
-            CatalogFile file;
-            file.virtualPath = MountedVirtualPath(layer, relativePath);
-            file.physicalPath = physicalPath;
-            file.sourceLayer = layer.id;
-            file.sourceLayerName = layer.name;
-            file.sourcePriority = layer.priority;
-            file.size = std::filesystem::file_size(physicalPath, error);
-            if (error)
-            {
-                file.size = 0;
-                error.clear();
-            }
-
-            std::string bytes;
-            if (!snapshot.Read(file.physicalPath, bytes))
-            {
-                file.disposition = CatalogDisposition::ReadError;
-                diagnostics.Error(
-                    "file_catalog.read_failed",
-                    "could not read " + file.physicalPath.u8string()
-                );
-            }
-            else
-            {
-                file.fingerprint = HashBytes(bytes);
-                file.encoding = DetectSourceEncoding(bytes);
-                const std::string_view probe(
-                    bytes.data(),
-                    std::min(options_.probeBytes, bytes.size())
-                );
-                file.match = templates.Match(file.virtualPath, probe);
-                if (file.match)
-                {
-                    snapshot.Store(file.physicalPath, std::move(bytes));
-                }
-            }
-            files_.push_back(std::move(file));
+            Candidate candidate;
+            candidate.physicalPath = physicalPath;
+            candidate.virtualPath = MountedVirtualPath(layer, relativePath);
+            candidate.enumerationBefore = enumeration.All().size();
+            candidates.push_back(std::move(candidate));
         });
+
+        // Chunks bound how many files' bytes are held at once. Within one,
+        // cache hits are taken in order (the cache is not shared with the
+        // workers), the rest is read, hashed and classified on the workers,
+        // and the results are recorded in order.
+        constexpr std::size_t kChunk = 1024;
+        std::size_t emitted = 0;
+        for (std::size_t chunk = 0; chunk < candidates.size(); chunk += kChunk)
+        {
+            const std::size_t chunkEnd = std::min(candidates.size(), chunk + kChunk);
+            for (std::size_t index = chunk; index < chunkEnd; ++index)
+                candidates[index].cached = snapshot.Take(candidates[index].physicalPath, candidates[index].bytes);
+            RunParallel(chunkEnd - chunk, [&](std::size_t offset)
+            {
+                Candidate& candidate = candidates[chunk + offset];
+                std::error_code sizeError;
+                candidate.size = std::filesystem::file_size(candidate.physicalPath, sizeError);
+                if (sizeError) candidate.size = 0;
+                candidate.read = candidate.cached || ReadFileBytes(candidate.physicalPath, candidate.bytes);
+                if (!candidate.read) return;
+                candidate.fingerprint = HashBytes(candidate.bytes);
+                candidate.encoding = DetectSourceEncoding(candidate.bytes);
+                const std::string_view probe(
+                    candidate.bytes.data(),
+                    std::min(options_.probeBytes, candidate.bytes.size())
+                );
+                candidate.match = templates.Match(candidate.virtualPath, probe);
+            });
+            for (std::size_t index = chunk; index < chunkEnd; ++index)
+            {
+                Candidate& candidate = candidates[index];
+                for (; emitted < candidate.enumerationBefore; ++emitted)
+                    diagnostics.Append(enumeration.All()[emitted]);
+                if (!candidate.cached) snapshot.CountRead(candidate.bytes.size());
+                CatalogFile file;
+                file.virtualPath = std::move(candidate.virtualPath);
+                file.physicalPath = candidate.physicalPath;
+                file.sourceLayer = layer.id;
+                file.sourceLayerName = layer.name;
+                file.sourcePriority = layer.priority;
+                file.size = candidate.size;
+                if (!candidate.read)
+                {
+                    file.disposition = CatalogDisposition::ReadError;
+                    diagnostics.Error(
+                        "file_catalog.read_failed",
+                        "could not read " + file.physicalPath.u8string()
+                    );
+                }
+                else
+                {
+                    file.fingerprint = candidate.fingerprint;
+                    file.encoding = candidate.encoding;
+                    file.match = candidate.match;
+                    if (file.match)
+                    {
+                        snapshot.Store(file.physicalPath, std::move(candidate.bytes));
+                    }
+                }
+                candidate.bytes = std::string{};
+                files_.push_back(std::move(file));
+            }
+        }
+        for (; emitted < enumeration.All().size(); ++emitted)
+            diagnostics.Append(enumeration.All()[emitted]);
     }
 
     for (CatalogFile& file : files_)
@@ -641,47 +737,89 @@ bool FileCatalog::Parse(
     workspace.files.reserve(ActiveClassifiedFileCount());
     FileCatalogSnapshot::Impl uncached({0, 0, 0, false});
     auto& snapshot = snapshot_ ? *snapshot_->impl_ : uncached;
+
+    // Source ids follow catalog order, including files that then fail.
+    struct Pending
+    {
+        const CatalogFile* file = nullptr;
+        SourceId sourceId = kInvalidSourceId;
+        std::string bytes;
+        bool cached = false;
+        bool read = false;
+        bool unchanged = true;
+        std::shared_ptr<const SourceBuffer> source;
+        DiagnosticBag before;
+        DiagnosticBag parse;
+        std::ptrdiff_t slot = -1;
+    };
+    std::vector<Pending> pending;
     SourceId nextSource = 1;
-    bool succeeded = true;
     for (const CatalogFile& file : files_)
     {
         if (file.disposition != CatalogDisposition::Active || !file.match)
         {
             continue;
         }
-
-        ParsedFile parsed;
-        parsed.catalog = file;
-        const SourceId sourceId = nextSource++;
-        std::string bytes;
-        if (!snapshot.Read(file.physicalPath, bytes))
+        Pending item;
+        item.file = &file;
+        item.sourceId = nextSource++;
+        pending.push_back(std::move(item));
+    }
+    for (Pending& item : pending)
+        item.cached = snapshot.Take(item.file->physicalPath, item.bytes);
+    RunParallel(pending.size(), [&](std::size_t index)
+    {
+        Pending& item = pending[index];
+        item.read = item.cached || ReadFileBytes(item.file->physicalPath, item.bytes);
+        if (!item.read) return;
+        if (snapshot_ && HashBytes(item.bytes) != item.file->fingerprint)
         {
-            diagnostics.Error(
+            item.unchanged = false;
+            return;
+        }
+        item.source = std::make_shared<const SourceBuffer>(
+        item.sourceId,
+        item.file->virtualPath,
+        item.file->physicalPath.u8string(),
+        std::move(item.bytes),
+        item.file->encoding
+        );
+    });
+
+    // Registration is ordered: identity conflicts depend on what came first.
+    bool succeeded = true;
+    for (Pending& item : pending)
+    {
+        const CatalogFile& file = *item.file;
+        if (!item.cached) snapshot.CountRead(item.source ? item.source->Bytes().size() : item.bytes.size());
+        if (!item.read)
+        {
+            item.before.Error(
                 "file_catalog.source_read_failed",
                 "could not read " + file.physicalPath.u8string()
             );
             succeeded = false;
             continue;
         }
-        if (snapshot_ && HashBytes(bytes) != file.fingerprint)
+        if (!item.unchanged)
         {
-            diagnostics.Error(
+            item.before.Error(
                 "file_catalog.source_changed",
                 "source changed after catalog construction: " + file.physicalPath.u8string()
             );
             succeeded = false;
             continue;
         }
-        parsed.source = SourceBuffer(
-            sourceId, file.virtualPath, file.physicalPath.u8string(),
-            std::move(bytes), file.encoding
-        );
+        ParsedFile parsed;
+        parsed.catalog = file;
+        parsed.source = std::move(item.source);
+
         workspace.files.push_back(std::move(parsed));
         ParsedFile& stored = workspace.files.back();
-        if (workspace.sourceMap.RegisterDocument(stored.source.Identity())
+        if (workspace.sourceMap.RegisterDocument(stored.source->Identity())
             != source::SourceDocumentRegisterResult::Added)
         {
-            diagnostics.Fatal(
+            item.before.Fatal(
                 "file_catalog.source_identity_conflict",
                 "source identity conflicts with another workspace document: "
                     + stored.catalog.virtualPath
@@ -689,11 +827,40 @@ bool FileCatalog::Parse(
             succeeded = false;
             continue;
         }
-        stored.result = parsers.Parse(
-            stored.source,
-            *stored.catalog.match,
-            diagnostics
-        );
+        item.slot = static_cast<std::ptrdiff_t>(workspace.files.size() - 1);
+    }
+
+    // Each document is parsed into a bag of its own, then the bags join the
+    // caller's in catalog order with the result's diagnostic range moved to
+    // match. A parser can ask the bag whether anything has failed yet, so
+    // once a document has an error every later one is parsed again, in
+    // order, against the caller's bag -- the answer a single pass would give.
+    RunParallel(pending.size(), [&](std::size_t index)
+    {
+        Pending& item = pending[index];
+        if (item.slot < 0) return;
+        ParsedFile& stored = workspace.files[static_cast<std::size_t>(item.slot)];
+        stored.result = parsers.Parse(stored.source, *stored.catalog.match, item.parse);
+    });
+    bool replay = false;
+    for (Pending& item : pending)
+    {
+        for (const auto& diagnostic : item.before.All()) diagnostics.Append(diagnostic);
+        if (item.before.HasErrors()) replay = true;
+        if (item.slot < 0) continue;
+        ParsedFile& stored = workspace.files[static_cast<std::size_t>(item.slot)];
+        if (replay)
+        {
+            stored.result = parsers.Parse(stored.source, *stored.catalog.match, diagnostics);
+        }
+        else
+        {
+            const std::size_t base = diagnostics.All().size();
+            stored.result.diagnosticBegin += base;
+            stored.result.diagnosticEnd += base;
+            for (const auto& diagnostic : item.parse.All()) diagnostics.Append(diagnostic);
+            if (item.parse.HasErrors()) replay = true;
+        }
         succeeded = stored.result.success && succeeded;
     }
     return succeeded && !diagnostics.HasErrors();
