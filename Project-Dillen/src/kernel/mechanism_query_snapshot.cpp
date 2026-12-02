@@ -2,6 +2,8 @@
 
 #include <utility>
 
+#include "world_read_log.hpp"
+
 namespace dillen::kernel {
 
 void MechanismQuerySnapshot::Publish(
@@ -41,6 +43,7 @@ std::uint64_t MechanismQuerySnapshot::Revision() const noexcept
 
 std::size_t MechanismQuerySnapshot::Size() const noexcept
 {
+    NoteWorldRead(WorldAccessKind::Topology);
     return instances_.Size();
 }
 
@@ -48,6 +51,7 @@ const MechanismInstance* MechanismQuerySnapshot::Find(
     MechanismInstanceId id
 ) const
 {
+    NoteWorldRead(WorldAccessKind::Mechanism, id.value);
     return instances_.Find(id);
 }
 
@@ -82,18 +86,21 @@ MechanismQuerySnapshot::FindByDefinition(
     MechanismDefinitionId definition
 ) const
 {
+    NoteWorldRead(WorldAccessKind::Topology);
     return instances_.FindByDefinition(definition);
 }
 
 const std::vector<MechanismInstanceId>&
 MechanismQuerySnapshot::FindByType(MechanismTypeId type) const
 {
+    NoteWorldRead(WorldAccessKind::Topology);
     return instances_.FindByType(type);
 }
 
 const MechanismInstanceStore::InstanceMap&
 MechanismQuerySnapshot::All() const noexcept
 {
+    NoteWorldRead(WorldAccessKind::Everything);
     return instances_.All();
 }
 

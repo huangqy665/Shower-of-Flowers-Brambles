@@ -141,6 +141,12 @@ void KernelRuntime::SetAlgorithmExecutionOrder(
     algorithmRuntime_.SetExecutionOrder(order);
 }
 
+void KernelRuntime::SetWorkerPool(const kernel::WorkerPool* workers) noexcept
+{
+    workers_ = workers;
+    algorithmRuntime_.SetWorkerPool(workers);
+}
+
 std::uint64_t KernelRuntime::Enqueue(
     kernel::WorldTransaction transaction,
     std::uint64_t notBeforeTick,
@@ -252,7 +258,7 @@ SemanticTransactionResult KernelRuntime::ApplySemanticTransactionCore(
     }
     ExecutionProfileSpan lowerProfile("lower_effects");
     result.effects = LowerSemanticContextEffects(program.effects,
-        SemanticEffectContext{world_, catalog_, budget, currentTick, arguments.subject, arguments.roles});
+        SemanticEffectContext{world_, catalog_, budget, currentTick, arguments.subject, arguments.roles, workers_});
     lowerProfile.Finish(&result.effects.commands);
     result.budget = budget.Report();
     if (!result.effects)

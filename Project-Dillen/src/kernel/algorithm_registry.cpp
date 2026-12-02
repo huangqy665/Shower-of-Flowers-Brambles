@@ -6,6 +6,7 @@
 #include <array>
 #include <unordered_set>
 #include <utility>
+#include <vector>
 
 namespace dillen::kernel {
 
@@ -26,6 +27,7 @@ bool ProgramFitsInstructionBudget(
     return true;
 }
 
+
 bool CountSemanticEffects(
     const AlgorithmSemanticEffectBlock& block,
     std::size_t limit,
@@ -34,28 +36,86 @@ bool CountSemanticEffects(
     std::size_t templateDepth = 0
 ) noexcept
 {
-    if (block.effects.size() > limit - count)
+    struct Frame
+    {
+        const AlgorithmSemanticEffectBlock* block;
+        std::size_t nextChild = 0;
+        std::size_t templateDepth = 0;
+        bool counted = false;
+        bool templateVisited = false;
+    };
+
+    try
+    {
+        std::vector<Frame> work;
+        work.push_back({&block, 0, templateDepth, false, false});
+
+        while (!work.empty())
+        {
+            Frame& frame = work.back();
+            const auto& current = *frame.block;
+
+            if (!frame.counted)
+            {
+                if (count > limit
+                    || current.effects.size() > limit - count)
+                    return false;
+
+                count += current.effects.size();
+                frame.counted = true;
+            }
+            if (frame.nextChild < current.blocks.size())
+            {
+                const auto* child =
+                    &current.blocks[frame.nextChild++];
+
+                const auto depth = frame.templateDepth;
+
+                work.push_back({
+                    child, 0, depth, false, false
+                });
+                continue;
+            }
+            if (!frame.templateVisited && current.templateCall)
+            {
+                frame.templateVisited = true;
+
+                const auto* definition =
+                    current.templateCall->definition.get();
+
+                const auto depth = frame.templateDepth;
+
+                if (!definition
+                    || depth >= activeTemplates.size()
+                    || std::find(
+                        activeTemplates.begin(),
+                        activeTemplates.begin() + depth,
+                        definition
+                    ) != activeTemplates.begin() + depth)
+                {
+                    return false;
+                }
+                activeTemplates[depth] = definition;
+
+                work.push_back({
+                    &definition->body,
+                    0,
+                    depth + 1,
+                    false,
+                    false
+                });
+                continue;
+            }
+            work.pop_back();
+        }
+        return true;
+    }
+    catch (...)
     {
         return false;
     }
-    count += block.effects.size();
-    for (const AlgorithmSemanticEffectBlock& nested : block.blocks)
-    {
-        if (!CountSemanticEffects(nested, limit, count, activeTemplates, templateDepth)) return false;
-    }
-    if (block.templateCall)
-    {
-        const auto* definition = block.templateCall->definition.get();
-        if (!definition || templateDepth >= activeTemplates.size()
-            || std::find(activeTemplates.begin(), activeTemplates.begin() + templateDepth, definition)
-                != activeTemplates.begin() + templateDepth)
-            return false;
-        activeTemplates[templateDepth] = definition;
-        if (!CountSemanticEffects(definition->body, limit, count, activeTemplates, templateDepth + 1))
-            return false;
-    }
-    return true;
 }
+
 
 bool SemanticProgramFitsContract(
     const AlgorithmSemanticProgram& program,

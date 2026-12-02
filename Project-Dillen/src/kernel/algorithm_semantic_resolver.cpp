@@ -7,6 +7,7 @@
 #include <set>
 #include <tuple>
 #include <utility>
+#include <vector>
 
 #include "frozen_runtime_catalog.hpp"
 
@@ -296,6 +297,7 @@ AlgorithmSemanticCardinality RoleCardinality(
     }
     return AlgorithmSemanticCardinality::Many;
 }
+
 
 class SemanticResolver
 {
@@ -1096,6 +1098,26 @@ private:
                     AlgorithmSemanticCardinality::ExactlyOne;
                 node.resolved = true;
                 break;
+            case AlgorithmSemanticExpressionKind::FifoPartitionFold:
+            case AlgorithmSemanticExpressionKind::DecimalMember:
+            case AlgorithmSemanticExpressionKind::IntegerQuotient:
+            {
+                if (!self(self, node.left) || !self(self, node.right)) return false;
+                const bool walk = node.kind == AlgorithmSemanticExpressionKind::FifoPartitionFold;
+                const bool quotient = node.kind == AlgorithmSemanticExpressionKind::IntegerQuotient;
+                const auto& first = expression.nodes[node.left].type;
+                const auto& second = expression.nodes[node.right].type;
+                if (first.cardinality != AlgorithmSemanticCardinality::ExactlyOne
+                    || second.cardinality != AlgorithmSemanticCardinality::ExactlyOne
+                    || first.valueKind != (walk ? MechanismValueKind::List : quotient ? MechanismValueKind::Integer : MechanismValueKind::Object)
+                    || second.valueKind != (walk ? MechanismValueKind::Object : quotient ? MechanismValueKind::Integer : MechanismValueKind::String))
+                    return Reject(AlgorithmSemanticBuildIssueCode::TypeMismatch, node.sourceSpan,
+                        "Value operation has incompatible operand types");
+                node.type = walk ? TypeForValue(MechanismValue(MechanismValue::Object{}))
+                                 : quotient ? TypeForValue(MechanismValue(std::int64_t{0})) : TypeForValue(MechanismValue(0.0));
+                node.resolved = true;
+                break;
+            }
             case AlgorithmSemanticExpressionKind::IntegerRange:
                 if (!self(self, node.left) || !self(self, node.right)) return false;
                 if (expression.nodes[node.left].type.valueKind != MechanismValueKind::Integer
@@ -2567,46 +2589,111 @@ private:
             required.insert(node.templateParameter);
             return true;
         };
-        TemplateNameUse names;
-        const auto visit = [&](const auto& self, const AlgorithmSemanticEffectBlock& block) -> bool {
-            CollectTemplateNames(block.scope, names);
-            if (block.trigger) CollectTemplateNames(*block.trigger, names);
-            for (const auto& effect : block.effects) CollectTemplateNames(effect, names);
-            for (const auto& effect : block.effects)
+        TemplateNameUse names;     
+        const auto visit = [&](const AlgorithmSemanticEffectBlock& root) -> bool
+        {
+        std::vector<const AlgorithmSemanticEffectBlock*> pending{&root};
+        while (!pending.empty())
+        {
+        const auto* current = pending.back();
+        pending.pop_back();
+        CollectTemplateNames(current->scope, names);
+        if (current->trigger)
+            CollectTemplateNames(*current->trigger, names);
+
+        for (const auto& effect : current->effects)
+            CollectTemplateNames(effect, names);
+
+        for (const auto& effect : current->effects)
+        {
+            if (effect.kind
+                    != AlgorithmSemanticEffectKind::CallContext
+                || !effect.operand
+                || effect.operand->root
+                    >= effect.operand->nodes.size())
             {
-                if (effect.kind != AlgorithmSemanticEffectKind::CallContext || !effect.operand
-                    || effect.operand->root >= effect.operand->nodes.size()) continue;
-                const auto& identity = effect.operand->nodes[effect.operand->root];
-                if (identity.kind == AlgorithmSemanticExpressionKind::TemplateParameter
-                    && !requireParameter(identity)) return false;
+                continue;
             }
-            if (block.templateCall)
+            const auto& identity =
+                effect.operand->nodes[effect.operand->root];
+
+            if (identity.kind
+                    == AlgorithmSemanticExpressionKind::TemplateParameter
+                && !requireParameter(identity))
             {
-                const auto& call = *block.templateCall;
-                if (!AnalyzeStaticTemplateParameters(call.definition, block.sourceSpan, active)) return false;
-                const auto& nested = TemplateDefinitions().at(call.definition.get());
-                depth = std::max(depth, nested.definitionDepth + definition->CallDepthCost());
-                if (!call.targetContext.empty()) names.referenced.insert(call.targetContext);
-                for (const auto& argument : call.arguments) CollectTemplateNames(argument, names);
-                names.referenced.insert(nested.referencedNames.begin(), nested.referencedNames.end());
-                names.local.insert(nested.localNames.begin(), nested.localNames.end());
-                for (const auto parameter : *nested.staticParameters)
+                return false;
+            }
+        }
+        if (current->templateCall)
+        {
+            const auto& call = *current->templateCall;
+
+            if (!AnalyzeStaticTemplateParameters(
+                    call.definition,
+                    current->sourceSpan,
+                    active))
+            {
+                return false;
+            }
+            const auto& nested =
+                TemplateDefinitions().at(call.definition.get());
+
+            depth = std::max(
+                depth,
+                nested.definitionDepth
+                    + definition->CallDepthCost()
+            );
+            if (!call.targetContext.empty())
+                names.referenced.insert(call.targetContext);
+
+            for (const auto& argument : call.arguments)
+                CollectTemplateNames(argument, names);
+
+            names.referenced.insert(
+                nested.referencedNames.begin(),
+                nested.referencedNames.end()
+            );
+
+            names.local.insert(
+                nested.localNames.begin(),
+                nested.localNames.end()
+            );
+            for (const auto parameter : *nested.staticParameters)
+            {
+                if (parameter >= call.arguments.size()
+                    || call.arguments[parameter].root
+                        >= call.arguments[parameter].nodes.size())
                 {
-                    if (parameter >= call.arguments.size()
-                        || call.arguments[parameter].root >= call.arguments[parameter].nodes.size())
-                        return Reject(AlgorithmSemanticBuildIssueCode::InvalidExpression, block.sourceSpan,
-                            "template context-call identity argument is missing");
-                    const auto& argument = call.arguments[parameter];
-                    const auto& root = argument.nodes[argument.root];
-                    if (root.kind == AlgorithmSemanticExpressionKind::TemplateParameter
-                        && !requireParameter(root)) return false;
+                    return Reject(
+                        AlgorithmSemanticBuildIssueCode::InvalidExpression,
+                        current->sourceSpan,
+                        "template context-call identity argument is missing"
+                    );
+                }
+                const auto& argument =
+                    call.arguments[parameter];
+
+                const auto& rootNode =
+                    argument.nodes[argument.root];
+
+                if (rootNode.kind
+                        == AlgorithmSemanticExpressionKind::TemplateParameter
+                    && !requireParameter(rootNode))
+                {
+                    return false;
                 }
             }
-            for (const auto& nested : block.blocks)
-                if (!self(self, nested)) return false;
+        }
+        for (auto it = current->blocks.rbegin();
+             it != current->blocks.rend(); ++it)
+            {
+            pending.push_back(&*it);
+            }
+        }
+
             return true;
         };
-        if (!visit(visit, definition->body)) return false;
+        if (!visit(definition->body))return false;
         cached.referencedNames = std::move(names.referenced);
         cached.localNames = std::move(names.local);
         cached.staticParameters = std::move(required);
@@ -2764,113 +2851,285 @@ private:
         variants.emplace(std::move(signature), AlgorithmSemanticResolutionCache::Resolved{std::move(program), depth});
         return true;
     }
-
     bool ResolveBlock(
-        AlgorithmSemanticEffectBlock& block,
-        ContextBindings bindings,
-        const std::optional<ContextBinding>& parent
-    )
+            AlgorithmSemanticEffectBlock& block,
+            ContextBindings bindings,
+            const std::optional<ContextBinding>& parent
+            )
     {
-        if (block.templateCall
-            && (block.scope.root != AlgorithmSemanticScopeRootKind::Current
-                || !block.effects.empty() || !block.blocks.empty() || !block.sequence.empty()
-                || block.selectionStream || !block.weights.empty()))
-            return Reject(AlgorithmSemanticBuildIssueCode::InvalidEffect, block.sourceSpan,
-                "template call requires a current-scope stub without other effects");
-        if (block.requireTrigger && !block.trigger)
-            return Reject(AlgorithmSemanticBuildIssueCode::InvalidEffect, block.sourceSpan,
-                "Required Trigger is missing");
-        if (block.maximumMatches && block.minimumMatches > *block.maximumMatches)
-            return Reject(AlgorithmSemanticBuildIssueCode::InvalidEffect, block.sourceSpan,
-                "Effect Scope minimum_matches exceeds maximum_matches");
-        if (block.selectionStream || !block.weights.empty())
+    struct Frame
+    {
+        AlgorithmSemanticEffectBlock* block;
+        ContextBindings bindings;
+        std::optional<ContextBinding> parent;
+        ContextBinding current;
+        std::size_t next = 0;
+        bool entered = false;
+    };
+
+    std::vector<Frame> work;
+
+    work.push_back({
+        &block,
+        std::move(bindings),
+        parent
+    });
+
+    while (!work.empty())
+    {
+        Frame& frame = work.back();
+        auto& currentBlock = *frame.block;
+
+        if (!frame.entered)
         {
-            if (!block.selectionStream || block.weights.empty()
-                || block.weights.size() != block.blocks.size()
-                || !block.effects.empty() || !block.sequence.empty())
-                return Reject(AlgorithmSemanticBuildIssueCode::InvalidEffect, block.sourceSpan,
-                    "weighted selection requires an explicit RNG stream and one weight per branch, without effects or sequence");
-            std::uint64_t total = 0;
-            for (const auto weight : block.weights)
-            {
-                if (weight > std::numeric_limits<std::uint64_t>::max() - total)
-                    return Reject(AlgorithmSemanticBuildIssueCode::InvalidEffect, block.sourceSpan,
-                        "weighted selection total overflows");
-                total += weight;
-            }
-            if (total == 0)
-                return Reject(AlgorithmSemanticBuildIssueCode::InvalidEffect, block.sourceSpan,
-                    "weighted selection requires a positive total weight");
-        }
-        if (!block.sequence.empty())
-        {
-            std::vector<bool> seenEffects(block.effects.size(), false);
-            std::vector<bool> seenBlocks(block.blocks.size(), false);
-            for (const AlgorithmSemanticEffectBlock::Step& step
-                : block.sequence)
-            {
-                std::vector<bool>& seen = step.kind
-                    == AlgorithmSemanticEffectBlock::StepKind::Effect
-                    ? seenEffects : seenBlocks;
-                if (step.index >= seen.size() || seen[step.index])
-                {
-                    return Reject(
-                        AlgorithmSemanticBuildIssueCode::InvalidEffect,
-                        block.sourceSpan,
-                        "Semantic Effect sequence has an invalid or duplicate step"
-                    );
-                }
-                seen[step.index] = true;
-            }
-            if (std::find(seenEffects.begin(), seenEffects.end(), false)
-                    != seenEffects.end()
-                || std::find(seenBlocks.begin(), seenBlocks.end(), false)
-                    != seenBlocks.end())
+            if (currentBlock.templateCall
+                && (currentBlock.scope.root
+                        != AlgorithmSemanticScopeRootKind::Current
+                    || !currentBlock.effects.empty()
+                    || !currentBlock.blocks.empty()
+                    || !currentBlock.sequence.empty()
+                    || currentBlock.selectionStream
+                    || !currentBlock.weights.empty()))
             {
                 return Reject(
                     AlgorithmSemanticBuildIssueCode::InvalidEffect,
-                    block.sourceSpan,
-                    "Semantic Effect sequence omits an Effect or nested block"
+                    currentBlock.sourceSpan,
+                    "template call requires a current-scope stub "
+                    "without other effects"
                 );
             }
-        }
-        ContextBinding current;
-        if (!ResolveScope(block.scope, bindings, parent, current))
-        {
-            return false;
-        }
-        if (block.trigger
-            && !ResolvePredicate(*block.trigger, bindings, current))
-        {
-            return false;
-        }
-        if (block.templateCall) return ResolveTemplateCall(block, bindings, current);
-        if (!block.sequence.empty())
-        {
-            for (const auto& step : block.sequence)
-                if (step.kind == AlgorithmSemanticEffectBlock::StepKind::Effect
-                    ? !ResolveEffect(block.effects[step.index], bindings, current)
-                    : !ResolveBlock(block.blocks[step.index], bindings, current)) return false;
-        }
-        else
-        {
-            for (auto& effect : block.effects)
-                if (!ResolveEffect(effect, bindings, current)) return false;
-            for (auto& nested : block.blocks)
-                if (!ResolveBlock(nested, bindings, current)) return false;
-        }
-        return true;
-    }
 
-    // A layout with no type, no fields and no roles, for Query mode. Bound to
-    // a reference member that must always point somewhere; every root that
-    // would actually read it is rejected before it can.
+            if (currentBlock.requireTrigger
+                && !currentBlock.trigger)
+            {
+                return Reject(
+                    AlgorithmSemanticBuildIssueCode::InvalidEffect,
+                    currentBlock.sourceSpan,
+                    "Required Trigger is missing"
+                );
+            }
+
+            if (currentBlock.maximumMatches
+                && currentBlock.minimumMatches
+                    > *currentBlock.maximumMatches)
+            {
+                return Reject(
+                    AlgorithmSemanticBuildIssueCode::InvalidEffect,
+                    currentBlock.sourceSpan,
+                    "Effect Scope minimum_matches exceeds "
+                    "maximum_matches"
+                );
+            }
+
+            if (currentBlock.selectionStream
+                || !currentBlock.weights.empty())
+            {
+                if (!currentBlock.selectionStream
+                    || currentBlock.weights.empty()
+                    || currentBlock.weights.size()
+                        != currentBlock.blocks.size()
+                    || !currentBlock.effects.empty()
+                    || !currentBlock.sequence.empty())
+                {
+                    return Reject(
+                        AlgorithmSemanticBuildIssueCode::InvalidEffect,
+                        currentBlock.sourceSpan,
+                        "weighted selection requires an explicit "
+                        "RNG stream and one weight per branch, "
+                        "without effects or sequence"
+                    );
+                }
+
+                std::uint64_t total = 0;
+
+                for (const auto weight : currentBlock.weights)
+                {
+                    if (weight
+                        > std::numeric_limits<std::uint64_t>::max()
+                            - total)
+                    {
+                        return Reject(
+                            AlgorithmSemanticBuildIssueCode::InvalidEffect,
+                            currentBlock.sourceSpan,
+                            "weighted selection total overflows"
+                        );
+                    }
+
+                    total += weight;
+                }
+
+                if (total == 0)
+                {
+                    return Reject(
+                        AlgorithmSemanticBuildIssueCode::InvalidEffect,
+                        currentBlock.sourceSpan,
+                        "weighted selection requires a positive total weight"
+                    );
+                }
+            }
+            if (!currentBlock.sequence.empty())
+            {
+                std::vector<bool> seenEffects(
+                    currentBlock.effects.size(), false
+                );
+                std::vector<bool> seenBlocks(
+                    currentBlock.blocks.size(), false
+                );
+
+                for (const auto& step : currentBlock.sequence)
+                {
+                    std::vector<bool>& seen =
+                        step.kind
+                            == AlgorithmSemanticEffectBlock::StepKind::Effect
+                        ? seenEffects
+                        : seenBlocks;
+
+                    if (step.index >= seen.size()
+                        || seen[step.index])
+                    {
+                        return Reject(
+                            AlgorithmSemanticBuildIssueCode::InvalidEffect,
+                            currentBlock.sourceSpan,
+                            "Semantic Effect sequence has an "
+                            "invalid or duplicate step"
+                        );
+                    }
+
+                    seen[step.index] = true;
+                }
+
+                if (std::find(
+                        seenEffects.begin(),
+                        seenEffects.end(),
+                        false
+                    ) != seenEffects.end()
+                    || std::find(
+                        seenBlocks.begin(),
+                        seenBlocks.end(),
+                        false
+                    ) != seenBlocks.end())
+                {
+                    return Reject(
+                        AlgorithmSemanticBuildIssueCode::InvalidEffect,
+                        currentBlock.sourceSpan,
+                        "Semantic Effect sequence omits an "
+                        "Effect or nested block"
+                    );
+                }
+            }
+
+            if (!ResolveScope(
+                    currentBlock.scope,
+                    frame.bindings,
+                    frame.parent,
+                    frame.current))
+            {
+                return false;
+            }
+
+            if (currentBlock.trigger
+                && !ResolvePredicate(
+                    *currentBlock.trigger,
+                    frame.bindings,
+                    frame.current))
+            {
+                return false;
+            }
+
+            if (currentBlock.templateCall)
+            {
+                if (!ResolveTemplateCall(
+                    currentBlock,
+                    frame.bindings,
+                    frame.current))
+                {
+                    return false;
+                }
+
+                work.pop_back();
+                continue;
+            }
+
+            frame.entered = true;
+        }
+        if (!currentBlock.sequence.empty())
+        {
+            if (frame.next == currentBlock.sequence.size())
+            {
+                work.pop_back();
+                continue;
+            }
+
+            const auto step =
+                currentBlock.sequence[frame.next++];
+
+            if (step.kind
+                == AlgorithmSemanticEffectBlock::StepKind::Effect)
+            {
+                if (!ResolveEffect(
+                    currentBlock.effects[step.index],
+                    frame.bindings,
+                    frame.current))
+                {
+                    return false;
+                }
+            }
+            else
+            {
+                auto* child =
+                    &currentBlock.blocks[step.index];
+
+                Frame next{
+                    child,
+                    frame.bindings,
+                    frame.current
+                };
+
+                work.push_back(std::move(next));
+            }
+
+            continue;
+        }
+        if (frame.next < currentBlock.effects.size())
+        {
+            if (!ResolveEffect(
+                    currentBlock.effects[frame.next++],
+                    frame.bindings,
+                    frame.current))
+            {
+                return false;
+            }
+
+            continue;
+        }
+        const std::size_t childIndex =
+            frame.next - currentBlock.effects.size();
+
+        if (childIndex < currentBlock.blocks.size())
+        {
+            ++frame.next;
+
+            auto* child =
+                &currentBlock.blocks[childIndex];
+
+            Frame next{
+                child,
+                frame.bindings,
+                frame.current
+            };
+
+            work.push_back(std::move(next));
+            continue;
+        }
+        work.pop_back();
+    }
+    return true;
+}
     static const CompiledMechanismLayout& NoInvocation()
     {
         static const CompiledMechanismLayout empty{};
         return empty;
     }
-
     const CompiledMechanismLayout& invocationLayout_;
     const FrozenRuntimeCatalog& catalog_;
     AlgorithmSemanticBuildReport& report_;

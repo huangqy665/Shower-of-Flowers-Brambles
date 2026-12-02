@@ -2,6 +2,8 @@
 
 #include <atomic>
 
+#include "world_read_log.hpp"
+
 namespace dillen::runtime {
 
 void EntityQuerySnapshot::Publish(
@@ -13,6 +15,7 @@ void EntityQuerySnapshot::Publish(
 
 std::size_t EntityQuerySnapshot::Size() const noexcept
 {
+    kernel::NoteWorldRead(kernel::WorldAccessKind::Topology);
     return entities_.Size();
 }
 
@@ -20,6 +23,7 @@ const world::EntityRecord* EntityQuerySnapshot::Find(
     kernel::EntityId id
 ) const
 {
+    kernel::NoteWorldRead(kernel::WorldAccessKind::Topology);
     return entities_.Find(id);
 }
 
@@ -28,6 +32,7 @@ EntityQuerySnapshot::FindByDefinition(
     kernel::EntityDefinitionId definition
 ) const
 {
+    kernel::NoteWorldRead(kernel::WorldAccessKind::Topology);
     return entities_.FindByDefinition(definition);
 }
 
@@ -35,12 +40,14 @@ const std::vector<kernel::EntityId>& EntityQuerySnapshot::FindByType(
     kernel::EntityTypeId type
 ) const
 {
+    kernel::NoteWorldRead(kernel::WorldAccessKind::Topology);
     return entities_.FindByType(type);
 }
 
 const EntityQuerySnapshot::EntityMap&
 EntityQuerySnapshot::All() const noexcept
 {
+    kernel::NoteWorldRead(kernel::WorldAccessKind::Topology);
     return entities_.All();
 }
 
@@ -53,6 +60,7 @@ void ComponentQuerySnapshot::Publish(
 
 std::size_t ComponentQuerySnapshot::Size() const noexcept
 {
+    kernel::NoteWorldRead(kernel::WorldAccessKind::Topology);
     return components_.Size();
 }
 
@@ -61,6 +69,7 @@ const world::ComponentRecord* ComponentQuerySnapshot::Find(
     kernel::ComponentTypeId type
 ) const
 {
+    kernel::NoteWorldRead(kernel::WorldAccessKind::ComponentRecord, owner.value, type.value);
     return components_.Find(owner, type);
 }
 
@@ -82,18 +91,21 @@ const std::vector<kernel::EntityId>& ComponentQuerySnapshot::FindOwners(
     kernel::ComponentTypeId type
 ) const
 {
+    kernel::NoteWorldRead(kernel::WorldAccessKind::Topology);
     return components_.FindOwners(type);
 }
 
 const std::vector<kernel::ComponentTypeId>&
 ComponentQuerySnapshot::FindTypes(kernel::EntityId owner) const
 {
+    kernel::NoteWorldRead(kernel::WorldAccessKind::Topology);
     return components_.FindTypes(owner);
 }
 
 const ComponentQuerySnapshot::ComponentMap&
 ComponentQuerySnapshot::All() const noexcept
 {
+    kernel::NoteWorldRead(kernel::WorldAccessKind::Everything);
     return components_.All();
 }
 
@@ -106,6 +118,7 @@ void RelationQuerySnapshot::Publish(
 
 std::size_t RelationQuerySnapshot::Size() const noexcept
 {
+    kernel::NoteWorldRead(kernel::WorldAccessKind::Everything);
     return relations_.Size();
 }
 
@@ -113,6 +126,7 @@ const world::RelationRecord* RelationQuerySnapshot::Find(
     kernel::RelationId id
 ) const
 {
+    kernel::NoteWorldRead(kernel::WorldAccessKind::RelationRecord, id.value);
     return relations_.Find(id);
 }
 
@@ -120,6 +134,7 @@ const std::vector<kernel::RelationId>& RelationQuerySnapshot::FindByType(
     kernel::RelationTypeId type
 ) const
 {
+    kernel::NoteWorldRead(kernel::WorldAccessKind::RelationType, type.value);
     return relations_.FindByType(type);
 }
 
@@ -128,6 +143,7 @@ const std::vector<kernel::RelationId>& RelationQuerySnapshot::Outgoing(
     kernel::EntityId source
 ) const
 {
+    kernel::NoteWorldRead(kernel::WorldAccessKind::RelationOutgoing, type.value, source.value);
     return relations_.Outgoing(type, source);
 }
 
@@ -136,12 +152,14 @@ const std::vector<kernel::RelationId>& RelationQuerySnapshot::Incoming(
     kernel::EntityId target
 ) const
 {
+    kernel::NoteWorldRead(kernel::WorldAccessKind::RelationIncoming, type.value, target.value);
     return relations_.Incoming(type, target);
 }
 
 const RelationQuerySnapshot::RelationMap&
 RelationQuerySnapshot::All() const noexcept
 {
+    kernel::NoteWorldRead(kernel::WorldAccessKind::Everything);
     return relations_.All();
 }
 
@@ -152,17 +170,20 @@ void ScheduledEventQuerySnapshot::Publish(const kernel::AlgorithmInbox& inbox)
 
 std::size_t ScheduledEventQuerySnapshot::Size() const noexcept
 {
+    kernel::NoteWorldRead(kernel::WorldAccessKind::ScheduledEvents);
     return inbox_.Size();
 }
 
 bool ScheduledEventQuerySnapshot::Empty() const noexcept
 {
+    kernel::NoteWorldRead(kernel::WorldAccessKind::ScheduledEvents);
     return inbox_.Empty();
 }
 
 const std::vector<kernel::ScheduledAlgorithmEvent>&
 ScheduledEventQuerySnapshot::Pending() const noexcept
 {
+    kernel::NoteWorldRead(kernel::WorldAccessKind::ScheduledEvents);
     return inbox_.Pending();
 }
 

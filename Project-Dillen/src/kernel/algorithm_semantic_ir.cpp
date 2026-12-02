@@ -1,8 +1,624 @@
 #include "algorithm_semantic_ir.hpp"
 
 #include <utility>
+#include <vector>
 
 namespace dillen::kernel {
+
+namespace {
+
+using Scope = AlgorithmSemanticScope;
+using Predicate = AlgorithmSemanticPredicate;
+using Block = AlgorithmSemanticEffectBlock;
+
+using Kind = detail::SemanticOwnedKind;
+using Link = detail::SemanticOwnedLink;
+
+    struct CopyItem
+    {
+            Kind kind;
+            const void* from;
+            void* to;
+    };
+    void CopyScopePredicateIterative(CopyItem root)
+    {
+    std::vector<CopyItem> pending;
+    pending.push_back(root);
+
+    while (!pending.empty())
+    {
+        const CopyItem item = pending.back();
+        pending.pop_back();
+
+        if (item.kind == Kind::Scope)
+        {
+            const auto& from =
+                *static_cast<const Scope*>(item.from);
+
+            auto& to =
+                *static_cast<Scope*>(item.to);
+            to.collection = from.collection;
+            to.graphStart = from.graphStart;
+            to.graphGoal = from.graphGoal;
+            to.graphCost = from.graphCost;
+            to.graphFrom = from.graphFrom;
+            to.graphFromSlot = from.graphFromSlot;
+            to.graphNodeLimit = from.graphNodeLimit;
+            to.graphIncludeStart = from.graphIncludeStart;
+            to.graphOrder = from.graphOrder;
+            to.graphDistanceAvailable =
+                from.graphDistanceAvailable;
+
+            to.name = from.name;
+            to.contextSlot = from.contextSlot;
+            to.root = from.root;
+            to.contextName = from.contextName;
+            to.sourceContextSlot = from.sourceContextSlot;
+            to.role = from.role;
+            to.roleSlot = from.roleSlot;
+            to.contextRole = from.contextRole;
+
+            to.queryKind = from.queryKind;
+            to.queryType = from.queryType;
+            to.staticDefinition = from.staticDefinition;
+            to.staticDefinitionType = from.staticDefinitionType;
+            to.requiredEntityType = from.requiredEntityType;
+
+            to.steps = from.steps;
+            to.filters = from.filters;
+            to.subjectKind = from.subjectKind;
+            to.type = from.type;
+            to.sourceSpan = from.sourceSpan;
+            to.graphNeighbors.resize(
+                from.graphNeighbors.size());
+
+            to.predicates.resize(
+                from.predicates.size());
+
+            for (std::size_t i = from.predicates.size();
+                 i-- > 0;)
+            {
+                pending.push_back({
+                    Kind::Predicate,
+                    &from.predicates[i],
+                    &to.predicates[i]
+                });
+            }
+
+            for (std::size_t i = from.graphNeighbors.size();
+                 i-- > 0;)
+            {
+                pending.push_back({
+                    Kind::Scope,
+                    &from.graphNeighbors[i],
+                    &to.graphNeighbors[i]
+                });
+            }
+        }
+        else if (item.kind == Kind::Predicate)
+        {
+            const auto& from =
+                *static_cast<const Predicate*>(item.from);
+
+            auto& to =
+                *static_cast<Predicate*>(item.to);
+
+            to.kind = from.kind;
+            to.compatibilityEncoding =
+                from.compatibilityEncoding;
+            to.literal = from.literal;
+
+            to.left = from.left;
+            to.right = from.right;
+            to.compare = from.compare;
+
+            to.queryKind = from.queryKind;
+            to.queryType = from.queryType;
+            to.minimumCount = from.minimumCount;
+            to.maximumCount = from.maximumCount;
+
+            to.eventType = from.eventType;
+            to.rngStream = from.rngStream;
+            to.rngOffset = from.rngOffset;
+            to.rngModulo = from.rngModulo;
+            to.rngEquals = from.rngEquals;
+            to.sourceSpan = from.sourceSpan;
+
+            to.children.resize(from.children.size());
+
+            if (from.scope)
+                to.scope.emplace();
+
+            for (std::size_t i = from.children.size();
+                 i-- > 0;)
+            {
+                pending.push_back({
+                    Kind::Predicate,
+                    &from.children[i],
+                    &to.children[i]
+                });
+            }
+
+            if (from.scope)
+            {
+                pending.push_back({
+                    Kind::Scope,
+                    &*from.scope,
+                    &*to.scope
+                });
+            }
+        }
+    }
+}
+    void CopyBlockIterative(
+        const Block& source,
+        Block& output)
+    {
+    struct Frame
+    {
+        const Block* from;
+        Block* to;
+        std::size_t next = 0;
+    };
+
+    const auto copyOne = [](
+        const Block& from,
+        Block& to)
+    {
+        to.scope = from.scope;
+        to.trigger = from.trigger;
+
+        to.requireTrigger = from.requireTrigger;
+        to.minimumMatches = from.minimumMatches;
+        to.maximumMatches = from.maximumMatches;
+        to.effects = from.effects;
+        to.sequence = from.sequence;
+        to.selectionStream = from.selectionStream;
+        to.weights = from.weights;
+        to.templateCall = from.templateCall;
+        to.sourceSpan = from.sourceSpan;
+
+        to.blocks.resize(from.blocks.size());
+    };
+
+    copyOne(source, output);
+
+    std::vector<Frame> pending;
+    pending.push_back({&source, &output});
+
+    while (!pending.empty())
+    {
+        Frame& top = pending.back();
+
+        if (top.next == top.from->blocks.size())
+        {
+            pending.pop_back();
+            continue;
+        }
+
+        const std::size_t index = top.next++;
+
+        const Block* from =
+            &top.from->blocks[index];
+
+        Block* to =
+            &top.to->blocks[index];
+
+        copyOne(*from, *to);
+
+        pending.push_back({from, to});
+    }
+}
+    Link NextChild(Link current, std::size_t index) noexcept
+    {
+        if (current.kind == Kind::Scope)
+    {
+        auto& node =
+            *static_cast<Scope*>(current.node);
+
+        if (index < node.graphNeighbors.size())
+        {
+            return {
+                &node.graphNeighbors[index],
+                Kind::Scope
+            };
+        }
+
+        index -= node.graphNeighbors.size();
+
+        if (index < node.predicates.size())
+        {
+            return {
+                &node.predicates[index],
+                Kind::Predicate
+            };
+        }
+    }
+    else if (current.kind == Kind::Predicate)
+    {
+        auto& node =
+            *static_cast<Predicate*>(current.node);
+
+        if (node.scope)
+        {
+            if (index == 0)
+                return {&*node.scope, Kind::Scope};
+
+            --index;
+        }
+
+        if (index < node.children.size())
+        {
+            return {
+                &node.children[index],
+                Kind::Predicate
+            };
+        }
+    }
+    else
+    {
+        auto& node =
+            *static_cast<Block*>(current.node);
+
+        if (index == 0)
+            return {&node.scope, Kind::Scope};
+
+        --index;
+
+        if (node.trigger)
+        {
+            if (index == 0)
+                return {&*node.trigger, Kind::Predicate};
+
+            --index;
+        }
+
+        if (index < node.blocks.size())
+        {
+            return {
+                &node.blocks[index],
+                Kind::Block
+            };
+        }
+    }
+
+    return {};
+}
+    Link& Parent(Link current) noexcept
+    {
+        if (current.kind == Kind::Scope)
+    {
+        return static_cast<Scope*>(
+            current.node)->destructionParent_;
+    }
+
+    if (current.kind == Kind::Predicate)
+    {
+        return static_cast<Predicate*>(
+            current.node)->destructionParent_;
+    }
+
+    return static_cast<Block*>(
+        current.node)->destructionParent_;
+}
+
+    std::size_t& Cursor(Link current) noexcept
+    {
+    if (current.kind == Kind::Scope)
+    {
+        return static_cast<Scope*>(
+            current.node)->destructionNextChild_;
+    }
+
+    if (current.kind == Kind::Predicate)
+    {
+        return static_cast<Predicate*>(
+            current.node)->destructionNextChild_;
+    }
+    return static_cast<Block*>(
+        current.node)->destructionNextChild_;
+}
+    void Finish(Link current) noexcept
+    {
+    if (current.kind == Kind::Scope)
+    {
+        auto& node =
+            *static_cast<Scope*>(current.node);
+
+        node.graphNeighbors.clear();
+        node.predicates.clear();
+    }
+    else if (current.kind == Kind::Predicate)
+    {
+        auto& node =
+            *static_cast<Predicate*>(current.node);
+
+        node.children.clear();
+        node.scope.reset();
+    }
+    else
+    {
+        auto& node =
+            *static_cast<Block*>(current.node);
+
+        node.blocks.clear();
+        node.trigger.reset();
+    }
+}
+    void DrainOwnedChildren(Link root) noexcept
+    {
+    Parent(root) = {};
+    Cursor(root) = 0;
+
+    Link current = root;
+
+    while (true)
+    {
+        const Link child =
+            NextChild(current, Cursor(current));
+
+        if (child.node)
+        {
+            ++Cursor(current);
+
+            Parent(child) = current;
+            Cursor(child) = 0;
+
+            current = child;
+            continue;
+        }
+        const Link parent = Parent(current);
+        Finish(current);
+
+        Parent(current) = {};
+
+        if (!parent.node)
+            break;
+
+        current = parent;
+    }
+}
+    void ReleaseAggregateDeferred(
+    std::shared_ptr<AlgorithmSemanticAggregate> aggregate) noexcept
+    {
+    if (!aggregate)
+        return;
+    if (aggregate.use_count() > 1)
+        return;
+
+    struct Reaper
+    {
+        std::shared_ptr<AlgorithmSemanticAggregate> head;
+        bool active = false;
+    };
+
+    static thread_local Reaper state;
+
+    aggregate->destructionNext_ =
+        std::move(state.head);
+
+    state.head = std::move(aggregate);
+
+    if (state.active)
+        return;
+
+    state.active = true;
+
+    while (state.head)
+    {
+        auto current = std::move(state.head);
+
+        state.head =
+            std::move(current->destructionNext_);
+        current.reset();
+    }
+
+    state.active = false;
+}
+
+// TemplateCall 
+    void ReleaseTemplateCallDeferred(
+    std::shared_ptr<AlgorithmSemanticTemplateCall> call) noexcept
+    {
+    if (!call)
+        return;
+
+    if (call.use_count() > 1)
+        return;
+
+    struct Reaper
+    {
+        std::shared_ptr<AlgorithmSemanticTemplateCall> head;
+        bool active = false;
+    };
+
+    static thread_local Reaper state;
+
+    call->destructionNext_ =
+        std::move(state.head);
+
+    state.head = std::move(call);
+
+    if (state.active)
+        return;
+
+    state.active = true;
+
+    while (state.head)
+    {
+        auto current = std::move(state.head);
+
+        state.head =
+            std::move(current->destructionNext_);
+
+        current.reset();
+    }
+
+    state.active = false;
+}
+
+} 
+
+// ============================================================
+// Expression
+// ============================================================
+
+    AlgorithmSemanticExpression&
+    AlgorithmSemanticExpression::operator=(
+    const AlgorithmSemanticExpression& other)
+    {
+    if (this != &other)
+    {
+        AlgorithmSemanticExpression copy(other);
+        *this = std::move(copy);
+    }
+
+    return *this;
+}
+
+    AlgorithmSemanticExpression&
+    AlgorithmSemanticExpression::operator=(
+    AlgorithmSemanticExpression&& other) noexcept
+    {
+    if (this != &other)
+    {
+        AlgorithmSemanticExpression old;
+        old.nodes.swap(nodes);
+
+        nodes = std::move(other.nodes);
+        root = other.root;
+    }
+
+    return *this;
+}
+
+    AlgorithmSemanticExpression::~AlgorithmSemanticExpression() noexcept
+{
+    for (auto& node : nodes)
+    {
+        ReleaseAggregateDeferred(
+            std::move(node.aggregate));
+    }
+}
+
+// ============================================================
+// Scope
+// ============================================================
+
+AlgorithmSemanticScope::AlgorithmSemanticScope(
+    const AlgorithmSemanticScope& other)
+{
+    CopyScopePredicateIterative({
+        Kind::Scope,
+        &other,
+        this
+    });
+}
+
+AlgorithmSemanticScope&
+AlgorithmSemanticScope::operator=(
+    const AlgorithmSemanticScope& other)
+{
+    if (this != &other)
+    {
+        AlgorithmSemanticScope copied(other);
+        *this = std::move(copied);
+    }
+
+    return *this;
+}
+
+AlgorithmSemanticScope::AlgorithmSemanticScope(
+    AlgorithmSemanticScope&&) noexcept = default;
+
+AlgorithmSemanticScope&
+AlgorithmSemanticScope::operator=(
+    AlgorithmSemanticScope&&) noexcept = default;
+
+AlgorithmSemanticScope::~AlgorithmSemanticScope() noexcept
+{
+    DrainOwnedChildren({
+        this,
+        Kind::Scope
+    });
+}
+
+// ============================================================
+// Predicate
+// ============================================================
+
+AlgorithmSemanticPredicate::AlgorithmSemanticPredicate(
+    const AlgorithmSemanticPredicate& other)
+{
+    CopyScopePredicateIterative({
+        Kind::Predicate,
+        &other,
+        this
+    });
+}
+
+AlgorithmSemanticPredicate&
+AlgorithmSemanticPredicate::operator=(
+    const AlgorithmSemanticPredicate& other)
+{
+    if (this != &other)
+    {
+        AlgorithmSemanticPredicate copied(other);
+        *this = std::move(copied);
+    }
+
+    return *this;
+}
+
+AlgorithmSemanticPredicate::AlgorithmSemanticPredicate(
+    AlgorithmSemanticPredicate&&) noexcept = default;
+
+AlgorithmSemanticPredicate&
+AlgorithmSemanticPredicate::operator=(
+    AlgorithmSemanticPredicate&&) noexcept = default;
+
+AlgorithmSemanticPredicate::~AlgorithmSemanticPredicate() noexcept
+{
+    DrainOwnedChildren({
+        this,
+        Kind::Predicate
+    });
+}
+
+// ============================================================
+// EffectBlock
+// ============================================================
+
+AlgorithmSemanticEffectBlock::AlgorithmSemanticEffectBlock(
+    const AlgorithmSemanticEffectBlock& other)
+{
+    CopyBlockIterative(other, *this);
+}
+
+AlgorithmSemanticEffectBlock&
+AlgorithmSemanticEffectBlock::operator=(
+    const AlgorithmSemanticEffectBlock& other)
+{
+    if (this != &other)
+    {
+        AlgorithmSemanticEffectBlock copied(other);
+        *this = std::move(copied);
+    }
+
+    return *this;
+}
+
+AlgorithmSemanticEffectBlock::AlgorithmSemanticEffectBlock(AlgorithmSemanticEffectBlock&&) noexcept = default;
+AlgorithmSemanticEffectBlock&AlgorithmSemanticEffectBlock::operator=(AlgorithmSemanticEffectBlock&&) noexcept = default;
+AlgorithmSemanticEffectBlock::~AlgorithmSemanticEffectBlock() noexcept
+{
+    DrainOwnedChildren({
+        this,
+        Kind::Block
+    });
+    ReleaseTemplateCallDeferred(
+        std::move(templateCall));
+}
 
 namespace {
 
@@ -598,27 +1214,32 @@ bool MaterializeAlgorithmEffectBlock(
     {
         return false;
     }
-    const auto append = [&](const auto& self,
-                            const AlgorithmSemanticPredicate& predicate)
-        -> bool
+    if (!source.trigger)
+        return true;
+    std::vector<const AlgorithmSemanticPredicate*> pending;
+    pending.push_back(&*source.trigger);
+    while (!pending.empty())
     {
-        if (predicate.kind == AlgorithmSemanticPredicateKind::And)
+        const auto* predicate = pending.back();
+        pending.pop_back();
+
+        if (predicate->kind == AlgorithmSemanticPredicateKind::And)
         {
-            for (const AlgorithmSemanticPredicate& child : predicate.children)
+            for (auto it = predicate->children.rbegin();
+                 it != predicate->children.rend(); ++it)
             {
-                if (!self(self, child)) return false;
+                pending.push_back(&*it);
             }
-            return true;
+
+            continue;
         }
         AlgorithmConditionDefinition condition;
-        if (!MaterializePredicate(predicate, condition))
-        {
+        if (!MaterializePredicate(*predicate, condition))
             return false;
-        }
         output.conditions.push_back(std::move(condition));
-        return true;
-    };
-    return !source.trigger || append(append, *source.trigger);
+    }
+    return true;
 }
+
 
 }

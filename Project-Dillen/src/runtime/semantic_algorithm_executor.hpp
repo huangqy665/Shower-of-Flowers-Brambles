@@ -11,6 +11,10 @@ namespace dillen::world {
 class AuthoritativeWorld;
 }
 
+namespace dillen::kernel {
+class WorkerPool;
+}
+
 namespace dillen::runtime {
 
 struct AlgorithmInvocationContext;
@@ -64,6 +68,8 @@ struct SemanticEffectContext
     std::uint64_t tick;
     std::optional<SemanticScopeSubject> subject;
     std::vector<std::optional<std::vector<kernel::MechanismReference>>> roles;
+    // See AlgorithmInvocationContext::workers.
+    const kernel::WorkerPool* workers = nullptr;
 };
 
 struct SemanticEffectArguments

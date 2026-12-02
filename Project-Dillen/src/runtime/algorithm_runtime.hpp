@@ -16,6 +16,10 @@
 #include "world_event.hpp"
 #include "world_transaction.hpp"
 
+namespace dillen::kernel {
+class WorkerPool;
+}
+
 namespace dillen::runtime {
 
 enum class AlgorithmRuntimeStage
@@ -48,6 +52,9 @@ struct AlgorithmInvocationContext
     // positional aggregate initialiser, and a field inserted before `budget`
     // silently shifts what each of them means.
     const kernel::EntityId* subject = nullptr;
+    // Threads a Semantic program may evaluate independent Effect Block
+    // iterations on. Null runs everything on the calling thread.
+    const kernel::WorkerPool* workers = nullptr;
 
     const kernel::RuntimeCapabilityContract* FindCapability(
         kernel::CapabilityId capability
@@ -203,6 +210,9 @@ public:
     );
 
     void SetExecutionOrder(DispatchExecutionOrder order) noexcept;
+    // Handed to each invocation's Semantic program; see
+    // AlgorithmInvocationContext::workers.
+    void SetWorkerPool(const kernel::WorkerPool* workers) noexcept;
 
     AlgorithmStageReport DispatchCreate(
         const WorldQuerySnapshot& query,
@@ -285,6 +295,7 @@ private:
     const AlgorithmExecutorRegistry& executors_;
     DispatchExecutionOrder executionOrder_ =
         DispatchExecutionOrder::Enumeration;
+    const kernel::WorkerPool* workers_ = nullptr;
 };
 
 }

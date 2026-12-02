@@ -101,10 +101,16 @@ dillen_add_component(
         world_command_queue.hpp
         world_event.cpp
         world_event.hpp
+        world_read_log.hpp
+        worker_pool.cpp
+        worker_pool.hpp
     PUBLIC_INCLUDE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}"
     PUBLIC_LINKS
         dillen::hash_register
         dillen::source
 )
+
+find_package(Threads REQUIRED)
+target_link_libraries(project_dillen_kernel PUBLIC Threads::Threads)
 
 add_library(dillen::kernel ALIAS project_dillen_kernel)

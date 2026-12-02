@@ -210,6 +210,11 @@ void AlgorithmRuntime::SetExecutionOrder(
     executionOrder_ = order;
 }
 
+void AlgorithmRuntime::SetWorkerPool(const kernel::WorkerPool* workers) noexcept
+{
+    workers_ = workers;
+}
+
 AlgorithmStageReport AlgorithmRuntime::ExecutePlan(
     const std::vector<PlannedInvocation>& plan,
     const WorldQuerySnapshot& query,
@@ -587,7 +592,9 @@ AlgorithmInvocationResult AlgorithmRuntime::Invoke(
         event,
         scheduledEvent,
         command,
-        budget
+        budget,
+        nullptr,
+        workers_
     };
     if (descriptor->backend == kernel::AlgorithmBackend::Declarative)
     {

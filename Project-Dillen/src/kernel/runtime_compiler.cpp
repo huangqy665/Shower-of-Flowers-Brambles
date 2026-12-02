@@ -11,6 +11,7 @@
 #include <set>
 #include <tuple>
 #include <utility>
+#include <vector>
 
 namespace dillen::kernel {
 
@@ -612,6 +613,7 @@ bool BuildCompileSelection(
     const MechanismDefinitionRegistry& definitions,
     const EntityDefinitionRegistry& entityDefinitions,
     const RelationDefinitionRegistry& relationDefinitions,
+    const StaticDefinitionSchemaRegistry& staticDefinitionSchemas,
     const StaticDefinitionRegistry& staticDefinitions,
     const MechanismSpawnDefinitionRegistry& mechanismSpawns,
     const RuntimeCapabilityContractRegistry& capabilityContracts,
@@ -970,7 +972,7 @@ bool BuildCompileSelection(
             std::function<void(const AlgorithmSemanticPredicate&)> closeOverPredicate;
             std::function<void(const AlgorithmSemanticExpression&)> closeOverExpression;
             const std::function<void(const AlgorithmSemanticScope&)> closeOverScope =
-                [&output, &changed, &staticDefinitions, &closeOverScope, &closeOverPredicate, &closeOverExpression](
+                [&output, &changed, &staticDefinitions, &staticDefinitionSchemas, &closeOverScope, &closeOverPredicate, &closeOverExpression](
                     const AlgorithmSemanticScope& scope)
             {
                 if (scope.collection) closeOverExpression(*scope.collection);
@@ -1005,6 +1007,7 @@ bool BuildCompileSelection(
                 // "everything" switch -- another type nothing iterates stays
                 // out, and so does this type in a build whose Algorithms
                 // never mention it.
+                bool hasInstances = false;
                 for (const StaticDefinition& definition
                     : staticDefinitions.All())
                 {
@@ -1012,8 +1015,14 @@ bool BuildCompileSelection(
                     {
                         continue;
                     }
+                    hasInstances = true;
                     changed = output.staticDefinitions.emplace(
                         definition.id).second || changed;
+                }
+                if (!hasInstances)
+                {
+                    if (const auto* schema = staticDefinitionSchemas.Latest(scope.staticDefinitionType))
+                        changed = output.staticDefinitionSchemas.emplace(schema->type, schema->version).second || changed;
                 }
             };
             std::set<const AlgorithmSemanticAggregate*> visitedAggregates;
@@ -1550,6 +1559,7 @@ bool RuntimeCompiler::Compile(
             definitions,
             entityDefinitions,
             relationDefinitions,
+            staticDefinitionSchemas,
             staticDefinitions,
             mechanismSpawns,
             capabilityContracts,
@@ -4615,21 +4625,48 @@ void RuntimeCompiler::ReleaseTemplateSources(FrozenRuntimeCatalog& candidate)
     };
     // Calls are owned through non-const pointers even inside shared,
     // const-qualified programs, so their definition can be swapped in place.
-    const auto visitBlock = [&](const auto& self, const AlgorithmSemanticEffectBlock& block) -> void {
-        if (const auto& call = block.templateCall)
-        {
-            if (call->definition && !call->definition->runtimeHeader) call->definition = header(call->definition);
-            if (call->program && visited.insert(call->program.get()).second) self(self, call->program->body);
-        }
-        for (const auto& child : block.blocks) self(self, child);
+    
+    const auto visitBlock = [&](
+    const AlgorithmSemanticEffectBlock& root) -> void
+    {
+        std::vector<const AlgorithmSemanticEffectBlock*> pending{
+        &root
     };
+    while (!pending.empty())
+    {
+        const auto* block = pending.back();
+        pending.pop_back();
+        for (auto it = block->blocks.rbegin();
+             it != block->blocks.rend(); ++it)
+        {
+            pending.push_back(&*it);
+        }
+        if (const auto& call = block->templateCall)
+        {
+            if (call->definition
+                && !call->definition->runtimeHeader)
+            {
+                call->definition =
+                    header(call->definition);
+            }
+
+            if (call->program
+                && visited.insert(call->program.get()).second)
+            {
+                pending.push_back(
+                    &call->program->body
+                );
+            }
+        }
+    }
+};
     for (const auto& program : candidate.algorithmPrograms_)
         if (program.semanticProgram)
             for (const auto& stage : program.semanticProgram->stages)
-                for (const auto& statement : stage.second) visitBlock(visitBlock, statement.effectBlock);
+                for (const auto& statement : stage.second) visitBlock(statement.effectBlock);
     for (const auto& entry : candidate.contextPrograms_)
         for (const auto& compiled : entry.second.entries)
-            visitBlock(visitBlock, compiled.transaction.effects.block);
+            visitBlock(compiled.transaction.effects.block);
     for (AlgorithmDescriptor& algorithm : candidate.algorithms_)
         algorithm.semanticProgram.reset();
 }

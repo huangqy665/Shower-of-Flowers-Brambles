@@ -78,7 +78,10 @@ enum class AlgorithmSemanticExpressionKind
     GraphDistance,
     DefinitionFields,
     ContextCondition,
-    TemplateParameter
+    TemplateParameter,
+    FifoPartitionFold,
+    DecimalMember,
+    IntegerQuotient
 };
 
 enum class AlgorithmSemanticDefinitionNumeric
@@ -147,7 +150,24 @@ struct AlgorithmSemanticExpressionNode
 
 struct AlgorithmSemanticExpression
 {
+    AlgorithmSemanticExpression() = default;
+
+    AlgorithmSemanticExpression(
+        const AlgorithmSemanticExpression&) = default;
+
+    AlgorithmSemanticExpression& operator=(
+        const AlgorithmSemanticExpression&);
+
+    AlgorithmSemanticExpression(
+        AlgorithmSemanticExpression&&) noexcept = default;
+
+    AlgorithmSemanticExpression& operator=(
+        AlgorithmSemanticExpression&&) noexcept;
+
+    ~AlgorithmSemanticExpression() noexcept;
+
     std::vector<AlgorithmSemanticExpressionNode> nodes;
+
     AlgorithmSemanticExpressionNodeId root =
         kInvalidAlgorithmSemanticExpressionNode;
 };
@@ -249,6 +269,20 @@ struct AlgorithmSemanticContextRole
 
 struct AlgorithmSemanticPredicate;
 
+namespace detail {
+enum class SemanticOwnedKind : std::uint8_t
+{
+    Scope,
+    Predicate,
+    Block
+};
+struct SemanticOwnedLink
+{
+    void* node = nullptr;
+    SemanticOwnedKind kind = SemanticOwnedKind::Scope;
+};
+} // namespace detail
+
 enum class AlgorithmSemanticGraphOrder
 {
     Default,
@@ -258,6 +292,12 @@ enum class AlgorithmSemanticGraphOrder
 
 struct AlgorithmSemanticScope
 {
+    AlgorithmSemanticScope() = default;
+    AlgorithmSemanticScope(const AlgorithmSemanticScope&);
+    AlgorithmSemanticScope& operator=(const AlgorithmSemanticScope&);
+    AlgorithmSemanticScope(AlgorithmSemanticScope&&) noexcept;
+    AlgorithmSemanticScope& operator=(AlgorithmSemanticScope&&) noexcept;
+    ~AlgorithmSemanticScope() noexcept;
     std::optional<AlgorithmSemanticExpression> collection;
     std::optional<AlgorithmSemanticExpression> graphStart;
     std::optional<AlgorithmSemanticExpression> graphGoal;
@@ -296,6 +336,8 @@ struct AlgorithmSemanticScope
         AlgorithmSemanticScopeSubjectKind::Value;
     AlgorithmSemanticType type;
     AlgorithmSourceSpan sourceSpan;
+    detail::SemanticOwnedLink destructionParent_{};
+    std::size_t destructionNextChild_ = 0;
 };
 
 struct AlgorithmSemanticAggregate
@@ -304,6 +346,7 @@ struct AlgorithmSemanticAggregate
     AlgorithmSemanticExpression value;
     AlgorithmReduce reducer = AlgorithmReduce::Sum;
     bool skipMissing = false;
+    std::shared_ptr<AlgorithmSemanticAggregate> destructionNext_;
 };
 
 enum class AlgorithmSemanticPredicateKind
@@ -332,6 +375,12 @@ enum class AlgorithmSemanticPredicateOutcome
 
 struct AlgorithmSemanticPredicate
 {
+    AlgorithmSemanticPredicate() = default;
+    AlgorithmSemanticPredicate(const AlgorithmSemanticPredicate&);
+    AlgorithmSemanticPredicate& operator=(const AlgorithmSemanticPredicate&);
+    AlgorithmSemanticPredicate(AlgorithmSemanticPredicate&&) noexcept;
+    AlgorithmSemanticPredicate& operator=(AlgorithmSemanticPredicate&&) noexcept;
+    ~AlgorithmSemanticPredicate() noexcept;
     AlgorithmSemanticPredicateKind kind =
         AlgorithmSemanticPredicateKind::Compare;
     AlgorithmConditionKind compatibilityEncoding =
@@ -352,6 +401,8 @@ struct AlgorithmSemanticPredicate
     std::uint64_t rngModulo = 1;
     std::uint64_t rngEquals = 0;
     AlgorithmSourceSpan sourceSpan;
+    detail::SemanticOwnedLink destructionParent_{};
+    std::size_t destructionNextChild_ = 0;
 };
 
 enum class AlgorithmSemanticEffectKind
@@ -445,7 +496,12 @@ struct AlgorithmSemanticEffectBlock
         StepKind kind = StepKind::Effect;
         std::size_t index = 0;
     };
-
+    AlgorithmSemanticEffectBlock() = default;
+    AlgorithmSemanticEffectBlock(const AlgorithmSemanticEffectBlock&);
+    AlgorithmSemanticEffectBlock& operator=(const AlgorithmSemanticEffectBlock&);
+    AlgorithmSemanticEffectBlock(AlgorithmSemanticEffectBlock&&) noexcept;
+    AlgorithmSemanticEffectBlock& operator=(AlgorithmSemanticEffectBlock&&) noexcept;
+    ~AlgorithmSemanticEffectBlock() noexcept;
     AlgorithmSemanticScope scope;
     std::optional<AlgorithmSemanticPredicate> trigger;
     bool requireTrigger = false;
@@ -458,6 +514,8 @@ struct AlgorithmSemanticEffectBlock
     std::vector<std::uint64_t> weights;
     std::shared_ptr<AlgorithmSemanticTemplateCall> templateCall;
     AlgorithmSourceSpan sourceSpan;
+    detail::SemanticOwnedLink destructionParent_{};
+    std::size_t destructionNextChild_ = 0;
 };
 
 struct AlgorithmSemanticEffectTemplate
@@ -498,6 +556,7 @@ struct AlgorithmSemanticTemplateCall
     // enclosing calls already counted.
     std::vector<AlgorithmContextSlotId> captures;
     std::uint32_t legacyLocalCount = 0;
+    std::shared_ptr<AlgorithmSemanticTemplateCall> destructionNext_;
 };
 
 struct AlgorithmSemanticControl

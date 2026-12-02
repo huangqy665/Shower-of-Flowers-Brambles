@@ -1,5 +1,7 @@
 #include "deterministic_rng.hpp"
 
+#include "world_read_log.hpp"
+
 #include <limits>
 
 namespace dillen::kernel {
@@ -152,6 +154,7 @@ const DeterministicRngStream* DeterministicRngSnapshot::Find(
     RngStreamId stream
 ) const
 {
+    NoteWorldRead(WorldAccessKind::RngStream, stream.value);
     return registry_.Find(stream);
 }
 
@@ -160,6 +163,7 @@ std::uint64_t DeterministicRngSnapshot::Preview(
     std::uint64_t offset
 ) const
 {
+    NoteWorldRead(WorldAccessKind::RngStream, stream.value);
     return registry_.Preview(stream, offset);
 }
 

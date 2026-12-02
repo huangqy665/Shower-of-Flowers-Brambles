@@ -67,6 +67,12 @@ public:
     // thread_contract_probe.
     void SetAlgorithmExecutionOrder(DispatchExecutionOrder order) noexcept;
 
+    // Threads Semantic programs may evaluate independent Effect Block
+    // iterations on. The pool must outlive the runtime; null (the default)
+    // keeps every evaluation on the calling thread. Results are identical
+    // either way -- see SemanticExecutor's parallel iterations.
+    void SetWorkerPool(const kernel::WorkerPool* workers) noexcept;
+
     std::uint64_t Enqueue(
         kernel::WorldTransaction transaction,
         std::uint64_t notBeforeTick,
@@ -186,6 +192,7 @@ private:
 
     world::AuthoritativeWorld& world_;
     const kernel::FrozenRuntimeCatalog& catalog_;
+    const kernel::WorkerPool* workers_ = nullptr;
     AlgorithmRuntime algorithmRuntime_;
     MechanismScheduler scheduler_;
     kernel::WorldCommandQueue commands_;

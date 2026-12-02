@@ -1,25 +1,38 @@
 #include "semantic_algorithm_executor.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <charconv>
+#include <chrono>
+#include <condition_variable>
+#include <cstring>
+#include <functional>
 #include <limits>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <queue>
 #include <set>
 #include <string>
 #include <tuple>
+#include <unordered_map>
+#include <unordered_set>
 #include <utility>
+#include <cmath>
 
 #include "algorithm_runtime.hpp"
 #include "context_call.hpp"
 #include "fixed_point.hpp"
 #include "fixed_calendar.hpp"
+#include "fifo_partition_fold.hpp"
 #include "read_path.hpp"
 #include "world_transaction_executor.hpp"
 #include "execution_profile.hpp"
 #include "shared_mechanism_value.hpp"
+#include "parallel_block_history.hpp"
+#include "worker_pool.hpp"
+#include "world_read_log.hpp"
 
 namespace dillen::runtime {
 
@@ -29,6 +42,14 @@ using kernel::AlgorithmSemanticPredicateOutcome;
 using kernel::MechanismValue;
 using kernel::MechanismValueKind;
 using kernel::SharedMechanismValue;
+
+// Which Effect Blocks are worth evaluating on worker threads, learnt as the
+// process runs. Only the choice of path depends on it, never a result.
+ParallelBlockHistory& BlockHistory()
+{
+    static ParallelBlockHistory history;
+    return history;
+}
 
 enum class SemanticStatus
 {
@@ -307,6 +328,42 @@ MechanismValue ScopeAsValue(const ScopeValue& source)
     return MechanismValue(reference);
 }
 
+// Bit for bit the same value: Decimals compare by representation, so -0.0 is
+// not 0.0 and a NaN is itself. Collections sharing storage are the same
+// collection.
+bool IdenticalValues(const MechanismValue& first, const MechanismValue& second)
+{
+    if (first.data.index() != second.data.index()) return false;
+    if (const auto* left = std::get_if<double>(&first.data))
+    {
+        const double right = std::get<double>(second.data);
+        return std::memcmp(left, &right, sizeof(double)) == 0;
+    }
+    if (const auto* left = std::get_if<MechanismValue::List>(&first.data))
+    {
+        const auto& right = std::get<MechanismValue::List>(second.data);
+        if (left->size() != right.size()) return false;
+        if (left->StorageIdentity() != nullptr && left->StorageIdentity() == right.StorageIdentity()) return true;
+        for (std::size_t index = 0; index < left->size(); ++index)
+            if (!IdenticalValues((*left)[index], right[index])) return false;
+        return true;
+    }
+    if (const auto* left = std::get_if<MechanismValue::Object>(&first.data))
+    {
+        const auto& right = std::get<MechanismValue::Object>(second.data);
+        if (left->size() != right.size()) return false;
+        if (left->StorageIdentity() != nullptr && left->StorageIdentity() == right.StorageIdentity()) return true;
+        auto other = right.begin();
+        for (const auto& member : *left)
+        {
+            if (member.first != other->first || !IdenticalValues(member.second, other->second)) return false;
+            ++other;
+        }
+        return true;
+    }
+    return first.data == second.data;
+}
+
 class StagedSemanticWorld
 {
 public:
@@ -326,9 +383,179 @@ public:
         Publish();
     }
 
+    // A staging's state with nothing pending, kept apart from the staging so
+    // that speculative copies can be made from it on other threads while the
+    // staging itself moves on. Everything in it is shared, never mutated:
+    // the staging copies whatever it changes while this still refers to it.
+    struct ForkState
+    {
+        WorldQuerySnapshot query;
+        kernel::DeterministicRngSnapshot rng;
+        std::uint64_t tick = 0;
+        const kernel::FrozenRuntimeCatalog* catalog = nullptr;
+        kernel::AlgorithmSourceSpan failureSpan;
+        std::map<std::pair<std::uint64_t, std::uint32_t>, std::uint64_t> fieldEpochs;
+        std::uint64_t topologyEpoch = 0;
+    };
+
+    // Empty while writes are pending: a copy must not have to carry them.
+    std::optional<ForkState> Fork() const
+    {
+        if (pendingFirst_ != commands_.size()) return std::nullopt;
+        return ForkState{query_, rng_, world_.Tick(), &catalog_, failureSpan_, fieldEpochs_, topologyEpoch_};
+    }
+
+    // A private copy for speculative iterations of a parallel Effect Block.
+    // What they observe is what serial execution would show them -- unless
+    // an iteration committed since the state was taken changed it, which is
+    // what the read log is for.
+    explicit StagedSemanticWorld(const ForkState& state)
+        : world_(state.query.ForkWorld(state.rng, state.tick)),
+          catalog_(*state.catalog),
+          failureSpan_(state.failureSpan),
+          fieldEpochs_(state.fieldEpochs),
+          topologyEpoch_(state.topologyEpoch),
+          speculative_(true)
+    {
+        Publish();
+    }
+
     const WorldQuerySnapshot& Query() const { return query_; }
     const kernel::DeterministicRngSnapshot& Rng() const { return rng_; }
     std::uint64_t Tick() const { return world_.Tick(); }
+
+
+    // Every command applied from now on is also recorded as the world state
+    // it changes. Null stops recording. With `keepBefore`, the value each
+    // Component field had before its first write is kept as well, so
+    // DropUnchanged can tell which writes left it as it was.
+    void LogWrites(std::vector<kernel::WorldAccess>* writes, bool keepBefore = false)
+    {
+        writes_ = writes;
+        keepBefore_ = writes && keepBefore;
+        before_.clear();
+    }
+
+    // Removes from `writes` the Component fields now identical to what they
+    // were before the first logged write, and the records whose written
+    // fields all are: whoever reads them later cannot tell the writes
+    // happened. Sound only for writes applied to this staging, whose
+    // "before" is what every later reader would otherwise have seen.
+    void DropUnchanged(std::vector<kernel::WorldAccess>& writes)
+    {
+        using Field = std::tuple<std::uint64_t, std::uint64_t, std::uint32_t>;
+        std::set<Field> unchanged;
+        std::set<std::pair<std::uint64_t, std::uint64_t>> changedRecords;
+        for (const auto& [key, previous] : before_)
+        {
+            const auto& [owner, component, field] = key;
+            const auto* now = ComponentField(kernel::EntityId{owner}, kernel::ComponentTypeId{component},
+                kernel::ComponentFieldSlotId{field});
+            if (previous && now && IdenticalValues(previous->Read(), now->Read())) unchanged.insert(key);
+            else changedRecords.insert({owner, component});
+        }
+        writes.erase(std::remove_if(writes.begin(), writes.end(), [&](const kernel::WorldAccess& access) {
+            if (access.kind == kernel::WorldAccessKind::ComponentField)
+                return unchanged.count({access.a, access.b, access.c}) != 0;
+            if (access.kind == kernel::WorldAccessKind::ComponentRecord)
+                return changedRecords.count({access.a, access.b}) == 0;
+            return false;
+        }), writes.end());
+        before_.clear();
+    }
+
+    // A flush the executor asked for, as opposed to the one Apply makes
+    // before a structural command. A speculative copy remembers where.
+    world::StagedWorldTransactionResult FlushStaged()
+    {
+        if (speculative_)
+        {
+            journal_.push_back({true, 0, 0, {}});
+            structural_ = true;
+        }
+        return Flush();
+    }
+
+    // Applies the pending Component writes to the staged world now, if they
+    // apply cleanly, so speculative copies start with nothing pending to
+    // carry. Field values are only ever read through the pending overlay (a
+    // read path flushes first), so flushing early changes nothing anyone
+    // observes -- except a write the staged world rejects, whose failure
+    // must surface where serial execution meets it. Then nothing changes and
+    // the result is false.
+    bool TryFlushPending()
+    {
+        if (pendingFirst_ == commands_.size()) return true;
+        const auto result = world::WorldTransactionExecutor{}.ApplyStaged(
+            world_, commands_, pendingFirst_, commands_.size() - pendingFirst_, catalog_, Tick());
+        if (!result) return false;
+        pendingFirst_ = commands_.size();
+        pendingSpans_.clear();
+        fields_.clear();
+        Publish();
+        return true;
+    }
+
+    // True when the iteration only wrote Component fields and never asked
+    // for a flush: its replay cannot be rejected.
+    bool JournalOnlyFields() const noexcept { return !structural_; }
+
+    // Everything needed to undo a replay that was rejected part way.
+    struct Checkpoint
+    {
+        world::AuthoritativeWorld world;
+        WorldQuerySnapshot query;
+        kernel::DeterministicRngSnapshot rng;
+        std::size_t commands = 0;
+        std::size_t pendingFirst = 0;
+        std::vector<kernel::AlgorithmSourceSpan> pendingSpans;
+        kernel::AlgorithmSourceSpan failureSpan;
+        std::map<std::tuple<std::uint64_t, std::uint64_t, std::uint32_t>, std::size_t> fields;
+        std::map<std::pair<std::uint64_t, std::uint32_t>, std::uint64_t> fieldEpochs;
+        std::uint64_t topologyEpoch = 0;
+    };
+
+    Checkpoint Save() const
+    {
+        return {world_, query_, rng_, commands_.size(), pendingFirst_, pendingSpans_, failureSpan_,
+            fields_, fieldEpochs_, topologyEpoch_};
+    }
+
+    void Restore(Checkpoint saved)
+    {
+        world_ = std::move(saved.world);
+        query_ = std::move(saved.query);
+        rng_ = std::move(saved.rng);
+        commands_.erase(commands_.begin() + static_cast<std::ptrdiff_t>(saved.commands), commands_.end());
+        pendingFirst_ = saved.pendingFirst;
+        pendingSpans_ = std::move(saved.pendingSpans);
+        failureSpan_ = saved.failureSpan;
+        fields_ = std::move(saved.fields);
+        fieldEpochs_ = std::move(saved.fieldEpochs);
+        topologyEpoch_ = saved.topologyEpoch;
+    }
+
+    // Re-applies an accepted speculative iteration: its batches and flushes
+    // in the order it made them, so this staging ends where serial execution
+    // of the iteration would have left it. The copy's commands are consumed.
+    world::StagedWorldTransactionResult Replay(StagedSemanticWorld& copy)
+    {
+        for (const auto& step : copy.journal_)
+        {
+            if (step.flush)
+            {
+                const auto flushed = Flush();
+                if (!flushed) return flushed;
+                continue;
+            }
+            const auto first = copy.commands_.begin() + static_cast<std::ptrdiff_t>(step.first);
+            std::vector<kernel::WorldCommand> batch(std::make_move_iterator(first),
+                std::make_move_iterator(first + static_cast<std::ptrdiff_t>(step.count)));
+            const auto applied = Apply(std::move(batch), step.span);
+            if (!applied) return applied;
+        }
+        return {};
+    }
 
     std::pair<std::uint64_t, std::uint64_t> WatchComponentField(
         kernel::ComponentTypeId component, kernel::ComponentFieldSlotId field)
@@ -343,9 +570,18 @@ public:
     const SharedMechanismValue* ComponentField(kernel::EntityId owner,
         kernel::ComponentTypeId component, kernel::ComponentFieldSlotId field) const
     {
+        // A pending write is this staging's own: a copy starts with none, so
+        // no earlier iteration decides what it holds.
         const auto found = fields_.find({owner.value, component.value, field.value});
         if (found != fields_.end())
             return &std::get<kernel::ComponentSetFieldCommand>(commands_[found->second].payload).value;
+        // One field, recorded as such: the record lookup below is how it is
+        // read, not a read of the whole record. A field this copy wrote and
+        // then flushed is its own value, which no earlier iteration decides.
+        if (ownFields_.count({owner.value, component.value, field.value}) == 0)
+            kernel::NoteWorldRead(kernel::WorldAccessKind::ComponentField,
+                owner.value, component.value, field.value);
+        const kernel::WorldReadScope fieldRead(nullptr);
         const auto* record = query_.Components().Find(owner, component);
         return record && field.value < record->values.size() ? &record->values.Handle(field.value) : nullptr;
     }
@@ -381,6 +617,27 @@ public:
     world::StagedWorldTransactionResult Apply(std::vector<kernel::WorldCommand> commands,
         kernel::AlgorithmSourceSpan span)
     {
+        if (keepBefore_)
+        {
+            const kernel::WorldReadScope pause(nullptr);
+            for (const auto& command : commands)
+                if (const auto* field = std::get_if<kernel::ComponentSetFieldCommand>(&command.payload))
+                {
+                    const std::tuple<std::uint64_t, std::uint64_t, std::uint32_t> key{
+                        field->owner.value, field->component.value, field->field.value};
+                    if (before_.count(key) != 0) continue;
+                    const auto* current = ComponentField(field->owner, field->component, field->field);
+                    before_.emplace(key, current ? std::optional<SharedMechanismValue>(*current) : std::nullopt);
+                }
+        }
+        if (writes_) NoteWrites(commands);
+        if (speculative_)
+        {
+            journal_.push_back({false, commands_.size(), commands.size(), span});
+            if (!std::all_of(commands.begin(), commands.end(), [](const auto& command) {
+                    return std::holds_alternative<kernel::ComponentSetFieldCommand>(command.payload);
+                })) structural_ = true;
+        }
         if (std::all_of(commands.begin(), commands.end(), [](const auto& command) {
                 return std::holds_alternative<kernel::ComponentSetFieldCommand>(command.payload);
             }))
@@ -411,10 +668,77 @@ public:
     }
 
 private:
+    struct JournalStep
+    {
+        bool flush = false;
+        std::size_t first = 0;
+        std::size_t count = 0;
+        kernel::AlgorithmSourceSpan span;
+    };
+
     void Publish()
     {
         query_ = *service_.Publish(world_);
         rng_.Publish(world_.RngStreams(), world_.Tick(), world_.Revision());
+    }
+
+    // What each command changes, at the granularity reads are recorded in.
+    // Anything that changes which Entities, Components or Mechanisms exist
+    // is Everything.
+    void NoteWrites(const std::vector<kernel::WorldCommand>& commands)
+    {
+        using kernel::WorldAccessKind;
+        // The lookup below is made for the log, not by the evaluation.
+        const kernel::WorldReadScope pause(nullptr);
+        auto& out = *writes_;
+        for (const auto& command : commands)
+        {
+            if (const auto* field = std::get_if<kernel::ComponentSetFieldCommand>(&command.payload))
+            {
+                out.push_back({WorldAccessKind::ComponentRecord, field->owner.value, field->component.value});
+                out.push_back({WorldAccessKind::ComponentField, field->owner.value, field->component.value,
+                    field->field.value});
+                if (speculative_) ownFields_.insert({field->owner.value, field->component.value, field->field.value});
+            }
+            else if (const auto* added = std::get_if<kernel::RelationAddCommand>(&command.payload))
+            {
+                out.push_back({WorldAccessKind::RelationRecord,
+                    kernel::StableRelationId(added->type, added->source, added->target).value});
+                out.push_back({WorldAccessKind::RelationType, added->type.value});
+                out.push_back({WorldAccessKind::RelationOutgoing, added->type.value, added->source.value});
+                out.push_back({WorldAccessKind::RelationIncoming, added->type.value, added->target.value});
+            }
+            else if (const auto* removed = std::get_if<kernel::RelationRemoveCommand>(&command.payload))
+            {
+                out.push_back({WorldAccessKind::RelationRecord, removed->relation.value});
+                if (const auto* record = query_.Relations().Find(removed->relation))
+                {
+                    out.push_back({WorldAccessKind::RelationType, record->type.value});
+                    out.push_back({WorldAccessKind::RelationOutgoing, record->type.value, record->source.value});
+                    out.push_back({WorldAccessKind::RelationIncoming, record->type.value, record->target.value});
+                }
+                else out.push_back({WorldAccessKind::Everything});
+            }
+            else if (const auto* mechanism = std::get_if<kernel::MechanismCommand>(&command.payload))
+            {
+                const bool fieldsOnly =
+                    std::holds_alternative<kernel::MechanismSetFieldOperation>(mechanism->operation)
+                    || std::holds_alternative<kernel::MechanismAddFieldOperation>(mechanism->operation)
+                    || std::holds_alternative<kernel::MechanismReplaceAlgorithmStateOperation>(mechanism->operation);
+                out.push_back(fieldsOnly
+                    ? kernel::WorldAccess{WorldAccessKind::Mechanism, mechanism->target.value}
+                    : kernel::WorldAccess{WorldAccessKind::Everything});
+            }
+            else if (std::holds_alternative<kernel::ScheduledEventScheduleCommand>(command.payload)
+                || std::holds_alternative<kernel::ScheduledEventCancelCommand>(command.payload)
+                || std::holds_alternative<kernel::InvokeCapabilityCommand>(command.payload))
+                out.push_back({WorldAccessKind::ScheduledEvents});
+            else if (const auto* created = std::get_if<kernel::RngStreamCreateCommand>(&command.payload))
+                out.push_back({WorldAccessKind::RngStream, created->stream.value});
+            else if (const auto* advanced = std::get_if<kernel::RngStreamAdvanceCommand>(&command.payload))
+                out.push_back({WorldAccessKind::RngStream, advanced->stream.value});
+            else out.push_back({WorldAccessKind::Everything});
+        }
     }
 
     world::AuthoritativeWorld world_;
@@ -429,6 +753,14 @@ private:
     std::map<std::tuple<std::uint64_t, std::uint64_t, std::uint32_t>, std::size_t> fields_;
     std::map<std::pair<std::uint64_t, std::uint32_t>, std::uint64_t> fieldEpochs_;
     std::uint64_t topologyEpoch_ = 0;
+    // Speculative copies only: journal_ records what the iterations applied.
+    bool speculative_ = false;
+    bool structural_ = false;
+    bool keepBefore_ = false;
+    std::map<std::tuple<std::uint64_t, std::uint64_t, std::uint32_t>, std::optional<SharedMechanismValue>> before_;
+    std::set<std::tuple<std::uint64_t, std::uint64_t, std::uint32_t>> ownFields_;
+    std::vector<JournalStep> journal_;
+    std::vector<kernel::WorldAccess>* writes_ = nullptr;
 };
 
 class SemanticExecutor
@@ -486,7 +818,8 @@ public:
           selfValues_(selfValues),
           lifecycle_(lifecycle),
           frames_(program.contextSlotCount),
-          staging_(staging)
+          staging_(staging),
+          workers_(context.workers)
     {
     }
 
@@ -506,6 +839,74 @@ public:
           staging_(staging)
     {
     }
+
+    // What a speculative iteration of a parallel Effect Block takes from the
+    // executor running the block, copied when the block starts: that
+    // executor then runs iterations in place and changes its own state while
+    // speculation goes on. An iteration binds every context it reads, or
+    // reads a context enclosing the block, which no iteration changes -- so
+    // the frames as the block starts serve each of them.
+    struct ForkFrame
+    {
+        const kernel::AlgorithmSemanticProgram* program = nullptr;
+        const kernel::FrozenRuntimeCatalog* catalog = nullptr;
+        const kernel::MechanismInstance* instance = nullptr;
+        const kernel::ScheduledAlgorithmEvent* scheduledEvent = nullptr;
+        std::optional<SemanticScopeSubject> subject;
+        std::vector<std::optional<std::vector<kernel::MechanismReference>>> roles;
+        const AlgorithmInvocationContext* invocation = nullptr;
+        Frames frames;
+        const std::vector<MechanismValue>* templateParameters = nullptr;
+        std::vector<const kernel::AlgorithmSemanticEffectTemplate*> activeTemplates;
+        std::size_t legacyVisible = 0;
+        std::size_t expressionDepth = 0;
+        std::size_t contextConditionDepth = 0;
+        std::size_t contextInvocationDepth = 0;
+        kernel::AlgorithmSourceSpan currentSpan;
+        kernel::AlgorithmSourceSpan predicateSpan;
+    };
+
+    ForkFrame CaptureForkFrame() const
+    {
+        return {&program_, &query_.catalog, query_.instance, query_.scheduledEvent, query_.subject,
+            query_.roles, invocation_, frames_, templateParameters_, activeTemplates_, legacyVisible_,
+            expressionDepth_, contextConditionDepth_, contextInvocationDepth_, currentSpan_, predicateSpan_};
+    }
+
+    // Speculative iterations of a parallel Effect Block: the block's program,
+    // frames and template state, over a private staged copy, a private
+    // budget and private copies of the invoking instance's fields. `cancel`
+    // set makes the evaluation stop as if out of budget.
+    SemanticExecutor(
+        const ForkFrame& frame,
+        StagedSemanticWorld& staging,
+        AlgorithmExecutionBudget& budget,
+        std::vector<MechanismValue>& selfValues,
+        kernel::MechanismLifecycleState& lifecycle,
+        const std::atomic<bool>& cancel
+    )
+        : program_(*frame.program),
+          query_{staging.Query(), staging.Query().Mechanisms(), *frame.catalog, budget,
+              frame.instance, &staging.Rng(), frame.scheduledEvent, frame.subject, frame.roles},
+          invocation_(frame.invocation),
+          selfValues_(selfValues),
+          lifecycle_(lifecycle),
+          frames_(frame.frames),
+          templateParameters_(frame.templateParameters),
+          activeTemplates_(frame.activeTemplates),
+          legacyVisible_(frame.legacyVisible),
+          expressionDepth_(frame.expressionDepth),
+          contextConditionDepth_(frame.contextConditionDepth),
+          contextInvocationDepth_(frame.contextInvocationDepth),
+          staging_(&staging),
+          currentSpan_(frame.currentSpan),
+          predicateSpan_(frame.predicateSpan),
+          speculative_(true),
+          cancel_(&cancel)
+    {
+    }
+
+    void SetWorkers(const kernel::WorkerPool* workers) noexcept { workers_ = workers; }
 
     // One Scope, no Algorithm. The public shape of what EvaluateScope has
     // always done privately.
@@ -839,7 +1240,11 @@ private:
     ) const
     {
         if (query_.instance && instance == query_.instance->id
-            && field.value < selfValues_.size()) return &selfValues_[field.value];
+            && field.value < selfValues_.size())
+        {
+            kernel::NoteWorldRead(kernel::WorldAccessKind::Mechanism, instance.value);
+            return &selfValues_[field.value];
+        }
         return query_.snapshot.FindField(instance, field);
     }
 
@@ -935,7 +1340,9 @@ private:
     bool ConsumeWork(std::size_t amount = 1)
     {
         if (amount > std::numeric_limits<std::uint32_t>::max()
-            || !query_.budget.Consume(static_cast<std::uint32_t>(amount)))
+            || !query_.budget.Consume(static_cast<std::uint32_t>(amount))
+            || (cancel_ && (cancel_->load(std::memory_order_relaxed)
+                || (staleCheck_ && (++staleTick_ & 255U) == 0 && (*staleCheck_)()))))
         {
             budgetExceeded_ = true;
             return false;
@@ -1081,7 +1488,7 @@ private:
             return ExecutionFailure("invoke_context identity must be an unqualified nonempty String");
         if (!ConsumeWork(name->size()) || !ConsumeWork(effect.contextNamespace.size())
             || !ConsumeWork(effect.invocationEntry.size())) return ExecutionFailure("invoke_context lookup exceeded budget");
-        if (!staging_->Flush()) return ExecutionFailure("invoke_context staged writes were rejected");
+        if (!staging_->FlushStaged()) return ExecutionFailure("invoke_context staged writes were rejected");
         const auto canonicalName = effect.contextNamespace + "::" + *name;
         const auto programId = kernel::StableContextProgramId(canonicalName);
         const auto* compiled = query_.catalog.FindContextProgram(programId);
@@ -1160,6 +1567,8 @@ private:
         kernel::MechanismLifecycleState lifecycle{};
         SemanticExecutor predicate(predicateProgram, context, values, lifecycle, staging_);
         predicate.contextConditionDepth_ = contextConditionDepth_;
+        predicate.cancel_ = cancel_;
+        predicate.staleCheck_ = staleCheck_;
         const auto eligible = predicate.EvaluatePredicateStandalone(transaction.Precondition());
         budgetExceeded_ = budgetExceeded_ || eligible.budgetExceeded;
         if (eligible.outcome != AlgorithmSemanticPredicateOutcome::Match)
@@ -1173,6 +1582,10 @@ private:
         SemanticExecutor nested(effectsProgram, context, values, lifecycle, staging_);
         nested.contextInvocationDepth_ = contextInvocationDepth_ + 1;
         nested.contextConditionDepth_ = contextConditionDepth_;
+        nested.workers_ = workers_;
+        nested.speculative_ = speculative_;
+        nested.cancel_ = cancel_;
+        nested.staleCheck_ = staleCheck_;
         auto result = nested.LowerContextEffects(transaction.effects);
         budgetExceeded_ = budgetExceeded_ || nested.budgetExceeded_;
         return result;
@@ -1293,6 +1706,8 @@ private:
         kernel::MechanismLifecycleState lifecycle{};
         SemanticExecutor nested(program, context, values, lifecycle, staging_);
         nested.contextConditionDepth_ = contextConditionDepth_ + 1;
+        nested.cancel_ = cancel_;
+        nested.staleCheck_ = staleCheck_;
         const auto evaluated = nested.EvaluatePredicateStandalone(*predicate);
         budgetExceeded_ = budgetExceeded_ || evaluated.budgetExceeded;
         ExpressionResult result;
@@ -1482,11 +1897,11 @@ private:
             {
                 if (!node.compiledReadPath || !invocation_)
                     return ExpressionFault("ReadPath requires a resolved invocation program");
-                if (staging_ && !staging_->Flush()) return ExpressionFault("staged component writes were rejected");
+                if (staging_ && !staging_->FlushStaged()) return ExpressionFault("staged component writes were rejected");
                 auto current = *invocation_;
                 AlgorithmInvocationContext stagedContext{current.stage, current.tick, current.instance,
                     query_.query, query_.snapshot, *query_.rng, current.catalog, current.capabilities,
-                    current.event, current.scheduledEvent, current.command, current.budget, current.subject};
+                    current.event, current.scheduledEvent, current.command, query_.budget, current.subject};
                 const ReadPathResult read = EvaluateReadPath(
                     *node.compiledReadPath,
                     staging_ ? stagedContext : *invocation_,
@@ -1782,6 +2197,49 @@ private:
                     break;
                 }
                 result.values.push_back(std::move(value));
+                break;
+            }
+            case kernel::AlgorithmSemanticExpressionKind::FifoPartitionFold:
+            case kernel::AlgorithmSemanticExpressionKind::DecimalMember:
+            case kernel::AlgorithmSemanticExpressionKind::IntegerQuotient:
+            {
+                auto first = self(self, node.left);
+                if (first.status != SemanticStatus::Ok) return first;
+                auto second = self(self, node.right);
+                if (second.status != SemanticStatus::Ok) return second;
+                if (first.values.size() != 1 || second.values.size() != 1)
+                    return ExpressionFault("Value operation requires two scalar operands");
+                if (node.kind == kernel::AlgorithmSemanticExpressionKind::IntegerQuotient)
+                {
+                    const auto* dividend = std::get_if<std::int64_t>(&first.values.front().Read().data);
+                    const auto* divisor = std::get_if<std::int64_t>(&second.values.front().Read().data);
+                    if (!dividend || !divisor || !*divisor
+                        || (*divisor == -1 && *dividend == std::numeric_limits<std::int64_t>::min()))
+                        return ExpressionFault("Integer quotient is not representable");
+                    result.values.emplace_back(*dividend / *divisor);
+                    break;
+                }
+                if (node.kind == kernel::AlgorithmSemanticExpressionKind::FifoPartitionFold)
+                {
+                    bool incomplete = false;
+                    auto folded = FifoPartitionFold(first.values.front().Read(), second.values.front().Read(),
+                        [this](std::size_t count) { return ConsumeWork(count); }, incomplete);
+                    if (incomplete) { result.status = SemanticStatus::Missing; break; }
+                    if (!folded) return ExpressionFault("Invalid ordered graph, partition, arithmetic or work budget");
+                    result.values.emplace_back(std::move(*folded));
+                    break;
+                }
+                const auto* members = std::get_if<MechanismValue::Object>(&first.values.front().Read().data);
+                const auto* key = std::get_if<std::string>(&second.values.front().Read().data);
+                if (!members || !key) return ExpressionFault("Decimal member requires an Object and a String");
+                const auto found = members->find(*key);
+                if (found == members->end()) { result.status = SemanticStatus::Missing; break; }
+                if (const auto* real = std::get_if<double>(&found->second.data))
+                    result.values.emplace_back(*real);
+                else if (const auto* integer = std::get_if<std::int64_t>(&found->second.data);
+                         integer && *integer >= -9007199254740991LL && *integer <= 9007199254740991LL)
+                    result.values.emplace_back(static_cast<double>(*integer));
+                else return ExpressionFault("Decimal member is not an exactly representable number");
                 break;
             }
             case kernel::AlgorithmSemanticExpressionKind::IntegerRange:
@@ -3410,6 +3868,7 @@ private:
             if (invocation_ && instance == invocation_->instance.id
                 && effect.mechanismField.value < selfValues_.size())
             {
+                selfTouched_ = true;
                 selfValues_[effect.mechanismField.value] = operand.Take();
             }
             break;
@@ -3427,6 +3886,7 @@ private:
             if (invocation_ && instance == invocation_->instance.id
                 && effect.mechanismField.value < selfValues_.size())
             {
+                selfTouched_ = true;
                 MechanismValue next;
                 if (!AddValues(
                         selfValues_[effect.mechanismField.value],
@@ -3468,6 +3928,7 @@ private:
             ));
             if (invocation_ && instance == invocation_->instance.id)
             {
+                selfTouched_ = true;
                 lifecycle_ = effect.lifecycle;
             }
             break;
@@ -3526,7 +3987,7 @@ private:
             return InvokeContext(effect, *target, operand);
         case kernel::AlgorithmSemanticEffectKind::CallContext:
         {
-            if (staging_ && !staging_->Flush()) return ExecutionFailure("staged component writes were rejected");
+            if (staging_ && !staging_->FlushStaged()) return ExecutionFailure("staged component writes were rejected");
             if (tick > std::numeric_limits<std::uint64_t>::max() - effect.dueTickOffset)
                 return ExecutionFailure("context call due tick overflowed");
             kernel::ContextCallPayload call;
@@ -3939,100 +4400,761 @@ private:
                 return ExecutionFailure("contextual Effect target is missing");
             return {};
         }
-        BytecodeTransactionOutcome output;
         if (!block.scope.contextSlot || block.scope.contextSlot.value >= frames_.size())
             return ExecutionFailure("Effect Scope context slot is outside the program frame");
-        for (const ScopeValue& value : scope.values)
+        if (!ShouldRunIterationsInParallel(scope.values.size()))
+            return RunSerialIterations(block, scope.values);
+        if (BlockHistory().ShouldTry(&block))
+            return ExecuteParallelIterations(block, scope.values);
+        return RunSerialIterations(block, scope.values);
+    }
+
+    BytecodeTransactionOutcome RunSerialIterations(
+        const kernel::AlgorithmSemanticEffectBlock& block,
+        const std::vector<ScopeValue>& values
+    )
+    {
+        BytecodeTransactionOutcome output;
+        for (const ScopeValue& value : values)
         {
-            frames_[block.scope.contextSlot.value] = value;
-            // Back to the block: an effect or a nested block ran on the
-            // previous scope value and left its own span behind, so a trigger
-            // that faults on this one would otherwise be reported against
-            // whatever ran last.
-            currentSpan_ = block.sourceSpan;
-            if (block.trigger)
+            BytecodeTransactionOutcome next = RunIteration(block, value);
+            if (!next) return next;
+            output.commands.insert(
+                output.commands.end(),
+                std::make_move_iterator(next.commands.begin()),
+                std::make_move_iterator(next.commands.end())
+            );
+        }
+        return output;
+    }
+
+    // One iteration of an Effect Block: bind the Scope value, test the
+    // Trigger, run the steps. Serial and parallel execution share it.
+    BytecodeTransactionOutcome RunIteration(
+        const kernel::AlgorithmSemanticEffectBlock& block,
+        const ScopeValue& value
+    )
+    {
+        BytecodeTransactionOutcome output;
+        frames_[block.scope.contextSlot.value] = value;
+        // Back to the block: an effect or a nested block ran on the
+        // previous scope value and left its own span behind, so a trigger
+        // that faults on this one would otherwise be reported against
+        // whatever ran last.
+        currentSpan_ = block.sourceSpan;
+        if (block.trigger)
+        {
+            PredicateResult trigger = EvaluatePredicate(*block.trigger);
+            if (trigger.outcome == AlgorithmSemanticPredicateOutcome::Fault)
             {
-                PredicateResult trigger = EvaluatePredicate(*block.trigger);
-                if (trigger.outcome == AlgorithmSemanticPredicateOutcome::Fault)
-                {
-                    return ExecutionFailure(trigger.message);
-                }
-                if (trigger.outcome != AlgorithmSemanticPredicateOutcome::Match)
-                {
-                    if (block.requireTrigger)
-                        return ExecutionFailure("Effect required Trigger is not satisfied");
-                    if (staging_
-                        && trigger.outcome != AlgorithmSemanticPredicateOutcome::NoMatch)
-                        return ExecutionFailure("contextual Effect trigger is indeterminate");
-                    continue;
-                }
+                return ExecutionFailure(trigger.message);
             }
-            if (block.templateCall)
+            if (trigger.outcome != AlgorithmSemanticPredicateOutcome::Match)
             {
-                auto called = ExecuteTemplateCall(*block.templateCall, block.sourceSpan);
-                if (!called) return called;
-                output.commands.insert(output.commands.end(), std::make_move_iterator(called.commands.begin()),
-                    std::make_move_iterator(called.commands.end()));
-                continue;
+                if (block.requireTrigger)
+                    return ExecutionFailure("Effect required Trigger is not satisfied");
+                if (staging_
+                    && trigger.outcome != AlgorithmSemanticPredicateOutcome::NoMatch)
+                    return ExecutionFailure("contextual Effect trigger is indeterminate");
+                return output;
             }
-            if (block.selectionStream || !block.weights.empty())
+        }
+        if (block.templateCall)
+            return ExecuteTemplateCall(*block.templateCall, block.sourceSpan);
+        if (block.selectionStream || !block.weights.empty())
+            return ExecuteWeighted(block);
+        const auto runStep = [this, &block](
+            kernel::AlgorithmSemanticEffectBlock::Step step)
+        {
+            return step.kind
+                == kernel::AlgorithmSemanticEffectBlock::StepKind::Effect
+                ? ExecuteEffect(block.effects[step.index])
+                : ExecuteBlock(block.blocks[step.index]);
+        };
+        const auto appendStep = [&output, &runStep](
+            kernel::AlgorithmSemanticEffectBlock::Step step)
+        {
+            BytecodeTransactionOutcome next = runStep(step);
+            if (!next)
             {
-                auto selection = ExecuteWeighted(block);
-                if (!selection) return selection;
-                output.commands.insert(output.commands.end(), std::make_move_iterator(selection.commands.begin()),
-                    std::make_move_iterator(selection.commands.end()));
-                continue;
+                output = std::move(next);
+                return false;
             }
-            const auto runStep = [this, &block](
-                kernel::AlgorithmSemanticEffectBlock::Step step)
+            output.commands.insert(
+                output.commands.end(),
+                std::make_move_iterator(next.commands.begin()),
+                std::make_move_iterator(next.commands.end())
+            );
+            return true;
+        };
+        if (!block.sequence.empty())
+        {
+            for (const auto& step : block.sequence)
             {
-                return step.kind
-                    == kernel::AlgorithmSemanticEffectBlock::StepKind::Effect
-                    ? ExecuteEffect(block.effects[step.index])
-                    : ExecuteBlock(block.blocks[step.index]);
-            };
-            const auto appendStep = [&output, &runStep](
-                kernel::AlgorithmSemanticEffectBlock::Step step)
-            {
-                BytecodeTransactionOutcome next = runStep(step);
-                if (!next)
-                {
-                    output = std::move(next);
-                    return false;
-                }
-                output.commands.insert(
-                    output.commands.end(),
-                    std::make_move_iterator(next.commands.begin()),
-                    std::make_move_iterator(next.commands.end())
-                );
-                return true;
-            };
-            if (!block.sequence.empty())
-            {
-                for (const auto& step : block.sequence)
-                {
-                    if (!appendStep(step)) return output;
-                }
+                if (!appendStep(step)) return output;
             }
-            else
+        }
+        else
+        {
+            for (std::size_t index = 0; index < block.effects.size();
+                ++index)
             {
-                for (std::size_t index = 0; index < block.effects.size();
-                    ++index)
-                {
-                    if (!appendStep({
-                            kernel::AlgorithmSemanticEffectBlock::StepKind::Effect,
-                            index})) return output;
-                }
-                for (std::size_t index = 0; index < block.blocks.size();
-                    ++index)
-                {
-                    if (!appendStep({
-                            kernel::AlgorithmSemanticEffectBlock::StepKind::Block,
-                            index})) return output;
-                }
+                if (!appendStep({
+                        kernel::AlgorithmSemanticEffectBlock::StepKind::Effect,
+                        index})) return output;
+            }
+            for (std::size_t index = 0; index < block.blocks.size();
+                ++index)
+            {
+                if (!appendStep({
+                        kernel::AlgorithmSemanticEffectBlock::StepKind::Block,
+                        index})) return output;
             }
         }
         return output;
+    }
+
+    // Below this many iterations the private copies cost more than they save.
+    static constexpr std::size_t kMinimumParallelIterations = 8;
+
+    bool ShouldRunIterationsInParallel(std::size_t count) const noexcept
+    {
+        return staging_ != nullptr && workers_ != nullptr && workers_->Threads() > 1
+            && !speculative_ && count >= kMinimumParallelIterations
+            && frameCheckpoint_ == nullptr && !budgetExceeded_
+            && !kernel::WorkerPool::InsideTask();
+    }
+
+    // Iterations evaluated on worker threads in chunks of consecutive ones,
+    // each chunk on a private copy of the staged world, while this thread
+    // takes the chunks in order as they become ready. A chunk's result is
+    // used only if nothing it observed has been written by a chunk taken
+    // after its copy was made, and its work can be replayed as it ran. A
+    // stale chunk at the head of the order runs again in place; one further
+    // on is evaluated again from a newer copy, so that it is ready when its
+    // turn comes. Commands, budget, faults and every later read are
+    // therefore those of serial execution whatever the thread count -- the
+    // threads only decide how much is computed twice.
+    BytecodeTransactionOutcome ExecuteParallelIterations(
+        const kernel::AlgorithmSemanticEffectBlock& block,
+        const std::vector<ScopeValue>& values
+    )
+    {
+        // A state speculation starts from, taken here between chunks.
+        // Immutable once published, and released only on this thread, so a
+        // worker never drops the last reference to world state the staging
+        // still shares and could then change in place.
+        struct Source
+        {
+            std::size_t taken = 0;
+            StagedSemanticWorld::ForkState state;
+            AlgorithmExecutionBudget budget;
+            std::vector<MechanismValue> selfValues;
+            kernel::MechanismLifecycleState lifecycle;
+        };
+        // One evaluation of a chunk on a copy: made on a worker, judged and
+        // released here.
+        struct Speculation
+        {
+            std::shared_ptr<const Source> from;
+            std::unique_ptr<StagedSemanticWorld> staging;
+            // What it read, sorted and without repeats.
+            std::vector<std::uint64_t> reads;
+            bool readsEverything = false;
+            // What it wrote whose order between chunks matters.
+            std::vector<std::uint64_t> orderedWrites;
+            bool writesEverything = false;
+            bool usable = false;
+            // The iteration that failed, if one did.
+            std::optional<BytecodeTransactionOutcome> failure;
+            // Given up part way: a chunk taken meanwhile wrote what it read.
+            bool abandoned = false;
+            std::uint64_t work = 0;
+            std::int64_t microseconds = 0;
+            kernel::AlgorithmSourceSpan currentSpan;
+            kernel::AlgorithmSourceSpan predicateSpan;
+        };
+        struct Slot
+        {
+            std::size_t first = 0;
+            std::size_t last = 0;
+            // The rest is guarded by `mutex`.
+            std::unique_ptr<Speculation> done;
+            bool queued = false;
+            bool running = false;
+            // Set once the running evaluation's result is no longer wanted.
+            std::atomic<bool> cancel{false};
+        };
+        struct WriteLogGuard
+        {
+            StagedSemanticWorld& staging;
+            ~WriteLogGuard() { staging.LogWrites(nullptr); }
+        };
+        const auto started = std::chrono::steady_clock::now();
+        const std::size_t threads = workers_->Threads();
+        const std::size_t chunkSize = std::max<std::size_t>(1, values.size() / (threads * 8));
+        const std::size_t chunkCount = (values.size() + chunkSize - 1) / chunkSize;
+        // How far past the chunk being taken a stale one is evaluated again
+        // straight away; further on it waits until the order comes closer,
+        // as more of what it reads may change before then.
+        const std::size_t lookahead = threads * 2;
+        // Evaluations per chunk before it is left to run in place.
+        constexpr std::uint8_t kMaximumEvaluations = 4;
+        std::unique_ptr<Slot[]> slots(new Slot[chunkCount]);
+        for (std::size_t index = 0; index < chunkCount; ++index)
+        {
+            slots[index].first = index * chunkSize;
+            slots[index].last = std::min(values.size(), slots[index].first + chunkSize);
+        }
+        const ForkFrame frame = CaptureForkFrame();
+
+        // Shared with the workers.
+        std::mutex mutex;
+        std::condition_variable workReady;
+        std::condition_variable resultReady;
+        std::set<std::size_t> queue;
+        std::vector<std::size_t> arrived;
+        std::vector<std::unique_ptr<Speculation>> unwanted;
+        std::shared_ptr<const Source> source;
+        bool stop = false;
+        // What each chunk taken so far wrote, in order, for evaluations
+        // under way to notice that they have gone stale. `committed` counts
+        // the entries, published after they are appended.
+        std::vector<std::vector<std::uint64_t>> commitLog;
+        std::vector<bool> commitEverything;
+        std::atomic<std::size_t> committed{0};
+
+        // This thread's own.
+        std::size_t next = 0;
+        std::size_t taken = 0;
+        std::size_t serialChunks = 0;
+        std::size_t publishedAt = std::numeric_limits<std::size_t>::max();
+        bool speculating = true;
+        std::int64_t workMicroseconds = 0;
+        std::vector<std::unique_ptr<Speculation>> held(chunkCount);
+        std::vector<std::uint8_t> evaluations(chunkCount, 1);
+        std::vector<bool> inPlaceOnly(chunkCount, false);
+        std::vector<std::size_t> requeue;
+        // For every key written so far, how many chunks had been taken once
+        // its last writer was. An Everything write is a write of all.
+        std::unordered_map<std::uint64_t, std::size_t> lastWriter;
+        std::size_t everythingAt = 0;
+        const auto record = [&](const std::vector<kernel::WorldAccess>& writes) {
+            ++taken;
+            bool everything = false;
+            std::vector<std::uint64_t> digests;
+            digests.reserve(writes.size());
+            for (const auto& access : writes)
+            {
+                if (access.kind == kernel::WorldAccessKind::Everything)
+                {
+                    everythingAt = taken;
+                    everything = true;
+                }
+                else
+                {
+                    digests.push_back(kernel::DigestWorldAccess(access));
+                    lastWriter[digests.back()] = taken;
+                }
+            }
+            std::lock_guard<std::mutex> lock(mutex);
+            commitLog.push_back(std::move(digests));
+            commitEverything.push_back(everything);
+            committed.store(commitLog.size(), std::memory_order_release);
+        };
+        const auto writtenSince = [&](std::uint64_t digest, std::size_t snapshot) {
+            const auto found = lastWriter.find(digest);
+            return found != lastWriter.end() && found->second > snapshot;
+        };
+        // Still what serial execution computes, given what has been taken
+        // since its copy was made. Component field writes need no check:
+        // replay applies them in order.
+        const auto valid = [&](const Speculation& result) {
+            const std::size_t snapshot = result.from->taken;
+            if (!result.usable || result.writesEverything || everythingAt > snapshot) return false;
+            if (taken == snapshot) return true;
+            if (result.readsEverything) return false;
+            for (const auto digest : result.reads)
+                if (writtenSince(digest, snapshot)) return false;
+            for (const auto digest : result.orderedWrites)
+                if (writtenSince(digest, snapshot)) return false;
+            return true;
+        };
+        // A chunk on a copy of its source. Runs on a worker, and touches
+        // nothing of this executor: what it needs is in `frame` and the source.
+        const auto speculate = [&](const Slot& slot, Speculation& result) {
+            const auto chunkStarted = std::chrono::steady_clock::now();
+            try
+            {
+                const Source& from = *result.from;
+                result.staging = std::make_unique<StagedSemanticWorld>(from.state);
+                std::vector<kernel::WorldAccess> writes;
+                kernel::WorldReadLog reads;
+                {
+                    result.staging->LogWrites(&writes);
+                    const WriteLogGuard guard{*result.staging};
+                    AlgorithmExecutionBudget budget = from.budget;
+                    const std::uint64_t before = budget.Report().instructionsConsumed;
+                    std::vector<MechanismValue> selfValues = from.selfValues;
+                    kernel::MechanismLifecycleState lifecycle = from.lifecycle;
+                    SemanticExecutor speculative(frame, *result.staging, budget, selfValues, lifecycle, slot.cancel);
+                    // Whether a chunk taken since the source was made wrote
+                    // something this evaluation has read, or something it
+                    // wrote whose order matters: then its result cannot be
+                    // used and it stops early. Nothing is kept while no chunk
+                    // has been taken since the source; after that each read
+                    // and each such write is matched once, whichever comes
+                    // second. Only time depends on this -- what is accepted
+                    // is decided in full when the chunk's turn comes.
+                    std::size_t seenCommits = from.taken;
+                    std::size_t checkedReads = 0;
+                    std::unordered_set<std::uint64_t> readSoFar;
+                    std::unordered_set<std::uint64_t> overwritten;
+                    const auto ordered = [](kernel::WorldAccessKind kind) {
+                        return kind == kernel::WorldAccessKind::RelationRecord
+                            || kind == kernel::WorldAccessKind::Mechanism
+                            || kind == kernel::WorldAccessKind::RngStream;
+                    };
+                    const std::function<bool()> check = [&]() -> bool {
+                        const std::size_t now = committed.load(std::memory_order_acquire);
+                        if (now == seenCommits && overwritten.empty()) return false;
+                        if (now != seenCommits)
+                        {
+                            std::lock_guard<std::mutex> lock(mutex);
+                            for (; seenCommits < now; ++seenCommits)
+                            {
+                                if (commitEverything[seenCommits]) return result.abandoned = true;
+                                for (const auto digest : commitLog[seenCommits])
+                                {
+                                    if (readSoFar.count(digest) != 0) return result.abandoned = true;
+                                    overwritten.insert(digest);
+                                }
+                            }
+                            for (const auto& access : writes)
+                                if (ordered(access.kind) && overwritten.count(kernel::DigestWorldAccess(access)) != 0)
+                                    return result.abandoned = true;
+                        }
+                        for (; checkedReads < reads.reads.size(); ++checkedReads)
+                        {
+                            const auto digest = reads.reads[checkedReads];
+                            if (overwritten.count(digest) != 0) return result.abandoned = true;
+                            readSoFar.insert(digest);
+                        }
+                        return false;
+                    };
+                    speculative.staleCheck_ = &check;
+                    {
+                        const kernel::WorldReadScope observe(&reads);
+                        for (std::size_t index = slot.first; index < slot.last; ++index)
+                        {
+                            BytecodeTransactionOutcome outcome = speculative.RunIteration(block, values[index]);
+                            if (!outcome)
+                            {
+                                result.failure = std::move(outcome);
+                                break;
+                            }
+                        }
+                    }
+                    result.work = budget.Report().instructionsConsumed - before;
+                    result.currentSpan = speculative.currentSpan_;
+                    result.predicateSpan = speculative.predicateSpan_;
+                    result.usable = !speculative.selfTouched_ && !speculative.budgetExceeded_
+                        && !reads.overflowed;
+                }
+                result.readsEverything = reads.everything;
+                std::sort(reads.reads.begin(), reads.reads.end());
+                reads.reads.erase(std::unique(reads.reads.begin(), reads.reads.end()), reads.reads.end());
+                result.reads = std::move(reads.reads);
+                for (const auto& access : writes)
+                {
+                    switch (access.kind)
+                    {
+                    case kernel::WorldAccessKind::Everything:
+                        result.writesEverything = true;
+                        break;
+                    case kernel::WorldAccessKind::RelationRecord:
+                    case kernel::WorldAccessKind::Mechanism:
+                    case kernel::WorldAccessKind::RngStream:
+                        result.orderedWrites.push_back(kernel::DigestWorldAccess(access));
+                        break;
+                    default:
+                        break;
+                    }
+                }
+                std::sort(result.orderedWrites.begin(), result.orderedWrites.end());
+                result.orderedWrites.erase(std::unique(result.orderedWrites.begin(), result.orderedWrites.end()),
+                    result.orderedWrites.end());
+            }
+            catch (...)
+            {
+                result.usable = false;
+            }
+            result.microseconds = std::chrono::duration_cast<std::chrono::microseconds>(
+                std::chrono::steady_clock::now() - chunkStarted).count();
+        };
+        // A worker: evaluates queued chunks, lowest first, from the newest
+        // source, until told to stop. Every result goes back to this thread.
+        const auto helper = [&](std::size_t) {
+            for (;;)
+            {
+                std::unique_ptr<Speculation> result;
+                try
+                {
+                    result = std::make_unique<Speculation>();
+                }
+                catch (...)
+                {
+                    return;
+                }
+                Slot* slot = nullptr;
+                std::size_t index = 0;
+                {
+                    std::unique_lock<std::mutex> lock(mutex);
+                    workReady.wait(lock, [&] { return stop || !queue.empty(); });
+                    if (stop) return;
+                    index = *queue.begin();
+                    queue.erase(queue.begin());
+                    slot = &slots[index];
+                    slot->queued = false;
+                    slot->running = true;
+                    slot->cancel.store(false, std::memory_order_relaxed);
+                    result->from = source;
+                }
+                speculate(*slot, *result);
+                {
+                    std::lock_guard<std::mutex> lock(mutex);
+                    slot->running = false;
+                    try
+                    {
+                        if (slot->cancel.load(std::memory_order_relaxed)) unwanted.push_back(std::move(result));
+                        else
+                        {
+                            slot->done = std::move(result);
+                            arrived.push_back(index);
+                        }
+                    }
+                    catch (...)
+                    {
+                    }
+                }
+                resultReady.notify_one();
+            }
+        };
+        // The staging as it is now, for the evaluations that start from here
+        // on. False when its pending writes would be rejected: then nothing
+        // more is speculated, and the rejection surfaces where serial
+        // execution meets it.
+        const auto publish = [&]() -> bool {
+            if (publishedAt == taken) return true;
+            if (!staging_->TryFlushPending()) return false;
+            auto state = staging_->Fork();
+            if (!state) return false;
+            auto fresh = std::make_shared<const Source>(
+                Source{taken, std::move(*state), query_.budget, selfValues_, lifecycle_});
+            std::shared_ptr<const Source> previous;
+            {
+                std::lock_guard<std::mutex> lock(mutex);
+                previous = std::exchange(source, std::move(fresh));
+            }
+            publishedAt = taken;
+            return true;
+        };
+        // Queues the chunks in `requeue` for evaluation from the staging as
+        // it is now.
+        const auto enqueue = [&]() {
+            if (requeue.empty()) return;
+            if (speculating) speculating = publish();
+            if (speculating)
+            {
+                std::lock_guard<std::mutex> lock(mutex);
+                for (const auto index : requeue)
+                {
+                    Slot& slot = slots[index];
+                    if (slot.queued || slot.running || slot.done) continue;
+                    slot.queued = true;
+                    queue.insert(index);
+                }
+            }
+            requeue.clear();
+            workReady.notify_all();
+        };
+        // A chunk further on whose evaluation went stale is evaluated again,
+        // up to a limit. One too far ahead waits until the order comes close.
+        std::vector<bool> deferred(chunkCount, false);
+        const auto retry = [&](std::size_t index) {
+            if (index <= next || evaluations[index] >= kMaximumEvaluations) return;
+            if (index > next + lookahead)
+            {
+                deferred[index] = true;
+                return;
+            }
+            ++evaluations[index];
+            requeue.push_back(index);
+        };
+        // Once chunk `next` is taken, the chunk the window now reaches.
+        const auto approach = [&]() {
+            const std::size_t index = next + 1 + lookahead;
+            if (index >= chunkCount || !deferred[index]) return;
+            deferred[index] = false;
+            ++evaluations[index];
+            requeue.push_back(index);
+        };
+        // Takes the evaluations that have finished. One already stale is
+        // evaluated again; one that cannot be used as it ran is left to run
+        // in place.
+        const auto collect = [&]() {
+            std::vector<std::pair<std::size_t, std::unique_ptr<Speculation>>> incoming;
+            std::vector<std::unique_ptr<Speculation>> released;
+            {
+                std::lock_guard<std::mutex> lock(mutex);
+                for (const auto index : arrived)
+                    if (slots[index].done) incoming.emplace_back(index, std::move(slots[index].done));
+                arrived.clear();
+                if (next < chunkCount && slots[next].done)
+                    incoming.emplace_back(next, std::move(slots[next].done));
+                for (auto& result : unwanted) released.push_back(std::move(result));
+                unwanted.clear();
+            }
+            for (auto& [index, result] : incoming)
+            {
+                if (index < next) released.push_back(std::move(result));
+                else if (result->abandoned)
+                {
+                    released.push_back(std::move(result));
+                    retry(index);
+                }
+                else if (!result->usable || result->writesEverything
+                    || (result->readsEverything && result->from->taken != taken))
+                {
+                    inPlaceOnly[index] = true;
+                    released.push_back(std::move(result));
+                }
+                else if (!valid(*result))
+                {
+                    released.push_back(std::move(result));
+                    retry(index);
+                }
+                else
+                {
+                    if (held[index]) released.push_back(std::move(held[index]));
+                    held[index] = std::move(result);
+                }
+            }
+            enqueue();
+        };
+        // After chunk `next` is taken: a held evaluation close behind it that
+        // read what it wrote is stale, and is evaluated again from the
+        // staging as it is now, ready by the time its turn comes. One the
+        // window reaches only now is checked in full.
+        const auto invalidate = [&](const std::vector<kernel::WorldAccess>& writes) {
+            bool everything = false;
+            std::vector<std::uint64_t> written;
+            written.reserve(writes.size());
+            for (const auto& access : writes)
+            {
+                if (access.kind == kernel::WorldAccessKind::Everything) everything = true;
+                else written.push_back(kernel::DigestWorldAccess(access));
+            }
+            std::sort(written.begin(), written.end());
+            written.erase(std::unique(written.begin(), written.end()), written.end());
+            std::vector<std::unique_ptr<Speculation>> released;
+            const std::size_t window = std::min(chunkCount, next + 1 + lookahead);
+            for (std::size_t index = next + 1; index < window; ++index)
+            {
+                auto& result = held[index];
+                if (!result) continue;
+                if (result->readsEverything)
+                {
+                    inPlaceOnly[index] = true;
+                    released.push_back(std::move(result));
+                    continue;
+                }
+                bool stale = everything;
+                for (std::size_t at = 0; !stale && at < written.size(); ++at)
+                    stale = std::binary_search(result->reads.begin(), result->reads.end(), written[at])
+                        || std::binary_search(result->orderedWrites.begin(), result->orderedWrites.end(),
+                            written[at]);
+                if (!stale) continue;
+                released.push_back(std::move(result));
+                retry(index);
+            }
+            if (window < chunkCount && held[window] && !valid(*held[window]))
+            {
+                released.push_back(std::move(held[window]));
+                deferred[window] = evaluations[window] < kMaximumEvaluations;
+            }
+            approach();
+            enqueue();
+        };
+        // Chunk `next` in order on the real staging. Fields it left as they
+        // were are not writes for later chunks: whatever they read is what
+        // serial execution shows them.
+        const auto runInPlace = [&]() -> std::optional<BytecodeTransactionOutcome> {
+            {
+                std::lock_guard<std::mutex> lock(mutex);
+                Slot& slot = slots[next];
+                if (slot.running) slot.cancel.store(true, std::memory_order_relaxed);
+                if (slot.queued)
+                {
+                    queue.erase(next);
+                    slot.queued = false;
+                }
+            }
+            ++serialChunks;
+            const auto serialStarted = std::chrono::steady_clock::now();
+            std::vector<kernel::WorldAccess> writes;
+            {
+                staging_->LogWrites(&writes, true);
+                const WriteLogGuard guard{*staging_};
+                for (std::size_t index = slots[next].first; index < slots[next].last; ++index)
+                {
+                    BytecodeTransactionOutcome serial = RunIteration(block, values[index]);
+                    if (!serial) return serial;
+                }
+                staging_->DropUnchanged(writes);
+            }
+            workMicroseconds += std::chrono::duration_cast<std::chrono::microseconds>(
+                std::chrono::steady_clock::now() - serialStarted).count();
+            record(writes);
+            invalidate(writes);
+            return std::nullopt;
+        };
+        // Takes chunk `next`: its evaluation if one is ready and still holds,
+        // after waiting for one under way; otherwise it runs in place.
+        const auto commitNext = [&]() -> std::optional<BytecodeTransactionOutcome> {
+            for (;;)
+            {
+                collect();
+                if (held[next])
+                {
+                    std::unique_ptr<Speculation> result = std::move(held[next]);
+                    // The chunk ran with the budget its source had; serial
+                    // execution would have had what is left now.
+                    auto available = query_.budget;
+                    if (valid(*result) && result->work <= std::numeric_limits<std::uint32_t>::max()
+                        && available.Consume(static_cast<std::uint32_t>(result->work)))
+                    {
+                        if (result->failure)
+                        {
+                            if (!ConsumeWork(result->work))
+                                return ExecutionFailure("parallel Effect iteration exceeded the instruction budget");
+                            currentSpan_ = result->currentSpan;
+                            predicateSpan_ = result->predicateSpan;
+                            return std::move(*result->failure);
+                        }
+                        // A replay that only writes Component fields cannot be
+                        // rejected. Anything else can be undone if, against
+                        // every expectation, it is.
+                        std::optional<StagedSemanticWorld::Checkpoint> saved;
+                        if (!result->staging->JournalOnlyFields()) saved.emplace(staging_->Save());
+                        // The writes as replayed here, against the state serial
+                        // execution would have had, so fields left unchanged
+                        // drop out.
+                        std::vector<kernel::WorldAccess> writes;
+                        bool replayed = false;
+                        {
+                            staging_->LogWrites(&writes, true);
+                            const WriteLogGuard guard{*staging_};
+                            replayed = static_cast<bool>(staging_->Replay(*result->staging));
+                            if (replayed) staging_->DropUnchanged(writes);
+                        }
+                        if (replayed)
+                        {
+                            if (!ConsumeWork(result->work))
+                                return ExecutionFailure("parallel Effect iteration exceeded the instruction budget");
+                            currentSpan_ = result->currentSpan;
+                            predicateSpan_ = result->predicateSpan;
+                            workMicroseconds += result->microseconds;
+                            result.reset();
+                            record(writes);
+                            invalidate(writes);
+                            return std::nullopt;
+                        }
+                        if (!saved)
+                            return ExecutionFailure("parallel Effect iteration was rejected when replayed in order");
+                        staging_->Restore(std::move(*saved));
+                    }
+                    result.reset();
+                    return runInPlace();
+                }
+                if (inPlaceOnly[next]) return runInPlace();
+                {
+                    std::unique_lock<std::mutex> lock(mutex);
+                    Slot& slot = slots[next];
+                    if (slot.done) continue;
+                    if (slot.running)
+                    {
+                        resultReady.wait(lock, [&] { return !slot.running; });
+                        continue;
+                    }
+                }
+                return runInPlace();
+            }
+        };
+        struct HistoryGuard
+        {
+            std::function<void()> done;
+            ~HistoryGuard() { done(); }
+        } history{[&] {
+            const auto wall = std::chrono::duration_cast<std::chrono::microseconds>(
+                std::chrono::steady_clock::now() - started).count();
+            BlockHistory().Record(&block, chunkCount, serialChunks, wall, workMicroseconds);
+        }};
+        // Pending writes go first, so that copies carry nothing. If they
+        // would be rejected, everything runs in order, where the rejection
+        // surfaces where it always has.
+        if (!publish())
+        {
+            serialChunks = chunkCount;
+            const auto serialStarted = std::chrono::steady_clock::now();
+            for (const ScopeValue& value : values)
+            {
+                BytecodeTransactionOutcome serial = RunIteration(block, value);
+                if (!serial) return serial;
+            }
+            workMicroseconds = std::chrono::duration_cast<std::chrono::microseconds>(
+                std::chrono::steady_clock::now() - serialStarted).count();
+            return {};
+        }
+        for (std::size_t index = 0; index < chunkCount; ++index)
+        {
+            slots[index].queued = true;
+            queue.insert(index);
+        }
+        std::optional<BytecodeTransactionOutcome> failed;
+        workers_->RunAlongside(helper, [&] {
+            // However this ends, the workers stop: queued chunks are left
+            // and running evaluations are told to give up.
+            struct StopHelpers
+            {
+                std::mutex& mutex;
+                std::condition_variable& workReady;
+                bool& stop;
+                Slot* slots;
+                std::size_t count;
+                ~StopHelpers()
+                {
+                    {
+                        std::lock_guard<std::mutex> lock(mutex);
+                        stop = true;
+                        for (std::size_t index = 0; index < count; ++index)
+                            if (slots[index].running) slots[index].cancel.store(true, std::memory_order_relaxed);
+                    }
+                    workReady.notify_all();
+                }
+            } stopHelpers{mutex, workReady, stop, slots.get(), chunkCount};
+            for (; next < chunkCount; ++next)
+            {
+                if (auto failure = commitNext())
+                {
+                    failed = std::move(failure);
+                    return;
+                }
+            }
+        });
+        // Whatever the workers left is released here, on this thread, now
+        // that none of them runs.
+        return failed ? std::move(*failed) : BytecodeTransactionOutcome{};
     }
 
     const kernel::AlgorithmSemanticProgram& program_;
@@ -4073,6 +5195,19 @@ private:
     // remember, and the one that forgets reports no location at all.
     kernel::AlgorithmSourceSpan currentSpan_;
     kernel::AlgorithmSourceSpan predicateSpan_;
+    // Threads Effect Block iterations may run on; null runs them in place.
+    const kernel::WorkerPool* workers_ = nullptr;
+    // This executor runs one speculative iteration: nothing below it fans
+    // out again, and touching the invoking instance makes the result unusable.
+    bool speculative_ = false;
+    bool selfTouched_ = false;
+    // Speculative only: set once the result is no longer wanted.
+    const std::atomic<bool>* cancel_ = nullptr;
+    // Speculative only: true once something read has been overwritten by a
+    // chunk taken since, so the result can no longer be used. Asked now and
+    // then rather than at every instruction.
+    const std::function<bool()>* staleCheck_ = nullptr;
+    std::uint32_t staleTick_ = 0;
 };
 
 }
@@ -4176,8 +5311,9 @@ BytecodeTransactionOutcome LowerSemanticContextEffects(
     program.contextSlotCount = effects.contextSlotCount;
     std::vector<kernel::MechanismValue> selfValues;
     kernel::MechanismLifecycleState lifecycle = kernel::MechanismLifecycleState::Active;
-    return staging.Complete(SemanticExecutor(program, query, selfValues, lifecycle, &staging)
-        .LowerContextEffects(effects));
+    SemanticExecutor executor(program, query, selfValues, lifecycle, &staging);
+    executor.SetWorkers(context.workers);
+    return staging.Complete(executor.LowerContextEffects(effects));
 }
 
 SemanticPredicateResult EvaluateContextProgramPrecondition(
