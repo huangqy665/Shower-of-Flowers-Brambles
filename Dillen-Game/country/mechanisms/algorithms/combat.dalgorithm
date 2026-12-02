@@ -2208,6 +2208,7 @@ effect_block = {
 effect_block = {
  scope = { root = named context = province name = old_controller steps = { relation = { type = dillen.country.controls_region direction = incoming } } }
  sequence = {
+invoke_context = { namespace = dillen.diplomacy.threat identity = release_seat target = old_controller roles = { target = { scope_value = province } } }
 remove_relation = { relation = dillen.country.controls_region source = old_controller target = province }
  }
 }

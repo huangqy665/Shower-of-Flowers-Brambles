@@ -2,7 +2,12 @@ component_schema = {
     name = dillen.country.political_values version = 1
     fields = {
         field = { name = values kind = object required = yes default = { object = {} } }
+        field = { name = alignment kind = object }
+        field = { name = history_popularity kind = object }
+        field = { name = history_organization kind = object }
+        field = { name = history_global_flags kind = object required = yes default = { object = {} } }
         field = { name = triggered_fields kind = object required = yes default = { object = {} } }
         field = { name = triggered_work kind = object required = yes default = { object = {} } }
+        field = { name = history_decisions kind = list list_element_kind = object required = yes default = { list = {} } }
     }
 }

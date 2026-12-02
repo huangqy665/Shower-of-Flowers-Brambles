@@ -41,6 +41,14 @@ entity_table = {
     component = { type = dillen.country.stockpiles schema_version = 1 }
     component = { type = dillen.country.sentiment schema_version = 1 }
     component = { type = dillen.country.political_values schema_version = 1 }
+    component = { type = dillen.diplomacy.guarantee_book schema_version = 1 }
+    component = { type = dillen.diplomacy.nap_book schema_version = 1 }
+    component = { type = dillen.diplomacy.war_record schema_version = 1 }
+    component = { type = dillen.diplomacy.war_goal_clock schema_version = 1 }
+    component = { type = dillen.diplomacy.faction_seat schema_version = 1 }
+    component = { type = dillen.diplomacy.economic_threat schema_version = 1 }
+    component = { type = dillen.diplomacy.threat_origin schema_version = 1 }
+    component = { type = dillen.diplomacy.lend_lease_account schema_version = 1 }
     component = { type = dillen.country.modifiers schema_version = 1 }
     component = { type = dillen.script.flags schema_version = 1 }
     component = { type = dillen.source.initialization schema_version = 1 }

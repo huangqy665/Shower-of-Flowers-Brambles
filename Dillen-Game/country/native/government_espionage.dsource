@@ -1,0 +1,51 @@
+source_layout = {
+    binding = {
+        name = game.government.espionage
+        pattern = government_espionage.txt
+        content_type = game.government_espionage mode = document text_encoding = UTF-8
+        interaction = {
+            namespace = dillen.government.espionage item_path = government_command identity = field:id
+            subject_type = dillen.country predicate = trigger commit_predicate = trigger effect = effect
+        }
+        operator = {
+            name = native_home_priority role = predicate argument_type = boolean
+            predicate_body = { exists = {
+                scope = { root = current name = country required_entity_type = dillen.country }
+                predicate = { and = {
+                    predicate = { compare = { left = "$argument" op = eq right = yes } }
+                    predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = country } } op = eq right = yes } }
+                    predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = spy_placement context = country } }
+                        key = mode value_kind = string default = "" } } op = eq right = native_home_priorities } }
+                    predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = spy_placement context = country } }
+                        key = foreign_priority value_kind = integer default = -1 } } op = eq right = 0 } }
+                    predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = spy_placement context = country } }
+                        key = home_priority value_kind = integer default = -1 } } op = gte right = 0 } }
+                    predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = spy_placement context = country } }
+                        key = home_priority value_kind = integer default = -1 } } op = lte right = 3 } }
+                } }
+            } }
+        }
+        operator = {
+            name = advance_home_priority role = effect argument_type = boolean
+            body = {
+                scope = { root = current name = country required_entity_type = dillen.country }
+                require_trigger = yes
+                trigger = { compare = { left = "$argument" op = eq right = yes } }
+                sequence = {
+                    set_component_field = { target = country component = dillen.country.political_pools field = spy_placement value = { object_set = {
+                        object = { field = { source = component component = dillen.country.political_pools name = spy_placement context = country } }
+                        key = home_priority value = { binary = {
+                            left = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = spy_placement context = country } }
+                                key = home_priority value_kind = integer } } op = add right = 1 } }
+                            op = sub right = { binary = { left = 4 op = mul right = { floor = { binary = {
+                                left = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = spy_placement context = country } }
+                                    key = home_priority value_kind = integer } } op = add right = 1 } }
+                                op = div right = 4.0
+                            } } } } }
+                        } }
+                    } } }
+                }
+            }
+        }
+    }
+}

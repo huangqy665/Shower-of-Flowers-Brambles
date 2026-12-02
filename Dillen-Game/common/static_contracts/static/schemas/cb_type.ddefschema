@@ -1,0 +1,7 @@
+static_definition_schema = {
+    name = dillen.cb_type.definition version = 1
+    fields = {
+        field = { name = source_key kind = string required = yes }
+        field = { name = sprite_index kind = integer required = yes minimum_number = 1 }
+    }
+}

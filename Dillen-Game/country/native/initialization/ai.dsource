@@ -41,6 +41,7 @@ predicate = { compare = { left = { field = { source = component component = dill
     }
    }
    create_rng = { stream = dillen.ai.decisions seed = 1936 }
+   create_rng = { stream = dillen.ai.diplomacy seed = 1936 }
    set_component_field = { target = world component = dillen.ai.session field = initialized value = yes }
   }
  } }

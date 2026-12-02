@@ -8,6 +8,7 @@ component_schema = {
   field = { name = technology_missing kind = object required = yes default = { object = {} } }
   field = { name = convoys kind = integer required = yes default = 0 }
   field = { name = escorts kind = integer required = yes default = 0 }
+  field = { name = nukes kind = decimal required = yes default = 0.0 }
   field = { name = scratch kind = object required = yes default = { object = {} } }
   field = { name = composite_draft kind = object required = yes default = { object = {} } }
   field = { name = military_request kind = object required = yes default = { object = {} } }

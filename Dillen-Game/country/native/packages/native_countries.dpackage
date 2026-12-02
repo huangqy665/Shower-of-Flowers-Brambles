@@ -4,7 +4,7 @@ package_manifest = {
     version_minor = 0
     version_patch = 0
     role = content
-    content_digest = "57f93525efd7df874dce9262ec6259c9ffce36d2928e217b907d734130cdeced"
+    content_digest = "749741e6b8f338ad7975518125ff5827fdee88d7b07f2270d4d89761a1114eb0"
     load_priority = 110
     dependencies = {
         dependency = { name = dillen.script.contracts minimum_major = 1 minimum_minor = 0 minimum_patch = 0 maximum_major = 2 maximum_minor = 0 maximum_patch = 0 required = yes }

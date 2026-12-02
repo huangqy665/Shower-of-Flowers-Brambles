@@ -2,6 +2,22 @@ static_definition_schema = {
     name = dillen.technology.definition version = 1
     fields = {
         field = { name = source_key kind = string required = yes }
+        field = { name = decay kind = object fields = {
+            field = { name = aeronautic_engineering kind = decimal }
+            field = { name = artillery_theory kind = decimal }
+            field = { name = automotive_theory kind = decimal }
+            field = { name = chemical_engineering kind = decimal }
+            field = { name = electornicegineering_theory kind = decimal }
+            field = { name = infantry_theory kind = decimal }
+            field = { name = jetengine_theory kind = decimal }
+            field = { name = mechanicalengineering_theory kind = decimal }
+            field = { name = militia_theory kind = decimal }
+            field = { name = mobile_theory kind = decimal }
+            field = { name = naval_engineering kind = decimal }
+            field = { name = nuclear_physics kind = decimal }
+            field = { name = rocket_science kind = decimal }
+            field = { name = submarine_engineering kind = decimal }
+        } }
         field = { name = for_the_occasion_brigade kind = list element = { kind = object fields = {
             field = { name = amphibious kind = object fields = {
                 field = { name = attack kind = decimal }
@@ -1220,7 +1236,7 @@ static_definition_schema = {
             field = { name = transport_weight kind = integer }
         } } }
         field = { name = reinforce_chance kind = decimal }
-        field = { name = research_bonus_from kind = list element = { kind = object fields = {
+        field = { name = research_bonus_from kind = list default = { list = {} } element = { kind = object fields = {
             field = { name = aeronautic_engineering kind = decimal }
             field = { name = air_doctrine_practical kind = decimal }
             field = { name = armour_practical kind = decimal }

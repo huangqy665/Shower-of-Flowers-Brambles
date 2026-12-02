@@ -3,6 +3,7 @@ static_definition_schema = {
     version = 1
     fields = {
         field = { name = multiplier kind = decimal required = yes minimum_number = 0 }
+        field = { name = max_manpower_years kind = decimal minimum_number = 0 }
         field = { name = province_resources kind = list required = yes element = { kind = string } }
         field = {
             name = national_production_gaps

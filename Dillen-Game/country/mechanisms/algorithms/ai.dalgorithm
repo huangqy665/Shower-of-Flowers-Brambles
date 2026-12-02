@@ -13,7 +13,43 @@ algorithm_descriptor = {
      scope = { root = entity_type type = dillen.country name = country }
      trigger = { and = { predicate = { compare = { left = { field = { source = component component = dillen.country.control name = ai context = country } } op = eq right = yes } }
 predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = country } } op = eq right = yes } } } }
-     effects = { invoke_context = { namespace = dillen.ai.maintenance identity = air target = country } }
+     sequence = {
+      invoke_context = { namespace = dillen.ai.maintenance identity = air target = country }
+      effect_block = {
+       scope = { root = named context = country }
+       trigger = { and = {
+        predicate = { compare = { left = { field = { source = component component = dillen.ai.session name = player context = world } } op = ne right = { scope_value = country } } }
+        predicate = { exists = {
+         scope = { root = current steps = { relation = { type = dillen.diplomacy.offer_recipient direction = incoming } } }
+         predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = status } } op = eq right = pending } }
+        } }
+       } }
+       sequence = {
+        invoke_context = { namespace = dillen.diplomacy.offer_ai identity = inbox target = country }
+        effect_block = {
+            scope = { root = named context = country name = lease_inbox_item steps = { relation = { type = dillen.diplomacy.offer_recipient direction = incoming } } where = { and = {
+                predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = status context = lease_inbox_item } } op = eq right = pending } }
+                predicate = { or = {
+                predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = kind context = lease_inbox_item } } op = eq right = request_lend_lease } }
+                predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = kind context = lease_inbox_item } } op = eq right = offer_lend_lease } }
+            } }
+            } } }
+            trigger = { compare = { left = { context_condition = { namespace = dillen.diplomacy.lend_lease identity = answer_known_ai predicate = trigger subject = { scope_value = country } roles = { offer = { scope_value = lease_inbox_item } } } } op = eq right = yes } }
+            sequence = {
+                invoke_context = { namespace = dillen.diplomacy.lend_lease identity = answer_known_ai target = country roles = { offer = { scope_value = lease_inbox_item } } }
+            }
+        }
+       }
+      }
+      effect_block = {
+       scope = { root = named context = country }
+       trigger = { and = {
+        predicate = { exists = { scope = { root = current steps = { relation = { type = dillen.diplomacy.offer_recipient direction = incoming } } filters = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = status } } op = eq right = pending } compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = kind } } op = eq right = request_debt } } } } }
+        predicate = { compare = { left = { context_condition = { namespace = dillen.diplomacy.economic identity = debt_inbox subject = { scope_value = country } } } op = eq right = yes } }
+       } }
+       effects = { invoke_context = { namespace = dillen.diplomacy.economic identity = debt_inbox target = country } }
+      }
+     }
     }
     effect_block = {
      scope = { root = entity_type type = dillen.country name = country }

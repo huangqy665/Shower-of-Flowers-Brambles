@@ -14,6 +14,12 @@ component_schema = {
   field = { name = held_core_points kind = decimal required = yes default = 0.0 }
   field = { name = surrender_progress kind = decimal required = yes default = 0.0 }
   field = { name = totals kind = object required = yes default = { object = {} } }
+  field = { name = economy_sources kind = object required = yes default = { object = {} } }
+  field = { name = economy_readings kind = object required = yes default = { object = {} } }
+  field = { name = economy_work kind = object required = yes default = { object = {} } }
+  field = { name = manpower_ceiling kind = object required = yes default = { object = {} } }
+  field = { name = production_spending kind = object required = yes default = { object = {} } }
+  field = { name = economy_settlement kind = object required = yes default = { object = {} } }
   field = { name = missing_stocks kind = object required = yes default = { object = {} } }
   field = { name = observed_provinces kind = integer required = yes default = 0 }
   field = { name = day_updates kind = integer required = yes default = 0 }

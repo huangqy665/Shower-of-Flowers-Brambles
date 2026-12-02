@@ -1,0 +1,121 @@
+source_layout = {
+    binding = {
+        name = game.production.ic_budget pattern = production_ic.txt content_type = game.ic_budget mode = document text_encoding = UTF-8
+        interaction = {
+            namespace = dillen.production.ic_budget item_path = panel identity = field:id subject_type = dillen.country
+            predicate = trigger commit_predicate = trigger
+        }
+        operator = { name = may_manage role = predicate argument_type = boolean predicate_body = {
+            exists = { scope = { root = current name = country required_entity_type = dillen.country }
+                predicate = { and = {
+                    predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = country } } op = eq right = yes } }
+                    predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = government_in_exile context = country } } op = eq right = no } }
+                } }
+            }
+        } }
+        operator = { name = set_locks role = effect argument_type = integer argument_field = previous value_field = mask value_type = integer
+            body = {
+                scope = { root = current name = country required_entity_type = dillen.country }
+                trigger = { and = {
+                    predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = country } } op = eq right = yes } }
+                    predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = government_in_exile context = country } } op = eq right = no } }
+                    predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.supply name = allocation context = country } } key = ic_slider_locks value_kind = integer default = 0 } } op = eq right = "$argument" } }
+                    predicate = { compare = { left = { field = { source = component component = dillen.country.daily name = capacity_known context = country } } op = eq right = yes } }
+                    predicate = { compare = { left = { field = { source = component component = dillen.country.daily name = available_ic context = country } } op = gt right = 0.0 } }
+                    predicate = { compare = { left = "$argument" op = gte right = 0 } }
+                    predicate = { compare = { left = "$argument" op = lte right = 63 } }
+                    predicate = { compare = { left = "$value" op = gte right = 0 } }
+                    predicate = { compare = { left = "$value" op = lte right = 63 } }
+                    predicate = { exists = {
+                        scope = { root = collection name = lock_bit collection = { list = { item = 1 item = 2 item = 4 item = 8 item = 16 item = 32 } } }
+                        predicate = { compare = { left = "$value" op = eq right = { binary = { left = "$argument" op = add right = { binary = { left = { object_get = { object = { scope_value = lock_bit } key = value value_kind = integer } } op = mul right = { binary = { left = 1 op = sub right = { binary = { left = 2 op = mul right = { binary = { left = { floor = { binary = { left = { binary = { left = "$argument" op = mul right = 1.0 } } op = div right = { object_get = { object = { scope_value = lock_bit } key = value value_kind = integer } } } } } op = sub right = { binary = { left = { floor = { binary = { left = { binary = { left = "$argument" op = mul right = 1.0 } } op = div right = { binary = { left = { object_get = { object = { scope_value = lock_bit } key = value value_kind = integer } } op = mul right = 2 } } } } } op = mul right = 2 } } } } } } } } } } } } } }
+                    } }
+                } }
+                require_trigger = yes
+                sequence = {
+                    set_component_field = { target = country component = dillen.country.supply field = allocation value = { object_set = { object = { field = { source = component component = dillen.country.supply name = allocation context = country } } key = ic_slider_locks value = "$value" } } }
+                }
+            }
+        }
+        operator = { name = set_distribution role = effect argument_type = integer argument_field = lower value_field = upper value_type = integer
+            body = {
+                scope = { root = current name = country required_entity_type = dillen.country }
+                trigger = { and = {
+                    predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = country } } op = eq right = yes } }
+                    predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = government_in_exile context = country } } op = eq right = no } }
+                    predicate = { compare = { left = { field = { source = component component = dillen.country.daily name = capacity_known context = country } } op = eq right = yes } }
+                    predicate = { compare = { left = { field = { source = component component = dillen.country.daily name = available_ic context = country } } op = gt right = 0.0 } }
+                    predicate = { compare = { left = "$argument" op = gte right = 0 } }
+                    predicate = { compare = { left = "$argument" op = lte right = 717731570720768 } }
+                    predicate = { compare = { left = "$value" op = gte right = 0 } }
+                    predicate = { compare = { left = "$value" op = lte right = 717731570720768 } }
+                    predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.supply name = allocation context = country } } key = ic_slider_locks value_kind = integer default = 0 } } op = gte right = 0 } }
+                    predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.supply name = allocation context = country } } key = ic_slider_locks value_kind = integer default = 0 } } op = lte right = 63 } }
+                } }
+                require_trigger = yes
+                sequence = { effect_block = {
+                    scope = { root = collection name = incoming collection = { list = { item = { object = {
+                        field = { name = lend_lease_q15 value = { binary = { left = "$argument" op = sub right = { binary = { left = { binary = { left = "$argument" op = div right = 66000 } } op = mul right = 66000 } } } } }
+                        field = { name = consumer_goods_q15 value = { binary = { left = { binary = { left = "$argument" op = div right = 66000 } } op = sub right = { binary = { left = { binary = { left = "$argument" op = div right = 4356000000 } } op = mul right = 66000 } } } } }
+                        field = { name = production_q15 value = { binary = { left = { binary = { left = "$argument" op = div right = 4356000000 } } op = sub right = { binary = { left = { binary = { left = "$argument" op = div right = 287496000000000 } } op = mul right = 66000 } } } } }
+                        field = { name = supplies_q15 value = { binary = { left = "$value" op = sub right = { binary = { left = { binary = { left = "$value" op = div right = 66000 } } op = mul right = 66000 } } } } }
+                        field = { name = reinforcement_q15 value = { binary = { left = { binary = { left = "$value" op = div right = 66000 } } op = sub right = { binary = { left = { binary = { left = "$value" op = div right = 4356000000 } } op = mul right = 66000 } } } } }
+                        field = { name = upgrade_q15 value = { binary = { left = { binary = { left = "$value" op = div right = 4356000000 } } op = sub right = { binary = { left = { binary = { left = "$value" op = div right = 287496000000000 } } op = mul right = 66000 } } } } }
+                    } } } } }
+                    trigger = { and = {
+                        predicate = { compare = { left = { aggregate = { scope = { root = collection name = part collection = { object_get = { object = { scope_value = incoming } key = value value_kind = object } } } reduce = sum missing = fault value = { object_get = { object = { scope_value = part } key = value value_kind = integer } } } } op = lte right = 32768 } }
+                        predicate = { compare = { left = { binary = { left = { binary = { left = "$argument" op = div right = 287496000000000 } } op = add right = { binary = { left = { binary = { left = "$value" op = div right = 287496000000000 } } op = mul right = 3 } } } } op = lte right = 5 } }
+                        predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.supply name = allocation context = country } } key = lend_lease_limit_q15 value_kind = integer default = 0 } } op = gte right = 0 } }
+                        predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.supply name = allocation context = country } } key = lend_lease_limit_q15 value_kind = integer default = 0 } } op = lte right = 32768 } }
+                        predicate = { or = {
+                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = incoming } key = value value_kind = object } } key = lend_lease_q15 value_kind = integer } } op = lte right = { object_get = { object = { field = { source = component component = dillen.country.supply name = allocation context = country } } key = lend_lease_limit_q15 value_kind = integer default = 0 } } } }
+                            predicate = { compare = { left = { binary = { left = { floor = { binary = { left = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.supply name = allocation context = country } } key = ic_slider_locks value_kind = integer default = 0 } } op = mul right = 1.0 } } op = div right = 32 } } } op = sub right = { binary = { left = { floor = { binary = { left = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.supply name = allocation context = country } } key = ic_slider_locks value_kind = integer default = 0 } } op = mul right = 1.0 } } op = div right = { binary = { left = 32 op = mul right = 2 } } } } } op = mul right = 2 } } } } op = eq right = 1 } }
+                            predicate = { compare = { left = { binary = { left = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = incoming } key = value value_kind = object } } key = lend_lease_q15 value_kind = integer } } op = sub right = { object_get = { object = { field = { source = component component = dillen.country.supply name = allocation context = country } } key = lend_lease_limit_q15 value_kind = integer default = 0 } } } } op = mul right = { floor = { binary = { left = { field = { source = component component = dillen.country.daily name = available_ic context = country } } op = mul right = 1000.0 } } } } } op = lt right = 163840 } }
+                        } }
+                        predicate = { not = { predicate = { exists = {
+                            scope = { root = collection name = part collection = { object_get = { object = { scope_value = incoming } key = value value_kind = object } } }
+                            predicate = { or = {
+                                predicate = { compare = { left = { object_get = { object = { scope_value = part } key = value value_kind = integer } } op = lt right = 0 } }
+                                predicate = { compare = { left = { object_get = { object = { scope_value = part } key = value value_kind = integer } } op = gt right = 32768 } }
+                            } }
+                        } } } }
+                    } }
+                    require_trigger = yes
+                    sequence = {
+                        effect_block = {
+                            scope = { root = collection name = row collection = { object = {
+                                field = { name = lend_lease_q15 value = { object = { field = { name = bit value = 32 } field = { name = pin value = 6 } } } }
+                                field = { name = consumer_goods_q15 value = { object = { field = { name = bit value = 16 } field = { name = pin value = 5 } } } }
+                                field = { name = production_q15 value = { object = { field = { name = bit value = 8 } field = { name = pin value = 4 } } } }
+                                field = { name = supplies_q15 value = { object = { field = { name = bit value = 4 } field = { name = pin value = 3 } } } }
+                                field = { name = reinforcement_q15 value = { object = { field = { name = bit value = 2 } field = { name = pin value = 2 } } } }
+                                field = { name = upgrade_q15 value = { object = { field = { name = bit value = 1 } field = { name = pin value = 1 } } } }
+                            } } }
+                            trigger = { or = {
+                                predicate = { compare = { left = { binary = { left = { floor = { binary = { left = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.supply name = allocation context = country } } key = ic_slider_locks value_kind = integer default = 0 } } op = mul right = 1.0 } } op = div right = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = bit value_kind = integer } } } } } op = sub right = { binary = { left = { floor = { binary = { left = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.supply name = allocation context = country } } key = ic_slider_locks value_kind = integer default = 0 } } op = mul right = 1.0 } } op = div right = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = bit value_kind = integer } } op = mul right = 2 } } } } } op = mul right = 2 } } } } op = eq right = 0 } }
+                                predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = incoming } key = value value_kind = object } } key = { object_get = { object = { scope_value = row } key = key value_kind = string } } value_kind = integer } } op = eq right = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.supply name = allocation context = country } } key = ic_budget value_kind = object default = { field = { source = component component = dillen.country.startup_supplies name = allocation context = country } } } } key = { object_get = { object = { scope_value = row } key = key value_kind = string } } value_kind = integer default = -1 } } } }
+                            } }
+                            require_trigger = yes
+                            sequence = {
+                                set_component_field = { target = country component = dillen.country.supply field = allocation value = { object_set = { object = { field = { source = component component = dillen.country.supply name = allocation context = country } } key = { object_get = { object = { scope_value = row } key = key value_kind = string } } value = { object_get = { object = { object_get = { object = { scope_value = incoming } key = value value_kind = object } } key = { object_get = { object = { scope_value = row } key = key value_kind = string } } value_kind = integer } } } } }
+                                effect_block = {
+                                    scope = { root = named context = country }
+                                    trigger = { and = {
+                                        predicate = { compare = { left = { binary = { left = { binary = { left = "$argument" op = div right = 287496000000000 } } op = add right = { binary = { left = { binary = { left = "$value" op = div right = 287496000000000 } } op = mul right = 3 } } } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = pin value_kind = integer } } } }
+                                        predicate = { compare = { left = { binary = { left = { floor = { binary = { left = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.supply name = allocation context = country } } key = ic_slider_locks value_kind = integer default = 0 } } op = mul right = 1.0 } } op = div right = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = bit value_kind = integer } } } } } op = sub right = { binary = { left = { floor = { binary = { left = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.supply name = allocation context = country } } key = ic_slider_locks value_kind = integer default = 0 } } op = mul right = 1.0 } } op = div right = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = bit value_kind = integer } } op = mul right = 2 } } } } } op = mul right = 2 } } } } op = eq right = 0 } }
+                                    } }
+                                    sequence = { set_component_field = { target = country component = dillen.country.supply field = allocation value = { object_set = { object = { field = { source = component component = dillen.country.supply name = allocation context = country } } key = ic_slider_locks value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.supply name = allocation context = country } } key = ic_slider_locks value_kind = integer default = 0 } } op = add right = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = bit value_kind = integer } } } } } } } }
+                                }
+                            }
+                        }
+                        set_component_field = { target = country component = dillen.country.supply field = allocation value = { object_set = { object = { field = { source = component component = dillen.country.supply name = allocation context = country } } key = ic_budget value = { object_get = { object = { scope_value = incoming } key = value value_kind = object } } } } }
+                        set_component_field = { target = country component = dillen.country.supply field = allocation value = { object_set = { object = { field = { source = component component = dillen.country.supply name = allocation context = country } } key = remainder_q15 value = { binary = { left = 32768 op = sub right = { aggregate = { scope = { root = collection name = part collection = { object_get = { object = { scope_value = incoming } key = value value_kind = object } } } reduce = sum missing = fault value = { object_get = { object = { scope_value = part } key = value value_kind = integer } } } } } } } } }
+                        set_component_field = { target = country component = dillen.country.projects field = production_share value = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = incoming } key = value value_kind = object } } key = production_q15 value_kind = integer } } op = div right = 32768.0 } } }
+                        set_component_field = { target = country component = dillen.country.supply field = allocation value = { object_set = { object = { field = { source = component component = dillen.country.supply name = allocation context = country } } key = supplies_share value = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = incoming } key = value value_kind = object } } key = supplies_q15 value_kind = integer } } op = div right = 32768.0 } } } } }
+                        set_component_field = { target = country component = dillen.country.supply field = allocation value = { object_set = { object = { field = { source = component component = dillen.country.supply name = allocation context = country } } key = day value = { aggregate = { scope = { root = component_owners type = dillen.world.clock name = clock } reduce = require_one missing = fault value = { floor = { binary = { left = { binary = { left = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = clock } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = clock } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = clock } } } } op = mul right = 1.0 } } op = div right = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } } } } } } } } }
+                    }
+                } }
+            }
+        }
+    }
+}

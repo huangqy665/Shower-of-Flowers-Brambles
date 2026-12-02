@@ -2,6 +2,7 @@ entity_definition = {
     name = dillen.world.initial_state
     entity_type = dillen.world.state
     components = {
+        component = { type = dillen.source.initialization schema_version = 1 }
         component = { type = dillen.ai.session schema_version = 1 }
         component = { type = dillen.defection.state schema_version = 1 }
         component = { type = dillen.world.battle_history schema_version = 1 }

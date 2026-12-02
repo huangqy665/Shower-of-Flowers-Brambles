@@ -3,5 +3,6 @@ component_schema = {
     version = 1
     fields = {
         field = { name = selections kind = object required = yes default = { object = {} } }
+        field = { name = history_selections kind = object required = yes default = { object = {} } }
     }
 }

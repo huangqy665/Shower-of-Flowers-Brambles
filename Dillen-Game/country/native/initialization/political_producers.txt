@@ -13,3 +13,8 @@ initializer = {
  invoke = explicit
  effect = { update_political_growth = yes }
 }
+initializer = {
+ id = finish_spy_opening
+ invoke = explicit
+ effect = { finish_opening_spies = yes }
+}

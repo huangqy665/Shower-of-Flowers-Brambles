@@ -100,6 +100,13 @@ source_layout = {
         mode = document
         text_encoding = UTF-8
         definition = {
+            type = dillen.country.registry_position schema_version = 1 item_path = "."
+            name_prefix = dillen.country.registry_position. duplicate_fields = reject
+            field = { target = source_tag source = key }
+            field = { target = source_file source = value }
+            field = { target = position source = ordinal }
+        }
+        definition = {
             type = dillen.country.definition
             schema_version = 1
             item_path = "."

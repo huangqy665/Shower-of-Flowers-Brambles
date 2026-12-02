@@ -7,13 +7,16 @@ source_layout = {
  scope = { root = current name = country required_entity_type = dillen.country }
  require_trigger = yes trigger = { compare = { left = "$argument" op = eq right = yes } }
  sequence = {
-set_component_field = { target = country component = dillen.country.supply field = auto_work value = { object_set = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = created value = no } } }
-effect_block = {
- scope = { root = static_definition definition_type = dillen.convoys.rules definition = dillen.convoys.native name = rules }
+apply_effect = { library = game.supply.convoys operator = refresh_auto_supply_gates target = country argument = yes }
+apply_effect = { library = game.supply.convoys operator = try_create_with_current_supply_gates target = country argument = yes }
+ } } }
+operator = { name = refresh_auto_supply_gates role = effect argument_type = boolean
+ body = {
+ scope = { root = current name = country required_entity_type = dillen.country }
+ require_trigger = yes trigger = { compare = { left = "$argument" op = eq right = yes } }
  sequence = {
 effect_block = {
- scope = { root = component_owners type = dillen.world.clock name = clock }
- minimum_matches = 1 maximum_matches = 1
+ scope = { root = static_definition definition_type = dillen.convoys.rules definition = dillen.convoys.native name = rules }
  sequence = {
 set_component_field = { target = country component = dillen.country.convoys field = gates value = { object = {} } }
 effect_block = {
@@ -42,6 +45,21 @@ set_component_field = { target = country component = dillen.country.convoys fiel
 }
  }
 }
+ } }
+ } } }
+operator = { name = try_create_with_current_supply_gates role = effect argument_type = boolean
+ body = {
+ scope = { root = current name = country required_entity_type = dillen.country }
+ require_trigger = yes trigger = { compare = { left = "$argument" op = eq right = yes } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.supply field = auto_work value = { object_set = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = created value = no } } }
+effect_block = {
+ scope = { root = static_definition definition_type = dillen.convoys.rules definition = dillen.convoys.native name = rules }
+ sequence = {
+effect_block = {
+ scope = { root = component_owners type = dillen.world.clock name = clock }
+ minimum_matches = 1 maximum_matches = 1
+ sequence = {
 effect_block = {
  scope = { root = graph name = origin graph = { start = { object_get = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = origin value_kind = reference reference_kind = entity reference_type = dillen.map.region } } goal = { object_get = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = origin value_kind = reference reference_kind = entity reference_type = dillen.map.region } } from = selected_from node_limit = 1 include_start = yes neighbors = { root = current } } }
  minimum_matches = 1 maximum_matches = 1
@@ -155,7 +173,7 @@ effect_block = {
 
  trigger = { and = { predicate = { compare = { left = { field = { source = component component = dillen.supply.province name = is_root context = hub } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.supply.province name = root_kind context = hub } } op = eq right = overseas_port_group } } predicate = { compare = { left = { field = { source = component component = dillen.supply.province name = prepared context = hub } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.supply.province name = area_known context = hub } } op = eq right = yes } } } }
  sequence = {
-set_component_field = { target = country component = dillen.country.supply field = auto_work value = { object = { field = { name = area_key value = { field = { source = component component = dillen.map.area.identity name = source_key context = hub } } } field = { name = ports value = { list = {} } } field = { name = remaining value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.supply.province name = request context = hub } } key = supplies value_kind = decimal } } op = max right = { object_get = { object = { field = { source = component component = dillen.supply.province name = request context = hub } } key = fuel value_kind = decimal } } } } } field = { name = root_route value = no } field = { name = stop value = no } } } }
+set_component_field = { target = country component = dillen.country.supply field = auto_work value = { object = { field = { name = ports value = { list = {} } } field = { name = remaining value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.supply.province name = request context = hub } } key = supplies value_kind = decimal } } op = max right = { object_get = { object = { field = { source = component component = dillen.supply.province name = request context = hub } } key = fuel value_kind = decimal } } } } } field = { name = root_route value = no } field = { name = stop value = no } } } }
 effect_block = {
  scope = { root = named context = country name = port steps = { relation = { type = dillen.country.owns_region direction = outgoing } } }
 
@@ -163,7 +181,7 @@ effect_block = {
 effect_block = {
  scope = { root = named context = port }
 
- trigger = { and = { predicate = { and = { predicate = { compare = { left = { field = { source = component component = dillen.supply.province name = area_known context = port } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.supply.province name = area_known context = hub } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.supply.province name = owner_area context = port } } op = eq right = { field = { source = component component = dillen.supply.province name = owner_area context = hub } } } } } } predicate = { and = { predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = has_position context = port } } op = eq right = yes } } predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.map.buildings name = levels context = port } } key = naval_base value_kind = integer } } op = gt right = 0 } } predicate = { exists = { scope = { root = named context = port name = controller steps = { relation = { type = dillen.country.controls_region direction = incoming } } } predicate = { compare = { left = { scope_value = controller } op = eq right = { scope_value = country } } } } } predicate = { exists = { scope = { root = named context = port name = sea steps = { relation = { type = dillen.map.port_sea direction = outgoing } } } predicate = { literal = yes } } } } } } }
+ trigger = { and = { predicate = { and = { predicate = { compare = { left = { field = { source = component component = dillen.supply.province name = area_known context = port } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.supply.province name = area_known context = hub } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.supply.province name = owner_area context = port } } op = eq right = { field = { source = component component = dillen.supply.province name = owner_area context = hub } } } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.map.buildings name = levels context = port } } key = naval_base value_kind = integer } } op = gt right = 0 } } predicate = { exists = { scope = { root = named context = port name = controller steps = { relation = { type = dillen.country.controls_region direction = incoming } } } predicate = { compare = { left = { scope_value = controller } op = eq right = { scope_value = country } } } } } predicate = { exists = { scope = { root = named context = port name = sea steps = { relation = { type = dillen.map.port_sea direction = outgoing } } } predicate = { literal = yes } } } } } } }
  sequence = {
 set_component_field = { target = country component = dillen.country.supply field = auto_work value = { object_set = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = ports value = { list_append = { list = { object_get = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = ports value_kind = list } } value = { scope_value = port } } } } } }
  }
@@ -247,32 +265,66 @@ effect_block = {
  sequence = {
 
 set_component_field = { target = country component = dillen.country.supply field = auto_work value = { object_set = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = origin_found value = no } } }
-set_component_field = { target = country component = dillen.country.supply field = auto_work value = { object_set = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = distance_squared value = 0.0 } } }
+set_component_field = { target = country component = dillen.country.supply field = auto_work value = { object_set = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = created value = no } } }
+set_component_field = { target = country component = dillen.country.supply field = auto_work value = { object_set = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = destination_water_ready value = no } } }
+set_component_field = { target = country component = dillen.country.supply field = auto_work value = { object_set = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = origin_options value = { list = {} } } } }
+set_component_field = { target = country component = dillen.country.supply field = auto_work value = { object_set = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = origin_distance value = -1.0 } } }
+set_component_field = { target = country component = dillen.country.supply field = auto_work value = { object_set = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = created_id value = { field = { source = component component = dillen.country.convoys name = next_id context = country } } } } }
+effect_block = {
+ scope = { root = named context = destination name = destination_water steps = { relation = { type = dillen.map.port_sea direction = outgoing } } }
+ maximum_matches = 1
+ trigger = { and = { predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea context = destination_water } } op = eq right = 1 } } predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = has_position context = destination_water } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = wrap_width context = destination_water } } op = gt right = 0.0 } } } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.supply field = auto_work value = { object_set = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = destination_water_ready value = yes } } }
 effect_block = {
  scope = { root = named context = country name = candidate steps = { relation = { type = dillen.country.owns_region direction = outgoing } } }
-
- trigger = { and = { predicate = { and = { predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = has_position context = candidate } } op = eq right = yes } } predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.map.buildings name = levels context = candidate } } key = naval_base value_kind = integer } } op = gt right = 0 } } predicate = { exists = { scope = { root = named context = candidate name = controller steps = { relation = { type = dillen.country.controls_region direction = incoming } } } predicate = { compare = { left = { scope_value = controller } op = eq right = { scope_value = country } } } } } predicate = { exists = { scope = { root = named context = candidate name = sea steps = { relation = { type = dillen.map.port_sea direction = outgoing } } } predicate = { literal = yes } } } } } predicate = { and = { predicate = { compare = { left = { field = { source = component component = dillen.supply.province name = area_known context = candidate } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.supply.province name = area_known context = capital } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.supply.province name = owner_area context = candidate } } op = eq right = { field = { source = component component = dillen.supply.province name = owner_area context = capital } } } } } } } }
+ trigger = { and = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.map.buildings name = levels context = candidate } } key = naval_base value_kind = integer } } op = gt right = 0 } } predicate = { exists = { scope = { root = named context = candidate name = controller steps = { relation = { type = dillen.country.controls_region direction = incoming } } } predicate = { compare = { left = { scope_value = controller } op = eq right = { scope_value = country } } } } } } } predicate = { and = { predicate = { compare = { left = { field = { source = component component = dillen.supply.province name = area_known context = candidate } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.supply.province name = area_known context = capital } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.supply.province name = owner_area context = candidate } } op = eq right = { field = { source = component component = dillen.supply.province name = owner_area context = capital } } } } } } } }
  sequence = {
-set_component_field = { target = country component = dillen.country.supply field = auto_work value = { object_set = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = candidate_distance value = { binary = { left = { floor = { sqrt = { binary = { left = { binary = { left = { binary = { left = { binary = { left = { binary = { left = { binary = { left = { field = { source = component component = dillen.map.geography name = center_x context = candidate } } op = sub right = { field = { source = component component = dillen.map.geography name = center_x context = destination } } } } op = max right = { binary = { left = 0.0 op = sub right = { binary = { left = { field = { source = component component = dillen.map.geography name = center_x context = candidate } } op = sub right = { field = { source = component component = dillen.map.geography name = center_x context = destination } } } } } } } } op = min right = { binary = { left = { field = { source = component component = dillen.map.geography name = wrap_width context = candidate } } op = sub right = { binary = { left = { binary = { left = { field = { source = component component = dillen.map.geography name = center_x context = candidate } } op = sub right = { field = { source = component component = dillen.map.geography name = center_x context = destination } } } } op = max right = { binary = { left = 0.0 op = sub right = { binary = { left = { field = { source = component component = dillen.map.geography name = center_x context = candidate } } op = sub right = { field = { source = component component = dillen.map.geography name = center_x context = destination } } } } } } } } } } } } op = mul right = { binary = { left = { binary = { left = { binary = { left = { field = { source = component component = dillen.map.geography name = center_x context = candidate } } op = sub right = { field = { source = component component = dillen.map.geography name = center_x context = destination } } } } op = max right = { binary = { left = 0.0 op = sub right = { binary = { left = { field = { source = component component = dillen.map.geography name = center_x context = candidate } } op = sub right = { field = { source = component component = dillen.map.geography name = center_x context = destination } } } } } } } } op = min right = { binary = { left = { field = { source = component component = dillen.map.geography name = wrap_width context = candidate } } op = sub right = { binary = { left = { binary = { left = { field = { source = component component = dillen.map.geography name = center_x context = candidate } } op = sub right = { field = { source = component component = dillen.map.geography name = center_x context = destination } } } } op = max right = { binary = { left = 0.0 op = sub right = { binary = { left = { field = { source = component component = dillen.map.geography name = center_x context = candidate } } op = sub right = { field = { source = component component = dillen.map.geography name = center_x context = destination } } } } } } } } } } } } } } op = add right = { binary = { left = { binary = { left = { field = { source = component component = dillen.map.geography name = center_y context = candidate } } op = sub right = { field = { source = component component = dillen.map.geography name = center_y context = destination } } } } op = mul right = { binary = { left = { field = { source = component component = dillen.map.geography name = center_y context = candidate } } op = sub right = { field = { source = component component = dillen.map.geography name = center_y context = destination } } } } } } } } op = mul right = 16.0 } } } } op = mul right = 1.0 } } } } }
 effect_block = {
- scope = { root = named context = candidate }
-
- trigger = { or = { predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = origin_found value_kind = boolean } } op = eq right = no } } predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = candidate_distance value_kind = decimal } } op = lt right = { object_get = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = distance_squared value_kind = decimal } } } } } }
+ scope = { root = named context = candidate name = origin_water steps = { relation = { type = dillen.map.port_sea direction = outgoing } } }
+ maximum_matches = 1
+ trigger = { and = { predicate = { and = { predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea context = origin_water } } op = eq right = 1 } } predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = has_position context = origin_water } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = wrap_width context = origin_water } } op = gt right = 0.0 } } } } predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = wrap_width context = origin_water } } op = eq right = { field = { source = component component = dillen.map.geography name = wrap_width context = destination_water } } } } } }
  sequence = {
-set_component_field = { target = country component = dillen.country.supply field = auto_work value = { object_set = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = origin value = { scope_value = candidate } } } }
-set_component_field = { target = country component = dillen.country.supply field = auto_work value = { object_set = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = distance_squared value = { object_get = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = candidate_distance value_kind = decimal } } } } }
+set_component_field = { target = country component = dillen.country.supply field = auto_work value = { object_set = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = water_dx value = { binary = { left = { field = { source = component component = dillen.map.geography name = center_x context = origin_water } } op = sub right = { field = { source = component component = dillen.map.geography name = center_x context = destination_water } } } } } } }
+set_component_field = { target = country component = dillen.country.supply field = auto_work value = { object_set = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = water_dx value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = water_dx value_kind = decimal } } op = max right = { binary = { left = 0.0 op = sub right = { object_get = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = water_dx value_kind = decimal } } } } } } } } }
+set_component_field = { target = country component = dillen.country.supply field = auto_work value = { object_set = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = water_dx value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = water_dx value_kind = decimal } } op = min right = { binary = { left = { field = { source = component component = dillen.map.geography name = wrap_width context = origin_water } } op = sub right = { object_get = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = water_dx value_kind = decimal } } } } } } } } }
+set_component_field = { target = country component = dillen.country.supply field = auto_work value = { object_set = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = water_dy value = { binary = { left = { field = { source = component component = dillen.map.geography name = center_y context = origin_water } } op = sub right = { field = { source = component component = dillen.map.geography name = center_y context = destination_water } } } } } } }
+set_component_field = { target = country component = dillen.country.supply field = auto_work value = { object_set = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = origin_options value = { list_append = { list = { object_get = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = origin_options value_kind = list } } value = { object = { field = { name = port value = { scope_value = candidate } } field = { name = distance value = { binary = { left = { floor = { sqrt = { binary = { left = { binary = { left = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = water_dx value_kind = decimal } } op = mul right = { object_get = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = water_dx value_kind = decimal } } } } op = add right = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = water_dy value_kind = decimal } } op = mul right = { object_get = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = water_dy value_kind = decimal } } } } } } op = mul right = 16.0 } } } } op = mul right = 1.0 } } } } } } } } } }
+ }
+}
+ }
+}
+ }
+}
+effect_block = {
+ scope = { root = collection name = origin_attempt collection = { object_get = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = origin_options value_kind = list } } }
+ trigger = { and = { predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = created value_kind = boolean } } op = eq right = no } } predicate = { exists = { scope = { root = collection name = next_option collection = { object_get = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = origin_options value_kind = list } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = next_option } key = value value_kind = object } } key = distance value_kind = decimal } } op = gt right = { object_get = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = origin_distance value_kind = decimal } } } } } predicate = { literal = yes } } } } }
+ sequence = {
+effect_block = {
+ scope = { root = named context = country }
+ trigger = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = origin_found value_kind = boolean } } op = eq right = no } }
+ sequence = {
+apply_effect = { library = game.supply.convoys operator = refresh_auto_supply_gates target = country argument = yes }
+ }
+}
+set_component_field = { target = country component = dillen.country.supply field = auto_work value = { object_set = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = origin_distance value = { aggregate = { scope = { root = collection name = next_option collection = { object_get = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = origin_options value_kind = list } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = next_option } key = value value_kind = object } } key = distance value_kind = decimal } } op = gt right = { object_get = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = origin_distance value_kind = decimal } } } } } reduce = min missing = fault value = { object_get = { object = { object_get = { object = { scope_value = next_option } key = value value_kind = object } } key = distance value_kind = decimal } } } } } } }
+effect_block = {
+ scope = { root = collection name = ranked_origin collection = { object_get = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = origin_options value_kind = list } } }
+ trigger = { and = { predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = created value_kind = boolean } } op = eq right = no } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = ranked_origin } key = value value_kind = object } } key = distance value_kind = decimal } } op = eq right = { object_get = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = origin_distance value_kind = decimal } } } } } }
+ sequence = {
+set_component_field = { target = country component = dillen.country.supply field = auto_work value = { object_set = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = origin value = { object_get = { object = { object_get = { object = { scope_value = ranked_origin } key = value value_kind = object } } key = port value_kind = reference reference_kind = entity reference_type = dillen.map.region } } } } }
 set_component_field = { target = country component = dillen.country.supply field = auto_work value = { object_set = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = origin_found value = yes } } }
+apply_effect = { library = game.supply.convoys operator = try_create_with_current_supply_gates target = country argument = yes }
  }
 }
  }
 }
+set_component_field = { target = country component = dillen.country.supply field = auto_work value = { object_set = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = origin_options value = { list = {} } } } }
 effect_block = {
  scope = { root = named context = country }
 
- trigger = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = origin_found value_kind = boolean } } op = eq right = yes } }
+ trigger = { or = { predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = origin_found value_kind = boolean } } op = eq right = yes } } predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = destination_water_ready value_kind = boolean } } op = eq right = no } } } }
  sequence = {
-set_component_field = { target = country component = dillen.country.supply field = auto_work value = { object_set = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = created_id value = { field = { source = component component = dillen.country.convoys name = next_id context = country } } } } }
-apply_effect = { library = game.supply.convoys operator = try_create_selected_supply_route target = country argument = yes }
 effect_block = {
  scope = { root = named context = country }
 
@@ -314,7 +366,13 @@ effect_block = {
 
  trigger = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = created value_kind = boolean } } op = eq right = no } }
  sequence = {
-set_component_field = { target = country component = dillen.country.supply field = auto_convoy_missing value = { object_set = { object = { field = { source = component component = dillen.country.supply name = auto_convoy_missing context = country } } key = { object_get = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = area_key value_kind = string } } value = "no_valid_sea_path_or_endpoint" } } }
+set_component_field = { target = country component = dillen.country.supply field = auto_convoy_missing value = { object_set = {
+ object = { field = { source = component component = dillen.country.supply name = auto_convoy_missing context = country } } key = no_valid_sea_path_or_endpoint
+ value = { list_append = {
+  list = { object_get = { object = { field = { source = component component = dillen.country.supply name = auto_convoy_missing context = country } } key = no_valid_sea_path_or_endpoint value_kind = list default = { list = {} } } }
+  value = { scope_value = hub }
+ } }
+} } }
 set_component_field = { target = country component = dillen.country.supply field = auto_work value = { object_set = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = stop value = yes } } }
  }
 }
@@ -323,9 +381,15 @@ set_component_field = { target = country component = dillen.country.supply field
 effect_block = {
  scope = { root = named context = country }
 
- trigger = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = origin_found value_kind = boolean } } op = eq right = no } }
+ trigger = { and = { predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = origin_found value_kind = boolean } } op = eq right = no } } predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = destination_water_ready value_kind = boolean } } op = eq right = yes } } } }
  sequence = {
-set_component_field = { target = country component = dillen.country.supply field = auto_convoy_missing value = { object_set = { object = { field = { source = component component = dillen.country.supply name = auto_convoy_missing context = country } } key = { object_get = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = area_key value_kind = string } } value = "no_owned_capital_area_origin_port" } } }
+set_component_field = { target = country component = dillen.country.supply field = auto_convoy_missing value = { object_set = {
+ object = { field = { source = component component = dillen.country.supply name = auto_convoy_missing context = country } } key = no_owned_capital_area_origin_port
+ value = { list_append = {
+  list = { object_get = { object = { field = { source = component component = dillen.country.supply name = auto_convoy_missing context = country } } key = no_owned_capital_area_origin_port value_kind = list default = { list = {} } } }
+  value = { scope_value = hub }
+ } }
+} } }
 set_component_field = { target = country component = dillen.country.supply field = auto_work value = { object_set = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = stop value = yes } } }
  }
 }
@@ -337,7 +401,13 @@ effect_block = {
 
  trigger = { not = { predicate = {  compare = { left = { field = { source = component component = dillen.supply.province name = port_capacity_known context = destination } } op = eq right = yes }  } } }
  sequence = {
-set_component_field = { target = country component = dillen.country.supply field = auto_convoy_missing value = { object_set = { object = { field = { source = component component = dillen.country.supply name = auto_convoy_missing context = country } } key = { object_get = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = area_key value_kind = string } } value = "destination_port_capacity_missing" } } }
+set_component_field = { target = country component = dillen.country.supply field = auto_convoy_missing value = { object_set = {
+ object = { field = { source = component component = dillen.country.supply name = auto_convoy_missing context = country } } key = destination_port_capacity_missing
+ value = { list_append = {
+  list = { object_get = { object = { field = { source = component component = dillen.country.supply name = auto_convoy_missing context = country } } key = destination_port_capacity_missing value_kind = list default = { list = {} } } }
+  value = { scope_value = hub }
+ } }
+} } }
 set_component_field = { target = country component = dillen.country.supply field = auto_work value = { object_set = { object = { field = { source = component component = dillen.country.supply name = auto_work context = country } } key = stop value = yes } } }
  }
 }

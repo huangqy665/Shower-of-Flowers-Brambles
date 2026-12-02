@@ -1,0 +1,14 @@
+source_layout = {
+    binding = {
+        name = game.static.cb_types
+        pattern = cb_types.txt pattern_alias = common/cb_types.txt
+        content_type = game.cb_type_definitions mode = document text_encoding = GBK
+        definition = {
+            type = dillen.cb_type.definition schema_version = 1
+            item_path = "." item_excluded_keys = peace_order
+            name_prefix = dillen.cb_type. duplicate_fields = reject
+            excluded_fields = "allowed_province,allowed_regions,always,handles_peace,is_civil_war,is_triggered_only,is_valid,on_completion,po_annex,po_demand_provinces,po_demand_region,po_install_government,po_puppet,threat,war_name"
+            field = { target = source_key source = key }
+        }
+    }
+}

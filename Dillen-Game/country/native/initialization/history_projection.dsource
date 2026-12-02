@@ -1,0 +1,51 @@
+source_layout = {
+    binding = {
+        name = game.country.history_projection pattern = initialization/history_projection.txt
+        content_type = game.initialization mode = document text_encoding = UTF-8
+        interaction = {
+            namespace = dillen.country.history item_path = initializer identity = field:id subject_type = dillen.world.state
+            predicate = trigger commit_predicate = trigger unguarded_invocation_field = invoke unguarded_invocation_value = explicit effect = effect
+        }
+        operator = { name = project_history role = effect argument_type = boolean body = {
+            scope = { root = current name = world }
+            require_trigger = yes trigger = { compare = { left = "$argument" op = eq right = yes } }
+            sequence = { effect_block = {
+                scope = { root = entity_type type = dillen.country name = country }
+                sequence = {
+                    effect_block = {
+                        scope = { root = collection name = flag collection = { field = { source = component component = dillen.country.political_values name = history_global_flags context = country } } }
+                        sequence = { set_component_field = { target = world component = dillen.script.flags field = flags value = { object_set = {
+                            object = { field = { source = component component = dillen.script.flags name = flags context = world } }
+                            key = { object_get = { object = { scope_value = flag } key = key value_kind = string } } value = yes
+                        } } } }
+                    }
+                    effect_block = {
+                        scope = { root = named context = country name = ally steps = { relation = { type = dillen.diplomacy.alliance direction = outgoing } } }
+                        trigger = { not = { predicate = { exists = { scope = { root = named context = ally name = peer steps = { relation = { type = dillen.diplomacy.alliance direction = outgoing } } } predicate = { compare = { left = { scope_value = peer } op = eq right = { scope_value = country } } } } } } }
+                        sequence = { add_relation = { relation = dillen.diplomacy.alliance source = ally target = country } }
+                    }
+                    effect_block = {
+                        scope = { root = collection name = choice collection = { field = { source = component component = dillen.country.occupation_policy name = history_selections context = country } } }
+                        sequence = { effect_block = {
+                            scope = { root = entity_type type = dillen.country name = occupied filters = { compare = {
+                                left = { field = { source = component component = dillen.country.identity name = source_tag context = occupied } }
+                                op = eq right = { object_get = { object = { scope_value = choice } key = key value_kind = string } }
+                            } } } minimum_matches = 1 maximum_matches = 1
+                            sequence = { effect_block = {
+                                scope = { root = static_definition_type definition_type = dillen.occupation_policy.definition name = policy filters = { compare = {
+                                    left = { field = { source = static_definition name = source_key context = policy } }
+                                    op = eq right = { object_get = { object = { scope_value = choice } key = value value_kind = string } }
+                                } } } minimum_matches = 1 maximum_matches = 1
+                                sequence = { set_component_field = { target = country component = dillen.country.occupation_policy field = selections value = { object_set = {
+                                    object = { field = { source = component component = dillen.country.occupation_policy name = selections context = country } }
+                                    key = { field = { source = component component = dillen.country.identity name = source_tag context = occupied } }
+                                    value = { scope_value = policy }
+                                } } } }
+                            } }
+                        } }
+                    }
+                }
+            } }
+        } }
+    }
+}

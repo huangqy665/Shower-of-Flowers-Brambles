@@ -6,6 +6,7 @@ static_definition = {
         diplomacy_ic_divisor = 5.0
         diplomacy_rate_milli = 500
         espionage_rate_milli = 150
+        max_spies = 15
         share_technology_cost_milli = 1000
         source = "hoi3_code/_ghidra/export/decomp/004d/004d6230.c:609; phase_05/politics.txt section 5; Dillen-Game/common/defines.lua LEADERSHIP_TO_DIPLOMACY=0.5 LEADERSHIP_TO_SPIES=0.15; evidence executable SHA256 a742e7ff65d90c1195f437431aa5eb4fbfdc2d1fd8ddaf7e86fcc96a0eb2ec47"
     }

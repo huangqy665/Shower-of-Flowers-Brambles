@@ -1,0 +1,8 @@
+static_definition_schema = {
+    name = dillen.country.registry_position version = 1
+    fields = {
+        field = { name = source_tag kind = string required = yes }
+        field = { name = source_file kind = string required = yes }
+        field = { name = position kind = integer required = yes minimum_number = 0 }
+    }
+}

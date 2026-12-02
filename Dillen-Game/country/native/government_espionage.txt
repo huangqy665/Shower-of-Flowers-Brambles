@@ -1,0 +1,5 @@
+government_command = {
+    id = cycle_home_priority
+    trigger = { native_home_priority = yes }
+    effect = { advance_home_priority = yes }
+}

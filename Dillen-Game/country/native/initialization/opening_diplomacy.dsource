@@ -1,0 +1,65 @@
+source_layout = {
+    binding = {
+        name = game.country.opening_diplomacy pattern = initialization/opening_diplomacy.txt
+        content_type = game.initialization mode = document text_encoding = UTF-8
+        interaction = {
+            namespace = dillen.diplomacy.opening_country item_path = initializer identity = field:id subject_type = dillen.world.state
+            predicate = trigger commit_predicate = trigger unguarded_invocation_field = invoke unguarded_invocation_value = explicit effect = effect
+        }
+        operator = { name = capture role = effect argument_type = boolean body = {
+            scope = { root = current name = world }
+            require_trigger = yes
+            trigger = { and = {
+                predicate = { compare = { left = "$argument" op = eq right = yes } }
+                predicate = { compare = { left = { field = { source = component component = dillen.world.clock name = initialized context = world } } op = eq right = yes } }
+                predicate = { compare = { left = { calendar = { part = units initialized = { field = { source = component component = dillen.world.clock name = initialized context = world } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = world } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = world } } units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } } } op = eq right = { field = { source = component component = dillen.world.clock name = origin_units context = world } } } }
+            } }
+            sequence = { effect_block = {
+                scope = { root = entity_type type = dillen.country name = country }
+                trigger = { compare = { left = { field = { source = component component = dillen.diplomacy.opening_country name = captured context = country } } op = eq right = no } }
+                sequence = {
+                    set_component_field = { target = country component = dillen.diplomacy.opening_country field = origin_units value = { field = { source = component component = dillen.world.clock name = origin_units context = world } } }
+                    effect_block = {
+                        scope = { root = named context = country }
+                        trigger = { compare = { left = { object_get = { object = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.source.initialization name = history context = country } } key = fields value_kind = object default = { object = {} } } } key = government value_kind = object default = { object = {} } } } key = status value_kind = string default = "unknown" } } op = eq right = applied } }
+                        sequence = { set_component_field = { target = country component = dillen.diplomacy.opening_country field = government value = { field = { source = component component = dillen.country.government name = identifier context = country } } } }
+                    }
+                    effect_block = {
+                        scope = { root = named context = country }
+                        trigger = { and = {
+                            predicate = { or = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.source.initialization name = history context = country } } key = fields value_kind = object default = { object = {} } } } key = join_faction value_kind = object default = { object = {} } } } key = status value_kind = string default = "unknown" } } op = eq right = applied } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.source.initialization name = history context = country } } key = fields value_kind = object default = { object = {} } } } key = join_faction value_kind = object default = { object = {} } } } key = status value_kind = string default = "unknown" } } op = eq right = empty_baseline } } } }
+                            predicate = { or = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.source.initialization name = history context = country } } key = fields value_kind = object default = { object = {} } } } key = leave_faction value_kind = object default = { object = {} } } } key = status value_kind = string default = "unknown" } } op = eq right = applied } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.source.initialization name = history context = country } } key = fields value_kind = object default = { object = {} } } } key = leave_faction value_kind = object default = { object = {} } } } key = status value_kind = string default = "unknown" } } op = eq right = empty_baseline } } } }
+                        } }
+                        sequence = { set_component_field = { target = country component = dillen.diplomacy.opening_country field = faction_known value = yes } }
+                    }
+                    effect_block = {
+                        scope = { root = named context = country name = faction steps = { relation = { type = dillen.country.in_faction direction = outgoing } } }
+                        sequence = {
+                            set_component_field = { target = country component = dillen.diplomacy.opening_country field = faction value = { field = { source = component component = dillen.faction.identity name = identifier context = faction } } }
+                            set_component_field = { target = country component = dillen.diplomacy.opening_country field = faction_known value = yes }
+                        }
+                    }
+                    effect_block = {
+                        scope = { root = named context = country name = peer steps = { relation = { type = dillen.diplomacy.alliance direction = both } } }
+                        sequence = {
+                            set_component_field = { target = country component = dillen.diplomacy.opening_country field = allies value = { object_set = { object = { field = { source = component component = dillen.diplomacy.opening_country name = allies context = country } } key = { field = { source = component component = dillen.country.identity name = source_tag context = peer } } value = yes } } }
+                        }
+                    }
+                    effect_block = {
+                        scope = { root = named context = country name = peer steps = { relation = { type = dillen.war.attacker direction = incoming } relation = { type = dillen.war.defender direction = outgoing } } }
+                        sequence = {
+                            set_component_field = { target = country component = dillen.diplomacy.opening_country field = opponents value = { object_set = { object = { field = { source = component component = dillen.diplomacy.opening_country name = opponents context = country } } key = { field = { source = component component = dillen.country.identity name = source_tag context = peer } } value = yes } } }
+                        }
+                    }
+                    effect_block = {
+                        scope = { root = named context = country name = peer steps = { relation = { type = dillen.war.defender direction = incoming } relation = { type = dillen.war.attacker direction = outgoing } } }
+                        sequence = {
+                            set_component_field = { target = country component = dillen.diplomacy.opening_country field = opponents value = { object_set = { object = { field = { source = component component = dillen.diplomacy.opening_country name = opponents context = country } } key = { field = { source = component component = dillen.country.identity name = source_tag context = peer } } value = yes } } }
+                        }
+                    }
+                    set_component_field = { target = country component = dillen.diplomacy.opening_country field = captured value = yes }
+                }
+            } }
+        } }
+    }
+}

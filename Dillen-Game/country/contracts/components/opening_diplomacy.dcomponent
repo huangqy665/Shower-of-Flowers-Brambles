@@ -1,0 +1,12 @@
+component_schema = {
+    name = dillen.diplomacy.opening_country version = 1
+    fields = {
+        field = { name = captured kind = boolean required = yes default = no }
+        field = { name = origin_units kind = integer }
+        field = { name = government kind = string }
+        field = { name = faction kind = string }
+        field = { name = faction_known kind = boolean required = yes default = no }
+        field = { name = allies kind = object required = yes default = { object = {} } }
+        field = { name = opponents kind = object required = yes default = { object = {} } }
+    }
+}

@@ -4,6 +4,7 @@ static_definition = {
     schema_version = 1
     fields = {
         multiplier = 30.0
+        max_manpower_years = 10.0
         province_resources = { list = { energy metal rare_materials crude_oil } }
         national_production_gaps = { object = {
             supplies = "startup_production_unavailable: daily supply production requires allocation, effective IC, modifiers, distribution inputs and an existing supplies stock; no independent startup yield producer"
