@@ -1,8 +1,0 @@
-component_schema = {
-    name = dillen.map.geography
-    version = 1
-    fields = {
-        field = { name = source_id  kind = integer  required = yes  default = 0 }
-        field = { name = is_sea  kind = integer  required = yes  default = 0 }
-    }
-}
