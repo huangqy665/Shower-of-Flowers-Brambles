@@ -1,0 +1,17 @@
+
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Debug Dillen Parser",
+            "type": "cppvsdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/Project-Dillen/build/frontend-test/tests/Debug/authoring_diagnostic_contract_probe.exe",
+            "args": [],
+            "stopAtEntry": true,
+            "cwd": "${workspaceFolder}",
+            "environment": [],
+            "externalConsole": false
+        }
+    ]
+}
