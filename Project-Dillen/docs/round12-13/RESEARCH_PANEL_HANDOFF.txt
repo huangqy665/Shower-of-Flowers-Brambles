@@ -1,0 +1,91 @@
+科研页：截图、数据边界和正式程序验收
+
+2026-11-28 正式程序复核：逐页点击了 14 个原生页签，理论页有 17 张卡。48 类知识均已绑定，共 96 张大小图，含 8 张需要按调色板和透明度解码的 DDS。gun_base 的详情没有照片；有图的 militia_support、infantry_research 已实测显示。下面的资源盘点及“给主线程”是集成前的记录，不是当前尚未集成的清单。截图见 build-render/player-ui-evidence/techtree_theory_folder.png。
+
+截图证据
+  Project-Dillen/build-render/player-ui-evidence/panel-tech.png：中华民国，1936.1.1，步兵页。
+  左侧四条是领导力；队列为 0，不应生成队列行。中间实际有 30 张卡：
+  骑兵 4、民兵 4、步兵师和火炮基础 2、步兵武器 4、工程/治安及工程装备 4；
+  右列环境/空降装备 6、摩托/机械化 2、特种步兵 3、夜战 1。缺的是卡内分类图标，不是这 30 项定义。
+  下方六组槽框在背景图上；原绑定把 tech_categories 整窗隐藏了。按本版位置从左到右：
+  陆 10（理论5/实用5），海 8（1/7），空 6（2/4），学说 15（12/3），工业 5（3/2），秘密 4（2/2）。
+  naval_engineering 是 practical；不能按名字里的“工程”或“理论”猜分组。
+  queued-research.png 已选 militia_support，队列 1、进度 0%；这时底部应切换为详情，而不是再画 48 行。
+  该项的实图是 militia_support.tga，完成图标是 militia_theory，输入是 militia_theory(0.3)、
+  militia_practical(0.6)、infantry_practical(0.1)。详情用大图标，卡内用小图标。
+  右下 effects 是独立的效果说明列表，不是照片、科技槽或知识分类，本验收不以描述文字充当效果模拟。
+  这两张是修改前的留存截图；下列新行为有静态交叉检查和程序钩子，不是已重跑的截图结果。
+
+按键核对（不以背景像素数卡）
+  查 Dillen-Game/presentation/interface/country_technology.gui 的 <key>_position 和 country_technology.gfx 的 sprite/texture；
+  科技的 folder、on_completion、research_bonus_from 来自 Dillen-Game/technology/*.txt，分类来自 common/technology.txt。
+  OpenHOI3-main/src/Screens/CTechnologyView.cs、CTechCategoryIcons.cs、CTechSkillEntry.cs 和 CTechDetails.cs 用于核对布局、
+  图标后缀、照片与详情/知识互斥关系，不用其游戏数据。树卡坐标相对 tech_tree，知识坐标相对 tech_categories。
+  bg_tech_* 内的框和连线是美术，不创建实体、前置条件或默认位置。
+
+  页签                      定义    有本版坐标    卡内有效输入图标    同名照片(含无坐标定义)
+  infantry                    30          30                  81                 29
+  armour                      32          32                  88                 32
+  smallship                   29          22                  54                 29
+  submarine_and_anti_submarine 16         16                  31                 16
+  capitalship                 26          26                  77                 26
+  bomber                      23          23                  63                 23
+  fighter                     16          16                  41                 16
+  industry                    32          32                  44                 32
+  sophisticated_equipment     14          14                  29                 14
+  secretweapon                17          17                  19                 17
+  theory                      17          17                   3                 17
+  land_doctrine               24          24                  48                 24
+  naval_doctrine              24          24                  64                 24
+  air_doctrine                29          29                  58                 29
+  合计                       329         322                 700                328
+
+  未迁入：原目录 11 文件/315 定义/308 可落卡，理论页只有 3 张。本地 Shower of Flowers5.mod 不替换 technologies，
+  对应模组没有 Theories.txt；继承 hoi3/tfh/technologies/Theories.txt（不是 hoi3/technologies 的同名基版）。
+  只新建缺失的 Theories.txt，14 个定义全部有本版坐标，含 14 个原始 decay 对象，不改旧定义。源文件 SHA-256：
+  f737c2440b65ec0aa2da8ce24b026baaf5290f30bf3db486ab287121f3f9a40e；目标与源仅换行格式不同。
+  科技专用 Schema 接收 decay，并将缺省的研究加成输入集合解释为空集。这 14 项均没有 research_bonus_from，
+  不为它们虚构输入。这是静态定义导入，不是一个新实现的全国知识衰减算法。
+
+  有资源未挂：48 类有 48 大+48 小声明和实纹理；有 21 帧的真刻度条。每个有位置的定义都有完成图标，
+  共 322 个；全目录 722 个输入引用，扣无坐标七项的 21 个、非分类 1 个，可见页合计 700 个小输入图标。
+  只用玩家当前快照 dillen.country.projects.knowledge[key]；有值读一位小数，0 显示 "-" 和第 1 帧；
+  缺键仍可显示类别图，但不画数值/刻度，绝不补 0。例如 CHI 源历史未给 construction_practical。
+  524 个 tech/*.tga 中 328 个与定义同名，全部实解码为 344x266，均非 noimage.tga 的复制。
+
+  真缺口与非业务素材：
+  - 371 个唯一 *_position = 322 个卡位 + 48 个知识位 + 1 个孤位 militia_conversion。本地有该词条，没有同版科技定义。
+  - History Naval Technologies.txt 的 destroyer_armament、destroyer_antiaircraft、destroyer_engine、destroyer_armour、
+    lightcruiser_armament、lightcruiser_antiaircraft、smallwarship_asw 共 7 项是已迁入的历史定义。模组替换整份 GUI，
+    没有这 7 个位置；套基版/TFH 坐标，7 个都和本版护航卡重叠。保留在目录，不补坐标，不叠在树左上角。
+  - gun_base 有卡位、有效输入和完成分类，但 Dillen/同版模组/本地 HOI3+TFH 均无同名科技照片；详情照片和相框都不画。
+  - biological_warfare_agent 的唯一输入指向另一项科技 theoretical_basis_of_microbiology，不是 48 类之一；
+    对方自己的科技照片不是分类图标，不能借用。另有 icon_land_doctrine_theory 的大小图及 icon_tech_unknown，
+    均不对应第 49 类。剩余 196 张非同名 TGA 不按文件名猜用途。
+  - 已有旧海军七项在本地 localisation CSV 首文本列都无本名，四项 destroyer_* 也无描述；这不产生新科技。
+    游戏命令要求显式 country.projects.levels 键；新理论有定义不是给每国授予 0 级、准入或预置队列。
+
+给主线程（未改 main、根注册、包摘要，未编译）
+  1. NativeWorldSessionConfig 的 withPresentation / nativeCommandGroups 增加：
+     {"game.production", "dillen.production", "game.technology.algorithms", {"set_research_leadership"}}
+     economy_*.dasset 和 technology/*.txt 已有根 glob；新研究绑定 load_order=435；科技用的 GUI、gfx 无需重复注册。
+     需统一处理包：dillen.presentation.economy_panels、dillen.technology.native、dillen.common.static_contracts。
+     全目录旧测试 Project-Dillen/apps/event_test/main.cpp 的 definitionCount == 315 需由负责人更新为 329，
+     不放宽历史键、来源、字段或快照断言。
+  2. SDL 失焦/取消捕获但面板仍开时调用 EconomyPanels::CancelResearchDrag()。Close/切面板自行清预览。
+     三相事件同 action economy.leadership_drag，list=country_leadership_sliders，widget=ds_SliderButton，
+     index=0..3，itemId=index+1。track=同一行 ds_TrackButton。行序科研/间谍/外交/军官；原生命令列表顺序正相反。
+     读现有份额、效率、revision 及生产锁的低四位；拖动只改预览，不写生产锁。松手以一个事务调用
+     game.country.political_producers::set_political_slots，验证 applied_command 和份额总和 32768 后消费命令。
+     未注册时只读。不会把旧投影算作新投入；当前日的有效投入仍由权威投影更新。
+  3. 正式 player 引入 research_panel_check.hpp。在暂停世界、1600x900、树未滚动时，每次真实点击/重建后调用：
+     apps::ResearchPanelCheck::Frame(frontend_, *session_, player_, "infantry_folder");
+     同法遍历上表各页（传原始名加 "_folder"），再分别选择 gun_base、militia_support、infantry_research、
+     biological_warfare_agent，传其文件夹与第五参科技 key；关详情再验一次普通页。
+     钩子核对真实列表项 ID/父坐标、可见小/大图标集合、选中页签帧、48 类真实玩家数值和帧、照片绑定。
+  4. 在已初始化分配的 CHI 场景暂停，先调 apps::ResearchPanelCheck::LeadershipControls(frontend_, *session_, player_)。
+     取 before = apps::ResearchPanelCheck::ReadAllocation(*session_, player_)。实际拖动未锁定的非首行：
+     DragStart、多次 Drag 后，用 AllocationAfter(before, ReadAllocation(...), row, std::nullopt)；
+     松手改到可达到且与原来不同的比例，再用 AllocationAfter(before, ReadAllocation(...), row, normalized)。
+     要求只增一次 publication/revision，份额合计 32768，4 个效率不变，source=player_research_slider。
+     原地释放、失焦后迟到的 DragEnd、换页再释放、成功提交后重复同一 DragEnd，均应通过“不变”断言。

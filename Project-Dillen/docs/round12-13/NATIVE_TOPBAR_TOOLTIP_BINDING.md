@@ -1,5 +1,7 @@
 # 原生顶栏与通知 tooltip 绑定
 
+2026-11-27 更新：`OFFICER_NUMBER2_IRO` 的 `OFFICERS`、`NEED`、`DIVISIONS` 分别绑定权威军官池、总需求和已初始化的单位来源条数；`DAILY` 仍缺。`tooltip_part` 与数值 `part` 使用相同的 Query 可用性和格式，但不拼入顶栏数字。未得到有效来源时保留 CSV 占位。决议通知按当前已发布世界查询，在换国／成功读档时重置旧交互上下文。以下各节是先前批次记录，本次正式游戏八国验收见根目录游戏开发概览。
+
 ## 本批范围与验收状态
 
 只改 `apps/game/topbar_readings.hpp`、`tests/native_topbar_flag_probe.cpp`、本文件，以及 `Dillen-Game/presentation/player/assets/` 下的 `status_readouts.dasset`、`bindings.gui`、`bindings.dasset`。不改 `main.cpp`、`frontend.hpp`、原生 GUI、CSV 或 package 摘要；不提交。原文件均为 UTF-8 无 BOM、LF，保持不变。CSV 按已有 `load_order.tsv` 的 GBK/UTF-8 声明读取，不转码落盘。

@@ -1,0 +1,54 @@
+结算交接（Parfit：注册/提议；Franklin：GUI 桥）
+
+这是执行层，不是新的提议、答复或外交合法性引擎。与 offer_interface.md 的三个无载荷提议及 respond 不重叠。
+
+宣战 | dillen.diplomacy.settlement::declare_conquer
+  subject = 发起国；action_recipient = 目标国、world = 唯一世界（各 exactly_one）；默认 entry，无 option。
+  THIS 是未加引号的角色操作数，不是“当前选中 TAG”。commit 重验 trigger，然后只调用一次 game.events 的 war 效果，
+  使用同一个 world.instance_sequence、dillen.war.runtime、attacker/defender 边与 conquer 目标记录；禁止桥再建战争。
+  仅处理两个不同、活动、非 REB、非流亡、无活动战争、阵营、同盟及主从的独立国家。已有双边 NAP（任一向）或通行则拒绝。
+  这些是保守的支持边界，不是 HOI3 IsSelectable。未接中立度/威胁、完整 CB 合法性、外交点/关系变动、战争复用、记史及召盟。
+  不经 offer 接受；GUI 若无法先证明发起资格，不要开放为通用宣战。提交必须冻结并验证授权的 subject、目标和 world。
+
+双边和约 | 限定白和契约见同目录 white_peace_interface.md
+  只开放实时核实的同一 war、一攻一守、无领土让步的子集；无权威派遣窗口不可发送。
+  多方、未知条款及一般领土和约仍无通路。不将 war.commands::peace、leave 或事件 end_war 当作双边答复。
+
+贸易 | dillen.diplomacy.settlement::settle_land_cash_day（内部，不绑定 GUI）
+  subject = 协定 from 国；route = dillen.diplomacy.trade_route（exactly_one）；默认 entry，无 option。
+  未来带条款的接受事务才可实例化 dillen.diplomacy.trade_route.runtime（不初始生成）；每个 accepted offer 至多一条 route，
+  必须持久化 offer→route 对应并在同一事务消费 offer。不是每国对只许一条，不能按国家对重找、重建或在接受时预扣一天。
+  每条 route 有且仅有一条 outgoing trade_from 与一条 trade_to（完整关系名见下方）；只有 from 国日结。取消须清 active。
+  trade_terms.trade_from / trade_to 是冻结的七项非负 decimal 数量，包含 supplies/fuel/money/crude_oil/metal/energy/rare_materials；
+  缺项不能当零填，非空交易由条款生产者验证。双方 stockpiles.amounts 必须已有七项。仅限双方非交战、非流亡的陆路现货。
+  每天由路径/信用核验者对当前条款证明无需运输线、e=1、金钱不赊账及库存权威性，才写 cleared_land_cash_day（世界绝对日）；
+  资格失效须撤销该凭据。没有生产者时保留 -1，不用军事通行、补给船数或 UI 默认值冒充贸易通路。不要全局自动填今天。
+  库存写入前比较全部七项双向净额，一项不足即整笔不动；last_result = insufficient_stock / settled，
+  两者均消耗该 route 的 last_attempt_day。过期凭据、重复执行、反向提交、重复端点或无效条款不应改变库存。
+  未实现海运、失效路线摘链、战争债务、流亡池、交易统计与外交费用/关系；不把此库存子步骤称为完整贸易。
+
+注册清单（交 Parfit/集成方一次合并，不要两个代理分别重算）
+  1. diplomacy/contracts 与 diplomacy/native 已是 NativeWorldSessionConfig 的源根，不加第二份源/包；
+     新 .dcomponent、两份 .drelation、非初始 .dentity、两对 settlement*.dsource/txt 由这两个根发现。
+     合并 offer 文件后分别刷新 diplomacy/contracts/packages/diplomacy_contracts.dpackage、
+     diplomacy/native/packages/war_content.dpackage 的 content_digest。确认 dillen.diplomacy.non_aggression v1 已随 offer 进入 contracts。
+  2. war.native 的显式依赖核对 dillen.script.contracts v1（clock/instance_sequence）及 dillen.events.rhineland v1
+     （game.events 的 war 操作库）；保留现有 diplomacy.contracts、country.contracts。不要复制 game.events 的战事实例化代码。
+  3. country/native/rulesets/native_world.druleset 的 required_components 加 dillen.diplomacy.trade_terms = 1；
+     required_relations 加 dillen.diplomacy.trade_from = 1、dillen.diplomacy.trade_to = 1；non_aggression = 1 归 offer 侧注册一次。
+     required_context_programs 加两个上述全名；required_context_namespaces 若显式列出则加 dillen.diplomacy.settlement 一次。
+     required_entity_definitions 已 all=yes；不在 initial_world_programs 注册命令，不在国家模板挂条款。改 root 后由其包负责人刷新 country.native 摘要。
+  4. 日结调用方必须持久化/重载 route 及条款、端点、尝试日；按 from 与 route ID 的稳定顺序逐条调用，
+     不从 to 侧再跑、不并行改写共享库存。不接 offer::respond 的无条款 accept。缺失生产者时不可展示成交/和平成功。
+
+核对依据（静态，不是本次运行验证）
+  Dillen-Game/events/source_layout.dsource 的 war；diplomacy/native/commands.dsource 的 leave、peace；
+  country/contracts/components/stockpiles.dcomponent；common/contracts/components/clock.dcomponent；diplomacy/offer_interface.md。
+  hoi3_code/world_construction_2026-10-15/，hoi3_tfh.exe SHA-256 a742e7ff65d90c1195f437431aa5eb4fbfdc2d1fd8ddaf7e86fcc96a0eb2ec47：
+  phase_03/war_runtime_integration.txt 七/八（R03/048、049、086、098）：新建/复用、接受分支、按两侧和省份名单清理；
+  phase_07/diplomacy.txt 二（R10/432–433）：宣战和普通和平副作用不同；
+  phase_06/diplomacy_alignment_trade.txt 四（R09/339–341）：from 一侧逐日、运输/效率、七项双向库存、负数中止；phase_07/diplomacy.txt 四补债务。
+
+集成后验收：A→B 宣战重复/反向提交不再递增序号；已有任一向 NAP 不建战；缺 world/换目标不可偷换命令。
+和约提议涉及多方时不清成员。贸易测双向交换总量守恒、最后一项短缺零库存写、同日重载/反向调用不重扣、
+次日无凭据不结算、不同 route 独立记日。以上为待运行验收，不是测试通过声明。

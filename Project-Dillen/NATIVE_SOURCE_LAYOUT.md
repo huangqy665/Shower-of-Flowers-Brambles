@@ -60,11 +60,13 @@ Optional `subject_type` declares an Entity Type for the interaction subject;
 the binder retains it as a typed Query subject rather than inferring it from
 the script filename or a game-specific event keyword.
 These are native content declarations, not a compatibility translation.
-Optional `logical_all`, `logical_any`, and `logical_not` name the script's
+Optional `logical_all`, `logical_any`, `logical_not`, and `logical_none` name the script's
 composable operators. A predicate field is an implicit conjunction; declared
 logical blocks become source-linked AND/OR/NOT nodes. Unrecognized clauses
 remain atomic syntax for later game-mechanism binding rather than being
-guessed or silently evaluated.
+guessed or silently evaluated. For a multi-clause block, `logical_not` negates
+the conjunction; `logical_none` negates the disjunction (one matching clause
+is enough to reject the block). A layout cannot assign the same keyword to both.
 `case_insensitive = yes` applies ASCII-insensitive matching to item paths,
 field roles, identity-field names, and logical operators without rewriting
 the preserved source tokens or interaction identity.
