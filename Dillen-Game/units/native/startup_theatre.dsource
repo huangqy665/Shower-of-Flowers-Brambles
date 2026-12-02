@@ -1,0 +1,98 @@
+source_layout = {
+    binding = {
+        name = game.force.startup_theatre
+        pattern = native/startup_theatre.txt
+        content_type = game.force_initialization
+        mode = document
+        text_encoding = UTF-8
+        interaction = {
+            namespace = dillen.force.startup_theatre
+            item_path = initializer
+            identity = field:id
+            subject_type = dillen.world.state
+            predicate = trigger
+            commit_predicate = trigger
+            unguarded_invocation_field = invoke
+            unguarded_invocation_value = explicit
+            effect = effect
+        }
+        operator = {
+            name = create_missing_theatre role = effect argument_type = boolean
+            body = {
+                scope = { root = current name = world required_entity_type = dillen.world.state }
+                require_trigger = yes
+                trigger = { compare = { left = "$argument" op = eq right = yes } }
+                sequence = { effect_block = {
+                    scope = { root = static_definition definition_type = dillen.force.kind.definition definition = dillen.force.kind.theatre name = theatre_kind }
+                    sequence = { effect_block = {
+                        scope = { root = static_definition definition_type = dillen.unit.definition definition = dillen.unit.hq_brigade name = equipment }
+                        trigger = { and = {
+                            predicate = { compare = { left = { field = { source = static_definition name = type context = equipment } } op = eq right = land } }
+                            predicate = { compare = { left = { field = { source = static_definition name = max_strength context = equipment } } op = gt right = 0.0 } }
+                            predicate = { compare = { left = { field = { source = static_definition name = default_organisation context = equipment } } op = gte right = 0.0 } }
+                        } }
+                        sequence = { effect_block = {
+                            scope = { root = entity_type type = dillen.country name = country }
+                            trigger = { and = {
+                                predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = country } } op = eq right = yes } }
+                                predicate = { compare = { left = { field = { source = component component = dillen.country.identity name = source_tag context = country } } op = ne right = REB } }
+                                predicate = { compare = { left = { field = { source = component component = dillen.country.identity name = source_tag context = country } } op = ne right = "---" } }
+                                predicate = { not = { predicate = { exists = { scope = { root = named context = country steps = { relation = { type = dillen.country.force_node direction = outgoing } } } } } } }
+                                predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.source.initialization name = history context = country } } key = fields } } op = eq right = yes } }
+                                predicate = { compare = { left = { object_contains = { object = { object_get = { object = { field = { source = component component = dillen.source.initialization name = history context = country } } key = fields value_kind = object default = { object = {} } } } key = load_oob } } op = eq right = no } }
+                                predicate = { or = {
+                                    predicate = { compare = { left = { object_contains = { object = { object_get = { object = { field = { source = component component = dillen.source.initialization name = history context = country } } key = fields value_kind = object default = { object = {} } } } key = oob } } op = eq right = no } }
+                                    predicate = { and = {
+                                        predicate = { compare = { left = { object_get = { object = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.source.initialization name = history context = country } } key = fields value_kind = object default = { object = {} } } } key = oob value_kind = object default = { object = {} } } } key = status value_kind = string default = "" } } op = eq right = unresolved } }
+                                        predicate = { compare = { left = { object_get = { object = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.source.initialization name = history context = country } } key = fields value_kind = object default = { object = {} } } } key = oob value_kind = object default = { object = {} } } } key = assembly_status value_kind = string default = "" } } op = eq right = missing_source } }
+                                    } }
+                                } }
+                                predicate = { compare = { left = { aggregate = { scope = { root = named context = country steps = { relation = { type = dillen.country.capital_region direction = outgoing } } } reduce = count missing = fault } } op = eq right = 1 } }
+                            } }
+                            sequence = { effect_block = {
+                                scope = { root = named context = country name = site steps = { relation = { type = dillen.country.capital_region direction = outgoing } } }
+                                trigger = { and = {
+                                    predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea context = site } } op = eq right = 0 } }
+                                    predicate = { compare = { left = { aggregate = { scope = { root = named context = site steps = { relation = { type = dillen.country.owns_region direction = incoming } } } reduce = count missing = fault } } op = eq right = 1 } }
+                                    predicate = { compare = { left = { aggregate = { scope = { root = named context = site steps = { relation = { type = dillen.country.controls_region direction = incoming } } } reduce = count missing = fault } } op = eq right = 1 } }
+                                    predicate = { exists = { scope = { root = named context = site name = owner steps = { relation = { type = dillen.country.owns_region direction = incoming } } } predicate = { compare = { left = { scope_value = owner } op = eq right = { scope_value = country } } } } }
+                                    predicate = { exists = { scope = { root = named context = site name = controller steps = { relation = { type = dillen.country.controls_region direction = incoming } } } predicate = { compare = { left = { scope_value = controller } op = eq right = { scope_value = country } } } } }
+                                    predicate = { not = { predicate = { exists = { scope = { root = named context = site steps = { relation = { type = dillen.rebel.controls_region direction = incoming } } } } } } }
+                                } }
+                                sequence = { instantiate_graph = {
+                                    nodes = {
+                                        node = { entity_type = dillen.force.node definition = dillen.force.runtime_node bind = theatre ordinal = { binary = { left = { field = { source = component component = dillen.world.instance_sequence name = next context = world } } op = add right = 1 } } }
+                                        node = { entity_type = dillen.force.node definition = dillen.force.runtime_node bind = brigade ordinal = { binary = { left = { field = { source = component component = dillen.world.instance_sequence name = next context = world } } op = add right = 2 } } }
+                                    }
+                                    body = { scope = { root = current } sequence = {
+                                        set_component_field = { target = world component = dillen.world.instance_sequence field = next value = { binary = { left = { field = { source = component component = dillen.world.instance_sequence name = next context = world } } op = add right = 2 } } }
+                                        set_component_field = { target = theatre component = dillen.force.node field = key value = startup_theatre }
+                                        set_component_field = { target = theatre component = dillen.force.node field = kind value = { field = { source = static_definition name = source_key context = theatre_kind } } }
+                                        set_component_field = { target = theatre component = dillen.force.node field = values value = { object = { field = { name = origin value = startup_theatre } } } }
+                                        set_component_field = { target = brigade component = dillen.force.node field = key value = startup_theatre_brigade }
+                                        set_component_field = { target = brigade component = dillen.force.node field = kind value = regiment }
+                                        set_component_field = { target = brigade component = dillen.force.node field = values value = { object = {
+                                            field = { name = origin value = startup_theatre }
+                                            field = { name = type value = { scope_value = equipment } }
+                                            field = { name = is_reserve value = no }
+                                        } } }
+                                        add_relation = { relation = dillen.country.force_node source = country target = theatre }
+                                        add_relation = { relation = dillen.country.force_node source = country target = brigade }
+                                        add_relation = { relation = dillen.force.parent source = brigade target = theatre }
+                                        add_relation = { relation = dillen.force.location source = theatre target = site }
+                                        add_relation = { relation = dillen.force.location source = brigade target = site }
+                                        set_component_field = { target = brigade component = dillen.force.military field = strength value = { binary = { left = { field = { source = static_definition name = max_strength context = equipment } } op = div right = 5.0 } } }
+                                        set_component_field = { target = brigade component = dillen.force.military field = strength_source value = startup_theatre.fifth_of_definition }
+                                        set_component_field = { target = brigade component = dillen.force.military field = organisation value = { field = { source = static_definition name = default_organisation context = equipment } } }
+                                        set_component_field = { target = brigade component = dillen.force.military field = organisation_source value = definition.default_organisation }
+                                        set_component_field = { target = brigade component = dillen.force.military field = initialized value = yes }
+                                    } }
+                                } }
+                            } }
+                        } }
+                    } }
+                } }
+            }
+        }
+    }
+}

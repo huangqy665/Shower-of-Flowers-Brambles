@@ -1,0 +1,12 @@
+component_schema = {
+    name = dillen.diplomacy.white_peace_state version = 1
+    fields = {
+        field = { name = sender kind = reference reference_kind = entity reference_type = dillen.country }
+        field = { name = receiver kind = reference reference_kind = entity reference_type = dillen.country }
+        field = { name = war kind = reference reference_kind = entity reference_type = dillen.war }
+        field = { name = status kind = string required = yes default = unissued }
+        field = { name = created_units kind = integer required = yes default = -1 }
+        field = { name = answered_units kind = integer required = yes default = -1 }
+        field = { name = expired_units kind = integer required = yes default = -1 }
+    }
+}

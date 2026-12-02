@@ -1,0 +1,10 @@
+static_definition_schema = {
+    name = dillen.diplomacy.offer_price version = 1
+    fields = {
+        field = { name = kind kind = string required = yes allowed_values = { alliance request_access non_aggression offer_access } }
+        field = { name = influence kind = decimal required = yes minimum_number = 0 }
+        field = { name = accepted_relation kind = decimal required = yes }
+        field = { name = rejected_relation kind = decimal required = yes }
+        field = { name = rejection_requires_player kind = boolean required = yes }
+    }
+}

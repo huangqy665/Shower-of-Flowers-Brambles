@@ -1,0 +1,4 @@
+static_definition = {
+    name = dillen.event_modifier.initial_mobilization type = dillen.event_modifier.definition schema_version = 1
+    fields = { source_key = initial_mobilization reinforcement_bonus = 1.0 }
+}

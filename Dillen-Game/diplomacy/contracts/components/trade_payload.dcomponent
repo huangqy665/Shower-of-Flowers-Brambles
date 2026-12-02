@@ -1,0 +1,11 @@
+component_schema = {
+    name = dillen.diplomacy.trade_payload version = 1
+    fields = {
+        field = { name = quantity_per_step kind = decimal required = yes default = 0.0 }
+        field = { name = unit_cost_milli kind = object required = yes default = { object = {} } }
+        field = { name = quoted_relation kind = decimal minimum_number = -200 maximum_number = 200 }
+        field = { name = slider_places kind = object required = yes default = { object = {} } }
+        field = { name = trade_from kind = object required = yes default = { object = {} } }
+        field = { name = trade_to kind = object required = yes default = { object = {} } }
+    }
+}

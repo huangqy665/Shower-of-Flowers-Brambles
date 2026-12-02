@@ -1,0 +1,8 @@
+entity_definition = {
+    name = dillen.diplomacy.lend_lease.runtime entity_type = dillen.diplomacy.offer
+    instantiate_initially = no
+    components = {
+        component = { type = dillen.diplomacy.offer_state schema_version = 1 fields = { kind = offer_lend_lease status = pending } }
+        component = { type = dillen.diplomacy.lend_lease_terms schema_version = 1 }
+    }
+}

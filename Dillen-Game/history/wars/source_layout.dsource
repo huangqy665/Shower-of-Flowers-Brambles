@@ -9,6 +9,7 @@ source_layout = {
    relation_baseline = empty provenance_component = dillen.source.initialization provenance_field = history
    field = { source = name component = dillen.war.state target = values member = name member_kind = string }
    field = { source = limited_war component = dillen.war.state target = values member = limited member_kind = boolean }
+   field = { source = war_goal component = dillen.war.state target = history_goals operation = append_record record_date_member = date }
    relation = { source = add_attacker type = dillen.war.attacker direction = outgoing operation = add entity_type = dillen.country identity_component = dillen.country.identity identity_field = source_tag case_insensitive = yes missing_target = report }
    relation = { source = rem_attacker type = dillen.war.attacker direction = outgoing operation = remove entity_type = dillen.country identity_component = dillen.country.identity identity_field = source_tag case_insensitive = yes missing_target = report }
    relation = { source = add_defender type = dillen.war.defender direction = outgoing operation = add entity_type = dillen.country identity_component = dillen.country.identity identity_field = source_tag case_insensitive = yes missing_target = report }
@@ -25,6 +26,7 @@ source_layout = {
    relation_baseline = empty provenance_component = dillen.source.initialization provenance_field = history
    field = { source = name component = dillen.war.state target = values member = name member_kind = string }
    field = { source = limited_war component = dillen.war.state target = values member = limited member_kind = boolean }
+   field = { source = war_goal component = dillen.war.state target = history_goals operation = append_record record_date_member = date }
    relation = { source = add_attacker type = dillen.war.attacker direction = outgoing operation = add entity_type = dillen.country identity_component = dillen.country.identity identity_field = source_tag case_insensitive = yes missing_target = report }
    relation = { source = rem_attacker type = dillen.war.attacker direction = outgoing operation = remove entity_type = dillen.country identity_component = dillen.country.identity identity_field = source_tag case_insensitive = yes missing_target = report }
    relation = { source = add_defender type = dillen.war.defender direction = outgoing operation = add entity_type = dillen.country identity_component = dillen.country.identity identity_field = source_tag case_insensitive = yes missing_target = report }
@@ -41,6 +43,7 @@ source_layout = {
    relation_baseline = empty provenance_component = dillen.source.initialization provenance_field = history
    field = { source = name component = dillen.war.state target = values member = name member_kind = string }
    field = { source = limited_war component = dillen.war.state target = values member = limited member_kind = boolean }
+   field = { source = war_goal component = dillen.war.state target = history_goals operation = append_record record_date_member = date }
    relation = { source = add_attacker type = dillen.war.attacker direction = outgoing operation = add entity_type = dillen.country identity_component = dillen.country.identity identity_field = source_tag case_insensitive = yes missing_target = report }
    relation = { source = rem_attacker type = dillen.war.attacker direction = outgoing operation = remove entity_type = dillen.country identity_component = dillen.country.identity identity_field = source_tag case_insensitive = yes missing_target = report }
    relation = { source = add_defender type = dillen.war.defender direction = outgoing operation = add entity_type = dillen.country identity_component = dillen.country.identity identity_field = source_tag case_insensitive = yes missing_target = report }
@@ -57,6 +60,7 @@ source_layout = {
    relation_baseline = empty provenance_component = dillen.source.initialization provenance_field = history
    field = { source = name component = dillen.war.state target = values member = name member_kind = string }
    field = { source = limited_war component = dillen.war.state target = values member = limited member_kind = boolean }
+   field = { source = war_goal component = dillen.war.state target = history_goals operation = append_record record_date_member = date }
    relation = { source = add_attacker type = dillen.war.attacker direction = outgoing operation = add entity_type = dillen.country identity_component = dillen.country.identity identity_field = source_tag case_insensitive = yes missing_target = report }
    relation = { source = rem_attacker type = dillen.war.attacker direction = outgoing operation = remove entity_type = dillen.country identity_component = dillen.country.identity identity_field = source_tag case_insensitive = yes missing_target = report }
    relation = { source = add_defender type = dillen.war.defender direction = outgoing operation = add entity_type = dillen.country identity_component = dillen.country.identity identity_field = source_tag case_insensitive = yes missing_target = report }
@@ -73,6 +77,7 @@ source_layout = {
    relation_baseline = empty provenance_component = dillen.source.initialization provenance_field = history
    field = { source = name component = dillen.war.state target = values member = name member_kind = string }
    field = { source = limited_war component = dillen.war.state target = values member = limited member_kind = boolean }
+   field = { source = war_goal component = dillen.war.state target = history_goals operation = append_record record_date_member = date }
    relation = { source = add_attacker type = dillen.war.attacker direction = outgoing operation = add entity_type = dillen.country identity_component = dillen.country.identity identity_field = source_tag case_insensitive = yes missing_target = report }
    relation = { source = rem_attacker type = dillen.war.attacker direction = outgoing operation = remove entity_type = dillen.country identity_component = dillen.country.identity identity_field = source_tag case_insensitive = yes missing_target = report }
    relation = { source = add_defender type = dillen.war.defender direction = outgoing operation = add entity_type = dillen.country identity_component = dillen.country.identity identity_field = source_tag case_insensitive = yes missing_target = report }
@@ -89,6 +94,7 @@ source_layout = {
    relation_baseline = empty provenance_component = dillen.source.initialization provenance_field = history
    field = { source = name component = dillen.war.state target = values member = name member_kind = string }
    field = { source = limited_war component = dillen.war.state target = values member = limited member_kind = boolean }
+   field = { source = war_goal component = dillen.war.state target = history_goals operation = append_record record_date_member = date }
    relation = { source = add_attacker type = dillen.war.attacker direction = outgoing operation = add entity_type = dillen.country identity_component = dillen.country.identity identity_field = source_tag case_insensitive = yes missing_target = report }
    relation = { source = rem_attacker type = dillen.war.attacker direction = outgoing operation = remove entity_type = dillen.country identity_component = dillen.country.identity identity_field = source_tag case_insensitive = yes missing_target = report }
    relation = { source = add_defender type = dillen.war.defender direction = outgoing operation = add entity_type = dillen.country identity_component = dillen.country.identity identity_field = source_tag case_insensitive = yes missing_target = report }

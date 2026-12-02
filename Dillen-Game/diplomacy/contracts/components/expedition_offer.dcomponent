@@ -1,0 +1,11 @@
+component_schema = {
+    name = dillen.diplomacy.expedition_state version = 1
+    fields = {
+        field = { name = kind kind = string required = yes default = unissued }
+        field = { name = status kind = string required = yes default = unissued }
+        field = { name = created_units kind = integer required = yes default = -1 }
+        field = { name = due_units kind = integer required = yes default = -1 }
+        field = { name = resolved_units kind = integer required = yes default = -1 }
+        field = { name = returned_day kind = integer required = yes default = -1 }
+    }
+}

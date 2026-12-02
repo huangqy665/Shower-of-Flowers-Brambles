@@ -1,0 +1,93 @@
+source_layout = {
+    binding = {
+        name = game.diplomacy.menu pattern = menu_actions.txt content_type = game.commands mode = document text_encoding = UTF-8
+        interaction = {
+            namespace = dillen.diplomacy.menu item_path = menu identity = field:id subject_type = dillen.country
+            logical_not = NOT
+            context_role = { name = recipient entity_type = dillen.country cardinality = exactly_one missing = fault }
+            predicate = distinct predicate = buy_licence predicate = declaration predicate = alliance predicate = non_aggression predicate = request_access predicate = offer_access predicate = renounce_access predicate = guarantee commit_predicate = distinct
+        }
+        operator = {
+            name = distinct_active role = predicate argument_type = boolean
+            predicate_body = { exists = { scope = { root = current name = actor } predicate = {
+                exists = { scope = { root = role role = recipient name = peer } predicate = { and = {
+                predicate = { compare = { left = { scope_value = actor } op = ne right = { scope_value = peer } } }
+                predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = actor } } op = eq right = yes } }
+                predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = peer } } op = eq right = yes } }
+            } } }
+            } } }
+        }
+        operator = {
+            name = allied role = predicate argument_type = boolean
+            predicate_body = { exists = { scope = { root = current name = actor } predicate = {
+                exists = { scope = { root = role role = recipient name = peer } predicate = { exists = { scope = { root = named context = actor name = endpoint steps = { relation = { type = dillen.diplomacy.alliance direction = both } } } predicate = { compare = { left = { scope_value = endpoint } op = eq right = { scope_value = peer } } } } } }
+            } } }
+        }
+        operator = {
+            name = same_faction role = predicate argument_type = boolean
+            predicate_body = { exists = { scope = { root = current name = actor } predicate = {
+                exists = { scope = { root = role role = recipient name = peer } predicate = { exists = { scope = { root = named context = actor name = endpoint steps = { relation = { type = dillen.country.in_faction direction = outgoing } relation = { type = dillen.country.in_faction direction = incoming } } } predicate = { compare = { left = { scope_value = endpoint } op = eq right = { scope_value = peer } } } } } }
+            } } }
+        }
+        operator = {
+            name = both_in_factions role = predicate argument_type = boolean
+            predicate_body = { exists = { scope = { root = current name = actor } predicate = {
+                exists = { scope = { root = role role = recipient name = peer } predicate = { and = {
+                predicate = { exists = { scope = { root = named context = actor steps = { relation = { type = dillen.country.in_faction direction = outgoing } } } } }
+                predicate = { exists = { scope = { root = named context = peer steps = { relation = { type = dillen.country.in_faction direction = outgoing } } } } }
+            } } }
+            } } }
+        }
+        operator = {
+            name = actor_subject role = predicate argument_type = boolean
+            predicate_body = { exists = { scope = { root = current name = actor } predicate = {
+                exists = { scope = { root = role role = recipient name = peer } predicate = { exists = { scope = { root = named context = actor steps = { relation = { type = dillen.diplomacy.overlord direction = outgoing } } } } } }
+            } } }
+        }
+        operator = {
+            name = peer_not_free role = predicate argument_type = boolean
+            predicate_body = { exists = { scope = { root = current name = actor } predicate = {
+                exists = { scope = { root = role role = recipient name = peer } predicate = { exists = { scope = { root = named context = peer name = master steps = { relation = { type = dillen.diplomacy.overlord direction = outgoing } } } predicate = { compare = { left = { scope_value = master } op = ne right = { scope_value = actor } } } } } }
+            } } }
+        }
+        operator = {
+            name = actor_exile role = predicate argument_type = boolean
+            predicate_body = { exists = { scope = { root = current name = actor } predicate = {
+                exists = { scope = { root = role role = recipient name = peer } predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = government_in_exile context = actor } } op = eq right = yes } } }
+            } } }
+        }
+        operator = {
+            name = nap role = predicate argument_type = boolean
+            predicate_body = { exists = { scope = { root = current name = actor } predicate = {
+                exists = { scope = { root = role role = recipient name = peer } predicate = { exists = { scope = { root = named context = actor name = endpoint steps = { relation = { type = dillen.diplomacy.non_aggression direction = both } } } predicate = { compare = { left = { scope_value = endpoint } op = eq right = { scope_value = peer } } } } } }
+            } } }
+        }
+        operator = {
+            name = grants_right role = predicate argument_type = boolean
+            predicate_body = { exists = { scope = { root = current name = actor } predicate = {
+                exists = { scope = { root = role role = recipient name = peer } predicate = { exists = { scope = { root = named context = peer name = endpoint steps = { relation = { type = dillen.diplomacy.military_access direction = outgoing } } } predicate = { compare = { left = { scope_value = endpoint } op = eq right = { scope_value = actor } } } } } }
+            } } }
+        }
+        operator = {
+            name = holds_right role = predicate argument_type = boolean
+            predicate_body = { exists = { scope = { root = current name = actor } predicate = {
+                exists = { scope = { root = role role = recipient name = peer } predicate = { exists = { scope = { root = named context = actor name = endpoint steps = { relation = { type = dillen.diplomacy.military_access direction = outgoing } } } predicate = { compare = { left = { scope_value = endpoint } op = eq right = { scope_value = peer } } } } } }
+            } } }
+        }
+        operator = {
+            name = issued_guarantee role = predicate argument_type = boolean
+            predicate_body = { exists = { scope = { root = current name = actor } predicate = {
+                exists = { scope = { root = role role = recipient name = peer } predicate = { exists = { scope = { root = named context = actor name = endpoint steps = { relation = { type = dillen.diplomacy.guarantee direction = outgoing } } } predicate = { compare = { left = { scope_value = endpoint } op = eq right = { scope_value = peer } } } } } }
+            } } }
+        }
+        operator = {
+            name = at_war role = predicate argument_type = boolean
+            predicate_body = { exists = { scope = { root = current name = actor } predicate = {
+                exists = { scope = { root = role role = recipient name = peer } predicate = { or = {
+                predicate = { exists = { scope = { root = named context = actor name = endpoint steps = { relation = { type = dillen.war.attacker direction = incoming } relation = { type = dillen.war.defender direction = outgoing } } } predicate = { compare = { left = { scope_value = endpoint } op = eq right = { scope_value = peer } } } } }
+                predicate = { exists = { scope = { root = named context = actor name = endpoint steps = { relation = { type = dillen.war.defender direction = incoming } relation = { type = dillen.war.attacker direction = outgoing } } } predicate = { compare = { left = { scope_value = endpoint } op = eq right = { scope_value = peer } } } } }
+            } } }
+            } } }
+        }
+    }
+}

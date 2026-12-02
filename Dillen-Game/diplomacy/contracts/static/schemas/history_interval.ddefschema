@@ -1,10 +1,14 @@
 static_definition_schema = {
     name = dillen.diplomacy.history_interval version = 1
     fields = {
-        field = { name = kind kind = string required = yes allowed_values = { alliance vassal } }
+        field = { name = kind kind = string required = yes allowed_values = { alliance vassal guarantee relation nap } }
         field = { name = first kind = string required = yes }
         field = { name = second kind = string required = yes }
         field = { name = start kind = list required = yes element = { kind = integer minimum_number = 1 } }
-        field = { name = end kind = list required = yes element = { kind = integer minimum_number = 1 } }
+        field = { name = end kind = list default = { list = {} } element = { kind = integer minimum_number = 1 } }
+        field = { name = start_text kind = string }
+        field = { name = end_text kind = string default = "" }
+        field = { name = value kind = decimal }
+        field = { name = source_order kind = integer minimum_number = 0 }
     }
 }

@@ -1,0 +1,8 @@
+component_schema = {
+    name = dillen.diplomacy.war_record version = 1
+    fields = {
+        field = { name = last_war kind = object required = yes default = { object = {} } }
+        field = { name = casus_belli kind = object required = yes default = { object = {} } }
+        field = { name = declaration_frames kind = object required = yes default = { object = {} } }
+    }
+}

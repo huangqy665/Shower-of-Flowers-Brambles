@@ -1,0 +1,66 @@
+source_layout = {
+    binding = {
+        name = game.diplomacy.lend_lease_initialization pattern = lend_lease_initialization.txt
+        content_type = game.initialization mode = document text_encoding = UTF-8
+        interaction = {
+            namespace = dillen.diplomacy.lend_lease item_path = initializer identity = field:id subject_type = dillen.world.state
+            predicate = trigger commit_predicate = trigger unguarded_invocation_field = invoke unguarded_invocation_value = explicit effect = effect
+        }
+        operator = { name = initialize_lease_inputs role = effect argument_type = boolean
+            body = {
+                scope = { root = current name = scenario required_entity_type = dillen.world.state }
+                sequence = {
+                    effect_block = {
+                        scope = { root = named context = scenario }
+                        trigger = { and = {
+                            predicate = { compare = { left = { field = { source = component component = dillen.world.clock name = initialized context = scenario } } op = eq right = yes } }
+                            predicate = { compare = { left = { calendar = { part = units
+                            units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = scenario } } } }
+                            units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = scenario } } } }
+                            month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = scenario } } } }
+                            initialized = { field = { source = component component = dillen.world.clock name = initialized context = scenario } }
+                            origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = scenario } }
+                            origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = scenario } }
+                        } } op = eq right = { field = { source = component component = dillen.world.clock name = origin_units context = scenario } } } }
+                        } }
+                        sequence = {
+                            effect_block = {
+                                scope = { root = entity_type type = dillen.country name = founding_country where = { exists = { scope = { root = component_owners type = dillen.diplomacy.lend_lease_account name = lease_account_owner filters = { compare = { left = { scope_value = lease_account_owner } op = eq right = { scope_value = founding_country } } } } } } }
+                                trigger = { and = {
+                                    predicate = { compare = { left = { field = { source = component component = dillen.country.daily name = day_updates context = founding_country } } op = eq right = 0 } }
+                                    predicate = { exists = { scope = { root = named context = founding_country name = history_seat steps = { relation = { type = dillen.country.capital_region direction = outgoing } } } } }
+                                } }
+                                sequence = {
+                                    apply_effect = { library = game.diplomacy.lend_lease operator = remember_history_capital target = founding_country argument = yes }
+                                }
+                            }
+                            effect_block = {
+                                scope = { root = entity_type type = dillen.country name = lease_giver where = { exists = { scope = { root = component_owners type = dillen.diplomacy.lend_lease_account name = lease_account_owner filters = { compare = { left = { scope_value = lease_account_owner } op = eq right = { scope_value = lease_giver } } } } } } }
+                                trigger = { and = {
+                                    predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = lease_giver } } op = eq right = yes } }
+                                    predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = lease_giver } } key = neutrality value_kind = decimal default = -1.0 } } op = gte right = 0.0 } }
+                                    predicate = { or = {
+                                    predicate = { exists = { scope = { root = named context = lease_giver name = outgoing_lease steps = { relation = { type = dillen.diplomacy.lend_lease_giver direction = incoming } } } } }
+                                    predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.economic_threat name = felt_milli context = lease_giver } } op = ne right = { object = {  } } } }
+                                    predicate = { exists = { scope = { root = named context = lease_giver name = lease_question steps = { relation = { type = dillen.diplomacy.offer_sender direction = incoming } } } predicate = { and = {
+                                    predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = status context = lease_question } } op = eq right = pending } }
+                                    predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = kind context = lease_question } } op = eq right = offer_lend_lease } }
+                                } } } }
+                                    predicate = { exists = { scope = { root = named context = lease_giver name = lease_question steps = { relation = { type = dillen.diplomacy.offer_recipient direction = incoming } } } predicate = { and = {
+                                    predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = status context = lease_question } } op = eq right = pending } }
+                                    predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = kind context = lease_question } } op = eq right = request_lend_lease } }
+                                } } } }
+                                } }
+                                } }
+                                sequence = {
+                                    apply_effect = { library = game.diplomacy.lend_lease operator = capture_fear_candidates target = lease_giver argument = yes }
+                                    apply_effect = { library = game.diplomacy.lend_lease operator = record_effective_neutrality target = lease_giver argument = yes }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

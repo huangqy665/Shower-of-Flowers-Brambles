@@ -1,0 +1,10 @@
+entity_definition = {
+    name = dillen.diplomacy.economic_trade.runtime entity_type = dillen.diplomacy.offer
+    instantiate_initially = no
+    components = {
+        component = { type = dillen.diplomacy.offer_state schema_version = 1 fields = { kind = trade status = draft } }
+        component = { type = dillen.diplomacy.trade_payload schema_version = 1 fields = {
+            unit_cost_milli = { object = { supplies = 250 fuel = 750 crude_oil = 750 metal = 100 energy = 50 rare_materials = 200 } }
+        } }
+    }
+}

@@ -1,0 +1,35 @@
+proposal = {
+    id = alliance
+    eligible = { legal_pair = alliance }
+    trigger = { legal_pair = alliance no_pending = alliance can_pay = alliance diplomat_available = yes }
+    effect = { send_offer = alliance }
+}
+
+proposal = {
+    id = request_access
+    eligible = { legal_pair = request_access }
+    trigger = { legal_pair = request_access no_pending = request_access can_pay = request_access diplomat_available = yes }
+    effect = { send_offer = request_access }
+}
+
+proposal = {
+    id = offer_access
+    eligible = { legal_pair = offer_access }
+    trigger = { legal_pair = offer_access no_pending = offer_access can_pay = request_access diplomat_available = yes }
+    effect = { send_offer = offer_access }
+}
+
+proposal = {
+    id = non_aggression
+    eligible = { legal_pair = non_aggression }
+    trigger = { legal_pair = non_aggression no_pending = non_aggression can_pay = non_aggression diplomat_available = yes }
+    effect = { send_offer = non_aggression }
+}
+
+response = {
+    id = respond
+    trigger = { is_recipient = yes }
+    can_accept = { is_recipient = yes settlement_legal = yes }
+    option = { option_id = accept accept_offer = yes }
+    option = { option_id = reject reject_offer = yes }
+}

@@ -1,0 +1,5 @@
+entity_definition = {
+    name = dillen.diplomacy.trade_route.runtime entity_type = dillen.diplomacy.trade_route
+    instantiate_initially = no
+    components = { component = { type = dillen.diplomacy.trade_terms schema_version = 1 } }
+}

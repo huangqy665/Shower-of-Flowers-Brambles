@@ -1,0 +1,63 @@
+source_layout = {
+    binding = {
+        name = game.diplomacy.settlement_commands pattern = settlement_commands.txt
+        content_type = game.commands mode = document text_encoding = UTF-8
+        operators_from = game.events
+        interaction = {
+            namespace = dillen.diplomacy.settlement item_path = command identity = field:id subject_type = dillen.country
+            context_role = { name = action_recipient entity_type = dillen.country cardinality = exactly_one missing = fault }
+            context_role = { name = world entity_type = dillen.world.state cardinality = exactly_one missing = fault }
+            predicate = trigger commit_predicate = trigger effect = effect
+        }
+        operator = { name = new_war_pair role = predicate argument_type = boolean predicate_body = {
+            exists = { scope = { root = current name = sender } predicate = {
+                exists = { scope = { root = role role = action_recipient name = target } predicate = { and = {
+            predicate = { compare = { left = "$argument" op = eq right = yes } }
+            predicate = { compare = { left = { scope_value = sender } op = ne right = { scope_value = target } } }
+            predicate = { exists = { scope = { root = role role = world }
+                predicate = { compare = { left = { field = { source = component component = dillen.world.clock name = initialized } } op = eq right = yes } }
+            } }
+            predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = sender } } op = eq right = yes } }
+            predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = government_in_exile context = sender } } op = eq right = no } }
+            predicate = { compare = { left = { field = { source = component component = dillen.country.identity name = source_tag context = sender } } op = ne right = REB } }
+            predicate = { not = { predicate = { exists = {
+                scope = { root = named context = sender steps = { relation = { type = dillen.country.in_faction direction = outgoing } } }
+            } } } }
+            predicate = { not = { predicate = { exists = {
+                scope = { root = named context = sender steps = { relation = { types = { dillen.diplomacy.alliance dillen.diplomacy.overlord } direction = both } } }
+            } } } }
+            predicate = { not = { predicate = { exists = {
+                scope = { root = named context = sender steps = { relation = { types = { dillen.war.attacker dillen.war.defender } direction = incoming } } }
+                predicate = { and = {
+                    predicate = { exists = { scope = { root = current steps = { relation = { type = dillen.war.attacker direction = outgoing } } } } }
+                    predicate = { exists = { scope = { root = current steps = { relation = { type = dillen.war.defender direction = outgoing } } } } }
+                } }
+            } } } }
+            predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = target } } op = eq right = yes } }
+            predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = government_in_exile context = target } } op = eq right = no } }
+            predicate = { compare = { left = { field = { source = component component = dillen.country.identity name = source_tag context = target } } op = ne right = REB } }
+            predicate = { not = { predicate = { exists = {
+                scope = { root = named context = target steps = { relation = { type = dillen.diplomacy.guarantee direction = incoming } } }
+            } } } }
+            predicate = { not = { predicate = { exists = {
+                scope = { root = named context = target steps = { relation = { type = dillen.country.in_faction direction = outgoing } } }
+            } } } }
+            predicate = { not = { predicate = { exists = {
+                scope = { root = named context = target steps = { relation = { types = { dillen.diplomacy.alliance dillen.diplomacy.overlord } direction = both } } }
+            } } } }
+            predicate = { not = { predicate = { exists = {
+                scope = { root = named context = target steps = { relation = { types = { dillen.war.attacker dillen.war.defender } direction = incoming } } }
+                predicate = { and = {
+                    predicate = { exists = { scope = { root = current steps = { relation = { type = dillen.war.attacker direction = outgoing } } } } }
+                    predicate = { exists = { scope = { root = current steps = { relation = { type = dillen.war.defender direction = outgoing } } } } }
+                } }
+            } } } }
+            predicate = { not = { predicate = { exists = {
+                scope = { root = named context = sender name = partner steps = { relation = { types = { dillen.diplomacy.non_aggression dillen.diplomacy.military_access dillen.diplomacy.guarantee } direction = both } } }
+                predicate = { compare = { left = { scope_value = partner } op = eq right = { scope_value = target } } }
+            } } } }
+                } } }
+            } }
+        } }
+    }
+}

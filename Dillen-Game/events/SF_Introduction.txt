@@ -9,6 +9,7 @@ country_event = {
 	desc = "introduction_chc"
 	picture = "1936begin_CHC"
 	option = {
+		option_id = acknowledge
 		name = "introduction_chc_option"
 		ai_chance = { factor = 100 }
 	}
@@ -24,6 +25,7 @@ country_event = {
 	desc = "introduction_chi"
 	picture = "1936begin_CHI"
 	option = {
+		option_id = acknowledge
 		name = "introduction_chi_option"
 		ai_chance = { factor = 100 }
 	}
@@ -39,6 +41,7 @@ country_event = {
 	desc = "introduction_jap"
 	picture = "1936begin_JAP"
 	option = {
+		option_id = acknowledge
 		name = "introduction_jap_option"
 		ai_chance = { factor = 100 }
 	}
@@ -54,6 +57,7 @@ country_event = {
 	desc = "introduction_prc"
 	picture = "1949begin_PRC"
 	option = {
+		option_id = acknowledge
 		name = "introduction_prc_option"
 		ai_chance = { factor = 100 }
 	}
@@ -69,6 +73,7 @@ country_event = {
 	desc = "introduction_chcw"
 	picture = "1946begin_CHC"
 	option = {
+		option_id = acknowledge
 		name = "introduction_chc_option"
 		ai_chance = { factor = 100 }
 	}
@@ -84,6 +89,7 @@ country_event = {
 	desc = "introduction_chiw"
 	picture = "1946begin_CHI"
 	option = {
+		option_id = acknowledge
 		name = "introduction_chi_option"
 		ai_chance = { factor = 100 }
 	}
@@ -99,6 +105,7 @@ country_event = {
 	desc = "introduction_chcf"
 	picture = "1933begin_CHC"
 	option = {
+		option_id = acknowledge
 		name = "introduction_chc_option"
 		ai_chance = { factor = 100 }
 	}
@@ -114,6 +121,7 @@ country_event = {
 	desc = "introduction_chif"
 	picture = "1933begin_CHI"
 	option = {
+		option_id = acknowledge
 		name = "introduction_chi_option"
 		ai_chance = { factor = 100 }
 	}
@@ -129,6 +137,7 @@ country_event = {
 	desc = "introduction_chia"
 	picture = "1940begin_CHI"
 	option = {
+		option_id = acknowledge
 		name = "introduction_chi_option"
 		ai_chance = { factor = 100 }
 	}
@@ -144,6 +153,7 @@ country_event = {
 	desc = "introduction_chca"
 	picture = "1940begin_CHC"
 	option = {
+		option_id = acknowledge
 		name = "introduction_chc_option"
 		ai_chance = { factor = 100 }
 	}
@@ -159,6 +169,7 @@ country_event = {
 	desc = "introduction_japa"
 	picture = "1940begin_JAP"
 	option = {
+		option_id = acknowledge
 		name = "introduction_jap_option"
 		ai_chance = { factor = 100 }
 	}

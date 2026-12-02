@@ -1,0 +1,193 @@
+menu = {
+    id = rows
+    partners = { menu_row = distinct sharing_partners = yes }
+    stopping = { menu_row = distinct sharing_partners = yes sharing_pair_exists = yes }
+}
+
+action = {
+    id = start_infantry_theory
+    listed = { menu_row = distinct sharing_partners = yes NOT = { sharing_pair_exists = yes } sharing_theory = infantry_theory }
+    trigger = { menu_row = distinct sharing_partners = yes sharing_theory = infantry_theory sharing_land = yes NOT = { enemies = yes } sharing_clock = yes sharing_channels = yes diplomat_available = yes can_spend_influence = 1.0 }
+    effect = { begin_sharing = infantry_theory spend_influence = 1.0 stamp_sharing = yes }
+}
+
+action = {
+    id = start_militia_theory
+    listed = { menu_row = distinct sharing_partners = yes NOT = { sharing_pair_exists = yes } sharing_theory = militia_theory }
+    trigger = { menu_row = distinct sharing_partners = yes sharing_theory = militia_theory sharing_land = yes NOT = { enemies = yes } sharing_clock = yes sharing_channels = yes diplomat_available = yes can_spend_influence = 1.0 }
+    effect = { begin_sharing = militia_theory spend_influence = 1.0 stamp_sharing = yes }
+}
+
+action = {
+    id = start_mobile_theory
+    listed = { menu_row = distinct sharing_partners = yes NOT = { sharing_pair_exists = yes } sharing_theory = mobile_theory }
+    trigger = { menu_row = distinct sharing_partners = yes sharing_theory = mobile_theory sharing_land = yes NOT = { enemies = yes } sharing_clock = yes sharing_channels = yes diplomat_available = yes can_spend_influence = 1.0 }
+    effect = { begin_sharing = mobile_theory spend_influence = 1.0 stamp_sharing = yes }
+}
+
+action = {
+    id = start_artillery_theory
+    listed = { menu_row = distinct sharing_partners = yes NOT = { sharing_pair_exists = yes } sharing_theory = artillery_theory }
+    trigger = { menu_row = distinct sharing_partners = yes sharing_theory = artillery_theory sharing_land = yes NOT = { enemies = yes } sharing_clock = yes sharing_channels = yes diplomat_available = yes can_spend_influence = 1.0 }
+    effect = { begin_sharing = artillery_theory spend_influence = 1.0 stamp_sharing = yes }
+}
+
+action = {
+    id = start_rocket_science
+    listed = { menu_row = distinct sharing_partners = yes NOT = { sharing_pair_exists = yes } sharing_theory = rocket_science }
+    trigger = { menu_row = distinct sharing_partners = yes sharing_theory = rocket_science sharing_land = yes NOT = { enemies = yes } sharing_clock = yes sharing_channels = yes diplomat_available = yes can_spend_influence = 1.0 }
+    effect = { begin_sharing = rocket_science spend_influence = 1.0 stamp_sharing = yes }
+}
+
+action = {
+    id = start_submarine_engineering
+    listed = { menu_row = distinct sharing_partners = yes NOT = { sharing_pair_exists = yes } sharing_theory = submarine_engineering }
+    trigger = { menu_row = distinct sharing_partners = yes sharing_theory = submarine_engineering sharing_land = yes NOT = { enemies = yes } sharing_clock = yes sharing_channels = yes diplomat_available = yes can_spend_influence = 1.0 }
+    effect = { begin_sharing = submarine_engineering spend_influence = 1.0 stamp_sharing = yes }
+}
+
+action = {
+    id = start_electornicegineering_theory
+    listed = { menu_row = distinct sharing_partners = yes NOT = { sharing_pair_exists = yes } sharing_theory = electornicegineering_theory }
+    trigger = { menu_row = distinct sharing_partners = yes sharing_theory = electornicegineering_theory sharing_land = yes NOT = { enemies = yes } sharing_clock = yes sharing_channels = yes diplomat_available = yes can_spend_influence = 1.0 }
+    effect = { begin_sharing = electornicegineering_theory spend_influence = 1.0 stamp_sharing = yes }
+}
+
+action = {
+    id = start_aeronautic_engineering
+    listed = { menu_row = distinct sharing_partners = yes NOT = { sharing_pair_exists = yes } sharing_theory = aeronautic_engineering }
+    trigger = { menu_row = distinct sharing_partners = yes sharing_theory = aeronautic_engineering sharing_land = yes NOT = { enemies = yes } sharing_clock = yes sharing_channels = yes diplomat_available = yes can_spend_influence = 1.0 }
+    effect = { begin_sharing = aeronautic_engineering spend_influence = 1.0 stamp_sharing = yes }
+}
+
+action = {
+    id = start_automotive_theory
+    listed = { menu_row = distinct sharing_partners = yes NOT = { sharing_pair_exists = yes } sharing_theory = automotive_theory }
+    trigger = { menu_row = distinct sharing_partners = yes sharing_theory = automotive_theory sharing_land = yes NOT = { enemies = yes } sharing_clock = yes sharing_channels = yes diplomat_available = yes can_spend_influence = 1.0 }
+    effect = { begin_sharing = automotive_theory spend_influence = 1.0 stamp_sharing = yes }
+}
+
+action = {
+    id = start_spearhead_theory
+    listed = { menu_row = distinct sharing_partners = yes NOT = { sharing_pair_exists = yes } sharing_theory = spearhead_theory }
+    trigger = { menu_row = distinct sharing_partners = yes sharing_theory = spearhead_theory sharing_land = yes NOT = { enemies = yes } sharing_clock = yes sharing_channels = yes diplomat_available = yes can_spend_influence = 1.0 }
+    effect = { begin_sharing = spearhead_theory spend_influence = 1.0 stamp_sharing = yes }
+}
+
+action = {
+    id = start_superior_firepower_theory
+    listed = { menu_row = distinct sharing_partners = yes NOT = { sharing_pair_exists = yes } sharing_theory = superior_firepower_theory }
+    trigger = { menu_row = distinct sharing_partners = yes sharing_theory = superior_firepower_theory sharing_land = yes NOT = { enemies = yes } sharing_clock = yes sharing_channels = yes diplomat_available = yes can_spend_influence = 1.0 }
+    effect = { begin_sharing = superior_firepower_theory spend_influence = 1.0 stamp_sharing = yes }
+}
+
+action = {
+    id = start_grand_battleplan_theory
+    listed = { menu_row = distinct sharing_partners = yes NOT = { sharing_pair_exists = yes } sharing_theory = grand_battleplan_theory }
+    trigger = { menu_row = distinct sharing_partners = yes sharing_theory = grand_battleplan_theory sharing_land = yes NOT = { enemies = yes } sharing_clock = yes sharing_channels = yes diplomat_available = yes can_spend_influence = 1.0 }
+    effect = { begin_sharing = grand_battleplan_theory spend_influence = 1.0 stamp_sharing = yes }
+}
+
+action = {
+    id = start_human_wave_theory
+    listed = { menu_row = distinct sharing_partners = yes NOT = { sharing_pair_exists = yes } sharing_theory = human_wave_theory }
+    trigger = { menu_row = distinct sharing_partners = yes sharing_theory = human_wave_theory sharing_land = yes NOT = { enemies = yes } sharing_clock = yes sharing_channels = yes diplomat_available = yes can_spend_influence = 1.0 }
+    effect = { begin_sharing = human_wave_theory spend_influence = 1.0 stamp_sharing = yes }
+}
+
+action = {
+    id = start_base_strike_doctrine
+    listed = { menu_row = distinct sharing_partners = yes NOT = { sharing_pair_exists = yes } sharing_theory = base_strike_doctrine }
+    trigger = { menu_row = distinct sharing_partners = yes sharing_theory = base_strike_doctrine sharing_land = yes NOT = { enemies = yes } sharing_clock = yes sharing_channels = yes diplomat_available = yes can_spend_influence = 1.0 }
+    effect = { begin_sharing = base_strike_doctrine spend_influence = 1.0 stamp_sharing = yes }
+}
+
+action = {
+    id = start_fleet_in_being_doctrine
+    listed = { menu_row = distinct sharing_partners = yes NOT = { sharing_pair_exists = yes } sharing_theory = fleet_in_being_doctrine }
+    trigger = { menu_row = distinct sharing_partners = yes sharing_theory = fleet_in_being_doctrine sharing_land = yes NOT = { enemies = yes } sharing_clock = yes sharing_channels = yes diplomat_available = yes can_spend_influence = 1.0 }
+    effect = { begin_sharing = fleet_in_being_doctrine spend_influence = 1.0 stamp_sharing = yes }
+}
+
+action = {
+    id = start_sealane_interdiction_doctrine
+    listed = { menu_row = distinct sharing_partners = yes NOT = { sharing_pair_exists = yes } sharing_theory = sealane_interdiction_doctrine }
+    trigger = { menu_row = distinct sharing_partners = yes sharing_theory = sealane_interdiction_doctrine sharing_land = yes NOT = { enemies = yes } sharing_clock = yes sharing_channels = yes diplomat_available = yes can_spend_influence = 1.0 }
+    effect = { begin_sharing = sealane_interdiction_doctrine spend_influence = 1.0 stamp_sharing = yes }
+}
+
+action = {
+    id = start_fighter_focus
+    listed = { menu_row = distinct sharing_partners = yes NOT = { sharing_pair_exists = yes } sharing_theory = fighter_focus }
+    trigger = { menu_row = distinct sharing_partners = yes sharing_theory = fighter_focus sharing_land = yes NOT = { enemies = yes } sharing_clock = yes sharing_channels = yes diplomat_available = yes can_spend_influence = 1.0 }
+    effect = { begin_sharing = fighter_focus spend_influence = 1.0 stamp_sharing = yes }
+}
+
+action = {
+    id = start_cas_focus
+    listed = { menu_row = distinct sharing_partners = yes NOT = { sharing_pair_exists = yes } sharing_theory = cas_focus }
+    trigger = { menu_row = distinct sharing_partners = yes sharing_theory = cas_focus sharing_land = yes NOT = { enemies = yes } sharing_clock = yes sharing_channels = yes diplomat_available = yes can_spend_influence = 1.0 }
+    effect = { begin_sharing = cas_focus spend_influence = 1.0 stamp_sharing = yes }
+}
+
+action = {
+    id = start_tac_focus
+    listed = { menu_row = distinct sharing_partners = yes NOT = { sharing_pair_exists = yes } sharing_theory = tac_focus }
+    trigger = { menu_row = distinct sharing_partners = yes sharing_theory = tac_focus sharing_land = yes NOT = { enemies = yes } sharing_clock = yes sharing_channels = yes diplomat_available = yes can_spend_influence = 1.0 }
+    effect = { begin_sharing = tac_focus spend_influence = 1.0 stamp_sharing = yes }
+}
+
+action = {
+    id = start_nav_focus
+    listed = { menu_row = distinct sharing_partners = yes NOT = { sharing_pair_exists = yes } sharing_theory = nav_focus }
+    trigger = { menu_row = distinct sharing_partners = yes sharing_theory = nav_focus sharing_land = yes NOT = { enemies = yes } sharing_clock = yes sharing_channels = yes diplomat_available = yes can_spend_influence = 1.0 }
+    effect = { begin_sharing = nav_focus spend_influence = 1.0 stamp_sharing = yes }
+}
+
+action = {
+    id = start_strategic_air_focus
+    listed = { menu_row = distinct sharing_partners = yes NOT = { sharing_pair_exists = yes } sharing_theory = strategic_air_focus }
+    trigger = { menu_row = distinct sharing_partners = yes sharing_theory = strategic_air_focus sharing_land = yes NOT = { enemies = yes } sharing_clock = yes sharing_channels = yes diplomat_available = yes can_spend_influence = 1.0 }
+    effect = { begin_sharing = strategic_air_focus spend_influence = 1.0 stamp_sharing = yes }
+}
+
+action = {
+    id = start_mechanicalengineering_theory
+    listed = { menu_row = distinct sharing_partners = yes NOT = { sharing_pair_exists = yes } sharing_theory = mechanicalengineering_theory }
+    trigger = { menu_row = distinct sharing_partners = yes sharing_theory = mechanicalengineering_theory sharing_land = yes NOT = { enemies = yes } sharing_clock = yes sharing_channels = yes diplomat_available = yes can_spend_influence = 1.0 }
+    effect = { begin_sharing = mechanicalengineering_theory spend_influence = 1.0 stamp_sharing = yes }
+}
+
+action = {
+    id = start_chemical_engineering
+    listed = { menu_row = distinct sharing_partners = yes NOT = { sharing_pair_exists = yes } sharing_theory = chemical_engineering }
+    trigger = { menu_row = distinct sharing_partners = yes sharing_theory = chemical_engineering sharing_land = yes NOT = { enemies = yes } sharing_clock = yes sharing_channels = yes diplomat_available = yes can_spend_influence = 1.0 }
+    effect = { begin_sharing = chemical_engineering spend_influence = 1.0 stamp_sharing = yes }
+}
+
+action = {
+    id = start_jetengine_theory
+    listed = { menu_row = distinct sharing_partners = yes NOT = { sharing_pair_exists = yes } sharing_theory = jetengine_theory }
+    trigger = { menu_row = distinct sharing_partners = yes sharing_theory = jetengine_theory sharing_land = yes NOT = { enemies = yes } sharing_clock = yes sharing_channels = yes diplomat_available = yes can_spend_influence = 1.0 }
+    effect = { begin_sharing = jetengine_theory spend_influence = 1.0 stamp_sharing = yes }
+}
+
+action = {
+    id = start_nuclear_physics
+    listed = { menu_row = distinct sharing_partners = yes NOT = { sharing_pair_exists = yes } sharing_theory = nuclear_physics }
+    trigger = { menu_row = distinct sharing_partners = yes sharing_theory = nuclear_physics sharing_land = yes NOT = { enemies = yes } sharing_clock = yes sharing_channels = yes diplomat_available = yes can_spend_influence = 1.0 }
+    effect = { begin_sharing = nuclear_physics spend_influence = 1.0 stamp_sharing = yes }
+}
+
+action = {
+    id = stop
+    listed = { menu_row = distinct sharing_partners = yes sharing_pair_exists = yes }
+    trigger = { menu_row = distinct sharing_partners = yes sharing_pair_exists = yes NOT = { enemies = yes } sharing_clock = yes sharing_channels = yes diplomat_available = yes }
+    effect = { end_sharing = yes stamp_sharing = yes }
+}
+
+maintenance = {
+    id = daily
+    trigger = { sharing_clock = yes }
+    effect = { daily_sharing = yes }
+}

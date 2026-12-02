@@ -17,7 +17,15 @@ source_layout = {
             relation_baseline = empty
             provenance_component = dillen.source.initialization
             provenance_field = history
+            field = { source = decision component = dillen.country.political_values target = history_decisions operation = append_record record_value_member = name record_date_member = date
+                replay_content_type = game.decision_text replay_group = political_decisions replay_group = diplomatic_decisions replay_effect = effect replay_after = dillen.country.capacity::initialize }
+            field = { source = remove_decision component = dillen.country.political_values target = history_decisions operation = remove_first_record record_value_member = name }
             field = { source = government component = dillen.country.government target = identifier }
+            field = { source = alignment component = dillen.country.political_values target = alignment }
+            field = { source = popularity component = dillen.country.political_values target = history_popularity }
+            field = { source = organization component = dillen.country.political_values target = history_organization }
+            field = { source = threat component = dillen.country.political_values target = values member = history_threat member_kind = decimal }
+            field = { source = ideology component = dillen.country.political_values target = values member = ruling_ideology member_kind = reference reference_kind = static_definition reference_type = dillen.ideology.definition reference_prefix = dillen.ideology. missing_target = report }
             field = { source = civil_law component = dillen.country.laws target = selected member = civil_law member_kind = reference reference_kind = static_definition reference_type = dillen.law.definition reference_prefix = dillen.law.civil_law. missing_target = report }
             field = { source = conscription_law component = dillen.country.laws target = selected member = conscription_law member_kind = reference reference_kind = static_definition reference_type = dillen.law.definition reference_prefix = dillen.law.conscription_law. missing_target = report }
             field = { source = economic_law component = dillen.country.laws target = selected member = economic_law member_kind = reference reference_kind = static_definition reference_type = dillen.law.definition reference_prefix = dillen.law.economic_law. missing_target = report }
@@ -29,6 +37,7 @@ source_layout = {
             relation = { source = leave_faction type = dillen.country.in_faction direction = outgoing operation = remove entity_type = dillen.faction identity_component = dillen.faction.identity identity_field = identifier missing_target = report }
             field = { source = dissent component = dillen.country.sentiment target = dissent }
             field = { source = officers_ratio component = dillen.country.officers target = history_ratio }
+            field = { source = officers component = dillen.country.officers target = history_amounts member = pool member_kind = decimal }
             field = { source = leadership component = dillen.country.political_leadership target = history_shares }
             field = { source = SP_brigade component = dillen.country.projects target = history_technology member = SP_brigade member_kind = decimal }
             field = { source = aa_barrell_ammo component = dillen.country.projects target = history_technology member = aa_barrell_ammo member_kind = decimal }
@@ -399,6 +408,12 @@ source_layout = {
             field = { source = naval_battles_fought component = dillen.country.political_values target = values member = naval_battles_fought member_kind = integer }
             field = { source = air_battles_fought component = dillen.country.political_values target = values member = air_battles_fought member_kind = integer }
             field = { source = set_country_flag component = dillen.script.flags target = flags operation = set_member member_kind = boolean member_value = yes }
+            field = { source = set_global_flag component = dillen.country.political_values target = history_global_flags operation = set_member member_kind = boolean member_value = yes }
+            field = { source = collaboration_government component = dillen.country.occupation_policy target = history_selections operation = set_member member_kind = string member_value = collaboration_government }
+            field = { source = military_government component = dillen.country.occupation_policy target = history_selections operation = set_member member_kind = string member_value = military_government }
+            field = { source = full_occupation component = dillen.country.occupation_policy target = history_selections operation = set_member member_kind = string member_value = full_occupation }
+            field = { source = total_exploitation component = dillen.country.occupation_policy target = history_selections operation = set_member member_kind = string member_value = total_exploitation }
+            relation = { source = create_alliance type = dillen.diplomacy.alliance direction = outgoing operation = add entity_type = dillen.country identity_component = dillen.country.identity identity_field = source_tag case_insensitive = yes missing_target = report }
             field = { source = clr_country_flag component = dillen.script.flags target = flags operation = erase_member }
             field = { source = money component = dillen.country.stockpiles target = amounts member = money member_kind = decimal }
             field = { source = diplo_influence component = dillen.country.stockpiles target = amounts member = diplo_influence member_kind = decimal }
@@ -409,7 +424,7 @@ source_layout = {
             field = { source = crude_oil component = dillen.country.stockpiles target = amounts member = crude_oil member_kind = decimal }
             field = { source = fuel component = dillen.country.stockpiles target = amounts member = fuel member_kind = decimal }
             field = { source = supplies component = dillen.country.stockpiles target = amounts member = supplies member_kind = decimal }
-            field = { source = manpower component = dillen.country.stockpiles target = amounts member = manpower member_kind = decimal }
+            field = { source = manpower source_alias = set_manpower component = dillen.country.stockpiles target = amounts member = manpower member_kind = decimal }
             relation = {
                 source = head_of_state
                 type = dillen.country.head_of_state

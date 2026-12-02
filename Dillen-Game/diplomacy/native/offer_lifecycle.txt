@@ -1,0 +1,1 @@
+maintenance = { id = expire_daily trigger = { clock_ready = yes } effect = { expire_overdue = yes expire_guarantees = 175200 } }

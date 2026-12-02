@@ -1,0 +1,129 @@
+choice = {
+    id = choices
+    distinct = { war_distinct = yes }
+    aquire_all_cores = { offered_goal = aquire_all_cores }
+    barbarossa_war_goal = { offered_goal = barbarossa_war_goal }
+    china_war_goal = { offered_goal = china_war_goal }
+    restore_france = { offered_goal = restore_france }
+}
+
+pair = {
+    id = pair_facts
+    distinct = { war_distinct = yes }
+    friend = { allied_or_faction = yes }
+    can_hit = { directed_standing = yes }
+    uncalled = { pair_not_opposed = yes }
+    pair_routes_known = { economic_pair = yes routes_can_end = yes }
+    diplomat = { diplomat_available = yes }
+    observation_empty = { feet_safe = yes }
+}
+
+country = {
+    id = country_facts
+    facts = { has_country_tag = yes }
+    guarantee_rule = { war_camp_rule = allience_wide_guarantee }
+    ranked = { ranked_country = yes }
+}
+
+side = {
+    id = side_facts
+    attacker = { on_war_side = attacker }
+    defender = { on_war_side = defender }
+    leads_attacker = { leads_war_side = attacker }
+    leads_defender = { leads_war_side = defender }
+    leads = { leads_war_side = either }
+}
+
+call_selection = {
+    id = call_choice
+    choice = { matched_enemy = yes }
+    selectable = { matched_enemy = yes valid_call = yes may_summon = yes can_spend_influence = 1.0 }
+}
+
+summon = {
+    id = call_ally
+    choice = { matched_enemy = yes }
+    trigger = { matched_enemy = yes valid_call = yes may_summon = yes can_spend_influence = 1.0 diplomat_available = yes bound_call_world = yes }
+    effect = { issue_call = yes spend_influence = 1.0 }
+}
+
+answer = {
+    id = respond_call
+    trigger = { pending_invitation = yes }
+    can_accept = { pending_invitation = yes can_settle_call = accept }
+    can_reject = { pending_invitation = yes can_settle_call = reject }
+    option = { option_id = accept answer_call = accept }
+    option = { option_id = reject answer_call = reject }
+}
+
+joined = {
+    id = settle_joined_pair
+    trigger = { economic_pair = yes at_pair_war = yes routes_can_end = yes }
+    effect = { sync_joined_pair = yes }
+}
+
+maintenance = {
+    id = capture_history_sides
+    trigger = { at_bookmark = yes }
+    effect = { capture_side_order = yes }
+}
+
+maintenance = {
+    id = expire_calls
+    trigger = { economic_clock = yes }
+    effect = { age_call_receipts = yes }
+}
+
+declaration = {
+    id = declare_war
+    eligible = { declaration_mode = ordinary }
+    trigger = { declaration_mode = ordinary can_spend_influence = 0.0 outward_dispatch_bound = yes inward_standing_bound = yes diplomat_available = yes declaration_inputs = ordinary has_any_goal = yes }
+    can_aquire_all_cores = { offered_goal = aquire_all_cores }
+    can_barbarossa_war_goal = { offered_goal = barbarossa_war_goal }
+    can_china_war_goal = { offered_goal = china_war_goal }
+    can_restore_france = { offered_goal = restore_france }
+    option = { option_id = aquire_all_cores ordinary_war = aquire_all_cores mark_sent_hours = 168 }
+    option = { option_id = barbarossa_war_goal ordinary_war = barbarossa_war_goal mark_sent_hours = 168 }
+    option = { option_id = china_war_goal ordinary_war = china_war_goal mark_sent_hours = 168 }
+    option = { option_id = restore_france ordinary_war = restore_france mark_sent_hours = 168 }
+}
+
+declaration = {
+    id = declare_limited_war
+    eligible = { declaration_mode = limited }
+    trigger = { declaration_mode = limited can_spend_influence = 0.0 outward_dispatch_bound = yes inward_standing_bound = yes diplomat_available = yes declaration_inputs = limited has_any_goal = yes }
+    can_aquire_all_cores = { offered_goal = aquire_all_cores }
+    can_barbarossa_war_goal = { offered_goal = barbarossa_war_goal }
+    can_china_war_goal = { offered_goal = china_war_goal }
+    can_restore_france = { offered_goal = restore_france }
+    option = { option_id = aquire_all_cores limited_war = aquire_all_cores mark_sent_hours = 168 }
+    option = { option_id = barbarossa_war_goal limited_war = barbarossa_war_goal mark_sent_hours = 168 }
+    option = { option_id = china_war_goal limited_war = china_war_goal mark_sent_hours = 168 }
+    option = { option_id = restore_france limited_war = restore_france mark_sent_hours = 168 }
+}
+
+fresh_pair = {
+    id = fresh_pair fresh = { no_widening_war = yes }
+}
+
+goal_selection = {
+    id = goal_choices
+    at_war = { at_pair_war = yes }
+    aquire_all_cores = { open_goal = aquire_all_cores }
+    barbarossa_war_goal = { open_goal = barbarossa_war_goal }
+    china_war_goal = { open_goal = china_war_goal }
+    restore_france = { open_goal = restore_france }
+}
+
+additional_goal = {
+    id = add_selected_goal
+    trigger = { bound_call_world = yes has_open_goal = yes war_goal_clock_ready = yes outward_dispatch_bound = yes diplomat_available = yes }
+    can_aquire_all_cores = { bound_open_goal = aquire_all_cores }
+    can_barbarossa_war_goal = { bound_open_goal = barbarossa_war_goal }
+    can_china_war_goal = { bound_open_goal = china_war_goal }
+    can_restore_france = { bound_open_goal = restore_france }
+    option = { option_id = aquire_all_cores file_goal = aquire_all_cores mark_sent_hours = 168 }
+    option = { option_id = barbarossa_war_goal file_goal = barbarossa_war_goal mark_sent_hours = 168 }
+    option = { option_id = china_war_goal file_goal = china_war_goal mark_sent_hours = 168 }
+    option = { option_id = restore_france file_goal = restore_france mark_sent_hours = 168 }
+}

@@ -1,0 +1,10 @@
+component_schema = {
+    name = dillen.diplomacy.faction_pact_state version = 1
+    fields = {
+        field = { name = kind kind = string required = yes }
+        field = { name = ordinal kind = integer required = yes default = -1 }
+        field = { name = started_units kind = integer required = yes default = -1 }
+        field = { name = ended_units kind = integer required = yes default = -1 }
+        field = { name = modifier kind = reference reference_kind = static_definition reference_type = dillen.topbar.modifier }
+    }
+}

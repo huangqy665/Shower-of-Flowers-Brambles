@@ -1,0 +1,148 @@
+selection = {
+    id = rows
+    bound = { economic_pair = yes }
+    request_debt = { economic_pair = yes debt_row = request }
+    revoke_debt = { economic_pair = yes debt_row = revoke }
+    embargo_on = { economic_pair = yes embargo_row = impose }
+    embargo_off = { economic_pair = yes embargo_row = lift }
+    trade = { economic_pair = yes trade_row = yes }
+    debt_terms = { economic_pair = yes debt_grantable = yes }
+    land_cash = { economic_pair = yes trade_row = yes land_cash_pair = yes }
+    opponents = { economic_pair = yes at_pair_war = yes }
+}
+
+action = {
+    id = request_debt
+    trigger = { select_request_debt = yes select_debt_terms = yes economic_clock = yes no_debt_request = yes diplomat_available = yes can_spend_influence = 1.0 }
+    effect = { issue_economic_notice = request_debt spend_influence = 1.0 record_dispatch = yes }
+}
+
+action = {
+    id = revoke_debt
+    trigger = { select_revoke_debt = yes recipient_free_for_debt = yes economic_clock = yes diplomat_available = yes can_spend_influence = 1.0 recipient_funded_field = yes }
+    effect = { revoke_permission = 1.0 issue_economic_notice = revoke_debt record_dispatch = yes }
+}
+
+reply = {
+    id = respond_debt
+    trigger = { has_offer_kind = request_debt debt_reply_pair = yes is_recipient = yes economic_clock = yes }
+    can_accept = { has_offer_kind = request_debt debt_reply_pair = yes is_recipient = yes economic_clock = yes debt_still_legal = yes }
+    option = { option_id = accept grant_permission = yes finish_reply = accepted }
+    option = { option_id = reject finish_reply = rejected }
+}
+
+action = {
+    id = declaration_cleanup
+    trigger = { select_opponents = yes }
+    effect = { clear_declared_debts = yes }
+}
+
+action = {
+    id = begin_trade
+    trigger = { select_land_cash = yes economic_clock = yes diplomat_available = yes can_spend_influence = 3.0 no_trade_draft = yes }
+    effect = { open_trade_draft = 0.10 }
+}
+
+draft = {
+    id = edit_trade
+    trigger = { my_trade_draft = yes }
+    option = { option_id = crude_oil_buy slider_buy = crude_oil }
+    option = { option_id = crude_oil_sell slider_sell = crude_oil }
+    option = { option_id = crude_oil_buy_10 slider_buy_10 = crude_oil }
+    option = { option_id = crude_oil_sell_10 slider_sell_10 = crude_oil }
+    option = { option_id = crude_oil_buy_100 slider_buy_100 = crude_oil }
+    option = { option_id = crude_oil_sell_100 slider_sell_100 = crude_oil }
+    option = { option_id = crude_oil_reset slider_reset = crude_oil }
+    option = { option_id = fuel_buy slider_buy = fuel }
+    option = { option_id = fuel_sell slider_sell = fuel }
+    option = { option_id = fuel_buy_10 slider_buy_10 = fuel }
+    option = { option_id = fuel_sell_10 slider_sell_10 = fuel }
+    option = { option_id = fuel_buy_100 slider_buy_100 = fuel }
+    option = { option_id = fuel_sell_100 slider_sell_100 = fuel }
+    option = { option_id = fuel_reset slider_reset = fuel }
+    option = { option_id = supplies_buy slider_buy = supplies }
+    option = { option_id = supplies_sell slider_sell = supplies }
+    option = { option_id = supplies_buy_10 slider_buy_10 = supplies }
+    option = { option_id = supplies_sell_10 slider_sell_10 = supplies }
+    option = { option_id = supplies_buy_100 slider_buy_100 = supplies }
+    option = { option_id = supplies_sell_100 slider_sell_100 = supplies }
+    option = { option_id = supplies_reset slider_reset = supplies }
+    option = { option_id = metal_buy slider_buy = metal }
+    option = { option_id = metal_sell slider_sell = metal }
+    option = { option_id = metal_buy_10 slider_buy_10 = metal }
+    option = { option_id = metal_sell_10 slider_sell_10 = metal }
+    option = { option_id = metal_buy_100 slider_buy_100 = metal }
+    option = { option_id = metal_sell_100 slider_sell_100 = metal }
+    option = { option_id = metal_reset slider_reset = metal }
+    option = { option_id = rare_materials_buy slider_buy = rare_materials }
+    option = { option_id = rare_materials_sell slider_sell = rare_materials }
+    option = { option_id = rare_materials_buy_10 slider_buy_10 = rare_materials }
+    option = { option_id = rare_materials_sell_10 slider_sell_10 = rare_materials }
+    option = { option_id = rare_materials_buy_100 slider_buy_100 = rare_materials }
+    option = { option_id = rare_materials_sell_100 slider_sell_100 = rare_materials }
+    option = { option_id = rare_materials_reset slider_reset = rare_materials }
+    option = { option_id = energy_buy slider_buy = energy }
+    option = { option_id = energy_sell slider_sell = energy }
+    option = { option_id = energy_buy_10 slider_buy_10 = energy }
+    option = { option_id = energy_sell_10 slider_sell_10 = energy }
+    option = { option_id = energy_buy_100 slider_buy_100 = energy }
+    option = { option_id = energy_sell_100 slider_sell_100 = energy }
+    option = { option_id = energy_reset slider_reset = energy }
+    option = { option_id = discard discard_trade_draft = yes }
+}
+
+trade_order = {
+    id = propose_trade
+    trigger = { has_offer_kind = trade my_trade_draft = yes draft_recipient = yes select_land_cash = yes economic_clock = yes diplomat_available = yes can_spend_influence = 3.0 cash_quote_fits = yes }
+    effect = { seal_trade = yes spend_influence = 3.0 record_dispatch = yes }
+}
+
+reply = {
+    id = respond_trade
+    trigger = { has_offer_kind = trade is_recipient = yes economic_clock = yes }
+    can_accept = { has_offer_kind = trade is_recipient = yes economic_clock = yes route_can_form = yes }
+    option = { option_id = accept create_land_route = yes finish_reply = accepted }
+    option = { option_id = reject finish_reply = rejected }
+}
+
+trade_order = {
+    id = cancel_trade
+    trigger = { economic_pair = yes economic_clock = yes owned_route = yes }
+    effect = { end_trade_route = yes issue_economic_notice = cancel_trade record_dispatch = yes }
+}
+
+embargo = {
+    id = embargo_on
+    trigger = { select_embargo_on = yes embargo_legal = yes economic_clock = yes diplomat_available = yes can_spend_influence = 1.0 standing_roles = yes inward_standing_bound = yes threat_frame_ready = yes routes_can_end = yes }
+    effect = { impose_embargo = yes end_pair_routes = embargoed shift_standing = -30.0 spend_influence = 1.0 spread_embargo_threat = 1 issue_economic_notice = embargo_on record_dispatch = yes }
+}
+
+action = {
+    id = embargo_off
+    trigger = { select_embargo_off = yes pair_at_peace = yes economic_clock = yes diplomat_available = yes threat_frame_ready = yes }
+    effect = { lift_embargo = yes spread_embargo_threat = -1 issue_economic_notice = embargo_off record_dispatch = yes }
+}
+
+policy_item = {
+    id = answer_debt_ai
+    trigger = { economic_ai_recipient = yes known_debt_reply = yes }
+    effect = { score_debt_item = yes }
+}
+
+policy = {
+    id = debt_inbox
+    trigger = { economic_ai_recipient = yes economic_clock = yes }
+    effect = { score_known_debts = yes }
+}
+
+day_item = {
+    id = post_land_cash_day
+    trigger = { economic_clock = yes land_cash_day_proven = yes }
+    effect = { deliver_land_cash_day = yes }
+}
+
+action = {
+    id = close_war_routes
+    trigger = { select_opponents = yes routes_can_end = yes }
+    effect = { end_pair_routes = pair_war }
+}

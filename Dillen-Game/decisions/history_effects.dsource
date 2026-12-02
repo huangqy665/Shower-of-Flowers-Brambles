@@ -1,0 +1,14 @@
+source_layout = {
+    binding = {
+        name = game.decisions.history_specials
+        pattern = decisions/Specials.txt
+        content_type = game.decision_text mode = document text_encoding = UTF-8
+        priority = 10 operators_from = game.events
+    }
+    binding = {
+        name = game.decisions.history_soviet
+        pattern = decisions/Soviet.txt
+        content_type = game.decision_text mode = document text_encoding = UTF-8
+        priority = 10 operators_from = game.events
+    }
+}

@@ -1,0 +1,5 @@
+entity_definition = {
+    name = dillen.diplomacy.faction_pact.runtime entity_type = dillen.diplomacy.faction_pact
+    instantiate_initially = no
+    components = { component = { type = dillen.diplomacy.faction_pact_state schema_version = 1 fields = { kind = unset } } }
+}

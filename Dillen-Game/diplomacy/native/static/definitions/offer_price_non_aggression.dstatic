@@ -1,0 +1,4 @@
+static_definition = {
+    name = dillen.diplomacy.offer_price.non_aggression type = dillen.diplomacy.offer_price schema_version = 1
+    fields = { kind = non_aggression influence = 5.0 accepted_relation = 50.0 rejected_relation = -20.0 rejection_requires_player = no }
+}

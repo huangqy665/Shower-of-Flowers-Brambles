@@ -1,0 +1,11 @@
+component_schema = {
+    name = dillen.diplomacy.trade_terms version = 1
+    fields = {
+        field = { name = active kind = boolean required = yes default = no }
+        field = { name = trade_from kind = object required = yes default = { object = {} } }
+        field = { name = trade_to kind = object required = yes default = { object = {} } }
+        field = { name = cleared_land_cash_day kind = integer required = yes default = -1 }
+        field = { name = last_attempt_day kind = integer required = yes default = -1 }
+        field = { name = last_result kind = string required = yes default = unattempted }
+    }
+}

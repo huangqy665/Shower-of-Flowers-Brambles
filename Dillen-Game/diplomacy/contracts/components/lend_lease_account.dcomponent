@@ -1,0 +1,20 @@
+component_schema = {
+    name = dillen.diplomacy.lend_lease_account version = 1
+    fields = {
+        field = { name = giving kind = list list_element_kind = integer required = yes default = { list = {} } }
+        field = { name = receiving kind = list list_element_kind = integer required = yes default = { list = {} } }
+        field = { name = income_milli kind = integer minimum_number = 0 required = yes default = 0 }
+        field = { name = received_whole_ic kind = integer minimum_number = 0 required = yes default = 0 }
+        field = { name = receive_day kind = integer required = yes default = -1 }
+        field = { name = give_day kind = integer required = yes default = -1 }
+        field = { name = domestic_ic kind = integer required = yes default = 0 }
+        field = { name = production_total_ic kind = integer required = yes default = 0 }
+        field = { name = free_q15 kind = object required = yes default = { object = {} } }
+        field = { name = free_milli kind = object required = yes default = { object = {} } }
+        field = { name = usage_milli kind = object required = yes default = { object = {} } }
+        field = { name = conversion_units kind = integer required = yes default = -1 }
+        field = { name = post_conversion_energy_milli kind = integer required = yes default = -1 }
+        field = { name = max_fraction_milli kind = integer required = yes default = 0 }
+        field = { name = work kind = object required = yes default = { object = {} } }
+    }
+}

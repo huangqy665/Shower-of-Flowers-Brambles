@@ -1,0 +1,9 @@
+initializer = { id = initialize trigger = { at_origin = yes } effect = { publish_opening_evidence = yes } }
+pair = {
+    id = pair
+    bound = { clock_ready = yes }
+    relation_found = { relation_state = found }
+    relation_absent = { relation_state = absent }
+    last_war_known_date = { last_war_state = known_date }
+    last_war_known_none = { last_war_state = known_none }
+}

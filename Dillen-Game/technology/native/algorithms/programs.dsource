@@ -3,7 +3,103 @@ source_layout = {
         name = game.technology.algorithms
         pattern = native/algorithms/requests.txt
         pattern_alias = technology/native/algorithms/requests.txt
-        content_type = game.technology_algorithms mode = document text_encoding = UTF-8 priority = 30
+        content_type = game.technology_algorithms mode = document 
+        text_encoding = UTF-8 
+        priority = 30
+        operator = {
+            name = set_research_leadership role = effect 
+            argument_type = integer 
+            argument_field = first_pair 
+            value_field = second_pair 
+            value_type = integer
+            body = {
+                scope = { root = current name = country required_entity_type = dillen.country }
+                require_trigger = yes
+                trigger = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = country } } op = eq right = yes } }
+                sequence = {
+                    set_component_field = { target = country component = dillen.country.political_leadership field = command value = { object = {
+                        field = { name = source value = player_research_slider }
+                        field = { name = revision value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.political_leadership name = allocation context = country } } key = revision value_kind = integer } } op = add right = 1 } } }
+                        field = { name = shares_q15 value = { list = {
+                            item = { binary = { left = "$argument" op = sub right = { binary = { left = { floor = { binary = { left = "$argument" op = div right = 65536.0 } } } op = mul right = 65536 } } } }
+                            item = { floor = { binary = { left = "$argument" op = div right = 65536.0 } } }
+                            item = { binary = { left = "$value" op = sub right = { binary = { left = { floor = { binary = { left = "$value" op = div right = 65536.0 } } } op = mul right = 65536 } } } }
+                            item = { floor = { binary = { left = "$value" op = div right = 65536.0 } } }
+                        } } }
+                        field = { name = efficiencies_q15 value = { list = {
+                            item = { object_get = { object = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.political_leadership name = allocation context = country } } key = slots value_kind = object } } key = officers value_kind = object } } key = efficiency_q15 value_kind = integer } }
+                            item = { object_get = { object = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.political_leadership name = allocation context = country } } key = slots value_kind = object } } key = diplomacy value_kind = object } } key = efficiency_q15 value_kind = integer } }
+                            item = { object_get = { object = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.political_leadership name = allocation context = country } } key = slots value_kind = object } } key = espionage value_kind = object } } key = efficiency_q15 value_kind = integer } }
+                            item = { object_get = { object = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.political_leadership name = allocation context = country } } key = slots value_kind = object } } key = research value_kind = object } } key = efficiency_q15 value_kind = integer } }
+                        } } }
+                    } } }
+                    apply_effect = { library = game.country.political_producers operator = set_political_slots target = country argument = yes }
+                    effect_block = {
+                        scope = { root = named context = country }
+                        require_trigger = yes
+                        trigger = { and = {
+                            predicate = { compare = { left = { field = { source = component component = dillen.country.political_leadership name = allocation_status context = country } } op = eq right = applied_command } }
+                            predicate = { compare = { left = { aggregate = { scope = { root = collection name = share collection = { object_get = { object = { field = { source = component component = dillen.country.political_leadership name = command context = country } } key = shares_q15 value_kind = list } } } reduce = sum missing = fault value = { object_get = { object = { scope_value = share } key = value value_kind = integer } } } } op = eq right = 32768 } }
+                        } }
+                        sequence = {
+                            apply_effect = { library = game.country.political_producers operator = calculate_political_allocations target = country argument = { object_get = { object = { field = { source = component component = dillen.country.political_leadership name = leadership context = country } } key = day value_kind = integer } } }
+                            set_component_field = { target = country component = dillen.country.political_leadership field = command value = { constant = { object = {} } } }
+                        }
+                    }
+                }
+            }
+        }
+        operator = {
+            name = reorder_research role = effect argument_type = integer argument_field = project_id value_field = destination value_type = integer
+            body = {
+                scope = { root = current name = country required_entity_type = dillen.country }
+                require_trigger = yes
+                trigger = { and = {
+                    predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = country } } op = eq right = yes } }
+                    predicate = { compare = { left = "$value" op = gte right = 0 } }
+                    predicate = { compare = { left = "$value" op = lt right = { aggregate = { scope = { root = collection name = entry collection = { field = { source = component component = dillen.country.projects name = research context = country } } } reduce = count missing = fault } } } }
+                } }
+                sequence = {
+                    effect_block = {
+                        scope = { root = collection name = moved collection = { field = { source = component component = dillen.country.projects name = research context = country } }
+                            where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = moved } key = value value_kind = object } } key = id value_kind = integer } } op = eq right = "$argument" } } }
+                        minimum_matches = 1 maximum_matches = 1 require_trigger = yes
+                        trigger = { compare = { left = { object_get = { object = { scope_value = moved } key = key value_kind = integer } } op = ne right = "$value" } }
+                        sequence = {
+                            set_component_field = { target = country component = dillen.country.projects field = next_research value = { list = {} } }
+                            effect_block = {
+                                scope = { root = collection name = item collection = { field = { source = component component = dillen.country.projects name = research context = country } } }
+                                sequence = {
+                                    effect_block = {
+                                        scope = { root = named context = country }
+                                        trigger = { and = {
+                                            predicate = { compare = { left = { object_get = { object = { scope_value = item } key = key value_kind = integer } } op = eq right = "$value" } }
+                                            predicate = { compare = { left = { object_get = { object = { scope_value = moved } key = key value_kind = integer } } op = gt right = "$value" } }
+                                        } }
+                                        sequence = { set_component_field = { target = country component = dillen.country.projects field = next_research value = { list_append = { list = { field = { source = component component = dillen.country.projects name = next_research context = country } } value = { object_get = { object = { scope_value = moved } key = value value_kind = object } } } } } }
+                                    }
+                                    effect_block = {
+                                        scope = { root = named context = country }
+                                        trigger = { compare = { left = { object_get = { object = { scope_value = item } key = key value_kind = integer } } op = ne right = { object_get = { object = { scope_value = moved } key = key value_kind = integer } } } }
+                                        sequence = { set_component_field = { target = country component = dillen.country.projects field = next_research value = { list_append = { list = { field = { source = component component = dillen.country.projects name = next_research context = country } } value = { object_get = { object = { scope_value = item } key = value value_kind = object } } } } } }
+                                    }
+                                    effect_block = {
+                                        scope = { root = named context = country }
+                                        trigger = { and = {
+                                            predicate = { compare = { left = { object_get = { object = { scope_value = item } key = key value_kind = integer } } op = eq right = "$value" } }
+                                            predicate = { compare = { left = { object_get = { object = { scope_value = moved } key = key value_kind = integer } } op = lt right = "$value" } }
+                                        } }
+                                        sequence = { set_component_field = { target = country component = dillen.country.projects field = next_research value = { list_append = { list = { field = { source = component component = dillen.country.projects name = next_research context = country } } value = { object_get = { object = { scope_value = moved } key = value value_kind = object } } } } } }
+                                    }
+                                }
+                            }
+                            set_component_field = { target = country component = dillen.country.projects field = research value = { field = { source = component component = dillen.country.projects name = next_research context = country } } }
+                            set_component_field = { target = country component = dillen.country.projects field = next_research value = { list = {} } }
+                        }
+                    }
+                }
+            }
+        }
         operator = {
             name = apply_practice_read role = effect argument_type = boolean
             body = {
@@ -14,9 +110,9 @@ source_layout = {
                     effect_block = {
                         scope = { root = static_definition_type definition_type = dillen.technology.category_group name = categories filters = { compare = { left = { field = { source = static_definition name = source_key context = categories } } op = ne right = folders } } where = { exists = { scope = { root = collection name = category collection = { field = { source = static_definition name = members context = categories } } } predicate = { compare = { left = { object_get = { object = { scope_value = category } key = value value_kind = string } } op = eq right = { object_get = { object = { field = { source = component component = dillen.country.projects name = work context = country } } key = practice_category value_kind = string } } } } } } }
                         minimum_matches = 1 maximum_matches = 1 require_trigger = yes
-                        trigger = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.projects name = knowledge context = country } } key = { object_get = { object = { field = { source = component component = dillen.country.projects name = work context = country } } key = practice_category value_kind = string } } } } op = eq right = yes } }
+                        trigger = { or = { predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.projects name = knowledge context = country } } key = { object_get = { object = { field = { source = component component = dillen.country.projects name = work context = country } } key = practice_category value_kind = string } } } } op = eq right = yes } } predicate = { compare = { left = { object_contains = { object = { object_get = { object = { field = { source = component component = dillen.country.political_leadership name = sharing context = country } } key = providers value_kind = object default = { object = {} } } } key = { object_get = { object = { field = { source = component component = dillen.country.projects name = work context = country } } key = practice_category value_kind = string } } } } op = eq right = yes } } } }
                         sequence = {
-                            set_component_field = { target = country component = dillen.country.projects field = work value = { object_set = { object = { field = { source = component component = dillen.country.projects name = work context = country } } key = practice_value value = { binary = { left = 0.0 op = max right = { object_get = { object = { field = { source = component component = dillen.country.projects name = knowledge context = country } } key = { object_get = { object = { field = { source = component component = dillen.country.projects name = work context = country } } key = practice_category value_kind = string } } value_kind = decimal } } } } } } }
+                            set_component_field = { target = country component = dillen.country.projects field = work value = { object_set = { object = { field = { source = component component = dillen.country.projects name = work context = country } } key = practice_value value = { binary = { left = 0.0 op = max right = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.projects name = knowledge context = country } } key = { object_get = { object = { field = { source = component component = dillen.country.projects name = work context = country } } key = practice_category value_kind = string } } value_kind = decimal default = 0.0 } } op = add right = { aggregate = { scope = { root = collection name = sharing_lender collection = { object_get = { object = { field = { source = component component = dillen.country.political_leadership name = sharing context = country } } key = providers value_kind = object default = { object = {} } } } where = { compare = { left = { object_get = { object = { scope_value = sharing_lender } key = key value_kind = string } } op = eq right = { object_get = { object = { field = { source = component component = dillen.country.projects name = work context = country } } key = practice_category value_kind = string } } } } } reduce = sum missing = fault value = { binary = { left = 0.0 op = max right = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.projects name = knowledge target = { object_get = { object = { object_get = { object = { scope_value = sharing_lender } key = value value_kind = object } } key = sender value_kind = reference reference_kind = entity reference_type = dillen.country } } } } key = { object_get = { object = { field = { source = component component = dillen.country.projects name = work context = country } } key = practice_category value_kind = string } } value_kind = decimal default = 0.0 } } op = sub right = { object_get = { object = { field = { source = component component = dillen.country.projects name = knowledge context = country } } key = { object_get = { object = { field = { source = component component = dillen.country.projects name = work context = country } } key = practice_category value_kind = string } } value_kind = decimal default = 0.0 } } } } } } } } } } } } } } }
                             set_component_field = { target = country component = dillen.country.projects field = work value = { object_set = { object = { field = { source = component component = dillen.country.projects name = work context = country } } key = practice_discount value = { binary = { left = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.projects name = work context = country } } key = practice_value value_kind = decimal } } op = sub right = 5.0 } } op = mul right = 0.05 } } } } }
                             effect_block = {
                                 scope = { root = named context = country }
@@ -57,14 +153,14 @@ source_layout = {
                     effect_block = {
                         scope = { root = static_definition_type definition_type = dillen.technology.category_group name = categories filters = { compare = { left = { field = { source = static_definition name = source_key context = categories } } op = ne right = folders } } where = { exists = { scope = { root = collection name = category collection = { field = { source = static_definition name = members context = categories } } } predicate = { compare = { left = { object_get = { object = { scope_value = category } key = value value_kind = string } } op = eq right = { object_get = { object = { field = { source = component component = dillen.country.projects name = work context = country } } key = practice_category value_kind = string } } } } } } }
                         minimum_matches = 1 maximum_matches = 1 require_trigger = yes
-                        trigger = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.projects name = knowledge context = country } } key = { object_get = { object = { field = { source = component component = dillen.country.projects name = work context = country } } key = practice_category value_kind = string } } } } op = eq right = yes } }
+                        trigger = { or = { predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.projects name = knowledge context = country } } key = { object_get = { object = { field = { source = component component = dillen.country.projects name = work context = country } } key = practice_category value_kind = string } } } } op = eq right = yes } } predicate = { compare = { left = { object_contains = { object = { object_get = { object = { field = { source = component component = dillen.country.political_leadership name = sharing context = country } } key = providers value_kind = object default = { object = {} } } } key = { object_get = { object = { field = { source = component component = dillen.country.projects name = work context = country } } key = practice_category value_kind = string } } } } op = eq right = yes } } } }
                         sequence = {
                             effect_block = {
                                 scope = { root = static_definition definition_type = dillen.technology.rules definition = dillen.technology.rules.native name = practice_rules }
                                 minimum_matches = 1 maximum_matches = 1 require_trigger = yes
                                 trigger = { and = { predicate = { compare = { left = { field = { source = static_definition name = gain_divisor context = practice_rules } } op = gt right = 0.0 } } predicate = { compare = { left = { field = { source = static_definition name = maximum_ability context = practice_rules } } op = gte right = 0.0 } } predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.projects name = work context = country } } key = practice_gain value_kind = decimal } } op = gte right = 0.0 } } } }
                                 sequence = {
-                                    set_component_field = { target = country component = dillen.country.projects field = knowledge value = { object_set = { object = { field = { source = component component = dillen.country.projects name = knowledge context = country } } key = { object_get = { object = { field = { source = component component = dillen.country.projects name = work context = country } } key = practice_category value_kind = string } } value = { binary = { left = 0.0 op = max right = { binary = { left = { field = { source = static_definition name = maximum_ability context = practice_rules } } op = min right = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.projects name = knowledge context = country } } key = { object_get = { object = { field = { source = component component = dillen.country.projects name = work context = country } } key = practice_category value_kind = string } } value_kind = decimal } } op = add right = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.projects name = work context = country } } key = practice_gain value_kind = decimal } } op = div right = { binary = { left = 1.0 op = max right = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.projects name = knowledge context = country } } key = { object_get = { object = { field = { source = component component = dillen.country.projects name = work context = country } } key = practice_category value_kind = string } } value_kind = decimal } } op = div right = { field = { source = static_definition name = gain_divisor context = practice_rules } } } } } } } } } } } } } } } } }
+                                    set_component_field = { target = country component = dillen.country.projects field = knowledge value = { object_set = { object = { field = { source = component component = dillen.country.projects name = knowledge context = country } } key = { object_get = { object = { field = { source = component component = dillen.country.projects name = work context = country } } key = practice_category value_kind = string } } value = { binary = { left = 0.0 op = max right = { binary = { left = { field = { source = static_definition name = maximum_ability context = practice_rules } } op = min right = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.projects name = knowledge context = country } } key = { object_get = { object = { field = { source = component component = dillen.country.projects name = work context = country } } key = practice_category value_kind = string } } value_kind = decimal default = 0.0 } } op = add right = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.projects name = work context = country } } key = practice_gain value_kind = decimal } } op = div right = { binary = { left = 1.0 op = max right = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.projects name = knowledge context = country } } key = { object_get = { object = { field = { source = component component = dillen.country.projects name = work context = country } } key = practice_category value_kind = string } } value_kind = decimal default = 0.0 } } op = div right = { field = { source = static_definition name = gain_divisor context = practice_rules } } } } } } } } } } } } } } } } }
                                 }
                             }
                         }

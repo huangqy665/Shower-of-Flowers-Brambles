@@ -1,0 +1,4 @@
+relation_schema = {
+    name = dillen.diplomacy.faction_modifier version = 1
+    source_type = dillen.country target_type = dillen.diplomacy.faction_pact allow_self = no
+}

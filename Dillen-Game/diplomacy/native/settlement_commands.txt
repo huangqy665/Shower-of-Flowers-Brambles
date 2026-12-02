@@ -1,0 +1,5 @@
+command = {
+    id = declare_conquer
+    trigger = { new_war_pair = yes }
+    effect = { war = { target = THIS attacker_goal = { casus_belli = conquer } } }
+}

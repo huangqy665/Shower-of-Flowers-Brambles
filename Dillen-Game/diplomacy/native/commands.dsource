@@ -22,7 +22,8 @@ operator = { name = join_attacker role = effect argument_type = boolean body = {
    scope = { root = named context = war name = existing steps = { relation = { type = dillen.war.attacker direction = outgoing } } }
    predicate = { compare = { left = { scope_value = existing } op = eq right = { scope_value = participant } } }
   } } } }
-  effects = { add_relation = { relation = dillen.war.attacker source = war target = participant } }
+  sequence = { add_relation = { relation = dillen.war.attacker source = war target = participant }
+   effect_block = { scope = { root = named context = war name = war_peer steps = { relation = { type = dillen.war.defender direction = outgoing } } } sequence = { invoke_context = { namespace = dillen.diplomacy.faction identity = pair_war_set target = participant roles = { recipient = { scope_value = war_peer } } } } } }
  } } } }
 } }
 operator = { name = can_join_defender role = predicate argument_type = boolean predicate_body = {
@@ -39,7 +40,8 @@ operator = { name = join_defender role = effect argument_type = boolean body = {
    scope = { root = named context = war name = existing steps = { relation = { type = dillen.war.defender direction = outgoing } } }
    predicate = { compare = { left = { scope_value = existing } op = eq right = { scope_value = participant } } }
   } } } }
-  effects = { add_relation = { relation = dillen.war.defender source = war target = participant } }
+  sequence = { add_relation = { relation = dillen.war.defender source = war target = participant }
+   effect_block = { scope = { root = named context = war name = war_peer steps = { relation = { type = dillen.war.attacker direction = outgoing } } } sequence = { invoke_context = { namespace = dillen.diplomacy.faction identity = pair_war_set target = participant roles = { recipient = { scope_value = war_peer } } } } } }
  } } } }
 } }
 operator = { name = can_leave role = predicate argument_type = boolean predicate_body = {
@@ -52,30 +54,38 @@ operator = { name = leave role = effect argument_type = boolean body = {
  scope = { root = current name = war } blocks = { effect_block = { scope = { root = role role = participant name = participant } minimum_matches = 1 maximum_matches = 1
  sequence = { effect_block = { scope = { root = named context = war name = departing steps = { relation = { type = dillen.war.attacker direction = outgoing } } filters = { compare = { left = { scope_value = departing } op = eq right = { scope_value = participant } } } } 
  sequence = { 
+ effect_block = { scope = { root = named context = war name = war_peer steps = { relation = { type = dillen.war.defender direction = outgoing } } } sequence = { invoke_context = { namespace = dillen.diplomacy.faction identity = pair_war_set target = departing roles = { recipient = { scope_value = war_peer } } } } }
  remove_relation = { relation = dillen.war.attacker source = war target = departing }
+ apply_effect = { library = game.diplomacy.treaty_actions operator = prune_war_goals target = war argument = yes }
  effect_block = { scope = { root = named context = war name = opponent steps = { relation = { type = dillen.war.defender direction = outgoing } } } trigger = { not = { predicate = { or = { predicate = { exists = { scope = { root = named context = departing steps = { relation = { type = dillen.war.attacker direction = incoming } } } predicate = { exists = { scope = { root = current steps = { relation = { type = dillen.war.defender direction = outgoing } } name = candidate } predicate = { compare = { left = { scope_value = candidate } op = eq right = { scope_value = opponent } } } } } } }
 predicate = { exists = { scope = { root = named context = departing steps = { relation = { type = dillen.war.defender direction = incoming } } } predicate = { exists = { scope = { root = current steps = { relation = { type = dillen.war.attacker direction = outgoing } } name = candidate } predicate = { compare = { left = { scope_value = candidate } op = eq right = { scope_value = opponent } } } } } } } } } } }
  sequence = { 
  effect_block = { scope = { root = named context = opponent name = occupied steps = { relation = { type = dillen.country.controls_region direction = outgoing } } } trigger = { exists = { scope = { root = current steps = { relation = { type = dillen.country.owns_region direction = incoming } } name = candidate } predicate = { compare = { left = { scope_value = candidate } op = eq right = { scope_value = departing } } } } }
  sequence = { 
+ invoke_context = { namespace = dillen.diplomacy.threat identity = release_seat target = opponent roles = { target = { scope_value = occupied } } }
  remove_relation = { relation = dillen.country.controls_region source = opponent target = occupied }
  add_relation = { relation = dillen.country.controls_region source = departing target = occupied } } }
  effect_block = { scope = { root = named context = departing name = occupied steps = { relation = { type = dillen.country.controls_region direction = outgoing } } } trigger = { exists = { scope = { root = current steps = { relation = { type = dillen.country.owns_region direction = incoming } } name = candidate } predicate = { compare = { left = { scope_value = candidate } op = eq right = { scope_value = opponent } } } } }
  sequence = { 
+ invoke_context = { namespace = dillen.diplomacy.threat identity = release_seat target = departing roles = { target = { scope_value = occupied } } }
  remove_relation = { relation = dillen.country.controls_region source = departing target = occupied }
  add_relation = { relation = dillen.country.controls_region source = opponent target = occupied } } } } } } }
 effect_block = { scope = { root = named context = war name = departing steps = { relation = { type = dillen.war.defender direction = outgoing } } filters = { compare = { left = { scope_value = departing } op = eq right = { scope_value = participant } } } } 
  sequence = { 
+ effect_block = { scope = { root = named context = war name = war_peer steps = { relation = { type = dillen.war.attacker direction = outgoing } } } sequence = { invoke_context = { namespace = dillen.diplomacy.faction identity = pair_war_set target = departing roles = { recipient = { scope_value = war_peer } } } } }
  remove_relation = { relation = dillen.war.defender source = war target = departing }
+ apply_effect = { library = game.diplomacy.treaty_actions operator = prune_war_goals target = war argument = yes }
  effect_block = { scope = { root = named context = war name = opponent steps = { relation = { type = dillen.war.attacker direction = outgoing } } } trigger = { not = { predicate = { or = { predicate = { exists = { scope = { root = named context = departing steps = { relation = { type = dillen.war.attacker direction = incoming } } } predicate = { exists = { scope = { root = current steps = { relation = { type = dillen.war.defender direction = outgoing } } name = candidate } predicate = { compare = { left = { scope_value = candidate } op = eq right = { scope_value = opponent } } } } } } }
 predicate = { exists = { scope = { root = named context = departing steps = { relation = { type = dillen.war.defender direction = incoming } } } predicate = { exists = { scope = { root = current steps = { relation = { type = dillen.war.attacker direction = outgoing } } name = candidate } predicate = { compare = { left = { scope_value = candidate } op = eq right = { scope_value = opponent } } } } } } } } } } }
  sequence = { 
  effect_block = { scope = { root = named context = opponent name = occupied steps = { relation = { type = dillen.country.controls_region direction = outgoing } } } trigger = { exists = { scope = { root = current steps = { relation = { type = dillen.country.owns_region direction = incoming } } name = candidate } predicate = { compare = { left = { scope_value = candidate } op = eq right = { scope_value = departing } } } } }
  sequence = { 
+ invoke_context = { namespace = dillen.diplomacy.threat identity = release_seat target = opponent roles = { target = { scope_value = occupied } } }
  remove_relation = { relation = dillen.country.controls_region source = opponent target = occupied }
  add_relation = { relation = dillen.country.controls_region source = departing target = occupied } } }
  effect_block = { scope = { root = named context = departing name = occupied steps = { relation = { type = dillen.country.controls_region direction = outgoing } } } trigger = { exists = { scope = { root = current steps = { relation = { type = dillen.country.owns_region direction = incoming } } name = candidate } predicate = { compare = { left = { scope_value = candidate } op = eq right = { scope_value = opponent } } } } }
  sequence = { 
+ invoke_context = { namespace = dillen.diplomacy.threat identity = release_seat target = departing roles = { target = { scope_value = occupied } } }
  remove_relation = { relation = dillen.country.controls_region source = departing target = occupied }
  add_relation = { relation = dillen.country.controls_region source = opponent target = occupied } } } } } } } } } }
 } }
@@ -85,19 +95,25 @@ operator = { name = peace role = effect argument_type = boolean body = {
  scope = { root = current name = war }
  sequence = { effect_block = { scope = { root = named context = war name = departing steps = { relation = { type = dillen.war.attacker direction = outgoing } } } 
  sequence = { 
+ effect_block = { scope = { root = named context = war name = war_peer steps = { relation = { type = dillen.war.defender direction = outgoing } } } sequence = { invoke_context = { namespace = dillen.diplomacy.faction identity = pair_war_set target = departing roles = { recipient = { scope_value = war_peer } } } } }
  remove_relation = { relation = dillen.war.attacker source = war target = departing }
+ apply_effect = { library = game.diplomacy.treaty_actions operator = prune_war_goals target = war argument = yes }
  effect_block = { scope = { root = named context = war name = opponent steps = { relation = { type = dillen.war.defender direction = outgoing } } } trigger = { not = { predicate = { or = { predicate = { exists = { scope = { root = named context = departing steps = { relation = { type = dillen.war.attacker direction = incoming } } } predicate = { exists = { scope = { root = current steps = { relation = { type = dillen.war.defender direction = outgoing } } name = candidate } predicate = { compare = { left = { scope_value = candidate } op = eq right = { scope_value = opponent } } } } } } }
 predicate = { exists = { scope = { root = named context = departing steps = { relation = { type = dillen.war.defender direction = incoming } } } predicate = { exists = { scope = { root = current steps = { relation = { type = dillen.war.attacker direction = outgoing } } name = candidate } predicate = { compare = { left = { scope_value = candidate } op = eq right = { scope_value = opponent } } } } } } } } } } }
  sequence = { 
  effect_block = { scope = { root = named context = opponent name = occupied steps = { relation = { type = dillen.country.controls_region direction = outgoing } } } trigger = { exists = { scope = { root = current steps = { relation = { type = dillen.country.owns_region direction = incoming } } name = candidate } predicate = { compare = { left = { scope_value = candidate } op = eq right = { scope_value = departing } } } } }
  sequence = { 
+ invoke_context = { namespace = dillen.diplomacy.threat identity = release_seat target = opponent roles = { target = { scope_value = occupied } } }
  remove_relation = { relation = dillen.country.controls_region source = opponent target = occupied }
  add_relation = { relation = dillen.country.controls_region source = departing target = occupied } } }
  effect_block = { scope = { root = named context = departing name = occupied steps = { relation = { type = dillen.country.controls_region direction = outgoing } } } trigger = { exists = { scope = { root = current steps = { relation = { type = dillen.country.owns_region direction = incoming } } name = candidate } predicate = { compare = { left = { scope_value = candidate } op = eq right = { scope_value = opponent } } } } }
  sequence = { 
+ invoke_context = { namespace = dillen.diplomacy.threat identity = release_seat target = departing roles = { target = { scope_value = occupied } } }
  remove_relation = { relation = dillen.country.controls_region source = departing target = occupied }
  add_relation = { relation = dillen.country.controls_region source = opponent target = occupied } } } } } } } effect_block = { scope = { root = named context = war name = departing steps = { relation = { type = dillen.war.defender direction = outgoing } } } 
- sequence = { remove_relation = { relation = dillen.war.defender source = war target = departing } } } }
+ sequence = { effect_block = { scope = { root = named context = war name = war_peer steps = { relation = { type = dillen.war.attacker direction = outgoing } } } sequence = { invoke_context = { namespace = dillen.diplomacy.faction identity = pair_war_set target = departing roles = { recipient = { scope_value = war_peer } } } } }
+ remove_relation = { relation = dillen.war.defender source = war target = departing }
+ apply_effect = { library = game.diplomacy.treaty_actions operator = prune_war_goals target = war argument = yes } } } }
 } }
  }
 }

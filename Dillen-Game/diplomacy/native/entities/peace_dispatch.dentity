@@ -1,0 +1,5 @@
+entity_definition = {
+    name = dillen.diplomacy.dispatch_window.runtime entity_type = dillen.diplomacy.dispatch_pair
+    instantiate_initially = no
+    components = { component = { type = dillen.diplomacy.dispatch_window schema_version = 1 } }
+}

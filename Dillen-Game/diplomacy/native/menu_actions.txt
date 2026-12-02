@@ -1,0 +1,12 @@
+menu = {
+    id = rows
+    distinct = { distinct_active = yes }
+    buy_licence = { distinct_active = yes NOT = { at_war = yes } }
+    declaration = { distinct_active = yes NOT = { at_war = yes } NOT = { allied = yes } NOT = { same_faction = yes } }
+    alliance = { distinct_active = yes NOT = { allied = yes } NOT = { both_in_factions = yes } NOT = { actor_subject = yes } NOT = { peer_not_free = yes } NOT = { actor_exile = yes } }
+    non_aggression = { distinct_active = yes NOT = { nap = yes } }
+    request_access = { distinct_active = yes NOT = { same_faction = yes } NOT = { holds_right = yes } }
+    offer_access = { distinct_active = yes NOT = { same_faction = yes } NOT = { grants_right = yes } }
+    renounce_access = { distinct_active = yes NOT = { same_faction = yes } holds_right = yes }
+    guarantee = { distinct_active = yes NOT = { issued_guarantee = yes } }
+}

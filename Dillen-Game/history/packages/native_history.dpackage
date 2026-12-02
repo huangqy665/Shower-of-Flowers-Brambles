@@ -4,7 +4,7 @@ package_manifest = {
     version_minor = 0
     version_patch = 0
     role = content
-    content_digest = "5708e035155c3dac37ece7752771995136edd64f6579d7af915c7d74ba6d5bcb"
+    content_digest = "d64783809ea63f90213efb868e055ef34e64eaedc718de7a9bd7c8ed3e55a4f1"
     load_priority = 120
     dependencies = {
         dependency = { name = dillen.unit.native minimum_major = 1 minimum_minor = 0 minimum_patch = 0 required = yes }

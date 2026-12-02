@@ -1,0 +1,5 @@
+relation_schema = {
+    name = dillen.diplomacy.expedition_unit version = 1
+    source_type = dillen.diplomacy.expedition_offer target_type = dillen.force.node
+    allow_self = no
+}

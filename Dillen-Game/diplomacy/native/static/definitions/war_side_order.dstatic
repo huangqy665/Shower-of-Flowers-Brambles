@@ -1,0 +1,34 @@
+static_definition = {
+    name = dillen.war.historical_side_order.native type = dillen.war.historical_side_order schema_version = 1
+    fields = {
+        windows = { list = {
+            item = { object = { war = China_Clique_war since = "1932.4.1" until = "1932.12.1" attackers = { list = { TIB } } defenders = { list = { CXK } } } }
+            item = { object = { war = China_Clique_war since = "1932.12.1" until = "1933.1.1" attackers = { list = { TIB } } defenders = { list = {  } } } }
+            item = { object = { war = China_Clique_war since = "1933.1.1" until = "1933.12.1" attackers = { list = { TIB } } defenders = { list = { CQM } } } }
+            item = { object = { war = China_Clique_war since = "1933.12.1" until = "1937.1.12" attackers = { list = {  } } defenders = { list = {  } } } }
+            item = { object = { war = China_Clique_war since = "1937.1.12" attackers = { list = { CXM } } defenders = { list = { SIK } } } }
+            item = { object = { war = Chinesecivilwar since = "1927.4.12" until = "1935.1.1" attackers = { list = { CHI CHN } } defenders = { list = { CHC } } } }
+            item = { object = { war = Chinesecivilwar since = "1935.1.1" until = "1936.12.12" attackers = { list = { CHI CDB } } defenders = { list = { CHC } } } }
+            item = { object = { war = Chinesecivilwar since = "1936.12.12" until = "1946.6.6" attackers = { list = {  } } defenders = { list = {  } } } }
+            item = { object = { war = Chinesecivilwar since = "1946.6.6" until = "1946.8.1" attackers = { list = { CHI CSX CSY CYN CGX } } defenders = { list = { CHC } } } }
+            item = { object = { war = Chinesecivilwar since = "1946.8.1" until = "1948.10.5" attackers = { list = { CHI CSX CSY CYN CGX CQM CNM } } defenders = { list = { CHC } } } }
+            item = { object = { war = Chinesecivilwar since = "1948.10.5" until = "1949.10.1" attackers = { list = { CHI CSY CYN CGX CQM CNM } } defenders = { list = { CHC } } } }
+            item = { object = { war = Chinesecivilwar since = "1949.10.1" until = "1949.12.9" attackers = { list = { CHI CSY CYN CGX CQM CNM } } defenders = { list = { PRC } } } }
+            item = { object = { war = Chinesecivilwar since = "1949.12.9" attackers = { list = { CHI CSY CGX CQM CNM } } defenders = { list = { PRC } } } }
+            item = { object = { war = KORcivilwar since = "1950.6.25" until = "1950.9.15" attackers = { list = { PRK } } defenders = { list = { KOR USA } } } }
+            item = { object = { war = KORcivilwar since = "1950.9.15" until = "1950.9.28" attackers = { list = { PRK } } defenders = { list = { KOR USA ENG FRA } } } }
+            item = { object = { war = KORcivilwar since = "1950.9.28" until = "1953.7.25" attackers = { list = { PRK PRC } } defenders = { list = { KOR USA ENG FRA } } } }
+            item = { object = { war = KORcivilwar since = "1953.7.25" attackers = { list = {  } } defenders = { list = {  } } } }
+            item = { object = { war = Scenario since = "1944.4.16" until = "1944.12.10" attackers = { list = { JAP } } defenders = { list = { ROC } } } }
+            item = { object = { war = Scenario since = "1944.12.10" attackers = { list = {  } } defenders = { list = {  } } } }
+            item = { object = { war = SinoJapaneseWar since = "1932.2.15" until = "1937.7.7" attackers = { list = { JAP MAN CJD } } defenders = { list = { CHC CHA } } } }
+            item = { object = { war = SinoJapaneseWar since = "1937.7.7" until = "1937.12.13" attackers = { list = { JAP MAN CJD MEB } } defenders = { list = { CHC CHA CHI CGX CSX CSC CQM CNM CYN CSY CSD CJC } } } }
+            item = { object = { war = SinoJapaneseWar since = "1937.12.13" until = "1937.12.14" attackers = { list = { JAP MAN CJD MEB CJS } } defenders = { list = { CHC CHA CHI CGX CSX CSC CQM CNM CYN CSY CSD CJC } } } }
+            item = { object = { war = SinoJapaneseWar since = "1937.12.14" until = "1937.12.15" attackers = { list = { JAP MAN MEB CJS CHB } } defenders = { list = { CHC CHA CHI CGX CSX CSC CQM CNM CYN CSY CSD CJC } } } }
+            item = { object = { war = SinoJapaneseWar since = "1937.12.15" until = "1940.3.30" attackers = { list = { JAP MAN MEB CJS CHB CJB } } defenders = { list = { CHC CHA CHI CGX CSX CSC CQM CNM CYN CSY CSD CJC } } } }
+            item = { object = { war = SinoJapaneseWar since = "1940.3.30" until = "1945.9.9" attackers = { list = { JAP MAN MEB CJB WJW } } defenders = { list = { CHC CHA CHI CGX CSX CSC CQM CNM CYN CSY CSD CJC } } } }
+            item = { object = { war = SinoJapaneseWar since = "1945.9.9" attackers = { list = { CJB WJW } } defenders = { list = { CHA CSC CQM CNM CSY CSD CJC } } } }
+            item = { object = { war = WWIII since = "1965.12.31" attackers = { list = { ENG USA DFR BEL HOL FRA LUX } } defenders = { list = { SOV POL DDR CZE } } } }
+        } }
+    }
+}

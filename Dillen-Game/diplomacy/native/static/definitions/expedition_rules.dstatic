@@ -1,0 +1,4 @@
+static_definition = {
+    name = dillen.diplomacy.expedition_rules.native type = dillen.diplomacy.expedition_rules schema_version = 1
+    fields = { influence = 1.0 return_days = 30 reclaim_display_days = 30 }
+}

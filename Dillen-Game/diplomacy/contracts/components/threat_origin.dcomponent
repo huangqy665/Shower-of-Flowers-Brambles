@@ -1,0 +1,12 @@
+component_schema = {
+    name = dillen.diplomacy.threat_origin version = 1
+    fields = {
+        field = { name = seat kind = integer required = yes default = 0 }
+        field = { name = first_declaration kind = integer required = yes default = 0 }
+        field = { name = origin_units kind = integer required = yes default = -1 }
+        field = { name = seed_units kind = integer required = yes default = -1 }
+        field = { name = impact_evidenced kind = boolean required = yes default = no }
+        field = { name = resistance_evidenced kind = boolean required = yes default = no }
+        field = { name = history_milli kind = integer }
+    }
+}

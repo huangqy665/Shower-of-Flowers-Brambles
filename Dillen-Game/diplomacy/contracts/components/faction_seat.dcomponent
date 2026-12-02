@@ -1,0 +1,8 @@
+component_schema = {
+    name = dillen.diplomacy.faction_seat version = 1
+    fields = {
+        field = { name = generation kind = integer required = yes default = 0 }
+        field = { name = last_pact_day kind = integer required = yes default = -1 }
+        field = { name = upkeep_due kind = decimal required = yes default = 0.0 minimum_number = 0 }
+    }
+}

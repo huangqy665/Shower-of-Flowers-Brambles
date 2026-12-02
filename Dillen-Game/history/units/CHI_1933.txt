@@ -257,7 +257,7 @@ theatre = {
 	}
 	corps = {
 		name = "新编第1军"
-		location = 5435·
+		location = 5435
 		regiment = { type = hq_brigade name = "新编第1军军部" historical_model = 1 }
 		division= {
 			name = "新编第1旅"
@@ -631,7 +631,7 @@ theatre = {
 			regiment = { type = hq_brigade name = "第16路军总指挥部部" historical_model = 0 }
 			corps = {
 				name = "第30军"
-				location = 5435·
+				location = 5435
 				regiment = { type = hq_brigade name = "第30军军部" historical_model = 1 }
 				division= {
 					name = "第30师"
@@ -995,7 +995,6 @@ theatre = {
 			regiment = { type = infantry_brigade experience = 10 historical_model = 0 }
 		}
 	}
-}
 	navy = {
 		name = "第1舰队"
 		base = 5621

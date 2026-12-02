@@ -11,5 +11,14 @@ component_schema = {
         field = { name = maximum_ratio kind = decimal required = yes default = 1.4 }
         field = { name = initialization_ratio kind = decimal }
         field = { name = sources kind = list required = yes default = { list = {} } }
+        field = { name = history_amounts kind = object required = yes default = { object = {} } }
+        field = { name = oob_part_count kind = integer }
+        field = { name = oob_typed_count kind = integer }
+        field = { name = oob_known_required kind = decimal }
+        field = { name = oob_raw_required kind = decimal }
+        field = { name = oob_lent_in_faction kind = boolean required = yes default = no }
+        field = { name = pool_status kind = string required = yes default = not_computed }
+        field = { name = startup_theatre_part_count kind = integer }
+        field = { name = startup_theatre_required kind = decimal }
     }
 }

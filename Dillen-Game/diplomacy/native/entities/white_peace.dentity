@@ -1,0 +1,5 @@
+entity_definition = {
+    name = dillen.diplomacy.white_peace.runtime entity_type = dillen.diplomacy.white_peace
+    instantiate_initially = no
+    components = { component = { type = dillen.diplomacy.white_peace_state schema_version = 1 } }
+}

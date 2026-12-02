@@ -1,0 +1,16 @@
+component_schema = {
+    name = dillen.diplomacy.lend_lease_terms version = 1
+    fields = {
+        field = { name = order_key kind = integer required = yes default = 0 }
+        field = { name = active kind = boolean required = yes default = no }
+        field = { name = weight kind = integer minimum_number = 0 required = yes default = 500 }
+        field = { name = effectiveness_milli kind = integer minimum_number = 0 maximum_number = 1000 required = yes default = 0 }
+        field = { name = checked_units kind = integer required = yes default = -1 }
+        field = { name = pending_milli kind = integer minimum_number = 0 required = yes default = 0 }
+        field = { name = last_sent_milli kind = integer minimum_number = 0 required = yes default = 0 }
+        field = { name = last_give_day kind = integer required = yes default = -1 }
+        field = { name = remove_requested_units kind = integer required = yes default = -1 }
+        field = { name = end_key kind = string }
+        field = { name = ended_units kind = integer required = yes default = -1 }
+    }
+}

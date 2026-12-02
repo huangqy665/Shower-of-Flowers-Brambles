@@ -1,0 +1,4 @@
+entity_definition = {
+    name = dillen.diplomacy.licence.runtime entity_type = dillen.diplomacy.licence instantiate_initially = no
+    components = { component = { type = dillen.diplomacy.licence_terms schema_version = 1 } }
+}

@@ -1,0 +1,21 @@
+source_layout = {
+    binding = {
+        name = game.events.chi_opening
+        pattern = SF_Introduction.txt pattern_alias = events/SF_Introduction.txt
+        content_type = game.event_text mode = document text_encoding = UTF-8
+        priority = 10 operators_from = game.events
+        interaction = {
+            namespace = dillen.events item_path = country_event identity = field:id
+            subject_type = dillen.country
+            subject_guard_component = dillen.country.lifecycle subject_guard_field = active
+            context_role = { name = action_source entity_type = dillen.country cardinality = zero_or_one missing = missing }
+            context_role = { name = action_recipient entity_type = dillen.country cardinality = zero_or_one missing = missing }
+            context_role = { name = world entity_type = dillen.world.state cardinality = exactly_one missing = fault }
+            predicate = trigger commit_predicate = trigger
+            unguarded_invocation_field = is_triggered_only unguarded_invocation_value = yes
+            effect = immediate effect = effect
+            choice = option choice_identity = field:option_id choice_data = name choice_data = ai_chance
+            logical_all = and logical_any = or logical_none = not case_insensitive = yes
+        }
+    }
+}

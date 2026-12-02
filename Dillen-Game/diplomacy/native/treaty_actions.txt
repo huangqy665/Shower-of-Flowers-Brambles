@@ -1,0 +1,57 @@
+selection = {
+    id = rows
+    distinct = { menu_row = distinct }
+    cancel_nap = { menu_row = distinct linked_nap = yes }
+    declare_war = { menu_row = declaration }
+    declare_limited_war = { menu_row = declaration faction_rule = limited_war }
+    call_ally = { menu_row = distinct callable_limited_enemy = yes }
+    add_war_goal = { menu_row = distinct enemies = yes }
+    peace = { menu_row = distinct enemies = yes }
+    add_barbarossa_war_goal = { historic_goal_choice = barbarossa_war_goal }
+    add_china_war_goal = { historic_goal_choice = china_war_goal }
+}
+
+signatories = {
+    id = signed_nap
+    recorded = { dated_nap = recorded }
+    too_soon = { dated_nap = too_soon }
+    first_can_break = { dated_nap = first }
+    second_can_break = { dated_nap = second }
+}
+
+cancellation = {
+    id = cancel_nap
+    legal = { menu_row = distinct bilateral_nap = yes NOT = { enemies = yes } can_spend_influence = 1.0 }
+    age = { may_break_from_either_end = yes }
+    trigger = {
+        menu_row = distinct bilateral_nap = yes NOT = { enemies = yes }
+        can_spend_influence = 1.0 may_break_from_either_end = yes
+        outward_dispatch_bound = yes inward_standing_bound = yes diplomat_available = yes
+        OR = { nap_map_spread_empty = yes projected_nap_threat = yes }
+    }
+    effect = { settle_nap_threat = yes end_dated_nap = yes spend_influence = 1.0 shift_standing = -30.0 mark_sent_hours = 168 }
+}
+
+goal = {
+    id = add_barbarossa_war_goal
+    choice = { bound_goal_war = yes historic_goal_choice = barbarossa_war_goal }
+    trigger = { bound_goal_war = yes historic_goal_choice = barbarossa_war_goal pair_goal_ready = yes outward_dispatch_bound = yes diplomat_available = yes }
+    effect = { append_selected_goal = barbarossa_war_goal mark_sent_hours = 168 }
+}
+goal = {
+    id = add_china_war_goal
+    choice = { bound_goal_war = yes historic_goal_choice = china_war_goal }
+    trigger = { bound_goal_war = yes historic_goal_choice = china_war_goal pair_goal_ready = yes outward_dispatch_bound = yes diplomat_available = yes }
+    effect = { append_selected_goal = china_war_goal mark_sent_hours = 168 }
+}
+
+maintenance = {
+    id = measure_naps
+    trigger = { initialized_clock = yes }
+    effect = { sample_due_naps = yes }
+}
+maintenance = {
+    id = expire_naps
+    trigger = { initialized_clock = yes }
+    effect = { expire_naps = yes }
+}

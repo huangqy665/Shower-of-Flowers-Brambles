@@ -1,0 +1,78 @@
+facts = {
+    id = country
+    leads = { first_seat = yes }
+    unaffiliated = { known_unaffiliated = yes }
+    major = { is_major = yes }
+}
+
+selector = {
+    id = rows
+    invite_faction = { live_pair = yes actor_leads = yes other_unaffiliated = yes }
+    join_faction = { live_pair = yes actor_unaffiliated = yes other_leads = yes }
+    start_align = { live_pair = yes not_running_pair = align actor_unaffiliated = yes peace_between = yes actor_free = yes }
+    stop_align = { live_pair = yes running_pair = align }
+    start_influence = { live_pair = yes peace_between = yes other_unaffiliated = yes other_free = yes is_major = yes actor_in_faction = yes both_own_land = yes not_running_pair = influence }
+    stop_influence = { live_pair = yes peace_between = yes other_unaffiliated = yes other_free = yes is_major = yes actor_in_faction = yes both_own_land = yes ongoing_influence_modifier = yes }
+}
+
+admission = {
+    id = admission
+    valid = { live_pair = yes both_at_home = yes actor_unaffiliated = yes other_leads = yes frozen_other_faction = yes actor_not_at_war_with_camp = yes }
+    selectable = { live_pair = yes both_at_home = yes actor_unaffiliated = yes other_leads = yes frozen_other_faction = yes actor_not_at_war_with_camp = yes neutrality_within_limit = 25.0 within_join_distance = yes }
+    settleable = { live_pair = yes both_at_home = yes actor_unaffiliated = yes other_leads = yes frozen_other_faction = yes actor_not_at_war_with_camp = yes known_join_obligations = yes }
+}
+
+proposal = {
+    id = invite_faction
+    eligible = { listed_invite_faction = yes }
+    trigger = { listed_invite_faction = yes frozen_actor_faction = yes other_free = yes can_spend_influence = 0.0 diplomat_available = yes no_membership_offer = yes invite_terms = yes }
+    effect = { issue_membership_offer = invite_faction }
+}
+proposal = {
+    id = join_faction
+    eligible = { listed_join_faction = yes }
+    trigger = { listed_join_faction = yes frozen_other_faction = yes other_free = yes can_spend_influence = 0.0 diplomat_available = yes no_membership_offer = yes join_terms = yes }
+    effect = { issue_membership_offer = join_faction }
+}
+
+start = {
+    id = start_align
+    eligible = { listed_start_align = yes }
+    trigger = { listed_start_align = yes both_own_land = yes other_free = yes other_leads = yes frozen_other_faction = yes actor_not_at_war_with_camp = yes can_give_actor_modifier = yes can_spend_influence = 1.0 diplomat_available = yes }
+    effect = { make_pact = align spend_influence = 1.0 stamp_direct_diplomat = yes }
+}
+stop = {
+    id = stop_align
+    eligible = { listed_stop_align = yes }
+    trigger = { listed_stop_align = yes actor_unaffiliated = yes actor_free = yes other_free = yes both_own_land = yes frozen_other_faction = yes selected_pact = align selected_actor_modifier = yes can_spend_influence = 1.0 diplomat_available = yes }
+    effect = { stop_selected_pact = yes stamp_direct_diplomat = yes }
+}
+start = {
+    id = start_influence
+    eligible = { listed_start_influence = yes }
+    trigger = { listed_start_influence = yes actor_free = yes frozen_actor_faction = yes other_not_at_war_with_camp = yes can_give_other_modifier = yes no_parallel_influencer = yes can_spend_influence = 3.0 diplomat_available = yes }
+    effect = { make_pact = influence spend_influence = 3.0 stamp_direct_diplomat = yes }
+}
+stop = {
+    id = stop_influence
+    eligible = { listed_stop_influence = yes }
+    trigger = { listed_stop_influence = yes actor_free = yes frozen_actor_faction = yes other_not_at_war_with_camp = yes selected_pact = influence selected_other_modifier = yes diplomat_available = yes }
+    effect = { stop_selected_pact = yes stamp_direct_diplomat = yes }
+}
+
+response = {
+    id = respond
+    trigger = { faction_letter = yes is_recipient = yes }
+    can_accept = { faction_letter = yes is_recipient = yes can_admit_from_letter = yes }
+    option = { option_id = accept admit_letter = yes }
+    option = { option_id = reject decline_letter = yes }
+}
+
+sweep_terms = { id = inherited_wars known = { sweep_inputs = yes } }
+war_pair = {
+    id = pair_war_set
+    trigger = { distinct_pair = yes opposed_war_pair = yes }
+    inheritance_known = { enemy_impact_known = yes }
+    effect = { end_pair_influences = yes }
+}
+maintenance = { id = pacts_daily trigger = { day_due = yes } effect = { maintain_faction_pacts = yes } }

@@ -1,0 +1,11 @@
+component_schema = {
+    name = dillen.diplomacy.war_call version = 1
+    fields = {
+        field = { name = conflict kind = reference reference_kind = entity reference_type = dillen.war }
+        field = { name = versus kind = reference reference_kind = entity reference_type = dillen.country }
+        field = { name = automatic kind = boolean required = yes default = no }
+        field = { name = value kind = boolean required = yes default = no }
+        field = { name = queued_units kind = integer required = yes default = -1 }
+        field = { name = dialog_until kind = integer required = yes default = -1 }
+    }
+}

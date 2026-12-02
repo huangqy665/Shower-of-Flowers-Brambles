@@ -1,0 +1,18 @@
+component_schema = {
+    name = dillen.diplomacy.offer_state version = 1
+    fields = {
+        field = { name = kind kind = string required = yes }
+        field = { name = status kind = string required = yes default = pending }
+        field = { name = created_units kind = integer required = yes default = -1 }
+        field = { name = answered_units kind = integer required = yes default = -1 }
+        field = { name = expired_units kind = integer required = yes default = -1 }
+        field = { name = influence_paid kind = decimal required = yes default = 0.0 minimum_number = 0 }
+        field = { name = relation_result kind = string required = yes default = not_settled }
+        field = { name = relation_delta kind = decimal }
+        field = { name = relation_before kind = decimal }
+        field = { name = relation_after kind = decimal }
+        field = { name = ai_rule kind = string required = yes default = not_scored }
+        field = { name = ai_score kind = integer }
+        field = { name = ai_roll kind = integer }
+    }
+}

@@ -1,0 +1,8 @@
+entity_definition = {
+    name = dillen.diplomacy.war_call.runtime entity_type = dillen.diplomacy.offer
+    instantiate_initially = no
+    components = {
+        component = { type = dillen.diplomacy.offer_state schema_version = 1 fields = { kind = call_ally } }
+        component = { type = dillen.diplomacy.war_call schema_version = 1 }
+    }
+}

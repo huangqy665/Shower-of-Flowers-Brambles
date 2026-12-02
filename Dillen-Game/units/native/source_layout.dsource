@@ -68,6 +68,12 @@ source_layout = {
   pattern_alias = "tactical_bomber.txt"
   pattern_alias = "torpedo_boat.txt"
   pattern_alias = "transport_plane.txt"
+  pattern_alias = "Gurkha_brigade.txt"
+  pattern_alias = "armored_car_brigade.txt"
+  pattern_alias = "engineer_brigade.txt"
+  pattern_alias = "light_armor_brigade.txt"
+  pattern_alias = "marine_brigade.txt"
+  pattern_alias = "motorized_brigade.txt"
   mode = document_or_tokens text_encoding = GBK unavailable_structure = report
   definition = {
    type = dillen.unit.definition schema_version = 1 item_path = .

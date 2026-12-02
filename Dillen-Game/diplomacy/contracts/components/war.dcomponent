@@ -3,5 +3,6 @@ component_schema = {
  fields = {
   field = { name = key kind = string required = yes }
   field = { name = values kind = object required = yes default = { object = {} } }
+  field = { name = history_goals kind = list list_element_kind = object required = yes default = { list = {} } }
  }
 }

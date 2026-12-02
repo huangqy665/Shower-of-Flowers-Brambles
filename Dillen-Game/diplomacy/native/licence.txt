@@ -1,0 +1,16 @@
+purchase = {
+    id = compose
+    is_triggered_only = yes
+}
+purchase = {
+    id = order
+    trigger = { economic_pair = yes pair_at_peace = yes economic_clock = yes diplomat_available = yes can_spend_influence = 1.0 }
+    is_triggered_only = yes
+    eligible = { economic_pair = yes pair_at_peace = yes economic_clock = yes diplomat_available = yes can_spend_influence = 1.0 }
+}
+reply = {
+    id = respond
+    trigger = { licence_recipient = yes }
+    option = { option_id = accept answer_licence = yes }
+    option = { option_id = reject answer_licence = no }
+}

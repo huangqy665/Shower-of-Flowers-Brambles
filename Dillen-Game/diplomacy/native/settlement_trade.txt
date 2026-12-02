@@ -1,0 +1,5 @@
+command = {
+    id = settle_land_cash_day
+    trigger = { cleared_route = yes }
+    effect = { settle_goods = yes }
+}

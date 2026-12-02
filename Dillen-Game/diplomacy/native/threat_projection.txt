@@ -1,0 +1,18 @@
+profile = { id = profile impact = { impact_inputs = yes } resistance = { resistance_inputs = yes } }
+initializer = { id = initialize trigger = { at_start = yes } effect = { capture_opening = yes } }
+country_phase = { id = initialize_column invoke = explicit effect = { prepare_seed_column = yes } }
+column = { id = seed ready = { can_seed_column = yes } effect = { seed_column = yes } }
+seat_hook = { id = release_seat trigger = { releasing_control_edge = yes } effect = { forget_released_seat = yes } }
+seat_hook = { id = declare_seat trigger = { declaring_capital_edge = yes } effect = { record_declared_seat = yes } }
+
+spread = {
+    id = embargo
+    ready = { sample_ready = 1000 }
+    option = { option_id = add settle_sample = 1000 }
+    option = { option_id = take settle_sample = -1000 }
+}
+spread = {
+    id = leave_nap
+    ready = { sample_ready = 5000 }
+    option = { option_id = add settle_sample = 5000 }
+}

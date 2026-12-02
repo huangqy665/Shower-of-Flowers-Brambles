@@ -1,0 +1,16 @@
+command = {
+    id = dissolve_alliance
+    trigger = { independent_peacetime_allies = yes outward_dispatch_bound = yes inward_standing_bound = yes diplomat_available = yes can_spend_influence = 1.0 }
+    effect = { end_alliance = yes spend_influence = 1.0 shift_standing = -50.0 shift_standing = -30.0 mark_sent_hours = 168 }
+}
+command = {
+    id = renounce_access
+    trigger = { may_renounce = yes roster_clear = yes outward_dispatch_bound = yes inward_standing_bound = yes diplomat_available = yes can_spend_influence = 1.0 }
+    effect = { remove_own_right = yes shift_standing = -10.0 mark_sent_hours = 168 }
+}
+grant = {
+    id = guarantee
+    faction_wide = { faction_guarantees_together = yes }
+    trigger = { guarantee_pair = yes guarantee_roster_known = yes outward_dispatch_bound = yes diplomat_available = yes can_spend_influence = 5.0 }
+    effect = { issue_guarantee = yes spend_influence = 5.0 mark_sent_hours = 168 }
+}

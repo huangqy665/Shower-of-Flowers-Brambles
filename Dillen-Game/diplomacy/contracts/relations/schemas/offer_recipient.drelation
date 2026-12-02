@@ -1,0 +1,4 @@
+relation_schema = {
+    name = dillen.diplomacy.offer_recipient version = 1
+    source_type = dillen.diplomacy.offer target_type = dillen.country allow_self = no
+}

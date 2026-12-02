@@ -1,0 +1,18 @@
+pair = {
+    id = rows bound = { pair_bound = yes }
+    send = { pair_bound = yes clock_ready = yes can_afford = yes diplomat_available = yes }
+    give_back = { pair_bound = yes holds_inward = yes }
+    retrieve = { pair_bound = yes holds_outward = yes }
+}
+command = {
+    id = send trigger = { pair_bound = yes clock_ready = yes can_afford = yes diplomat_available = yes send_selected = yes }
+    effect = { offer_unit = yes record_dispatch = yes verify_dispatch = yes }
+}
+command = { id = return trigger = { clock_ready = yes return_selected = yes } effect = { book_return = yes } }
+command = { id = reclaim trigger = { clock_ready = yes reclaim_selected = yes } effect = { book_reclaim = yes } }
+reply = {
+    id = respond trigger = { clock_ready = yes pending_reply = yes } can_accept = { clock_ready = yes transferable = yes }
+    option = { option_id = accept accept_unit = yes }
+    option = { option_id = reject reject_unit = yes }
+}
+pulse = { id = daily trigger = { clock_ready = yes } effect = { advance_hosts = yes } }

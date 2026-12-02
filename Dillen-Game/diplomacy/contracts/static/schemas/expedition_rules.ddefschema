@@ -1,0 +1,8 @@
+static_definition_schema = {
+    name = dillen.diplomacy.expedition_rules version = 1
+    fields = {
+        field = { name = influence kind = decimal required = yes minimum_number = 0 }
+        field = { name = return_days kind = integer required = yes minimum_number = 0 }
+        field = { name = reclaim_display_days kind = integer required = yes minimum_number = 0 }
+    }
+}

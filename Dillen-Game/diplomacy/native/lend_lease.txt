@@ -1,0 +1,101 @@
+selection = {
+    id = rows
+    bound = { economic_pair = yes }
+    request_lend_lease = { economic_pair = yes row_for = request_lend_lease }
+    cancel_lend_lease = { economic_pair = yes row_for = cancel_lend_lease }
+    offer_lend_lease = { economic_pair = yes row_for = offer_lend_lease }
+    stop_lend_lease = { economic_pair = yes row_for = stop_lend_lease }
+    overland = { ll_neighbour = yes }
+    same_continent = { ll_continent = yes }
+    sea_ports = { ll_ports = yes }
+    check = { land_lease_check = yes }
+    definite_refusal = { certain_refusal = yes }
+    new_giving = { unoffered = yes }
+    has_gift = { standing_gift = yes }
+}
+
+action = {
+    id = request_lend_lease
+    trigger = { visible_request_lend_lease = yes economic_clock = yes diplomat_available = yes may_request_lend_lease = yes can_spend_influence = 0.0 }
+    effect = { send_gift_question = request_lend_lease record_dispatch = yes }
+}
+
+action = {
+    id = cancel_lend_lease
+    trigger = { visible_cancel_lend_lease = yes economic_clock = yes diplomat_available = yes }
+    effect = { end_gift = cancel_lend_lease issue_economic_notice = cancel_lend_lease record_dispatch = yes }
+}
+
+action = {
+    id = offer_lend_lease
+    trigger = { visible_offer_lend_lease = yes economic_clock = yes diplomat_available = yes may_offer_lend_lease = yes }
+    effect = { send_gift_question = offer_lend_lease record_dispatch = yes }
+}
+
+action = {
+    id = stop_lend_lease
+    trigger = { visible_stop_lend_lease = yes economic_clock = yes }
+    effect = { end_gift = stop_lend_lease issue_economic_notice = stop_lend_lease record_dispatch = yes }
+}
+
+reply = {
+    id = respond
+    trigger = { ll_pending = yes is_recipient = yes economic_clock = yes }
+    can_accept = { ll_pending = yes is_recipient = yes economic_clock = yes accept_still_valid = yes }
+    option = { option_id = accept accept_gift = yes finish_reply = accepted }
+    option = { option_id = reject finish_reply = rejected }
+}
+
+clock_pass = {
+    id = remember_capital
+    trigger = { economic_clock = yes can_remember_capital = yes }
+    effect = { remember_history_capital = yes }
+}
+
+clock_pass = {
+    id = hourly
+    trigger = { economic_clock = yes has_received_agreement = yes }
+    effect = { refresh_receipts_hour = yes }
+}
+
+clock_pass = {
+    id = refresh_limit
+    trigger = { economic_clock = yes has_slider_basis = yes }
+    effect = { update_slider_cap = yes }
+}
+
+ai_reply = {
+    id = answer_known_ai
+    trigger = { economic_ai_recipient = yes known_lease_ai = yes }
+    effect = { reply_from_score = yes }
+}
+
+clock_pass = {
+    id = select_fear
+    trigger = { economic_clock = yes can_select_fear = yes }
+    effect = { capture_fear_candidates = yes }
+}
+
+clock_pass = {
+    id = refresh_neutrality
+    trigger = { economic_clock = yes can_refresh_neutrality = yes }
+    effect = { record_effective_neutrality = yes }
+}
+
+clock_pass = {
+    id = drain_removals
+    trigger = { economic_clock = yes has_queued_removal = yes }
+    effect = { drain_refused_receipts = yes }
+}
+
+clock_pass = {
+    id = receive_day
+    trigger = { economic_clock = yes can_receive_today = yes }
+    effect = { receive_after_cap = yes }
+}
+
+clock_pass = {
+    id = give_day
+    trigger = { economic_clock = yes can_give_today = yes }
+    effect = { give_before_spending = yes }
+}

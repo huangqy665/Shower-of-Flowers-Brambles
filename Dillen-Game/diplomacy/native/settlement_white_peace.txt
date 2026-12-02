@@ -1,0 +1,13 @@
+pair = { id = terms eligible = { white_terms = yes } }
+proposal = {
+    id = propose
+    trigger = { terms_still_white = yes dispatch_available = yes }
+    effect = { issue_white_peace = yes }
+}
+response = {
+    id = respond
+    trigger = { bound_pending = yes }
+    can_accept = { bound_pending = yes terms_still_white_on_reply = yes }
+    option = { option_id = accept settle_white_peace = yes }
+    option = { option_id = reject decline_white_peace = yes }
+}

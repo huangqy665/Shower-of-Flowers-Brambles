@@ -1,0 +1,9 @@
+component_schema = {
+    name = dillen.diplomacy.economic_threat version = 1
+    fields = {
+        field = { name = felt_milli kind = object required = yes default = { object = {} } }
+        field = { name = spread_milli kind = object required = yes default = { object = {} } }
+        field = { name = spread_units kind = integer required = yes default = -1 }
+        field = { name = spread_capital kind = reference reference_kind = entity reference_type = dillen.map.region }
+    }
+}

@@ -1,0 +1,100 @@
+source_layout = {
+    binding = {
+        name = game.diplomacy.settlement_trade pattern = settlement_trade.txt
+        content_type = game.commands mode = document text_encoding = UTF-8
+        interaction = {
+            namespace = dillen.diplomacy.settlement item_path = command identity = field:id subject_type = dillen.country
+            context_role = { name = route entity_type = dillen.diplomacy.trade_route cardinality = exactly_one missing = fault }
+            predicate = trigger commit_predicate = trigger effect = effect
+        }
+        operator = { name = cleared_route role = predicate argument_type = boolean predicate_body = {
+            exists = { scope = { root = current name = sender } predicate = {
+                exists = { scope = { root = role role = route name = route } predicate = { and = {
+                    predicate = { compare = { left = "$argument" op = eq right = yes } }
+                    predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.trade_terms name = active context = route } } op = eq right = yes } }
+                    predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.trade_terms name = cleared_land_cash_day context = route } } op = gt right = { field = { source = component component = dillen.diplomacy.trade_terms name = last_attempt_day context = route } } } }
+                    predicate = { exists = {
+                        scope = { root = component_owners type = dillen.world.clock name = clock }
+                        predicate = { and = {
+                            predicate = { compare = { left = { field = { source = component component = dillen.world.clock name = initialized context = clock } } op = eq right = yes } }
+                            predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.trade_terms name = cleared_land_cash_day context = route } } op = eq right = { floor = { binary = { left = { binary = { left = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = clock } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = clock } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = clock } } } } op = mul right = 1.0 } } op = div right = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } } } } } }
+                        } }
+                    } }
+                    predicate = { compare = { left = { aggregate = { reduce = count missing = fault scope = { root = named context = route name = country steps = { relation = { type = dillen.diplomacy.trade_from direction = outgoing } } } } } op = eq right = 1 } }
+                    predicate = { exists = { scope = { root = named context = route name = owner steps = { relation = { type = dillen.diplomacy.trade_from direction = outgoing } } }
+                        predicate = { compare = { left = { scope_value = sender } op = eq right = { scope_value = owner } } }
+                    } }
+                    predicate = { compare = { left = { aggregate = { reduce = count missing = fault scope = { root = named context = route name = country steps = { relation = { type = dillen.diplomacy.trade_to direction = outgoing } } } } } op = eq right = 1 } }
+                    predicate = { exists = { scope = { root = named context = route name = receiver steps = { relation = { type = dillen.diplomacy.trade_to direction = outgoing } } } predicate = { and = {
+                    predicate = { compare = { left = { scope_value = sender } op = ne right = { scope_value = receiver } } }
+                    predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = sender } } op = eq right = yes } }
+                    predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = government_in_exile context = sender } } op = eq right = no } }
+                    predicate = { compare = { left = { field = { source = component component = dillen.country.identity name = source_tag context = sender } } op = ne right = REB } }
+                    predicate = { not = { predicate = { exists = {
+                        scope = { root = named context = sender steps = { relation = { types = { dillen.war.attacker dillen.war.defender } direction = incoming } } }
+                        predicate = { and = {
+                            predicate = { exists = { scope = { root = current steps = { relation = { type = dillen.war.attacker direction = outgoing } } } } }
+                            predicate = { exists = { scope = { root = current steps = { relation = { type = dillen.war.defender direction = outgoing } } } } }
+                        } }
+                    } } } }
+                    predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = receiver } } op = eq right = yes } }
+                    predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = government_in_exile context = receiver } } op = eq right = no } }
+                    predicate = { compare = { left = { field = { source = component component = dillen.country.identity name = source_tag context = receiver } } op = ne right = REB } }
+                    predicate = { not = { predicate = { exists = {
+                        scope = { root = named context = receiver steps = { relation = { types = { dillen.war.attacker dillen.war.defender } direction = incoming } } }
+                        predicate = { and = {
+                            predicate = { exists = { scope = { root = current steps = { relation = { type = dillen.war.attacker direction = outgoing } } } } }
+                            predicate = { exists = { scope = { root = current steps = { relation = { type = dillen.war.defender direction = outgoing } } } } }
+                        } }
+                    } } } }
+                    predicate = { compare = { left = { aggregate = { reduce = count missing = fault scope = { root = collection collection = { field = { source = component component = dillen.diplomacy.trade_terms name = trade_from context = route } } } } } op = eq right = 7 } }
+                    predicate = { compare = { left = { aggregate = { reduce = count missing = fault scope = { root = collection collection = { field = { source = component component = dillen.diplomacy.trade_terms name = trade_to context = route } } } } } op = eq right = 7 } }
+                    predicate = { all = { scope = { root = collection name = good collection = { list = { item = supplies item = fuel item = money item = crude_oil item = metal item = energy item = rare_materials } } } predicate = { and = {
+                        predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.diplomacy.trade_terms name = trade_from context = route } } key = { object_get = { object = { scope_value = good } key = value value_kind = string } } } } op = eq right = yes } }
+                        predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.diplomacy.trade_terms name = trade_from context = route } } key = { object_get = { object = { scope_value = good } key = value value_kind = string } } value_kind = decimal } } op = gte right = 0.0 } }
+                        predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.diplomacy.trade_terms name = trade_to context = route } } key = { object_get = { object = { scope_value = good } key = value value_kind = string } } } } op = eq right = yes } }
+                        predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.diplomacy.trade_terms name = trade_to context = route } } key = { object_get = { object = { scope_value = good } key = value value_kind = string } } value_kind = decimal } } op = gte right = 0.0 } }
+                        predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.stockpiles name = amounts context = sender } } key = { object_get = { object = { scope_value = good } key = value value_kind = string } } } } op = eq right = yes } }
+                        predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.stockpiles name = amounts context = receiver } } key = { object_get = { object = { scope_value = good } key = value value_kind = string } } } } op = eq right = yes } }
+                    } } } }
+                    } } } }
+                } } }
+            } }
+        } }
+        operator = { name = settle_goods role = effect argument_type = boolean body = {
+            scope = { root = current name = sender }
+            sequence = { effect_block = {
+                scope = { root = role role = route name = route } minimum_matches = 1 maximum_matches = 1
+                sequence = { effect_block = {
+                    scope = { root = named context = route name = receiver steps = { relation = { type = dillen.diplomacy.trade_to direction = outgoing } } } minimum_matches = 1 maximum_matches = 1
+                    sequence = {
+                        set_component_field = { target = route component = dillen.diplomacy.trade_terms field = last_attempt_day value = { field = { source = component component = dillen.diplomacy.trade_terms name = cleared_land_cash_day context = route } } }
+                        set_component_field = { target = route component = dillen.diplomacy.trade_terms field = last_result value = insufficient_stock }
+                        effect_block = {
+                            scope = { root = named context = route }
+                            trigger = { all = { scope = { root = collection name = good collection = { list = { item = supplies item = fuel item = money item = crude_oil item = metal item = energy item = rare_materials } } } predicate = { and = {
+                                predicate = { compare = { left = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.stockpiles name = amounts context = sender } } key = { object_get = { object = { scope_value = good } key = value value_kind = string } } value_kind = decimal } } op = add right = { binary = { left = { object_get = { object = { field = { source = component component = dillen.diplomacy.trade_terms name = trade_to context = route } } key = { object_get = { object = { scope_value = good } key = value value_kind = string } } value_kind = decimal } } op = sub right = { object_get = { object = { field = { source = component component = dillen.diplomacy.trade_terms name = trade_from context = route } } key = { object_get = { object = { scope_value = good } key = value value_kind = string } } value_kind = decimal } } } } } } op = gte right = 0.0 } }
+                                predicate = { compare = { left = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.stockpiles name = amounts context = receiver } } key = { object_get = { object = { scope_value = good } key = value value_kind = string } } value_kind = decimal } } op = sub right = { binary = { left = { object_get = { object = { field = { source = component component = dillen.diplomacy.trade_terms name = trade_to context = route } } key = { object_get = { object = { scope_value = good } key = value value_kind = string } } value_kind = decimal } } op = sub right = { object_get = { object = { field = { source = component component = dillen.diplomacy.trade_terms name = trade_from context = route } } key = { object_get = { object = { scope_value = good } key = value value_kind = string } } value_kind = decimal } } } } } } op = gte right = 0.0 } }
+                            } } } }
+                            sequence = {
+                                effect_block = { scope = { root = collection name = good collection = { list = { item = supplies item = fuel item = money item = crude_oil item = metal item = energy item = rare_materials } } } sequence = {
+                                    set_component_field = { target = sender component = dillen.country.stockpiles field = amounts value = {
+                                        object_set = { object = { field = { source = component component = dillen.country.stockpiles name = amounts context = sender } } key = { object_get = { object = { scope_value = good } key = value value_kind = string } }
+                                            value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.stockpiles name = amounts context = sender } } key = { object_get = { object = { scope_value = good } key = value value_kind = string } } value_kind = decimal } } op = add right = { binary = { left = { object_get = { object = { field = { source = component component = dillen.diplomacy.trade_terms name = trade_to context = route } } key = { object_get = { object = { scope_value = good } key = value value_kind = string } } value_kind = decimal } } op = sub right = { object_get = { object = { field = { source = component component = dillen.diplomacy.trade_terms name = trade_from context = route } } key = { object_get = { object = { scope_value = good } key = value value_kind = string } } value_kind = decimal } } } } } }
+                                        }
+                                    } }
+                                    set_component_field = { target = receiver component = dillen.country.stockpiles field = amounts value = {
+                                        object_set = { object = { field = { source = component component = dillen.country.stockpiles name = amounts context = receiver } } key = { object_get = { object = { scope_value = good } key = value value_kind = string } }
+                                            value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.stockpiles name = amounts context = receiver } } key = { object_get = { object = { scope_value = good } key = value value_kind = string } } value_kind = decimal } } op = sub right = { binary = { left = { object_get = { object = { field = { source = component component = dillen.diplomacy.trade_terms name = trade_to context = route } } key = { object_get = { object = { scope_value = good } key = value value_kind = string } } value_kind = decimal } } op = sub right = { object_get = { object = { field = { source = component component = dillen.diplomacy.trade_terms name = trade_from context = route } } key = { object_get = { object = { scope_value = good } key = value value_kind = string } } value_kind = decimal } } } } } }
+                                        }
+                                    } }
+                                } }
+                                set_component_field = { target = route component = dillen.diplomacy.trade_terms field = last_result value = settled }
+                            }
+                        }
+                    }
+                } }
+            } }
+        } }
+    }
+}

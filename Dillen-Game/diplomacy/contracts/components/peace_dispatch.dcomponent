@@ -1,0 +1,10 @@
+component_schema = {
+    name = dillen.diplomacy.dispatch_window version = 1
+    fields = {
+        field = { name = sender kind = reference reference_kind = entity reference_type = dillen.country }
+        field = { name = receiver kind = reference reference_kind = entity reference_type = dillen.country }
+        field = { name = verified_units kind = integer required = yes default = -1 }
+        field = { name = enroute_until kind = integer }
+        field = { name = standing kind = object required = yes default = { object = {} } }
+    }
+}

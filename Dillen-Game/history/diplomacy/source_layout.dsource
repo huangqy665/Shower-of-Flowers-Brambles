@@ -14,4 +14,62 @@ source_layout = {
             field = { target = end source = field source_field = end_date format = ymd_dots }
         }
     }
+    binding = {
+        name = game.diplomacy.guarantee_history pattern = diplomacy/Guarantees.txt
+        content_type = game.diplomacy.history mode = document text_encoding = GBK
+        definition = {
+            type = dillen.diplomacy.history_interval schema_version = 1
+            item_path = . item_keys = guarantee name_prefix = dillen.diplomacy.guarantee_history.
+            identity_fields = "first,second,start_date" identity_encoding = escaped
+            duplicate_fields = reject
+            field = { target = kind source = key }
+            field = { target = start_text source = field source_field = start_date }
+            field = { target = start source = field source_field = start_date format = ymd_dots }
+            field = { target = end source = field source_field = end_date format = ymd_dots }
+        }
+    }
+    binding = {
+        name = game.diplomacy.relation_history pattern = diplomacy/relation.txt
+        content_type = game.diplomacy.history mode = document text_encoding = GBK
+        definition = {
+            type = dillen.diplomacy.history_interval schema_version = 1
+            item_path = . item_keys = relation name_prefix = dillen.diplomacy.relation_history.
+            identity_fields = "first,second,start_date,value" identity_encoding = escaped
+            duplicate_fields = reject duplicate_definitions = reject
+            field = { target = kind source = key }
+            field = { target = start source = field source_field = start_date format = ymd_dots }
+            field = { target = end source = field source_field = end_date format = ymd_dots }
+            field = { target = start_text source = field source_field = start_date }
+            field = { target = end_text source = field source_field = end_date }
+            field = { target = source_order source = ordinal }
+            field = { target = value source = field source_field = value }
+        }
+    }
+    binding = {
+        name = game.diplomacy.nap_history pattern = diplomacy/NAPs.txt
+        content_type = game.diplomacy.history mode = document text_encoding = GBK
+        definition = {
+            type = dillen.diplomacy.history_interval schema_version = 1
+            item_path = . item_keys = nap name_prefix = dillen.diplomacy.nap_history.
+            identity_fields = "first,second,start_date" identity_encoding = escaped
+            duplicate_fields = reject duplicate_definitions = reject
+            field = { target = kind source = key }
+            field = { target = start source = field source_field = start_date format = ymd_dots }
+            field = { target = end source = field source_field = end_date format = ymd_dots }
+            field = { target = start_text source = field source_field = start_date }
+            field = { target = end_text source = field source_field = end_date }
+        }
+    }
+    binding = {
+        name = game.diplomacy.opening_proof pattern = diplomacy/opening_evidence.txt
+        content_type = game.diplomacy.history mode = document text_encoding = UTF-8
+        definition = {
+            type = dillen.diplomacy.opening_proof schema_version = 1
+            item_path = . item_keys = "relation_absent,last_war_date,last_war_none" name_prefix = dillen.diplomacy.opening_proof.
+            identity_fields = "observer,target,bookmark,source" identity_encoding = escaped
+            duplicate_fields = reject duplicate_definitions = reject
+            field = { target = kind source = key }
+            field = { target = bookmark_ymd source = field source_field = bookmark format = ymd_dots }
+        }
+    }
 }

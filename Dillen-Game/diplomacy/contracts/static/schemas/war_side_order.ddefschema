@@ -1,0 +1,12 @@
+static_definition_schema = {
+    name = dillen.war.historical_side_order version = 1
+    fields = {
+        field = { name = windows kind = list required = yes element = { kind = object fields = {
+            field = { name = war kind = string required = yes }
+            field = { name = since kind = string required = yes }
+            field = { name = until kind = string }
+            field = { name = attackers kind = list required = yes element = { kind = string } }
+            field = { name = defenders kind = list required = yes element = { kind = string } }
+        } } }
+    }
+}

@@ -1,0 +1,4 @@
+relation_schema = {
+    name = dillen.diplomacy.economic_route version = 1
+    source_type = dillen.diplomacy.offer target_type = dillen.diplomacy.trade_route allow_self = no
+}

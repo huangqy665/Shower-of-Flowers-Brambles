@@ -1,0 +1,5 @@
+initializer = {
+    id = initialize
+    invoke = explicit
+    effect = { create_missing_theatre = yes }
+}
