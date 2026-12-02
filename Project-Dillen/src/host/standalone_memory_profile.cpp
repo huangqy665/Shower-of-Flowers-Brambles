@@ -200,7 +200,7 @@ void ProfileNativeSourceMemory(
         {
             auto& memory = groups["shared_operator_syntax"];
             ++memory.documents;
-            memory.sourceBytes += declaration.syntaxOwner->source.Bytes().size();
+            memory.sourceBytes += declaration.syntaxOwner->source->Bytes().size();
             CountSyntax(declaration.syntaxOwner->document.root, memory);
             memory.tokens += declaration.syntaxOwner->document.tokens.size();
             memory.tokenBytes += declaration.syntaxOwner->document.tokens.capacity() * sizeof(syntax::Token);
@@ -214,7 +214,7 @@ void ProfileNativeSourceMemory(
         if (!document) continue;
         auto& memory = groups[document->bindingName];
         ++memory.documents;
-        memory.sourceBytes += document->source.Bytes().size() + document->decodedBytes.size();
+        memory.sourceBytes += document->source->Bytes().size() + document->decodedBytes.size();
         for (const auto& text : document->delimitedStorage) memory.sourceBytes += text.size();
         CountSyntax(document->syntax.root, memory);
         memory.tokens += document->syntax.tokens.size();

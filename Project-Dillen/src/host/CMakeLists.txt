@@ -11,7 +11,7 @@ dillen_add_component(
         world_clock.hpp
     PUBLIC_INCLUDE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}"
     PUBLIC_LINKS
-        dillen::authoring
+        dillen::connector
         dillen::world
         dillen::runtime
         dillen::persistence

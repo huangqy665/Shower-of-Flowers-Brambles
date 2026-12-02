@@ -9,20 +9,9 @@ if(DILLEN_BUILD_STANDALONE_RUNTIME)
     add_subdirectory(runtime)
     add_subdirectory(persistence)
     add_subdirectory(parser)
-    add_subdirectory(parser/parsers/dillen)
-    add_subdirectory(adapter/map)
-    if(DILLEN_BUILD_PRESENTATION)
-        # The GUI interpreter depends only on the shared syntax frontend. It is
-        # declared before presentation so the dependency still runs one way:
-        # Presentation -> GUI interpreter, never GUI interpreter -> Kernel or
-        # Runtime.
-        add_subdirectory(presentation/gui)
-        add_subdirectory(adapter/interaction)
-        add_subdirectory(presentation)
-        if(DILLEN_BUILD_MAP_RENDERER)
-            add_subdirectory(presentation/gl)
-        endif()
-    endif()
+    add_subdirectory(parser/frontend)
+    add_subdirectory(parser/connector)
+    add_subdirectory(map)
     add_subdirectory(host)
 
     # NOTE: dillen::presentation is built but deliberately NOT linked into
@@ -57,7 +46,7 @@ if(DILLEN_BUILD_STANDALONE_RUNTIME)
             dillen::runtime
             dillen::persistence
             dillen::parser
-            dillen::authoring
+            dillen::connector
     )
 
 endif()
