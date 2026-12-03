@@ -3,6 +3,8 @@ dillen_add_component(
     SOURCES
         cli_inspector.cpp
         cli_inspector.hpp
+        declared_session.cpp
+        declared_session.hpp
         standalone_session.cpp
         standalone_session.hpp
         standalone_memory_profile.cpp

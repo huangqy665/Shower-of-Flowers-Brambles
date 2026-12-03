@@ -13,6 +13,7 @@
 #include "mechanism_value.hpp"
 #include "package_content_digest.hpp"
 #include "standalone_session.hpp"
+#include "declared_session.hpp"
 
 namespace {
 
@@ -21,6 +22,46 @@ std::string Hex(std::uint64_t value)
     std::ostringstream output;
     output << "0x" << std::hex << value;
     return output.str();
+}
+
+bool CheckDeclaredSession()
+{
+    using namespace dillen;
+    host::DeclaredSession host;
+    host::StandaloneSessionReport report;
+    const auto fail = [&]() {
+        std::cerr << "Declared session: " << report.message << '\n';
+        for (const auto& issue : report.diagnostics) std::cerr << issue << '\n';
+        return false;
+    };
+    if (!host.Prepare("Project-Dillen/tests/fixtures/declared_session.dsession", report)
+        || host.Session() || !host.Select({}, report) || !host.Begin(report)) return fail();
+    const auto* catalog = &host.Session()->Catalog();
+    std::vector<std::uint8_t> bytes;
+    std::string message;
+    if (!host.Save(bytes, message) || bytes.empty()) return fail();
+    if (!host.Select(parser::NativeStateDate{2, 1, 1}, report)
+        || &host.Session()->Catalog() != catalog || !host.Begin(report)
+        || !host.Load(bytes, message) || !host.IsPaused()) return fail();
+    host.ReturnToSelection();
+    if (host.Session() || !host.Select({}, report) || &host.Session()->Catalog() != catalog) return fail();
+    if (!host.Prepare("Project-Dillen/tests/fixtures/declared_static_session.dsession", report)
+        || !host.Select(parser::NativeStateDate{1, 1, 1}, report) || !host.Begin(report)
+        || host.Declaration().root.name != "sample.static.root") return fail();
+    if (host.Load(bytes, message)) return false;
+    if (host.Prepare("Project-Dillen/tests/fixtures/not_a_session.dsession", report)
+        || !host.Session() || !host.Session()->IsReady()) return false;
+    if (!host.Prepare("Project-Dillen/tests/fixtures/declared_clock_session.dsession", report)
+        || host.Select({}, report) || !host.Select(parser::NativeStateDate{2, 1, 2}, report)
+        || !host.Begin(report)) return fail();
+    std::uint64_t completed = 0;
+    if (!host.Advance(4, completed, message) || completed || host.Session()->World().Tick()) return false;
+    host.SetPaused(false);
+    if (!host.Advance(4, completed, message) || completed != 4 || host.Session()->World().Tick() != 4
+        || !host.Save(bytes, message)) return false;
+    catalog = &host.Session()->Catalog();
+    return host.Select(parser::NativeStateDate{3, 1, 1}, report) && &host.Session()->Catalog() == catalog
+        && host.Begin(report) && host.Load(bytes, message) && host.Session()->World().Tick() == 4 && host.IsPaused();
 }
 
 bool CheckInitializerRuntimeLifetime()
@@ -381,7 +422,7 @@ int main()
     }
 
     if (catalog != &session.Catalog() || catalog != &session.Runtime().Catalog()
-        || !CheckInitializerRuntimeLifetime() || !CheckDeepEffectRoundTrip())
+        || !CheckInitializerRuntimeLifetime() || !CheckDeepEffectRoundTrip() || !CheckDeclaredSession())
     {
         std::cerr << "Standalone Host runtime ownership changed across initialization or reload\n";
         return 10;

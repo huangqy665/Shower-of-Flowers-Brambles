@@ -1,0 +1,4 @@
+session = {
+    root = { name = sample.static.root version = 1 }
+    source = { name = content path = native_static_definition priority = 0 }
+}

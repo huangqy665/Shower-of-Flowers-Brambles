@@ -1,5 +1,4 @@
 #include <charconv>
-#include <charconv>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -13,6 +12,7 @@
 #include "cli_inspector.hpp"
 #include "mechanism_ids.hpp"
 #include "standalone_session.hpp"
+#include "declared_session.hpp"
 
 namespace {
 
@@ -23,6 +23,8 @@ void PrintUsage(std::ostream& output)
         << "usage: project-dillen --content-root <path> "
            "--root <name>@<version> [options]\n"
         << "options:\n"
+        << "  --session <path>              load a declarative session (instead of source/root flags)\n"
+        << "  --date <year.month.day>        select the initial history date\n"
         << "  --source <name>@<priority>=<path> add a Source Layer\n"
         << "  --extension <name>@<version>  add an Extension Ruleset\n"
         << "  --commands <path>             execute a command file\n"
@@ -102,6 +104,9 @@ int main(int argumentCount, char** arguments)
 {
     dillen::host::StandaloneSessionConfig config;
     std::filesystem::path commandFile;
+    std::filesystem::path sessionFile;
+    std::optional<dillen::parser::NativeStateDate> date;
+    bool explicitSources = false;
     bool showPrompt = true;
     for (int index = 1; index < argumentCount; ++index)
     {
@@ -125,10 +130,12 @@ int main(int argumentCount, char** arguments)
         const std::string_view value(arguments[++index]);
         if (argument == "--content-root")
         {
+            explicitSources = true;
             config.contentRoot = std::string(value);
         }
         else if (argument == "--source")
         {
+            explicitSources = true;
             dillen::host::StandaloneSourceLayerConfig source;
             if (!ParseSourceLayer(value, source))
             {
@@ -139,6 +146,7 @@ int main(int argumentCount, char** arguments)
         }
         else if (argument == "--root")
         {
+            explicitSources = true;
             if (!ParseVersionedRuleset(value, config.rulesets.root))
             {
                 std::cerr << "invalid Root Ruleset selection\n";
@@ -147,6 +155,7 @@ int main(int argumentCount, char** arguments)
         }
         else if (argument == "--extension")
         {
+            explicitSources = true;
             dillen::authoring::SelectedRulesetVersion extension;
             if (!ParseVersionedRuleset(value, extension))
             {
@@ -154,6 +163,19 @@ int main(int argumentCount, char** arguments)
                 return 2;
             }
             config.rulesets.extensions.push_back(std::move(extension));
+        }
+        else if (argument == "--session")
+        {
+            sessionFile = std::string(value);
+        }
+        else if (argument == "--date")
+        {
+            date.emplace();
+            if (!dillen::parser::ParseNativeStateDate(value, *date))
+            {
+                std::cerr << "invalid date\n";
+                return 2;
+            }
         }
         else if (argument == "--commands")
         {
@@ -167,9 +189,19 @@ int main(int argumentCount, char** arguments)
         }
     }
 
-    dillen::host::StandaloneSession session;
+    if (!sessionFile.empty() && explicitSources)
+    {
+        std::cerr << "--session cannot be mixed with source/root/extension flags\n";
+        return 2;
+    }
+    dillen::host::StandaloneSession directSession;
+    dillen::host::DeclaredSession declaredSession;
     dillen::host::StandaloneSessionReport startReport;
-    if (!session.Start(config, startReport))
+    config.nativeStateDate = date;
+    const bool started = sessionFile.empty() ? directSession.Start(config, startReport)
+        : declaredSession.Prepare(sessionFile, startReport)
+            && declaredSession.Select(date, startReport) && declaredSession.Begin(startReport);
+    if (!started)
     {
         std::cerr << "startup failed: " << startReport.message << '\n';
         for (const std::string& diagnostic : startReport.diagnostics)
@@ -185,6 +217,7 @@ int main(int argumentCount, char** arguments)
         return 3;
     }
 
+    auto& session = sessionFile.empty() ? directSession : *declaredSession.Session();
     dillen::host::CliInspector inspector(
         session.Runtime(), session.Catalog()
     );

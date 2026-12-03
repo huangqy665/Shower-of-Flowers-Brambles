@@ -1,0 +1,18 @@
+session = {
+    root = { name = sample.native_state.root version = 1 }
+    source = { name = content path = native_state_session }
+    require_native_binding = yes
+    clock = {
+        entity_type = sample.native_state.actor
+        entity = sample.native_state.first
+        component = sample.clock
+        version = 1
+        calendar = profile
+        origin_units = epoch
+        origin_tick = started_at
+        initialized = ready
+        units_per_day = day_units
+        units_per_tick = step_units
+        month_lengths = periods
+    }
+}

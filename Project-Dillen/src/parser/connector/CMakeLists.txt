@@ -16,6 +16,8 @@ dillen_add_component(
         static_entity_binding.cpp
         static_entity_binding.hpp
         source_identity.hpp
+        session_declaration.cpp
+        session_declaration.hpp
         authoring_pipeline.cpp
         authoring_pipeline.hpp
     PUBLIC_LINKS

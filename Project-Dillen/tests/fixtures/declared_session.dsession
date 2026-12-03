@@ -1,0 +1,6 @@
+session = {
+    root = { name = dillen.demo.root version = 1 }
+    extension = { name = dillen.demo.audit_extension version = 1 }
+    source = { name = base path = dillen_authoring priority = 0 }
+    source = { name = overlay path = dillen_authoring_overlay priority = 100 }
+}
