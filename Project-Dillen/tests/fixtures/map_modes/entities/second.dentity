@@ -1,0 +1,4 @@
+entity_definition = {
+ name = sample.map.second entity_type = dillen.country
+ components = { component = { type = dillen.country.identity schema_version = 1 fields = { colour = 255 } } }
+}

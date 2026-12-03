@@ -1,7 +1,9 @@
 #include <algorithm>
 #include <cstdint>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
+#include <map>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -9,6 +11,7 @@
 #include "cli_inspector.hpp"
 #include "mechanism_ids.hpp"
 #include "mechanism_value.hpp"
+#include "package_content_digest.hpp"
 #include "standalone_session.hpp"
 
 namespace {
@@ -92,6 +95,114 @@ bool CheckInitializerRuntimeLifetime()
         return false;
     }
     return catalog == &session.Catalog() && definitions == &session.StaticDefinitions();
+}
+
+bool CheckDeepEffectRoundTrip()
+{
+    using namespace dillen;
+    namespace fs = std::filesystem;
+    struct Scratch
+    {
+        fs::path path = fs::temp_directory_path() / "dillen_effect_depth_1024_probe";
+        ~Scratch() { std::error_code error; fs::remove_all(path, error); }
+    } scratch;
+    std::map<std::string, std::string> files = {
+        {"mechanisms/depth.dmechanism", R"(
+mechanism_template = {
+ name = audit.depth version = 1
+ fields = { field = { name = count kind = integer default = 0 } }
+}
+)"},
+        {"definitions/depth.ddefinition", R"(
+mechanism_definition = {
+ name = audit.depth.instance mechanism = audit.depth schema_version = 1
+ algorithm = audit.depth.algorithm algorithm_version = 1
+}
+)"},
+        {"spawns/depth.dspawn", R"(
+mechanism_spawn = {
+ name = audit.depth.spawn mechanism = audit.depth definition = audit.depth.instance count = 1
+}
+)"},
+        {"rulesets/depth.druleset", R"(
+root_ruleset = {
+ name = audit.depth.root version = 1
+ required_packages = { requirement = {
+  name = audit.depth.package minimum_major = 1 minimum_minor = 0 minimum_patch = 0
+  maximum_major = 2 maximum_minor = 0 maximum_patch = 0
+ } }
+ required_schemas = { audit.depth = 1 }
+ required_algorithms = { audit.depth.algorithm = 1 }
+ required_definitions = { requirement = { mechanism = audit.depth name = audit.depth.instance } }
+ required_spawns = { requirement = { mechanism = audit.depth definition = audit.depth.instance name = audit.depth.spawn } }
+}
+)"}
+    };
+    std::string algorithm = R"(
+algorithm_descriptor = {
+ name = audit.depth.algorithm version = 1 backend = declarative
+ entry_points = { create tick } deterministic = yes
+ execution_policy = { instruction_budget = 100000 wall_clock_warning_microseconds = 10000000 failure_policy = fail_instance }
+ semantic_program = {
+ create = { effect_block = { scope = { root = invocation name = self } effects = { transition_lifecycle = { target = self state = active } } } }
+ tick = {
+)";
+    for (int depth = 1; depth < 1024; ++depth)
+        algorithm += "effect_block = { scope = { root = invocation } blocks = {\n";
+    algorithm += "effect_block = { scope = { root = invocation name = deep } effects = { add_mechanism_field = { target = deep field = count value = 1 } } }\n";
+    for (int depth = 1; depth < 1024; ++depth) algorithm += "} }\n";
+    algorithm += "} } }\n";
+    files.emplace("algorithms/depth.dalgorithm", std::move(algorithm));
+    std::vector<kernel::PackageContentSource> sources;
+    for (const auto& file : files) sources.push_back({file.first, file.second});
+    const auto digest = kernel::ComputePackageContentDigest(std::move(sources));
+    files.emplace("packages/depth.dpackage", "package_manifest = { name = audit.depth.package "
+        "version_major = 1 version_minor = 0 version_patch = 0 content_digest = \""
+        + digest + "\" load_priority = 0 }\n");
+    for (const auto& file : files)
+    {
+        const auto path = scratch.path / file.first;
+        fs::create_directories(path.parent_path());
+        std::ofstream output(path, std::ios::binary | std::ios::trunc);
+        output << file.second;
+        if (!output) return false;
+    }
+    host::StandaloneSession session;
+    host::StandaloneSessionConfig config;
+    config.contentRoot = scratch.path;
+    config.rulesets.root = {kernel::StableRulesetId("audit.depth.root"), "audit.depth.root", 1};
+    host::StandaloneSessionReport report;
+    if (!session.Start(config, report))
+    {
+        std::cerr << "Deep effect startup: " << report.message << '\n';
+        for (const auto& diagnostic : report.diagnostics) std::cerr << diagnostic << '\n';
+        return false;
+    }
+    const auto definition = kernel::StableMechanismDefinitionId(
+        kernel::StableMechanismTypeId("audit.depth"), "audit.depth.instance");
+    const auto instance = kernel::StableMechanismInstanceId(definition, 0);
+    const auto slot = session.Catalog().ResolveDefinitionFieldSlot(definition, "count");
+    if (!slot) return false;
+    const auto hasCount = [&](std::int64_t expected) {
+        const auto* value = session.Runtime().Query().Mechanisms().FindField(instance, *slot);
+        return value && *value == kernel::MechanismValue(expected);
+    };
+    host::CliInspector inspector(session.Runtime(), session.Catalog());
+    std::ostringstream output;
+    std::ostringstream errors;
+    const auto save = (scratch.path / "depth.runtime").generic_string();
+    if (!session.Runtime().RunTick(1) || !hasCount(1)
+        || !inspector.ExecuteLine("save \"" + save + "\"", output, errors).success
+        || !session.Runtime().RunTick(2) || !hasCount(2)
+        || !inspector.ExecuteLine("load \"" + save + "\"", output, errors).success
+        || !hasCount(1) || session.Runtime().Query().Tick() != 1
+        || !session.Runtime().RunTick(2) || !hasCount(2) || !errors.str().empty())
+    {
+        std::cerr << "Deep effect persistence: " << errors.str() << output.str();
+        return false;
+    }
+    std::cout << "1024 EffectBlocks: parse/compile/execute/save/reload/continue passed\n";
+    return true;
 }
 
 }
@@ -270,7 +381,7 @@ int main()
     }
 
     if (catalog != &session.Catalog() || catalog != &session.Runtime().Catalog()
-        || !CheckInitializerRuntimeLifetime())
+        || !CheckInitializerRuntimeLifetime() || !CheckDeepEffectRoundTrip())
     {
         std::cerr << "Standalone Host runtime ownership changed across initialization or reload\n";
         return 10;

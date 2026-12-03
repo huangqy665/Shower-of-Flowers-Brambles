@@ -167,18 +167,21 @@ private:
     {
         current_->vectorElements += values.size();
         std::size_t first = 0;
+        bool firstStorageVisit = true;
         const void* identity = values.StorageIdentity();
         if (identity != nullptr && values.StorageUseCount() > 1)
         {
-            auto& covered = persistentLists_[identity];
-            if (covered != 0 || values.size() == 0)
+            const auto inserted = persistentLists_.emplace(identity, 0);
+            auto& covered = inserted.first->second;
+            if (!inserted.second)
             {
+                firstStorageVisit = false;
                 if (values.size() <= covered) return;
                 first = covered;
             }
             covered = values.size();
         }
-        if (first == 0)
+        if (firstStorageVisit)
         {
             current_->vectorCapacity += values.capacity();
             Add(values.size() * sizeof(Value),

@@ -13,8 +13,8 @@
 #include "gui_text_layout.hpp"
 #include "package_content_digest.hpp"
 #include "syntax_parser.hpp"
-#include "../apps/game/masked_sprite.hpp"
-#include "../apps/game/image_binding.hpp"
+#include "masked_sprite.hpp"
+#include "image_binding.hpp"
 
 namespace {
 
@@ -27,14 +27,14 @@ void Require(bool condition, const std::string& message)
 
 void CheckMaskedSpriteComposition()
 {
-    namespace apps = dillen::apps;
+    namespace graphics = dillen::presentation;
     const std::filesystem::path root = "Dillen-Game/presentation";
     std::string message;
-    apps::MaskedSpriteOptions options;
-    Require(apps::LoadMaskedSpriteEffect(root / "gfx/FX/maskedflag.fx", options.effect, message), message);
+    graphics::MaskedSpriteOptions options;
+    Require(graphics::LoadMaskedSpriteEffect(root / "gfx/FX/maskedflag.fx", options.effect, message), message);
     Require(static_cast<bool>(options.effect) && !options.effect.GreyDown(), "native masked FX was not validated");
-    apps::MaskedSpriteEffect greyEffect;
-    Require(apps::LoadMaskedSpriteEffect(root / "gfx/FX/maskedflag_greydown.fx", greyEffect, message), message);
+    graphics::MaskedSpriteEffect greyEffect;
+    Require(graphics::LoadMaskedSpriteEffect(root / "gfx/FX/maskedflag_greydown.fx", greyEffect, message), message);
     Require(greyEffect.GreyDown(), "greydown masked FX lost its distinct state semantics");
     std::ifstream input(root / "gfx/FX/maskedflag.fx", std::ios::binary);
     Require(static_cast<bool>(input), "native masked FX source missing");
@@ -49,27 +49,27 @@ void CheckMaskedSpriteComposition()
         if (character == '\n') windowsSource.push_back('\r');
         windowsSource.push_back(character);
     }
-    apps::MaskedSpriteEffect compiled;
-    Require(apps::CompileMaskedSpriteEffect(unixSource, compiled, message)
+    graphics::MaskedSpriteEffect compiled;
+    Require(graphics::CompileMaskedSpriteEffect(unixSource, compiled, message)
         && compiled.digest == options.effect.digest, "LF masked FX changed validated semantics");
-    Require(apps::CompileMaskedSpriteEffect(windowsSource, compiled, message)
+    Require(graphics::CompileMaskedSpriteEffect(windowsSource, compiled, message)
         && compiled.digest == options.effect.digest, "CRLF masked FX changed validated semantics");
     const auto assignment = unixSource.find("OutColor.a = MaskColor.a;");
     Require(assignment != std::string::npos, "native masked FX alpha assignment missing");
     unixSource.replace(assignment, std::string("OutColor.a = MaskColor.a;").size(), "OutColor.a = 1.0;");
-    Require(!apps::CompileMaskedSpriteEffect(unixSource, compiled, message) && !compiled
+    Require(!graphics::CompileMaskedSpriteEffect(unixSource, compiled, message) && !compiled
         && message.find("gui.masked_effect_unsupported") != std::string::npos,
         "altered masked FX was accepted or retained a previously valid effect");
 
     const auto solid = [](std::uint32_t width, std::uint32_t height, std::array<std::uint8_t, 4> colour) {
-        apps::MaskedSpriteImage image;
+        graphics::MaskedSpriteImage image;
         image.width = width; image.height = height;
         image.rgba.resize(static_cast<std::size_t>(width) * height * 4);
         for (std::size_t offset = 0; offset < image.rgba.size(); offset += 4)
             std::copy(colour.begin(), colour.end(), image.rgba.begin() + offset);
         return image;
     };
-    const auto pixel = [](const apps::MaskedSpriteImage& image, std::uint32_t column, std::uint32_t row) {
+    const auto pixel = [](const graphics::MaskedSpriteImage& image, std::uint32_t column, std::uint32_t row) {
         const auto offset = (static_cast<std::size_t>(row) * image.width + column) * 4;
         return std::array<std::uint8_t, 4>{image.rgba.at(offset), image.rgba.at(offset + 1),
             image.rgba.at(offset + 2), image.rgba.at(offset + 3)};
@@ -77,25 +77,25 @@ void CheckMaskedSpriteComposition()
     auto frame = solid(1, 1, {0, 0, 0, 0});
     const auto mask = solid(1, 1, {11, 22, 33, 128});
     const auto source = solid(1, 1, {180, 60, 30, 0});
-    const auto cutout = apps::ComposeMaskedSprite(frame, mask, source, options);
+    const auto cutout = graphics::ComposeMaskedSprite(frame, mask, source, options);
     Require(cutout && pixel(cutout, 0, 0) == std::array<std::uint8_t, 4>{180, 60, 30, 128},
         "masked sprite must use source RGB and mask alpha, ignoring source alpha and mask RGB");
     frame = solid(1, 1, {10, 200, 240, 128});
-    const auto layered = apps::ComposeMaskedSprite(frame, mask, source, options);
+    const auto layered = graphics::ComposeMaskedSprite(frame, mask, source, options);
     Require(layered && pixel(layered, 0, 0) == std::array<std::uint8_t, 4>{67, 153, 170, 192},
         "frame must alpha-composite over the masked flag, not under it or replace its alpha");
     frame = solid(1, 1, {10, 200, 240, 255});
     auto stateOptions = options;
     stateOptions.state = gui::GuiVisualState::Over;
-    const auto framedHover = apps::ComposeMaskedSprite(frame, mask, source, stateOptions);
+    const auto framedHover = graphics::ComposeMaskedSprite(frame, mask, source, stateOptions);
     Require(framedHover && framedHover.rgba == frame.rgba, "flag hover recoloured the opaque frame");
     stateOptions.effect = greyEffect;
     stateOptions.state = gui::GuiVisualState::Down;
-    const auto grey = apps::ComposeMaskedSprite(solid(1, 1, {0, 0, 0, 0}), mask, source, stateOptions);
+    const auto grey = graphics::ComposeMaskedSprite(solid(1, 1, {0, 0, 0, 0}), mask, source, stateOptions);
     Require(grey && grey.rgba[0] == grey.rgba[1] && grey.rgba[1] == grey.rgba[2] && grey.rgba[3] == 128,
         "greydown state did not preserve the mask alpha while grayscaling the flag");
 
-    const auto centered = apps::ComposeMaskedSprite(solid(4, 4, {0, 0, 0, 0}),
+    const auto centered = graphics::ComposeMaskedSprite(solid(4, 4, {0, 0, 0, 0}),
         solid(2, 2, {255, 255, 255, 255}), source, options);
     Require(centered && centered.width == 4 && centered.height == 4 && centered.offsetX == 0 && centered.offsetY == 0,
         "smaller mask changed frame dimensions or layout origin");
@@ -104,7 +104,7 @@ void CheckMaskedSpriteComposition()
             Require(pixel(centered, column, row) == (column >= 1 && column <= 2 && row >= 1 && row <= 2
                 ? std::array<std::uint8_t, 4>{180, 60, 30, 255} : std::array<std::uint8_t, 4>{0, 0, 0, 0}),
                 "smaller mask was stretched or not centered inside the frame");
-    const auto expanded = apps::ComposeMaskedSprite(solid(2, 2, {0, 200, 0, 255}),
+    const auto expanded = graphics::ComposeMaskedSprite(solid(2, 2, {0, 200, 0, 255}),
         solid(4, 4, {255, 255, 255, 255}), source, options);
     Require(expanded && expanded.width == 4 && expanded.height == 4 && expanded.offsetX == -1 && expanded.offsetY == -1,
         "larger mask was cropped or its frame-relative offset was lost");
@@ -120,13 +120,13 @@ void CheckMaskedSpriteComposition()
     markedFrame.rgba[2] = 255; markedFrame.rgba[3] = 255;
     auto rotatedOptions = options;
     rotatedOptions.rotationRadians = -1.5708;
-    const auto rotated = apps::ComposeMaskedSprite(markedFrame, solid(3, 2, {0, 0, 0, 255}), asymmetric, rotatedOptions);
+    const auto rotated = graphics::ComposeMaskedSprite(markedFrame, solid(3, 2, {0, 0, 0, 255}), asymmetric, rotatedOptions);
     Require(rotated && rotated.width == 2 && rotated.height == 3 && rotated.offsetX == 0.5 && rotated.offsetY == -0.5
         && rotated.rgba == std::vector<std::uint8_t>{40, 0, 0, 255, 0, 0, 255, 255,
             50, 0, 0, 255, 20, 0, 0, 255, 60, 0, 0, 255, 30, 0, 0, 255},
         "native -1.5708 radians must turn clockwise after Y-up projection, including the frame");
     rotatedOptions.rotationRadians = 1.5708;
-    const auto counterclockwise = apps::ComposeMaskedSprite(markedFrame, solid(3, 2, {0, 0, 0, 255}), asymmetric, rotatedOptions);
+    const auto counterclockwise = graphics::ComposeMaskedSprite(markedFrame, solid(3, 2, {0, 0, 0, 255}), asymmetric, rotatedOptions);
     Require(counterclockwise && counterclockwise.width == 2 && counterclockwise.height == 3
         && counterclockwise.rgba == std::vector<std::uint8_t>{30, 0, 0, 255, 60, 0, 0, 255,
             20, 0, 0, 255, 50, 0, 0, 255, 0, 0, 255, 255, 40, 0, 0, 255},
@@ -134,37 +134,37 @@ void CheckMaskedSpriteComposition()
     for (const double angle : {-1.5708, 1.5708, 3.141592653589793})
     {
         rotatedOptions.rotationRadians = angle;
-        const auto unsupportedGeometry = apps::ComposeMaskedSprite(markedFrame, mask, source, rotatedOptions);
+        const auto unsupportedGeometry = graphics::ComposeMaskedSprite(markedFrame, mask, source, rotatedOptions);
         Require(!unsupportedGeometry && unsupportedGeometry.rgba.empty()
             && unsupportedGeometry.message == "gui.masked_rotation_unsupported: nonzero rotation requires equal frame and mask dimensions",
             "unequal frame/mask rotation guessed an unsupported shared pivot");
     }
-    const auto missing = apps::ComposeMaskedSprite(frame, mask, {}, options);
+    const auto missing = graphics::ComposeMaskedSprite(frame, mask, {}, options);
     Require(!missing && missing.rgba.empty() && missing.message.find("gui.masked_source_invalid") != std::string::npos,
         "missing explicit flag source drew a frame-only substitute");
     auto limited = options;
     limited.maxOutputPixels = 5;
-    const auto overBudget = apps::ComposeMaskedSprite(markedFrame, mask, source, limited);
+    const auto overBudget = graphics::ComposeMaskedSprite(markedFrame, mask, source, limited);
     Require(!overBudget && overBudget.rgba.empty() && overBudget.message == "gui.masked_image_budget_exceeded",
         "masked sprite ignored its output pixel budget");
     auto unvalidated = options;
     unvalidated.effect = {};
-    Require(!apps::ComposeMaskedSprite(frame, mask, source, unvalidated), "masked sprite accepted an unvalidated shader");
+    Require(!graphics::ComposeMaskedSprite(frame, mask, source, unvalidated), "masked sprite accepted an unvalidated shader");
     rotatedOptions.rotationRadians = 0.3;
-    const auto unsupportedRotation = apps::ComposeMaskedSprite(frame, mask, source, rotatedOptions);
+    const auto unsupportedRotation = graphics::ComposeMaskedSprite(frame, mask, source, rotatedOptions);
     Require(!unsupportedRotation && unsupportedRotation.message.find("gui.masked_rotation_unsupported") != std::string::npos,
         "unsupported native rotation was silently rounded to a quarter turn");
 
     gui::GuiInterpreter interpreter;
     Require(interpreter.LoadFile(root / "interface/core.gfx", message), message);
-    const auto nativeSource = apps::LoadMaskedSpriteImage(interpreter.ResolveAssetPath("gfx/flags/CHI.tga", root));
+    const auto nativeSource = graphics::LoadMaskedSpriteImage(interpreter.ResolveAssetPath("gfx/flags/CHI.tga", root));
     Require(static_cast<bool>(nativeSource), nativeSource.message);
     for (const auto* name : {"GFX_thinshield", "GFX_largeshield", "GFX_minishield"})
     {
         const auto* sprite = interpreter.FindSprite(name);
         Require(sprite && !sprite->maskFile.empty(), std::string("native masked sprite missing: ") + name);
-        const auto nativeFrame = apps::LoadMaskedSpriteImage(interpreter.ResolveTexture(name, root));
-        const auto nativeMask = apps::LoadMaskedSpriteImage(interpreter.ResolveAssetPath(sprite->maskFile, root));
+        const auto nativeFrame = graphics::LoadMaskedSpriteImage(interpreter.ResolveTexture(name, root));
+        const auto nativeMask = graphics::LoadMaskedSpriteImage(interpreter.ResolveAssetPath(sprite->maskFile, root));
         Require(static_cast<bool>(nativeFrame), nativeFrame.message);
         Require(static_cast<bool>(nativeMask), nativeMask.message);
         const bool thin = std::string_view(name) == "GFX_thinshield";
@@ -172,15 +172,15 @@ void CheckMaskedSpriteComposition()
         Require(nativeFrame.width == (thin ? 66u : mini ? 32u : 128u) && nativeFrame.height == (thin ? 51u : mini ? 32u : 128u)
             && nativeMask.width == (thin ? 66u : mini ? 40u : 64u) && nativeMask.height == (thin ? 51u : mini ? 26u : 64u),
             std::string("native decoded frame/mask dimensions changed: ") + name);
-        apps::MaskedSpriteOptions nativeOptions;
-        Require(apps::LoadMaskedSpriteEffect(interpreter.ResolveAssetPath(sprite->effectFile, root), nativeOptions.effect, message), message);
-        const auto composed = apps::ComposeMaskedSprite(nativeFrame, nativeMask, nativeSource, nativeOptions);
+        graphics::MaskedSpriteOptions nativeOptions;
+        Require(graphics::LoadMaskedSpriteEffect(interpreter.ResolveAssetPath(sprite->effectFile, root), nativeOptions.effect, message), message);
+        const auto composed = graphics::ComposeMaskedSprite(nativeFrame, nativeMask, nativeSource, nativeOptions);
         Require(composed && composed.width == std::max(nativeFrame.width, nativeMask.width)
             && composed.height == std::max(nativeFrame.height, nativeMask.height)
             && composed.offsetX == (mini ? -4.0 : 0.0) && composed.offsetY == 0.0,
             std::string("native decoded sprite failed composition: ") + name);
         nativeOptions.rotationRadians = -1.5708;
-        const auto turned = apps::ComposeMaskedSprite(nativeFrame, nativeMask, nativeSource, nativeOptions);
+        const auto turned = graphics::ComposeMaskedSprite(nativeFrame, nativeMask, nativeSource, nativeOptions);
         if (!thin)
         {
             Require(!turned && turned.rgba.empty()
@@ -441,7 +441,7 @@ void CheckProvincePanelDeclarations()
 
 void CheckNativeProvincePictures()
 {
-    namespace apps = dillen::apps;
+    namespace graphics = dillen::presentation;
     const std::filesystem::path root = "Dillen-Game/presentation";
     std::vector<std::filesystem::path> photos;
     for (const auto& entry : std::filesystem::directory_iterator(root / "gfx/interface/prov_pictures"))
@@ -513,7 +513,7 @@ void CheckNativeProvincePictures()
     for (const auto& path : {photos.front(), photos.back()})
     {
         gui::GuiDrawListReport report;
-        const auto quads = apps::BuildPlayerImageDrawList(interpreter, gui::BuildGuiRenderQueue({picture, overlay}, {}),
+        const auto quads = graphics::BuildImageDrawList(interpreter, gui::BuildGuiRenderQueue({picture, overlay}, {}),
             context, {{picture, path, "cover"}}, load, report);
         Require(report.unresolvedTexture == 0 && quads.size() == 2 && quads.front().texture == path.generic_string()
             && quads.back().texture.empty(), "dynamic photo must replace, not cover later native overlays");
@@ -526,7 +526,7 @@ void CheckNativeProvincePictures()
     }
     picture.visible = false;
     gui::GuiDrawListReport hiddenReport;
-    const auto hidden = apps::BuildPlayerImageDrawList(interpreter, gui::BuildGuiRenderQueue({picture}, {}),
+    const auto hidden = graphics::BuildImageDrawList(interpreter, gui::BuildGuiRenderQueue({picture}, {}),
         context, {{picture, photos.front(), "cover"}}, load, hiddenReport);
     Require(hidden.empty() && loads == 2, "hidden photo must not load or reuse the previous selection");
     std::cout << "province pictures: " << photos.size() << " DDS decoded; native slot, crop, layers and hidden selection passed\n";

@@ -34,7 +34,7 @@ bool ParseLayout(
     const ParserDescriptor* descriptor = parsers.Find(kSourceLayoutParser);
     if (!descriptor) return false;
     ParseArtifact artifact;
-    const SourceBuffer source(
+    const auto source = std::make_shared<const SourceBuffer>(
         811, "sample/source_layout.dsource",
         "sample/source_layout.dsource", std::move(text)
     );
@@ -63,7 +63,7 @@ bool TestRecordTimelines()
     if (!ParseLayout(declaration, bindings, diagnostics)
         || !RegisterNativeSourceBindings(bindings, templates, parsers, diagnostics)) return false;
     ParseArtifact artifact;
-    const SourceBuffer source(815, "sample/unrelated.txt", "sample/unrelated.txt", R"(
+    const auto source = std::make_shared<const SourceBuffer>(815, "sample/unrelated.txt", "sample/unrelated.txt", R"(
         7 = { country = ABC history = { 1936.1.1 = { rank = 1 } 1936.1.1 = { rank = 4 } } }
         8 = { country = XYZ }
         7 = { country = DEF history = { 1937.1.1 = { rank = 0 } } }
@@ -80,7 +80,7 @@ bool TestRecordTimelines()
         || first->dated[1]->entry->value->scalar.text != "4" || !last->dated.empty()) return false;
     DiagnosticBag damagedDiagnostics;
     ParseArtifact damagedArtifact;
-    const SourceBuffer damaged(816, "sample/damaged.txt", "sample/damaged.txt", "7 = { rank = 1 } 8 = {");
+    const auto damaged = std::make_shared<const SourceBuffer>(816, "sample/damaged.txt", "sample/damaged.txt", "7 = { rank = 1 } 8 = {");
     if (!parsers.All().front().parseSource(damaged, damagedDiagnostics, damagedArtifact)) return false;
     const auto* recovered = damagedArtifact.As<std::shared_ptr<NativeSourceDocument>>();
     if (!recovered || !*recovered || (*recovered)->structured || !(*recovered)->stateRecords.empty()
@@ -128,7 +128,7 @@ bool TestOrderedTimeline()
     {
         return false;
     }
-    const SourceBuffer source(
+    const auto source = std::make_shared<const SourceBuffer>(
         812, "sample/abc - actor.txt", "sample/ABC - actor.txt",
         R"(capital = 1
             1936.1.1 = { flag = first loose flag = second }
@@ -209,7 +209,7 @@ bool TestOrderedTimeline()
     }
     DiagnosticBag invalidDiagnostics;
     ParseArtifact invalidArtifact;
-    const SourceBuffer invalid(
+    const auto invalid = std::make_shared<const SourceBuffer>(
         813, "sample/abc.txt", "sample/ABC.txt",
         "1936.0.1 = { flag = wrong }"
     );
@@ -261,7 +261,7 @@ bool TestDeclaredIdentityField()
     const auto parse = [&](std::string body, DiagnosticBag& issues,
                            ParseArtifact& artifact)
     {
-        const SourceBuffer source(
+        const auto source = std::make_shared<const SourceBuffer>(
             814, "sample/arbitrary.txt", "sample/arbitrary.txt",
             std::move(body)
         );

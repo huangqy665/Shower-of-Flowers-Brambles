@@ -1,0 +1,20 @@
+package_manifest = {
+    name = dillen.demo1.balanced_root_package
+    version_major = 1
+    version_minor = 0
+    version_patch = 0
+    content_digest = "98ed6db5019195ea7d9a2887d7278decc89fa9b1c6a2f028e0639350e7e2220a"
+    load_priority = 100
+    dependencies = {
+        dependency = {
+            name = dillen.demo1.trade_cycle_package
+            minimum_major = 1
+            minimum_minor = 0
+            minimum_patch = 0
+            maximum_major = 2
+            maximum_minor = 0
+            maximum_patch = 0
+            required = yes
+        }
+    }
+}

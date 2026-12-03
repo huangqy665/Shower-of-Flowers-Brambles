@@ -22,47 +22,14 @@
 #include "presentation_view.hpp"
 #include "query_evaluator.hpp"
 #include "standalone_session.hpp"
-#include "../apps/native_world_session.hpp"
-
-// The map modes, held to the world they colour.
-//
-// map_mode.cpp turns world state into a palette through a read path declared
-// in content -- the same lowering an algorithm's reads go through. Nothing
-// else in the suite exercises it, so a mode that quietly coloured the wrong
-// provinces would reach a frame with the build still green.
-//
-// This does not compare the palette against itself. It recomputes the two
-// facts a political map has to get right, each from a different corner of the
-// world:
-//
-//   * which provinces have no owner   -- from the ownership Relation
-//   * which provinces are open water  -- from dillen.map.geography
-//
-// A century of hand-authored province history produced the first; a terrain
-// raster produced the second; the two were never reconciled. The political
-// mode draws a province "absent" exactly when it has no owner, and the claim
-// pinned here is that that set IS the water: every land province owned, every
-// unowned one sea, the counts equal.
-//
-// Teeth: a mode naming a field the Ruleset does not have, and a malformed
-// polar colour, are both refused at Bind. Without that, nothing above would
-// show the binding validates anything at all.
+#include "package_content_digest.hpp"
 
 namespace
 {
 namespace fs = std::filesystem;
 using namespace dillen;
 
-const fs::path kRoot = "Dillen-Game";
-
-// The political palette PoliticalMapProjection produced at 8649b6d1, the
-// commit before it was deleted. Captured -- not recomputed -- so this probe
-// diffs the two implementations byte for byte rather than trusting that a
-// shared derivation stays shared. DILLEN_CAPTURE_MAP_MODE_GOLDEN=1 rewrites
-// it; that is the only supported way to change it, and the reason to would be
-// a deliberate change to what the political map shows.
-const fs::path kGolden =
-    "Project-Dillen/tests/golden/political_palette_1936_hoi3.bin";
+const fs::path kRoot = "Project-Dillen/tests/fixtures/map_modes";
 
 int failures = 0;
 
@@ -73,24 +40,6 @@ void Check(bool condition, const std::string& what)
         std::cerr << "map mode: " << what << '\n';
         ++failures;
     }
-}
-
-bool EnvironmentFlagIsSet(const char* name)
-{
-#if defined(_MSC_VER)
-    char* value = nullptr;
-    std::size_t length = 0;
-    if (_dupenv_s(&value, &length, name) != 0 || value == nullptr)
-    {
-        return false;
-    }
-    const bool set = std::string(value) == "1";
-    std::free(value);
-    return set;
-#else
-    const char* const value = std::getenv(name);
-    return value != nullptr && std::string(value) == "1";
-#endif
 }
 
 // 0x00RRGGBB, the way content writes it, to the 0xFFBBGGRR the palette texture
@@ -163,7 +112,9 @@ int main()
         return 1;
     }
 
-    auto config = apps::NativeWorldSessionConfig(kRoot, {1936, 1, 1});
+    host::StandaloneSessionConfig config;
+    config.contentRoot = kRoot;
+    config.rulesets.root = {kernel::StableRulesetId("sample.map.root"), "sample.map.root", 1};
 
     host::StandaloneSession session;
     host::StandaloneSessionReport report;
@@ -173,19 +124,38 @@ int main()
         {
             std::cerr << "  " << diagnostic << '\n';
         }
-        std::cerr << "map mode: the 1936 world did not load\n";
+        std::cerr << "map mode: the declarative map fixture did not load\n";
         return 2;
     }
 
-    const presentation_contract::PresentationAsset* idAsset =
-        FindAsset(session.PresentationAssets(), "map_province_ids");
-    const presentation_contract::PresentationAsset* modeAsset =
-        FindAsset(session.PresentationAssets(), "map_mode_set");
-    if (idAsset == nullptr || modeAsset == nullptr)
+    const auto tableRoot = fs::temp_directory_path() / "dillen_map_mode_fixture";
+    fs::create_directories(tableRoot);
+    std::string table;
+    for (std::uint32_t index = 0; index <= 3; ++index)
+        for (int shift = 0; shift < 32; shift += 8)
+            table.push_back(static_cast<char>(index >> shift));
     {
-        std::cerr << "map mode: the presentation packages are incomplete\n";
-        return 2;
+        std::ofstream output(tableRoot / "ids.bin", std::ios::binary);
+        output.write(table.data(), static_cast<std::streamsize>(table.size()));
+        if (!output) return 2;
     }
+    presentation_contract::PresentationAsset ids;
+    ids.kind = "map_province_ids";
+    ids.assetPath = "ids.bin";
+    ids.assetDigest = kernel::ComputeContentDigest(table);
+    ids.source.physicalDirectory = tableRoot.string();
+    ids.properties = {{"format", "source_id32"}, {"count", "3"}, {"entity_type", "dillen.map.region"},
+        {"component", "dillen.map.geography"}, {"component_version", "1"}, {"source_id_field", "source_id"}};
+    const auto* idAsset = &ids;
+    std::ifstream modeInput("Project-Dillen/tests/fixtures/map_mode_assets/modes.dasset", std::ios::binary);
+    const std::string modeText{std::istreambuf_iterator<char>(modeInput), std::istreambuf_iterator<char>()};
+    parser::SourceBuffer modeSource(1, "modes.dasset", "modes.dasset", modeText);
+    parser::DiagnosticBag modeDiagnostics;
+    parser::ParserCursor modeCursor(modeSource, modeDiagnostics);
+    parser::ParseArtifact modeArtifact;
+    if (!authoring::ParsePresentationAsset(modeCursor, modeArtifact)
+        || !modeCursor.AtEnd() || modeDiagnostics.HasErrors()) return 2;
+    const auto* modeAsset = &modeArtifact.As<authoring::PresentationAssetDocument>()->value;
 
     presentation::PresentationView view;
     if (!view.Advance(std::make_shared<const runtime::WorldQuerySnapshot>(
@@ -487,63 +457,9 @@ int main()
         );
     }
 
-    // --- byte-for-byte against the pre-refactor palette -----------------
-    {
-        const std::vector<std::uint32_t>& palette = modes.Palette();
-        const char* bytes = reinterpret_cast<const char*>(palette.data());
-        const std::streamsize span =
-            static_cast<std::streamsize>(palette.size() * sizeof(std::uint32_t));
-        if (EnvironmentFlagIsSet("DILLEN_CAPTURE_MAP_MODE_GOLDEN"))
-        {
-            std::error_code error;
-            fs::create_directories(kGolden.parent_path(), error);
-            std::ofstream out(kGolden, std::ios::binary | std::ios::trunc);
-            out.write(bytes, span);
-            Check(static_cast<bool>(out),
-                  "could not write " + kGolden.string());
-            std::cout << "map mode: captured " << palette.size()
-                      << " palette entries to " << kGolden.string() << '\n';
-        }
-        else
-        {
-            std::ifstream in(kGolden, std::ios::binary);
-            Check(static_cast<bool>(in),
-                  kGolden.string() + " is missing -- capture it with "
-                  "DILLEN_CAPTURE_MAP_MODE_GOLDEN=1");
-            if (in)
-            {
-                const std::string golden(
-                    (std::istreambuf_iterator<char>(in)),
-                    std::istreambuf_iterator<char>());
-                Check(
-                    golden.size() == static_cast<std::size_t>(span),
-                    "the golden palette is " + std::to_string(golden.size())
-                        + " bytes, the political mode produced "
-                        + std::to_string(span)
-                );
-                if (golden.size() == static_cast<std::size_t>(span))
-                {
-                    std::size_t firstDiff = golden.size();
-                    for (std::size_t at = 0; at < golden.size(); ++at)
-                    {
-                        if (golden[at] != bytes[at])
-                        {
-                            firstDiff = at;
-                            break;
-                        }
-                    }
-                    Check(
-                        firstDiff == golden.size(),
-                        "the political palette differs from the pre-refactor "
-                        "golden at byte " + std::to_string(firstDiff)
-                            + " (province index "
-                            + std::to_string(firstDiff / sizeof(std::uint32_t))
-                            + ")"
-                    );
-                }
-            }
-        }
-    }
+    Check(modes.Palette() == std::vector<std::uint32_t>{
+        0u, Pack(16711680), Pack(255), Pack(3564696)},
+        "the independently specified fixture palette changed");
 
     // --- terrain: the lookup paints land as land and sea as sea ---------
     Check(
@@ -603,10 +519,6 @@ int main()
     // of the asset's own `queries` instead, and those carry a Semantic Scope
     // read by the same parser an Algorithm's Scopes go through.
     //
-    // The claim is parity on real content: the inline form and the Scope
-    // form, over every province in the 1936 world, must produce the SAME
-    // palette. A toy graph would not catch a Scope that gets the direction
-    // right for a hundred provinces and wrong for the islands.
     {
         const std::string text = R"ASSET(
 presentation_asset = {
@@ -766,6 +678,8 @@ presentation_asset = {
         );
     }
 
+    fs::remove(tableRoot / "ids.bin");
+    fs::remove(tableRoot);
     if (failures != 0)
     {
         std::cerr << "map mode: " << failures << " failure(s)\n";

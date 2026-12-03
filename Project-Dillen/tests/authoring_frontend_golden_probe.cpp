@@ -177,7 +177,7 @@ int main()
     parsers.Freeze();
     resolver.Freeze();
 
-    const std::filesystem::path root = "Dillen-Game";
+    const std::filesystem::path root = "Project-Dillen/tests/fixtures/authoring";
     parser::DiagnosticBag diagnostics;
     parser::FileCatalog fileCatalog;
     const bool layered =

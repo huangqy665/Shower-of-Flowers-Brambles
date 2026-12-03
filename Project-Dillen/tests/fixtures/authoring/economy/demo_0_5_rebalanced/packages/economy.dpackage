@@ -1,0 +1,21 @@
+package_manifest = {
+    name = dillen.demo05.economy
+    version_major = 1
+    version_minor = 1
+    version_patch = 0
+    role = mechanism
+    content_digest = "c664e400420507d8630f14d63cc81df261f1262e5c66c4981076aad1dd75c534"
+    load_priority = 20
+    dependencies = {
+        dependency = {
+            name = dillen.demo05.contracts
+            minimum_major = 1
+            minimum_minor = 0
+            minimum_patch = 0
+            maximum_major = 2
+            maximum_minor = 0
+            maximum_patch = 0
+            required = yes
+        }
+    }
+}

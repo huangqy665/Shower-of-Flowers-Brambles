@@ -1,0 +1,4 @@
+entity_definition = {
+ name = sample.map.region_2 entity_type = dillen.map.region
+ components = { component = { type = dillen.map.geography schema_version = 1 fields = { source_id = 2 is_sea = 0 } } }
+}

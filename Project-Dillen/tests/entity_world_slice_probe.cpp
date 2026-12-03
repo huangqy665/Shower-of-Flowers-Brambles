@@ -324,13 +324,13 @@ bool CheckComponentCopyOnWrite(
     const world::ComponentStore& original = source.Components();
     world::ComponentStore staged = original;
     const auto* originalMap = &original.All();
-    const auto* firstValues = original.Find(first, type)->values.data();
-    const auto* secondValues = original.Find(second, type)->values.data();
+    const auto* firstValues = original.Find(first, type)->values.StorageIdentity();
+    const auto* secondValues = original.Find(second, type)->values.StorageIdentity();
     const auto* firstRecord = original.Find(first, type);
     const auto* secondRecord = original.Find(second, type);
     const auto* owners = &original.FindOwners(type);
     const auto* types = &original.FindTypes(first);
-    const MechanismValue originalValue = firstValues[field.value];
+    const MechanismValue originalValue = original.Find(first, type)->values[field.value];
     const CompiledEntityComponentDefinition definition{
         type,
         original.Find(first, type)->schemaVersion,
@@ -338,8 +338,8 @@ bool CheckComponentCopyOnWrite(
     };
     MechanismValue previous;
     if (&staged.All() != originalMap
-        || staged.Find(first, type)->values.data() != firstValues
-        || staged.Find(second, type)->values.data() != secondValues
+        || staged.Find(first, type)->values.StorageIdentity() != firstValues
+        || staged.Find(second, type)->values.StorageIdentity() != secondValues
         || staged.Attach({}, definition, source.Entities())
             != world::ComponentAttachResult::OwnerMissing
         || staged.Attach(first, {}, source.Entities())
@@ -372,8 +372,8 @@ bool CheckComponentCopyOnWrite(
             != world::ComponentFieldSetResult::Unchanged
         || previous != originalValue
         || &staged.All() != originalMap
-        || staged.Find(first, type)->values.data() != firstValues
-        || staged.Find(second, type)->values.data() != secondValues)
+        || staged.Find(first, type)->values.StorageIdentity() != firstValues
+        || staged.Find(second, type)->values.StorageIdentity() != secondValues)
     {
         std::cerr << "Rejected or unchanged component operation detached storage\n";
         return false;
@@ -384,8 +384,8 @@ bool CheckComponentCopyOnWrite(
             != world::ComponentFieldSetResult::Updated
         || previous != originalValue
         || &staged.All() == originalMap
-        || staged.Find(first, type)->values.data() == firstValues
-        || staged.Find(second, type)->values.data() != secondValues
+        || staged.Find(first, type)->values.StorageIdentity() == firstValues
+        || staged.Find(second, type)->values.StorageIdentity() != secondValues
         || staged.Find(first, type) == firstRecord
         || staged.Find(second, type) != secondRecord
         || &staged.FindOwners(type) != owners
@@ -406,25 +406,25 @@ bool CheckComponentCopyOnWrite(
     }
 
     const auto* detachedMap = &staged.All();
-    const auto* detachedValues = staged.Find(first, type)->values.data();
+    const auto* detachedValues = staged.Find(first, type)->values.StorageIdentity();
     if (staged.SetField(first, type, field, MechanismValue(std::int64_t{102}),
             source.Entities(), catalog, previous)
             != world::ComponentFieldSetResult::Updated
         || previous != MechanismValue(std::int64_t{101})
         || &staged.All() != detachedMap
-        || staged.Find(first, type)->values.data() != detachedValues)
+        || staged.Find(first, type)->values.StorageIdentity() != detachedValues)
     {
         std::cerr << "Exclusive component write unnecessarily copied values\n";
         return false;
     }
     const world::ComponentRecord retained = *staged.Find(first, type);
-    if (retained.values.data() != detachedValues
+    if (retained.values.StorageIdentity() != detachedValues
         || staged.SetField(first, type, field, MechanismValue(std::int64_t{103}),
             source.Entities(), catalog, previous)
             != world::ComponentFieldSetResult::Updated
         || previous != MechanismValue(std::int64_t{102})
         || &staged.All() != detachedMap
-        || staged.Find(first, type)->values.data() == retained.values.data()
+        || staged.Find(first, type)->values.StorageIdentity() == retained.values.StorageIdentity()
         || retained.values[field.value] != MechanismValue(std::int64_t{102})
         || original.Find(first, type)->values[field.value] != originalValue)
     {
@@ -435,12 +435,12 @@ bool CheckComponentCopyOnWrite(
     world::ComponentStore removal = original;
     const auto removed = removal.RemoveOwner(first);
     if (removed.size() != 1
-        || removed.front().values.data() != firstValues
+        || removed.front().values.StorageIdentity() != firstValues
         || removal.Find(first, type) != nullptr
-        || removal.Find(second, type)->values.data() != secondValues
+        || removal.Find(second, type)->values.StorageIdentity() != secondValues
         || removal.FindOwners(type) != std::vector<EntityId>{second}
         || !removal.FindTypes(first).empty()
-        || original.Find(first, type)->values.data() != firstValues
+        || original.Find(first, type)->values.StorageIdentity() != firstValues
         || original.FindOwners(type).size() != 2)
     {
         std::cerr << "Component removal copied values or changed its snapshot\n";
@@ -455,8 +455,8 @@ bool CheckComponentCopyOnWrite(
         || !cleared.FindOwners(type).empty()
         || !cleared.FindTypes(first).empty()
         || original.Size() != 2
-        || original.Find(first, type)->values.data() != firstValues
-        || staged.Find(second, type)->values.data() != secondValues)
+        || original.Find(first, type)->values.StorageIdentity() != firstValues
+        || staged.Find(second, type)->values.StorageIdentity() != secondValues)
     {
         std::cerr << "Component clear changed shared storage or copied an empty store\n";
         return false;
@@ -1145,7 +1145,8 @@ bool SameTransactionWorld(
             [](const auto& left, const auto& right) {
                 return std::tie(left.owner, left.type, left.schemaVersion)
                         == std::tie(right.owner, right.type, right.schemaVersion)
-                    && left.values.Read() == right.values.Read();
+                    && left.values.size() == right.values.size()
+                    && std::equal(left.values.begin(), left.values.end(), right.values.begin());
             })
         || !sameMap(first.Relations().All(), second.Relations().All(),
             [](const auto& left, const auto& right) {
@@ -1432,6 +1433,7 @@ bool CheckWorldMemoryMeasurement(
 {
     using namespace dillen;
     using namespace dillen::kernel;
+    const auto fail = [](int line) { std::cerr << "World memory check failed at " << line << '\n'; return false; };
     OrderedSharedMap<int, CopyCountedValue> map;
     for (int index = 0; index < 32; ++index)
         map.emplace(index, CopyCountedValue(index));
@@ -1446,13 +1448,13 @@ bool CheckWorldMemoryMeasurement(
         ++visited;
     });
     if (!exclusive || visited != map.size() || CopyCountedValue::copies != copies
-        || OrderedSharedMapProbe::Root(map) != root) return false;
+        || OrderedSharedMapProbe::Root(map) != root) return fail(__LINE__);
     auto sharedMap = map;
     bool shared = true;
     sharedMap.InspectStorage([&](const auto&, const SharedMapStorageEntry& storage) {
         shared = shared && storage.nodeShared && storage.entryShared;
     });
-    if (!shared || CopyCountedValue::copies != copies) return false;
+    if (!shared || CopyCountedValue::copies != copies) return fail(__LINE__);
     sharedMap.at(0).value = 99;
     std::size_t sharedNodes = 0;
     std::size_t exclusiveNodes = 0;
@@ -1461,23 +1463,29 @@ bool CheckWorldMemoryMeasurement(
     });
     if (sharedNodes == 0 || exclusiveNodes == 0
         || sharedNodes + exclusiveNodes != map.size()
-        || map.get(0)->value != 0) return false;
+        || map.get(0)->value != 0) return fail(__LINE__);
 
     world::AuthoritativeWorld measured;
     world::InitialWorldBuildReport buildReport;
-    if (!world::InitialWorldBuilder{}.Build(catalog, measured, buildReport)) return false;
+    if (!world::InitialWorldBuilder{}.Build(catalog, measured, buildReport)) return fail(__LINE__);
+    const auto& cachedValues = measured.Components().Find(first, component)->values.Read();
+    const auto evictedValueCount = cachedValues.size();
+    std::size_t evictedTextCharacters = 0;
+    for (const auto& value : cachedValues)
+        if (const auto* text = std::get_if<std::string>(&value.data))
+            evictedTextCharacters += text->size();
     const auto base = world::MeasureWorldMemory(measured);
     if (base.worldObjectBytes != sizeof(measured)
         || base.components.EstimatedBytes().shared == 0
         || base.entities.records != measured.Entities().Size()
         || base.components.records != measured.Components().Size()
         || base.mechanisms.records != measured.Mechanisms().Size()
-        || base.TotalEstimatedBytes() <= sizeof(measured)) return false;
+        || base.TotalEstimatedBytes() <= sizeof(measured)) return fail(__LINE__);
 
     const auto listField = catalog.ResolveComponentFieldSlot(component, 1, "payload_list");
     const auto objectField = catalog.ResolveComponentFieldSlot(component, 1, "payload_object");
     const auto population = catalog.ResolveComponentFieldSlot(component, 1, "population");
-    if (!listField || !objectField || !population) return false;
+    if (!listField || !objectField || !population) return fail(__LINE__);
     MechanismValue::List list;
     list.reserve(256);
     list.resize(128, MechanismValue(std::int64_t{7}));
@@ -1498,17 +1506,17 @@ bool CheckWorldMemoryMeasurement(
             WorldCommand::ScheduleEvent(StableAlgorithmEventTypeId("dillen.test.memory.event"),
                 instance, 10, 0, MechanismValue(std::string(128, 'p')))
         }};
-        if (!executor.ApplyStaged(measured, writes, catalog, 0)) return false;
+        if (!executor.ApplyStaged(measured, writes, catalog, 0)) return fail(__LINE__);
     }
     const auto* record = measured.Components().Find(first, component);
-    if (record == nullptr) return false;
-    const auto* values = record->values.data();
+    if (record == nullptr) return fail(__LINE__);
+    const auto* values = record->values.StorageIdentity();
     const auto loaded = world::MeasureWorldMemory(measured);
     if (loaded.components.EstimatedBytes().shared == 0
         || loaded.components.listElements != base.components.listElements + 192
         || loaded.components.objectMembers != base.components.objectMembers + 2
-        || loaded.components.valueCount != base.components.valueCount + 194
-        || loaded.components.textCharacters != base.components.textCharacters + 202
+        || loaded.components.valueCount != base.components.valueCount + 194 - evictedValueCount
+        || loaded.components.textCharacters != base.components.textCharacters + 202 - evictedTextCharacters
         || loaded.components.valueCapacityBytes.Total() < base.components.valueCapacityBytes.Total()
             + 192 * sizeof(MechanismValue)
         || loaded.components.objectEntryBytes.Total() != base.components.objectEntryBytes.Total()
@@ -1516,14 +1524,14 @@ bool CheckWorldMemoryMeasurement(
         || loaded.components.stringCapacityBytes.Total() < 193
         || loaded.relations.records != 1 || loaded.rngStreams.records != 1
         || loaded.algorithmEvents.records != 1 || loaded.algorithmEvents.textCharacters != 128)
-        return false;
+        return fail(__LINE__);
     for (int repeat = 0; repeat < 3; ++repeat)
     {
         const auto repeated = world::MeasureWorldMemory(measured);
         if (repeated.TotalEstimatedBytes() != loaded.TotalEstimatedBytes()
             || repeated.EstimatedStorageBytes().exclusive != loaded.EstimatedStorageBytes().exclusive
             || measured.Components().Find(first, component) != record
-            || record->values.data() != values) return false;
+            || record->values.StorageIdentity() != values) return fail(__LINE__);
     }
     {
         const auto snapshot = measured;
@@ -1531,20 +1539,20 @@ bool CheckWorldMemoryMeasurement(
         const auto snapshotReport = world::MeasureWorldMemory(snapshot);
         if (sharedReport.EstimatedStorageBytes().exclusive != 0
             || sharedReport.EstimatedStorageBytes().shared != loaded.EstimatedStorageBytes().Total()
-            || snapshotReport.TotalEstimatedBytes() != loaded.TotalEstimatedBytes()) return false;
+            || snapshotReport.TotalEstimatedBytes() != loaded.TotalEstimatedBytes()) return fail(__LINE__);
     }
     if (world::MeasureWorldMemory(measured).EstimatedStorageBytes().shared
-        != loaded.EstimatedStorageBytes().shared) return false;
+        != loaded.EstimatedStorageBytes().shared) return fail(__LINE__);
     const auto snapshot = measured;
     const WorldTransaction update{{WorldCommand::SetComponentField(
         first, component, *population, MechanismValue(std::int64_t{101}))}};
-    if (!executor.ApplyStaged(measured, update, catalog, 0)) return false;
+    if (!executor.ApplyStaged(measured, update, catalog, 0)) return fail(__LINE__);
     const auto detached = world::MeasureWorldMemory(measured);
     if (detached.components.EstimatedBytes().exclusive == 0
         || detached.components.EstimatedBytes().shared == 0
         || detached.entities.EstimatedBytes().exclusive != 0
         || snapshot.Components().Find(first, component)->values[population->value]
-            != MechanismValue(std::int64_t{100})) return false;
+            != MechanismValue(std::int64_t{100})) return fail(__LINE__);
     const auto beforeFailure = measured;
     const WorldTransaction invalid{{
         WorldCommand::SetComponentField(first, component, *population, MechanismValue(std::int64_t{102})),
@@ -1554,11 +1562,11 @@ bool CheckWorldMemoryMeasurement(
     if (executor.ApplyStaged(measured, invalid, catalog, 0)
         || !SameTransactionWorld(measured, beforeFailure)
         || world::MeasureWorldMemory(measured).TotalEstimatedBytes()
-            != beforeFailureMemory.TotalEstimatedBytes()) return false;
+            != beforeFailureMemory.TotalEstimatedBytes()) return fail(__LINE__);
     const auto* componentBeforeBuildFailure = measured.Components().Find(first, component);
     if (world::InitialWorldBuilder{}.Build(FrozenRuntimeCatalog{}, measured, buildReport)
         || measured.Components().Find(first, component) != componentBeforeBuildFailure
-        || !SameTransactionWorld(measured, beforeFailure)) return false;
+        || !SameTransactionWorld(measured, beforeFailure)) return fail(__LINE__);
     return true;
 }
 

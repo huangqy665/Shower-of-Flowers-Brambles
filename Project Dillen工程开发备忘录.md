@@ -2,6 +2,7 @@
 
 > **最后核对：2026-11-09。** 本文只记录当前有效的总体架构、能力边界、开发顺序与验收门禁；新增源码接入不等同于已运行验收。
 > 开发过程、故障注入、性能回归、错误方案和历史测试数字统一见 `project dillen debug备忘录.md`。
+> **2026-12-03 架构补充**：§1.2、§2.1 已按本次拆分修订；旧轮次记录不代表新架构的验收结果。本次修复与验证单列于 `Project-Dillen/ARCHITECTURE_REFACTOR_VALIDATION.md`。
 
 ## 0. 文档治理
 
@@ -54,7 +55,7 @@ Project Dillen 是面向大战略游戏的、机制可定义、加载时编译�
 ### 1.2 不可破坏原则
 
 1. **模板自定义**：Gameplay 机制由 Schema、Definition、Spawn、Algorithm、Ruleset 和 Package 表达。
-2. **不硬编码核心业务**：国家、战争、经济、政治等领域概念不得以专用 opcode 或 Kernel 类型进入通用层。
+2. **全引擎不硬编码游戏业务**：不仅 Kernel，宿主、解析器和表现层也不得编码国家、战争、经济、政治等游戏规则。游戏语义须由显式游戏专语及内容声明表达，经统一前端与连接器传入通用执行层；不恢复游戏装配层来绕开这条边界。
 3. **加载时解析，运行时执行**：可编辑字符串、路径与外部结构在冻结前解析为稳定 ID、Slot、Bytecode 和 Catalog；运行期不重新解释作者文本。
 4. **确定性优先**：稳定迭代顺序、定点数、显式预算、事务提交、版本化存档和回放校验共同守住权威输出。
 5. **Presentation 可删除**：任何权威模块都不得依赖 Presentation；关闭 Presentation 不改变模拟闭包。
@@ -89,12 +90,14 @@ Project Dillen 是面向大战略游戏的、机制可定义、加载时编译�
 5. `world`：权威世界、组件、关系、机制实例与事务目标；
 6. `runtime`：查询、算法 VM、调度、事务下降、Fault 与确定性执行；
 7. `persistence`：存档、迁移、回放和校验；
-8. `parser` / `authoring`：原生源码发现、布局声明、解析、组合与运行时编译；
-9. `adapter/map`：原生地图栅格与地形工具；可选 `adapter/interaction`：原生互动文档到 GUI 数据与冻结提交入口的连接，不进入权威依赖闭包；
-10. `presentation/gui`、`presentation`、`presentation/gl`：可选 GUI 解释器、绑定和图形后端；
-11. `host`：装配、启动与宿主生命周期。
+8. `src/parser`：源码发现、共享 `SourceBuffer`、解析注册与公共接口；`src/parser/frontend` 接受游戏专语并生成前端文档，不依赖 Kernel；`src/parser/connector` 将前端结果连接到类型化契约、Semantic IR、规则组合与冻结编译。`dillen::authoring` 是 connector 的别名，不是第二套解析栈；
+9. `src/map`：离线地图栅格与地形投影，地形文本使用公共 `syntax` 前端，不生成演示玩法；可选 `lib/interaction` 负责通用交互文档与 GUI 数据、冻结提交入口的连接；
+10. `lib/presentation/gui`、`lib/presentation`、`lib/presentation/gl`：可选 GUI 解释器、绑定与图形后端；第三方依赖也位于 `lib`，不进入权威闭包；
+11. `src/host`：按显式内容根目录与规则集启动的通用宿主和 CLI，不是游戏业务装配层。`Project-Dillen/apps` 已取消，不为恢复旧验收而重新链接。
 
-`dillen::standalone` 不链接 Presentation。旧 HOI3 Parser、Content、World Builder、External Importer 和 Mapping Profile 已从目标图及源码移除；独立 Oracle 与原生地图工具保留。
+`dillen::standalone` 不链接 Presentation。SourceBuffer 由解析产物共享不可变持有，Source ID/Span 使用统一 source 类型。旧 HOI3 Parser、External Importer 和 Mapping Profile 不恢复；失效的 `hoi3-oracle` 构建／测试预设已移除。必要历史 DSL 样本只保留在 `tests/fixtures`，不恢复为游戏包或自动装配内容。
+
+深层嵌套冗余按具体路径验收：1024 层 EffectBlock 的解析、编译、执行和存档重载可单独验证，不等同于取消模板调用深度 32、结构值深度 64 等各自的预算与安全边界，也不宣称所有递归形态均无限支持。
 
 ### 2.2 包与规则职责
 

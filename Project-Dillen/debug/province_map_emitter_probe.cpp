@@ -18,12 +18,6 @@
 // of a map Adapter would mean every future map arrived with one demo's
 // gameplay welded on -- discoverable only by reading nine hundred lines.
 //
-// The gameplay is now an optional DemoProductionSlice, and this probe is what
-// makes "optional" a fact. It emits WITHOUT the slice, loads the result, and
-// checks the world that comes up is geography: regions, borders, a raster and
-// an id table, a Ruleset that loads them, and no mechanism, no spawn and no
-// interface anywhere.
-//
 // The assertion that matters is the negative one. "The map loads" would pass
 // for an emitter that quietly produced the mechanism anyway; "the world has
 // zero mechanism instances" is the one that cannot.
@@ -201,10 +195,18 @@ int main()
         std::ifstream stream(path, std::ios::binary);
         return std::string(std::istreambuf_iterator<char>(stream), std::istreambuf_iterator<char>());
     };
+    const auto gameplay = root / "production/map_world/authored.txt";
+    fs::create_directories(gameplay.parent_path());
+    {
+        std::ofstream file(gameplay, std::ios::binary);
+        file << "authored outside the map emitter\n";
+    }
     const auto originalManifest = read(root / "map/contracts/packages/contracts.dpackage");
     const std::string authored = "component_schema = { name = sample.map.extra version = 1 fields = { field = { name = enabled kind = boolean default = no } } }\r\n";
     options.additionalContracts.push_back({"components/extra.dcomponent", authored});
     Check(static_cast<bool>(adapter::EmitProvinceContent(imported, options)), "additional contract emission failed");
+    Check(read(gameplay) == "authored outside the map emitter\n",
+        "map regeneration removed adjacent authored gameplay content");
     const auto mergedManifest = read(root / "map/contracts/packages/contracts.dpackage");
     Check(mergedManifest != originalManifest, "additional contract was omitted from package digest");
     Check(read(root / "map/contracts/components/extra.dcomponent") == authored, "authored contract bytes were not preserved");

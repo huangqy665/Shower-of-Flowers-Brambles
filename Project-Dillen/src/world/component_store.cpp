@@ -85,13 +85,16 @@ ComponentFieldSetResult ComponentStore::SetField(
     bool capturePrevious
 )
 {
-    kernel::SharedMechanismValue previous;
-    ComponentStore staged = *this;
-    const auto result = staged.SetField(owner, type, field,
+    kernel::MechanismValue previous;
+    const auto* record = capturePrevious ? Find(owner, type) : nullptr;
+    if (record && field && field.value < record->values.size())
+        previous = record->values[field.value];
+    kernel::SharedMechanismValue ignored;
+    const auto result = SetField(owner, type, field,
         kernel::SharedMechanismValue(std::move(value)), entities, catalog,
-        previous, capturePrevious);
-    previousValue = previous.Take();
-    if (result == ComponentFieldSetResult::Updated) *this = std::move(staged);
+        ignored, false);
+    previousValue = result == ComponentFieldSetResult::Updated || result == ComponentFieldSetResult::Unchanged
+        ? std::move(previous) : kernel::MechanismValue{};
     return result;
 }
 

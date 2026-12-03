@@ -298,7 +298,7 @@ void PrintDiagnostics(
         std::string path;
         for (const parser::ParsedFile& file : workspace.files)
         {
-            if (file.source.Id() == diagnostic.span.begin.source)
+            if (file.source && file.source->Id() == diagnostic.span.begin.source)
             {
                 path = file.catalog.virtualPath;
                 break;

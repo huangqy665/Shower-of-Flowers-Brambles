@@ -50,7 +50,7 @@ const std::vector<Module>& Modules()
         {"hash_register", "source", "syntax"}},{"frontend", "src/parser/frontend",
         {"parser", "hash_register", "source", "syntax"}},{"connector", "src/parser/connector",
         {"parser", "frontend", "kernel","presentation_contract", "source", "syntax"}},
-        {"map_adapter", "src/map", {"kernel"}},
+        {"map_adapter", "src/map", {"kernel", "syntax"}},
         {"interaction_adapter", "lib/interaction",
         {"parser", "frontend", "runtime", "kernel","presentation_gui", "presentation_contract","source", "syntax"}},
         // Presentation reads the authoritative layers; the authoritative

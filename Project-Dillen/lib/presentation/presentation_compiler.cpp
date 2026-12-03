@@ -715,7 +715,7 @@ PresentationCompileStatus PresentationCompiler::Compile(
 
     for (const presentation_contract::PresentationAsset& asset : assets)
     {
-        if (asset.content.empty())
+        if (asset.kind != "ui_binding")
         {
             // A payload asset -- a raster, a font. It declares no view.
             continue;

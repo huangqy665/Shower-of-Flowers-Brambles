@@ -129,7 +129,7 @@ bool NativeInteractionPanel::ValidateProgram(const kernel::FrozenRuntimeCatalog&
         return false;
     }
     const auto* source = catalog.SourceProvenance().FindDocument(compiled->sourceSpan.begin.source);
-    if (!source || !dillen::source::SameStableSource(*source, document_->source.Identity())
+    if (!source || !document_->source || !dillen::source::SameStableSource(*source, document_->source->Identity())
         || compiled->sourceSpan.begin.offset != interaction->entry->span.begin.offset
         || compiled->sourceSpan.end.offset != interaction->entry->span.end.offset)
     {

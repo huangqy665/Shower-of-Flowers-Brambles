@@ -2,6 +2,7 @@ entity_definition = {
     name = sample.event.source
     entity_type = dillen.country
     components = {
+        component = { type = dillen.diplomacy.threat_origin schema_version = 1 fields = { seat = 630 } }
         component = { type = dillen.country.political_values schema_version = 1 fields = {} }
         component = { type = dillen.country.stockpiles schema_version = 1 fields = {} }
         component = {

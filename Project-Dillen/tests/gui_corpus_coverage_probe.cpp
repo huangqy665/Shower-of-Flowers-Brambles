@@ -24,6 +24,8 @@
 #include <algorithm>
 #include <cctype>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <iostream>
 #include <map>
 #include <set>
@@ -31,6 +33,7 @@
 #include <vector>
 
 #include "gui_interpreter.hpp"
+#include "syntax_parser.hpp"
 
 namespace
 {
@@ -107,6 +110,7 @@ const std::set<std::string>& Consumed()
     static const std::set<std::string> consumed = {
         // Containers and element types.
         "guitypes", "spritetypes", "bitmapfonts", "fonts", "bg_event_temp",
+        "guibindings", "windowbinding", "widgetbinding", "repeatbinding",
         "windowtype", "icontype", "textboxtype", "instanttextboxtype",
         "guibuttontype", "listboxtype", "progressbartype", "scrollbartype",
         "colorboxtype", "indexedmaptype", "markerlayertype",
@@ -205,8 +209,17 @@ int main()
     std::size_t diagnostics = 0;
     std::size_t windows = 0;
     std::size_t sprites = 0;
+    gui::GuiInterpreter composed;
+    std::vector<fs::path> overlays;
     for (const fs::path& path : files)
     {
+        std::ifstream input(path, std::ios::binary);
+        const std::string bytes{std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()};
+        const auto syntax = dillen::syntax::ParseStructuredText(bytes);
+        Check(syntax.Succeeded(), "syntax failed: " + path.string());
+        const bool overlay = std::any_of(syntax.document.root.entries.begin(), syntax.document.root.entries.end(),
+            [](const auto& entry) { return entry.key && Lower(std::string(entry.key->text)) == "guibindings"; });
+        if (overlay) { overlays.push_back(path); continue; }
         gui::GuiInterpreter interpreter;
         std::string error;
         if (!interpreter.LoadFile(path, error))
@@ -215,6 +228,8 @@ int main()
             Check(false, "refused " + path.filename().string() + ": " + error);
             continue;
         }
+        if (path.parent_path() == corpus || Lower(path.extension().string()) == ".gfx")
+            Check(composed.LoadFile(path, error), "source-set assembly failed: " + path.string() + ": " + error);
         for (const std::string& diagnostic : interpreter.LoadDiagnostics())
         {
             ++diagnostics;
@@ -232,11 +247,29 @@ int main()
             Walk(document.root, tally);
         }
     }
+    for (const auto& path : overlays)
+    {
+        std::string error;
+        const auto firstWindow = composed.Windows().size();
+        if (!composed.LoadFile(path, error))
+        {
+            ++refused;
+            Check(false, "binding overlay failed: " + path.string() + ": " + error);
+            continue;
+        }
+        windows += composed.Windows().size() - firstWindow;
+        for (auto index = firstWindow; index < composed.Windows().size(); ++index)
+        {
+            ++built[gui::WidgetType::Window];
+            CountDescendants(composed.Windows()[index], built);
+        }
+        Walk(composed.Documents().back().root, tally);
+    }
 
     // --- syntax -------------------------------------------------------------
-    Check(files.size() == 91u,
+    Check(files.size() == 102u,
         "the corpus holds " + std::to_string(files.size())
-            + " interface files, expected 91");
+            + " interface files, expected 102");
     Check(refused == 0u,
         std::to_string(refused) + " files did not parse");
     Check(diagnostics == 0u,
@@ -244,9 +277,9 @@ int main()
 
     // What parsing produces, pinned so a regression shows as a drop rather
     // than as silence.
-    Check(windows == 300u,
+    Check(windows == 314u,
         "the corpus yielded " + std::to_string(windows)
-            + " windows, expected 300");
+            + " windows, expected 314");
     Check(sprites == 1714u,
         "the corpus yielded " + std::to_string(sprites)
             + " sprites, expected 1714");
@@ -285,10 +318,10 @@ int main()
             std::size_t built;
         };
         const Expectation expectations[] = {
-            {"icontype", gui::WidgetType::Image, 632},
-            {"guibuttontype", gui::WidgetType::Button, 819},
-            {"listboxtype", gui::WidgetType::ListBox, 107},
-            {"checkboxtype", gui::WidgetType::Checkbox, 77},
+            {"icontype", gui::WidgetType::Image, 663},
+            {"guibuttontype", gui::WidgetType::Button, 836},
+            {"listboxtype", gui::WidgetType::ListBox, 109},
+            {"checkboxtype", gui::WidgetType::Checkbox, 81},
             {"editboxtype", gui::WidgetType::EditBox, 17},
             {"overlappingelementsboxtype",
                 gui::WidgetType::OverlappingBox, 20},
@@ -318,7 +351,7 @@ int main()
             (tally.count("textboxtype") ? tally.at("textboxtype") : 0u)
             + (tally.count("instanttextboxtype")
                 ? tally.at("instanttextboxtype") : 0u);
-        Check(textTags == 938u && built[gui::WidgetType::Text] == 930u,
+        Check(textTags == 976u && built[gui::WidgetType::Text] == 962u,
             "text boxes: " + std::to_string(textTags) + " declared, "
                 + std::to_string(built[gui::WidgetType::Text]) + " built");
         const std::size_t windowTags =

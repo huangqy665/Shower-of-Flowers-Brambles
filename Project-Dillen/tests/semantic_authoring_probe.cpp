@@ -1,3 +1,4 @@
+#include <memory>
 #include <iostream>
 #include <string>
 #include <algorithm>
@@ -30,20 +31,20 @@ bool CheckAlgorithmEffectImports()
         parser::ParsedFile algorithm;
         algorithm.catalog.disposition = parser::CatalogDisposition::Active;
         algorithm.catalog.sourceLayerName = "test";
-        algorithm.source = parser::SourceBuffer(801, "import.dalgorithm", "import.dalgorithm",
+        algorithm.source = std::make_shared<const parser::SourceBuffer>(801, "import.dalgorithm", "import.dalgorithm",
             "algorithm_descriptor = { name = sample.algorithm version = 1 backend = declarative entry_points = { tick } "
             "execution_policy = { instruction_budget = 10000 } semantic_program = { read_own_writes = " + ownWrites
             + " tick = { effect_block = { scope = { root = invocation name = shared } sequence = { " + call + " } } } } }");
-        parser::ParserCursor cursor(algorithm.source, diagnostics);
+        parser::ParserCursor cursor(*algorithm.source, diagnostics);
         if (!authoring::ParseAlgorithmDescriptor(cursor, algorithm.result.artifact)) return false;
         algorithm.result.artifact.type = authoring::kAlgorithmDescriptorDocumentType;
         algorithm.result.success = true;
         if (!algorithm.result.artifact.As<authoring::AlgorithmDescriptorDocument>()->deferredSemanticProgram) return false;
-        algorithm.source = parser::SourceBuffer(801, "import.dalgorithm", "import.dalgorithm", "released source bytes");
+        algorithm.source = std::make_shared<const parser::SourceBuffer>(801, "import.dalgorithm", "import.dalgorithm", "released source bytes");
         workspace.files.push_back(std::move(algorithm));
         parser::ParsedFile layout;
         layout.catalog.disposition = parser::CatalogDisposition::Active;
-        layout.source = parser::SourceBuffer(802, "library.dsource", "library.dsource",
+        layout.source = std::make_shared<const parser::SourceBuffer>(802, "library.dsource", "library.dsource",
             "source_layout = { binding = { name = sample.alias pattern = alias.txt content_type = sample.alias mode = document "
             "operators_from = sample.library } binding = { name = sample.library pattern = library.txt "
             "content_type = sample.library mode = document operator = { name = refresh role = effect argument_type = integer "

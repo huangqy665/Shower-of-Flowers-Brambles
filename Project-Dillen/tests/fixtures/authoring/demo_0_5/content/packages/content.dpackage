@@ -1,0 +1,51 @@
+package_manifest = {
+    name = dillen.demo05.content
+    version_major = 1
+    version_minor = 0
+    version_patch = 0
+    role = content
+    content_digest = "d72934ca64f3574e8cbf06caba74e872890d38bcee3716285603fcab0d5d5b2c"
+    load_priority = 100
+    dependencies = {
+        dependency = {
+            name = dillen.demo05.contracts
+            minimum_major = 1
+            minimum_minor = 0
+            minimum_patch = 0
+            maximum_major = 2
+            maximum_minor = 0
+            maximum_patch = 0
+            required = yes
+        }
+        dependency = {
+            name = dillen.demo05.economy
+            minimum_major = 1
+            minimum_minor = 0
+            minimum_patch = 0
+            maximum_major = 2
+            maximum_minor = 0
+            maximum_patch = 0
+            required = yes
+        }
+        dependency = {
+            name = dillen.demo05.technology
+            minimum_major = 1
+            minimum_minor = 0
+            minimum_patch = 0
+            maximum_major = 2
+            maximum_minor = 0
+            maximum_patch = 0
+            required = yes
+        }
+        dependency = {
+            name = dillen.demo05.production
+            minimum_major = 1
+            minimum_minor = 0
+            minimum_patch = 0
+            maximum_major = 2
+            maximum_minor = 0
+            maximum_patch = 0
+            required = yes
+        }
+    }
+}

@@ -1,0 +1,4 @@
+component_schema = {
+ name = dillen.country.identity version = 1
+ fields = { field = { name = colour kind = integer required = yes } }
+}

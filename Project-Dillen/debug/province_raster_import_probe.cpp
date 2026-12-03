@@ -2,12 +2,14 @@
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <map>
 #include <set>
 #include <string>
 
 #include "province_raster_import.hpp"
+#include "terrain_definitions.hpp"
 
 // Demo 0.8 P1a -- province raster import, measured on the real corpus.
 //
@@ -40,10 +42,53 @@ void Check(bool condition, const std::string& what)
     }
 }
 
+void CheckTerrainSyntax()
+{
+    const auto path = fs::temp_directory_path() / "dillen_terrain_syntax_probe.txt";
+    const auto write = [&](const std::string& text) {
+        std::ofstream file(path, std::ios::binary | std::ios::trunc);
+        file << text;
+        return static_cast<bool>(file);
+    };
+    const std::string valid = R"(
+categories = {
+    "flood \"plain\"" = { color = { -5 280 14 } is_water = no }
+    sea = { color = { 1 2 3 } is_water = yes }
+}
+tile = { type = "flood \"plain\"" color = { 4 5 } }
+water = { type = sea color = { 6 } }
+)";
+    adapter::TerrainDefinitions parsed;
+    std::string message;
+    Check(write(valid) && adapter::ParseTerrainDefinitions(path, parsed, message),
+        "common syntax terrain source failed: " + message);
+    Check(parsed.categories.size() == 2 && parsed.categories[0].name == "flood \"plain\""
+        && parsed.categories[0].red == 0 && parsed.categories[0].green == 255
+        && parsed.categories[0].blue == 14 && !parsed.categories[0].isWater
+        && parsed.categories[1].isWater && parsed.categoryByIndex[4] == 0
+        && parsed.categoryByIndex[5] == 0 && parsed.categoryByIndex[6] == 1
+        && parsed.categoryByIndex[7] == -1, "terrain projection changed category semantics");
+    const auto originalIndices = parsed.categoryByIndex;
+    Check(write("categories = { sea = { color = { 1 2 3 }\n")
+        && !adapter::ParseTerrainDefinitions(path, parsed, message)
+        && message.find(path.string() + ":") != std::string::npos
+        && parsed.categoryByIndex == originalIndices && parsed.categories.size() == 2,
+        "malformed terrain did not preserve the previous result and source diagnostic");
+    std::string nested = valid;
+    for (int level = 0; level < 1024; ++level) nested += "unused = { ";
+    for (int level = 0; level < 1024; ++level) nested += "} ";
+    Check(write(nested) && adapter::ParseTerrainDefinitions(path, parsed, message)
+        && parsed.categoryByIndex == originalIndices,
+        "deep non-projected terrain metadata did not use the shared syntax path");
+    std::error_code error;
+    fs::remove(path, error);
+}
+
 }
 
 int main()
 {
+    CheckTerrainSyntax();
     adapter::ProvinceRasterImportOptions options;
     options.raster = kMapRoot / "provinces.bmp";
     options.definitions = kMapRoot / "definition.csv";

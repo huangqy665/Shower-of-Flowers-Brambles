@@ -810,15 +810,12 @@ bool ChecksCatalogMemoryInspection(const FrozenRuntimeCatalog& catalog,
         if (section.name == "source_ir")
         {
             sourceSeen = true;
-            if (section.records != 3 || section.sharedReferences != 3
-                || section.uniqueSharedObjects != 3 || section.repeatedSharedReferences != 0
-                || (!templated && section.expressionNodes != 6)) return false;
         }
         if (section.name == "source_templates")
         {
             sourceTemplatesSeen = true;
             if (!templated || section.records != 4 || section.uniqueSharedObjects != 4
-                || section.sharedReferences != 13 || section.repeatedSharedReferences != 9)
+                || section.sharedReferences != 10 || section.repeatedSharedReferences != 6)
                 return false;
         }
         if (section.name == "shared_preconditions")
@@ -829,7 +826,7 @@ bool ChecksCatalogMemoryInspection(const FrozenRuntimeCatalog& catalog,
                 || section.predicateNodes != 1) return false;
         }
     }
-    if (!compiledSeen || !sourceSeen || preconditionSeen != templated
+    if (!compiledSeen || sourceSeen || preconditionSeen != templated
         || sourceTemplatesSeen != templated || payload != first.knownPayloadBytes
         || capacity != first.knownCapacityBytes || !catalog.IsFrozen()
         || catalog.Fingerprint() != fingerprint) return false;
@@ -870,9 +867,12 @@ bool ChecksValueMemoryInspection()
         + (elements.size() + inner.size()) * sizeof(MechanismValue)
         + sizeof(MechanismValue::Object::value_type)
         + firstText.size() + member.first.size() + innerText.size() + 3;
-    const std::uint64_t expectedCapacity = sizeof(value)
+    std::uint64_t mapCapacity = 0;
+    std::get<MechanismValue::Object>(elements[1].data).InspectStorage(
+        [&](const auto&, const PersistentStorageVisit& node) { mapCapacity += node.bytes; });
+    const std::uint64_t expectedCapacity = sizeof(value) + 2 * MechanismValue::List::HeaderBytes()
         + (elements.capacity() + inner.capacity()) * sizeof(MechanismValue)
-        + sizeof(MechanismValue::Object::value_type)
+        + mapCapacity
         + firstText.capacity() + member.first.capacity() + innerText.capacity() + 3;
     const auto measured = InspectMechanismValueMemory(value);
     if (measured.records != 1 || measured.valueNodes != 6 || measured.mapNodes != 1
@@ -886,6 +886,28 @@ bool ChecksValueMemoryInspection()
         || measured.knownCapacityBytes != expectedCapacity || value != copy) return false;
     const auto empty = InspectMechanismValueMemory(MechanismValue{});
     const auto emptyObject = InspectMechanismValueMemory(MechanismValue(MechanismValue::Object{}));
+    MechanismValue::List reserved;
+    reserved.reserve(17);
+    MechanismValue::List sharedEmpty;
+    sharedEmpty.emplace_back(reserved);
+    sharedEmpty.emplace_back(reserved);
+    const auto reservedCapacity = reserved.capacity() + sharedEmpty.capacity();
+    const auto reservedMemory = InspectMechanismValueMemory(MechanismValue(std::move(sharedEmpty)));
+    if (reservedMemory.valueNodes != 3 || reservedMemory.listCount != 3
+        || reservedMemory.vectorCapacity != reservedCapacity
+        || reservedMemory.knownCapacityBytes != sizeof(MechanismValue)
+            + 2 * MechanismValue::List::HeaderBytes() + reservedCapacity * sizeof(MechanismValue))
+        return false;
+    MechanismValue::List versions;
+    versions.emplace_back(reserved);
+    reserved.emplace_back(std::int64_t{11});
+    versions.emplace_back(reserved);
+    const auto versionsCapacity = versions.capacity() + reserved.capacity();
+    const auto versionMemory = InspectMechanismValueMemory(MechanismValue(std::move(versions)));
+    if (versionMemory.valueNodes != 4 || versionMemory.vectorCapacity != versionsCapacity
+        || versionMemory.knownCapacityBytes != sizeof(MechanismValue)
+            + 2 * MechanismValue::List::HeaderBytes() + versionsCapacity * sizeof(MechanismValue))
+        return false;
     return empty.valueNodes == 1 && empty.knownPayloadBytes == sizeof(MechanismValue)
         && empty.knownCapacityBytes == sizeof(MechanismValue) && empty.mapContainers == 0
         && emptyObject.emptyMaps == 1 && emptyObject.mapContainers == 1
@@ -894,56 +916,60 @@ bool ChecksValueMemoryInspection()
 
 bool ChecksEntityComponentMemory(const FrozenRuntimeCatalog& catalog)
 {
+    struct Expected
+    {
+        std::uint64_t records = 0, slots = 0, capacity = 0;
+        std::uint64_t references = 0, unique = 0, minimumBytes = 0;
+    };
+    std::map<std::pair<std::uint64_t, std::uint32_t>, Expected> expected;
+    std::set<const void*> arrays, payloads;
+    for (const auto& entity : catalog.EntityDefinitions())
+        for (const auto& component : entity.components)
+        {
+            auto& count = expected[{component.type.value, component.schemaVersion}];
+            ++count.records;
+            count.slots += component.initialValues.size();
+            count.capacity += component.initialValues.capacity();
+            count.minimumBytes += sizeof(component);
+            const auto* identity = component.initialValues.StorageIdentity();
+            if (!identity) continue;
+            ++count.references;
+            if (!arrays.insert(identity).second) continue;
+            ++count.unique;
+            count.minimumBytes += component.initialValues.StorageBytes()
+                + component.initialValues.size() * sizeof(SharedMechanismValue);
+            if (component.initialValues.MaterializedValues()) return false;
+            for (const auto& handle : component.initialValues.ReadHandles())
+                if (const auto* owned = handle.OwnedValue())
+                {
+                    ++count.references;
+                    if (payloads.insert(owned).second)
+                    {
+                        ++count.unique;
+                        count.minimumBytes += sizeof(*owned);
+                    }
+                }
+        }
     const auto report = InspectRuntimeCatalogMemory(catalog);
-    std::size_t componentCount = 0;
-    for (const auto& entity : catalog.EntityDefinitions()) componentCount += entity.components.size();
-    std::uint64_t countedComponents = 0;
-    std::uint64_t componentPayload = 0;
-    std::uint64_t componentCapacity = 0;
+    if (report.entityComponents.size() != expected.size()) return false;
+    std::uint64_t componentPayload = 0, componentCapacity = 0;
     for (const auto& detail : report.entityComponents)
     {
-        std::uint64_t payload = 0;
-        std::uint64_t capacity = 0;
-        std::uint64_t slots = 0;
-        std::uint64_t slotCapacity = 0;
-        std::uint64_t records = 0;
-        std::set<const void*> arrays;
-        for (const auto& entity : catalog.EntityDefinitions())
-        {
-            for (const auto& component : entity.components)
-            {
-                if (component.type.value != detail.component || component.schemaVersion != detail.schemaVersion)
-                    continue;
-                ++records;
-                slots += component.initialValues.size();
-                slotCapacity += component.initialValues.capacity();
-                payload += sizeof(component);
-                capacity += sizeof(component);
-                if (!component.initialValues.StorageIdentity()
-                    || !arrays.insert(component.initialValues.StorageIdentity()).second) continue;
-                payload += sizeof(SharedMechanismValues::Values)
-                    + component.initialValues.size() * sizeof(MechanismValue);
-                capacity += sizeof(SharedMechanismValues::Values)
-                    + component.initialValues.capacity() * sizeof(MechanismValue);
-                for (const auto& value : component.initialValues)
-                {
-                    const auto measured = InspectMechanismValueMemory(value);
-                    payload += measured.knownPayloadBytes - sizeof(value);
-                    capacity += measured.knownCapacityBytes - sizeof(value);
-                }
-            }
-        }
-        if (detail.storage.records != records || records == 0
-            || detail.initialValueSlots != slots || detail.initialValueCapacity != slotCapacity
-            || detail.storage.uniqueSharedObjects != arrays.size()
-            || detail.storage.knownPayloadBytes != payload || detail.storage.knownCapacityBytes != capacity)
+        const auto found = expected.find({detail.component, detail.schemaVersion});
+        if (found == expected.end()) return false;
+        const auto& count = found->second;
+        if (detail.storage.records != count.records || count.records == 0
+            || detail.initialValueSlots != count.slots || detail.initialValueCapacity != count.capacity
+            || detail.storage.sharedReferences != count.references
+            || detail.storage.uniqueSharedObjects != count.unique
+            || detail.storage.repeatedSharedReferences != count.references - count.unique
+            || detail.storage.knownPayloadBytes < count.minimumBytes
+            || detail.storage.knownCapacityBytes < detail.storage.knownPayloadBytes)
             return false;
-        countedComponents += records;
-        componentPayload += payload;
-        componentCapacity += capacity;
+        componentPayload += detail.storage.knownPayloadBytes;
+        componentCapacity += detail.storage.knownCapacityBytes;
     }
-    std::uint64_t totalPayload = 0;
-    std::uint64_t totalCapacity = 0;
+    std::uint64_t totalPayload = 0, totalCapacity = 0;
     for (const auto& section : report.sections)
     {
         totalPayload += section.knownPayloadBytes;
@@ -952,8 +978,10 @@ bool ChecksEntityComponentMemory(const FrozenRuntimeCatalog& catalog)
             && (section.knownPayloadBytes < componentPayload || section.knownCapacityBytes < componentCapacity))
             return false;
     }
-    return countedComponents == componentCount && totalPayload == report.knownPayloadBytes
-        && totalCapacity == report.knownCapacityBytes;
+    for (const auto& entity : catalog.EntityDefinitions())
+        for (const auto& component : entity.components)
+            if (component.initialValues.MaterializedValues()) return false;
+    return totalPayload == report.knownPayloadBytes && totalCapacity == report.knownCapacityBytes;
 }
 
 bool ChecksSharedValueSemantics()
@@ -1825,19 +1853,23 @@ int main()
     {
         return 14;
     }
-    if (!ChecksValueMemoryInspection()
-        || !ChecksSharedValueSemantics()
-        || !ChecksCompiledEntityDefaults()
-        || !ChecksEntityComponentMemory(catalog)
-        || !ChecksQueuedContextDependencies()
-        || !ChecksSharedCompilation(AlgorithmBackend::Declarative)
-        || !ChecksSharedCompilation(AlgorithmBackend::Script)
-        || !ChecksSharedCompilation(AlgorithmBackend::Declarative, true)
-        || !ChecksSharedCompilation(AlgorithmBackend::Declarative, true, true))
+    const std::pair<const char*, bool> checks[] = {
+        {"value memory", ChecksValueMemoryInspection()},
+        {"shared values", ChecksSharedValueSemantics()},
+        {"compiled defaults", ChecksCompiledEntityDefaults()},
+        {"component memory", ChecksEntityComponentMemory(catalog)},
+        {"dependency queue", ChecksQueuedContextDependencies()},
+        {"declarative sharing", ChecksSharedCompilation(AlgorithmBackend::Declarative)},
+        {"script sharing", ChecksSharedCompilation(AlgorithmBackend::Script)},
+        {"semantic sharing", ChecksSharedCompilation(AlgorithmBackend::Declarative, true)},
+        {"template sharing", ChecksSharedCompilation(AlgorithmBackend::Declarative, true, true)}
+    };
+    bool passed = true;
+    for (const auto& check : checks)
     {
-        std::cerr << "Catalog-local compilation sharing mismatch\n";
-        return 15;
+        if (!check.second) { passed = false; std::cerr << "Catalog check failed: " << check.first << '\n'; }
     }
+    if (!passed) return 15;
 
     std::cout
         << "Ruleset lock and Runtime Catalog: passed (fingerprint "

@@ -10,6 +10,7 @@
 
 #include "province_content_emitter.hpp"
 #include "province_raster_import.hpp"
+#include "province_terrain_projection.hpp"
 
 // Demo 0.8 P1b -- the committed world is exactly what the corpus produces.
 //
@@ -96,21 +97,12 @@ bool ReadFile(const fs::path& path, std::string& output)
 const std::vector<std::string>& EmittedFiles()
 {
     static const std::vector<std::string> files = {
-        "map/contracts/capabilities/site_development.dcapability",
         "map/contracts/components/geography.dcomponent",
         "map/contracts/components/buildings.dcomponent",
         "map/contracts/components/base_values.dcomponent",
         "map/contracts/relations/schemas/borders.drelation",
-        "map/contracts/packages/contracts.dpackage",
-        "production/map_world/mechanisms/production_site.dmechanism",
-        "production/map_world/algorithms/production.dalgorithm",
-        "production/map_world/packages/mechanisms.dpackage",
         "map/world/entities/world.dentitytable",
-        "map/world/definitions/site.ddefinition",
-        "map/world/spawns/world.dspawntable",
         "map/world/relations/definitions/world.drelationtable",
-        "map/world/rulesets/world.druleset",
-        "map/world/packages/world.dpackage",
         "presentation/map_world/assets/world_raster.dasset",
         "presentation/map_world/assets/world_province_ids.dasset",
         "presentation/map_world/assets/world_terrain.dasset",
@@ -134,9 +126,6 @@ const std::vector<std::string>& EmittedFiles()
         "presentation/map_world/assets/world_water_blur.dasset",
         "presentation/map_world/assets/world_grain_noise.dasset",
         "presentation/map_world/assets/world_political_relief.dasset",
-        "presentation/map_world/assets/ui_font.dasset",
-        "presentation/map_world/assets/province_panel.dasset",
-        "presentation/map_world/packages/presentation.dpackage",
         // The binary payloads. Not authoring sources and not in any Package
         // content digest -- integrity rides on asset_digest in the
         // declaration -- but they are generated, so they are compared too.
@@ -163,7 +152,6 @@ const std::vector<std::string>& EmittedFiles()
         "presentation/map_world/assets/rasters/world_water_blur.dtexture",
         "presentation/map_world/assets/rasters/world_grain_noise.dtexture",
         "presentation/map_world/assets/rasters/world_political_relief.dtexture",
-        "presentation/map_world/assets/fonts/ui.ttf"
     };
     return files;
 }
@@ -246,17 +234,6 @@ int main(int argumentCount, char* arguments[])
     }
 
     adapter::ProvinceContentOptions options;
-    // The demo's gameplay, asked for by name. Leaving it out emits a plain
-    // map -- regions, borders, a raster and an id table -- which is what
-    // province_map_emitter_probe loads.
-    adapter::DemoProductionSlice slice;
-    // The font corpus is a Presentation Package now, so its payloads sit under
-    // that Package's `assets/` -- see Dillen-Game/presentation/fonts. This
-    // reads one of them as a plain file; the emitter copies it into the map
-    // Package it is building.
-    slice.fontPath = fs::path("Dillen-Game/presentation/fonts/assets")
-        / "RobotoMono-Regular.ttf";
-    options.slice = slice;
     options.terrainDetailSheet =
         kMapSourceRoot / "terrain" / "texturesheet.tga";
     options.borderAtlas = kMapSourceRoot / "terrain" / "borders.tga";
@@ -344,6 +321,10 @@ int main(int argumentCount, char* arguments[])
             ++failures;
             continue;
         }
+        if (relative == "map/world/entities/world.dentitytable")
+            fresh = tools::EmitTable(fresh,
+                tools::ParsePositions(tools::Read(kMapSourceRoot / "positions.txt")), imported,
+                tools::ParseRules(tools::Read(kMapSourceRoot / "province_terrain_rules.txt")));
         if (fresh != committed)
         {
             // Byte counts first, because a line-ending difference gives a size

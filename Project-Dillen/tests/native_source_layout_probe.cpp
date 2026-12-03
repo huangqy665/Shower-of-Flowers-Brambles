@@ -33,7 +33,7 @@ void PrintDiagnostics(
         std::string path;
         for (const ParsedFile& file : workspace.files)
         {
-            if (file.source.Id() == diagnostic.span.begin.source)
+            if (file.source->Id() == diagnostic.span.begin.source)
             {
                 path = file.catalog.virtualPath;
                 break;
@@ -72,7 +72,7 @@ bool CheckInvalidDatePolicy()
         binding.state->identityPrefixBytes = 6;
         binding.state->reportInvalidDates = report;
         if (!RegisterNativeSourceBindings({binding}, templates, parsers, diagnostics)) return false;
-        SourceBuffer source(903, "sample.txt", "sample.txt",
+        const auto source = std::make_shared<const SourceBuffer>(903, "sample.txt", "sample.txt",
             "value = 1\n1935.2 = { value = 99 }\n1935.2.1 = { value = 2 }\n1937.1.1 = { value = 3 }");
         ParseArtifact artifact;
         const bool success = parsers.All().front().parseSource(source, diagnostics, artifact);
@@ -113,7 +113,7 @@ bool CheckDeclaredEncoding()
         if (!match) return false;
         const auto* descriptor = parsers.Find(match->parser);
         ParseArtifact artifact;
-        SourceBuffer source(902, "sample.txt", "sample.txt", bytes);
+        const auto source = std::make_shared<const SourceBuffer>(902, "sample.txt", "sample.txt", bytes);
         if (!descriptor || !descriptor->parseSource(source, diagnostics, artifact)) return false;
         const auto* parsed = artifact.As<std::shared_ptr<NativeSourceDocument>>();
         if (!parsed) return false;
@@ -123,7 +123,7 @@ bool CheckDeclaredEncoding()
     DiagnosticBag diagnostics;
     std::shared_ptr<NativeSourceDocument> document;
     if (!parse("item = yes\r\n", "UTF-8", document, diagnostics)
-        || !document || document->source.Bytes() != "item = yes\r\n") return false;
+        || !document || document->source->Bytes() != "item = yes\r\n") return false;
     DiagnosticBag invalid;
     std::string broken = "item = \"";
     broken.append("\xc0\x80", 2);
@@ -135,7 +135,7 @@ bool CheckDeclaredEncoding()
     original += "\" number = 2 }\rsecond = 3";
     DiagnosticBag encoded;
     if (!parse(original, "GBK", document, encoded) || !document->structured
-        || document->source.Bytes() != original) return false;
+        || document->source->Bytes() != original) return false;
     const auto& item = document->syntax.root.entries.front();
     const auto& number = item.value->entries.back();
     const auto& second = document->syntax.root.entries.back();
@@ -187,7 +187,7 @@ bool TestPatternAliases()
     if (!RegisterSourceLayoutFrontend(templates, parsers)) return false;
     const auto* frontend = parsers.Find(kSourceLayoutParser);
     const auto parse = [&](const std::string& aliases, bool expected) {
-        SourceBuffer source(508, "sample/alias.dsource", "sample/alias.dsource",
+        const auto source = std::make_shared<const SourceBuffer>(508, "sample/alias.dsource", "sample/alias.dsource",
             "source_layout = { binding = { name = sample.alias pattern = sample.txt "
             "content_type = sample.alias " + aliases + " } }");
         DiagnosticBag diagnostics;
@@ -228,7 +228,7 @@ bool TestInteractionIdentityLayout()
     if (!RegisterSourceLayoutFrontend(templates, parsers)) return false;
     const auto* frontend = parsers.Find(kSourceLayoutParser);
     const auto parse = [&](const std::string& properties, bool expected) {
-        SourceBuffer source(507, "sample/identity.dsource", "sample/identity.dsource",
+        const auto source = std::make_shared<const SourceBuffer>(507, "sample/identity.dsource", "sample/identity.dsource",
             "source_layout = { binding = { name = sample.identity pattern = sample/**/*.txt "
             "content_type = sample.identity interaction = { item_path = scene identity = key "
             "predicate = gate choice = option " + properties + " } } }");
@@ -272,7 +272,7 @@ bool TestContextRoleLayout()
         "cardinality = zero_or_one missing = fault }";
     const auto parse = [&](const std::string& roles, bool expected)
     {
-        SourceBuffer source(506, "sample/roles.dsource", "sample/roles.dsource",
+        const auto source = std::make_shared<const SourceBuffer>(506, "sample/roles.dsource", "sample/roles.dsource",
             "source_layout = { binding = { name = sample.roles "
             "pattern = sample/**/*.txt content_type = sample.roles "
             "interaction = { item_path = scene identity = key "
@@ -389,7 +389,7 @@ bool TestSharedOperatorLifetime()
         std::vector<NativeSourceBinding> bindings;
         const auto addLayout = [&](SourceId sourceId, const std::string& bytes)
         {
-            SourceBuffer source(sourceId, "sample/operators.dsource", "sample/operators.dsource", bytes);
+            const auto source = std::make_shared<const SourceBuffer>(sourceId, "sample/operators.dsource", "sample/operators.dsource", bytes);
             ParseArtifact artifact;
             if (!frontend->parseSource(source, diagnostics, artifact)) return false;
             const auto* parsed = artifact.As<std::vector<NativeSourceBinding>>();
@@ -429,7 +429,7 @@ bool TestSharedOperatorLifetime()
         if (descriptor == parsers.All().end()) return false;
         for (SourceId sourceId : {514, 515})
         {
-            SourceBuffer source(sourceId, "sample.txt", "sample.txt", "sample = retained");
+            const auto source = std::make_shared<const SourceBuffer>(sourceId, "sample.txt", "sample.txt", "sample = retained");
             ParseArtifact artifact;
             if (!descriptor->parseSource(source, diagnostics, artifact)) return false;
             const auto* parsed = artifact.As<std::shared_ptr<NativeSourceDocument>>();
@@ -473,10 +473,10 @@ bool TestSharedOperatorLifetime()
             || !operators[2].scopePaths.front().front()->entries.front().value
             || operators[2].scopePaths.front().front()->entries.front().value->scalar.text != "current"
             || !scopeRetained(operators[2].afterAssembly) || !scopeRetained(operators[3].effectBody)
-            || operators.front().syntaxOwner->source.Id() != 512
-            || operators.back().syntaxOwner->source.Id() != 513
-            || operators.front().syntaxOwner->source.Bytes().find("name = emit") == std::string_view::npos
-            || operators.back().syntaxOwner->source.Bytes().find("name = local") == std::string_view::npos)
+            || operators.front().syntaxOwner->source->Id() != 512
+            || operators.back().syntaxOwner->source->Id() != 513
+            || operators.front().syntaxOwner->source->Bytes().find("name = emit") == std::string_view::npos
+            || operators.back().syntaxOwner->source->Bytes().find("name = local") == std::string_view::npos)
             return false;
         const auto library = operators.front().effectLibraries->declarations.find("sample.shared");
         if (library == operators.front().effectLibraries->declarations.end()
@@ -484,7 +484,7 @@ bool TestSharedOperatorLifetime()
             || library->second.front().syntaxOwner != operators.front().syntaxOwner
             || library->second.front().effectBody != operators.front().effectBody) return false;
         for (const auto& document : documents)
-            if (document->source.Bytes() != "sample = retained" || document->syntax.root.entries.size() != 1
+            if (document->source->Bytes() != "sample = retained" || document->syntax.root.entries.size() != 1
                 || !document->syntax.root.entries.front().value
                 || document->syntax.root.entries.front().value->scalar.text != "retained") return false;
     }
@@ -502,7 +502,7 @@ bool TestCommitPredicateSet()
     if (!RegisterSourceLayoutFrontend(templates, parsers)) return false;
     const auto* frontend = parsers.Find(kSourceLayoutParser);
     const auto parse = [&](const std::string& properties, bool expected) {
-        SourceBuffer source(511, "sample/commit.dsource", "sample/commit.dsource",
+        const auto source = std::make_shared<const SourceBuffer>(511, "sample/commit.dsource", "sample/commit.dsource",
             "source_layout = { binding = { name = sample.commit pattern = sample.txt content_type = sample.text "
             "operators_from = sample.shared interaction = { item_path = item identity = key case_insensitive = yes "
             "predicate = visible predicate = ready " + properties + " } } }");
@@ -527,7 +527,7 @@ bool TestCommitPredicateSet()
 
 bool TestCustomInteractionLayout()
 {
-    const SourceBuffer layoutSource(
+    const auto layoutSource = std::make_shared<const SourceBuffer>(
         501,
         "sample/source_layout.dsource",
         "sample/source_layout.dsource",
@@ -574,7 +574,7 @@ bool TestCustomInteractionLayout()
     {
         return false;
     }
-    const SourceBuffer source(
+    const auto source = std::make_shared<const SourceBuffer>(
         502,
         "sample/story.txt",
         "sample/story.txt",
@@ -660,9 +660,9 @@ int main()
         PrintDiagnostics(diagnostics, layoutWorkspace);
         return 2;
     }
-    if (layoutWorkspace.files.size() != 8)
+    if (layoutWorkspace.files.size() != 9)
     {
-        std::cerr << "Expected eight source layout declarations including the formal Events and Decision\n";
+        std::cerr << "Expected nine source layouts including history Decision effects\n";
         return 3;
     }
 
@@ -679,7 +679,7 @@ int main()
     {
         const auto* bindings = file.result.artifact.As<
             std::vector<NativeSourceBinding>>();
-        if (bindings == nullptr || bindings->size() != 1)
+        if (bindings == nullptr || bindings->empty())
         {
             PrintDiagnostics(diagnostics, layoutWorkspace);
             return 5;
@@ -687,7 +687,10 @@ int main()
         nativeBindings.insert(nativeBindings.end(), bindings->begin(), bindings->end());
     }
     SourceId librarySource = 950;
-    for (const auto& path : {"Dillen-Game/units/native/officers.dsource", "Dillen-Game/units/native/operations.dsource"})
+    for (const auto& path : {"Dillen-Game/units/native/officers.dsource", "Dillen-Game/units/native/operations.dsource",
+        "Dillen-Game/diplomacy/native/offer_commands.dsource",
+        "Dillen-Game/diplomacy/native/pact_commands.dsource",
+        "Dillen-Game/diplomacy/native/treaty_actions.dsource"})
     {
         std::ifstream input(path, std::ios::binary);
         if (!input)
@@ -695,7 +698,7 @@ int main()
             std::cerr << "Missing native operator dependency: " << path << '\n';
             return 5;
         }
-        SourceBuffer source(librarySource++, path, path,
+        const auto source = std::make_shared<const SourceBuffer>(librarySource++, path, path,
             std::string(std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()));
         ParseArtifact artifact;
         if (!layoutParsers.Find(kSourceLayoutParser)->parseSource(source, diagnostics, artifact))
@@ -752,9 +755,9 @@ int main()
             std::shared_ptr<NativeSourceDocument>>();
         if (document == nullptr || !*document
             || (*document)->syntax.tokens.empty()
-            || (*document)->source.Id() != file.source.Id()
+            || (*document)->source->Id() != file.source->Id()
             || (*document)->syntax.tokens.front().span.begin.source
-                != file.source.Id()
+                != file.source->Id()
             || (!(*document)->structured
                 && (*document)->structuralIssues.empty()))
         {
@@ -783,10 +786,10 @@ int main()
         }
         if (file.catalog.virtualPath == "decisions/usa.txt")
         {
-            sawFormalDecision = (*document)->bindingName == "game.decisions.new_deal"
-                && (*document)->interactions.size() == 1
-                && (*document)->interactions.front().identity == "new_deal"
-                && (*document)->interactions.front().layout.commitPredicateFields.size() == 2
+            sawFormalDecision = (*document)->bindingName == "game.decisions"
+                && std::any_of((*document)->interactions.begin(), (*document)->interactions.end(),
+                    [](const auto& interaction) { return interaction.identity == "new_deal"
+                        && interaction.layout.commitPredicateFields.size() == 2; })
                 && std::any_of((*document)->syntax.tokens.begin(), (*document)->syntax.tokens.end(),
                     [](const auto& token) { return token.text == "gear_up_for_war"; });
         }
@@ -816,7 +819,7 @@ int main()
                 return 25;
             }
             if (!interaction.entry || !interaction.entry->value
-                || interaction.entry->span.begin.source != file.source.Id()
+                || interaction.entry->span.begin.source != file.source->Id()
                 || interaction.fields.size()
                     != interaction.entry->value->entries.size())
             {
@@ -959,7 +962,7 @@ int main()
         || !sawNegation || !sawDisjunction
         || !sawUppercaseDisjunction
         || !sawWrapperlessDecision
-        || !sawSameNameDecision || !sawFormalDecision || !sawSelectedProvince || interactionCount != 1516)
+        || !sawSameNameDecision || !sawFormalDecision || !sawSelectedProvince || interactionCount != 1492)
     {
         std::cerr << "Native source classification incomplete: "
             << nativeCount << " documents, " << recoveredCount

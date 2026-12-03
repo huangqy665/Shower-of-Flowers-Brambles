@@ -134,6 +134,7 @@ root_ruleset = {
         requirement = { relation = dillen.country.in_faction name = sample.event.membership }
     }
     required_context_programs = {
+        dillen.diplomacy.threat::release_seat
         dillen.events::400 dillen.events::401 dillen.events::20990001
         dillen.decisions::new_core_native_decision_direct_probe
         dillen.decisions::new_core_native_decision_queue_probe

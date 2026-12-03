@@ -41,6 +41,8 @@ dillen_add_component(
         asset/dds_image.hpp
         asset/gui_button_effect.cpp
         asset/gui_button_effect.hpp
+        asset/masked_sprite.hpp
+        asset/image_binding.hpp
         asset/localisation_csv.cpp
         asset/localisation_csv.hpp
         # geometry/ -- map-space math and geometry generation, all of it

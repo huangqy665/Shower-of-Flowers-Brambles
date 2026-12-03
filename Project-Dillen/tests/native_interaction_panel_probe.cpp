@@ -61,8 +61,8 @@ std::shared_ptr<parser::NativeSourceDocument> Variant(
     parser::TemplateRegistry templates;
     parser::ParserRegistry parsers;
     if (!parser::RegisterNativeSourceBindings({binding}, templates, parsers, diagnostics)) return {};
-    parser::SourceBuffer source(910, std::string(original.source.VirtualPath()),
-        std::string(original.source.PhysicalPath()), std::move(bytes));
+    const auto source = std::make_shared<const parser::SourceBuffer>(910, std::string(original.source->VirtualPath()),
+        std::string(original.source->PhysicalPath()), std::move(bytes));
     parser::ParseArtifact artifact;
     if (!parsers.All().front().parseSource(source, diagnostics, artifact)) return {};
     const auto* document = artifact.As<std::shared_ptr<parser::NativeSourceDocument>>();
@@ -280,7 +280,7 @@ int main()
             {"NewCoreNativeEffectProbe.txt", "global_flags.dsource", "packages/global_flag_events.dpackage"}},
         {"fixture", "Project-Dillen/tests/fixtures/native_event_session", 0, {}, "", {}},
         {"decisions", "Dillen-Game/decisions", 0, {}, "decisions",
-            {"NewCoreNativeEffectProbe.txt", "global_flags.dsource", "packages/global_flag_decisions.dpackage"}},
+            {"NewCoreNativeEffectProbe.txt", "global_flags.dsource", "native/packages/global_flag_decisions.dpackage"}},
         {"event_gui", "Dillen-Game/presentation/events", 0, {}, "", {}},
         {"native_interface", "Dillen-Game/presentation/interface", 0, {}, "",
             {"core.dasset", "eu3dialog.dasset", "eventwindow.dasset", "packages/native_events.dpackage"}},
@@ -444,7 +444,7 @@ int main()
         && panel.Data().ResolveBool("event.open"), "failed Event Effect lost its diagnostic or committed partial state");
     Check(static_cast<bool>(panel.Submit(captured, session.Runtime(), 0, policy))
         && read() == kernel::MechanismValue(10.0), "second Event used the wrong registered option");
-    auto changed = Variant(*original, std::string(original->source.Bytes()) + "\n# changed revision\n");
+    auto changed = Variant(*original, std::string(original->source->Bytes()) + "\n# changed revision\n");
     Check(changed && panel.Open(changed, 0, PanelSpec(), arguments, message)
         && !panel.Refresh(session.Runtime(), policy), "changed source impersonated a frozen program");
     Check(panel.Message() == "displayed interaction does not match the registered source", "source mismatch diagnostic was lost");

@@ -49,7 +49,7 @@ bool RejectTamperedPackageSource()
     fs::remove_all(temporary, error);
     error.clear();
     fs::copy(
-        "Project-Dillen/demo/dillen_demo_1_0/packages/settlement_growth",
+        "Project-Dillen/tests/fixtures/session/packages/settlement_growth",
         temporary,
         fs::copy_options::recursive,
         error
@@ -70,7 +70,7 @@ bool RejectTamperedPackageSource()
     dillen::host::StandaloneSessionConfig config;
     config.sources.push_back({
         "demo1_contracts",
-        "Project-Dillen/demo/dillen_demo_1_0/packages/contracts",
+        "Project-Dillen/tests/fixtures/session/packages/contracts",
         0,
         {},
         {},
@@ -86,7 +86,7 @@ bool RejectTamperedPackageSource()
     });
     config.sources.push_back({
         "demo1_trade",
-        "Project-Dillen/demo/dillen_demo_1_0/packages/trade_cycle",
+        "Project-Dillen/tests/fixtures/session/packages/trade_cycle",
         20,
         {},
         {},
@@ -94,7 +94,7 @@ bool RejectTamperedPackageSource()
     });
     config.sources.push_back({
         "demo1_ruleset",
-        "Project-Dillen/demo/dillen_demo_1_0/rulesets/balanced",
+        "Project-Dillen/tests/fixtures/session/rulesets/balanced",
         100,
         {},
         {},
@@ -142,7 +142,7 @@ bool RunVariant(
     host::StandaloneSessionConfig config;
     config.sources.push_back({
         "demo1_contracts",
-        "Project-Dillen/demo/dillen_demo_1_0/packages/contracts",
+        "Project-Dillen/tests/fixtures/session/packages/contracts",
         0,
         {},
         {},
@@ -150,7 +150,7 @@ bool RunVariant(
     });
     config.sources.push_back({
         "demo1_settlement",
-        "Project-Dillen/demo/dillen_demo_1_0/packages/settlement_growth",
+        "Project-Dillen/tests/fixtures/session/packages/settlement_growth",
         10,
         {},
         {},
@@ -158,7 +158,7 @@ bool RunVariant(
     });
     config.sources.push_back({
         "demo1_trade",
-        "Project-Dillen/demo/dillen_demo_1_0/packages/trade_cycle",
+        "Project-Dillen/tests/fixtures/session/packages/trade_cycle",
         20,
         {},
         {},
@@ -465,7 +465,7 @@ int main()
     DemoVariantResult accelerated;
     if (!RejectTamperedPackageSource()
         || !RunVariant(
-            "Project-Dillen/demo/dillen_demo_1_0/rulesets/balanced",
+            "Project-Dillen/tests/fixtures/session/rulesets/balanced",
             "dillen.demo1.balanced_root",
             2,
             100,
@@ -473,7 +473,7 @@ int main()
             10,
             balanced)
         || !RunVariant(
-            "Project-Dillen/demo/dillen_demo_1_0/rulesets/accelerated",
+            "Project-Dillen/tests/fixtures/session/rulesets/accelerated",
             "dillen.demo1.accelerated_root",
             3,
             250,

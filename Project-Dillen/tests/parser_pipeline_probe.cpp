@@ -2,6 +2,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -47,12 +48,13 @@ bool ParseAssignments(
 }
 
 bool ParseRawSource(
-    const dillen::parser::SourceBuffer& source,
+    std::shared_ptr<const dillen::parser::SourceBuffer> source,
     dillen::parser::DiagnosticBag&,
     dillen::parser::ParseArtifact& artifact
 )
 {
-    artifact.value = std::string(source.Bytes());
+    if (!source) return false;
+    artifact.value = std::string(source->Bytes());
     return true;
 }
 
@@ -173,12 +175,13 @@ int main()
     }
     parsers.Freeze();
 
-    dillen::parser::SourceBuffer rawSource(
-        100,
-        "probe/raw.csv",
-        "probe/raw.csv",
-        "one;two;three\n"
-    );
+    const auto rawSource =
+        std::make_shared<const dillen::parser::SourceBuffer>(
+            100,
+            "probe/raw.csv",
+            "probe/raw.csv",
+            "one;two;three\n"
+        );
     dillen::parser::DiagnosticBag rawDiagnostics;
     const dillen::parser::ParseResult rawResult = parsers.Parse(
         rawSource,

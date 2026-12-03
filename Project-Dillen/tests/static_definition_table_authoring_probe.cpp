@@ -8,6 +8,7 @@
 // closure its meaning: a table of rows nothing selected must not ship.
 #include <algorithm>
 #include <filesystem>
+#include <memory>
 #include <iostream>
 #include <string>
 
@@ -142,8 +143,8 @@ bool CheckNestedNativeValues()
         std::vector<authoring::BoundNativeDefinition>& bound)
     {
         parser::NativeSourceDocument document;
-        document.source = parser::SourceBuffer(1002, "nested.txt", "nested.txt", body);
-        auto parsed = syntax::ParseStructuredText(document.source.Bytes(), 1002);
+        document.source = std::make_shared<const parser::SourceBuffer>(1002, "nested.txt", "nested.txt", body);
+        auto parsed = syntax::ParseStructuredText(document.source->Bytes(), 1002);
         if (!parsed.Succeeded()) return false;
         document.structured = true;
         document.syntax = std::move(parsed.document);
@@ -264,8 +265,8 @@ bool CheckSelectedItems()
     const auto bind = [&](const std::string& body, const std::string& pattern, const std::string& code)
     {
         parser::NativeSourceDocument document;
-        document.source = parser::SourceBuffer(998, "items.txt", "items.txt", body);
-        auto parsed = syntax::ParseStructuredText(document.source.Bytes(), 998);
+        document.source = std::make_shared<const parser::SourceBuffer>(998, "items.txt", "items.txt", body);
+        auto parsed = syntax::ParseStructuredText(document.source->Bytes(), 998);
         if (!parsed.Succeeded()) return false;
         document.structured = true;
         document.syntax = std::move(parsed.document);
@@ -328,8 +329,8 @@ bool CheckCompositeDates()
                           std::vector<authoring::BoundNativeDefinition>& bound)
     {
         parser::NativeSourceDocument document;
-        document.source = parser::SourceBuffer(992, "interval.txt", "interval.txt", body);
-        auto parsed = syntax::ParseStructuredText(document.source.Bytes(), 992);
+        document.source = std::make_shared<const parser::SourceBuffer>(992, "interval.txt", "interval.txt", body);
+        auto parsed = syntax::ParseStructuredText(document.source->Bytes(), 992);
         if (!parsed.Succeeded()) return false;
         document.structured = true;
         document.syntax = std::move(parsed.document);
@@ -473,8 +474,8 @@ bool CheckNativeDefinitions()
     const auto checkBinding = [&](const std::string& body, const std::string& policy, const std::string& code)
     {
         parser::NativeSourceDocument document;
-        document.source = parser::SourceBuffer(991, "invalid.txt", "invalid.txt", body);
-        auto parsed = syntax::ParseStructuredText(document.source.Bytes(), 991);
+        document.source = std::make_shared<const parser::SourceBuffer>(991, "invalid.txt", "invalid.txt", body);
+        auto parsed = syntax::ParseStructuredText(document.source->Bytes(), 991);
         if (!parsed.Succeeded()) return false;
         document.structured = true;
         document.syntax = std::move(parsed.document);

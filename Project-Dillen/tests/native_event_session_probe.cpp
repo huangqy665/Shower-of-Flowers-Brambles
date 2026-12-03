@@ -32,7 +32,7 @@ std::shared_ptr<parser::NativeSourceDocument> Variant(
     parser::TemplateRegistry templates;
     parser::ParserRegistry parsers;
     if (!parser::RegisterNativeSourceBindings({binding}, templates, parsers, diagnostics)) return {};
-    parser::SourceBuffer source(991, "events/test.txt", "events/test.txt", body);
+    const auto source = std::make_shared<const parser::SourceBuffer>(991, "events/test.txt", "events/test.txt", body);
     parser::ParseArtifact artifact;
     if (!parsers.All().front().parseSource(source, diagnostics, artifact)) return {};
     const auto* document = artifact.As<std::shared_ptr<parser::NativeSourceDocument>>();
@@ -51,7 +51,7 @@ bool CheckInlineEffects(host::StandaloneSession& session, const runtime::Semanti
     const std::string writes = "set_component_field = { component = dillen.country.sentiment field = dissent value = 12.0 } ";
     const auto compile = [&](const std::string& sequence, const std::string& guard,
                              kernel::AlgorithmSemanticContextTransaction& transaction) {
-        parser::SourceBuffer layoutSource(992, "inline.dsource", "inline.dsource", R"(
+        const auto layoutSource = std::make_shared<const parser::SourceBuffer>(992, "inline.dsource", "inline.dsource", R"(
             source_layout = {
                 binding = {
                     name = sample.inline pattern = inline.txt content_type = sample.inline mode = document
@@ -136,7 +136,7 @@ bool CheckInlineEffects(host::StandaloneSession& session, const runtime::Semanti
         parser::TemplateRegistry templates;
         parser::ParserRegistry parsers;
         if (!bindings || !parser::RegisterNativeSourceBindings(*bindings, templates, parsers, diagnostics)) return false;
-        parser::SourceBuffer source(993, "inline.txt", "inline.txt", "call = { id = inline effect = { compose = yes } }");
+        const auto source = std::make_shared<const parser::SourceBuffer>(993, "inline.txt", "inline.txt", "call = { id = inline effect = { compose = yes } }");
         parser::ParseArtifact artifact;
         if (!parsers.All().front().parseSource(source, diagnostics, artifact)) return false;
         const auto* document = artifact.As<std::shared_ptr<parser::NativeSourceDocument>>();
@@ -543,7 +543,7 @@ bool CheckNativeConditions(host::StandaloneSession& session, const runtime::Sema
     parser::ParseArtifact layoutArtifact;
     if (!parser::RegisterSourceLayoutFrontend(layoutTemplates, layoutParsers)) return false;
     const auto* frontend = layoutParsers.Find(parser::kSourceLayoutParser);
-    const parser::SourceBuffer layoutSource(992, "events/source_layout.dsource",
+    const auto layoutSource = std::make_shared<const parser::SourceBuffer>(992, "events/source_layout.dsource",
         "Dillen-Game/events/source_layout.dsource", text);
     if (!frontend || !frontend->parseSource(layoutSource, diagnostics, layoutArtifact)) return false;
     const auto* bindings = layoutArtifact.As<std::vector<parser::NativeSourceBinding>>();
@@ -551,12 +551,15 @@ bool CheckNativeConditions(host::StandaloneSession& session, const runtime::Sema
     parser::ParserRegistry parsers;
     if (!bindings) return false;
     auto allBindings = *bindings;
-    for (const auto* path : {"Dillen-Game/units/native/officers.dsource", "Dillen-Game/units/native/operations.dsource"})
+    for (const auto* path : {"Dillen-Game/units/native/officers.dsource", "Dillen-Game/units/native/operations.dsource",
+        "Dillen-Game/diplomacy/native/offer_commands.dsource",
+        "Dillen-Game/diplomacy/native/pact_commands.dsource",
+        "Dillen-Game/diplomacy/native/treaty_actions.dsource"})
     {
         std::ifstream dependency(path, std::ios::binary);
         if (!dependency) return false;
         const std::string dependencyText((std::istreambuf_iterator<char>(dependency)), std::istreambuf_iterator<char>());
-        const parser::SourceBuffer source(994 + static_cast<std::uint32_t>(allBindings.size()), path, path, dependencyText);
+        const auto source = std::make_shared<const parser::SourceBuffer>(994 + static_cast<std::uint32_t>(allBindings.size()), path, path, dependencyText);
         parser::ParseArtifact artifact;
         if (!frontend->parseSource(source, diagnostics, artifact)) return false;
         const auto* imported = artifact.As<std::vector<parser::NativeSourceBinding>>();
@@ -584,7 +587,7 @@ bool CheckNativeConditions(host::StandaloneSession& session, const runtime::Sema
     };
     const auto parse = [&](const std::string& body, parser::DiagnosticBag& issues) {
         parser::ParseArtifact artifact;
-        const parser::SourceBuffer source(993, "events/condition_test.txt", "events/condition_test.txt", body);
+        const auto source = std::make_shared<const parser::SourceBuffer>(993, "events/condition_test.txt", "events/condition_test.txt", body);
         if (!parsers.All().front().parseSource(source, issues, artifact))
             return std::shared_ptr<parser::NativeSourceDocument>{};
         const auto* document = artifact.As<std::shared_ptr<parser::NativeSourceDocument>>();
@@ -1077,7 +1080,7 @@ int main()
         {"area_contracts", "Dillen-Game/map/area_contracts", 0, {}, "", {}},
         {"diplomacy_contracts", "Dillen-Game/diplomacy/contracts", 0, {}, "", {}},
         {"decisions", "Dillen-Game/decisions", 0, {}, "decisions",
-            {"NewCoreNativeEffectProbe.txt", "global_flags.dsource", "packages/global_flag_decisions.dpackage"}}
+            {"NewCoreNativeEffectProbe.txt", "global_flags.dsource", "native/packages/global_flag_decisions.dpackage"}}
     };
     config.requireNativeSemanticBinding = true;
     config.rulesets.root = {kernel::StableRulesetId("sample.event.root"), "sample.event.root", 1};
@@ -1101,8 +1104,8 @@ int main()
     const auto higher = kernel::StableContextProgramId("dillen.events::401");
     const auto lowerChoice = kernel::StableContextEntryId(lower, "acknowledge");
     const auto higherChoice = kernel::StableContextEntryId(higher, "acknowledge");
-    if (!slot || session.Catalog().ContextProgramCount() != 6
-        || session.BoundNativeInteractions().size() != 6
+    if (!slot || session.Catalog().ContextProgramCount() != 7
+        || session.BoundNativeInteractions().size() != 7
         || read() != kernel::MechanismValue(10.0)) return 2;
     const parser::NativeSourceDocument* original = nullptr;
     for (const auto& document : session.NativeSources())

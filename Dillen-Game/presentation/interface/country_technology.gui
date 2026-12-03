@@ -880,6 +880,10 @@ guiTypes = {
 #################################################################################	
 	windowType = {
 		name = "current_research_entry"
+		styleDefaults = {
+			tooltipSize = { x = 400 y = 256 }
+			tooltipFontSize = 14
+		}
 		backGround=""
 		position = { x=0 y=0 }	
 		size = { x=360 y= 35 }

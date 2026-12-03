@@ -1,0 +1,1 @@
+seat_hook = { id = release_seat trigger = { releasing_control_edge = yes } effect = { forget_released_seat = yes } }

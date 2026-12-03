@@ -1,188 +1,54 @@
 #include "terrain_definitions.hpp"
 
-#include <cctype>
-#include <cstdlib>
+#include <charconv>
 #include <fstream>
 #include <iterator>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "syntax_parser.hpp"
+
 namespace dillen::adapter {
 
 namespace {
 
-// A Paradox key/value tree, only as much of it as terrain.txt uses. A node is
-// either a leaf (one token) or a block (an ordered list of key -> node). Keys
-// repeat -- `color` appears once per category -- so this keeps the list rather
-// than a map. A bare token inside a block (the numbers in `color = { 0 0 255
-// }`) is stored as a leaf keyed by itself.
-struct Node
+std::string Text(const syntax::Token& token)
 {
-    bool block = false;
-    std::string value;
-    std::vector<std::pair<std::string, Node>> children;
-
-    const Node* Find(const std::string& key) const
-    {
-        for (const auto& entry : children)
-        {
-            if (entry.first == key)
-            {
-                return &entry.second;
-            }
-        }
-        return nullptr;
-    }
-};
-
-class Tokeniser
-{
-public:
-    explicit Tokeniser(const std::string& text) : text_(text) {}
-
-    void PushBack(std::string token)
-    {
-        pending_ = std::move(token);
-        havePending_ = true;
-    }
-
-    // `{`, `}` and `=` are their own tokens; everything else is a run of
-    // non-space, non-delimiter bytes. `#` runs to end of line. Empty at end.
-    std::string Next()
-    {
-        if (havePending_)
-        {
-            havePending_ = false;
-            return std::move(pending_);
-        }
-        for (;;)
-        {
-            while (position_ < text_.size()
-                && std::isspace(static_cast<unsigned char>(text_[position_])))
-            {
-                ++position_;
-            }
-            if (position_ >= text_.size())
-            {
-                return {};
-            }
-            if (text_[position_] == '#')
-            {
-                while (position_ < text_.size() && text_[position_] != '\n')
-                {
-                    ++position_;
-                }
-                continue;
-            }
-            break;
-        }
-        const char c = text_[position_];
-        if (c == '{' || c == '}' || c == '=')
-        {
-            ++position_;
-            return std::string(1, c);
-        }
-        const std::size_t begin = position_;
-        while (position_ < text_.size())
-        {
-            const char d = text_[position_];
-            if (std::isspace(static_cast<unsigned char>(d))
-                || d == '{' || d == '}' || d == '=' || d == '#')
-            {
-                break;
-            }
-            ++position_;
-        }
-        return text_.substr(begin, position_ - begin);
-    }
-
-private:
-    const std::string& text_;
-    std::size_t position_ = 0;
-    std::string pending_;
-    bool havePending_ = false;
-};
-
-// Parses the body of a block until a matching `}` or end of input.
-Node ParseBlock(Tokeniser& tokens, bool& ok)
-{
-    Node node;
-    node.block = true;
-    for (;;)
-    {
-        std::string key = tokens.Next();
-        if (key.empty() || key == "}")
-        {
-            return node;
-        }
-        if (key == "{" || key == "=")
-        {
-            ok = false;
-            return node;
-        }
-        std::string lookahead = tokens.Next();
-        if (lookahead == "=")
-        {
-            std::string value = tokens.Next();
-            if (value == "{")
-            {
-                Node child = ParseBlock(tokens, ok);
-                node.children.emplace_back(std::move(key), std::move(child));
-                if (!ok)
-                {
-                    return node;
-                }
-            }
-            else if (value.empty() || value == "}" || value == "=")
-            {
-                ok = false;
-                return node;
-            }
-            else
-            {
-                Node leaf;
-                leaf.value = std::move(value);
-                node.children.emplace_back(std::move(key), std::move(leaf));
-            }
-        }
-        else
-        {
-            // `key` was a bare value; `lookahead` belongs to the next pair.
-            Node leaf;
-            leaf.value = key;
-            node.children.emplace_back(std::move(key), std::move(leaf));
-            tokens.PushBack(std::move(lookahead));
-        }
-    }
+    return token.kind == syntax::TokenKind::QuotedString
+        ? syntax::DecodeQuotedString(token.text) : std::string(token.text);
 }
 
-// The bare-number leaves of a block, in order.
-std::vector<long> Numbers(const Node& block)
+const syntax::Node* Find(const syntax::Node& node, const std::string& key)
 {
-    std::vector<long> out;
-    for (const auto& entry : block.children)
+    for (const auto& entry : node.entries)
+        if (entry.key && Text(*entry.key) == key
+            && entry.relation == syntax::RelationOperator::Assign)
+            return entry.value.get();
+    return nullptr;
+}
+
+std::vector<long> Numbers(const syntax::Node& block)
+{
+    std::vector<long> result;
+    for (const auto& entry : block.entries)
     {
-        const std::string& text = entry.second.value;
-        if (text.empty())
-        {
+        if (entry.key || !entry.value || entry.value->kind != syntax::NodeKind::Scalar)
             continue;
-        }
-        char* end = nullptr;
-        const long value = std::strtol(text.c_str(), &end, 10);
-        if (end != text.c_str() && *end == '\0')
-        {
-            out.push_back(value);
-        }
+        const auto text = entry.value->scalar.text;
+        long value = 0;
+        const auto parsed = std::from_chars(text.data(), text.data() + text.size(), value);
+        if (parsed.ec == std::errc{} && parsed.ptr == text.data() + text.size())
+            result.push_back(value);
     }
-    return out;
+    return result;
 }
 
-bool IsYes(const Node* node)
+bool IsYes(const syntax::Node* node)
 {
-    return node != nullptr && !node->block
-        && (node->value == "yes" || node->value == "true"
-            || node->value == "1");
+    if (!node || node->kind != syntax::NodeKind::Scalar) return false;
+    const auto text = Text(node->scalar);
+    return text == "yes" || text == "true" || text == "1";
 }
 
 }
@@ -196,108 +62,82 @@ bool ParseTerrainDefinitions(
     std::ifstream file(path, std::ios::binary);
     if (!file)
     {
-        message = "terrain.txt could not be opened";
+        message = path.string() + ": could not be opened";
         return false;
     }
-    const std::string text(
-        (std::istreambuf_iterator<char>(file)),
-        std::istreambuf_iterator<char>()
-    );
-
-    Tokeniser tokens(text);
-    bool ok = true;
-    const Node root = ParseBlock(tokens, ok);
-    if (!ok)
+    const std::string text((std::istreambuf_iterator<char>(file)),
+        std::istreambuf_iterator<char>());
+    const auto parsed = syntax::ParseStructuredText(text);
+    if (!parsed.Succeeded())
     {
-        message = "terrain.txt is not a well-formed Paradox file";
+        const auto& diagnostic = parsed.diagnostics.front();
+        message = path.string() + ":" + std::to_string(diagnostic.span.begin.line)
+            + ": " + diagnostic.message;
         return false;
     }
-
-    out.categories.clear();
-    out.categoryByIndex.fill(-1);
-
-    const Node* categories = root.Find("categories");
-    if (categories == nullptr || !categories->block)
+    const auto& root = parsed.document.root;
+    const auto* categories = Find(root, "categories");
+    if (!categories || categories->kind != syntax::NodeKind::Block)
     {
-        message = "terrain.txt has no categories block";
+        message = path.string() + ": no categories block";
         return false;
     }
-
+    TerrainDefinitions candidate;
+    candidate.categoryByIndex.fill(-1);
     std::vector<std::pair<std::string, std::size_t>> byName;
-    for (const auto& entry : categories->children)
+    for (const auto& entry : categories->entries)
     {
-        if (!entry.second.block)
-        {
+        if (!entry.key || entry.relation != syntax::RelationOperator::Assign
+            || !entry.value || entry.value->kind != syntax::NodeKind::Block)
             continue;
-        }
         TerrainCategory category;
-        category.name = entry.first;
-        const Node* colour = entry.second.Find("color");
-        if (colour != nullptr && colour->block)
+        category.name = Text(*entry.key);
+        const auto* colour = Find(*entry.value, "color");
+        if (colour && colour->kind == syntax::NodeKind::Block)
         {
-            const std::vector<long> rgb = Numbers(*colour);
+            const auto rgb = Numbers(*colour);
             if (rgb.size() >= 3)
             {
-                const auto clamp = [](long value) -> std::uint8_t
-                {
-                    return static_cast<std::uint8_t>(
-                        value < 0 ? 0 : (value > 255 ? 255 : value));
+                const auto clamp = [](long value) -> std::uint8_t {
+                    return static_cast<std::uint8_t>(value < 0 ? 0 : (value > 255 ? 255 : value));
                 };
                 category.red = clamp(rgb[0]);
                 category.green = clamp(rgb[1]);
                 category.blue = clamp(rgb[2]);
             }
         }
-        category.isWater = IsYes(entry.second.Find("is_water"));
-        byName.emplace_back(category.name, out.categories.size());
-        out.categories.push_back(std::move(category));
+        category.isWater = IsYes(Find(*entry.value, "is_water"));
+        byName.emplace_back(category.name, candidate.categories.size());
+        candidate.categories.push_back(std::move(category));
     }
-    if (out.categories.empty())
+    if (candidate.categories.empty())
     {
-        message = "terrain.txt categories block is empty";
+        message = path.string() + ": categories block is empty";
         return false;
     }
-
-    const auto positionOf = [&byName](const std::string& name) -> long
+    for (const auto& entry : root.entries)
     {
-        for (const auto& entry : byName)
-        {
-            if (entry.first == name)
-            {
-                return static_cast<long>(entry.second);
-            }
-        }
-        return -1;
-    };
-
-    for (const auto& entry : root.children)
-    {
-        if (entry.first == "categories" || !entry.second.block)
-        {
+        if (!entry.key || Text(*entry.key) == "categories"
+            || !entry.value || entry.value->kind != syntax::NodeKind::Block)
             continue;
-        }
-        const Node* type = entry.second.Find("type");
-        const Node* colour = entry.second.Find("color");
-        if (type == nullptr || type->block || colour == nullptr
-            || !colour->block)
-        {
+        const auto* type = Find(*entry.value, "type");
+        const auto* colour = Find(*entry.value, "color");
+        if (!type || type->kind != syntax::NodeKind::Scalar
+            || !colour || colour->kind != syntax::NodeKind::Block)
             continue;
-        }
-        const long position = positionOf(type->value);
-        if (position < 0)
+        const auto name = Text(type->scalar);
+        for (const auto& category : byName)
         {
-            continue;
-        }
-        for (const long index : Numbers(*colour))
-        {
-            if (index >= 0 && index < 256)
-            {
-                out.categoryByIndex[static_cast<std::size_t>(index)] =
-                    static_cast<std::int16_t>(position);
-            }
+            if (category.first != name) continue;
+            for (const auto index : Numbers(*colour))
+                if (index >= 0 && index < 256)
+                    candidate.categoryByIndex[static_cast<std::size_t>(index)]
+                        = static_cast<std::int16_t>(category.second);
+            break;
         }
     }
-
+    out = std::move(candidate);
+    message.clear();
     return true;
 }
 

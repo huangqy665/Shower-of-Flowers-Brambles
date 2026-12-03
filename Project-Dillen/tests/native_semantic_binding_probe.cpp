@@ -29,7 +29,7 @@ std::shared_ptr<parser::NativeSourceDocument> ParseDocument(
     parser::SourceId sourceId = 701
 )
 {
-    const parser::SourceBuffer layoutSource(
+    const auto layoutSource = std::make_shared<const parser::SourceBuffer>(
         700,
         "sample/source_layout.dsource",
         "sample/source_layout.dsource",
@@ -121,7 +121,7 @@ std::shared_ptr<parser::NativeSourceDocument> ParseDocument(
         || !parser::RegisterNativeSourceBindings(
             *bindings, templates, parsers, diagnostics)) return {};
     parser::ParseArtifact artifact;
-    const parser::SourceBuffer source(
+    const auto source = std::make_shared<const parser::SourceBuffer>(
         sourceId,
         "sample/story.txt",
         "sample/story.txt",
@@ -342,7 +342,7 @@ bool CheckSynchronousEffects()
     parser::ParserRegistry parsers;
     if (!parser::RegisterNativeSourceBindings({copied}, templates, parsers, diagnostics)) return false;
     parser::ParseArtifact artifact;
-    parser::SourceBuffer source(702, "debug.txt", "debug.txt", action);
+    const auto source = std::make_shared<const parser::SourceBuffer>(702, "debug.txt", "debug.txt", action);
     if (!parsers.All().front().parseSource(source, diagnostics, artifact)) return false;
     const auto* reimported = artifact.As<std::shared_ptr<parser::NativeSourceDocument>>();
     if (!reimported || !authoring::BindNativeSourceDocument(**reimported, bound, diagnostics)
@@ -510,7 +510,7 @@ bool CheckNativeIdentityPredicates()
     parser::ParseArtifact layoutArtifact;
     if (!parser::RegisterSourceLayoutFrontend(layoutTemplates, layoutParsers)) return false;
     const auto* frontend = layoutParsers.Find(parser::kSourceLayoutParser);
-    const parser::SourceBuffer layoutSource(703, "events/source_layout.dsource",
+    const auto layoutSource = std::make_shared<const parser::SourceBuffer>(703, "events/source_layout.dsource",
         "Dillen-Game/events/source_layout.dsource", layoutText);
     if (!frontend || !frontend->parseSource(layoutSource, diagnostics, layoutArtifact)) return false;
     const auto* bindings = layoutArtifact.As<std::vector<parser::NativeSourceBinding>>();
@@ -518,12 +518,15 @@ bool CheckNativeIdentityPredicates()
     parser::ParserRegistry parsers;
     if (!bindings) return false;
     auto allBindings = *bindings;
-    for (const auto* path : {"Dillen-Game/units/native/officers.dsource", "Dillen-Game/units/native/operations.dsource"})
+    for (const auto* path : {"Dillen-Game/units/native/officers.dsource", "Dillen-Game/units/native/operations.dsource",
+        "Dillen-Game/diplomacy/native/offer_commands.dsource",
+        "Dillen-Game/diplomacy/native/pact_commands.dsource",
+        "Dillen-Game/diplomacy/native/treaty_actions.dsource"})
     {
         std::ifstream dependency(path, std::ios::binary);
         if (!dependency) return false;
         const std::string text((std::istreambuf_iterator<char>(dependency)), std::istreambuf_iterator<char>());
-        const parser::SourceBuffer source(705 + static_cast<std::uint32_t>(allBindings.size()), path, path, text);
+        const auto source = std::make_shared<const parser::SourceBuffer>(705 + static_cast<std::uint32_t>(allBindings.size()), path, path, text);
         parser::ParseArtifact artifact;
         if (!frontend->parseSource(source, diagnostics, artifact)) return false;
         const auto* imported = artifact.As<std::vector<parser::NativeSourceBinding>>();
@@ -533,7 +536,7 @@ bool CheckNativeIdentityPredicates()
     if (!parser::RegisterNativeSourceBindings(allBindings, templates, parsers, diagnostics)) return false;
     const auto parse = [&](const std::string& body) {
         parser::ParseArtifact artifact;
-        const parser::SourceBuffer source(704, "events/identity.txt", "events/identity.txt", body);
+        const auto source = std::make_shared<const parser::SourceBuffer>(704, "events/identity.txt", "events/identity.txt", body);
         if (!parsers.All().front().parseSource(source, diagnostics, artifact))
             return std::shared_ptr<parser::NativeSourceDocument>{};
         const auto* document = artifact.As<std::shared_ptr<parser::NativeSourceDocument>>();
@@ -1098,7 +1101,7 @@ bool CheckContextConditionExpansion()
     parser::ParserRegistry parsers;
     if (!parser::RegisterNativeSourceBindings({copy}, templates, parsers, diagnostics)) return false;
     parser::ParseArtifact artifact;
-    const parser::SourceBuffer source(702, "copy.txt", "copy.txt", text);
+    const auto source = std::make_shared<const parser::SourceBuffer>(702, "copy.txt", "copy.txt", text);
     if (!parsers.All().front().parseSource(source, diagnostics, artifact)) return false;
     const auto* reimported = artifact.As<std::shared_ptr<parser::NativeSourceDocument>>();
     return reimported && authoring::BindNativeSourceDocument(**reimported, bound, diagnostics)
@@ -1208,8 +1211,8 @@ bool CheckSharedTemplateArguments()
         const auto& call = *block.templateCall;
         const auto& entry = document.interactions.front().fields[1].entry->value->entries.front();
         return call.definition == definition && call.targetContext.empty() && call.arguments.size() == 2
-            && IsConstantExpression(call.arguments[0], kernel::MechanismValue(amount), document.source.Id())
-            && IsConstantExpression(call.arguments[1], kernel::MechanismValue(label), document.source.Id())
+            && IsConstantExpression(call.arguments[0], kernel::MechanismValue(amount), document.source->Id())
+            && IsConstantExpression(call.arguments[1], kernel::MechanismValue(label), document.source->Id())
             && sameSpan(block.sourceSpan, entry.span)
             && sameSpan(call.arguments[0].nodes.front().sourceSpan, entry.span)
             && sameSpan(call.arguments[1].nodes.front().sourceSpan, entry.span);

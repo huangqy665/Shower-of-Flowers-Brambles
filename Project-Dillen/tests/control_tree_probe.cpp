@@ -237,6 +237,27 @@ int main()
     Check(catalog.FindAsset("map_index_raster") != nullptr
             && catalog.FindAsset("font") != nullptr,
         "payload assets are not addressable through the catalog");
+    {
+        presentation_contract::PresentationAsset payload;
+        payload.canonicalName = "test.structured_payload";
+        payload.kind = "map_mode_set";
+        payload.content.push_back({"mode", "", true, {}});
+        auto assets = session.PresentationAssets();
+        assets.push_back(payload);
+        presentation::FrozenPresentationCatalog checked;
+        Check(compiler.Compile(schema, assets, session.Catalog(), checked, message)
+                == presentation::PresentationCompileStatus::Ok
+                && checked.ViewCount() == catalog.ViewCount()
+                && checked.FindAsset("map_mode_set") != nullptr,
+            "structured non-UI payload was incorrectly compiled as a control");
+        payload.kind = "ui_binding";
+        payload.content.clear();
+        assets.back() = std::move(payload);
+        Check(compiler.Compile(schema, assets, session.Catalog(), checked, message)
+                == presentation::PresentationCompileStatus::ViewRootInvalid
+                && !checked.IsFrozen(),
+            "empty UI binding was silently accepted as a payload");
+    }
 
     const presentation::CompiledPresentationView* view =
         catalog.FindView("dillen.map.world_raster_panel");
@@ -547,22 +568,22 @@ int main()
         host::StandaloneSessionConfig other;
         other.sources.push_back({
             "demo1_contracts",
-            "Project-Dillen/demo/dillen_demo_1_0/packages/contracts",
+            "Project-Dillen/tests/fixtures/session/packages/contracts",
             0, {}, {}, {}
         });
         other.sources.push_back({
             "demo1_settlement",
-            "Project-Dillen/demo/dillen_demo_1_0/packages/settlement_growth",
+            "Project-Dillen/tests/fixtures/session/packages/settlement_growth",
             10, {}, {}, {}
         });
         other.sources.push_back({
             "demo1_trade",
-            "Project-Dillen/demo/dillen_demo_1_0/packages/trade_cycle",
+            "Project-Dillen/tests/fixtures/session/packages/trade_cycle",
             20, {}, {}, {}
         });
         other.sources.push_back({
             "demo1_ruleset",
-            "Project-Dillen/demo/dillen_demo_1_0/rulesets/balanced",
+            "Project-Dillen/tests/fixtures/session/rulesets/balanced",
             100, {}, {}, {}
         });
         other.rulesets.root = {

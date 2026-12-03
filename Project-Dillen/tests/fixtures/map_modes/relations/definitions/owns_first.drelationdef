@@ -1,0 +1,5 @@
+relation_definition = {
+ name = sample.map.owns_first relation = dillen.country.owns_region schema_version = 1
+ source_entity_type = dillen.country source_definition = sample.map.first
+ target_entity_type = dillen.map.region target_definition = sample.map.region_1
+}

@@ -1,0 +1,34 @@
+source_layout = {
+ binding = {
+  name = sample.event.release_hook pattern = hooks/release.txt content_type = sample.event.hook
+  mode = document
+  interaction = {
+   namespace = dillen.diplomacy.threat item_path = seat_hook identity = field:id subject_type = dillen.country
+   context_role = { name = target entity_type = dillen.map.region cardinality = exactly_one missing = fault }
+   predicate = trigger commit_predicate = trigger effect = effect
+  }
+  operator = {
+   name = releasing_control_edge role = predicate argument_type = boolean
+   predicate_body = { exists = { scope = { root = current name = country }
+    predicate = { exists = {
+     scope = { root = role role = target name = controller steps = { relation = { type = dillen.country.controls_region direction = incoming } } }
+     predicate = { compare = { left = { scope_value = controller } op = eq right = { scope_value = country } } }
+    } }
+   } }
+  }
+  operator = {
+   name = forget_released_seat role = effect argument_type = boolean
+   body = {
+    scope = { root = current name = country }
+    sequence = { effect_block = {
+     scope = { root = role role = target name = province }
+     trigger = { compare = {
+      left = { field = { source = component component = dillen.diplomacy.threat_origin name = seat context = country } }
+      op = eq right = { field = { source = component component = dillen.map.geography name = source_id context = province } }
+     } }
+     sequence = { set_component_field = { target = country component = dillen.diplomacy.threat_origin field = seat value = 0 } }
+    } }
+   }
+  }
+ }
+}

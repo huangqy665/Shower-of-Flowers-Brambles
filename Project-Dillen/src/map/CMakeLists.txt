@@ -11,6 +11,7 @@ dillen_add_component(
         terrain_definitions.hpp
     PUBLIC_LINKS
         dillen::kernel
+        dillen::syntax
     PUBLIC_INCLUDE_DIRS "${CMAKE_CURRENT_SOURCE_DIR}"
 )
 
