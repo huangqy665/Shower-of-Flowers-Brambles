@@ -83,34 +83,46 @@ struct CachedAlgorithmCompilation
 
 bool SameStoredDefaultValue(const MechanismValue& first, const MechanismValue& second)
 {
-    if (first.Kind() != second.Kind()) return false;
-    if (const auto* decimal = std::get_if<double>(&first.data))
+    using Pair = std::pair<const MechanismValue*, const MechanismValue*>;
+    std::vector<Pair> pending{{&first, &second}};
+
+    while (!pending.empty())
     {
-        const auto& other = std::get<double>(second.data);
-        return std::memcmp(decimal, &other, sizeof(double)) == 0;
-    }
-    if (const auto* list = std::get_if<MechanismValue::List>(&first.data))
-    {
-        const auto& other = std::get<MechanismValue::List>(second.data);
-        if (list->size() != other.size()) return false;
-        for (std::size_t index = 0; index < list->size(); ++index)
-            if (!SameStoredDefaultValue((*list)[index], other[index])) return false;
-        return true;
-    }
-    if (const auto* object = std::get_if<MechanismValue::Object>(&first.data))
-    {
-        const auto& other = std::get<MechanismValue::Object>(second.data);
-        if (object->size() != other.size()) return false;
-        auto right = other.begin();
-        for (const auto& field : *object)
+        const auto [left, right] = pending.back();
+        pending.pop_back();
+
+        if (left->Kind() != right->Kind()) return false;
+
+        if (const auto* decimal = std::get_if<double>(&left->data))
         {
-            if (field.first != right->first || !SameStoredDefaultValue(field.second, right->second))
-                return false;
-            ++right;
+            const auto& other = std::get<double>(right->data);
+            if (std::memcmp(decimal, &other, sizeof(double)) != 0) return false;
         }
-        return true;
+        else if (const auto* list = std::get_if<MechanismValue::List>(&left->data))
+        {
+            const auto& other = std::get<MechanismValue::List>(right->data);
+            if (list->size() != other.size()) return false;
+            for (std::size_t index = list->size(); index-- > 0;)
+                pending.emplace_back(&(*list)[index], &other[index]);
+        }
+        else if (const auto* object = std::get_if<MechanismValue::Object>(&left->data))
+        {
+            const auto& other = std::get<MechanismValue::Object>(right->data);
+            if (object->size() != other.size()) return false;
+            auto a = object->rbegin();
+            auto b = other.rbegin();
+            for (; a != object->rend(); ++a, ++b)
+            {
+                if (a->first != b->first) return false;
+                pending.emplace_back(&a->second, &b->second);
+            }
+        }
+        else if (!(*left == *right))
+        {
+            return false;
+        }
     }
-    return first == second;
+    return true;
 }
 
 // Picks the highest contract version of `capability` that falls inside `range`
@@ -572,36 +584,34 @@ bool RejectAmbiguousCapabilityProviders(
 void CollectStaticDefinitionReferences(
     const MechanismValue& value,
     CompileSelectionWorklist<StaticDefinitionId>& output,
-    std::size_t depth = 0
-)
+    std::size_t depth = 0)
 {
-    if (depth > 64)
+    struct Task
     {
-        return;
-    }
-    if (const auto* reference = std::get_if<MechanismReference>(&value.data))
+        const MechanismValue* value;
+        std::size_t depth;
+    };
+    std::vector<Task> pending{{&value, depth}};
+    while (!pending.empty())
     {
-        if (reference->kind == MechanismReferenceKind::StaticDefinition)
-            output.emplace(StaticDefinitionId{reference->value});
-        return;
-    }
-    if (const auto* list = std::get_if<MechanismValue::List>(&value.data))
-    {
-        for (const MechanismValue& element : *list)
+        const Task task = pending.back();
+        pending.pop_back();
+        // Preserve the original value-recursion boundary.
+        if (task.depth > 64) continue;
+        if (const auto* reference = std::get_if<MechanismReference>(&task.value->data))
         {
-            CollectStaticDefinitionReferences(element, output, depth + 1);
+            if (reference->kind == MechanismReferenceKind::StaticDefinition)
+                output.emplace(StaticDefinitionId{reference->value});
         }
-        return;
-    }
-    if (const auto* object = std::get_if<MechanismValue::Object>(&value.data))
-    {
-        for (const auto& field : *object)
+        else if (const auto* list = std::get_if<MechanismValue::List>(&task.value->data))
         {
-            CollectStaticDefinitionReferences(
-                field.second,
-                output,
-                depth + 1
-            );
+            for (auto it = list->rbegin(); it != list->rend(); ++it)
+                pending.push_back({&*it, task.depth + 1});
+        }
+        else if (const auto* object = std::get_if<MechanismValue::Object>(&task.value->data))
+        {
+            for (auto it = object->rbegin(); it != object->rend(); ++it)
+                pending.push_back({&it->second, task.depth + 1});
         }
     }
 }
@@ -969,219 +979,432 @@ bool BuildCompileSelection(
                     }
                 return true;
             };
-            std::function<void(const AlgorithmSemanticPredicate&)> closeOverPredicate;
-            std::function<void(const AlgorithmSemanticExpression&)> closeOverExpression;
-            const std::function<void(const AlgorithmSemanticScope&)> closeOverScope =
-                [&output, &changed, &staticDefinitions, &staticDefinitionSchemas, &closeOverScope, &closeOverPredicate, &closeOverExpression](
-                    const AlgorithmSemanticScope& scope)
+            
+            enum class ScanKind : std::uint8_t
             {
-                if (scope.collection) closeOverExpression(*scope.collection);
-                if (scope.graphStart) closeOverExpression(*scope.graphStart);
-                if (scope.graphGoal) closeOverExpression(*scope.graphGoal);
-                if (scope.graphCost) closeOverExpression(*scope.graphCost);
-                for (const auto& filter : scope.filters)
-                {
-                    closeOverExpression(filter.left);
-                    closeOverExpression(filter.right);
-                }
-                for (const auto& neighbors : scope.graphNeighbors) closeOverScope(neighbors);
-                for (const auto& predicate : scope.predicates) closeOverPredicate(predicate);
+                Block,
+                Effect,
+                FinishEffect,
+                Scope,
+                FinishScope,
+                Predicate,
+                Expression,
+                ExpressionNode,
+                FinishExpressionNode
+            };
+
+            struct ScanJob
+            {
+                ScanKind kind;
+                const void* object;
+            };
+
+            std::set<const AlgorithmSemanticAggregate*>
+                visitedAggregates;
+
+            std::set<const AlgorithmSemanticEffectTemplate*>
+                visitedTemplates;
+
+            std::vector<ScanJob> pending;
+
+            const auto push =
+                [&](ScanKind kind, const auto& object)
+            {
+                pending.push_back({kind, &object});
+            };
+
+            // Scope 的静态定义选择必须在子节点扫描之后执行。
+            const auto finishScope =
+                [&](const AlgorithmSemanticScope& scope)
+            {
                 if (scope.root
                     == AlgorithmSemanticScopeRootKind::StaticDefinition)
                 {
                     changed = output.staticDefinitions.emplace(
                         scope.staticDefinition).second || changed;
-                    return;
                 }
-                if (scope.root
-                    != AlgorithmSemanticScopeRootKind::StaticDefinitionType)
+                else if (scope.root
+                    == AlgorithmSemanticScopeRootKind::StaticDefinitionType)
                 {
-                    return;
-                }
-                // A type-level Scope pulls in that type's Definitions.
-                //
-                // This is still reachability, not a blanket selection: the
-                // Algorithm has declared that it iterates this kind of rule,
-                // so every Definition of the kind is genuinely reachable from
-                // what the Ruleset selected. What it is NOT is a Ruleset-wide
-                // "everything" switch -- another type nothing iterates stays
-                // out, and so does this type in a build whose Algorithms
-                // never mention it.
-                bool hasInstances = false;
-                for (const StaticDefinition& definition
-                    : staticDefinitions.All())
-                {
-                    if (definition.type != scope.staticDefinitionType)
+                    bool hasInstances = false;
+
+                    for (const StaticDefinition& definition
+                         : staticDefinitions.All())
                     {
-                        continue;
+                        if (definition.type
+                            != scope.staticDefinitionType)
+                        {
+                            continue;
+                        }
+
+                        hasInstances = true;
+
+                        changed =
+                            output.staticDefinitions.emplace(
+                                definition.id).second || changed;
                     }
-                    hasInstances = true;
-                    changed = output.staticDefinitions.emplace(
-                        definition.id).second || changed;
-                }
-                if (!hasInstances)
-                {
-                    if (const auto* schema = staticDefinitionSchemas.Latest(scope.staticDefinitionType))
-                        changed = output.staticDefinitionSchemas.emplace(schema->type, schema->version).second || changed;
-                }
-            };
-            std::set<const AlgorithmSemanticAggregate*> visitedAggregates;
-            closeOverExpression = [&](const AlgorithmSemanticExpression& expression)
-            {
-                for (const auto& node : expression.nodes)
-                {
-                    if (node.aggregate && visitedAggregates.emplace(node.aggregate.get()).second)
+
+                    if (!hasInstances)
                     {
-                        closeOverScope(node.aggregate->scope);
-                        closeOverExpression(node.aggregate->value);
+                        if (const auto* schema =
+                            staticDefinitionSchemas.Latest(
+                                scope.staticDefinitionType))
+                        {
+                            changed =
+                                output.staticDefinitionSchemas.emplace(
+                                    schema->type,
+                                    schema->version).second || changed;
+                        }
                     }
-                    if (node.staticDefinition)
-                        changed = output.staticDefinitions.emplace(node.staticDefinition).second || changed;
-                    const auto before = output.staticDefinitions.size();
-                    CollectStaticDefinitionReferences(node.constant, output.staticDefinitions);
-                    changed = output.staticDefinitions.size() != before || changed;
                 }
             };
-            closeOverPredicate =
-                    [&](const AlgorithmSemanticPredicate& predicate)
+
+            const auto finishExpressionNode =
+                [&](const AlgorithmSemanticExpressionNode& node)
             {
-                closeOverExpression(predicate.left);
-                closeOverExpression(predicate.right);
-                if (predicate.scope) closeOverScope(*predicate.scope);
-                for (const AlgorithmSemanticPredicate& child
-                    : predicate.children)
+                if (node.staticDefinition)
                 {
-                    closeOverPredicate(child);
+                    changed =
+                        output.staticDefinitions.emplace(
+                            node.staticDefinition).second || changed;
                 }
+
+                const std::size_t before =
+                    output.staticDefinitions.size();
+
+                CollectStaticDefinitionReferences(
+                    node.constant,
+                    output.staticDefinitions);
+
+                changed =
+                    output.staticDefinitions.size() != before
+                    || changed;
             };
-            std::set<const AlgorithmSemanticEffectTemplate*> visitedTemplates;
-            const std::function<bool(const AlgorithmSemanticEffectBlock&)>
-                closeOverBlock =
-                    [&](const AlgorithmSemanticEffectBlock& block) -> bool
+
+            // 保留 Effect 原有的依赖检查和诊断。
+            const auto finishEffect =
+                [&](const AlgorithmSemanticEffect& effect) -> bool
             {
-                closeOverScope(block.scope);
-                if (block.trigger) closeOverPredicate(*block.trigger);
-                if (block.templateCall)
+                if (effect.kind
+                    == AlgorithmSemanticEffectKind::CompatibilityInstruction)
                 {
-                    for (const auto& argument : block.templateCall->arguments)
-                        closeOverExpression(argument);
-                    const auto& definition = block.templateCall->definition;
-                    if (definition
-                        && visitedTemplates.emplace(definition.get()).second
-                        && !closeOverBlock(definition->body))
+                    return !effect.operation
+                        || closeOverInstruction(*effect.operation);
+                }
+
+                if (effect.kind
+                        == AlgorithmSemanticEffectKind::CreateEntity
+                    || effect.kind
+                        == AlgorithmSemanticEffectKind::InstantiateEntity)
+                {
+                    if (entityDefinitions.Find(
+                            effect.entityDefinition) == nullptr)
+                    {
+                        AddIssue(
+                            report,
+                            RuntimeCompileIssueCode::
+                                AlgorithmProgramOperandInvalid,
+                            programName,
+                            "Semantic create Entity target is missing",
+                            effect.sourceSpan);
+
+                        return false;
+                    }
+
+                    changed =
+                        output.entityDefinitions.emplace(
+                            effect.entityDefinition).second || changed;
+                }
+                else if (effect.kind
+                    == AlgorithmSemanticEffectKind::SpawnMechanism)
+                {
+                    if (mechanismSpawns.Find(
+                            effect.spawn) == nullptr)
+                    {
+                        AddIssue(
+                            report,
+                            RuntimeCompileIssueCode::
+                                AlgorithmProgramOperandInvalid,
+                            programName,
+                            "Semantic spawn Mechanism target is missing",
+                            effect.sourceSpan);
+
+                        return false;
+                    }
+
+                    changed = output.spawns.emplace(
+                        effect.spawn).second || changed;
+                }
+                else if (effect.kind
+                    == AlgorithmSemanticEffectKind::InvokeCapability)
+                {
+                    const RuntimeCapabilityContract* contract =
+                        ResolveCapabilityVersion(
+                            capabilityContracts,
+                            packageLock,
+                            StableCapabilityId(
+                                effect.capabilityName),
+                            effect.capabilityVersions);
+
+                    if (contract == nullptr)
+                    {
+                        AddIssue(
+                            report,
+                            RuntimeCompileIssueCode::
+                                AlgorithmProgramOperandInvalid,
+                            programName,
+                            "Semantic Capability Effect has no compatible contract version",
+                            effect.sourceSpan);
+
+                        return false;
+                    }
+
+                    changed = output.capabilities.emplace(
+                        contract->id,
+                        contract->version).second || changed;
+                }
+
+                return true;
+            };
+
+            const auto scan =
+                [&](ScanKind firstKind, const auto& root) -> bool
+            {
+                push(firstKind, root);
+
+                while (!pending.empty())
+                {
+                    const ScanJob task = pending.back();
+                    pending.pop_back();
+
+                    switch (task.kind)
+                    {
+                    case ScanKind::Block:
+                    {
+                        const auto& block =
+                            *static_cast<
+                                const AlgorithmSemanticEffectBlock*>(
+                                    task.object);
+
+                        for (auto it = block.blocks.rbegin();
+                             it != block.blocks.rend(); ++it)
+                            push(ScanKind::Block, *it);
+
+                        for (auto it = block.effects.rbegin();
+                             it != block.effects.rend(); ++it)
+                            push(ScanKind::Effect, *it);
+
+                        if (block.templateCall)
+                        {
+                            const auto& call =
+                                *block.templateCall;
+
+                            if (call.definition
+                                && visitedTemplates.emplace(
+                                    call.definition.get()).second)
+                            {
+                                push(
+                                    ScanKind::Block,
+                                    call.definition->body);
+                            }
+
+                            for (auto it = call.arguments.rbegin();
+                                 it != call.arguments.rend(); ++it)
+                                push(ScanKind::Expression, *it);
+                        }
+
+                        if (block.trigger)
+                            push(ScanKind::Predicate, *block.trigger);
+
+                        push(ScanKind::Scope, block.scope);
+                        break;
+                    }
+
+                    case ScanKind::Effect:
+                    {
+                        const auto& effect =
+                            *static_cast<const AlgorithmSemanticEffect*>(
+                                task.object);
+
+                        push(ScanKind::FinishEffect, effect);
+
+                        for (auto it = effect.invocationRoles.rbegin();
+                             it != effect.invocationRoles.rend(); ++it)
+                            push(ScanKind::Expression, it->second);
+
+                        if (effect.operand)
+                            push(ScanKind::Expression, *effect.operand);
+
+                        break;
+                    }
+
+                    case ScanKind::FinishEffect:
+                        if (!finishEffect(
+                            *static_cast<const AlgorithmSemanticEffect*>(
+                                task.object)))
+                        {
+                            return false;
+                        }
+                        break;
+
+                    case ScanKind::Scope:
+                    {
+                        const auto& scope =
+                            *static_cast<const AlgorithmSemanticScope*>(
+                                task.object);
+
+                        push(ScanKind::FinishScope, scope);
+
+                        for (auto it = scope.predicates.rbegin();
+                             it != scope.predicates.rend(); ++it)
+                            push(ScanKind::Predicate, *it);
+
+                        for (auto it = scope.graphNeighbors.rbegin();
+                             it != scope.graphNeighbors.rend(); ++it)
+                            push(ScanKind::Scope, *it);
+
+                        for (auto it = scope.filters.rbegin();
+                             it != scope.filters.rend(); ++it)
+                        {
+                            push(ScanKind::Expression, it->right);
+                            push(ScanKind::Expression, it->left);
+                        }
+
+                        if (scope.graphCost)
+                            push(ScanKind::Expression, *scope.graphCost);
+                        if (scope.graphGoal)
+                            push(ScanKind::Expression, *scope.graphGoal);
+                        if (scope.graphStart)
+                            push(ScanKind::Expression, *scope.graphStart);
+                        if (scope.collection)
+                            push(ScanKind::Expression, *scope.collection);
+
+                        break;
+                    }
+
+                    case ScanKind::FinishScope:
+                        finishScope(
+                            *static_cast<const AlgorithmSemanticScope*>(
+                                task.object));
+                        break;
+
+                    case ScanKind::Predicate:
+                    {
+                        const auto& predicate =
+                            *static_cast<const AlgorithmSemanticPredicate*>(
+                                task.object);
+
+                        for (auto it = predicate.children.rbegin();
+                             it != predicate.children.rend(); ++it)
+                            push(ScanKind::Predicate, *it);
+
+                        if (predicate.scope)
+                            push(ScanKind::Scope, *predicate.scope);
+
+                        push(ScanKind::Expression, predicate.right);
+                        push(ScanKind::Expression, predicate.left);
+
+                        break;
+                    }
+
+                    case ScanKind::Expression:
+                    {
+                        const auto& expression =
+                            *static_cast<const AlgorithmSemanticExpression*>(
+                                task.object);
+
+                        for (auto it = expression.nodes.rbegin();
+                             it != expression.nodes.rend(); ++it)
+                            push(ScanKind::ExpressionNode, *it);
+
+                        break;
+                    }
+
+                    case ScanKind::ExpressionNode:
+                    {
+                        const auto& node =
+                            *static_cast<const AlgorithmSemanticExpressionNode*>(
+                                task.object);
+
+                        push(ScanKind::FinishExpressionNode, node);
+
+                        if (node.aggregate
+                            && visitedAggregates.emplace(
+                                node.aggregate.get()).second)
+                        {
+                            push(
+                                ScanKind::Expression,
+                                node.aggregate->value);
+
+                            push(
+                                ScanKind::Scope,
+                                node.aggregate->scope);
+                        }
+
+                        break;
+                    }
+
+                    case ScanKind::FinishExpressionNode:
+                        finishExpressionNode(
+                            *static_cast<
+                                const AlgorithmSemanticExpressionNode*>(
+                                    task.object));
+                        break;
+                    }
+                }
+
+                return true;
+            };
+
+            // Context Program 与普通 Algorithm 使用相同扫描器。
+            if (namedProgram.context)
+            {
+                if (!scan(
+                    ScanKind::Predicate,
+                    namedProgram.context->precondition))
+                {
+                    return false;
+                }
+
+                for (const auto& predicate
+                     : namedProgram.context->predicates)
+                {
+                    if (!scan(
+                            ScanKind::Predicate,
+                            predicate.predicate))
                     {
                         return false;
                     }
                 }
-                for (const AlgorithmSemanticEffect& effect : block.effects)
+
+                for (const auto& entry
+                     : namedProgram.context->entries)
                 {
-                    if (effect.operand) closeOverExpression(*effect.operand);
-                    for (const auto& role : effect.invocationRoles)
-                        closeOverExpression(role.second);
-                    if (effect.kind
-                        == AlgorithmSemanticEffectKind::
-                            CompatibilityInstruction)
-                    {
-                        if (effect.operation
-                            && !closeOverInstruction(*effect.operation))
-                        {
-                            return false;
-                        }
-                    }
-                    else if (effect.kind
-                        == AlgorithmSemanticEffectKind::CreateEntity
-                        || effect.kind == AlgorithmSemanticEffectKind::InstantiateEntity)
-                    {
-                        if (entityDefinitions.Find(effect.entityDefinition)
-                            == nullptr)
-                        {
-                            AddIssue(
-                                report,
-                                RuntimeCompileIssueCode::
-                                    AlgorithmProgramOperandInvalid,
-                                programName,
-                                "Semantic create Entity target is missing",
-                                effect.sourceSpan
-                            );
-                            return false;
-                        }
-                        changed = output.entityDefinitions.emplace(
-                            effect.entityDefinition).second || changed;
-                    }
-                    else if (effect.kind
-                        == AlgorithmSemanticEffectKind::SpawnMechanism)
-                    {
-                        if (mechanismSpawns.Find(effect.spawn) == nullptr)
-                        {
-                            AddIssue(
-                                report,
-                                RuntimeCompileIssueCode::
-                                    AlgorithmProgramOperandInvalid,
-                                programName,
-                                "Semantic spawn Mechanism target is missing",
-                                effect.sourceSpan
-                            );
-                            return false;
-                        }
-                        changed = output.spawns.emplace(effect.spawn).second
-                            || changed;
-                    }
-                    else if (effect.kind
-                        == AlgorithmSemanticEffectKind::InvokeCapability)
-                    {
-                        const RuntimeCapabilityContract* contract =
-                            ResolveCapabilityVersion(
-                                capabilityContracts,
-                                packageLock,
-                                StableCapabilityId(effect.capabilityName),
-                                effect.capabilityVersions
-                            );
-                        if (contract == nullptr)
-                        {
-                            AddIssue(
-                                report,
-                                RuntimeCompileIssueCode::
-                                    AlgorithmProgramOperandInvalid,
-                                programName,
-                                "Semantic Capability Effect has no compatible "
-                                "contract version",
-                                effect.sourceSpan
-                            );
-                            return false;
-                        }
-                        changed = output.capabilities.emplace(
-                            contract->id,
-                            contract->version).second || changed;
-                    }
+                    if (!scan(ScanKind::Block, entry.effects))
+                        return false;
                 }
-                for (const AlgorithmSemanticEffectBlock& nested
-                    : block.blocks)
-                {
-                    if (!closeOverBlock(nested)) return false;
-                }
-                return true;
-            };
-            if (namedProgram.context)
-            {
-                closeOverPredicate(namedProgram.context->precondition);
-                for (const auto& predicate : namedProgram.context->predicates)
-                    closeOverPredicate(predicate.predicate);
-                for (const auto& entry : namedProgram.context->entries)
-                    if (!closeOverBlock(entry.effects)) return false;
             }
             else
             {
-                for (const auto& stage : namedProgram.algorithm->stages)
+                for (const auto& stage
+                     : namedProgram.algorithm->stages)
                 {
-                    for (const AlgorithmSemanticStatement& statement : stage.second)
+                    for (const AlgorithmSemanticStatement& statement
+                         : stage.second)
                     {
-                        if (statement.kind == AlgorithmSemanticStatementKind::Effect
-                            && !closeOverBlock(statement.effectBlock)) return false;
+                        if (statement.kind
+                                == AlgorithmSemanticStatementKind::Effect
+                            && !scan(
+                                ScanKind::Block,
+                                statement.effectBlock))
+                        {
+                            return false;
+                        }
                     }
                 }
             }
-        }
-    }
+        } // for (namedProgram : semanticPrograms)
+    } // while (changed)
 
     RuntimeCapabilityResolver capabilityResolver;
     std::vector<CapabilityRequirement> capabilityRequirements =

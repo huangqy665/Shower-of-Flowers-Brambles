@@ -8,6 +8,7 @@
 #include <tuple>
 #include <utility>
 #include <vector>
+#include <optional>
 
 #include "frozen_runtime_catalog.hpp"
 
@@ -123,53 +124,198 @@ struct TemplateNameUse
     std::set<std::string> local;
 };
 
-void CollectTemplateNames(const AlgorithmSemanticScope& scope, TemplateNameUse& use);
-void CollectTemplateNames(const AlgorithmSemanticPredicate& predicate, TemplateNameUse& use);
 
-void CollectTemplateNames(const AlgorithmSemanticExpression& expression, TemplateNameUse& use)
+struct TemplateNameTask
 {
-    for (const auto& node : expression.nodes)
+    enum class Kind : std::uint8_t
     {
-        if (!node.contextName.empty()) use.referenced.insert(node.contextName);
-        if (node.aggregate)
+        Scope,
+        Predicate,
+        Expression,
+        Effect,
+        ExpressionNode
+    } kind;
+
+    const void* value;
+};
+
+void CollectTemplateNamesIterative(
+    TemplateNameTask root,
+    TemplateNameUse& use)
+{
+    using Kind = TemplateNameTask::Kind;
+
+    std::vector<TemplateNameTask> pending{root};
+
+    std::set<const AlgorithmSemanticAggregate*>
+        seenAggregates;
+
+    const auto push = [&](Kind kind, const auto& value)
+    {
+        pending.push_back({kind, &value});
+    };
+
+    while (!pending.empty())
+    {
+        const auto task = pending.back();
+        pending.pop_back();
+
+        switch (task.kind)
         {
-            CollectTemplateNames(node.aggregate->scope, use);
-            CollectTemplateNames(node.aggregate->value, use);
+        case Kind::Scope:
+        {
+            const auto& scope =
+                *static_cast<const AlgorithmSemanticScope*>(
+                    task.value);
+
+            if (!scope.contextName.empty())
+                use.referenced.insert(scope.contextName);
+
+            if (!scope.name.empty())
+                use.local.insert(scope.name);
+
+            if (!scope.graphFrom.empty())
+                use.local.insert(scope.graphFrom);
+
+            for (auto it = scope.predicates.rbegin();
+                 it != scope.predicates.rend(); ++it)
+                push(Kind::Predicate, *it);
+
+            for (auto it = scope.filters.rbegin();
+                 it != scope.filters.rend(); ++it)
+            {
+                push(Kind::Expression, it->right);
+                push(Kind::Expression, it->left);
+            }
+
+            for (auto it = scope.graphNeighbors.rbegin();
+                 it != scope.graphNeighbors.rend(); ++it)
+                push(Kind::Scope, *it);
+
+            if (scope.graphCost)
+                push(Kind::Expression, *scope.graphCost);
+            if (scope.graphGoal)
+                push(Kind::Expression, *scope.graphGoal);
+            if (scope.graphStart)
+                push(Kind::Expression, *scope.graphStart);
+            if (scope.collection)
+                push(Kind::Expression, *scope.collection);
+            break;
+        }
+
+        case Kind::Predicate:
+        {
+            const auto& predicate =
+                *static_cast<const AlgorithmSemanticPredicate*>(
+                    task.value);
+
+            push(Kind::Expression, predicate.right);
+            push(Kind::Expression, predicate.left);
+
+            if (predicate.scope)
+                push(Kind::Scope, *predicate.scope);
+
+            for (auto it = predicate.children.rbegin();
+                 it != predicate.children.rend(); ++it)
+                push(Kind::Predicate, *it);
+
+            break;
+        }
+
+        case Kind::Expression:
+        {
+            const auto& expression =
+                *static_cast<const AlgorithmSemanticExpression*>(
+                    task.value);
+
+            for (auto it = expression.nodes.rbegin();
+                 it != expression.nodes.rend(); ++it)
+                push(Kind::ExpressionNode, *it);
+
+            break;
+        }
+
+        case Kind::ExpressionNode:
+        {
+            const auto& node =
+                *static_cast<const AlgorithmSemanticExpressionNode*>(
+                    task.value);
+
+            if (!node.contextName.empty())
+                use.referenced.insert(node.contextName);
+
+            if (node.aggregate
+                && seenAggregates.insert(
+                    node.aggregate.get()).second)
+            {
+                push(Kind::Expression, node.aggregate->value);
+                push(Kind::Scope, node.aggregate->scope);
+            }
+            break;
+        }
+
+        case Kind::Effect:
+        {
+            const auto& effect =
+                *static_cast<const AlgorithmSemanticEffect*>(
+                    task.value);
+
+            if (!effect.targetContext.empty())
+                use.referenced.insert(effect.targetContext);
+
+            if (!effect.sourceContext.empty())
+                use.referenced.insert(effect.sourceContext);
+
+            if (!effect.resultContext.empty())
+                use.local.insert(effect.resultContext);
+
+            for (auto it = effect.invocationRoles.rbegin();
+                 it != effect.invocationRoles.rend(); ++it)
+                push(Kind::Expression, it->second);
+
+            if (effect.operand)
+                push(Kind::Expression, *effect.operand);
+
+            break;
+        }
         }
     }
 }
 
-void CollectTemplateNames(const AlgorithmSemanticScope& scope, TemplateNameUse& use)
+void CollectTemplateNames(
+    const AlgorithmSemanticScope& scope,
+    TemplateNameUse& use)
 {
-    if (!scope.contextName.empty()) use.referenced.insert(scope.contextName);
-    if (!scope.name.empty()) use.local.insert(scope.name);
-    if (!scope.graphFrom.empty()) use.local.insert(scope.graphFrom);
-    for (const auto* expression : {&scope.collection, &scope.graphStart, &scope.graphGoal, &scope.graphCost})
-        if (*expression) CollectTemplateNames(**expression, use);
-    for (const auto& neighbor : scope.graphNeighbors) CollectTemplateNames(neighbor, use);
-    for (const auto& filter : scope.filters)
-    {
-        CollectTemplateNames(filter.left, use);
-        CollectTemplateNames(filter.right, use);
-    }
-    for (const auto& predicate : scope.predicates) CollectTemplateNames(predicate, use);
+    CollectTemplateNamesIterative({
+        TemplateNameTask::Kind::Scope, &scope
+    }, use);
 }
 
-void CollectTemplateNames(const AlgorithmSemanticPredicate& predicate, TemplateNameUse& use)
+void CollectTemplateNames(
+    const AlgorithmSemanticPredicate& predicate,
+    TemplateNameUse& use)
 {
-    for (const auto& child : predicate.children) CollectTemplateNames(child, use);
-    if (predicate.scope) CollectTemplateNames(*predicate.scope, use);
-    CollectTemplateNames(predicate.left, use);
-    CollectTemplateNames(predicate.right, use);
+    CollectTemplateNamesIterative({
+        TemplateNameTask::Kind::Predicate, &predicate
+    }, use);
 }
 
-void CollectTemplateNames(const AlgorithmSemanticEffect& effect, TemplateNameUse& use)
+void CollectTemplateNames(
+    const AlgorithmSemanticExpression& expression,
+    TemplateNameUse& use)
 {
-    if (!effect.targetContext.empty()) use.referenced.insert(effect.targetContext);
-    if (!effect.sourceContext.empty()) use.referenced.insert(effect.sourceContext);
-    if (!effect.resultContext.empty()) use.local.insert(effect.resultContext);
-    if (effect.operand) CollectTemplateNames(*effect.operand, use);
-    for (const auto& role : effect.invocationRoles) CollectTemplateNames(role.second, use);
+    CollectTemplateNamesIterative({
+        TemplateNameTask::Kind::Expression, &expression
+    }, use);
+}
+
+void CollectTemplateNames(
+    const AlgorithmSemanticEffect& effect,
+    TemplateNameUse& use)
+{
+    CollectTemplateNamesIterative({
+        TemplateNameTask::Kind::Effect, &effect
+    }, use);
 }
 
 bool IsTemplateParameterType(MechanismValueKind kind)
@@ -682,49 +828,222 @@ private:
         return true;
     }
 
-    bool ResolveExpression(
-        AlgorithmSemanticExpression& expression,
-        const ContextBindings& bindings,
-        const std::optional<ContextBinding>& current,
-        AlgorithmSourceSpan ownerSpan
-    )
+    // B final: a single scheduler owns the continuation stack shared by
+    // Expression, Scope and Predicate. No semantic child calls another
+    // semantic resolver recursively.
+    using SemanticWork = std::vector<std::function<bool()>>;
+
+    struct SemanticScopeState
     {
-        if (expressionDepth_ >= 64)
-            return Reject(AlgorithmSemanticBuildIssueCode::InvalidExpression, ownerSpan, "Nested expression exceeds depth limit");
-        struct DepthGuard { std::size_t& depth; ~DepthGuard() { --depth; } } guard{expressionDepth_};
-        ++expressionDepth_;
+        AlgorithmSemanticScope* scope = nullptr;
+        ContextBindings* bindings = nullptr;
+        std::optional<ContextBinding> current;
+        ContextBinding* output = nullptr;
+        std::size_t graphDepth = 0;
+        // Keeps a parent's temporary environment alive across child work.
+        std::shared_ptr<void> parentLifetime;
+        ContextBindings graphBindings;
+        ContextBinding graphOrigin;
+        ContextBinding graphNeighbor;
+        AlgorithmSemanticType graphStartType;
+        ContextBindings filterBindings;
+        std::optional<ContextBinding> filterCurrent;
+    };
+
+    struct SemanticExpressionState
+    {
+        AlgorithmSemanticExpression* expression = nullptr;
+        ContextBindings bindings;
+        std::optional<ContextBinding> current;
+        AlgorithmSourceSpan span;
+        std::vector<std::uint8_t> evaluated;
+    };
+
+    struct SemanticPredicateState
+    {
+        AlgorithmSemanticPredicate* predicate = nullptr;
+        ContextBindings bindings;
+        std::optional<ContextBinding> current;
+        std::size_t depth = 0;
+        ContextBindings nested;
+        ContextBinding quantified;
+    };
+
+    bool RunSemanticWork(SemanticWork& work)
+    {
+        const auto formerExpressionDepth = expressionDepth_;
+        struct Restore
+        {
+            std::size_t& depth;
+            std::size_t old;
+            ~Restore() noexcept { depth = old; }
+        } restore{expressionDepth_, formerExpressionDepth};
+
+        while (!work.empty())
+        {
+            // Remove the callable before executing it: the callable may
+            // append work and cause vector reallocation.
+            auto job = std::move(work.back());
+            work.pop_back();
+            if (!job()) return false;
+        }
+        return true;
+    }
+
+    // This traversal is iterative and reports missing operands / cycles
+    // before the per-node type validation, preserving the prior B1 policy.
+    bool BuildExpressionPostorder(
+        AlgorithmSemanticExpression& expression,
+        AlgorithmSourceSpan ownerSpan,
+        std::vector<AlgorithmSemanticExpressionNodeId>& postorder)
+    {
+        using NodeId = AlgorithmSemanticExpressionNodeId;
+        using Node = AlgorithmSemanticExpressionNode;
         if (expression.root == kInvalidAlgorithmSemanticExpressionNode
             || expression.root >= expression.nodes.size())
+            return Reject(AlgorithmSemanticBuildIssueCode::InvalidExpression,
+                ownerSpan, "expression has no valid root");
+        const auto operandAt = [](
+            const Node& node,
+            std::size_t index) -> std::optional<NodeId>
         {
-            return Reject(
-                AlgorithmSemanticBuildIssueCode::InvalidExpression,
-                ownerSpan,
-                "expression has no valid root"
-            );
-        }
-        std::vector<std::uint8_t> state(expression.nodes.size(), 0);
-        const auto visit = [&](const auto& self,
-                               AlgorithmSemanticExpressionNodeId id) -> bool
+            using K = AlgorithmSemanticExpressionKind;
+
+            switch (node.kind)
+            {
+            case K::Calendar:
+            case K::CalendarDate:
+            case K::List:
+            case K::Object:
+                if (index < node.elements.size())
+                    return node.elements[index];
+                break;
+
+            case K::ContextCondition:
+                if (index == 0) return node.left;
+                if (index == 1) return node.target;
+                if (index - 2 < node.elements.size())
+                    return node.elements[index - 2];
+                break;
+
+            case K::DefinitionFields:
+                if (index == 0) return node.target;
+                if (index == 1 &&
+                    node.left != kInvalidAlgorithmSemanticExpressionNode)
+                    return node.left;
+                break;
+
+            case K::Field:
+                if (index == 0) return node.target;
+                break;
+
+            case K::Floor:
+            case K::SquareRoot:
+                if (index == 0) return node.left;
+                break;
+
+            case K::Binary:
+            case K::FifoPartitionFold:
+            case K::DecimalMember:
+            case K::IntegerQuotient:
+            case K::IntegerRange:
+            case K::ListAppend:
+                if (index == 0) return node.left;
+                if (index == 1) return node.right;
+                break;
+
+            case K::ObjectFilter:
+            case K::ObjectContains:
+            case K::ObjectSet:
+            case K::ObjectErase:
+            case K::ObjectGet:
+                if (index == 0) return node.target;
+                if (index == 1) return node.left;
+
+                if (index == 2 &&
+                    (node.kind == K::ObjectSet ||
+                     (node.kind == K::ObjectGet &&
+                      node.right != kInvalidAlgorithmSemanticExpressionNode)))
+                    return node.right;
+                break;
+
+            default:
+                break;
+            }
+
+            return std::nullopt;
+        };
+        struct WorkFrame
         {
-            if (id >= expression.nodes.size())
+            NodeId id;
+            std::size_t nextOperand = 0;
+        };
+        std::vector<std::uint8_t> graphState(
+        expression.nodes.size(), 0);
+        postorder.clear();
+        std::vector<WorkFrame> work;
+        graphState[expression.root] = 1;
+        work.push_back({expression.root});
+        while (!work.empty())
+        {
+            WorkFrame& frame = work.back();
+
+            const auto next = operandAt(
+                expression.nodes[frame.id],
+                frame.nextOperand);
+            if (!next)
+            {
+                graphState[frame.id] = 2;
+                postorder.push_back(frame.id);
+                work.pop_back();
+                continue;
+            }
+            ++frame.nextOperand;
+            const NodeId child = *next;
+            if (child >= expression.nodes.size())
             {
                 return Reject(
                     AlgorithmSemanticBuildIssueCode::InvalidExpression,
                     ownerSpan,
-                    "expression references a missing node"
-                );
+                    "expression references a missing node");
             }
-            if (state[id] == 2) return true;
-            if (state[id] == 1)
+            if (graphState[child] == 1)
             {
                 return Reject(
                     AlgorithmSemanticBuildIssueCode::InvalidExpression,
-                    expression.nodes[id].sourceSpan,
-                    "expression graph contains a cycle"
-                );
+                    expression.nodes[child].sourceSpan,
+                    "expression graph contains a cycle");
             }
-            state[id] = 1;
-            AlgorithmSemanticExpressionNode& node = expression.nodes[id];
+            if (graphState[child] == 2)
+                continue;
+            graphState[child] = 1;
+            work.push_back({child});
+        }
+        return true;
+    }
+
+    bool ResolveExpressionNode(
+        AlgorithmSemanticExpression& expression,
+        AlgorithmSemanticExpressionNodeId id,
+        const ContextBindings& bindings,
+        const std::optional<ContextBinding>& current,
+        AlgorithmSourceSpan ownerSpan,
+        std::vector<std::uint8_t>& evaluated)
+    {
+        using NodeId = AlgorithmSemanticExpressionNodeId;
+        using Node = AlgorithmSemanticExpressionNode;
+        const auto ready = [&](NodeId child) -> bool
+        {
+            if (child >= evaluated.size())
+                return Reject(AlgorithmSemanticBuildIssueCode::InvalidExpression,
+                    ownerSpan, "expression references a missing node");
+            if (evaluated[child] == 0)
+                return Reject(AlgorithmSemanticBuildIssueCode::InvalidExpression,
+                    expression.nodes[child].sourceSpan,
+                    "expression dependency was not resolved");
+            return true;
+        };
+        Node& node = expression.nodes[id];
             switch (node.kind)
             {
             case AlgorithmSemanticExpressionKind::Constant:
@@ -776,7 +1095,7 @@ private:
                     return Reject(AlgorithmSemanticBuildIssueCode::InvalidExpression, node.sourceSpan, "invalid calendar expression shape or part");
                 for (std::size_t index = 0; index < node.elements.size(); ++index)
                 {
-                    if (!self(self, node.elements[index])) return false;
+                    if (!ready(node.elements[index])) return false;
                     const auto& type = expression.nodes[node.elements[index]].type;
                     const auto expected = index == 2 ? MechanismValueKind::List
                         : index == 3 ? (reading ? MechanismValueKind::Boolean : MechanismValueKind::String) : MechanismValueKind::Integer;
@@ -832,7 +1151,7 @@ private:
                     || node.objectKeys.size() != node.elements.size())
                     return Reject(AlgorithmSemanticBuildIssueCode::InvalidExpression, node.sourceSpan,
                         "context_condition requires an explicit namespace, an unqualified predicate name and named roles");
-                if (!self(self, node.left) || !self(self, node.target)) return false;
+                if (!ready(node.left) || !ready(node.target)) return false;
                 const auto& identity = expression.nodes[node.left].type;
                 const auto& subject = expression.nodes[node.target].type;
                 if (identity.valueKind != MechanismValueKind::String
@@ -849,7 +1168,7 @@ private:
                     if (node.objectKeys[index].empty() || !names.insert(node.objectKeys[index]).second)
                         return Reject(AlgorithmSemanticBuildIssueCode::InvalidExpression, node.sourceSpan,
                             "context_condition role names must be distinct and nonempty");
-                    if (!self(self, node.elements[index])) return false;
+                    if (!ready(node.elements[index])) return false;
                     const auto& role = expression.nodes[node.elements[index]].type;
                     if (role.cardinality != AlgorithmSemanticCardinality::ExactlyOne
                         || (role.valueKind != MechanismValueKind::List
@@ -865,7 +1184,7 @@ private:
             }
             case AlgorithmSemanticExpressionKind::DefinitionFields:
             {
-                if (!self(self, node.target)) return false;
+                if (!ready(node.target)) return false;
                 const auto& target = expression.nodes[node.target].type;
                 if (target.typeClass != AlgorithmSemanticTypeClass::Reference
                     || target.referenceKind != MechanismReferenceKind::StaticDefinition
@@ -882,7 +1201,7 @@ private:
                         node.sourceSpan, "definition_fields has an invalid numeric mode");
                 if (node.left != kInvalidAlgorithmSemanticExpressionNode)
                 {
-                    if (!self(self, node.left)) return false;
+                    if (!ready(node.left)) return false;
                     const auto& key = expression.nodes[node.left].type;
                     if (key.valueKind != MechanismValueKind::String
                         || key.cardinality != AlgorithmSemanticCardinality::ExactlyOne)
@@ -895,7 +1214,7 @@ private:
             }
             case AlgorithmSemanticExpressionKind::Field:
             {
-                if (!self(self, node.target)) return false;
+                if (!ready(node.target)) return false;
                 const AlgorithmSemanticType& target =
                     expression.nodes[node.target].type;
                 if (target.typeClass != AlgorithmSemanticTypeClass::Reference)
@@ -1073,7 +1392,7 @@ private:
                 break;
             }
             case AlgorithmSemanticExpressionKind::Binary:
-                if (!self(self, node.left) || !self(self, node.right))
+                if (!ready(node.left) || !ready(node.right))
                 {
                     return false;
                 }
@@ -1102,7 +1421,7 @@ private:
             case AlgorithmSemanticExpressionKind::DecimalMember:
             case AlgorithmSemanticExpressionKind::IntegerQuotient:
             {
-                if (!self(self, node.left) || !self(self, node.right)) return false;
+                if (!ready(node.left) || !ready(node.right)) return false;
                 const bool walk = node.kind == AlgorithmSemanticExpressionKind::FifoPartitionFold;
                 const bool quotient = node.kind == AlgorithmSemanticExpressionKind::IntegerQuotient;
                 const auto& first = expression.nodes[node.left].type;
@@ -1119,7 +1438,7 @@ private:
                 break;
             }
             case AlgorithmSemanticExpressionKind::IntegerRange:
-                if (!self(self, node.left) || !self(self, node.right)) return false;
+                if (!ready(node.left) || !ready(node.right)) return false;
                 if (expression.nodes[node.left].type.valueKind != MechanismValueKind::Integer
                     || expression.nodes[node.right].type.valueKind != MechanismValueKind::Integer
                     || expression.nodes[node.left].type.cardinality != AlgorithmSemanticCardinality::ExactlyOne
@@ -1130,7 +1449,7 @@ private:
                 node.resolved = true;
                 break;
             case AlgorithmSemanticExpressionKind::ListAppend:
-                if (!self(self, node.left) || !self(self, node.right)) return false;
+                if (!ready(node.left) || !ready(node.right)) return false;
                 if (expression.nodes[node.left].type.valueKind != MechanismValueKind::List
                     || expression.nodes[node.left].type.cardinality != AlgorithmSemanticCardinality::ExactlyOne
                     || expression.nodes[node.right].type.cardinality != AlgorithmSemanticCardinality::ExactlyOne)
@@ -1140,36 +1459,11 @@ private:
                 node.resolved = true;
                 break;
             case AlgorithmSemanticExpressionKind::Aggregate:
-            {
-                if (!node.aggregate)
-                    return Reject(AlgorithmSemanticBuildIssueCode::InvalidExpression, node.sourceSpan, "Aggregate has no scope");
-                node.aggregate = std::make_shared<AlgorithmSemanticAggregate>(*node.aggregate);
-                auto& aggregate = *node.aggregate;
-                auto nested = bindings;
-                ContextBinding selected;
-                if (!ResolveScope(aggregate.scope, nested, current, selected)) return false;
-                if (aggregate.reducer == AlgorithmReduce::Count)
-                    node.type = TypeForValue(MechanismValue(std::int64_t{0}));
-                else
-                {
-                    if (!ResolveExpression(aggregate.value, nested, selected, node.sourceSpan)) return false;
-                    node.type = aggregate.value.nodes[aggregate.value.root].type;
-                    if (node.type.cardinality != AlgorithmSemanticCardinality::ExactlyOne
-                        || (aggregate.reducer != AlgorithmReduce::RequireOne
-                            && aggregate.reducer != AlgorithmReduce::Collect && !IsNumeric(node.type.valueKind)))
-                        return Reject(AlgorithmSemanticBuildIssueCode::TypeMismatch, node.sourceSpan, "Aggregate requires single numeric values, or require_one");
-                    if (aggregate.reducer != AlgorithmReduce::Sum && aggregate.reducer != AlgorithmReduce::Minimum
-                        && aggregate.reducer != AlgorithmReduce::Maximum && aggregate.reducer != AlgorithmReduce::RequireOne
-                        && aggregate.reducer != AlgorithmReduce::Collect)
-                        return Reject(AlgorithmSemanticBuildIssueCode::InvalidExpression, node.sourceSpan, "Unknown aggregate reducer");
-                    if (aggregate.reducer == AlgorithmReduce::Collect)
-                        node.type = TypeForValue(MechanismValue(MechanismValue::List{}));
-                }
-                node.resolved = true;
-                break;
-            }
+                // The scheduler resolves Aggregate through its own continuation.
+                return Reject(AlgorithmSemanticBuildIssueCode::InvalidExpression,
+                    node.sourceSpan, "Aggregate must be scheduled separately");
             case AlgorithmSemanticExpressionKind::Floor:
-                if (!self(self, node.left)) return false;
+                if (!ready(node.left)) return false;
                 if (!IsNumeric(expression.nodes[node.left].type.valueKind)
                     || expression.nodes[node.left].type.cardinality != AlgorithmSemanticCardinality::ExactlyOne)
                     return Reject(AlgorithmSemanticBuildIssueCode::TypeMismatch, node.sourceSpan, "Floor requires one numeric value");
@@ -1177,7 +1471,7 @@ private:
                 node.resolved = true;
                 break;
             case AlgorithmSemanticExpressionKind::SquareRoot:
-                if (!self(self, node.left)) return false;
+                if (!ready(node.left)) return false;
                 if ((expression.nodes[node.left].type.valueKind != MechanismValueKind::Integer
                         && expression.nodes[node.left].type.valueKind != MechanismValueKind::Decimal)
                     || expression.nodes[node.left].type.cardinality != AlgorithmSemanticCardinality::ExactlyOne)
@@ -1188,7 +1482,7 @@ private:
                 break;
             case AlgorithmSemanticExpressionKind::ObjectFilter:
             {
-                if (!self(self, node.target) || !self(self, node.left)) return false;
+                if (!ready(node.target) || !ready(node.left)) return false;
                 const auto& object = expression.nodes[node.target].type;
                 const auto& value = expression.nodes[node.left].type;
                 if (node.fieldName.empty() || object.valueKind != MechanismValueKind::Object
@@ -1204,7 +1498,7 @@ private:
             case AlgorithmSemanticExpressionKind::ObjectErase:
             case AlgorithmSemanticExpressionKind::ObjectGet:
             {
-                if (!self(self, node.target) || !self(self, node.left)) return false;
+                if (!ready(node.target) || !ready(node.left)) return false;
                 const auto& object = expression.nodes[node.target].type;
                 const auto& key = expression.nodes[node.left].type;
                 if (object.valueKind != MechanismValueKind::Object
@@ -1243,7 +1537,7 @@ private:
                     node.type = TypeForValue(sample);
                     if (node.right != kInvalidAlgorithmSemanticExpressionNode)
                     {
-                        if (!self(self, node.right)) return false;
+                        if (!ready(node.right)) return false;
                         const auto& fallback = expression.nodes[node.right].type;
                         if (fallback.cardinality != AlgorithmSemanticCardinality::ExactlyOne
                             || fallback.valueKind != node.memberKind
@@ -1257,7 +1551,7 @@ private:
                 }
                 if (node.kind == AlgorithmSemanticExpressionKind::ObjectSet)
                 {
-                    if (!self(self, node.right)) return false;
+                    if (!ready(node.right)) return false;
                     if (expression.nodes[node.right].type.cardinality != AlgorithmSemanticCardinality::ExactlyOne)
                         return Reject(AlgorithmSemanticBuildIssueCode::TypeMismatch, node.sourceSpan,
                             "Object member value requires one value");
@@ -1299,7 +1593,7 @@ private:
                 for (const AlgorithmSemanticExpressionNodeId element
                     : node.elements)
                 {
-                    if (!self(self, element)) return false;
+                    if (!ready(element)) return false;
                     if (expression.nodes[element].type.cardinality
                         != AlgorithmSemanticCardinality::ExactlyOne)
                     {
@@ -1322,109 +1616,605 @@ private:
                     AlgorithmSemanticCardinality::ExactlyOne;
                 node.resolved = true;
                 break;
-            }
-            state[id] = 2;
-            return true;
-        };
-        return visit(visit, expression.root);
+            }  
+        evaluated[id] = 1;
+        return true;
     }
 
-    bool ResolveScope(
+    void QueueExpression(
+        SemanticWork& work,
+        AlgorithmSemanticExpression& expression,
+        const ContextBindings& bindings,
+        const std::optional<ContextBinding>& current,
+        AlgorithmSourceSpan span)
+    {
+        auto state = std::make_shared<SemanticExpressionState>();
+        state->expression = &expression;
+        state->bindings = bindings;
+        state->current = current;
+        state->span = span;
+
+        work.emplace_back([this, &work, state]() -> bool
+        {
+            if (expressionDepth_ >= 64)
+                return Reject(AlgorithmSemanticBuildIssueCode::InvalidExpression,
+                    state->span, "Nested expression exceeds depth limit");
+            ++expressionDepth_;
+
+            std::vector<AlgorithmSemanticExpressionNodeId> order;
+            if (!BuildExpressionPostorder(*state->expression, state->span, order))
+                return false;
+            state->evaluated.assign(state->expression->nodes.size(), 0);
+
+            work.emplace_back([this, state]() -> bool
+            {
+                --expressionDepth_;
+                return true;
+            });
+
+            for (auto it = order.rbegin(); it != order.rend(); ++it)
+            {
+                const auto id = *it;
+                work.emplace_back([this, &work, state, id]() -> bool
+                {
+                    auto& node = state->expression->nodes[id];
+                    if (node.kind != AlgorithmSemanticExpressionKind::Aggregate)
+                        return ResolveExpressionNode(*state->expression, id,
+                            state->bindings, state->current,
+                            state->span, state->evaluated);
+
+                    if (!node.aggregate)
+                        return Reject(AlgorithmSemanticBuildIssueCode::InvalidExpression,
+                            node.sourceSpan, "Aggregate has no scope");
+
+                    // This matches the former copy-before-resolution rule.
+                    node.aggregate = std::make_shared<AlgorithmSemanticAggregate>(
+                        *node.aggregate);
+                    struct AggregateState
+                    {
+                        std::shared_ptr<SemanticExpressionState> outer;
+                        std::shared_ptr<AlgorithmSemanticAggregate> aggregate;
+                        AlgorithmSemanticExpressionNodeId id;
+                        ContextBindings bindings;
+                        ContextBinding selected;
+                        AlgorithmSourceSpan span;
+                    };
+                    auto ag = std::make_shared<AggregateState>();
+                    ag->outer = state;
+                    ag->aggregate = node.aggregate;
+                    ag->id = id;
+                    ag->bindings = state->bindings;
+                    ag->span = node.sourceSpan;
+
+                    work.emplace_back([this, &work, ag]() -> bool
+                    {
+                        auto& node = ag->outer->expression->nodes[ag->id];
+                        auto& aggregate = *ag->aggregate;
+                        if (aggregate.reducer == AlgorithmReduce::Count)
+                        {
+                            node.type = TypeForValue(MechanismValue(std::int64_t{0}));
+                            node.resolved = true;
+                            ag->outer->evaluated[ag->id] = 1;
+                            return true;
+                        }
+
+                        // Resume the parent only after the nested value finishes.
+                        work.emplace_back([this, ag]() -> bool
+                        {
+                            auto& node = ag->outer->expression->nodes[ag->id];
+                            auto& aggregate = *ag->aggregate;
+                            node.type = aggregate.value.nodes[aggregate.value.root].type;
+                            if (node.type.cardinality != AlgorithmSemanticCardinality::ExactlyOne
+                                || (aggregate.reducer != AlgorithmReduce::RequireOne
+                                    && aggregate.reducer != AlgorithmReduce::Collect
+                                    && !IsNumeric(node.type.valueKind)))
+                                return Reject(AlgorithmSemanticBuildIssueCode::TypeMismatch,
+                                    node.sourceSpan, "Aggregate requires single numeric values, or require_one");
+                            if (aggregate.reducer != AlgorithmReduce::Sum
+                                && aggregate.reducer != AlgorithmReduce::Minimum
+                                && aggregate.reducer != AlgorithmReduce::Maximum
+                                && aggregate.reducer != AlgorithmReduce::RequireOne
+                                && aggregate.reducer != AlgorithmReduce::Collect)
+                                return Reject(AlgorithmSemanticBuildIssueCode::InvalidExpression,
+                                    node.sourceSpan, "Unknown aggregate reducer");
+                            if (aggregate.reducer == AlgorithmReduce::Collect)
+                                node.type = TypeForValue(MechanismValue(MechanismValue::List{}));
+                            node.resolved = true;
+                            ag->outer->evaluated[ag->id] = 1;
+                            return true;
+                        });
+                        QueueExpression(work, aggregate.value, ag->bindings,
+                            std::optional<ContextBinding>(ag->selected), ag->span);
+                        return true;
+                    });
+                    QueueScope(work, ag->aggregate->scope, ag->bindings,
+                        state->current, ag->selected, 0, ag);
+                    return true;
+                });
+            }
+            return true;
+        });
+    }
+
+    bool ResolveExpression(
+        AlgorithmSemanticExpression& expression,
+        const ContextBindings& bindings,
+        const std::optional<ContextBinding>& current,
+        AlgorithmSourceSpan ownerSpan)
+    {
+        SemanticWork work;
+        QueueExpression(work, expression, bindings, current, ownerSpan);
+        return RunSemanticWork(work);
+    }
+
+    void QueuePredicate(
+        SemanticWork& work,
+        AlgorithmSemanticPredicate& predicate,
+        const ContextBindings& bindings,
+        const std::optional<ContextBinding>& current,
+        std::size_t depth)
+    {
+        auto state = std::make_shared<SemanticPredicateState>();
+        state->predicate = &predicate;
+        state->bindings = bindings;
+        state->current = current;
+        state->depth = depth;
+        work.emplace_back([this, &work, state]() -> bool
+        {
+            auto& node = *state->predicate;
+            if (state->depth > 64)
+                return Reject(AlgorithmSemanticBuildIssueCode::InvalidPredicate,
+                    node.sourceSpan, "Predicate nesting exceeds the supported depth");
+            switch (node.kind)
+            {
+            case AlgorithmSemanticPredicateKind::Literal:
+            case AlgorithmSemanticPredicateKind::QueryCountAtLeast:
+                return true;
+            case AlgorithmSemanticPredicateKind::ScheduledEventTypeEquals:
+            case AlgorithmSemanticPredicateKind::RngModuloEquals:
+                return hasInvocation_ || Reject(
+                    AlgorithmSemanticBuildIssueCode::InvalidPredicate, node.sourceSpan,
+                    "a Query predicate cannot require an Algorithm event or RNG");
+            case AlgorithmSemanticPredicateKind::Compare:
+                work.emplace_back([this, state]() -> bool
+                {
+                    auto& p = *state->predicate;
+                    if (!IsComparisonDefined(
+                            p.left.nodes[p.left.root].type,
+                            p.right.nodes[p.right.root].type, p.compare))
+                        return Reject(AlgorithmSemanticBuildIssueCode::TypeMismatch,
+                            p.sourceSpan, "predicate comparison is not defined for these types");
+                    return true;
+                });
+                QueueExpression(work, node.right, state->bindings, state->current, node.sourceSpan);
+                QueueExpression(work, node.left, state->bindings, state->current, node.sourceSpan);
+                return true;
+            case AlgorithmSemanticPredicateKind::And:
+            case AlgorithmSemanticPredicateKind::Or:
+                if (node.children.empty())
+                    return Reject(AlgorithmSemanticBuildIssueCode::InvalidPredicate,
+                        node.sourceSpan, "logical predicate requires at least one child");
+                break;
+            case AlgorithmSemanticPredicateKind::Not:
+                if (node.children.size() != 1)
+                    return Reject(AlgorithmSemanticBuildIssueCode::InvalidPredicate,
+                        node.sourceSpan, "not predicate requires exactly one child");
+                break;
+            case AlgorithmSemanticPredicateKind::Exists:
+            case AlgorithmSemanticPredicateKind::All:
+            case AlgorithmSemanticPredicateKind::Count:
+                if (!node.scope)
+                    return Reject(AlgorithmSemanticBuildIssueCode::InvalidPredicate,
+                        node.sourceSpan, "quantified predicate requires a Scope");
+                if (node.kind == AlgorithmSemanticPredicateKind::All
+                    && node.children.size() != 1)
+                    return Reject(AlgorithmSemanticBuildIssueCode::InvalidPredicate,
+                        node.sourceSpan, "all predicate requires exactly one child");
+                if (node.children.size() > 1)
+                    return Reject(AlgorithmSemanticBuildIssueCode::InvalidPredicate,
+                        node.sourceSpan, "quantified predicate accepts at most one child");
+                if (node.kind == AlgorithmSemanticPredicateKind::Count
+                    && node.maximumCount && *node.maximumCount < node.minimumCount)
+                    return Reject(AlgorithmSemanticBuildIssueCode::InvalidPredicate,
+                        node.sourceSpan, "count predicate maximum is below its minimum");
+                state->nested = state->bindings;
+                work.emplace_back([this, &work, state]() -> bool
+                {
+                    for (auto it = state->predicate->children.rbegin();
+                         it != state->predicate->children.rend(); ++it)
+                        QueuePredicate(work, *it, state->nested,
+                            std::optional<ContextBinding>(state->quantified),
+                            state->depth + 1);
+                    return true;
+                });
+                QueueScope(work, *node.scope, state->nested, state->current,
+                    state->quantified, state->depth + 1, state);
+                return true;
+            default:
+                return false;
+            }
+            for (auto it = node.children.rbegin(); it != node.children.rend(); ++it)
+                QueuePredicate(work, *it, state->bindings,
+                    state->current, state->depth + 1);
+            return true;
+        });
+    }
+
+    bool ResolvePredicate(
+        AlgorithmSemanticPredicate& predicate,
+        const ContextBindings& bindings,
+        const std::optional<ContextBinding>& current,
+        std::size_t depth = 0)
+    {
+        SemanticWork work;
+        QueuePredicate(work, predicate, bindings, current, depth);
+        return RunSemanticWork(work);
+    }
+
+    void QueueScope(SemanticWork& work,
         AlgorithmSemanticScope& scope,
         ContextBindings& bindings,
         const std::optional<ContextBinding>& current,
         ContextBinding& output,
-        std::size_t graphDepth = 0
-    )
+        std::size_t graphDepth = 0,
+        std::shared_ptr<void> parentLifetime = {})
     {
-        if (graphDepth > 64)
-            return Reject(AlgorithmSemanticBuildIssueCode::InvalidScope, scope.sourceSpan, "Graph Scope nesting exceeds the supported depth");
-        if (!AllocateContext(scope.contextSlot))
+        auto state = std::make_shared<SemanticScopeState>();
+        state->scope = &scope;
+        state->bindings = &bindings;
+        state->current = current;
+        state->output = &output;
+        state->graphDepth = graphDepth;
+        state->parentLifetime = std::move(parentLifetime);
+        work.emplace_back([this, &work, state]() -> bool
+        {
+            return BeginScope(work, state);
+        });
+    }
+
+    bool FinishScope(SemanticWork& work,
+        const std::shared_ptr<SemanticScopeState>& state)
+    {
+        auto& scope = *state->scope;
+        auto& bindings = *state->bindings;
+        auto& output = *state->output;
+        for (AlgorithmSemanticScopeStep& step : scope.steps)
+        {
+            output.graphDistanceAvailable = false;
+            if (step.kind == AlgorithmSemanticScopeStepKind::RelationEndpoint)
+            {
+                if (!step.additionalRelations.empty() || step.bidirectional)
+                    return Reject(AlgorithmSemanticBuildIssueCode::InvalidScope, step.sourceSpan,
+                        "Relation endpoint projection cannot declare alternative traversals");
+                if (output.subjectKind
+                        != AlgorithmSemanticScopeSubjectKind::Relation
+                    || !output.type.referenceType)
+                {
+                    return Reject(
+                        AlgorithmSemanticBuildIssueCode::InvalidScope,
+                        step.sourceSpan,
+                        "Relation endpoint projection requires a typed "
+                        "Relation Scope"
+                    );
+                }
+                const CompiledRelationLayout* relation =
+                    catalog_.FindRelationLayout(RelationTypeId{
+                        *output.type.referenceType
+                    });
+                if (relation == nullptr)
+                {
+                    return Reject(
+                        AlgorithmSemanticBuildIssueCode::InvalidScope,
+                        step.sourceSpan,
+                        "Scope projects an unknown Relation type"
+                    );
+                }
+                const std::optional<EntityTypeId>& reached =
+                    step.endpoint == AlgorithmSemanticRelationEndpoint::Source
+                        ? relation->sourceType
+                        : relation->targetType;
+                output.subjectKind =
+                    AlgorithmSemanticScopeSubjectKind::Entity;
+                output.type = ReferenceType(
+                    MechanismReferenceKind::Entity,
+                    reached
+                        ? std::optional<std::uint64_t>(reached->value)
+                        : std::nullopt,
+                    output.type.cardinality
+                );
+                continue;
+            }
+            if (output.subjectKind
+                != AlgorithmSemanticScopeSubjectKind::Entity)
+            {
+                return Reject(
+                    AlgorithmSemanticBuildIssueCode::InvalidScope,
+                    step.sourceSpan,
+                    "Relation traversal requires an Entity Scope"
+                );
+            }
+            const CompiledRelationLayout* relation =
+                catalog_.FindRelationLayout(step.relationType);
+            if (relation == nullptr)
+            {
+                return Reject(
+                    AlgorithmSemanticBuildIssueCode::InvalidScope,
+                    step.sourceSpan,
+                    "Scope traverses an unknown Relation type"
+                );
+            }
+            const std::optional<EntityTypeId>& origin =
+                step.direction == AlgorithmRelationDirection::Outgoing
+                    ? relation->sourceType
+                    : relation->targetType;
+            if (step.bidirectional && (!relation->sourceType || relation->sourceType != relation->targetType))
+                return Reject(AlgorithmSemanticBuildIssueCode::InvalidScope, step.sourceSpan,
+                    "Bidirectional traversal requires identical typed Relation endpoints");
+            if (origin && output.type.referenceType
+                && origin->value != *output.type.referenceType)
+            {
+                return Reject(
+                    AlgorithmSemanticBuildIssueCode::InvalidScope,
+                    step.sourceSpan,
+                    "Scope Entity type does not match the traversed Relation endpoint type"
+                );
+            }
+            const std::optional<EntityTypeId>& reached =
+                step.direction == AlgorithmRelationDirection::Outgoing
+                    ? relation->targetType
+                    : relation->sourceType;
+            for (const auto alternateType : step.additionalRelations)
+            {
+                const auto* alternate = catalog_.FindRelationLayout(alternateType);
+                if (!alternate || alternate->sourceType != relation->sourceType
+                    || alternate->targetType != relation->targetType)
+                    return Reject(AlgorithmSemanticBuildIssueCode::InvalidScope, step.sourceSpan,
+                        "Relation alternatives must exist and have identical endpoint types");
+            }
+            output.type = ReferenceType(
+                MechanismReferenceKind::Entity,
+                reached
+                    ? std::optional<std::uint64_t>(reached->value)
+                    : std::nullopt,
+                AlgorithmSemanticCardinality::Many
+            );
+            output.subjectKind = AlgorithmSemanticScopeSubjectKind::Entity;
+        }
+        if (scope.requiredEntityType
+            && (output.subjectKind != AlgorithmSemanticScopeSubjectKind::Entity
+                || !output.type.referenceType
+                || *output.type.referenceType != scope.requiredEntityType.value))
         {
             return Reject(
-                AlgorithmSemanticBuildIssueCode::InvalidScope,
+                AlgorithmSemanticBuildIssueCode::TypeMismatch,
                 scope.sourceSpan,
-                "Scope context Slot capacity exceeded"
+                "Scope does not satisfy its required Entity type"
             );
         }
+        scope.subjectKind = output.subjectKind;
+        scope.type = output.type;
+        scope.graphDistanceAvailable = output.graphDistanceAvailable;
+        if ((!scope.filters.empty() || !scope.predicates.empty())
+            && scope.type.cardinality
+                == AlgorithmSemanticCardinality::ExactlyOne)
+        {
+            scope.type.cardinality =
+                AlgorithmSemanticCardinality::ZeroOrOne;
+            output.type.cardinality = scope.type.cardinality;
+        }
+        state->filterBindings = bindings;
+        if (!scope.name.empty())
+            state->filterBindings[scope.name] = output;
+        state->filterCurrent = output;
+
+        work.emplace_back([state]() -> bool
+        {
+            if (!state->scope->name.empty())
+                (*state->bindings)[state->scope->name] = *state->output;
+            return true;
+        });
+        for (auto it = scope.predicates.rbegin();
+             it != scope.predicates.rend(); ++it)
+        {
+            auto* predicate = &*it;
+            work.emplace_back([this, &work, state, predicate]() -> bool
+            {
+                QueuePredicate(work, *predicate, state->filterBindings,
+                    state->filterCurrent, state->graphDepth + 1);
+                return true;
+            });
+        }
+        for (auto it = scope.filters.rbegin(); it != scope.filters.rend(); ++it)
+        {
+            auto* filter = &*it;
+            work.emplace_back([this, &work, state, filter]() -> bool
+            {
+                QueueExpression(work, filter->right, state->filterBindings,
+                    state->filterCurrent, filter->sourceSpan);
+                QueueExpression(work, filter->left, state->filterBindings,
+                    state->filterCurrent, filter->sourceSpan);
+                return true;
+            });
+        }
+        return true;
+    }
+
+    bool GraphAfterCost(SemanticWork& work,
+        const std::shared_ptr<SemanticScopeState>& state)
+    {
+        auto& scope = *state->scope;
+        if (scope.graphCost)
+        {
+            const auto& costType = scope.graphCost->nodes[scope.graphCost->root].type;
+            if (!IsNumeric(costType.valueKind)
+                || costType.cardinality != AlgorithmSemanticCardinality::ExactlyOne)
+                return Reject(AlgorithmSemanticBuildIssueCode::InvalidScope,
+                    scope.sourceSpan, "Graph edge cost must be one numeric value");
+        }
+        auto& output = *state->output;
+        output.subjectKind = state->graphOrigin.subjectKind;
+        output.type = state->graphStartType;
+        output.type.cardinality = AlgorithmSemanticCardinality::Many;
+        output.graphDistanceAvailable = true;
+        return FinishScope(work, state);
+    }
+
+    bool GraphAfterNeighbor(SemanticWork& work,
+        const std::shared_ptr<SemanticScopeState>& state)
+    {
+        auto& scope = *state->scope;
+        auto& candidate = state->graphNeighbor;
+        if (candidate.subjectKind != state->graphOrigin.subjectKind
+            || candidate.type.referenceType != state->graphStartType.referenceType)
+            return Reject(AlgorithmSemanticBuildIssueCode::InvalidScope,
+                scope.sourceSpan, "Graph neighbors must preserve the start Entity type");
+        if (scope.graphCost)
+        {
+            candidate.type.cardinality = AlgorithmSemanticCardinality::ExactlyOne;
+            const auto& neighbors = scope.graphNeighbors.front();
+            if (!neighbors.name.empty())
+                state->graphBindings[neighbors.name] = candidate;
+            work.emplace_back([this, &work, state]() -> bool
+            {
+                return GraphAfterCost(work, state);
+            });
+            QueueExpression(work, *scope.graphCost, state->graphBindings,
+                std::optional<ContextBinding>(candidate), scope.sourceSpan);
+            return true;
+        }
+        return GraphAfterCost(work, state);
+    }
+
+    bool GraphAfterGoal(SemanticWork& work,
+        const std::shared_ptr<SemanticScopeState>& state)
+    {
+        auto& scope = *state->scope;
+        if (scope.graphGoal)
+        {
+            const auto goalType = scope.graphGoal->nodes[scope.graphGoal->root].type;
+            if (goalType.referenceKind != state->graphStartType.referenceKind
+                || goalType.referenceType != state->graphStartType.referenceType
+                || goalType.cardinality != AlgorithmSemanticCardinality::ExactlyOne)
+                return Reject(AlgorithmSemanticBuildIssueCode::InvalidScope,
+                    scope.sourceSpan, "Graph goal and start must have the same Entity type");
+        }
+        if (!AllocateContext(scope.graphFromSlot))
+            return Reject(AlgorithmSemanticBuildIssueCode::InvalidScope,
+                scope.sourceSpan, "Graph context capacity exceeded");
+        state->graphOrigin.slot = scope.graphFromSlot;
+        state->graphOrigin.subjectKind = AlgorithmSemanticScopeSubjectKind::Entity;
+        state->graphOrigin.type = state->graphStartType;
+        state->graphBindings = *state->bindings;
+        state->graphBindings[scope.graphFrom] = state->graphOrigin;
+        auto& neighbors = scope.graphNeighbors.front();
+        if (neighbors.name == scope.graphFrom)
+            return Reject(AlgorithmSemanticBuildIssueCode::InvalidScope,
+                scope.sourceSpan, "Graph neighbor binding shadows from");
+        work.emplace_back([this, &work, state]() -> bool
+        {
+            return GraphAfterNeighbor(work, state);
+        });
+        QueueScope(work, neighbors, state->graphBindings,
+            std::optional<ContextBinding>(state->graphOrigin),
+            state->graphNeighbor, state->graphDepth + 1, state);
+        return true;
+    }
+
+    bool GraphAfterStart(SemanticWork& work,
+        const std::shared_ptr<SemanticScopeState>& state)
+    {
+        auto& scope = *state->scope;
+        state->graphStartType = scope.graphStart->nodes[scope.graphStart->root].type;
+        if (state->graphStartType.referenceKind != MechanismReferenceKind::Entity
+            || !state->graphStartType.referenceType
+            || state->graphStartType.cardinality != AlgorithmSemanticCardinality::ExactlyOne)
+            return Reject(AlgorithmSemanticBuildIssueCode::InvalidScope,
+                scope.sourceSpan, "Graph start must be one typed Entity reference");
+        if (scope.graphGoal)
+        {
+            work.emplace_back([this, &work, state]() -> bool
+            {
+                return GraphAfterGoal(work, state);
+            });
+            QueueExpression(work, *scope.graphGoal, *state->bindings,
+                state->current, scope.sourceSpan);
+            return true;
+        }
+        return GraphAfterGoal(work, state);
+    }
+
+    bool BeginScope(SemanticWork& work,
+        const std::shared_ptr<SemanticScopeState>& state)
+    {
+        auto& scope = *state->scope;
+        auto& bindings = *state->bindings;
+        auto& current = state->current;
+        auto& output = *state->output;
+        const auto graphDepth = state->graphDepth;
+        if (graphDepth > 64)
+            return Reject(AlgorithmSemanticBuildIssueCode::InvalidScope,
+                scope.sourceSpan, "Graph Scope nesting exceeds the supported depth");
+        if (!AllocateContext(scope.contextSlot))
+            return Reject(AlgorithmSemanticBuildIssueCode::InvalidScope,
+                scope.sourceSpan, "Scope context Slot capacity exceeded");
         output.slot = scope.contextSlot;
         output.graphDistanceAvailable = false;
         if (scope.root != AlgorithmSemanticScopeRootKind::Graph
             && scope.graphOrder != AlgorithmSemanticGraphOrder::Default)
-            return Reject(AlgorithmSemanticBuildIssueCode::InvalidScope, scope.sourceSpan,
-                "Graph ordering requires a Graph Scope");
-        switch (scope.root)
-        {
-        case AlgorithmSemanticScopeRootKind::Graph:
+            return Reject(AlgorithmSemanticBuildIssueCode::InvalidScope,
+                scope.sourceSpan, "Graph ordering requires a Graph Scope");
+        if (scope.root == AlgorithmSemanticScopeRootKind::Graph)
         {
             if (scope.graphOrder != AlgorithmSemanticGraphOrder::Default
                 && scope.graphOrder != AlgorithmSemanticGraphOrder::DistanceAscending
                 && scope.graphOrder != AlgorithmSemanticGraphOrder::DistanceDescending)
-                return Reject(AlgorithmSemanticBuildIssueCode::InvalidScope, scope.sourceSpan,
-                    "Unknown Graph ordering");
-            if (!scope.graphStart || scope.graphNeighbors.size() != 1 || scope.graphNodeLimit == 0
-                || scope.graphFrom.empty() || !scope.steps.empty()
-                || (scope.graphGoal && (!scope.filters.empty() || !scope.predicates.empty())))
-                return Reject(AlgorithmSemanticBuildIssueCode::InvalidScope, scope.sourceSpan,
+                return Reject(AlgorithmSemanticBuildIssueCode::InvalidScope,
+                    scope.sourceSpan, "Unknown Graph ordering");
+            if (!scope.graphStart || scope.graphNeighbors.size() != 1
+                || scope.graphNodeLimit == 0 || scope.graphFrom.empty()
+                || !scope.steps.empty()
+                || (scope.graphGoal
+                    && (!scope.filters.empty() || !scope.predicates.empty())))
+                return Reject(AlgorithmSemanticBuildIssueCode::InvalidScope,
+                    scope.sourceSpan,
                     "Graph requires start, one neighbor Scope, a positive node limit and a from binding; goal paths cannot be postfiltered");
-            if (!ResolveExpression(*scope.graphStart, bindings, current, scope.sourceSpan)) return false;
-            const auto startType = scope.graphStart->nodes[scope.graphStart->root].type;
-            if (startType.referenceKind != MechanismReferenceKind::Entity || !startType.referenceType
-                || startType.cardinality != AlgorithmSemanticCardinality::ExactlyOne)
-                return Reject(AlgorithmSemanticBuildIssueCode::InvalidScope, scope.sourceSpan,
-                    "Graph start must be one typed Entity reference");
-            if (scope.graphGoal)
+            work.emplace_back([this, &work, state]() -> bool
             {
-                if (!ResolveExpression(*scope.graphGoal, bindings, current, scope.sourceSpan)) return false;
-                const auto goalType = scope.graphGoal->nodes[scope.graphGoal->root].type;
-                if (goalType.referenceKind != startType.referenceKind || goalType.referenceType != startType.referenceType
-                    || goalType.cardinality != AlgorithmSemanticCardinality::ExactlyOne)
-                    return Reject(AlgorithmSemanticBuildIssueCode::InvalidScope, scope.sourceSpan,
-                        "Graph goal and start must have the same Entity type");
-            }
-            if (!AllocateContext(scope.graphFromSlot))
-                return Reject(AlgorithmSemanticBuildIssueCode::InvalidScope, scope.sourceSpan, "Graph context capacity exceeded");
-            ContextBinding origin;
-            origin.slot = scope.graphFromSlot;
-            origin.subjectKind = AlgorithmSemanticScopeSubjectKind::Entity;
-            origin.type = startType;
-            auto nested = bindings;
-            nested[scope.graphFrom] = origin;
-            auto& neighbors = scope.graphNeighbors.front();
-            if (neighbors.name == scope.graphFrom)
-                return Reject(AlgorithmSemanticBuildIssueCode::InvalidScope, scope.sourceSpan, "Graph neighbor binding shadows from");
-            ContextBinding candidate;
-            if (!ResolveScope(neighbors, nested, origin, candidate, graphDepth + 1)) return false;
-            if (candidate.subjectKind != origin.subjectKind || candidate.type.referenceType != startType.referenceType)
-                return Reject(AlgorithmSemanticBuildIssueCode::InvalidScope, scope.sourceSpan,
-                    "Graph neighbors must preserve the start Entity type");
-            if (scope.graphCost)
-            {
-                candidate.type.cardinality = AlgorithmSemanticCardinality::ExactlyOne;
-                if (!neighbors.name.empty()) nested[neighbors.name] = candidate;
-                if (!ResolveExpression(*scope.graphCost, nested, candidate, scope.sourceSpan)) return false;
-                const auto costType = scope.graphCost->nodes[scope.graphCost->root].type;
-                if (!IsNumeric(costType.valueKind) || costType.cardinality != AlgorithmSemanticCardinality::ExactlyOne)
-                    return Reject(AlgorithmSemanticBuildIssueCode::InvalidScope, scope.sourceSpan,
-                        "Graph edge cost must be one numeric value");
-            }
-            output.subjectKind = origin.subjectKind;
-            output.type = startType;
-            output.type.cardinality = AlgorithmSemanticCardinality::Many;
-            output.graphDistanceAvailable = true;
-            break;
+                return GraphAfterStart(work, state);
+            });
+            QueueExpression(work, *scope.graphStart, bindings,
+                current, scope.sourceSpan);
+            return true;
         }
+        if (scope.root == AlgorithmSemanticScopeRootKind::Collection)
+        {
+            if (!scope.collection)
+                return Reject(AlgorithmSemanticBuildIssueCode::InvalidScope,
+                    scope.sourceSpan, "Collection Scope requires one List or Object");
+            work.emplace_back([this, &work, state]() -> bool
+            {
+                const auto& scope = *state->scope;
+                const auto& type = scope.collection->nodes[scope.collection->root].type;
+                if ((type.valueKind != MechanismValueKind::List
+                        && type.valueKind != MechanismValueKind::Object)
+                    || type.cardinality != AlgorithmSemanticCardinality::ExactlyOne)
+                    return Reject(AlgorithmSemanticBuildIssueCode::InvalidScope,
+                        scope.sourceSpan, "Collection Scope requires one List or Object");
+                auto& output = *state->output;
+                output.subjectKind = AlgorithmSemanticScopeSubjectKind::Value;
+                output.type = TypeForValue(MechanismValue(MechanismValue::Object{}));
+                output.type.cardinality = AlgorithmSemanticCardinality::Many;
+                return FinishScope(work, state);
+            });
+            QueueExpression(work, *scope.collection, bindings,
+                current, scope.sourceSpan);
+            return true;
+        }
+        switch (scope.root)
+        {
+        case AlgorithmSemanticScopeRootKind::Graph:
         case AlgorithmSemanticScopeRootKind::Collection:
-            if (!scope.collection || !ResolveExpression(*scope.collection, bindings, current, scope.sourceSpan)) return false;
-            if (const auto& type = scope.collection->nodes[scope.collection->root].type;
-                (type.valueKind != MechanismValueKind::List && type.valueKind != MechanismValueKind::Object)
-                || type.cardinality != AlgorithmSemanticCardinality::ExactlyOne)
-                return Reject(AlgorithmSemanticBuildIssueCode::InvalidScope, scope.sourceSpan,
-                    "Collection Scope requires one List or Object");
-            output.subjectKind = AlgorithmSemanticScopeSubjectKind::Value;
-            output.type = TypeForValue(MechanismValue(MechanismValue::Object{}));
-            output.type.cardinality = AlgorithmSemanticCardinality::Many;
-            break;
+            return false; // already dispatched before this switch
         case AlgorithmSemanticScopeRootKind::Invocation:
             if (!hasInvocation_)
             {
@@ -1652,280 +2442,19 @@ private:
             );
             break;
         }
-        for (AlgorithmSemanticScopeStep& step : scope.steps)
-        {
-            output.graphDistanceAvailable = false;
-            if (step.kind == AlgorithmSemanticScopeStepKind::RelationEndpoint)
-            {
-                if (!step.additionalRelations.empty() || step.bidirectional)
-                    return Reject(AlgorithmSemanticBuildIssueCode::InvalidScope, step.sourceSpan,
-                        "Relation endpoint projection cannot declare alternative traversals");
-                if (output.subjectKind
-                        != AlgorithmSemanticScopeSubjectKind::Relation
-                    || !output.type.referenceType)
-                {
-                    return Reject(
-                        AlgorithmSemanticBuildIssueCode::InvalidScope,
-                        step.sourceSpan,
-                        "Relation endpoint projection requires a typed "
-                        "Relation Scope"
-                    );
-                }
-                const CompiledRelationLayout* relation =
-                    catalog_.FindRelationLayout(RelationTypeId{
-                        *output.type.referenceType
-                    });
-                if (relation == nullptr)
-                {
-                    return Reject(
-                        AlgorithmSemanticBuildIssueCode::InvalidScope,
-                        step.sourceSpan,
-                        "Scope projects an unknown Relation type"
-                    );
-                }
-                const std::optional<EntityTypeId>& reached =
-                    step.endpoint == AlgorithmSemanticRelationEndpoint::Source
-                        ? relation->sourceType
-                        : relation->targetType;
-                output.subjectKind =
-                    AlgorithmSemanticScopeSubjectKind::Entity;
-                output.type = ReferenceType(
-                    MechanismReferenceKind::Entity,
-                    reached
-                        ? std::optional<std::uint64_t>(reached->value)
-                        : std::nullopt,
-                    output.type.cardinality
-                );
-                continue;
-            }
-            if (output.subjectKind
-                != AlgorithmSemanticScopeSubjectKind::Entity)
-            {
-                return Reject(
-                    AlgorithmSemanticBuildIssueCode::InvalidScope,
-                    step.sourceSpan,
-                    "Relation traversal requires an Entity Scope"
-                );
-            }
-            const CompiledRelationLayout* relation =
-                catalog_.FindRelationLayout(step.relationType);
-            if (relation == nullptr)
-            {
-                return Reject(
-                    AlgorithmSemanticBuildIssueCode::InvalidScope,
-                    step.sourceSpan,
-                    "Scope traverses an unknown Relation type"
-                );
-            }
-            const std::optional<EntityTypeId>& origin =
-                step.direction == AlgorithmRelationDirection::Outgoing
-                    ? relation->sourceType
-                    : relation->targetType;
-            if (step.bidirectional && (!relation->sourceType || relation->sourceType != relation->targetType))
-                return Reject(AlgorithmSemanticBuildIssueCode::InvalidScope, step.sourceSpan,
-                    "Bidirectional traversal requires identical typed Relation endpoints");
-            if (origin && output.type.referenceType
-                && origin->value != *output.type.referenceType)
-            {
-                return Reject(
-                    AlgorithmSemanticBuildIssueCode::InvalidScope,
-                    step.sourceSpan,
-                    "Scope Entity type does not match the traversed Relation endpoint type"
-                );
-            }
-            const std::optional<EntityTypeId>& reached =
-                step.direction == AlgorithmRelationDirection::Outgoing
-                    ? relation->targetType
-                    : relation->sourceType;
-            for (const auto alternateType : step.additionalRelations)
-            {
-                const auto* alternate = catalog_.FindRelationLayout(alternateType);
-                if (!alternate || alternate->sourceType != relation->sourceType
-                    || alternate->targetType != relation->targetType)
-                    return Reject(AlgorithmSemanticBuildIssueCode::InvalidScope, step.sourceSpan,
-                        "Relation alternatives must exist and have identical endpoint types");
-            }
-            output.type = ReferenceType(
-                MechanismReferenceKind::Entity,
-                reached
-                    ? std::optional<std::uint64_t>(reached->value)
-                    : std::nullopt,
-                AlgorithmSemanticCardinality::Many
-            );
-            output.subjectKind = AlgorithmSemanticScopeSubjectKind::Entity;
-        }
-        if (scope.requiredEntityType
-            && (output.subjectKind != AlgorithmSemanticScopeSubjectKind::Entity
-                || !output.type.referenceType
-                || *output.type.referenceType != scope.requiredEntityType.value))
-        {
-            return Reject(
-                AlgorithmSemanticBuildIssueCode::TypeMismatch,
-                scope.sourceSpan,
-                "Scope does not satisfy its required Entity type"
-            );
-        }
-        scope.subjectKind = output.subjectKind;
-        scope.type = output.type;
-        scope.graphDistanceAvailable = output.graphDistanceAvailable;
-        if ((!scope.filters.empty() || !scope.predicates.empty())
-            && scope.type.cardinality
-                == AlgorithmSemanticCardinality::ExactlyOne)
-        {
-            scope.type.cardinality =
-                AlgorithmSemanticCardinality::ZeroOrOne;
-            output.type.cardinality = scope.type.cardinality;
-        }
-        ContextBindings filterBindings = bindings;
-        if (!scope.name.empty()) filterBindings[scope.name] = output;
-        const std::optional<ContextBinding> filterCurrent = output;
-        for (AlgorithmSemanticScopeFilter& filter : scope.filters)
-        {
-            if (!ResolveExpression(
-                    filter.left,
-                    filterBindings,
-                    filterCurrent,
-                    filter.sourceSpan)
-                || !ResolveExpression(
-                    filter.right,
-                    filterBindings,
-                    filterCurrent,
-                    filter.sourceSpan))
-            {
-                return false;
-            }
-        }
-        for (auto& predicate : scope.predicates)
-        {
-            if (!ResolvePredicate(predicate, filterBindings, filterCurrent, graphDepth + 1)) return false;
-        }
-        if (!scope.name.empty()) bindings[scope.name] = output;
-        return true;
+        return FinishScope(work, state);
     }
 
-    bool ResolvePredicate(
-        AlgorithmSemanticPredicate& predicate,
-        const ContextBindings& bindings,
+    bool ResolveScope(
+        AlgorithmSemanticScope& scope,
+        ContextBindings& bindings,
         const std::optional<ContextBinding>& current,
-        std::size_t depth = 0
-    )
+        ContextBinding& output,
+        std::size_t graphDepth = 0)
     {
-        if (depth > 64)
-            return Reject(AlgorithmSemanticBuildIssueCode::InvalidPredicate, predicate.sourceSpan, "Predicate nesting exceeds the supported depth");
-        switch (predicate.kind)
-        {
-        case AlgorithmSemanticPredicateKind::Literal:
-        case AlgorithmSemanticPredicateKind::QueryCountAtLeast:
-            return true;
-        case AlgorithmSemanticPredicateKind::ScheduledEventTypeEquals:
-        case AlgorithmSemanticPredicateKind::RngModuloEquals:
-            return hasInvocation_ || Reject(
-                AlgorithmSemanticBuildIssueCode::InvalidPredicate,
-                predicate.sourceSpan,
-                "a Query predicate cannot require an Algorithm event or RNG"
-            );
-        case AlgorithmSemanticPredicateKind::Compare:
-            if (!ResolveExpression(
-                    predicate.left,
-                    bindings,
-                    current,
-                    predicate.sourceSpan)
-                || !ResolveExpression(
-                    predicate.right,
-                    bindings,
-                    current,
-                    predicate.sourceSpan))
-            {
-                return false;
-            }
-            if (!IsComparisonDefined(
-                    predicate.left.nodes[predicate.left.root].type,
-                    predicate.right.nodes[predicate.right.root].type,
-                    predicate.compare))
-            {
-                return Reject(
-                    AlgorithmSemanticBuildIssueCode::TypeMismatch,
-                    predicate.sourceSpan,
-                    "predicate comparison is not defined for these types"
-                );
-            }
-            return true;
-        case AlgorithmSemanticPredicateKind::And:
-        case AlgorithmSemanticPredicateKind::Or:
-            if (predicate.children.empty())
-            {
-                return Reject(
-                    AlgorithmSemanticBuildIssueCode::InvalidPredicate,
-                    predicate.sourceSpan,
-                    "logical predicate requires at least one child"
-                );
-            }
-            for (AlgorithmSemanticPredicate& child : predicate.children)
-            {
-                if (!ResolvePredicate(child, bindings, current, depth + 1)) return false;
-            }
-            return true;
-        case AlgorithmSemanticPredicateKind::Not:
-            return predicate.children.size() == 1
-                ? ResolvePredicate(predicate.children.front(), bindings, current, depth + 1)
-                : Reject(
-                    AlgorithmSemanticBuildIssueCode::InvalidPredicate,
-                    predicate.sourceSpan,
-                    "not predicate requires exactly one child"
-                );
-        case AlgorithmSemanticPredicateKind::Exists:
-        case AlgorithmSemanticPredicateKind::All:
-        case AlgorithmSemanticPredicateKind::Count:
-        {
-            if (!predicate.scope)
-            {
-                return Reject(
-                    AlgorithmSemanticBuildIssueCode::InvalidPredicate,
-                    predicate.sourceSpan,
-                    "quantified predicate requires a Scope"
-                );
-            }
-            if (predicate.kind == AlgorithmSemanticPredicateKind::All
-                && predicate.children.size() != 1)
-            {
-                return Reject(
-                    AlgorithmSemanticBuildIssueCode::InvalidPredicate,
-                    predicate.sourceSpan,
-                    "all predicate requires exactly one child"
-                );
-            }
-            if (predicate.children.size() > 1)
-            {
-                return Reject(
-                    AlgorithmSemanticBuildIssueCode::InvalidPredicate,
-                    predicate.sourceSpan,
-                    "quantified predicate accepts at most one child"
-                );
-            }
-            if (predicate.kind == AlgorithmSemanticPredicateKind::Count
-                && predicate.maximumCount
-                && *predicate.maximumCount < predicate.minimumCount)
-            {
-                return Reject(
-                    AlgorithmSemanticBuildIssueCode::InvalidPredicate,
-                    predicate.sourceSpan,
-                    "count predicate maximum is below its minimum"
-                );
-            }
-            ContextBindings nested = bindings;
-            ContextBinding quantified;
-            if (!ResolveScope(*predicate.scope, nested, current, quantified, depth + 1))
-            {
-                return false;
-            }
-            for (AlgorithmSemanticPredicate& child : predicate.children)
-            {
-                if (!ResolvePredicate(child, nested, quantified, depth + 1)) return false;
-            }
-            return true;
-        }
-        }
-        return false;
+        SemanticWork work;
+        QueueScope(work, scope, bindings, current, output, graphDepth);
+        return RunSemanticWork(work);
     }
 
     bool ResolveEffect(
@@ -2549,163 +3078,303 @@ private:
         return *templateDefinitions_;
     }
 
+    
     bool AnalyzeStaticTemplateParameters(
-        const std::shared_ptr<const AlgorithmSemanticEffectTemplate>& definition,
+        const std::shared_ptr<
+            const AlgorithmSemanticEffectTemplate>& definition,
         AlgorithmSourceSpan callSpan,
-        std::vector<const AlgorithmSemanticEffectTemplate*>& active
-    )
+        std::vector<
+            const AlgorithmSemanticEffectTemplate*>& active)
     {
-        if (!definition)
-            return Reject(AlgorithmSemanticBuildIssueCode::InvalidEffect, callSpan,
-                "template call requires a definition");
-        std::size_t activeDepth = 0;
-        for (const auto* parent : active) activeDepth += parent->CallDepthCost();
-        if (activeDepth + definition->CallDepthCost() > 32
-            || std::find(active.begin(), active.end(), definition.get()) != active.end())
-            return Reject(AlgorithmSemanticBuildIssueCode::InvalidEffect, callSpan,
-                "template call contains a cycle or exceeds depth limit (32)");
-        auto& cached = TemplateDefinitions()[definition.get()];
-        cached.source = definition;
-        if (cached.staticParameters)
+        using Definition = AlgorithmSemanticEffectTemplate;
+        using Block = AlgorithmSemanticEffectBlock;
+        using Call = AlgorithmSemanticTemplateCall;
+
+        const std::size_t initialActive = active.size();
+
+        struct RestoreActive
         {
-            if (activeDepth + cached.definitionDepth > 32)
-                return Reject(AlgorithmSemanticBuildIssueCode::InvalidEffect, callSpan,
+            std::vector<const Definition*>& active;
+            std::size_t initial;
+
+            ~RestoreActive()
+            {
+                active.resize(initial);
+            }
+        } restore{active, initialActive};
+
+        const auto callBudget = [&](
+            const std::shared_ptr<const Definition>& source,
+            AlgorithmSourceSpan span) -> bool
+        {
+            if (!source)
+            {
+                return Reject(
+                    AlgorithmSemanticBuildIssueCode::InvalidEffect,
+                    span,
+                    "template call requires a definition");
+            }
+            std::size_t depth = 0;
+            for (const Definition* parent : active)
+                depth += parent->CallDepthCost();
+
+            if (depth + source->CallDepthCost() > 32
+                || std::find(
+                    active.begin(),
+                    active.end(),
+                    source.get()) != active.end())
+            {
+                return Reject(
+                    AlgorithmSemanticBuildIssueCode::InvalidEffect,
+                    span,
+                    "template call contains a cycle or exceeds depth limit (32)");
+            }
+            const auto found =
+                TemplateDefinitions().find(source.get());
+
+            if (found != TemplateDefinitions().end()
+                && found->second.staticParameters
+                && depth + found->second.definitionDepth > 32)
+            {
+                return Reject(
+                    AlgorithmSemanticBuildIssueCode::InvalidEffect,
+                    span,
                     "template call exceeds depth limit (32)");
-            return true;
-        }
-        active.push_back(definition.get());
-        struct AnalysisGuard
-        {
-            std::vector<const AlgorithmSemanticEffectTemplate*>& active;
-            ~AnalysisGuard() { active.pop_back(); }
-        } guard{active};
-        std::set<std::uint32_t> required;
-        std::size_t depth = definition->CallDepthCost();
-        const auto requireParameter = [&](const AlgorithmSemanticExpressionNode& node) {
-            if (node.templateParameter >= definition->parameterTypes.size()
-                || definition->parameterTypes[node.templateParameter] != MechanismValueKind::String)
-                return Reject(AlgorithmSemanticBuildIssueCode::TypeMismatch, node.sourceSpan,
-                    "template context-call identity parameter must have String type");
-            required.insert(node.templateParameter);
+            }
             return true;
         };
-        TemplateNameUse names;     
-        const auto visit = [&](const AlgorithmSemanticEffectBlock& root) -> bool
+        if (!callBudget(definition, callSpan))
+            return false;
+        auto& rootCached =
+            TemplateDefinitions()[definition.get()];
+        rootCached.source = definition;
+        if (rootCached.staticParameters)
+            return true;
+        struct Work
         {
-        std::vector<const AlgorithmSemanticEffectBlock*> pending{&root};
-        while (!pending.empty())
-        {
-        const auto* current = pending.back();
-        pending.pop_back();
-        CollectTemplateNames(current->scope, names);
-        if (current->trigger)
-            CollectTemplateNames(*current->trigger, names);
-
-        for (const auto& effect : current->effects)
-            CollectTemplateNames(effect, names);
-
-        for (const auto& effect : current->effects)
-        {
-            if (effect.kind
-                    != AlgorithmSemanticEffectKind::CallContext
-                || !effect.operand
-                || effect.operand->root
-                    >= effect.operand->nodes.size())
+            enum class Kind : std::uint8_t
             {
+                Block,
+                Call
+            } kind;
+            const void* ptr;
+            AlgorithmSourceSpan span;
+        };
+        struct Frame
+        {
+            std::shared_ptr<const Definition> definition;
+            TemplateNameUse names;
+            std::set<std::uint32_t> required;
+            std::size_t depth = 0;
+            std::vector<Work> pending;
+        };
+        std::vector<Frame> frames;
+        const auto enter = [&](
+            std::shared_ptr<const Definition> source)
+        {
+            Frame frame;
+            frame.definition = std::move(source);
+            frame.depth = frame.definition->CallDepthCost();
+            frame.pending.push_back({
+                Work::Kind::Block,
+                &frame.definition->body
+            });
+            active.push_back(frame.definition.get());
+            frames.push_back(std::move(frame));
+        };
+        enter(definition);
+        while (!frames.empty())
+        {
+            Frame& frame = frames.back();
+            if (frame.pending.empty())
+            {
+                auto& cached =
+                    TemplateDefinitions()[frame.definition.get()];
+
+                cached.referencedNames =
+                    std::move(frame.names.referenced);
+
+                cached.localNames =
+                    std::move(frame.names.local);
+
+                cached.staticParameters =
+                    std::move(frame.required);
+
+                cached.definitionDepth = frame.depth;
+
+                active.pop_back();
+                frames.pop_back();
                 continue;
             }
-            const auto& identity =
-                effect.operand->nodes[effect.operand->root];
-
-            if (identity.kind
-                    == AlgorithmSemanticExpressionKind::TemplateParameter
-                && !requireParameter(identity))
+            const Work work = frame.pending.back();
+            frame.pending.pop_back();
+            if (work.kind == Work::Kind::Block)
             {
-                return false;
-            }
-        }
-        if (current->templateCall)
-        {
-            const auto& call = *current->templateCall;
+                const Block& block =
+                    *static_cast<const Block*>(work.ptr);
 
-            if (!AnalyzeStaticTemplateParameters(
-                    call.definition,
-                    current->sourceSpan,
-                    active))
+                CollectTemplateNames(block.scope, frame.names);
+                if (block.trigger)
+                    CollectTemplateNames(
+                        *block.trigger, frame.names);
+                for (const auto& effect : block.effects)
+                    CollectTemplateNames(effect, frame.names);
+                for (const auto& effect : block.effects)
+                {
+                    if (effect.kind
+                            != AlgorithmSemanticEffectKind::CallContext
+                        || !effect.operand
+                        || effect.operand->root
+                            >= effect.operand->nodes.size())
+                    {
+                        continue;
+                    }
+                    const auto& identity =
+                        effect.operand->nodes[
+                            effect.operand->root];
+                    if (identity.kind
+                        == AlgorithmSemanticExpressionKind::TemplateParameter)
+                    {
+                        if (identity.templateParameter
+                                >= frame.definition->parameterTypes.size()
+                            || frame.definition->parameterTypes[
+                                identity.templateParameter]
+                                != MechanismValueKind::String)
+                        {
+                            return Reject(
+                                AlgorithmSemanticBuildIssueCode::TypeMismatch,
+                                identity.sourceSpan,
+                                "template context-call identity parameter must have String type");
+                        }
+                        frame.required.insert(
+                            identity.templateParameter);
+                    }
+                }
+                for (auto it = block.blocks.rbegin();
+                     it != block.blocks.rend(); ++it)
+                {
+                    frame.pending.push_back({
+                        Work::Kind::Block, &*it
+                    });
+                }
+                if (block.templateCall)
+                {
+                    frame.pending.push_back({
+                        Work::Kind::Call,
+                        block.templateCall.get(),
+                        block.sourceSpan
+                    });
+                }
+                continue;
+            }
+            const Call& call =
+                *static_cast<const Call*>(work.ptr);
+            if (!callBudget(call.definition, work.span))
+                return false;
+            auto& nested =
+                TemplateDefinitions()[call.definition.get()];
+            nested.source = call.definition;
+            if (!nested.staticParameters)
             {
-                return false;
+                frame.pending.push_back(work);
+                enter(call.definition);
+                continue;
             }
-            const auto& nested =
-                TemplateDefinitions().at(call.definition.get());
-
-            depth = std::max(
-                depth,
-                nested.definitionDepth
-                    + definition->CallDepthCost()
-            );
+            frame.depth = std::max(
+                frame.depth,
+                nested.definitionDepth + frame.definition->CallDepthCost());
             if (!call.targetContext.empty())
-                names.referenced.insert(call.targetContext);
+            {
+                frame.names.referenced.insert(call.targetContext);
+            }
 
             for (const auto& argument : call.arguments)
-                CollectTemplateNames(argument, names);
-
-            names.referenced.insert(
-                nested.referencedNames.begin(),
-                nested.referencedNames.end()
-            );
-
-            names.local.insert(
-                nested.localNames.begin(),
-                nested.localNames.end()
-            );
-            for (const auto parameter : *nested.staticParameters)
             {
-                if (parameter >= call.arguments.size()
-                    || call.arguments[parameter].root
-                        >= call.arguments[parameter].nodes.size())
+                CollectTemplateNames(argument, frame.names);
+            }
+            frame.names.referenced.insert(
+                nested.referencedNames.begin(),
+                nested.referencedNames.end());
+            frame.names.local.insert(
+                nested.localNames.begin(),
+                nested.localNames.end());
+            for (const auto index : *nested.staticParameters)
+            {
+                if (index >= call.arguments.size()
+                    || call.arguments[index].root
+                        >= call.arguments[index].nodes.size())
                 {
                     return Reject(
                         AlgorithmSemanticBuildIssueCode::InvalidExpression,
-                        current->sourceSpan,
-                        "template context-call identity argument is missing"
-                    );
+                        work.span,
+                        "template context-call identity argument is missing");
                 }
-                const auto& argument =
-                    call.arguments[parameter];
-
-                const auto& rootNode =
-                    argument.nodes[argument.root];
-
-                if (rootNode.kind
-                        == AlgorithmSemanticExpressionKind::TemplateParameter
-                    && !requireParameter(rootNode))
+                const auto& value =
+                    call.arguments[index].nodes[
+                        call.arguments[index].root];
+                if (value.kind
+                    == AlgorithmSemanticExpressionKind::TemplateParameter)
                 {
-                    return false;
+                    if (value.templateParameter
+                            >= frame.definition->parameterTypes.size()
+                        || frame.definition->parameterTypes[
+                            value.templateParameter]
+                            != MechanismValueKind::String)
+                    {
+                        return Reject(
+                            AlgorithmSemanticBuildIssueCode::TypeMismatch,
+                            value.sourceSpan,
+                            "template context-call identity parameter must have String type");
+                    }
+                    frame.required.insert(
+                        value.templateParameter);
                 }
             }
         }
-        for (auto it = current->blocks.rbegin();
-             it != current->blocks.rend(); ++it)
-            {
-            pending.push_back(&*it);
-            }
-        }
-
-            return true;
-        };
-        if (!visit(definition->body))return false;
-        cached.referencedNames = std::move(names.referenced);
-        cached.localNames = std::move(names.local);
-        cached.staticParameters = std::move(required);
-        cached.definitionDepth = depth;
         return true;
     }
 
+    struct TemplateContinuation
+    {
+        AlgorithmSemanticTemplateCall* call = nullptr;
+
+        AlgorithmSemanticResolutionCache::Definition*
+            cache = nullptr;
+
+        const AlgorithmSemanticEffectTemplate*
+            definition = nullptr;
+
+        AlgorithmSourceSpan callSpan{};
+
+        std::shared_ptr<AlgorithmSemanticResolvedTemplate>
+            program;
+
+        TemplateSignature signature;
+
+        AlgorithmSemanticResolutionCache::StaticArguments
+            staticArguments;
+
+        ContextBindings captured;
+        ContextBinding target;
+
+        std::uint32_t callerSlots = 0;
+
+        const std::vector<MechanismValueKind>*
+            callerParameters = nullptr;
+
+        const AlgorithmSemanticResolutionCache::StaticArguments*
+            callerStaticArguments = nullptr;
+
+        std::uint32_t callerCaptureCount = 0;
+
+        const std::set<std::string>*
+            callerColliding = nullptr;
+    };
     bool ResolveTemplateCall(
         AlgorithmSemanticEffectBlock& block,
         const ContextBindings& bindings,
-        const ContextBinding& current
-    )
+        const ContextBinding& current,
+        std::unique_ptr<TemplateContinuation>& continuation)
     {
         block.templateCall = std::make_shared<AlgorithmSemanticTemplateCall>(*block.templateCall);
         auto& call = *block.templateCall;
@@ -2819,36 +3488,40 @@ private:
                     cached->second.depth + activeTemplates_.back().first->CallDepthCost());
             return true;
         }
-        auto program = std::make_shared<AlgorithmSemanticResolvedTemplate>();
-        program->body = definition.body;
-        const auto callerSlots = nextContextSlot_;
-        const auto* callerParameters = templateParameterTypes_;
-        const auto* callerStaticArguments = templateStaticArguments_;
-        const auto callerCaptureCount = templateCaptureCount_;
-        const auto* callerColliding = templateColliding_;
-        templateCaptureCount_ = static_cast<std::uint32_t>(call.captures.size());
+        auto state =
+            std::make_unique<TemplateContinuation>();
+        state->call = &call;
+        state->cache = &cachedDefinition;
+        state->definition = &definition;
+        state->callSpan = block.sourceSpan;
+        state->program =
+            std::make_shared<AlgorithmSemanticResolvedTemplate>();
+        state->program->body = definition.body;
+        state->signature = std::move(signature);
+        state->staticArguments = std::move(staticArguments);
+        state->captured = std::move(captured);
+        state->target = target;
+        state->callerSlots = nextContextSlot_;
+        state->callerParameters = templateParameterTypes_;
+        state->callerStaticArguments =
+            templateStaticArguments_;
+        state->callerCaptureCount = templateCaptureCount_;
+        state->callerColliding = templateColliding_;
+        templateCaptureCount_ =
+            static_cast<std::uint32_t>(
+                call.captures.size());
         nextContextSlot_ = templateCaptureCount_ + 1;
-        templateParameterTypes_ = &definition.parameterTypes;
-        templateStaticArguments_ = &staticArguments;
-        templateColliding_ = &colliding;
-        activeTemplates_.emplace_back(&definition, definition.CallDepthCost());
-        const bool resolved = ResolveBlock(program->body, std::move(captured), target);
-        program->contextSlotCount = nextContextSlot_;
-        const auto depth = activeTemplates_.back().second;
-        activeTemplates_.pop_back();
-        nextContextSlot_ = callerSlots;
-        templateParameterTypes_ = callerParameters;
-        templateStaticArguments_ = callerStaticArguments;
-        templateCaptureCount_ = callerCaptureCount;
-        templateColliding_ = callerColliding;
-        if (!resolved)
-            return Reject(AlgorithmSemanticBuildIssueCode::InvalidEffect, block.sourceSpan,
-                "while resolving template call '" + definition.identity + "'");
-        if (!activeTemplates_.empty())
-            activeTemplates_.back().second = std::max(activeTemplates_.back().second,
-                depth + activeTemplates_.back().first->CallDepthCost());
-        call.program = program;
-        variants.emplace(std::move(signature), AlgorithmSemanticResolutionCache::Resolved{std::move(program), depth});
+        templateParameterTypes_ =
+            &definition.parameterTypes;
+        templateStaticArguments_ =
+            &state->staticArguments;
+        templateColliding_ =
+            &std::get<3>(state->signature);
+        activeTemplates_.emplace_back(
+            &definition,
+            definition.CallDepthCost());
+        continuation = std::move(state);
+
         return true;
     }
     bool ResolveBlock(
@@ -2857,14 +3530,23 @@ private:
             const std::optional<ContextBinding>& parent
             )
     {
+    
     struct Frame
     {
         AlgorithmSemanticEffectBlock* block;
+
         ContextBindings bindings;
         std::optional<ContextBinding> parent;
         ContextBinding current;
+
         std::size_t next = 0;
         bool entered = false;
+
+        // 当前 Block 正等待子模板解析完成。
+        bool waitingTemplate = false;
+
+        // 仅模板 Body 根帧持有该续执行对象。
+        std::unique_ptr<TemplateContinuation> owner;
     };
 
     std::vector<Frame> work;
@@ -2875,11 +3557,109 @@ private:
         parent
     });
 
+    // 恢复调用者的模板上下文。
+    const auto restore =
+        [&](const TemplateContinuation& state) noexcept
+    {
+        if (!activeTemplates_.empty())
+            activeTemplates_.pop_back();
+
+        nextContextSlot_ = state.callerSlots;
+        templateParameterTypes_ = state.callerParameters;
+
+        templateStaticArguments_ =
+            state.callerStaticArguments;
+
+        templateCaptureCount_ =
+            state.callerCaptureCount;
+
+        templateColliding_ =
+            state.callerColliding;
+    };
+
+    // On failure, restore all active template environments in reverse order.
+    // The former recursive ResolveTemplateCall() also appended an issue at
+    // each call site when a nested body failed; preserve that diagnostic chain.
+    bool completed = false;
+    struct Unwind
+    {
+        std::vector<Frame>& work;
+        decltype(restore)& cleanup;
+        AlgorithmSemanticBuildReport& report;
+        bool& completed;
+
+        ~Unwind() noexcept
+        {
+            for (auto it = work.rbegin(); it != work.rend(); ++it)
+            {
+                if (!it->owner) continue;
+                const auto& state = *it->owner;
+                if (!completed)
+                {
+                    try
+                    {
+                        report.issues.push_back({
+                            AlgorithmSemanticBuildIssueCode::InvalidEffect,
+                            state.callSpan,
+                            "while resolving template call '" +
+                                state.definition->identity + "'"
+                        });
+                    }
+                    catch (...) {} // never throw during context restoration
+                }
+                cleanup(state);
+            }
+        }
+    } unwind{work, restore, report_, completed};
+
+    // 当前帧正常完成时执行的统一收尾。
+    const auto popResolvedFrame = [&]()
+    {
+        auto& frame = work.back();
+
+        if (frame.owner)
+        {
+            auto& state = *frame.owner;
+
+            state.program->contextSlotCount =
+                nextContextSlot_;
+
+            const std::size_t depth =
+                activeTemplates_.back().second;
+
+            restore(state);
+
+            if (!activeTemplates_.empty())
+            {
+                activeTemplates_.back().second =
+                    std::max(
+                        activeTemplates_.back().second,
+                        depth
+                            + activeTemplates_.back()
+                                .first->CallDepthCost());
+            }
+
+            state.call->program = state.program;
+
+            state.cache->variants.emplace(
+                std::move(state.signature),
+                AlgorithmSemanticResolutionCache::Resolved{
+                    std::move(state.program),
+                    depth
+                });
+        }
+
+        work.pop_back();
+    };
     while (!work.empty())
     {
         Frame& frame = work.back();
-        auto& currentBlock = *frame.block;
-
+        if (frame.waitingTemplate)
+    {
+        popResolvedFrame();
+        continue;
+    }
+    auto& currentBlock = *frame.block;
         if (!frame.entered)
         {
             if (currentBlock.templateCall
@@ -3017,7 +3797,6 @@ private:
                     );
                 }
             }
-
             if (!ResolveScope(
                     currentBlock.scope,
                     frame.bindings,
@@ -3026,7 +3805,6 @@ private:
             {
                 return false;
             }
-
             if (currentBlock.trigger
                 && !ResolvePredicate(
                     *currentBlock.trigger,
@@ -3035,31 +3813,49 @@ private:
             {
                 return false;
             }
-
             if (currentBlock.templateCall)
             {
+                std::unique_ptr<TemplateContinuation>
+                    continuation;
+
                 if (!ResolveTemplateCall(
-                    currentBlock,
-                    frame.bindings,
-                    frame.current))
+                        currentBlock,
+                        frame.bindings,
+                        frame.current,
+                        continuation))
                 {
                     return false;
                 }
+                if (continuation)
+                {
+                    Frame child{
+                        &continuation->program->body,
+                        std::move(continuation->captured),
+                        continuation->target
+                    };
 
-                work.pop_back();
+                    child.owner =
+                        std::move(continuation);
+                    frame.waitingTemplate = true;
+
+                    work.push_back(std::move(child));
+                }
+                else
+                {
+                    popResolvedFrame();
+                }
+
                 continue;
             }
-
             frame.entered = true;
         }
         if (!currentBlock.sequence.empty())
         {
             if (frame.next == currentBlock.sequence.size())
             {
-                work.pop_back();
+                popResolvedFrame();
                 continue;
             }
-
             const auto step =
                 currentBlock.sequence[frame.next++];
 
@@ -3121,10 +3917,12 @@ private:
             work.push_back(std::move(next));
             continue;
         }
-        work.pop_back();
+                popResolvedFrame();
+        }
+        completed = true;
+        return true;
     }
-    return true;
-}
+
     static const CompiledMechanismLayout& NoInvocation()
     {
         static const CompiledMechanismLayout empty{};

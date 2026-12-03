@@ -34,6 +34,7 @@
 #include <utility>
 #include <variant>
 #include <vector>
+#include <string_view>
 
 #include "algorithm_execution_budget.hpp"
 #include "algorithm_semantic_ir.hpp"
@@ -80,6 +81,26 @@ void Check(bool condition, const std::string& what)
     {
         std::cerr << "semantic query scope: " << what << '\n';
         ++failures;
+    }
+}
+
+// A failing parser must report its actual diagnostic, not just a generic label.
+// This helper changes no test assertions or diagnostic data.
+void PrintParserDiagnostics(
+    const parser::DiagnosticBag& diagnostics,
+    std::string_view virtualPath)
+{
+    if (diagnostics.All().empty())
+    {
+        std::cerr << "[native query parser] no diagnostic emitted\n";
+        return;
+    }
+
+    for (const auto& diagnostic : diagnostics.All())
+    {
+        std::cerr << "[native query parser] "
+                  << parser::FormatDiagnostic(diagnostic, virtualPath)
+                  << '\n';
     }
 }
 
@@ -1332,14 +1353,23 @@ void CheckRelatedFieldQueries(
 )
 {
     std::vector<AlgorithmSemanticQueryPredicate> predicates;
+    if (parsers.All().empty() || !parsers.All().front().parseSource)
+    {
+        Check(false, "related field Query parser is not registered");
+        return;
+    }
+
     for (const auto* clause : {"related_rank = 4", "related_source_rank = 1", "not = { related_rank = 4 }"})
     {
         parser::DiagnosticBag diagnostics;
         parser::ParseArtifact artifact;
-        const parser::SourceBuffer source(603, "sample/related.txt", "sample/related.txt",
+        const auto source = std::make_shared<const parser::SourceBuffer>(
+            603, "sample/related.txt", "sample/related.txt",
             std::string("scene = { code = related gate = { ") + clause + " } }");
+
         if (!parsers.All().front().parseSource(source, diagnostics, artifact))
         {
+            PrintParserDiagnostics(diagnostics, source->VirtualPath());
             Check(false, "related field source failed to parse");
             return;
         }
@@ -1348,6 +1378,7 @@ void CheckRelatedFieldQueries(
         if (!document || !authoring::BindNativeSourceDocument(**document, bound, diagnostics)
             || !authoring::ResolveNativeInteractionPredicates(bound, catalog, diagnostics))
         {
+            PrintParserDiagnostics(diagnostics, source->VirtualPath());
             Check(false, "related field predicate failed binding or Schema resolution");
             return;
         }
@@ -1405,12 +1436,16 @@ void CheckNativePredicateQuery(
 {
     parser::TemplateRegistry layoutTemplates;
     parser::ParserRegistry layoutParsers;
-    Check(parser::RegisterSourceLayoutFrontend(layoutTemplates, layoutParsers),
-        "native Query layout frontend did not register");
+    if (!parser::RegisterSourceLayoutFrontend(layoutTemplates, layoutParsers))
+    {
+        Check(false, "native Query layout frontend did not register");
+        return;
+    }
     const auto* frontend = layoutParsers.Find(parser::kSourceLayoutParser);
     parser::DiagnosticBag diagnostics;
     parser::ParseArtifact layoutArtifact;
-    const parser::SourceBuffer layoutSource(601, "sample/source_layout.dsource",
+    const auto layoutSource = std::make_shared<const parser::SourceBuffer>(
+        601, "sample/source_layout.dsource",
         "sample/source_layout.dsource", R"(source_layout = {
         binding = {
             name = sample.query pattern = sample/**/*.txt content_type = sample.query
@@ -1474,9 +1509,10 @@ void CheckNativePredicateQuery(
             operator = { name = limit role = effect_filter }
         }
     })");
-    if (!frontend || !frontend->parseSource(
-            layoutSource, diagnostics, layoutArtifact))
+    if (!frontend || !frontend->parseSource
+        || !frontend->parseSource(layoutSource, diagnostics, layoutArtifact))
     {
+        PrintParserDiagnostics(diagnostics, layoutSource->VirtualPath());
         Check(false, "native Query layout failed to parse");
         return;
     }
@@ -1487,10 +1523,17 @@ void CheckNativePredicateQuery(
     if (!bindings || !parser::RegisterNativeSourceBindings(
             *bindings, templates, parsers, diagnostics))
     {
+        PrintParserDiagnostics(diagnostics, layoutSource->VirtualPath());
         Check(false, "native Query source frontend failed to register");
         return;
     }
-    const parser::SourceBuffer source(602, "sample/story.txt", "sample/story.txt",
+    if (parsers.All().empty() || !parsers.All().front().parseSource)
+    {
+        Check(false, "native Query source parser is not registered");
+        return;
+    }
+    const auto source = std::make_shared<const parser::SourceBuffer>(
+        602, "sample/story.txt", "sample/story.txt",
         R"(scene = { code = test gate = {
             rank > 2
             or = { rank = 3 rank = 4 }
@@ -1504,12 +1547,24 @@ void CheckNativePredicateQuery(
         option = { code = go label = "Choose" limit = { marked = 4 }
             mark = 5 FROM = { limit = { marked = 3 } mark = 6 } }
         })");
+    
     parser::ParseArtifact artifact;
-    if (!parsers.All().front().parseSource(source, diagnostics, artifact))
+    parser::DiagnosticBag parseDiagnostics;
+    const auto& selectedParser = parsers.All().front();
+    const bool parsed = selectedParser.parseSource(
+        source, parseDiagnostics, artifact);
+
+    if (!parsed || parseDiagnostics.HasErrors())
     {
+        std::cerr << "[native query parser] parser=" << selectedParser.name
+                  << " source=" << source->VirtualPath()
+                  << " id=" << source->Id()
+                  << " bytes=" << source->Bytes().size() << '\n';
+        PrintParserDiagnostics(parseDiagnostics, source->VirtualPath());
         Check(false, "native Query document failed to parse");
         return;
     }
+
     const auto* document = artifact.As<std::shared_ptr<parser::NativeSourceDocument>>();
     std::vector<authoring::BoundNativeInteraction> interactions;
     if (!document || !authoring::BindNativeSourceDocument(

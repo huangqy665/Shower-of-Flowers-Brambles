@@ -1,13 +1,17 @@
 if(DILLEN_BUILD_STANDALONE_RUNTIME)
-    add_test(
-        NAME native_world_startup
-        COMMAND ${CMAKE_COMMAND}
-            "-DNATIVE_EXE=$<TARGET_FILE:dillen_native_world>"
-            "-DCONTENT_ROOT=${PROJECT_SOURCE_DIR}/../Dillen-Game"
-            "-DOUTPUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/native_world_startup"
-            -P "${CMAKE_CURRENT_SOURCE_DIR}/native_world_startup.cmake"
-    )
-    set_tests_properties(native_world_startup PROPERTIES TIMEOUT 600)
+    # The native-world executable is optional in frontend-test builds.
+    # Register its startup test only when the executable target exists.
+    if(TARGET dillen_native_world)
+        add_test(
+            NAME native_world_startup
+            COMMAND ${CMAKE_COMMAND}
+                "-DNATIVE_EXE=$<TARGET_FILE:dillen_native_world>"
+                "-DCONTENT_ROOT=${PROJECT_SOURCE_DIR}/../Dillen-Game"
+                "-DOUTPUT_DIR=${CMAKE_CURRENT_BINARY_DIR}/native_world_startup"
+                -P "${CMAKE_CURRENT_SOURCE_DIR}/native_world_startup.cmake"
+        )
+        set_tests_properties(native_world_startup PROPERTIES TIMEOUT 600)
+    endif()
     dillen_add_probe(architecture_guard_probe)
     dillen_add_probe(source_provenance_probe dillen::source)
     dillen_add_probe(native_source_layout_probe dillen::frontend)
@@ -94,6 +98,15 @@ if(DILLEN_BUILD_STANDALONE_RUNTIME)
         dillen::world
         dillen::runtime
     )
+    # Temporary diagnostic setting.
+    # This probe includes recursive Context Condition tests.
+    # Remove after the Runtime Executor becomes non-recursive.
+    if(MSVC AND TARGET semantic_query_scope_probe)
+        target_link_options(
+            semantic_query_scope_probe
+            PRIVATE "/STACK:8388608"
+        )
+    endif()
     dillen_add_probe(
         query_scope_binding_probe
         dillen::kernel
