@@ -219,6 +219,123 @@ std::vector<GuiSlicePatch> SliceNine(
 
 namespace {
 
+bool ChartNumber(const GuiListItem& row, const std::string& field, double& output)
+{
+    const auto found = row.fields.find(field);
+    if (found == row.fields.end()) return false;
+    if (const auto* number = std::get_if<double>(&found->second)) output = *number;
+    else if (const auto* integer = std::get_if<std::int64_t>(&found->second)) output = static_cast<double>(*integer);
+    else return false;
+    return std::isfinite(output);
+}
+
+bool EmitChart(const GuiChartResource& chart, const GuiRenderCommand& command,
+    std::vector<GuiDrawQuad>& output)
+{
+    const auto& widget = *command.widget;
+    const auto& rect = widget.rect;
+    if (!widget.chartData || widget.chartData->items.size() > 4096 || rect.width <= 0 || rect.height <= 0
+        || rect.width > 1024 || rect.height > 1024 || chart.lineWidth < 1 || chart.lineWidth > 32) return false;
+    struct Sample { double value, vertical; std::uint32_t color; };
+    std::vector<Sample> samples;
+    double total = 0;
+    for (const auto& row : widget.chartData->items)
+    {
+        double value = 0, vertical = 0, color = 0;
+        if (!ChartNumber(row, chart.kind == GuiChartKind::Pie ? "value" : "x", value)
+            || !ChartNumber(row, "color", color) || color < 0 || color > 4294967295.0 || color != std::floor(color)) return false;
+        if (chart.kind == GuiChartKind::Pie)
+        {
+            if (value < 0) return false;
+            total += value;
+        }
+        else if (!ChartNumber(row, "y", vertical) || value < 0 || value > 1 || vertical < 0 || vertical > 1
+            || (!samples.empty() && value < samples.back().value)) return false;
+        samples.push_back({value, vertical, static_cast<std::uint32_t>(color)});
+    }
+    if (samples.size() > 4096 || (chart.kind == GuiChartKind::Pie && (!std::isfinite(total) || total <= 0))) return false;
+    std::vector<GuiDrawQuad> candidate;
+    const auto append = [&](int left, int top, int width, int height, std::uint32_t color) {
+        if (candidate.size() >= 16384) return false;
+        GuiDrawQuad quad;
+        quad.destination = {left, top, width, height};
+        quad.colour = (color & 0x00FFFFFFu) | (static_cast<std::uint32_t>(Channel(((color >> 24) / 255.0f) * widget.opacity)) << 24);
+        quad.clip = rect;
+        if (widget.hasClipRect)
+        {
+            const auto right = std::min(rect.x + rect.width, widget.clipRect.x + widget.clipRect.width);
+            const auto bottom = std::min(rect.y + rect.height, widget.clipRect.y + widget.clipRect.height);
+            quad.clip.x = std::max(rect.x, widget.clipRect.x);
+            quad.clip.y = std::max(rect.y, widget.clipRect.y);
+            quad.clip.width = std::max(0, right - quad.clip.x);
+            quad.clip.height = std::max(0, bottom - quad.clip.y);
+        }
+        quad.hasClip = true;
+        quad.zOrder = command.zOrder;
+        quad.order = command.order;
+        candidate.push_back(std::move(quad));
+        return true;
+    };
+    if (chart.kind == GuiChartKind::Pie)
+    {
+        std::vector<double> ends;
+        double end = 0;
+        for (const auto& sample : samples) ends.push_back(end += sample.value / total);
+        for (int row = 0; row < rect.height; ++row)
+        {
+            const double vertical = 1 - (row + 0.5) * 2 / rect.height;
+            const double half = std::sqrt(std::max(0.0, 1 - vertical * vertical));
+            const int left = std::max(0, static_cast<int>(std::ceil((1 - half) * rect.width / 2 - 0.5)));
+            const int right = std::min(rect.width - 1, static_cast<int>(std::floor((1 + half) * rect.width / 2 - 0.5)));
+            int begin = left;
+            std::uint32_t previous = 0;
+            for (int column = left; column <= right; ++column)
+            {
+                double angle = std::atan2(vertical, (column + 0.5) * 2 / rect.width - 1) / 6.2831853071795864769;
+                if (angle < 0) angle += 1;
+                const auto found = std::upper_bound(ends.begin(), ends.end(), angle);
+                const auto index = std::min(static_cast<std::size_t>(found - ends.begin()), samples.size() - 1);
+                const auto color = samples[index].color;
+                if (column > left && color != previous)
+                {
+                    if (!append(rect.x + begin, rect.y + row, column - begin, 1, previous)) return false;
+                    begin = column;
+                }
+                previous = color;
+            }
+            if (right >= begin && !append(rect.x + begin, rect.y + row, right - begin + 1, 1, previous)) return false;
+        }
+    }
+    else
+    {
+        if (!chart.transparent && !append(rect.x, rect.y, rect.width, rect.height, 0xFF000000u)) return false;
+        if (chart.outline)
+        {
+            if (!append(rect.x, rect.y, rect.width, 1, 0xFFFFFFFFu)
+                || !append(rect.x, rect.y + rect.height - 1, rect.width, 1, 0xFFFFFFFFu)
+                || !append(rect.x, rect.y, 1, rect.height, 0xFFFFFFFFu)
+                || !append(rect.x + rect.width - 1, rect.y, 1, rect.height, 0xFFFFFFFFu)) return false;
+        }
+        for (std::size_t index = 1; index < samples.size(); ++index)
+        {
+            const auto& first = samples[index - 1];
+            const auto& second = samples[index];
+            const double deltaX = (second.value - first.value) * (rect.width - 1);
+            const double deltaY = (first.vertical - second.vertical) * (rect.height - 1);
+            const int steps = std::max(1, static_cast<int>(std::ceil(std::max(std::abs(deltaX), std::abs(deltaY)))));
+            for (int step = 0; step <= steps; ++step)
+            {
+                const int horizontal = rect.x + static_cast<int>(std::lround(first.value * (rect.width - 1) + deltaX * step / steps));
+                const int vertical = rect.y + static_cast<int>(std::lround((1 - first.vertical) * (rect.height - 1) + deltaY * step / steps));
+                if (!append(horizontal - chart.lineWidth / 2, vertical - chart.lineWidth / 2,
+                    chart.lineWidth, chart.lineWidth, second.color)) return false;
+            }
+        }
+    }
+    output.insert(output.end(), std::make_move_iterator(candidate.begin()), std::make_move_iterator(candidate.end()));
+    return true;
+}
+
 void EmitTexturedProgress(const ProgressBarResource& bar, const GuiRenderCommand& command,
     const GuiDrawListContext& context, std::vector<GuiDrawQuad>& output, GuiDrawListReport& report)
 {
@@ -479,6 +596,13 @@ std::vector<GuiDrawQuad> BuildGuiDrawList(
         if (command.type == GuiRenderCommandType::Image || command.type == GuiRenderCommandType::ProgressBar)
         {
             const auto& name = widget.spriteName.empty() ? definition.spriteName : widget.spriteName;
+            if (const auto* chart = interpreter.FindChart(name))
+            {
+                const auto count = output.size();
+                if (!EmitChart(*chart, command, output)) ++report.invalidChartData;
+                report.quads += output.size() - count;
+                continue;
+            }
             if (const auto* bar = interpreter.FindProgressBar(name))
             {
                 EmitTexturedProgress(*bar, command, context, output, report);

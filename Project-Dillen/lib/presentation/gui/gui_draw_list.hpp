@@ -173,6 +173,7 @@ struct GuiDrawListReport
     // Commands naming a sprite the context could not size.
     std::size_t unresolvedTexture = 0;
     std::size_t unresolvedEffect = 0;
+    std::size_t invalidChartData = 0;
 };
 
 std::vector<GuiDrawQuad> BuildGuiDrawList(

@@ -2168,8 +2168,11 @@ void ValidateStrictGuiResource(
 		"minimum", "threshold", "color"
 	};
 	const std::string normalizedType = ToLower(std::string(typeName));
+	static const GuiFieldNameSet chartFields = {"name", "size", "linewidth", "outline", "allwaystransparent"};
 	const GuiFieldNameSet& allowed = normalizedType == "spritetype"
 		? SpriteFieldNames()
+		: normalizedType == "piecharttype" || normalizedType == "linecharttype"
+			? chartFields
 		: normalizedType == "progressbartype"
 			? ProgressResourceFieldNames()
 			: normalizedType == "effecttype"
@@ -2645,7 +2648,7 @@ void ValidateStrictGuiContainer(
 			continue;
 		}
 		if (name == "spritetype" || name == "indexedmapresourcetype"
-			|| name == "effecttype"
+			|| name == "effecttype" || name == "piecharttype" || name == "linecharttype"
 			|| (resourceContext && name == "progressbartype"))
 		{
 			ValidateStrictGuiResource(
@@ -4228,6 +4231,7 @@ void RegisterObjectResources(
 	const GuiObject& object,
 	std::unordered_map<std::string, SpriteResource>& sprites,
 	std::unordered_map<std::string, ProgressBarResource>& progressBars,
+    std::unordered_map<std::string, GuiChartResource>& charts,
 	std::unordered_map<std::string, IndexedMapResource>& indexedMaps,
 	std::unordered_map<std::string, GuiEffectResource>& effects,
 	std::unordered_map<std::string, PositionResource>& positions,
@@ -4426,6 +4430,22 @@ void RegisterObjectResources(
 					sprites[sprite.name] = std::move(sprite);
 				}
 			}
+            else if (fieldType == "piecharttype" || fieldType == "linecharttype")
+            {
+                GuiChartResource chart;
+                chart.name = GetScalar(*field.value.block, "name");
+                chart.kind = fieldType == "piecharttype" ? GuiChartKind::Pie : GuiChartKind::Line;
+                if (chart.kind == GuiChartKind::Pie)
+                {
+                    const int radius = GetInteger(*field.value.block, "size", 0);
+                    if (radius > 0 && radius <= 512) chart.width = chart.height = radius * 2;
+                }
+                else ReadSize(*field.value.block, "size", chart.width, chart.height);
+                chart.lineWidth = GetInteger(*field.value.block, "linewidth", 1);
+                chart.outline = GetBoolean(*field.value.block, "outline", false);
+                chart.transparent = GetBoolean(*field.value.block, "allwaystransparent", true);
+                if (!chart.name.empty()) charts[chart.name] = std::move(chart);
+            }
 			else if (fieldType == "progressbartype")
 			{
 				ProgressBarResource progressBar;
@@ -4722,6 +4742,7 @@ void RegisterObjectResources(
 				*field.value.block,
 				sprites,
 				progressBars,
+                charts,
 				indexedMaps,
 				effects,
 				positions,
@@ -5158,6 +5179,7 @@ void GuiInterpreter::RegisterResources(const GuiObject& object)
 		object,
 		sprites_,
 		progressBars_,
+        charts_,
 		indexedMaps_,
 		effects_,
 		positions_,
@@ -5422,6 +5444,12 @@ const SpriteResource* GuiInterpreter::FindSprite(
 	return iterator == sprites_.end() ? nullptr : &iterator->second;
 }
 
+const GuiChartResource* GuiInterpreter::FindChart(const std::string& name) const
+{
+    const auto found = charts_.find(name);
+    return found == charts_.end() ? nullptr : &found->second;
+}
+
 const ProgressBarResource* GuiInterpreter::FindProgressBar(
 	const std::string& name
 ) const
@@ -5492,6 +5520,12 @@ bool GuiInterpreter::ValidateWindowSprites(const std::string& name, const GuiLay
 			if (!widget.valueSource.empty() && !bar->HasTexturePair())
 			{ error = "invalid textured GUI progress resource: " + widget.spriteName; return false; }
 		}
+        else if (const auto* chart = FindChart(widget.spriteName))
+        {
+            if (chart->width <= 0 || chart->height <= 0 || chart->width > 1024 || chart->height > 1024
+                || chart->lineWidth < 1 || chart->lineWidth > 32)
+            { error = "invalid declared GUI chart: " + chart->name; return false; }
+        }
 		else if (!widget.spriteName.empty())
 		{
 			int width = 0;
@@ -5711,6 +5745,12 @@ std::vector<GuiResolvedWidget> GuiInterpreter::ResolveWindowLayout(
 			if (frame >= 1 && frame <= std::numeric_limits<int>::max() && frame == std::floor(frame))
 				entry.resolved.sourcedFrame = static_cast<int>(frame);
 		}
+        if (!definition.valueSource.empty() && context.listResolver
+            && FindChart(entry.resolved.spriteName.empty() ? definition.spriteName : entry.resolved.spriteName))
+        {
+            const auto* values = context.listResolver(definition.valueSource);
+            if (values && values->items.size() <= 4096) entry.resolved.chartData = std::make_shared<GuiListModel>(*values);
+        }
 		if (!definition.valueSource.empty() && FindProgressBar(entry.resolved.spriteName.empty()
 			? definition.spriteName : entry.resolved.spriteName))
 		{
@@ -5862,6 +5902,11 @@ std::vector<GuiResolvedWidget> GuiInterpreter::ResolveWindowLayout(
 					width = bar->width;
 					height = bar->height;
 				}
+                else if (const auto* chart = FindChart(sprite))
+                {
+                    width = chart->width;
+                    height = chart->height;
+                }
 				else if (const auto* resource = FindSprite(sprite); resource && context.textureSize
 					&& context.textureSize(sprite, width, height))
 				{

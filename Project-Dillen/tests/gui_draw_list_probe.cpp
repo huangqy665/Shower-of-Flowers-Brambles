@@ -26,6 +26,7 @@
 #include "gui_draw_list.hpp"
 #include "gui_interpreter.hpp"
 #include "gui_render_queue.hpp"
+#include "gui_data.hpp"
 
 namespace
 {
@@ -402,6 +403,53 @@ int main()
                 || (quads[at - 1].zOrder == quads[at].zOrder
                     && quads[at - 1].order <= quads[at].order),
             "the draw list is not in the queue's order");
+    }
+
+    {
+        gui::GuiInterpreter charts;
+        std::string chartError;
+        Check(charts.LoadSource("charts.gfx", R"(spriteTypes = {
+            PieChartType = { name = GFX_chart_pie size = 10 }
+            LineChartType = { name = GFX_chart_line size = { x = 40 y = 24 } linewidth = 2 outline = yes allwaystransparent = no }
+        })", chartError), "native chart resources refused: " + chartError);
+        Check(charts.LoadSource("charts.gui", R"(guiTypes = { windowType = {
+            name = charts size = { x = 120 y = 80 }
+            iconType = { name = pie position = { x = 4 y = 8 } spriteType = GFX_chart_pie valueSource = slices }
+            iconType = { name = line position = { x = 30 y = 8 } spriteType = GFX_chart_line valueSource = points }
+        } })", chartError), "chart layout refused: " + chartError);
+        gui::GuiDataRegistry data;
+        gui::GuiListModel slices, points;
+        for (std::uint64_t index = 0; index < 2; ++index)
+        {
+            gui::GuiListItem slice;
+            slice.id = index + 1;
+            slice.fields["value"] = 1.0;
+            slice.fields["color"] = static_cast<std::int64_t>(index ? 0xFF00FF00u : 0xFF0000FFu);
+            slices.items.push_back(slice);
+            slice.fields["x"] = static_cast<double>(index);
+            slice.fields["y"] = static_cast<double>(index);
+            points.items.push_back(std::move(slice));
+        }
+        data.SetList("slices", slices);
+        data.SetList("points", points);
+        gui::GuiLayoutContext layout;
+        layout.listResolver = [&](std::string_view name) { return data.FindList(name); };
+        const auto widgets = charts.ResolveWindowLayout("charts", layout);
+        Check(widgets.size() == 3 && widgets[1].rect.width == 20 && widgets[2].rect.width == 40,
+            "native chart sizes did not reach layout");
+        const auto queue = gui::BuildGuiRenderQueue(widgets, {});
+        gui::GuiDrawListReport chartReport;
+        const auto drawn = gui::BuildGuiDrawList(charts, queue, {}, chartReport);
+        Check(chartReport.invalidChartData == 0 && !drawn.empty()
+            && chartReport.unresolvedTexture == 0, "charts were not drawn through the shared draw list");
+        Check(std::any_of(drawn.begin(), drawn.end(), [](const auto& quad) { return quad.colour == 0xFF00FF00u; })
+            && std::any_of(drawn.begin(), drawn.end(), [](const auto& quad) { return quad.colour == 0xFF0000FFu; }),
+            "chart series colors were replaced or lost");
+        slices.items.front().fields["value"] = -1.0;
+        data.SetList("slices", slices);
+        const auto invalid = charts.ResolveWindowLayout("charts", layout);
+        gui::BuildGuiDrawList(charts, gui::BuildGuiRenderQueue(invalid, {}), {}, chartReport);
+        Check(chartReport.invalidChartData == 1, "invalid chart data was silently drawn");
     }
 
     if (failures != 0)

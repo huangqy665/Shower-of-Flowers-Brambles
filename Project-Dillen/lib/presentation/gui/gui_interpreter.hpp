@@ -93,6 +93,18 @@ struct SpriteResource
 	std::string maskFile;
 };
 
+enum class GuiChartKind { Pie, Line };
+
+struct GuiChartResource
+{
+    std::string name;
+    GuiChartKind kind = GuiChartKind::Pie;
+    int width = 0, height = 0;
+    int lineWidth = 1;
+    bool outline = false;
+    bool transparent = true;
+};
+
 struct ProgressBarResource
 {
 	std::string name;
@@ -532,6 +544,7 @@ struct GuiResolvedWidget
     std::string spriteName;
     int sourcedFrame = 0;
     std::optional<double> progressValue;
+    std::shared_ptr<const GuiListModel> chartData;
 };
 
 struct GuiListItemLayout
@@ -639,6 +652,7 @@ public:
 		const std::string& name
 	) const;
 
+    const GuiChartResource* FindChart(const std::string& name) const;
 	const ProgressBarResource* FindProgressBar(
 		const std::string& name
 	) const;
@@ -815,6 +829,7 @@ private:
 	std::vector<std::string> loadDiagnostics_;
 	std::unordered_map<std::string, SpriteResource> sprites_;
 	std::unordered_map<std::string, ProgressBarResource> progressBars_;
+    std::unordered_map<std::string, GuiChartResource> charts_;
 	std::unordered_map<std::string, IndexedMapResource> indexedMaps_;
 	std::unordered_map<std::string, GuiEffectResource> effects_;
 	std::unordered_map<std::string, PositionResource> positions_;
