@@ -82,6 +82,8 @@ struct QueryBindingDefinition
     // here, in a frame, with no text anywhere nearby -- can still name the
     // line somebody wrote.
     source::SourceSpan declaration;
+    std::vector<AlgorithmSemanticContextRole> roles;
+    std::vector<MechanismFieldSchema> inputs;
 };
 
 struct CompiledQueryBinding
@@ -111,6 +113,8 @@ struct CompiledQueryBinding
         AlgorithmSemanticScopeSubjectKind::Entity;
     source::SourceSpan declaration;
     bool resolved = false;
+    std::vector<AlgorithmSemanticContextRole> roles;
+    std::vector<MechanismFieldSchema> inputs;
 };
 
 bool CompileQueryBinding(

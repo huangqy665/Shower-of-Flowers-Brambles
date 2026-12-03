@@ -52,14 +52,15 @@ public:
         std::map<std::string, MechanismRoleSlotId> roleSlots;
         std::optional<SubjectSignature> subject;
         std::vector<ContextRoleSignature> contextRoles;
+        std::vector<FieldSignature> inputs;
 
         bool operator<(const Environment& other) const
         {
             return std::tie(hasInvocation, stagedReads, fingerprintHigh, fingerprintLow,
-                layoutType, layoutVersion, fields, roles, fieldSlots, roleSlots, subject, contextRoles)
+                layoutType, layoutVersion, fields, roles, fieldSlots, roleSlots, subject, contextRoles, inputs)
                 < std::tie(other.hasInvocation, other.stagedReads, other.fingerprintHigh, other.fingerprintLow,
                     other.layoutType, other.layoutVersion, other.fields, other.roles,
-                    other.fieldSlots, other.roleSlots, other.subject, other.contextRoles);
+                    other.fieldSlots, other.roleSlots, other.subject, other.contextRoles, other.inputs);
         }
     };
 
@@ -517,6 +518,7 @@ public:
     {
         nextContextSlot_ = 0;
         if (!ValidateContextRoles()) return false;
+        if (subject_) query.inputs = subject_->inputs;
         ContextBindings bindings;
         ContextBinding current;
         query.subject.root = AlgorithmSemanticScopeRootKind::Subject;
@@ -534,6 +536,7 @@ public:
     {
         nextContextSlot_ = 0;
         if (!ValidateContextRoles()) return false;
+        if (subject_) query.inputs = subject_->inputs;
         ContextBindings bindings;
         ContextBinding current;
         query.subject.root = AlgorithmSemanticScopeRootKind::Subject;
@@ -589,6 +592,14 @@ private:
     {
         if (!subject_) return true;
         std::set<std::string> names;
+        for (const auto& input : subject_->inputs)
+        {
+            if (!IsValidMechanismFieldSchema(input) || !input.required || input.defaultValue
+                || input.kind == MechanismValueKind::Null || !names.insert(input.name).second)
+                return Reject(AlgorithmSemanticBuildIssueCode::InvalidExpression, {},
+                    "invalid or duplicate required context input");
+        }
+        names.clear();
         for (const auto& role : subject_->roles)
         {
             const auto& schema = role.schema;
@@ -1070,6 +1081,28 @@ private:
                 }
                 node.resolved = true;
                 break;
+            case AlgorithmSemanticExpressionKind::InputParameter:
+            {
+                if (!subject_)
+                    return Reject(AlgorithmSemanticBuildIssueCode::InvalidExpression,
+                        node.sourceSpan, "input is unavailable without an explicit context contract");
+                const auto found = std::find_if(subject_->inputs.begin(), subject_->inputs.end(),
+                    [&](const auto& input) { return input.name == node.fieldName; });
+                if (found == subject_->inputs.end())
+                    return Reject(AlgorithmSemanticBuildIssueCode::InvalidExpression,
+                        node.sourceSpan, "undeclared context input: " + node.fieldName);
+                node.type = {};
+                node.type.valueKind = found->kind;
+                node.type.typeClass = IsNumeric(found->kind) ? AlgorithmSemanticTypeClass::Numeric
+                    : found->kind == MechanismValueKind::Object ? AlgorithmSemanticTypeClass::Object
+                    : found->kind == MechanismValueKind::List ? AlgorithmSemanticTypeClass::List
+                    : found->kind == MechanismValueKind::Reference ? AlgorithmSemanticTypeClass::Reference
+                    : AlgorithmSemanticTypeClass::ExactValue;
+                node.type.referenceKind = found->referenceKind;
+                node.type.referenceType = found->referenceType;
+                node.resolved = true;
+                break;
+            }
             case AlgorithmSemanticExpressionKind::EventPayload:
                 if (!hasInvocation_)
                 {
@@ -3064,6 +3097,9 @@ private:
             {
                 environment.subject = AlgorithmSemanticResolutionCache::SubjectSignature{
                     subject_->kind, subject_->referenceKind, subject_->referenceType};
+                for (const auto& input : subject_->inputs)
+                    environment.inputs.emplace_back(input.name, input.kind, input.listElementKind,
+                        input.referenceKind, input.referenceType);
                 for (const auto& role : subject_->roles)
                 {
                     const auto& span = role.sourceSpan;

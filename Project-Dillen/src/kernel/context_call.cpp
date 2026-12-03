@@ -6,23 +6,29 @@ namespace dillen::kernel {
 
 MechanismValue EncodeContextCall(const ContextCallPayload& call)
 {
-    return MechanismValue(MechanismValue::Object{
+    MechanismValue::Object object{
         {"program", MechanismValue(MechanismReference{MechanismReferenceKind::Custom,
             StableOpaqueReferenceTypeId("dillen.context_program"), call.program.value})},
         {"subject", call.subject},
         {"roles", MechanismValue(call.roles)}
-    });
+    };
+    if (!call.inputs.empty()) object.emplace("inputs", MechanismValue(call.inputs));
+    return MechanismValue(std::move(object));
 }
 
 bool DecodeContextCall(const MechanismValue& value, ContextCallPayload& call)
 {
     const auto* object = std::get_if<MechanismValue::Object>(&value.data);
-    if (!object || object->size() != 3 || !object->count("program") || !object->count("subject") || !object->count("roles")) return false;
+    if (!object || (object->size() != 3 && object->size() != 4)
+        || !object->count("program") || !object->count("subject") || !object->count("roles")) return false;
+    const auto input = object->find("inputs");
+    if (object->size() == 4 && (input == object->end() || input->second.Kind() != MechanismValueKind::Object)) return false;
     const auto* program = std::get_if<MechanismReference>(&object->at("program").data);
     const auto* roles = std::get_if<MechanismValue::List>(&object->at("roles").data);
     if (!program || program->kind != MechanismReferenceKind::Custom || !program->value
         || program->type != StableOpaqueReferenceTypeId("dillen.context_program") || !roles) return false;
     call = {ContextProgramId{program->value}, object->at("subject"), *roles};
+    if (input != object->end()) call.inputs = std::get<MechanismValue::Object>(input->second.data);
     return true;
 }
 
@@ -33,6 +39,13 @@ bool ValidateContextCall(const ScheduledAlgorithmEvent& event, const FrozenRunti
     const auto* program = catalog.FindContextProgram(call.program);
     if (!program || program->entries.empty()) return false;
     const auto& expected = program->entries.front().transaction.effects.subject;
+    if (expected.inputs.size() != call.inputs.size()) return false;
+    for (const auto& schema : expected.inputs)
+    {
+        const auto value = call.inputs.find(schema.name);
+        if (value == call.inputs.end() || value->second.Kind() != schema.kind
+            || !MechanismValueMatchesSchema(schema, value->second)) return false;
+    }
     if (expected.kind == AlgorithmSemanticScopeSubjectKind::Value)
     {
         const auto* wrapped = std::get_if<MechanismValue::Object>(&call.subject.data);

@@ -104,6 +104,7 @@ const std::vector<std::string>& FrozenCodes()
     "dillen.authoring.field_map_required",
     "dillen.authoring.initial_entity_component_invalid",
     "dillen.authoring.initial_world_program_invalid",
+    "dillen.authoring.input_invalid",
     "dillen.authoring.integrity_failed",
     "dillen.authoring.invoke_capability_payload_invalid",
     "dillen.authoring.invoke_capability_version_invalid",
@@ -430,6 +431,10 @@ int main()
          "semantic_program = { tick = { effect_block = { scope = { root = invocation } effects = { "
          "set_component_field = { component = a.c field = f value = { context_condition = { namespace = a "
          "identity = b subject = { scope_value = { } } predicate = \"\" } } } } } } } }"},
+        {"dillen.authoring.input_invalid",
+         "algorithm_descriptor = { name = a.b version = 1 backend = declarative entry_points = { tick } "
+         "semantic_program = { tick = { effect_block = { scope = { root = invocation } effects = { "
+         "set_component_field = { component = a.c field = f value = { input = { } } } } } } } }"},
         {"dillen.authoring.context_condition_role_duplicate",
          "algorithm_descriptor = { name = a.b version = 1 backend = declarative entry_points = { tick } "
          "semantic_program = { tick = { effect_block = { scope = { root = invocation } effects = { "

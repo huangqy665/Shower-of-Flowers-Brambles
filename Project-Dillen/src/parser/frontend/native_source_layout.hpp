@@ -50,6 +50,12 @@ struct NativePredicate
 
 struct NativeInteractionLayout
 {
+    struct ContextInput
+    {
+        std::string name;
+        std::string kind;
+        SourceSpan sourceSpan;
+    };
     struct ContextRole
     {
         std::string name;
@@ -69,6 +75,7 @@ struct NativeInteractionLayout
     std::string unguardedInvocationValue;
     std::string subjectEntityType;
     std::vector<ContextRole> contextRoles;
+    std::vector<ContextInput> contextInputs;
     std::string subjectGuardComponent;
     std::string subjectGuardField;
     bool identityFromKey = false;

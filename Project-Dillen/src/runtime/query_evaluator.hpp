@@ -66,7 +66,9 @@ QueryEvaluationResult EvaluateQueryBinding(
     const WorldQuerySnapshot& query,
     const kernel::FrozenRuntimeCatalog& catalog,
     QuerySubject subject,
-    AlgorithmExecutionBudget& budget
+    AlgorithmExecutionBudget& budget,
+    const std::vector<std::optional<std::vector<kernel::MechanismReference>>>& roles = {},
+    const kernel::MechanismValue::Object* inputs = nullptr
 );
 
 }

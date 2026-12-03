@@ -81,7 +81,8 @@ enum class AlgorithmSemanticExpressionKind
     TemplateParameter,
     FifoPartitionFold,
     DecimalMember,
-    IntegerQuotient
+    IntegerQuotient,
+    InputParameter
 };
 
 enum class AlgorithmSemanticDefinitionNumeric
@@ -674,6 +675,7 @@ struct AlgorithmSemanticQuerySubject
     MechanismReferenceKind referenceKind = MechanismReferenceKind::Entity;
     std::optional<std::uint64_t> referenceType;
     std::vector<AlgorithmSemanticContextRole> roles;
+    std::vector<MechanismFieldSchema> inputs;
 };
 
 struct AlgorithmSemanticQueryPredicate
@@ -682,6 +684,7 @@ struct AlgorithmSemanticQueryPredicate
     AlgorithmSemanticPredicate predicate;
     std::uint32_t contextSlotCount = 0;
     bool resolved = false;
+    std::vector<MechanismFieldSchema> inputs;
 };
 
 struct AlgorithmSemanticQueryExpression
@@ -690,6 +693,7 @@ struct AlgorithmSemanticQueryExpression
     AlgorithmSemanticExpression expression;
     std::uint32_t contextSlotCount = 0;
     bool resolved = false;
+    std::vector<MechanismFieldSchema> inputs;
 };
 
 bool ResolveQuerySemanticExpression(

@@ -244,6 +244,36 @@ bool ReadInteractionLayout(
     bool roleRuleDeclared = false;
     for (const Entry& property : entry.value->entries)
     {
+        if (property.key && property.key->text == "context_input")
+        {
+            NativeInteractionLayout::ContextInput input;
+            input.sourceSpan = ConvertSyntaxSpan(property.span);
+            std::map<std::string, std::string> fields;
+            bool valid = property.relation && *property.relation == syntax::RelationOperator::Assign
+                && property.value && property.value->kind == NodeKind::Block;
+            if (valid)
+                for (const auto& field : property.value->entries)
+                {
+                    if (!field.key || !field.relation || *field.relation != syntax::RelationOperator::Assign
+                        || !field.value || field.value->kind != NodeKind::Scalar
+                        || (field.key->text != "name" && field.key->text != "kind")
+                        || !fields.emplace(std::string(field.key->text), ScalarText(*field.value)).second)
+                        valid = false;
+                }
+            input.name = fields["name"];
+            input.kind = fields["kind"];
+            const std::set<std::string> kinds{"integer", "decimal", "boolean", "string", "reference", "object", "list"};
+            if (!valid || fields.size() != 2 || input.name.empty() || !kinds.count(input.kind)
+                || std::any_of(layout.contextInputs.begin(), layout.contextInputs.end(),
+                    [&](const auto& previous) { return previous.name == input.name; }))
+            {
+                diagnostics.Error("source_layout.invalid_context_input",
+                    "context_input requires a unique name and an explicit value kind", input.sourceSpan);
+                return false;
+            }
+            layout.contextInputs.push_back(std::move(input));
+            continue;
+        }
         if (property.key && property.key->text == "context_role")
         {
             NativeInteractionLayout::ContextRole role;
@@ -471,7 +501,7 @@ bool ReadInteractionLayout(
         }
     }
     if (itemPath.empty() || identity.empty()
-        || (!layout.contextRoles.empty() && layout.subjectEntityType.empty()))
+        || ((!layout.contextRoles.empty() || !layout.contextInputs.empty()) && layout.subjectEntityType.empty()))
     {
         diagnostics.Error(
             "source_layout.missing_interaction_property",

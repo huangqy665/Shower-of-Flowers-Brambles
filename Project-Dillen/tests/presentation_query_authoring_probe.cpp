@@ -763,6 +763,55 @@ presentation_asset = {
         }
     }
 
+    {
+        PresentationAsset parameters;
+        Check(ParseAsset(R"(
+presentation_asset = {
+ name = tools.preview kind = gui_query_binding
+ properties = { subject_role = selected }
+ queries = {
+  query = { name = preview subject = entity result = expression cardinality = exactly_one
+   context_input = { name = quantity kind = integer minimum_number = 0 maximum_number = 100 }
+   expression = { input = quantity }
+  }
+  query = { name = items subject = entity result = expression cardinality = exactly_one
+   context_input = { name = values kind = list list_element_kind = integer }
+   expression = { input = values }
+  }
+ }
+}
+)", "tests/typed_preview.dasset", parameters), "authored Query inputs did not parse");
+        const auto* query = FindQuery(parameters, "preview");
+        if (query)
+        {
+            CompiledQueryBinding compiled;
+            std::string message;
+            Check(CompileQueryBinding(query->binding, catalog, compiled, message), "authored Query inputs did not compile: " + message);
+            kernel::MechanismValue::Object inputs{{"quantity", MechanismValue(std::int64_t{17})}};
+            AlgorithmExecutionPolicy policy;
+            runtime::AlgorithmExecutionBudget budget(policy);
+            const auto result = runtime::EvaluateQueryBinding(compiled, kernelRuntime.Query(), catalog,
+                {QuerySubjectKind::Entity, aEntity.value}, budget, {}, &inputs);
+            Check(result && result.items.size() == 1 && result.items.front().value == MechanismValue(std::int64_t{17}),
+                "authored Query did not read its typed external input");
+        }
+        const auto* listQuery = FindQuery(parameters, "items");
+        if (listQuery)
+        {
+            CompiledQueryBinding compiled;
+            std::string message;
+            Check(CompileQueryBinding(listQuery->binding, catalog, compiled, message), "typed List Query did not compile: " + message);
+            MechanismValue::Object inputs{{"values", MechanismValue(MechanismValue::List(64, MechanismValue(std::int64_t{1})))}};
+            AlgorithmExecutionPolicy policy;
+            policy.instructionBudget = 16;
+            runtime::AlgorithmExecutionBudget budget(policy);
+            const auto result = runtime::EvaluateQueryBinding(compiled, kernelRuntime.Query(), catalog,
+                {QuerySubjectKind::Entity, aEntity.value}, budget, {}, &inputs);
+            Check(result.status == runtime::QueryEvaluationStatus::BudgetExceeded && result.items.empty(),
+                "typed List Query traversed input elements beyond its budget");
+        }
+    }
+
     if (failures != 0)
     {
         std::cerr << "presentation query authoring: " << failures

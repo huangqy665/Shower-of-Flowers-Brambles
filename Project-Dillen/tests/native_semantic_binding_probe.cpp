@@ -1885,5 +1885,25 @@ int main()
     if (!authoring::BindNativeSourceDocument(*increments, bound, objectDiagnostics)
         || bound.front().fields[1].effect->effects.front().operand->nodes.back().kind
             != kernel::AlgorithmSemanticExpressionKind::ObjectErase) return 27;
+    {
+        parser::DiagnosticBag inputDiagnostics;
+        const auto inputDocument = ParseDocument(
+            "story = { scene = { code = parameterized gate = { enabled = yes } action = { assign = yes } } }",
+            inputDiagnostics,
+            R"(operator = { name = assign role = effect argument_type = boolean
+                body = { scope = { root = current name = actor }
+                    effects = { set_component_field = { target = actor component = sample.state field = visits value = { input = amount } } }
+                }
+            })", {}, "namespace = sample.input commit_predicate = gate context_input = { name = amount kind = integer }");
+        std::vector<authoring::BoundNativeInteraction> interactions;
+        kernel::ContextProgramDefinition inputProgram;
+        if (!inputDocument || !authoring::BindNativeSourceDocument(*inputDocument, interactions, inputDiagnostics)
+            || interactions.size() != 1 || !authoring::BuildNativeContextProgram(interactions.front(), inputProgram, inputDiagnostics)
+            || inputProgram.subject.inputs.size() != 1 || inputProgram.subject.inputs.front().name != "amount")
+        {
+            for (const auto& issue : inputDiagnostics.All()) std::cerr << parser::FormatDiagnostic(issue) << '\n';
+            return 86;
+        }
+    }
     return 0;
 }

@@ -70,12 +70,14 @@ struct SemanticEffectContext
     std::vector<std::optional<std::vector<kernel::MechanismReference>>> roles;
     // See AlgorithmInvocationContext::workers.
     const kernel::WorkerPool* workers = nullptr;
+    const kernel::MechanismValue::Object* inputs = nullptr;
 };
 
 struct SemanticEffectArguments
 {
     std::optional<SemanticScopeSubject> subject;
     std::vector<std::optional<std::vector<kernel::MechanismReference>>> roles;
+    kernel::MechanismValue::Object inputs;
 };
 
 enum class SemanticTransactionStatus

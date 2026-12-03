@@ -32,6 +32,7 @@ bool ReadCall(const kernel::ScheduledAlgorithmEvent& event, const kernel::Frozen
     call.sequence = event.sequence;
     call.dueTick = event.dueTick;
     call.program = payload.program;
+    call.arguments.inputs = payload.inputs;
     SemanticScopeSubject subject;
     if (const auto* reference = std::get_if<MechanismReference>(&payload.subject.data))
     {
@@ -73,6 +74,7 @@ bool KernelRuntime::PrepareContextCall(kernel::ContextProgramId program, const S
 {
     kernel::ContextCallPayload payload;
     payload.program = program;
+    payload.inputs = arguments.inputs;
     payload.subject = EncodeSubject(arguments.subject);
     for (const auto& role : arguments.roles)
     {

@@ -11,6 +11,7 @@ struct ContextCallPayload
     ContextProgramId program;
     MechanismValue subject;
     MechanismValue::List roles;
+    MechanismValue::Object inputs;
 };
 
 MechanismValue EncodeContextCall(const ContextCallPayload& call);

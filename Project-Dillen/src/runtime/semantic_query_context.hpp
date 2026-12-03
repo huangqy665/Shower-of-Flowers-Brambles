@@ -78,6 +78,7 @@ struct SemanticQueryContext
     // Static Definition, and the Scope machinery distinguishes them.
     std::optional<SemanticScopeSubject> subject;
     std::vector<std::optional<std::vector<kernel::MechanismReference>>> roles;
+    const kernel::MechanismValue::Object* inputs = nullptr;
 };
 
 }

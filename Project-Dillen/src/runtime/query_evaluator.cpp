@@ -1,5 +1,7 @@
 #include "query_evaluator.hpp"
 
+#include <limits>
+
 #include "algorithm_execution_budget.hpp"
 #include "fixed_point.hpp"
 #include "read_path.hpp"
@@ -380,7 +382,9 @@ QueryEvaluationResult EvaluateScopedBinding(
     const WorldQuerySnapshot& query,
     const kernel::FrozenRuntimeCatalog& catalog,
     QuerySubject subject,
-    AlgorithmExecutionBudget& budget
+    AlgorithmExecutionBudget& budget,
+    const std::vector<std::optional<std::vector<kernel::MechanismReference>>>& roles,
+    const kernel::MechanismValue::Object* inputs
 )
 {
     SemanticScopeSubject root;
@@ -417,6 +421,8 @@ QueryEvaluationResult EvaluateScopedBinding(
     {
         context.subject = root;
     }
+    context.roles = roles;
+    context.inputs = inputs;
 
     if (binding.expression)
     {
@@ -532,7 +538,9 @@ QueryEvaluationResult EvaluateQueryBinding(
     const WorldQuerySnapshot& query,
     const kernel::FrozenRuntimeCatalog& catalog,
     QuerySubject subject,
-    AlgorithmExecutionBudget& budget
+    AlgorithmExecutionBudget& budget,
+    const std::vector<std::optional<std::vector<kernel::MechanismReference>>>& roles,
+    const kernel::MechanismValue::Object* inputs
 )
 {
     if (!binding.resolved || subject.kind != binding.subject)
@@ -547,11 +555,30 @@ QueryEvaluationResult EvaluateQueryBinding(
     {
         return HandleTerminalMissing(binding, "Query subject is absent");
     }
+    if (binding.inputs.size() != (inputs ? inputs->size() : 0))
+        return Reject(QueryEvaluationStatus::Fault, "Query input set differs from its declaration", binding.declaration);
+    for (const auto& schema : binding.inputs)
+    {
+        if (!budget.Consume())
+            return Reject(QueryEvaluationStatus::BudgetExceeded, "Query input validation exceeded the instruction budget", binding.declaration);
+        const auto found = inputs->find(schema.name);
+        if (found == inputs->end() || found->second.Kind() != schema.kind)
+            return Reject(QueryEvaluationStatus::Fault, "Invalid Query input: " + schema.name, binding.declaration);
+        if (schema.kind == kernel::MechanismValueKind::List && schema.listElementKind)
+        {
+            const auto count = std::get<kernel::MechanismValue::List>(found->second.data).size();
+            if (count > std::numeric_limits<std::uint32_t>::max()
+                || !budget.Consume(static_cast<std::uint32_t>(count)))
+                return Reject(QueryEvaluationStatus::BudgetExceeded, "Query input validation exceeded the instruction budget", binding.declaration);
+        }
+        if (!kernel::MechanismValueMatchesSchema(schema, found->second))
+            return Reject(QueryEvaluationStatus::Fault, "Invalid Query input: " + schema.name, binding.declaration);
+    }
 
     if (!binding.scopes.empty() || binding.expression)
     {
         QueryEvaluationResult scoped = EvaluateScopedBinding(
-            binding, query, catalog, subject, budget);
+            binding, query, catalog, subject, budget, roles, inputs);
         if (!scoped && scoped.status != QueryEvaluationStatus::Empty)
         {
             return scoped;

@@ -3085,6 +3085,19 @@ bool BindNativeSourceDocument(
             item.subject->referenceType = kernel::StableEntityTypeId(
                 interaction.layout.subjectEntityType
             ).value;
+            for (const auto& declaration : interaction.layout.contextInputs)
+            {
+                const std::map<std::string, kernel::MechanismValueKind> kinds{
+                    {"integer", kernel::MechanismValueKind::Integer}, {"decimal", kernel::MechanismValueKind::Decimal},
+                    {"boolean", kernel::MechanismValueKind::Boolean}, {"string", kernel::MechanismValueKind::String},
+                    {"reference", kernel::MechanismValueKind::Reference},
+                    {"object", kernel::MechanismValueKind::Object}, {"list", kernel::MechanismValueKind::List}};
+                kernel::MechanismFieldSchema input;
+                input.name = declaration.name;
+                input.kind = kinds.at(declaration.kind);
+                input.required = true;
+                item.subject->inputs.push_back(std::move(input));
+            }
             for (const auto& declaration : interaction.layout.contextRoles)
             {
                 kernel::AlgorithmSemanticContextRole role;

@@ -970,6 +970,7 @@ public:
         const kernel::ScheduledAlgorithmEvent* scheduledEvent = nullptr;
         std::optional<SemanticScopeSubject> subject;
         std::vector<std::optional<std::vector<kernel::MechanismReference>>> roles;
+        const MechanismValue::Object* inputs = nullptr;
         const AlgorithmInvocationContext* invocation = nullptr;
         Frames frames;
         const std::vector<MechanismValue>* templateParameters = nullptr;
@@ -985,7 +986,7 @@ public:
     ForkFrame CaptureForkFrame() const
     {
         return {&program_, &query_.catalog, query_.instance, query_.scheduledEvent, query_.subject,
-            query_.roles, invocation_, frames_, templateParameters_, activeTemplates_, legacyVisible_,
+            query_.roles, query_.inputs, invocation_, frames_, templateParameters_, activeTemplates_, legacyVisible_,
             expressionDepth_, contextConditionDepth_, contextInvocationDepth_, currentSpan_, predicateSpan_};
     }
 
@@ -1003,7 +1004,7 @@ public:
     )
         : program_(*frame.program),
           query_{staging.Query(), staging.Query().Mechanisms(), *frame.catalog, budget,
-              frame.instance, &staging.Rng(), frame.scheduledEvent, frame.subject, frame.roles},
+              frame.instance, &staging.Rng(), frame.scheduledEvent, frame.subject, frame.roles, frame.inputs},
           invocation_(frame.invocation),
           selfValues_(selfValues),
           lifecycle_(lifecycle),
@@ -1201,6 +1202,11 @@ public:
         if (expression.expression.root < expression.expression.nodes.size())
             currentSpan_ = expression.expression.nodes[expression.expression.root].sourceSpan;
         output.sourceSpan = currentSpan_;
+        if (!ValidateInputs(expression.inputs, output.message))
+        {
+            output.budgetExceeded = budgetExceeded_;
+            return output;
+        }
         if (!expression.resolved || expression.subject.contextSlot.value >= frames_.size())
         {
             output.message = "Query expression is unresolved";
@@ -1275,6 +1281,11 @@ public:
     {
         SemanticPredicateResult output;
         output.sourceSpan = query.predicate.sourceSpan;
+        if (!ValidateInputs(query.inputs, output.message))
+        {
+            output.budgetExceeded = budgetExceeded_;
+            co_return output;
+        }
         if (!query.resolved
             || query.subject.contextSlot.value >= frames_.size())
         {
@@ -1344,6 +1355,7 @@ public:
     {
         kernel::AlgorithmSemanticQueryPredicate guard;
         guard.resolved = effects.resolved;
+        guard.inputs = effects.subject.inputs;
         guard.contextSlotCount = effects.contextSlotCount;
         guard.subject.root = kernel::AlgorithmSemanticScopeRootKind::Subject;
         guard.subject.contextSlot = kernel::AlgorithmContextSlotId{0};
@@ -1365,6 +1377,41 @@ public:
     }
 
 private:
+    bool ValidateInputs(const std::vector<kernel::MechanismFieldSchema>& schemas, std::string& message)
+    {
+        if (schemas.size() != (query_.inputs ? query_.inputs->size() : 0))
+        {
+            message = "context inputs do not match the declared parameter set";
+            return false;
+        }
+        for (const auto& schema : schemas)
+        {
+            if (!ConsumeWork(1))
+            {
+                message = "context input validation exceeded the instruction budget";
+                return false;
+            }
+            const auto found = query_.inputs->find(schema.name);
+            if (found == query_.inputs->end() || found->second.Kind() != schema.kind)
+            {
+                message = "missing or invalid context input: " + schema.name;
+                return false;
+            }
+            if (schema.kind == kernel::MechanismValueKind::List && schema.listElementKind
+                && !ConsumeWork(std::get<MechanismValue::List>(found->second.data).size()))
+            {
+                message = "context input validation exceeded the instruction budget";
+                return false;
+            }
+            if (!kernel::MechanismValueMatchesSchema(schema, found->second))
+            {
+                message = "missing or invalid context input: " + schema.name;
+                return false;
+            }
+        }
+        return true;
+    }
+
     const SharedMechanismValue* ReadContextComponent(
         kernel::EntityId owner,
         kernel::ComponentTypeId component,
@@ -2078,6 +2125,16 @@ private:
                 }
                 result.values.push_back((*templateParameters_)[node.templateParameter]);
                 break;
+            case kernel::AlgorithmSemanticExpressionKind::InputParameter:
+            {
+                if (!query_.inputs)
+                    co_return ExpressionFault("context input is unavailable: " + node.fieldName);
+                const auto found = query_.inputs->find(node.fieldName);
+                if (found == query_.inputs->end() || found->second.Kind() != node.type.valueKind)
+                    co_return ExpressionFault("missing or invalid context input: " + node.fieldName);
+                result.values.push_back(found->second);
+                break;
+            }
             case kernel::AlgorithmSemanticExpressionKind::Calendar:
             case kernel::AlgorithmSemanticExpressionKind::CalendarDate:
             {
@@ -3154,6 +3211,7 @@ private:
             {
             case kernel::AlgorithmSemanticExpressionKind::Constant:
             case kernel::AlgorithmSemanticExpressionKind::TemplateParameter:
+            case kernel::AlgorithmSemanticExpressionKind::InputParameter:
             case kernel::AlgorithmSemanticExpressionKind::ScopeValue:
             case kernel::AlgorithmSemanticExpressionKind::Field:
             case kernel::AlgorithmSemanticExpressionKind::ObjectGet:
@@ -5806,6 +5864,7 @@ BytecodeTransactionOutcome LowerSemanticContextEffects(
     query.rng = &staging.Rng();
     query.subject = context.subject;
     query.roles = context.roles;
+    query.inputs = context.inputs;
     kernel::AlgorithmSemanticProgram program;
     program.resolved = effects.resolved;
     program.contextSlotCount = effects.contextSlotCount;

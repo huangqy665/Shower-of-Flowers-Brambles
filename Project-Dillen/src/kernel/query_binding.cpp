@@ -74,7 +74,15 @@ bool CompileQueryBinding(
     // still carries where it was written -- which is the case where the
     // question gets asked most often.
     output.declaration = definition.declaration;
+    output.roles = definition.roles;
+    output.inputs = definition.inputs;
     output.scopeResult = ToScopeSubjectKind(definition.subject);
+    if ((!definition.roles.empty() || !definition.inputs.empty())
+        && definition.scopes.empty() && !definition.expression)
+    {
+        message = "Query context declarations require a Scope or expression";
+        return false;
+    }
 
     if (definition.expression && (!definition.scopes.empty() || definition.terminal != QueryTerminalKind::Expression))
     {
@@ -84,6 +92,8 @@ bool CompileQueryBinding(
     if (!definition.scopes.empty() || definition.expression)
     {
         AlgorithmSemanticQuerySubject root;
+        root.roles = definition.roles;
+        root.inputs = definition.inputs;
         root.kind = output.scopeResult;
         root.referenceKind = ToReferenceKind(definition.subject);
         // The reference TYPE is left unconstrained for entities: a binding

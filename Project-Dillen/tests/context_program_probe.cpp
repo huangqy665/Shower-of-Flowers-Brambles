@@ -8,6 +8,9 @@
 #include "kernel_runtime.hpp"
 #include "runtime_compiler.hpp"
 #include "ruleset_composition.hpp"
+#include "context_call.hpp"
+#include "runtime_persistence.hpp"
+#include "worker_pool.hpp"
 
 namespace {
 
@@ -16,7 +19,8 @@ using namespace dillen::kernel;
 
 bool Compile(const RulesetDefinition& ruleset, const ContextProgramRegistry* programs,
     FrozenRuntimeCatalog& output, RuntimeCompileReport& report,
-    const std::vector<SourceLockEntry>& sourceEntries = {}, const ComponentSchema* componentSchema = nullptr)
+    const std::vector<SourceLockEntry>& sourceEntries = {}, const ComponentSchema* componentSchema = nullptr,
+    const std::vector<std::string>& additionalEntities = {})
 {
     ComponentSchemaRegistry components;
     if (componentSchema && components.Register(*componentSchema) != ComponentSchemaRegisterResult::Added) return false;
@@ -29,6 +33,12 @@ bool Compile(const RulesetDefinition& ruleset, const ContextProgramRegistry* pro
     item.id = StableEntityDefinitionId(item.type, item.canonicalName);
     if (componentSchema) item.components.push_back({componentSchema->type, componentSchema->version, {}});
     if (entities.Declare(item, components) != EntityDefinitionDeclareResult::Added) return false;
+    for (const auto& name : additionalEntities)
+    {
+        item.canonicalName = name;
+        item.id = StableEntityDefinitionId(item.type, item.canonicalName);
+        if (entities.Declare(item, components) != EntityDefinitionDeclareResult::Added) return false;
+    }
     entities.Freeze();
     MechanismSchemaRegistry schemas;
     schemas.Freeze();
@@ -80,6 +90,297 @@ bool Compile(const RulesetDefinition& ruleset, const ContextProgramRegistry* pro
     return RuntimeCompiler{}.Compile(ruleset, packages, sources, schemas, components,
         relationSchemas, staticSchemas, algorithms, definitions, entities, relations,
         staticDefinitions, spawns, capabilities, output, report, nullptr, programs);
+}
+
+bool CheckTypedInputs()
+{
+    ComponentSchema state;
+    state.canonicalName = "editor.inputs";
+    state.type = StableComponentTypeId(state.canonicalName);
+    state.version = 1;
+    MechanismFieldSchema field;
+    field.name = "quantity";
+    field.kind = MechanismValueKind::Integer;
+    field.defaultValue = MechanismValue(std::int64_t{0});
+    state.fields.push_back(field);
+    field.defaultValue.reset();
+    field.required = true;
+    field.minimumNumber = 0;
+    field.maximumNumber = 100;
+    ContextProgramDefinition definition;
+    definition.canonicalName = "editor::input";
+    definition.id = StableContextProgramId(definition.canonicalName);
+    definition.subject.referenceType = StableEntityTypeId("editor.item").value;
+    definition.subject.inputs.push_back(field);
+    definition.precondition.kind = AlgorithmSemanticPredicateKind::Literal;
+    definition.precondition.literal = true;
+    definition.entries.emplace_back();
+    auto& block = definition.entries.front().effects;
+    block.scope.root = AlgorithmSemanticScopeRootKind::Subject;
+    AlgorithmSemanticEffect write;
+    write.kind = AlgorithmSemanticEffectKind::SetComponentField;
+    write.component = state.type;
+    write.fieldName = "quantity";
+    write.operand.emplace();
+    write.operand->root = 0;
+    write.operand->nodes.emplace_back();
+    write.operand->nodes.front().kind = AlgorithmSemanticExpressionKind::InputParameter;
+    write.operand->nodes.front().fieldName = "quantity";
+    block.effects.push_back(write);
+    ContextProgramRegistry programs;
+    if (programs.Register(definition) != ContextProgramRegisterResult::Added) return false;
+    programs.Freeze();
+    RulesetDefinition ruleset;
+    ruleset.canonicalName = "editor.inputs.root";
+    ruleset.id = StableRulesetId(ruleset.canonicalName);
+    ruleset.version = 1;
+    ruleset.requiredContextPrograms = {definition.id};
+    const auto entity = StableEntityDefinitionId(StableEntityTypeId("editor.item"), "editor.first");
+    ruleset.requiredEntityDefinitions = {entity};
+    FrozenRuntimeCatalog catalog;
+    RuntimeCompileReport report;
+    if (!Compile(ruleset, &programs, catalog, report, {}, &state))
+    {
+        for (const auto& issue : report.issues) std::cerr << issue.message << '\n';
+        return false;
+    }
+    world::AuthoritativeWorld world;
+    world::InitialWorldBuildReport initial;
+    if (!world::InitialWorldBuilder{}.Build(catalog, world, initial)) return false;
+    runtime::KernelRuntime runtime(world, catalog);
+    runtime::SemanticEffectArguments arguments;
+    arguments.subject = runtime::SemanticScopeSubject{AlgorithmSemanticScopeSubjectKind::Entity,
+        StableEntityTypeId("editor.item").value, StableEntityId(entity).value, {}};
+    AlgorithmExecutionPolicy policy;
+    policy.instructionBudget = 500;
+    const auto* compiled = catalog.FindContextProgram(definition.id);
+    for (const auto number : {12, 97})
+    {
+        arguments.inputs = {{"quantity", MechanismValue(std::int64_t{number})}};
+        if (!runtime.ApplyContextProgram(definition.id, {}, arguments, 0, policy)
+            || compiled != catalog.FindContextProgram(definition.id)) return false;
+    }
+    const auto revision = world.Revision();
+    for (const auto& invalid : std::vector<MechanismValue::Object>{ {},
+        {{"quantity", MechanismValue("12")}}, {{"quantity", MechanismValue(std::int64_t{101})}},
+        {{"quantity", MechanismValue(std::int64_t{1})}, {"unknown", MechanismValue(true)}} })
+    {
+        arguments.inputs = invalid;
+        if (runtime.ApplyContextProgram(definition.id, {}, arguments, 0, policy)
+            || world.Revision() != revision) return false;
+    }
+    arguments.inputs = {{"quantity", MechanismValue(std::int64_t{23})}};
+    WorldCommand queued;
+    if (!runtime.PrepareContextCall(definition.id, arguments, 0, queued)) return false;
+    WorldTransaction transaction;
+    transaction.commands.push_back(queued);
+    if (!runtime.ApplyImmediate(transaction, 0)) return false;
+    std::vector<std::uint8_t> saved;
+    if (!persistence::RuntimePersistenceService{}.Save(runtime, saved)
+        || !persistence::RuntimePersistenceService{}.Load(runtime, saved)) return false;
+    const auto pending = runtime.PendingContextCalls();
+    if (pending.size() != 1 || pending.front().arguments.inputs != arguments.inputs
+        || !runtime.ApplyContextCall(pending.front().sequence, {}, policy)
+        || !runtime.PendingContextCalls().empty()) return false;
+    arguments.inputs = {};
+    return !runtime.PrepareContextCall(definition.id, arguments, 0, queued);
+}
+
+bool CheckParallelInputs()
+{
+    constexpr std::size_t entityCount = 64;
+    const auto entityType = StableEntityTypeId("editor.item");
+    const auto firstEntity = StableEntityDefinitionId(entityType, "editor.first");
+    ComponentSchema state;
+    state.canonicalName = "editor.parallel_inputs";
+    state.type = StableComponentTypeId(state.canonicalName);
+    state.version = 1;
+    MechanismFieldSchema quantity;
+    quantity.name = "quantity";
+    quantity.kind = MechanismValueKind::Integer;
+    quantity.defaultValue = MechanismValue(std::int64_t{0});
+    state.fields.push_back(quantity);
+    quantity.defaultValue.reset();
+    quantity.required = true;
+    ContextProgramDefinition definition;
+    definition.canonicalName = "editor::parallel_inputs";
+    definition.id = StableContextProgramId(definition.canonicalName);
+    definition.subject.referenceType = entityType.value;
+    definition.subject.inputs.push_back(quantity);
+    definition.precondition.kind = AlgorithmSemanticPredicateKind::Literal;
+    definition.precondition.literal = true;
+    definition.entries.emplace_back();
+    auto& block = definition.entries.front().effects;
+    block.scope.root = AlgorithmSemanticScopeRootKind::EntityType;
+    block.scope.queryType = entityType.value;
+    block.minimumMatches = static_cast<std::uint32_t>(entityCount);
+    AlgorithmSemanticEffect write;
+    write.kind = AlgorithmSemanticEffectKind::SetComponentField;
+    write.component = state.type;
+    write.fieldName = quantity.name;
+    write.operand.emplace();
+    write.operand->root = 0;
+    write.operand->nodes.emplace_back();
+    write.operand->nodes.front().kind = AlgorithmSemanticExpressionKind::InputParameter;
+    write.operand->nodes.front().fieldName = quantity.name;
+    block.effects.push_back(write);
+    ContextProgramRegistry programs;
+    if (programs.Register(definition) != ContextProgramRegisterResult::Added) return false;
+    programs.Freeze();
+    RulesetDefinition ruleset;
+    ruleset.canonicalName = "editor.parallel_inputs.root";
+    ruleset.id = StableRulesetId(ruleset.canonicalName);
+    ruleset.version = 1;
+    ruleset.requiredContextPrograms = {definition.id};
+    ruleset.requiredEntityDefinitions = {firstEntity};
+    std::vector<std::string> additionalEntities;
+    for (std::size_t index = 1; index < entityCount; ++index)
+    {
+        additionalEntities.push_back("editor.parallel_" + std::to_string(index));
+        ruleset.requiredEntityDefinitions.push_back(StableEntityDefinitionId(entityType, additionalEntities.back()));
+    }
+    FrozenRuntimeCatalog catalog;
+    RuntimeCompileReport report;
+    if (!Compile(ruleset, &programs, catalog, report, {}, &state, additionalEntities)) return false;
+    const auto slot = catalog.ResolveComponentFieldSlot(state.type, state.version, quantity.name);
+    const auto* compiled = catalog.FindContextProgram(definition.id);
+    if (!slot || !compiled) return false;
+    world::AuthoritativeWorld serialWorld;
+    world::AuthoritativeWorld parallelWorld;
+    world::InitialWorldBuildReport initial;
+    if (!world::InitialWorldBuilder{}.Build(catalog, serialWorld, initial)
+        || !world::InitialWorldBuilder{}.Build(catalog, parallelWorld, initial)
+        || serialWorld.Entities().FindByType(entityType).size() != entityCount
+        || parallelWorld.Entities().FindByType(entityType).size() != entityCount) return false;
+    WorkerPool serialWorkers(1);
+    WorkerPool parallelWorkers(4);
+    runtime::KernelRuntime serialRuntime(serialWorld, catalog);
+    runtime::KernelRuntime parallelRuntime(parallelWorld, catalog);
+    serialRuntime.SetWorkerPool(&serialWorkers);
+    parallelRuntime.SetWorkerPool(&parallelWorkers);
+    runtime::SemanticEffectArguments arguments;
+    arguments.subject = runtime::SemanticScopeSubject{AlgorithmSemanticScopeSubjectKind::Entity,
+        entityType.value, StableEntityId(firstEntity).value, {}};
+    AlgorithmExecutionPolicy policy;
+    policy.instructionBudget = 100000;
+    persistence::RuntimePersistenceService persistence;
+    for (const auto amount : {12, 97})
+    {
+        arguments.inputs = {{quantity.name, MechanismValue(std::int64_t{amount})}};
+        const auto serial = serialRuntime.ApplyContextProgram(definition.id, {}, arguments, 0, policy);
+        const auto parallel = parallelRuntime.ApplyContextProgram(definition.id, {}, arguments, 0, policy);
+        if (!serial || !parallel || serial.status != parallel.status
+            || serial.precondition.outcome != parallel.precondition.outcome
+            || serial.budget.status != parallel.budget.status
+            || serial.budget.instructionsConsumed != parallel.budget.instructionsConsumed
+            || serial.effects.commands.size() != parallel.effects.commands.size()
+            || serialWorld.Revision() != parallelWorld.Revision()
+            || compiled != catalog.FindContextProgram(definition.id)) return false;
+        for (const auto entityDefinition : ruleset.requiredEntityDefinitions)
+        {
+            const auto entity = StableEntityId(entityDefinition);
+            const auto* serialState = serialWorld.Components().Find(entity, state.type);
+            const auto* parallelState = parallelWorld.Components().Find(entity, state.type);
+            if (!serialState || !parallelState
+                || serialState->values[slot->value] != MechanismValue(std::int64_t{amount})
+                || parallelState->values[slot->value] != serialState->values[slot->value]) return false;
+        }
+        std::vector<std::uint8_t> serialSave;
+        std::vector<std::uint8_t> parallelSave;
+        if (!persistence.Save(serialRuntime, serialSave) || !persistence.Save(parallelRuntime, parallelSave)
+            || serialSave != parallelSave) return false;
+    }
+    return true;
+}
+
+bool CheckInputListBudget()
+{
+    const auto entityType = StableEntityTypeId("editor.item");
+    const auto entityDefinition = StableEntityDefinitionId(entityType, "editor.first");
+    const auto entity = StableEntityId(entityDefinition);
+    ComponentSchema state;
+    state.canonicalName = "editor.list_inputs";
+    state.type = StableComponentTypeId(state.canonicalName);
+    state.version = 1;
+    MechanismFieldSchema quantity;
+    quantity.name = "quantity";
+    quantity.kind = MechanismValueKind::Integer;
+    quantity.defaultValue = MechanismValue(std::int64_t{0});
+    state.fields.push_back(quantity);
+    MechanismFieldSchema input;
+    input.name = "values";
+    input.kind = MechanismValueKind::List;
+    input.listElementKind = MechanismValueKind::Integer;
+    input.required = true;
+    ContextProgramDefinition definition;
+    definition.canonicalName = "editor::list_inputs";
+    definition.id = StableContextProgramId(definition.canonicalName);
+    definition.subject.referenceType = entityType.value;
+    definition.subject.inputs.push_back(input);
+    definition.precondition.kind = AlgorithmSemanticPredicateKind::Literal;
+    definition.precondition.literal = true;
+    definition.entries.emplace_back();
+    auto& block = definition.entries.front().effects;
+    block.scope.root = AlgorithmSemanticScopeRootKind::Subject;
+    AlgorithmSemanticEffect write;
+    write.kind = AlgorithmSemanticEffectKind::SetComponentField;
+    write.component = state.type;
+    write.fieldName = quantity.name;
+    write.operand.emplace();
+    write.operand->root = 0;
+    write.operand->nodes.emplace_back();
+    write.operand->nodes.front().constant = MechanismValue(std::int64_t{1});
+    block.effects.push_back(write);
+    ContextProgramRegistry programs;
+    if (programs.Register(definition) != ContextProgramRegisterResult::Added) return false;
+    programs.Freeze();
+    RulesetDefinition ruleset;
+    ruleset.canonicalName = "editor.list_inputs.root";
+    ruleset.id = StableRulesetId(ruleset.canonicalName);
+    ruleset.version = 1;
+    ruleset.requiredContextPrograms = {definition.id};
+    ruleset.requiredEntityDefinitions = {entityDefinition};
+    FrozenRuntimeCatalog catalog;
+    RuntimeCompileReport report;
+    if (!Compile(ruleset, &programs, catalog, report, {}, &state)) return false;
+    const auto slot = catalog.ResolveComponentFieldSlot(state.type, state.version, quantity.name);
+    if (!slot) return false;
+    world::AuthoritativeWorld world;
+    world::InitialWorldBuildReport initial;
+    if (!world::InitialWorldBuilder{}.Build(catalog, world, initial)) return false;
+    runtime::KernelRuntime runtime(world, catalog);
+    runtime::SemanticEffectArguments arguments;
+    arguments.subject = runtime::SemanticScopeSubject{AlgorithmSemanticScopeSubjectKind::Entity,
+        entityType.value, entity.value, {}};
+    MechanismValue::List values;
+    for (std::size_t index = 0; index < 256; ++index) values.emplace_back(std::int64_t{1});
+    arguments.inputs = {{input.name, MechanismValue(std::move(values))}};
+    const auto revision = world.Revision();
+    persistence::RuntimePersistenceService persistence;
+    std::vector<std::uint8_t> before;
+    if (!persistence.Save(runtime, before)) return false;
+    AlgorithmExecutionPolicy enough;
+    enough.instructionBudget = 4096;
+    if (runtime.CheckContextProgram(definition.id, arguments, enough).outcome
+        != AlgorithmSemanticPredicateOutcome::Match) return false;
+    for (const auto limit : {1U, 16U, 256U})
+    {
+        AlgorithmExecutionPolicy limited;
+        limited.instructionBudget = limit;
+        const auto checked = runtime.CheckContextProgram(definition.id, arguments, limited);
+        if (checked.outcome != AlgorithmSemanticPredicateOutcome::Fault || !checked.budgetExceeded) return false;
+        const auto rejected = runtime.ApplyContextProgram(definition.id, {}, arguments, 0, limited);
+        if (rejected.status != runtime::SemanticTransactionStatus::PreconditionRejected
+            || rejected.precondition.outcome != AlgorithmSemanticPredicateOutcome::Fault
+            || !rejected.precondition.budgetExceeded || rejected.commit || !rejected.effects.commands.empty()
+            || rejected.budget.status != runtime::AlgorithmBudgetStatus::InstructionBudgetExceeded
+            || rejected.budget.instructionsConsumed != 1
+            || world.Revision() != revision) return false;
+    }
+    const auto* record = world.Components().Find(entity, state.type);
+    if (!record || record->values[slot->value] != MechanismValue(std::int64_t{0})) return false;
+    std::vector<std::uint8_t> after;
+    return persistence.Save(runtime, after) && before == after;
 }
 
 bool CheckCallClosure()
@@ -717,6 +1018,9 @@ int main()
     if (runtime.ApplyContextProgram(random.id, random.entries.front().id, arguments, 0, policy)
         || world.Revision() != revision) return 17;
     if (!CheckCallClosure()) return 27;
+    if (!CheckTypedInputs()) { std::cerr << "Typed Context inputs failed\n"; return 33; }
+    if (!CheckParallelInputs()) { std::cerr << "Parallel Context inputs differ from serial execution\n"; return 34; }
+    if (!CheckInputListBudget()) { std::cerr << "Context List inputs bypassed the precondition budget\n"; return 35; }
     if (!CheckNamespaceSelection()) return 28;
     if (!CheckSharedContextTransactions())
     {

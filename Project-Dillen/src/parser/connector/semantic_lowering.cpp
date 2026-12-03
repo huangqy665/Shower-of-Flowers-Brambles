@@ -2377,6 +2377,16 @@ bool ParseSemanticExpression(
             return false;
         }
     }
+    else if (form == "input")
+    {
+        if (body.block || body.scalar.text.empty())
+        {
+            cursor.Diagnostics().Error("dillen.authoring.input_invalid", "input requires a declared parameter name", body.span);
+            return false;
+        }
+        root.kind = kernel::AlgorithmSemanticExpressionKind::InputParameter;
+        root.fieldName = std::string(body.scalar.text);
+    }
     else if (form == "binary")
     {
         if (!body.block
@@ -7071,7 +7081,7 @@ bool ParsePresentationAssetQuery(
                 "relation", "relation_direction",
                 "relation_type",
                 "mechanism", "mechanism_version", "definition",
-                "definition_type", "field"
+                "definition_type", "field", "context_role", "context_input"
             },
             cursor,
             "presentation asset query"))
@@ -7080,6 +7090,24 @@ bool ParsePresentationAssetQuery(
     }
     if (!ReadStringProperty(node, "name", cursor, output.name)) return false;
     output.binding.declaration = node.span;
+    for (const auto index : FindAll(node, "context_input"))
+    {
+        const auto* declaration = &node.values[index];
+        kernel::MechanismFieldSchema input;
+        input.required = true;
+        if (!ParseFieldSchema(*declaration, input, cursor) || !input.required || input.defaultValue)
+            return false;
+        output.binding.inputs.push_back(std::move(input));
+    }
+    for (const auto index : FindAll(node, "context_role"))
+    {
+        const auto* declaration = &node.values[index];
+        kernel::AlgorithmSemanticContextRole role;
+        role.missing = kernel::AlgorithmSemanticRoleMissingPolicy::Fault;
+        role.sourceSpan = declaration->span;
+        if (!ParseRoleSchema(*declaration, role.schema, cursor)) return false;
+        output.binding.roles.push_back(std::move(role));
+    }
 
     std::string subject;
     if (!ReadStringProperty(node, "subject", cursor, subject)) return false;

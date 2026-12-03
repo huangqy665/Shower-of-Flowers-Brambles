@@ -193,6 +193,7 @@ SemanticPredicateResult KernelRuntime::CheckContextProgram(
     SemanticQueryContext context{*snapshot, snapshot->Mechanisms(), catalog_, budget};
     context.subject = arguments.subject;
     context.roles = arguments.roles;
+    context.inputs = &arguments.inputs;
     return EvaluateContextProgramPrecondition(program, context);
 }
 
@@ -208,6 +209,7 @@ SemanticPredicateResult KernelRuntime::QueryContextPredicate(
     SemanticQueryContext context{*snapshot, snapshot->Mechanisms(), catalog_, budget};
     context.subject = arguments.subject;
     context.roles = arguments.roles;
+    context.inputs = &arguments.inputs;
     return EvaluateContextProgramPredicate(program, predicate, context);
 }
 
@@ -249,6 +251,7 @@ SemanticTransactionResult KernelRuntime::ApplySemanticTransactionCore(
     SemanticQueryContext query{*current, current->Mechanisms(), catalog_, budget};
     query.subject = arguments.subject;
     query.roles = arguments.roles;
+    query.inputs = &arguments.inputs;
     result.precondition = EvaluateSemanticPredicate(program.Precondition(), query);
     result.budget = budget.Report();
     if (result.precondition.outcome != kernel::AlgorithmSemanticPredicateOutcome::Match)
@@ -258,7 +261,7 @@ SemanticTransactionResult KernelRuntime::ApplySemanticTransactionCore(
     }
     ExecutionProfileSpan lowerProfile("lower_effects");
     result.effects = LowerSemanticContextEffects(program.effects,
-        SemanticEffectContext{world_, catalog_, budget, currentTick, arguments.subject, arguments.roles, workers_});
+        SemanticEffectContext{world_, catalog_, budget, currentTick, arguments.subject, arguments.roles, workers_, &arguments.inputs});
     lowerProfile.Finish(&result.effects.commands);
     result.budget = budget.Report();
     if (!result.effects)
