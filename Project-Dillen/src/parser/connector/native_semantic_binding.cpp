@@ -2343,68 +2343,124 @@ bool ValidateChoiceIdentities(
     return true;
 }
 
-void BindBodyArgument(kernel::AlgorithmSemanticScope& scope, const kernel::MechanismValue& argument,
-    const kernel::AlgorithmSourceSpan& span, const kernel::MechanismValue* value, const NativeRoleArgument* role);
-
-void BindBodyArgument(kernel::AlgorithmSemanticExpression& expression, const kernel::MechanismValue& argument,
-    const kernel::AlgorithmSourceSpan& span, const kernel::MechanismValue* value = nullptr, const NativeRoleArgument* role = nullptr)
+// Scope / Predicate / Aggregate form a mutually recursive value-owned graph.
+// A single heterogeneous worklist replaces all BindBodyArgument recursion.
+struct BodyArgumentJob
 {
-    const auto originalSize = expression.nodes.size();
-    for (std::size_t index = 0; index < originalSize; ++index)
+    enum class Kind : std::uint8_t { Scope, Predicate, Expression, Node } kind;
+    void* target = nullptr;
+    std::size_t nodeIndex = 0;
+    bool afterAggregate = false;
+};
+
+void BindBodyArgumentIterative(
+    BodyArgumentJob root,
+    const kernel::MechanismValue& argument,
+    const kernel::AlgorithmSourceSpan& span,
+    const kernel::MechanismValue* value,
+    const NativeRoleArgument* role)
+{
+    using Kind = BodyArgumentJob::Kind;
+    std::vector<BodyArgumentJob> pending{root};
+    const auto push = [&](Kind kind, auto& target)
     {
-        auto& node = expression.nodes[index];
-        if (node.aggregate)
+        pending.push_back({kind, &target});
+    };
+    while (!pending.empty())
+    {
+        const auto job = pending.back();
+        pending.pop_back();
+        switch (job.kind)
         {
-            node.aggregate = std::make_shared<kernel::AlgorithmSemanticAggregate>(*node.aggregate);
-            BindBodyArgument(node.aggregate->scope, argument, span, value, role);
-            BindBodyArgument(node.aggregate->value, argument, span, value, role);
+        case Kind::Expression:
+        {
+            auto& expression = *static_cast<kernel::AlgorithmSemanticExpression*>(
+                job.target);
+            // Newly appended Role nodes were not in the original loop.
+            for (std::size_t index = expression.nodes.size(); index-- > 0;)
+                pending.push_back({Kind::Node, &expression, index});
+            break;
         }
-        if (node.kind == kernel::AlgorithmSemanticExpressionKind::Constant
-            && (node.constant == kernel::MechanismValue("$argument")
-                || (value && node.constant == kernel::MechanismValue("$value"))))
+        case Kind::Node:
         {
-            if (role && node.constant == kernel::MechanismValue("$argument"))
+            auto& expression = *static_cast<kernel::AlgorithmSemanticExpression*>(
+                job.target);
+            auto& node = expression.nodes[job.nodeIndex];
+            if (!job.afterAggregate && node.aggregate)
             {
-                auto replacement = RoleArgumentExpression(*role, span);
-                replacement.nodes[1].target = static_cast<kernel::AlgorithmSemanticExpressionNodeId>(expression.nodes.size());
-                node = std::move(replacement.nodes[1]);
-                expression.nodes.push_back(std::move(replacement.nodes[0]));
-                continue;
+                node.aggregate = std::make_shared<kernel::AlgorithmSemanticAggregate>(
+                    *node.aggregate);
+                auto* aggregate = node.aggregate.get();
+                pending.push_back({Kind::Node, &expression, job.nodeIndex, true});
+                push(Kind::Expression, aggregate->value);
+                push(Kind::Scope, aggregate->scope);
+                break;
             }
-            node.constant = node.constant == kernel::MechanismValue("$argument") ? argument : *value;
-            node.sourceSpan = span;
+            const kernel::MechanismValue argumentMarker("$argument");
+            const kernel::MechanismValue valueMarker("$value");
+            if (node.kind == kernel::AlgorithmSemanticExpressionKind::Constant
+                && (node.constant == argumentMarker
+                    || (value && node.constant == valueMarker)))
+            {
+                if (role && node.constant == argumentMarker)
+                {
+                    auto replacement = RoleArgumentExpression(*role, span);
+                    replacement.nodes[1].target =
+                        static_cast<kernel::AlgorithmSemanticExpressionNodeId>(
+                            expression.nodes.size());
+                    node = std::move(replacement.nodes[1]);
+                    expression.nodes.push_back(std::move(replacement.nodes[0]));
+                }
+                else
+                {
+                    node.constant = node.constant == argumentMarker ? argument : *value;
+                    node.sourceSpan = span;
+                }
+            }
+            break;
+        }
+        case Kind::Scope:
+        {
+            auto& scope = *static_cast<kernel::AlgorithmSemanticScope*>(job.target);
+            for (auto it = scope.filters.rbegin(); it != scope.filters.rend(); ++it)
+            {
+                push(Kind::Expression, it->right);
+                push(Kind::Expression, it->left);
+            }
+            for (auto it = scope.predicates.rbegin(); it != scope.predicates.rend(); ++it)
+                push(Kind::Predicate, *it);
+            for (auto it = scope.graphNeighbors.rbegin(); it != scope.graphNeighbors.rend(); ++it)
+                push(Kind::Scope, *it);
+            if (scope.graphCost) push(Kind::Expression, *scope.graphCost);
+            if (scope.graphGoal) push(Kind::Expression, *scope.graphGoal);
+            if (scope.graphStart) push(Kind::Expression, *scope.graphStart);
+            if (scope.collection) push(Kind::Expression, *scope.collection);
+            break;
+        }
+        case Kind::Predicate:
+        {
+            auto& predicate = *static_cast<AlgorithmSemanticPredicate*>(job.target);
+            for (auto it = predicate.children.rbegin(); it != predicate.children.rend(); ++it)
+                push(Kind::Predicate, *it);
+            if (predicate.scope) push(Kind::Scope, *predicate.scope);
+            push(Kind::Expression, predicate.right);
+            push(Kind::Expression, predicate.left);
+            break;
+        }
         }
     }
 }
 
-void BindBodyArgument(AlgorithmSemanticPredicate& predicate, const kernel::MechanismValue& argument,
-    const kernel::AlgorithmSourceSpan& span, const kernel::MechanismValue* value, const NativeRoleArgument* role);
-
-void BindBodyArgument(kernel::AlgorithmSemanticScope& scope, const kernel::MechanismValue& argument,
-    const kernel::AlgorithmSourceSpan& span, const kernel::MechanismValue* value = nullptr, const NativeRoleArgument* role = nullptr)
+void BindBodyArgument(
+    AlgorithmSemanticPredicate& predicate,
+    const kernel::MechanismValue& argument,
+    const kernel::AlgorithmSourceSpan& span,
+    const kernel::MechanismValue* value = nullptr,
+    const NativeRoleArgument* role = nullptr)
 {
-    if (scope.collection) BindBodyArgument(*scope.collection, argument, span, value, role);
-    if (scope.graphStart) BindBodyArgument(*scope.graphStart, argument, span, value, role);
-    if (scope.graphGoal) BindBodyArgument(*scope.graphGoal, argument, span, value, role);
-    if (scope.graphCost) BindBodyArgument(*scope.graphCost, argument, span, value, role);
-    for (auto& neighbors : scope.graphNeighbors) BindBodyArgument(neighbors, argument, span, value, role);
-    for (auto& predicate : scope.predicates) BindBodyArgument(predicate, argument, span, value, role);
-    for (auto& filter : scope.filters)
-    {
-        BindBodyArgument(filter.left, argument, span, value, role);
-        BindBodyArgument(filter.right, argument, span, value, role);
-    }
+    BindBodyArgumentIterative({BodyArgumentJob::Kind::Predicate, &predicate},
+        argument, span, value, role);
 }
-
-void BindBodyArgument(AlgorithmSemanticPredicate& predicate, const kernel::MechanismValue& argument,
-    const kernel::AlgorithmSourceSpan& span, const kernel::MechanismValue* value = nullptr, const NativeRoleArgument* role = nullptr)
-{
-    BindBodyArgument(predicate.left, argument, span, value, role);
-    BindBodyArgument(predicate.right, argument, span, value, role);
-    if (predicate.scope) BindBodyArgument(*predicate.scope, argument, span, value, role);
-    for (auto& child : predicate.children) BindBodyArgument(child, argument, span, value, role);
-}
-
 
 bool BindEffects(
     const Node& source,

@@ -6,6 +6,7 @@
 #include <set>
 #include <type_traits>
 #include <utility>
+#include <vector>
 
 #include "mechanism_schema.hpp"
 #include "context_call.hpp"
@@ -108,55 +109,35 @@ bool ValidateValueReferences(
     bool allowMissingSubjects = false
 )
 {
-    if (depth > 64)
+    struct Work { const kernel::MechanismValue* value; std::size_t depth; };
+    std::vector<Work> pending{{&value, depth}};
+    while (!pending.empty())
     {
-        return false;
-    }
-    if (const auto* reference = std::get_if<kernel::MechanismReference>(
-            &value.data))
-    {
-        return ValidateReference(*reference, entities, mechanisms, catalog, allowMissingSubjects);
-    }
-    if (const auto* list = std::get_if<kernel::MechanismValue::List>(
-            &value.data))
-    {
-        return std::all_of(
-            list->begin(),
-            list->end(),
-            [&](const kernel::MechanismValue& item)
-            {
-                return ValidateValueReferences(
-                    item,
-                    entities,
-                    mechanisms,
-                    catalog,
-                    depth + 1,
-                    allowMissingSubjects
-                );
-            }
-        );
-    }
-    if (const auto* object = std::get_if<kernel::MechanismValue::Object>(
-            &value.data))
-    {
-        return std::all_of(
-            object->begin(),
-            object->end(),
-            [&](const auto& item)
-            {
-                return ValidateValueReferences(
-                    item.second,
-                    entities,
-                    mechanisms,
-                    catalog,
-                    depth + 1,
-                    allowMissingSubjects
-                );
-            }
-        );
+        const Work work = pending.back();
+        pending.pop_back();
+        if (work.depth > 64) return false;
+        if (const auto* ref = std::get_if<kernel::MechanismReference>(
+                &work.value->data))
+        {
+            if (!ValidateReference(*ref, entities, mechanisms, catalog,
+                    allowMissingSubjects)) return false;
+        }
+        else if (const auto* list = std::get_if<kernel::MechanismValue::List>(
+                &work.value->data))
+        {
+            for (auto it = list->rbegin(); it != list->rend(); ++it)
+                pending.push_back({&*it, work.depth + 1});
+        }
+        else if (const auto* object = std::get_if<kernel::MechanismValue::Object>(
+                &work.value->data))
+        {
+            for (auto it = object->rbegin(); it != object->rend(); ++it)
+                pending.push_back({&it->second, work.depth + 1});
+        }
     }
     return true;
 }
+
 
 bool ValidCommand(const kernel::WorldCommand& command)
 {

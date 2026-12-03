@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <limits>
 #include <set>
+#include <vector>
 
 #include "mechanism_ids.hpp"
 
@@ -33,46 +34,64 @@ bool ValueFootprint(
     std::size_t depth
 ) noexcept
 {
-    if (depth > 64 || !AddSize(1, total))
+    // Depth is a content limit (64), not a limit on the C++ call stack.
+    // Preserve the noexcept API: memory allocation failure is reported as an
+    // invalid footprint rather than terminating during size estimation.
+    try
     {
-        return false;
-    }
-    switch (value.Kind())
-    {
-    case MechanismValueKind::Null:
-        return true;
-    case MechanismValueKind::Boolean:
-        return AddSize(1, total);
-    case MechanismValueKind::Integer:
-    case MechanismValueKind::Decimal:
-        return AddSize(8, total);
-    case MechanismValueKind::String:
-        return AddSize(
-            std::get<std::string>(value.data).size(),
-            total
-        );
-    case MechanismValueKind::Reference:
-        return AddSize(17, total);
-    case MechanismValueKind::List:
-        for (const MechanismValue& entry
-            : std::get<MechanismValue::List>(value.data))
+        struct Work { const MechanismValue* value; std::size_t depth; };
+        std::vector<Work> pending{{&value, depth}};
+        while (!pending.empty())
         {
-            if (!ValueFootprint(entry, total, depth + 1)) return false;
-        }
-        return true;
-    case MechanismValueKind::Object:
-        for (const auto& entry
-            : std::get<MechanismValue::Object>(value.data))
-        {
-            if (!AddSize(entry.first.size(), total)
-                || !ValueFootprint(entry.second, total, depth + 1))
+            const Work work = pending.back();
+            pending.pop_back();
+            if (work.depth > 64 || !AddSize(1, total)) return false;
+            const MechanismValue& current = *work.value;
+            switch (current.Kind())
             {
+            case MechanismValueKind::Null:
+                break;
+            case MechanismValueKind::Boolean:
+                if (!AddSize(1, total)) return false;
+                break;
+            case MechanismValueKind::Integer:
+            case MechanismValueKind::Decimal:
+                if (!AddSize(8, total)) return false;
+                break;
+            case MechanismValueKind::String:
+                if (!AddSize(std::get<std::string>(current.data).size(), total))
+                    return false;
+                break;
+            case MechanismValueKind::Reference:
+                if (!AddSize(17, total)) return false;
+                break;
+            case MechanismValueKind::List:
+            {
+                const auto& list = std::get<MechanismValue::List>(current.data);
+                for (auto it = list.rbegin(); it != list.rend(); ++it)
+                    pending.push_back({&*it, work.depth + 1});
+                break;
+            }
+            case MechanismValueKind::Object:
+            {
+                const auto& object = std::get<MechanismValue::Object>(current.data);
+                for (auto it = object.rbegin(); it != object.rend(); ++it)
+                {
+                    if (!AddSize(it->first.size(), total)) return false;
+                    pending.push_back({&it->second, work.depth + 1});
+                }
+                break;
+            }
+            default:
                 return false;
             }
         }
         return true;
     }
-    return false;
+    catch (...)
+    {
+        return false;
+    }
 }
 
 bool NumericOperand(const MechanismValue& value) noexcept

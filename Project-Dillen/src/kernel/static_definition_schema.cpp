@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <cmath>
 #include <set>
+#include <memory>
 #include <utility>
+#include <vector>
 
 namespace dillen::kernel {
 
@@ -70,112 +72,142 @@ bool ValidateAndComplete(
     std::size_t depth
 )
 {
-    if (depth > kMaximumStaticDefinitionDepth
-        || !MatchesKind(schema.kind, value.Kind()))
+    // Do not change the Schema's default completion semantics: validate
+    // existing fields first (in key order), then inject missing defaults in
+    // Schema declaration order, after each default has been validated.
+    struct Frame
     {
-        return false;
-    }
-    if (const std::optional<double> number = NumericValue(value))
+        enum class Phase { Enter, Children, Defaults } phase = Phase::Enter;
+        const StaticDefinitionValueSchema* schema;
+        MechanismValue* value;
+        std::size_t depth;
+        std::size_t next = 0;
+        std::vector<std::string> keys;
+        std::unique_ptr<MechanismValue> completing;
+    };
+    std::vector<Frame> pending;
+    pending.push_back({Frame::Phase::Enter, &schema, &value, depth});
+
+    while (!pending.empty())
     {
-        if (!std::isfinite(*number)
-            || (schema.minimumNumber && *number < *schema.minimumNumber)
-            || (schema.maximumNumber && *number > *schema.maximumNumber))
+        Frame& frame = pending.back();
+        const auto& spec = *frame.schema;
+        MechanismValue& current = *frame.value;
+        if (frame.phase == Frame::Phase::Enter)
         {
-            return false;
-        }
-    }
-    if (const std::optional<std::size_t> size = ValueSize(value))
-    {
-        if ((schema.minimumSize && *size < *schema.minimumSize)
-            || (schema.maximumSize && *size > *schema.maximumSize))
-        {
-            return false;
-        }
-    }
-    if (!schema.allowedValues.empty())
-    {
-        const auto* text = std::get_if<std::string>(&value.data);
-        if (text == nullptr
-            || std::find(
-                schema.allowedValues.begin(),
-                schema.allowedValues.end(),
-                *text) == schema.allowedValues.end())
-        {
-            return false;
-        }
-    }
-    if (schema.kind == MechanismValueKind::Reference)
-    {
-        const auto* reference = std::get_if<MechanismReference>(&value.data);
-        return reference != nullptr
-            && schema.referenceType
-            && *schema.referenceType
-            && reference->kind == MechanismReferenceKind::StaticDefinition
-            && reference->type == schema.referenceType->value
-            && reference->value != 0;
-    }
-    if (schema.kind == MechanismValueKind::List)
-    {
-        auto* list = std::get_if<MechanismValue::List>(&value.data);
-        if (list == nullptr || schema.listElement == nullptr)
-        {
-            return false;
-        }
-        for (MechanismValue& element : list->MutableItems())
-        {
-            if (!ValidateAndComplete(
-                    *schema.listElement,
-                    element,
-                    depth + 1))
+            if (frame.depth > kMaximumStaticDefinitionDepth
+                || !MatchesKind(spec.kind, current.Kind())) return false;
+            if (const auto number = NumericValue(current))
+                if (!std::isfinite(*number)
+                    || (spec.minimumNumber && *number < *spec.minimumNumber)
+                    || (spec.maximumNumber && *number > *spec.maximumNumber))
+                    return false;
+            if (const auto size = ValueSize(current))
+                if ((spec.minimumSize && *size < *spec.minimumSize)
+                    || (spec.maximumSize && *size > *spec.maximumSize))
+                    return false;
+            if (!spec.allowedValues.empty())
             {
-                return false;
+                const auto* text = std::get_if<std::string>(&current.data);
+                if (!text || std::find(spec.allowedValues.begin(),
+                        spec.allowedValues.end(), *text)
+                        == spec.allowedValues.end()) return false;
             }
-        }
-    }
-    if (schema.kind == MechanismValueKind::Object)
-    {
-        auto* object = std::get_if<MechanismValue::Object>(&value.data);
-        if (object == nullptr)
-        {
-            return false;
-        }
-        for (auto& entry : object->MutableItems())
-        {
-            const StaticDefinitionFieldSchema* field = FindField(
-                schema,
-                entry.first
-            );
-            if (field == nullptr
-                || !ValidateAndComplete(
-                    field->value,
-                    entry.second,
-                    depth + 1))
+            if (spec.kind == MechanismValueKind::Reference)
             {
-                return false;
+                const auto* ref = std::get_if<MechanismReference>(&current.data);
+                if (!ref || !spec.referenceType || !*spec.referenceType
+                    || ref->kind != MechanismReferenceKind::StaticDefinition
+                    || ref->type != spec.referenceType->value
+                    || ref->value == 0) return false;
+                pending.pop_back();
+                continue;
             }
-        }
-        for (const StaticDefinitionFieldSchema& field : schema.objectFields)
-        {
-            if (object->find(field.name) != object->end())
+            if (spec.kind == MechanismValueKind::List)
             {
+                if (!std::get_if<MechanismValue::List>(&current.data)
+                    || !spec.listElement) return false;
+            }
+            if (spec.kind == MechanismValueKind::Object)
+            {
+                const auto* object = std::get_if<MechanismValue::Object>(&current.data);
+                if (!object) return false;
+                for (const auto& item : *object)
+                    frame.keys.push_back(item.first);
+            }
+            if (spec.kind != MechanismValueKind::List
+                && spec.kind != MechanismValueKind::Object)
+            {
+                pending.pop_back();
+                continue;
+            }
+            frame.phase = Frame::Phase::Children;
+        }
+        if (frame.phase == Frame::Phase::Children)
+        {
+            if (spec.kind == MechanismValueKind::List)
+            {
+                auto& list = std::get<MechanismValue::List>(current.data);
+                if (frame.next == list.size())
+                {
+                    pending.pop_back();
+                    continue;
+                }
+                const std::size_t next = frame.next++;
+                const auto level = frame.depth + 1;
+                pending.push_back({Frame::Phase::Enter, spec.listElement.get(),
+                    &list[next], level});
+                continue;
+            }
+            auto& object = std::get<MechanismValue::Object>(current.data);
+            if (frame.next < frame.keys.size())
+            {
+                const auto& key = frame.keys[frame.next++];
+                const auto* field = FindField(spec, key);
+                if (!field) return false;
+                auto* child = object.Mutable(key);
+                if (!child) return false;
+                const auto level = frame.depth + 1;
+                pending.push_back({Frame::Phase::Enter, &field->value,
+                    child, level});
+                continue;
+            }
+            frame.phase = Frame::Phase::Defaults;
+            frame.next = 0;
+        }
+        if (frame.phase == Frame::Phase::Defaults)
+        {
+            auto& object = std::get<MechanismValue::Object>(current.data);
+            if (frame.completing)
+            {
+                const auto& field = spec.objectFields[frame.next];
+                object.emplace(field.name, std::move(*frame.completing));
+                frame.completing.reset();
+                ++frame.next;
+                continue;
+            }
+            if (frame.next == spec.objectFields.size())
+            {
+                pending.pop_back();
+                continue;
+            }
+            const auto& field = spec.objectFields[frame.next];
+            if (object.find(field.name) != object.end())
+            {
+                ++frame.next;
                 continue;
             }
             if (field.defaultValue)
             {
-                MechanismValue completed = *field.defaultValue;
-                if (!ValidateAndComplete(
-                        field.value,
-                        completed,
-                        depth + 1))
-                {
-                    return false;
-                }
-                object->emplace(field.name, std::move(completed));
+                frame.completing = std::make_unique<MechanismValue>(
+                    *field.defaultValue);
+                const std::size_t level = frame.depth + 1;
+                pending.push_back({Frame::Phase::Enter, &field.value,
+                    frame.completing.get(), level});
+                continue;
             }
-            else if (field.required)
-            {
-                return false;
-            }
+            if (field.required) return false;
+            ++frame.next;
         }
     }
     return true;
@@ -186,69 +218,83 @@ bool ValidValueSchema(
     std::size_t depth
 )
 {
-    if (depth > kMaximumStaticDefinitionDepth)
+    struct Frame
     {
-        return false;
-    }
-    const bool numeric = schema.kind == MechanismValueKind::Integer
-        || schema.kind == MechanismValueKind::Decimal;
-    const bool sized = schema.kind == MechanismValueKind::String
-        || schema.kind == MechanismValueKind::List
-        || schema.kind == MechanismValueKind::Object;
-    if (((schema.minimumNumber || schema.maximumNumber) && !numeric)
-        || ((schema.minimumSize || schema.maximumSize) && !sized)
-        || (schema.minimumNumber && !std::isfinite(*schema.minimumNumber))
-        || (schema.maximumNumber && !std::isfinite(*schema.maximumNumber))
-        || (schema.minimumNumber && schema.maximumNumber
-            && *schema.minimumNumber > *schema.maximumNumber)
-        || (schema.minimumSize && schema.maximumSize
-            && *schema.minimumSize > *schema.maximumSize)
-        || (schema.kind == MechanismValueKind::Reference
-            && (!schema.referenceType || !*schema.referenceType))
-        || (schema.kind != MechanismValueKind::Reference
-            && schema.referenceType)
-        || (schema.kind == MechanismValueKind::List
-            && schema.listElement == nullptr)
-        || (schema.kind != MechanismValueKind::List
-            && schema.listElement != nullptr)
-        || (schema.kind != MechanismValueKind::Object
-            && !schema.objectFields.empty())
-        || (!schema.allowedValues.empty()
-            && schema.kind != MechanismValueKind::String))
+        const StaticDefinitionValueSchema* schema;
+        std::size_t depth;
+        bool entered = false;
+        bool listDone = false;
+        bool waitingField = false;
+        std::size_t next = 0;
+        std::set<std::string> names;
+    };
+    std::vector<Frame> pending{{&schema, depth}};
+    while (!pending.empty())
     {
-        return false;
-    }
-    if (schema.listElement
-        && !ValidValueSchema(*schema.listElement, depth + 1))
-    {
-        return false;
-    }
-    std::set<std::string> allowedValues;
-    for (const std::string& value : schema.allowedValues)
-    {
-        if (!allowedValues.emplace(value).second)
+        Frame& frame = pending.back();
+        const auto& spec = *frame.schema;
+        if (!frame.entered)
         {
-            return false;
-        }
-    }
-    std::set<std::string> names;
-    for (const StaticDefinitionFieldSchema& field : schema.objectFields)
-    {
-        if (!IsValidMechanismSymbol(field.name)
-            || field.name != NormalizeMechanismSymbol(field.name)
-            || !names.emplace(field.name).second
-            || !ValidValueSchema(field.value, depth + 1))
-        {
-            return false;
-        }
-        if (field.defaultValue)
-        {
-            MechanismValue value = *field.defaultValue;
-            if (!ValidateAndComplete(field.value, value, depth + 1))
-            {
+            if (frame.depth > kMaximumStaticDefinitionDepth) return false;
+            const bool numeric = spec.kind == MechanismValueKind::Integer
+                || spec.kind == MechanismValueKind::Decimal;
+            const bool sized = spec.kind == MechanismValueKind::String
+                || spec.kind == MechanismValueKind::List
+                || spec.kind == MechanismValueKind::Object;
+            if (((spec.minimumNumber || spec.maximumNumber) && !numeric)
+                || ((spec.minimumSize || spec.maximumSize) && !sized)
+                || (spec.minimumNumber && !std::isfinite(*spec.minimumNumber))
+                || (spec.maximumNumber && !std::isfinite(*spec.maximumNumber))
+                || (spec.minimumNumber && spec.maximumNumber
+                    && *spec.minimumNumber > *spec.maximumNumber)
+                || (spec.minimumSize && spec.maximumSize
+                    && *spec.minimumSize > *spec.maximumSize)
+                || (spec.kind == MechanismValueKind::Reference
+                    && (!spec.referenceType || !*spec.referenceType))
+                || (spec.kind != MechanismValueKind::Reference && spec.referenceType)
+                || (spec.kind == MechanismValueKind::List && !spec.listElement)
+                || (spec.kind != MechanismValueKind::List && spec.listElement)
+                || (spec.kind != MechanismValueKind::Object && !spec.objectFields.empty())
+                || (!spec.allowedValues.empty() && spec.kind != MechanismValueKind::String))
                 return false;
+            std::set<std::string> allowed;
+            for (const auto& text : spec.allowedValues)
+                if (!allowed.emplace(text).second) return false;
+            frame.entered = true;
+        }
+        if (!frame.listDone)
+        {
+            frame.listDone = true;
+            if (spec.listElement)
+            {
+                pending.push_back({spec.listElement.get(), frame.depth + 1});
+                continue;
             }
         }
+        if (frame.waitingField)
+        {
+            const auto& field = spec.objectFields[frame.next];
+            if (field.defaultValue)
+            {
+                MechanismValue completed = *field.defaultValue;
+                if (!ValidateAndComplete(field.value, completed, frame.depth + 1))
+                    return false;
+            }
+            frame.waitingField = false;
+            ++frame.next;
+            continue;
+        }
+        if (frame.next == spec.objectFields.size())
+        {
+            pending.pop_back();
+            continue;
+        }
+        const auto& field = spec.objectFields[frame.next];
+        if (!IsValidMechanismSymbol(field.name)
+            || field.name != NormalizeMechanismSymbol(field.name)
+            || !frame.names.emplace(field.name).second) return false;
+        frame.waitingField = true;
+        pending.push_back({&field.value, frame.depth + 1});
     }
     return true;
 }

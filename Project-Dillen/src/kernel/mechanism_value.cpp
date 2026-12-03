@@ -80,8 +80,42 @@ bool operator==(
     const MechanismValue& second
 )
 {
-    return first.data == second.data;
+    // PersistentMap/List operator== delegates to MechanismValue equality;
+    // comparing the variant directly recursively enters every nested value.
+    using Pair = std::pair<const MechanismValue*, const MechanismValue*>;
+    std::vector<Pair> pending{{&first, &second}};
+    while (!pending.empty())
+    {
+        const auto [left, right] = pending.back();
+        pending.pop_back();
+        if (left->data.index() != right->data.index()) return false;
+        if (const auto* list = std::get_if<MechanismValue::List>(&left->data))
+        {
+            const auto& other = std::get<MechanismValue::List>(right->data);
+            if (list->size() != other.size()) return false;
+            for (std::size_t index = list->size(); index-- > 0;)
+                pending.emplace_back(&(*list)[index], &other[index]);
+        }
+        else if (const auto* object = std::get_if<MechanismValue::Object>(&left->data))
+        {
+            const auto& other = std::get<MechanismValue::Object>(right->data);
+            if (object->size() != other.size()) return false;
+            auto a = object->rbegin();
+            auto b = other.rbegin();
+            for (; a != object->rend(); ++a, ++b)
+            {
+                if (a->first != b->first) return false;
+                pending.emplace_back(&a->second, &b->second);
+            }
+        }
+        else if (left->data != right->data)
+        {
+            return false;
+        }
+    }
+    return true;
 }
+
 
 bool operator!=(
     const MechanismValue& first,

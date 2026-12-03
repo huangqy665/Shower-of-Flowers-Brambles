@@ -84,43 +84,60 @@ void MeasureString(const std::string& value, WorldMemorySection& section, bool s
     Add(section.stringCapacityBytes, static_cast<std::uint64_t>(value.capacity()) + 1, shared);
 }
 
-void MeasureValue(const kernel::MechanismValue& value, WorldMemorySection& section, bool shared,
-    std::uint64_t depth = 0)
+void MeasureValue(const kernel::MechanismValue& value,
+    WorldMemorySection& section, bool shared, std::uint64_t depth = 0)
 {
-    ++section.valueCount;
-    ++section.valueKinds[static_cast<std::size_t>(value.Kind())];
-    section.maximumValueDepth = std::max(section.maximumValueDepth, depth);
-    if (const auto* text = std::get_if<std::string>(&value.data))
+    struct Work
     {
-        MeasureString(*text, section, shared);
-    }
-    else if (const auto* list = std::get_if<kernel::MechanismValue::List>(&value.data))
+        const kernel::MechanismValue* value;
+        bool shared;
+        std::uint64_t depth;
+    };
+    std::vector<Work> pending{{&value, shared, depth}};
+    while (!pending.empty())
     {
-        section.listElements += list->size();
-        if (list->empty()) ++section.emptyLists;
-        // A buffer reachable from another version is shared storage.
-        const bool bufferShared = shared || list->StorageUseCount() > 1;
-        Add(section.valueCapacityBytes, CapacityBytes(*list, section), bufferShared);
-        for (const auto& element : *list) MeasureValue(element, section, bufferShared, depth + 1);
-    }
-    else if (const auto* object = std::get_if<kernel::MechanismValue::Object>(&value.data))
-    {
-        section.objectMembers += object->size();
-        if (object->empty()) ++section.emptyObjects;
-        ++section.standardMapCount;
-        if (object->empty()) ++section.emptyStandardMaps;
-        section.standardMapEntries += object->size();
-        // Node sizes are exact here; a node another version also reaches is
-        // shared, together with everything below it.
-        object->InspectStorage([&](const auto& member, const kernel::PersistentStorageVisit& node) {
-            const bool memberShared = shared || node.shared;
-            Add(section.standardMapOverheadEstimateBytes, node.bytes - sizeof(member), memberShared);
-            Add(section.objectEntryBytes, sizeof(member), memberShared);
-            MeasureString(member.first, section, memberShared);
-            MeasureValue(member.second, section, memberShared, depth + 1);
-        });
+        const Work work = pending.back();
+        pending.pop_back();
+        ++section.valueCount;
+        ++section.valueKinds[static_cast<std::size_t>(work.value->Kind())];
+        section.maximumValueDepth = std::max(
+            section.maximumValueDepth, work.depth);
+        if (const auto* text = std::get_if<std::string>(&work.value->data))
+        {
+            MeasureString(*text, section, work.shared);
+        }
+        else if (const auto* list =
+            std::get_if<kernel::MechanismValue::List>(&work.value->data))
+        {
+            section.listElements += list->size();
+            if (list->empty()) ++section.emptyLists;
+            const bool bufferShared = work.shared || list->StorageUseCount() > 1;
+            Add(section.valueCapacityBytes, CapacityBytes(*list, section), bufferShared);
+            for (auto it = list->rbegin(); it != list->rend(); ++it)
+                pending.push_back({&*it, bufferShared, work.depth + 1});
+        }
+        else if (const auto* object =
+            std::get_if<kernel::MechanismValue::Object>(&work.value->data))
+        {
+            section.objectMembers += object->size();
+            if (object->empty()) ++section.emptyObjects;
+            ++section.standardMapCount;
+            if (object->empty()) ++section.emptyStandardMaps;
+            section.standardMapEntries += object->size();
+            object->InspectStorage([&](const auto& member,
+                const kernel::PersistentStorageVisit& node)
+            {
+                const bool memberShared = work.shared || node.shared;
+                Add(section.standardMapOverheadEstimateBytes,
+                    node.bytes - sizeof(member), memberShared);
+                Add(section.objectEntryBytes, sizeof(member), memberShared);
+                MeasureString(member.first, section, memberShared);
+                pending.push_back({&member.second, memberShared, work.depth + 1});
+            });
+        }
     }
 }
+
 
 void MeasureValues(const std::vector<kernel::MechanismValue>& values,
     WorldMemorySection& section, bool shared)

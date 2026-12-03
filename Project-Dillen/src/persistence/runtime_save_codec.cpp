@@ -5,6 +5,7 @@
 #include <limits>
 #include <type_traits>
 #include <utility>
+#include <vector>
 #include <variant>
 
 namespace dillen::persistence {
@@ -490,69 +491,98 @@ bool WriteValue(
     std::size_t depth = 0
 )
 {
-    if (depth > kMaximumValueDepth)
+    // Same preorder wire format as the recursive version: discriminator,
+    // container count, then items (object key before each value).
+    struct Frame
     {
-        return false;
-    }
-    writer.U8(static_cast<std::uint8_t>(value.Kind()));
-    switch (value.Kind())
+        const kernel::MechanismValue* value;
+        std::size_t depth;
+        bool entered = false;
+        std::size_t next = 0;
+        kernel::MechanismValue::Object::const_iterator objectNext;
+    };
+    std::vector<Frame> pending{{&value, depth}};
+    while (!pending.empty())
     {
-    case kernel::MechanismValueKind::Null:
-        return true;
-    case kernel::MechanismValueKind::Boolean:
-        writer.Boolean(std::get<bool>(value.data));
-        return true;
-    case kernel::MechanismValueKind::Integer:
-        writer.I64(std::get<std::int64_t>(value.data));
-        return true;
-    case kernel::MechanismValueKind::Decimal:
-        writer.Double(std::get<double>(value.data));
-        return true;
-    case kernel::MechanismValueKind::String:
-        return writer.String(std::get<std::string>(value.data));
-    case kernel::MechanismValueKind::Reference:
-        WriteReference(
-            writer,
-            std::get<kernel::MechanismReference>(value.data)
-        );
-        return true;
-    case kernel::MechanismValueKind::List:
-    {
-        const auto& list = std::get<kernel::MechanismValue::List>(value.data);
-        if (!writer.Count(list.size()))
+        Frame& frame = pending.back();
+        const auto kind = frame.value->Kind();
+        if (!frame.entered)
         {
-            return false;
-        }
-        for (const kernel::MechanismValue& item : list)
-        {
-            if (!WriteValue(writer, item, depth + 1))
+            if (frame.depth > kMaximumValueDepth) return false;
+            writer.U8(static_cast<std::uint8_t>(kind));
+            frame.entered = true;
+            switch (kind)
             {
+            case kernel::MechanismValueKind::Null:
+                pending.pop_back();
+                continue;
+            case kernel::MechanismValueKind::Boolean:
+                writer.Boolean(std::get<bool>(frame.value->data));
+                pending.pop_back();
+                continue;
+            case kernel::MechanismValueKind::Integer:
+                writer.I64(std::get<std::int64_t>(frame.value->data));
+                pending.pop_back();
+                continue;
+            case kernel::MechanismValueKind::Decimal:
+                writer.Double(std::get<double>(frame.value->data));
+                pending.pop_back();
+                continue;
+            case kernel::MechanismValueKind::String:
+                if (!writer.String(std::get<std::string>(frame.value->data)))
+                    return false;
+                pending.pop_back();
+                continue;
+            case kernel::MechanismValueKind::Reference:
+                WriteReference(writer, std::get<kernel::MechanismReference>(
+                    frame.value->data));
+                pending.pop_back();
+                continue;
+            case kernel::MechanismValueKind::List:
+                if (!writer.Count(std::get<kernel::MechanismValue::List>(
+                        frame.value->data).size())) return false;
+                break;
+            case kernel::MechanismValueKind::Object:
+            {
+                const auto& object = std::get<kernel::MechanismValue::Object>(
+                    frame.value->data);
+                if (!writer.Count(object.size())) return false;
+                frame.objectNext = object.begin();
+                break;
+            }
+            default:
                 return false;
             }
         }
-        return true;
-    }
-    case kernel::MechanismValueKind::Object:
-    {
-        const auto& object = std::get<kernel::MechanismValue::Object>(
-            value.data
-        );
-        if (!writer.Count(object.size()))
+        if (kind == kernel::MechanismValueKind::List)
         {
-            return false;
-        }
-        for (const auto& item : object)
-        {
-            if (!writer.String(item.first)
-                || !WriteValue(writer, item.second, depth + 1))
+            const auto& list = std::get<kernel::MechanismValue::List>(
+                frame.value->data);
+            if (frame.next == list.size())
             {
-                return false;
+                pending.pop_back();
+                continue;
             }
+            const auto* child = &list[frame.next++];
+            const std::size_t childDepth = frame.depth + 1;
+            pending.push_back({child, childDepth});
         }
-        return true;
+        else
+        {
+            const auto& object = std::get<kernel::MechanismValue::Object>(
+                frame.value->data);
+            if (frame.objectNext == object.end())
+            {
+                pending.pop_back();
+                continue;
+            }
+            const auto& item = *frame.objectNext++;
+            if (!writer.String(item.first)) return false;
+            const std::size_t childDepth = frame.depth + 1;
+            pending.push_back({&item.second, childDepth});
+        }
     }
-    }
-    return false;
+    return true;
 }
 
 bool ReadValue(
@@ -561,117 +591,123 @@ bool ReadValue(
     std::size_t depth = 0
 )
 {
-    if (depth > kMaximumValueDepth)
+    // A completed child is moved into its parent only after successfully
+    // decoding the entire child. The caller's value is changed only on success.
+    struct Frame
     {
-        return false;
-    }
-    std::uint8_t kind = 0;
-    if (!reader.U8(kind)
-        || kind > static_cast<std::uint8_t>(
-            kernel::MechanismValueKind::Object))
-    {
-        return false;
-    }
-    switch (static_cast<kernel::MechanismValueKind>(kind))
-    {
-    case kernel::MechanismValueKind::Null:
-        value = {};
-        return true;
-    case kernel::MechanismValueKind::Boolean:
-    {
-        bool stored = false;
-        if (!reader.Boolean(stored))
-        {
-            return false;
-        }
-        value = kernel::MechanismValue(stored);
-        return true;
-    }
-    case kernel::MechanismValueKind::Integer:
-    {
-        std::int64_t stored = 0;
-        if (!reader.I64(stored))
-        {
-            return false;
-        }
-        value = kernel::MechanismValue(stored);
-        return true;
-    }
-    case kernel::MechanismValueKind::Decimal:
-    {
-        double stored = 0.0;
-        if (!reader.Double(stored))
-        {
-            return false;
-        }
-        value = kernel::MechanismValue(stored);
-        return true;
-    }
-    case kernel::MechanismValueKind::String:
-    {
-        std::string stored;
-        if (!reader.String(stored))
-        {
-            return false;
-        }
-        value = kernel::MechanismValue(std::move(stored));
-        return true;
-    }
-    case kernel::MechanismValueKind::Reference:
-    {
-        kernel::MechanismReference stored;
-        if (!ReadReference(reader, stored))
-        {
-            return false;
-        }
-        value = kernel::MechanismValue(stored);
-        return true;
-    }
-    case kernel::MechanismValueKind::List:
-    {
-        std::uint32_t count = 0;
-        if (!reader.Count(count))
-        {
-            return false;
-        }
+        kernel::MechanismValueKind kind;
+        std::size_t depth;
+        std::uint32_t count;
+        std::uint32_t next = 0;
         kernel::MechanismValue::List list;
-        list.reserve(count);
-        for (std::uint32_t index = 0; index < count; ++index)
-        {
-            kernel::MechanismValue item;
-            if (!ReadValue(reader, item, depth + 1))
-            {
-                return false;
-            }
-            list.push_back(std::move(item));
-        }
-        value = kernel::MechanismValue(std::move(list));
-        return true;
-    }
-    case kernel::MechanismValueKind::Object:
-    {
-        std::uint32_t count = 0;
-        if (!reader.Count(count))
-        {
-            return false;
-        }
         kernel::MechanismValue::Object object;
-        for (std::uint32_t index = 0; index < count; ++index)
+        std::string key;
+    };
+    std::vector<Frame> pending;
+    std::optional<kernel::MechanismValue> completed;
+
+    const auto beginValue = [&](std::size_t level) -> bool
+    {
+        if (level > kMaximumValueDepth) return false;
+        std::uint8_t raw = 0;
+        if (!reader.U8(raw)
+            || raw > static_cast<std::uint8_t>(
+                kernel::MechanismValueKind::Object)) return false;
+        const auto kind = static_cast<kernel::MechanismValueKind>(raw);
+        switch (kind)
         {
-            std::string key;
-            kernel::MechanismValue item;
-            if (!reader.String(key)
-                || !ReadValue(reader, item, depth + 1)
-                || !object.emplace(std::move(key), std::move(item)).second)
+        case kernel::MechanismValueKind::Null:
+            completed.emplace();
+            return true;
+        case kernel::MechanismValueKind::Boolean:
+        {
+            bool stored = false;
+            if (!reader.Boolean(stored)) return false;
+            completed.emplace(stored);
+            return true;
+        }
+        case kernel::MechanismValueKind::Integer:
+        {
+            std::int64_t stored = 0;
+            if (!reader.I64(stored)) return false;
+            completed.emplace(stored);
+            return true;
+        }
+        case kernel::MechanismValueKind::Decimal:
+        {
+            double stored = 0.0;
+            if (!reader.Double(stored)) return false;
+            completed.emplace(stored);
+            return true;
+        }
+        case kernel::MechanismValueKind::String:
+        {
+            std::string stored;
+            if (!reader.String(stored)) return false;
+            completed.emplace(std::move(stored));
+            return true;
+        }
+        case kernel::MechanismValueKind::Reference:
+        {
+            kernel::MechanismReference stored;
+            if (!ReadReference(reader, stored)) return false;
+            completed.emplace(stored);
+            return true;
+        }
+        case kernel::MechanismValueKind::List:
+        case kernel::MechanismValueKind::Object:
+        {
+            std::uint32_t count = 0;
+            if (!reader.Count(count)) return false;
+            Frame frame{kind, level, count};
+            if (kind == kernel::MechanismValueKind::List)
+                frame.list.reserve(count);
+            pending.push_back(std::move(frame));
+            return true;
+        }
+        }
+        return false;
+    };
+
+    if (!beginValue(depth)) return false;
+    while (true)
+    {
+        if (completed)
+        {
+            if (pending.empty())
+            {
+                value = std::move(*completed);
+                return true;
+            }
+            Frame& frame = pending.back();
+            if (frame.kind == kernel::MechanismValueKind::List)
+            {
+                frame.list.push_back(std::move(*completed));
+            }
+            else if (!frame.object.emplace(
+                    std::move(frame.key), std::move(*completed)).second)
             {
                 return false;
             }
+            completed.reset();
         }
-        value = kernel::MechanismValue(std::move(object));
-        return true;
+
+        Frame& frame = pending.back();
+        if (frame.next == frame.count)
+        {
+            if (frame.kind == kernel::MechanismValueKind::List)
+                completed.emplace(std::move(frame.list));
+            else
+                completed.emplace(std::move(frame.object));
+            pending.pop_back();
+            continue;
+        }
+        if (frame.kind == kernel::MechanismValueKind::Object
+            && !reader.String(frame.key)) return false;
+        const std::size_t childDepth = frame.depth + 1;
+        ++frame.next;
+        if (!beginValue(childDepth)) return false;
     }
-    }
-    return false;
 }
 
 template <class Values>

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <utility>
+#include <vector>
 
 namespace dillen::kernel {
 
@@ -34,65 +35,48 @@ void ValidateReferences(
     std::size_t depth
 )
 {
-    if (depth > kMaximumStaticDefinitionDepth)
+    struct Work
     {
-        return;
-    }
-    if (const auto* reference = std::get_if<MechanismReference>(&value.data))
+        const MechanismValue* value;
+        std::string path;
+        std::size_t depth;
+    };
+    std::vector<Work> pending{{&value, path, depth}};
+    while (!pending.empty())
     {
-        const StaticDefinition* target = registry.Find(
-            StaticDefinitionId{reference->value}
-        );
-        if (target == nullptr)
+        Work work = std::move(pending.back());
+        pending.pop_back();
+        if (work.depth > kMaximumStaticDefinitionDepth) continue;
+        if (const auto* ref = std::get_if<MechanismReference>(&work.value->data))
         {
-            report.issues.push_back({
-                StaticDefinitionFreezeIssueCode::ReferenceMissing,
-                owner,
-                path,
-                StaticDefinitionId{reference->value}
-            });
+            const StaticDefinition* target = registry.Find(
+                StaticDefinitionId{ref->value});
+            if (!target)
+                report.issues.push_back({
+                    StaticDefinitionFreezeIssueCode::ReferenceMissing,
+                    owner, work.path, StaticDefinitionId{ref->value}});
+            else if (target->type.value != ref->type)
+                report.issues.push_back({
+                    StaticDefinitionFreezeIssueCode::ReferenceTypeMismatch,
+                    owner, work.path, target->id});
         }
-        else if (target->type.value != reference->type)
+        else if (const auto* list =
+            std::get_if<MechanismValue::List>(&work.value->data))
         {
-            report.issues.push_back({
-                StaticDefinitionFreezeIssueCode::ReferenceTypeMismatch,
-                owner,
-                path,
-                target->id
-            });
+            for (std::size_t index = list->size(); index-- > 0;)
+                pending.push_back({&(*list)[index],
+                    work.path + "[" + std::to_string(index) + "]", work.depth + 1});
         }
-        return;
-    }
-    if (const auto* list = std::get_if<MechanismValue::List>(&value.data))
-    {
-        for (std::size_t index = 0; index < list->size(); ++index)
+        else if (const auto* object =
+            std::get_if<MechanismValue::Object>(&work.value->data))
         {
-            ValidateReferences(
-                (*list)[index],
-                registry,
-                owner,
-                path + "[" + std::to_string(index) + "]",
-                report,
-                depth + 1
-            );
-        }
-        return;
-    }
-    if (const auto* object = std::get_if<MechanismValue::Object>(&value.data))
-    {
-        for (const auto& entry : *object)
-        {
-            ValidateReferences(
-                entry.second,
-                registry,
-                owner,
-                path + "." + entry.first,
-                report,
-                depth + 1
-            );
+            for (auto it = object->rbegin(); it != object->rend(); ++it)
+                pending.push_back({&it->second, work.path + "." + it->first,
+                    work.depth + 1});
         }
     }
 }
+
 
 }
 

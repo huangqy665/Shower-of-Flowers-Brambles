@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <map>
 #include <utility>
+#include <vector>
 
 namespace dillen::kernel {
 
@@ -51,135 +52,106 @@ bool Resolve(
     std::size_t depth
 )
 {
-    const auto iterator = entries.find(id);
-    if (iterator == entries.end())
+    struct Frame
     {
-        return false;
-    }
-    ResolveEntry& entry = iterator->second;
-    if (entry.state == ResolveState::Done)
-    {
-        return true;
-    }
-    if (entry.state == ResolveState::Failed)
-    {
-        return false;
-    }
-    if (entry.state == ResolveState::Active)
-    {
-        AddIssue(
-            report,
-            StaticDefinitionCompositionIssueCode::BaseCycle,
-            id,
-            entry.draft->base
-        );
-        entry.state = ResolveState::Failed;
-        return false;
-    }
+        StaticDefinitionId id;
+        std::size_t depth;
+        bool entered = false;
+    };
+    std::vector<Frame> pending{{id, depth, false}};
 
-    // Stack safety only. This can never reject content the chain-depth check
-    // below would have accepted: the walk recurses at most as far as the true
-    // chain depth, so reaching this limit means that depth is at least the
-    // limit too. Both report the same thing for the same reason.
-    if (depth >= kMaximumStaticDefinitionBaseDepth)
+    const auto fail = [&]() -> bool
     {
-        AddIssue(
-            report,
-            StaticDefinitionCompositionIssueCode::BaseChainTooDeep,
-            id,
-            entry.draft->base
-        );
-        entry.state = ResolveState::Failed;
+        // Match the recursive unwinding contract: ancestors of a failed base
+        // are marked Failed, not left indefinitely Active.
+        for (const Frame& frame : pending)
+            if (auto found = entries.find(frame.id); found != entries.end())
+                found->second.state = ResolveState::Failed;
         return false;
-    }
+    };
 
-    entry.state = ResolveState::Active;
-    const StaticDefinitionDraft& draft = *entry.draft;
-    if (!draft.base)
+    while (!pending.empty())
     {
-        entry.fields = draft.definition.fields;
-        entry.chainDepth = 0;
+        Frame& frame = pending.back();
+        const auto found = entries.find(frame.id);
+        if (found == entries.end()) return fail();
+        ResolveEntry& entry = found->second;
+
+        if (!frame.entered)
+        {
+            if (entry.state == ResolveState::Done)
+            {
+                pending.pop_back();
+                continue;
+            }
+            if (entry.state == ResolveState::Failed) return fail();
+            if (entry.state == ResolveState::Active)
+            {
+                AddIssue(report, StaticDefinitionCompositionIssueCode::BaseCycle,
+                    frame.id, entry.draft->base);
+                return fail();
+            }
+            if (frame.depth >= kMaximumStaticDefinitionBaseDepth)
+            {
+                AddIssue(report, StaticDefinitionCompositionIssueCode::BaseChainTooDeep,
+                    frame.id, entry.draft->base);
+                return fail();
+            }
+            entry.state = ResolveState::Active;
+            frame.entered = true;
+            const auto& draft = *entry.draft;
+            if (!draft.base)
+            {
+                entry.fields = draft.definition.fields;
+                entry.chainDepth = 0;
+                entry.state = ResolveState::Done;
+                pending.pop_back();
+                continue;
+            }
+            const auto base = entries.find(draft.base);
+            if (base == entries.end())
+            {
+                AddIssue(report, StaticDefinitionCompositionIssueCode::BaseMissing,
+                    frame.id, draft.base);
+                return fail();
+            }
+            const auto& baseDefinition = base->second.draft->definition;
+            if (baseDefinition.type != draft.definition.type)
+            {
+                AddIssue(report, StaticDefinitionCompositionIssueCode::BaseTypeMismatch,
+                    frame.id, draft.base);
+                return fail();
+            }
+            if (baseDefinition.schemaVersion != draft.definition.schemaVersion)
+            {
+                AddIssue(report, StaticDefinitionCompositionIssueCode::BaseSchemaVersionMismatch,
+                    frame.id, draft.base);
+                return fail();
+            }
+            pending.push_back({draft.base, frame.depth + 1, false});
+            continue;
+        }
+
+        const auto& draft = *entry.draft;
+        const ResolveEntry& base = entries.find(draft.base)->second;
+        if (base.state != ResolveState::Done) return fail();
+        entry.chainDepth = base.chainDepth + 1u;
+        if (entry.chainDepth >= kMaximumStaticDefinitionBaseDepth)
+        {
+            AddIssue(report, StaticDefinitionCompositionIssueCode::BaseChainTooDeep,
+                frame.id, draft.base);
+            return fail();
+        }
+        std::map<std::string, MechanismValue> merged = base.fields;
+        for (const auto& field : draft.definition.fields)
+            merged[field.first] = field.second;
+        entry.fields = std::move(merged);
         entry.state = ResolveState::Done;
-        return true;
+        pending.pop_back();
     }
-
-    const auto baseIterator = entries.find(draft.base);
-    if (baseIterator == entries.end())
-    {
-        AddIssue(
-            report,
-            StaticDefinitionCompositionIssueCode::BaseMissing,
-            id,
-            draft.base
-        );
-        entry.state = ResolveState::Failed;
-        return false;
-    }
-    // A base of another type would be validated against a different Schema,
-    // so its fields cannot be known to fit here; a base at another schema
-    // version would leave the merged result belonging to neither. Both are
-    // rejected rather than coerced. Requiring equality can be relaxed later
-    // if a real case appears -- allowing it now could never be tightened.
-    const StaticDefinition& baseDefinition = baseIterator->second.draft
-        ->definition;
-    if (baseDefinition.type != draft.definition.type)
-    {
-        AddIssue(
-            report,
-            StaticDefinitionCompositionIssueCode::BaseTypeMismatch,
-            id,
-            draft.base
-        );
-        entry.state = ResolveState::Failed;
-        return false;
-    }
-    if (baseDefinition.schemaVersion != draft.definition.schemaVersion)
-    {
-        AddIssue(
-            report,
-            StaticDefinitionCompositionIssueCode::BaseSchemaVersionMismatch,
-            id,
-            draft.base
-        );
-        entry.state = ResolveState::Failed;
-        return false;
-    }
-    if (!Resolve(draft.base, entries, report, depth + 1))
-    {
-        entry.state = ResolveState::Failed;
-        return false;
-    }
-
-    // The real limit, and the one an author sees: this entry's distance to the
-    // root of its chain. Measuring the content rather than the walk is what
-    // keeps the answer the same whichever draft the caller happened to resolve
-    // first -- renaming a Definition must not decide whether its hierarchy
-    // compiles.
-    const ResolveEntry& baseEntry = entries.find(draft.base)->second;
-    entry.chainDepth = baseEntry.chainDepth + 1u;
-    if (entry.chainDepth >= kMaximumStaticDefinitionBaseDepth)
-    {
-        AddIssue(
-            report,
-            StaticDefinitionCompositionIssueCode::BaseChainTooDeep,
-            id,
-            draft.base
-        );
-        entry.state = ResolveState::Failed;
-        return false;
-    }
-
-    // The merge itself. Start from the base's already-merged fields, then let
-    // every field the child declares replace its entry outright.
-    std::map<std::string, MechanismValue> merged = baseEntry.fields;
-    for (const auto& field : draft.definition.fields)
-    {
-        merged[field.first] = field.second;
-    }
-    entry.fields = std::move(merged);
-    entry.state = ResolveState::Done;
     return true;
 }
+
 
 }
 

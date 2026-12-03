@@ -5,6 +5,7 @@
 #include <set>
 #include <stdexcept>
 #include <utility>
+#include <vector>
 
 namespace dillen::world {
 
@@ -137,48 +138,72 @@ bool ValidateCallReferences(
     std::size_t depth = 0
 )
 {
-    if (depth > 64) return false;
-    if (const auto* reference = std::get_if<kernel::MechanismReference>(&value.data))
+    struct Work { const kernel::MechanismValue* value; std::size_t depth; };
+    std::vector<Work> pending{{&value, depth}};
+    while (!pending.empty())
     {
-        if (!reference->value || !reference->type) return false;
-        switch (reference->kind)
+        const Work work = pending.back();
+        pending.pop_back();
+        if (work.depth > 64) return false;
+        if (const auto* ref = std::get_if<kernel::MechanismReference>(
+                &work.value->data))
         {
-        case kernel::MechanismReferenceKind::Entity:
+            if (!ref->value || !ref->type) return false;
+            switch (ref->kind)
+            {
+            case kernel::MechanismReferenceKind::Entity:
+            {
+                const auto* entity = entities.Find(kernel::EntityId{ref->value});
+                if (!entity || entity->type.value != ref->type) return false;
+                break;
+            }
+            case kernel::MechanismReferenceKind::MechanismInstance:
+            {
+                const auto* instance = mechanisms.Find(
+                    kernel::MechanismInstanceId{ref->value});
+                if (!instance || instance->type.value != ref->type) return false;
+                break;
+            }
+            case kernel::MechanismReferenceKind::MechanismDefinition:
+                if (!catalog.FindDefinition(kernel::MechanismDefinitionId{ref->value}))
+                    return false;
+                break;
+            case kernel::MechanismReferenceKind::Relation:
+            {
+                const auto* relation = relations.Find(kernel::RelationId{ref->value});
+                if (!relation || relation->type.value != ref->type) return false;
+                break;
+            }
+            case kernel::MechanismReferenceKind::StaticDefinition:
+            {
+                const auto* definition = catalog.FindStaticDefinition(
+                    kernel::StaticDefinitionId{ref->value});
+                if (!definition || definition->type.value != ref->type) return false;
+                break;
+            }
+            case kernel::MechanismReferenceKind::Resource:
+            case kernel::MechanismReferenceKind::Custom:
+                break; // ref->type has already been checked
+            default:
+                return false;
+            }
+        }
+        else if (const auto* list = std::get_if<kernel::MechanismValue::List>(
+                &work.value->data))
         {
-            const auto* entity = entities.Find(kernel::EntityId{reference->value});
-            return entity && (!reference->type || entity->type.value == reference->type);
+            for (auto it = list->rbegin(); it != list->rend(); ++it)
+                pending.push_back({&*it, work.depth + 1});
         }
-        case kernel::MechanismReferenceKind::MechanismInstance:
+        else if (const auto* object = std::get_if<kernel::MechanismValue::Object>(
+                &work.value->data))
         {
-            const auto* instance = mechanisms.Find(kernel::MechanismInstanceId{reference->value});
-            return instance && (!reference->type || instance->type.value == reference->type);
+            for (auto it = object->rbegin(); it != object->rend(); ++it)
+                pending.push_back({&it->second, work.depth + 1});
         }
-        case kernel::MechanismReferenceKind::MechanismDefinition:
-            return catalog.FindDefinition(kernel::MechanismDefinitionId{reference->value}) != nullptr;
-        case kernel::MechanismReferenceKind::Relation:
-        {
-            const auto* relation = relations.Find(kernel::RelationId{reference->value});
-            return relation && (!reference->type || relation->type.value == reference->type);
-        }
-        case kernel::MechanismReferenceKind::StaticDefinition:
-        {
-            const auto* definition = catalog.FindStaticDefinition(kernel::StaticDefinitionId{reference->value});
-            return definition && (!reference->type || definition->type.value == reference->type);
-        }
-        case kernel::MechanismReferenceKind::Resource:
-        case kernel::MechanismReferenceKind::Custom:
-            return reference->type != 0;
-        }
-        return false;
     }
-    if (const auto* list = std::get_if<kernel::MechanismValue::List>(&value.data))
-        for (const auto& member : *list)
-            if (!ValidateCallReferences(member, entities, relations, mechanisms, catalog, depth + 1)) return false;
-    if (const auto* object = std::get_if<kernel::MechanismValue::Object>(&value.data))
-        for (const auto& member : *object)
-            if (!ValidateCallReferences(member.second, entities, relations, mechanisms, catalog, depth + 1)) return false;
     return true;
 }
+
 
 bool IsEntityReferenced(
     kernel::EntityId target,

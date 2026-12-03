@@ -5,8 +5,10 @@
 #include <cmath>
 #include <filesystem>
 #include <regex>
+#include <optional>
 #include <set>
 #include <string_view>
+#include <vector>
 
 #include "file_catalog.hpp"
 #include "source_identity.hpp"
@@ -70,123 +72,194 @@ bool ReadValue(
     std::size_t depth = 0
 )
 {
-    const auto reject = [&](std::string message)
+    using Kind = kernel::MechanismValueKind;
+    using Value = kernel::MechanismValue;
+    struct Frame
+    {
+        const syntax::Node* node;
+        const kernel::StaticDefinitionValueSchema* schema;
+        std::size_t depth;
+        bool entered = false;
+        bool waiting = false;
+        std::size_t next = 0;
+        std::string key;
+        bool collect = false;
+        Value::List list;
+        Value::Object object;
+    };
+    const auto reject = [&](const syntax::Node& at, std::string message)
     {
         diagnostics.Error("native_definition.value_invalid", std::move(message),
-            parser::ConvertSyntaxSpan(node.span));
+            parser::ConvertSyntaxSpan(at.span));
         return false;
     };
-    if (depth > 64) return reject("static value nesting exceeds 64 levels");
-    if (node.kind == syntax::NodeKind::Scalar)
+    std::vector<Frame> pending{{&node, &schema, depth}};
+    std::optional<Value> completed;
+    while (true)
     {
-        const std::string text = Text(node.scalar);
-        std::string_view number = text;
-        if (!number.empty() && number.front() == '+') number.remove_prefix(1);
-        switch (schema.kind)
+        if (completed)
         {
-        case kernel::MechanismValueKind::String:
-            output = kernel::MechanismValue(text);
-            break;
-        case kernel::MechanismValueKind::Boolean:
-            if (text != "yes" && text != "no" && text != "true" && text != "false")
-                return reject("expected a Boolean static value");
-            output = kernel::MechanismValue(text == "yes" || text == "true");
-            break;
-        case kernel::MechanismValueKind::Integer:
-        {
-            std::int64_t value = 0;
-            const auto parsed = std::from_chars(
-                number.data(), number.data() + number.size(), value);
-            if (parsed.ec != std::errc{} || parsed.ptr != number.data() + number.size()
-                || (text.size() > 1 && text.front() == '+' && text[1] == '-'))
-                return reject("expected an Integer static value");
-            output = kernel::MechanismValue(value);
-            break;
+            if (pending.empty())
+            {
+                output = std::move(*completed);
+                return true;
+            }
+            Frame& frame = pending.back();
+            if (!frame.waiting) return false;
+            if (frame.schema->kind == Kind::List)
+            {
+                frame.list.push_back(std::move(*completed));
+            }
+            else if (frame.collect)
+            {
+                frame.object.try_emplace(frame.key, Value(Value::List{}));
+                std::get<Value::List>(frame.object.at(frame.key).data)
+                    .push_back(std::move(*completed));
+            }
+            else
+            {
+                if (!lastWins && frame.object.find(frame.key) != frame.object.end())
+                    return reject(*frame.node, "duplicate static Object field: " + frame.key);
+                frame.object.insert_or_assign(frame.key, std::move(*completed));
+            }
+            ++frame.next;
+            frame.waiting = false;
+            completed.reset();
+            continue;
         }
-        case kernel::MechanismValueKind::Decimal:
+        Frame& frame = pending.back();
+        const auto& spec = *frame.schema;
+        const auto& current = *frame.node;
+        if (!frame.entered)
         {
-            double value = 0;
-            const auto parsed = std::from_chars(
-                number.data(), number.data() + number.size(), value);
-            if (parsed.ec != std::errc{} || parsed.ptr != number.data() + number.size()
-                || !std::isfinite(value)
-                || (text.size() > 1 && text.front() == '+' && text[1] == '-'))
-                return reject("expected a finite Decimal static value");
-            output = kernel::MechanismValue(value);
-            break;
+            if (frame.depth > 64)
+                return reject(current, "static value nesting exceeds 64 levels");
+            if (current.kind == syntax::NodeKind::Scalar)
+            {
+                const std::string text = Text(current.scalar);
+                std::string_view number = text;
+                if (!number.empty() && number.front() == '+') number.remove_prefix(1);
+                Value converted;
+                switch (spec.kind)
+                {
+                case Kind::String:
+                    converted = Value(text);
+                    break;
+                case Kind::Boolean:
+                    if (text != "yes" && text != "no" && text != "true" && text != "false")
+                        return reject(current, "expected a Boolean static value");
+                    converted = Value(text == "yes" || text == "true");
+                    break;
+                case Kind::Integer:
+                {
+                    std::int64_t stored = 0;
+                    const auto parsed = std::from_chars(number.data(),
+                        number.data() + number.size(), stored);
+                    if (parsed.ec != std::errc{}
+                        || parsed.ptr != number.data() + number.size()
+                        || (text.size() > 1 && text.front() == '+' && text[1] == '-'))
+                        return reject(current, "expected an Integer static value");
+                    converted = Value(stored);
+                    break;
+                }
+                case Kind::Decimal:
+                {
+                    double stored = 0;
+                    const auto parsed = std::from_chars(number.data(),
+                        number.data() + number.size(), stored);
+                    if (parsed.ec != std::errc{}
+                        || parsed.ptr != number.data() + number.size()
+                        || !std::isfinite(stored)
+                        || (text.size() > 1 && text.front() == '+' && text[1] == '-'))
+                        return reject(current, "expected a finite Decimal static value");
+                    converted = Value(stored);
+                    break;
+                }
+                case Kind::Reference:
+                {
+                    const auto name = kernel::NormalizeMechanismSymbol(
+                        referencePrefix + text);
+                    if (!spec.referenceType || !kernel::IsValidMechanismSymbol(name))
+                        return reject(current,
+                            "expected a declared static reference type and valid identity");
+                    converted = Value(kernel::MakeStaticDefinitionReference(
+                        *spec.referenceType,
+                        kernel::StableStaticDefinitionId(*spec.referenceType, name)));
+                    break;
+                }
+                case Kind::Null:
+                    if (text != "null") return reject(current, "expected null");
+                    converted = {};
+                    break;
+                default:
+                    return reject(current, "expected a structured static value");
+                }
+                if (!kernel::ValidateAndCompleteStaticDefinitionValue(spec, converted))
+                    return reject(current, "static value violates its Schema");
+                pending.pop_back();
+                completed.emplace(std::move(converted));
+                continue;
+            }
+            if (spec.kind != Kind::Object
+                && !(spec.kind == Kind::List && spec.listElement))
+                return reject(current, "static block does not match its declared type");
+            frame.entered = true;
         }
-        case kernel::MechanismValueKind::Reference:
+        if (frame.next == current.entries.size())
         {
-            const std::string name = kernel::NormalizeMechanismSymbol(referencePrefix + text);
-            if (!schema.referenceType || !kernel::IsValidMechanismSymbol(name))
-                return reject("expected a declared static reference type and valid identity");
-            output = kernel::MechanismValue(kernel::MakeStaticDefinitionReference(
-                *schema.referenceType,
-                kernel::StableStaticDefinitionId(*schema.referenceType, name)));
-            break;
+            Value converted = spec.kind == Kind::Object
+                ? Value(std::move(frame.object)) : Value(std::move(frame.list));
+            if (!kernel::ValidateAndCompleteStaticDefinitionValue(spec, converted))
+                return reject(current, "static value violates its Schema");
+            pending.pop_back();
+            completed.emplace(std::move(converted));
+            continue;
         }
-        case kernel::MechanismValueKind::Null:
-            if (text != "null") return reject("expected null");
-            output = {};
-            break;
-        default:
-            return reject("expected a structured static value");
-        }
-    }
-    else if (schema.kind == kernel::MechanismValueKind::Object)
-    {
-        kernel::MechanismValue::Object object;
-        for (const auto& entry : node.entries)
+        const auto& entry = current.entries[frame.next];
+        const kernel::StaticDefinitionValueSchema* childSpec = nullptr;
+        if (spec.kind == Kind::Object)
         {
-            if (!Assigned(entry)) return reject("static Object expects named assignments");
+            if (!Assigned(entry))
+                return reject(current, "static Object expects named assignments");
             std::string key = Text(*entry.key);
             if (options.lowerObjectKeys)
                 for (char& character : key)
                     if (character >= 'A' && character <= 'Z')
                         character = static_cast<char>(character - 'A' + 'a');
-            const auto field = std::find_if(schema.objectFields.begin(), schema.objectFields.end(),
-                [&key](const auto& candidate) { return candidate.name == key; });
-            if (field == schema.objectFields.end())
+            const auto field = std::find_if(spec.objectFields.begin(),
+                spec.objectFields.end(), [&key](const auto& candidate)
+                { return candidate.name == key; });
+            if (field == spec.objectFields.end())
             {
-                diagnostics.Error("native_definition.field_unknown", "unknown static Object field: " + key,
+                diagnostics.Error("native_definition.field_unknown",
+                    "unknown static Object field: " + key,
                     parser::ConvertSyntaxSpan(entry.span));
                 return false;
             }
-            kernel::MechanismValue value;
-            if (options.collectNestedLists && field->value.kind == kernel::MechanismValueKind::List)
+            frame.collect = options.collectNestedLists
+                && field->value.kind == Kind::List;
+            if (frame.collect)
             {
-                if (!field->value.listElement) return reject("collected static field requires a List element Schema");
-                if (!ReadValue(*entry.value, *field->value.listElement, referencePrefix, lastWins,
-                        value, diagnostics, options, depth + 1)) return false;
-                object.try_emplace(key, kernel::MechanismValue(kernel::MechanismValue::List{}));
-                std::get<kernel::MechanismValue::List>(object.at(key).data).push_back(std::move(value));
-                continue;
+                if (!field->value.listElement)
+                    return reject(current,
+                        "collected static field requires a List element Schema");
+                childSpec = field->value.listElement.get();
             }
-            if (!ReadValue(*entry.value, field->value, referencePrefix, lastWins,
-                    value, diagnostics, options, depth + 1)) return false;
-            if (!lastWins && object.find(key) != object.end())
-                return reject("duplicate static Object field: " + key);
-            object.insert_or_assign(key, std::move(value));
+            else
+            {
+                childSpec = &field->value;
+            }
+            frame.key = std::move(key);
         }
-        output = kernel::MechanismValue(std::move(object));
-    }
-    else if (schema.kind == kernel::MechanismValueKind::List && schema.listElement)
-    {
-        kernel::MechanismValue::List list;
-        for (const auto& entry : node.entries)
+        else
         {
             if (entry.key || entry.relation || !entry.value)
-                return reject("static List expects bare values");
-            kernel::MechanismValue value;
-            if (!ReadValue(*entry.value, *schema.listElement, referencePrefix, lastWins,
-                    value, diagnostics, options, depth + 1)) return false;
-            list.push_back(std::move(value));
+                return reject(current, "static List expects bare values");
+            childSpec = spec.listElement.get();
         }
-        output = kernel::MechanismValue(std::move(list));
+        frame.waiting = true;
+        pending.push_back({entry.value.get(), childSpec, frame.depth + 1});
     }
-    else return reject("static block does not match its declared type");
-    return kernel::ValidateAndCompleteStaticDefinitionValue(schema, output)
-        || reject("static value violates its Schema");
 }
 
 struct Container

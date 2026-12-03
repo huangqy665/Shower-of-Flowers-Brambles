@@ -98,15 +98,6 @@ if(DILLEN_BUILD_STANDALONE_RUNTIME)
         dillen::world
         dillen::runtime
     )
-    # Temporary diagnostic setting.
-    # This probe includes recursive Context Condition tests.
-    # Remove after the Runtime Executor becomes non-recursive.
-    if(MSVC AND TARGET semantic_query_scope_probe)
-        target_link_options(
-            semantic_query_scope_probe
-            PRIVATE "/STACK:8388608"
-        )
-    endif()
     dillen_add_probe(
         query_scope_binding_probe
         dillen::kernel

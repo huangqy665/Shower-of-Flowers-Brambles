@@ -32,3 +32,6 @@ dillen_add_component(
 )
 
 add_library(dillen::runtime ALIAS project_dillen_runtime)
+
+# Stackless semantic continuations require C++20 only in the Runtime library.
+target_compile_features(project_dillen_runtime PRIVATE cxx_std_20)
