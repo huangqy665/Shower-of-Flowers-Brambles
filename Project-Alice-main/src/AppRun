@@ -1,7 +1,0 @@
-#!/bin/bash
-set -e
-if [ -n "$APPIMAGE" ]; then
-  cd "$(dirname "$APPIMAGE")"
-fi
-export HERE="$(dirname "$(readlink -f "${0}")")"
-exec "$HERE/usr/bin/launch_alice" "$@"
