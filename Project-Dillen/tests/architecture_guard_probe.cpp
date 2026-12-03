@@ -52,7 +52,7 @@ const std::vector<Module>& Modules()
         {"parser", "frontend", "kernel","presentation_contract", "source", "syntax"}},
         {"map_adapter", "src/map", {"kernel", "syntax"}},
         {"interaction_adapter", "lib/interaction",
-        {"parser", "frontend", "runtime", "kernel","presentation_gui", "presentation_contract","source", "syntax"}},
+        {"parser", "frontend", "runtime", "kernel", "host", "presentation_gui", "presentation_contract","source", "syntax"}},
         // Presentation reads the authoritative layers; the authoritative
         // modules never include its implementation headers. The GL backend
         // may include Presentation, as declared explicitly below. These

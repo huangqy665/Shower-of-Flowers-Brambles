@@ -14,6 +14,9 @@
 #include "component_schema.hpp"
 #include "entity_definition_registry.hpp"
 #include "gui_query_publisher.hpp"
+#include "gui_command_router.hpp"
+#include "gui_session_operations.hpp"
+#include "gui_text_publisher.hpp"
 #include "initial_world_builder.hpp"
 #include "kernel_runtime.hpp"
 #include "mechanism_definition_registry.hpp"
@@ -26,6 +29,7 @@
 #include "ruleset.hpp"
 #include "runtime_capability_contract.hpp"
 #include "runtime_compiler.hpp"
+#include "runtime_persistence.hpp"
 #include "source_lock.hpp"
 #include "static_definition_registry.hpp"
 #include "world_transaction.hpp"
@@ -173,6 +177,33 @@ struct Fixture
         ruleset.requiredRelations = {{linkType, 1}};
         ruleset.requiredEntityDefinitions.assign(definitions.begin(), definitions.end());
         ruleset.requiredRelationDefinitions = relationIds;
+        ContextProgramDefinition command;
+        command.canonicalName = "tools::set_rank";
+        command.id = StableContextProgramId(command.canonicalName);
+        command.subject.referenceType = nodeType.value;
+        auto amount = Field("amount", MechanismValueKind::Integer);
+        amount.required = true;
+        amount.minimumNumber = 0;
+        amount.maximumNumber = 100;
+        command.subject.inputs.push_back(amount);
+        command.precondition.kind = AlgorithmSemanticPredicateKind::Literal;
+        command.precondition.literal = true;
+        command.entries.emplace_back();
+        command.entries.front().effects.scope.root = AlgorithmSemanticScopeRootKind::Subject;
+        AlgorithmSemanticEffect write;
+        write.kind = AlgorithmSemanticEffectKind::SetComponentField;
+        write.component = profileType;
+        write.fieldName = "rank";
+        write.operand.emplace();
+        write.operand->root = 0;
+        write.operand->nodes.emplace_back();
+        write.operand->nodes.front().kind = AlgorithmSemanticExpressionKind::InputParameter;
+        write.operand->nodes.front().fieldName = "amount";
+        command.entries.front().effects.effects.push_back(write);
+        ContextProgramRegistry programs;
+        Require(programs.Register(command) == ContextProgramRegisterResult::Added, "input command refused");
+        programs.Freeze();
+        ruleset.requiredContextPrograms = {command.id};
         PackageManifestRegistry manifests;
         manifests.Freeze();
         PackageLock packageLock;
@@ -184,7 +215,7 @@ struct Fixture
         RuntimeCompileReport report;
         const bool compiled = RuntimeCompiler{}.Compile(ruleset, packageLock, sourceLock, mechanisms, components,
             relationSchemas, staticSchemas, algorithms, mechanismDefinitions, entities, relations, staticDefinitions,
-            spawns, capabilities, catalog, report);
+            spawns, capabilities, catalog, report, nullptr, &programs);
         Require(compiled, "fixture compile refused: " + (report.issues.empty() ? std::string{} : report.issues.front().message));
         world::InitialWorldBuildReport initial;
         Require(world::InitialWorldBuilder{}.Build(catalog, world, initial), "initial world fixture refused");
@@ -583,7 +614,7 @@ void CheckWorldSubjectAndBudget(const Fixture& fixture)
     Bind(publisher, fixture, {Binding("first", "player", neighbours), Binding("second", "player", neighbours)});
     Publish(publisher, fixture, {{"player", fixture.Subject(0)}}, data);
     auto limited = fixture.policy;
-    limited.instructionBudget = static_cast<std::uint32_t>(cost);
+    limited.instructionBudget = static_cast<std::uint32_t>(cost + 2);
     publisher.Publish(fixture.runtime->Query(), fixture.catalog, {{"player", fixture.Subject(0)}}, data, limited);
     CheckStatus(publisher, data, "first", Status::Ok, "ok", neighbours.declaration);
     CheckStatus(publisher, data, "second", Status::BudgetExceeded, "budget_exceeded", neighbours.declaration);
@@ -593,6 +624,326 @@ void CheckWorldSubjectAndBudget(const Fixture& fixture)
     publisher.Publish(fixture.runtime->Query(), fixture.catalog, {{"player", fixture.Subject(0)}}, data, limited);
     CheckStatus(publisher, data, "first", Status::BudgetExceeded, "budget_exceeded", neighbours.declaration);
     Check(!data.FindList("first"), "zero-budget publication retained an old success collection");
+}
+
+using Node = presentation_contract::PresentationAssetNode;
+
+Node Property(std::string key, std::string value)
+{
+    Node result;
+    result.key = std::move(key);
+    result.value = std::move(value);
+    return result;
+}
+
+Node Block(std::string key, std::vector<Node> children)
+{
+    Node result;
+    result.key = std::move(key);
+    result.block = true;
+    result.children = std::move(children);
+    return result;
+}
+
+void CheckTextPublication()
+{
+    Asset asset;
+    asset.kind = "gui_text_binding";
+    asset.content = {
+        Block("format", {Property("name", "display.amount"), Property("source", "amount"), Property("precision", "2")}),
+        Block("format", {Property("name", "display.identity"), Property("source", "identity")}),
+        Block("text", {Property("name", "display.tooltip"), Property("key", "EXISTING_DETAILS"),
+            Block("token", {Property("name", "NUM"), Property("source", "display.amount")})})};
+    adapter::GuiTextPublisher publisher;
+    std::string message;
+    Require(publisher.Bind({asset}, message), "text bindings refused: " + message);
+    gui::GuiDataRegistry data;
+    data.Set("amount", 12.345);
+    data.Set("amount.available", true);
+    data.Set("identity", std::int64_t{9223372036854775807LL});
+    const adapter::GuiTextPublisher::Localizer localize = [](std::string_view key) -> std::optional<std::string> {
+        return key == "EXISTING_DETAILS" ? std::optional<std::string>("$NUM$ / $UNBOUND$") : std::nullopt;
+    };
+    publisher.Publish(data, localize);
+    Check(data.ResolveText("display.amount") == "12.35" && data.ResolveText("display.identity") == "9223372036854775807",
+        "numeric formatting lost precision or integer identity");
+    Check(data.ResolveText("display.tooltip") == "12.35 / $UNBOUND$" && !data.ResolveBool("display.tooltip.available"),
+        "localisation fabricated an unresolved token");
+    data.Set("amount.available", false);
+    publisher.Publish(data, localize);
+    Check(data.ResolveText("display.amount").empty() && data.ResolveText("display.tooltip") == "$NUM$ / $UNBOUND$",
+        "missing authoritative value became zero or retained the previous display");
+    publisher.Publish(data, {});
+    Check(data.ResolveText("display.tooltip").empty() && data.ResolveText("display.tooltip.status") == "missing",
+        "missing localisation key was treated as translated text");
+    asset.content.front().children.push_back(Property("scale", "0.5"));
+    Check(!publisher.Bind({asset}, message), "text formatter accepted a business conversion instead of an upstream Query");
+}
+
+void CheckStructuredProjectionAndActions(Fixture& fixture)
+{
+    QueryBindingDefinition query;
+    query.subject = QuerySubjectKind::Entity;
+    query.terminal = QueryTerminalKind::Expression;
+    query.cardinality = QueryCardinality::ExactlyOne;
+    auto parameter = Field("draft", MechanismValueKind::List);
+    parameter.required = true;
+    query.inputs.push_back(parameter);
+    query.expression.emplace();
+    query.expression->root = 0;
+    query.expression->nodes.emplace_back();
+    query.expression->nodes.front().kind = AlgorithmSemanticExpressionKind::InputParameter;
+    query.expression->nodes.front().fieldName = "draft";
+    Asset asset = Binding("draft.rows", "player", query);
+    asset.content.push_back(Block("projection", {Property("query", "draft.rows"), Property("rows", "list"), Property("row_key", "id"),
+        Block("field", {Property("name", "amount"), Property("path", "details/amount")})}));
+    QueryBindingDefinition selection;
+    selection.subject = QuerySubjectKind::World;
+    selection.terminal = QueryTerminalKind::Expression;
+    selection.cardinality = QueryCardinality::ExactlyOne;
+    selection.expression.emplace();
+    selection.expression->root = 0;
+    selection.expression->nodes.emplace_back();
+    selection.expression->nodes.front().kind = AlgorithmSemanticExpressionKind::Constant;
+    selection.expression->nodes.front().constant = MechanismValue(MechanismReference{
+        MechanismReferenceKind::Entity, fixture.nodeType.value, fixture.nodes[1].value});
+    auto selectionAsset = Binding("selection.target", "", selection);
+    adapter::GuiQueryPublisher publisher;
+    Bind(publisher, fixture, {asset, selectionAsset});
+    gui::GuiDeclarativeDataStore local;
+    auto& data = *local.Registry();
+    const auto row = [](std::int64_t identity, std::int64_t number) {
+        return MechanismValue(MechanismValue::Object{{"id", MechanismValue(identity)},
+            {"details", MechanismValue(MechanismValue::Object{{"amount", MechanismValue(number)}})}});
+    };
+    MechanismValue::Object inputs{{"draft", MechanismValue(MechanismValue::List{row(41, 12), row(83, 24)})}};
+    const auto publish = [&] { publisher.Publish(fixture.runtime->Query(), fixture.catalog,
+        {{"player", fixture.Subject(0)}}, data, fixture.policy, inputs); };
+    publish();
+    Require(data.FindList("draft.rows") && data.FindList("draft.rows")->items.size() == 2, "typed list not published");
+    Check(data.FindList("draft.rows")->items.front().id == 41
+        && publisher.FindValue("draft.rows", 83, "details/amount")
+        && *publisher.FindValue("draft.rows", 83, "details/amount") == MechanismValue(std::int64_t{24}), "nested projection lost stable identity or type");
+    inputs["draft"] = MechanismValue(MechanismValue::List{row(83, 24), row(41, 12)});
+    publish();
+    Check(data.FindList("draft.rows")->items.front().id == 83, "reordering changed identities into indices");
+    Asset actions;
+    actions.kind = "gui_action_binding";
+    actions.content = {
+        Block("action", {Property("name", "confirm"), Property("phase", "click"), Property("subject_query", "selection.target"),
+            Property("program", "tools::set_rank"), Property("list", "rows"), Block("input", {
+                Property("name", "amount"), Property("query", "draft.rows"), Property("row", "item"), Property("field", "details/amount")})}),
+        Block("action", {Property("name", "draft"), Property("phase", "drag_end"), Property("local", "set"),
+            Block("parameter", {Property("name", "target"), Property("value", "draft.amount")}),
+            Block("parameter", {Property("name", "value"), Property("value", "17")}),
+            Block("parameter", {Property("name", "type"), Property("value", "integer")})}),
+        Block("action", {Property("name", "pause"), Property("phase", "click"), Property("host", "pause")})};
+    adapter::GuiCommandRouter router;
+    std::string message;
+    Require(router.Bind({actions}, fixture.catalog, message), "router bind: " + message);
+    adapter::GuiCommandRouter::Subjects subjects{{"player", {AlgorithmSemanticScopeSubjectKind::Entity,
+        fixture.nodeType.value, fixture.nodes[0].value, {}}}};
+    gui::GuiActionContext event;
+    event.action = "confirm";
+    event.phase = "click";
+    event.listName = "rows";
+    event.hasListItemId = true;
+    event.listItemId = 83;
+    auto result = router.Dispatch(event, subjects, local, publisher, fixture.runtime.get(), fixture.policy);
+    Check(result.handled && result.succeeded, "declared row command did not commit: " + result.message);
+    const auto rank = fixture.catalog.ResolveComponentFieldSlot(fixture.profileType, 1, "rank");
+    Check(rank && *fixture.runtime->Query().Components().FindField(fixture.nodes[1], fixture.profileType, *rank)
+        == MechanismValue(std::int64_t{24}), "declarative reference subject was replaced with the player alias");
+    const auto revision = fixture.world.Revision();
+    Check(!router.Dispatch(event, subjects, local, publisher, fixture.runtime.get(), fixture.policy).succeeded
+        && fixture.world.Revision() == revision, "stale Query permitted a second write");
+    inputs["draft"] = MechanismValue(MechanismValue::List{row(41, 12)});
+    publish();
+    Check(!router.Dispatch(event, subjects, local, publisher, fixture.runtime.get(), fixture.policy).succeeded,
+        "removed stable row was accepted");
+    std::vector<std::uint8_t> snapshot;
+    Require(static_cast<bool>(persistence::RuntimePersistenceService{}.Save(*fixture.runtime, snapshot)), "query save failed");
+    Require(static_cast<bool>(persistence::RuntimePersistenceService{}.Load(*fixture.runtime, snapshot)), "query reload failed");
+    Check(fixture.world.Revision() == revision && !publisher.IsCurrent(fixture.runtime->Query(), fixture.catalog),
+        "same-revision reload retained a stale Query publication");
+    event.action = "draft";
+    event.phase = "drag";
+    Check(!router.Dispatch(event, subjects, local, publisher, fixture.runtime.get(), fixture.policy).handled, "drag preview committed");
+    event.phase = "drag_end";
+    Check(router.Dispatch(event, subjects, local, publisher, fixture.runtime.get(), fixture.policy).succeeded
+        && data.ResolveText("draft.amount") == "17" && fixture.world.Revision() == revision, "local draft changed authoritative state");
+    event.action = "pause";
+    event.phase = "click";
+    bool paused = false;
+    Check(router.Dispatch(event, subjects, local, publisher, fixture.runtime.get(), fixture.policy,
+        [&](const auto& operation, const auto&, auto&) { paused = operation == "pause"; return paused; }).succeeded && paused,
+        "declared host route failed");
+    inputs["draft"] = MechanismValue(MechanismValue::List{row(41, 12), row(41, 13)});
+    publish();
+    Check(!data.FindList("draft.rows") && !publisher.FindValue("draft.rows", 41), "duplicate rows partially published");
+
+    asset.content.front().children.back() = Block("field", {Property("name", "amount"), Property("path", "amount")});
+    asset.content.push_back(Block("input", {Property("query", "draft.rows"), Property("name", "draft"), Property("list", "design")}));
+    Bind(publisher, fixture, {asset});
+    gui::GuiListModel design;
+    gui::GuiListItem part;
+    part.id = 7;
+    part.fields = {{"id", std::int64_t{41}}, {"amount", std::int64_t{6}}};
+    design.items.push_back(part);
+    data.SetList("design", design);
+    publisher.Publish(fixture.runtime->Query(), fixture.catalog, {{"player", fixture.Subject(0)}}, data, fixture.policy);
+    Check(data.FindList("draft.rows") && data.FindList("draft.rows")->items.front().id == 41
+        && publisher.FindValue("draft.rows", 41, "amount"), "declarative draft input was not projected");
+    auto limited = fixture.policy;
+    limited.instructionBudget = 2;
+    publisher.Publish(fixture.runtime->Query(), fixture.catalog, {{"player", fixture.Subject(0)}}, data, limited);
+    Check(publisher.Results().at("draft.rows").status == Status::BudgetExceeded && !data.FindList("draft.rows"),
+        "draft conversion allocated past its budget");
+
+    host::DeclaredSession session;
+    host::StandaloneSessionReport report;
+    Require(session.Prepare("Project-Dillen/tests/fixtures/declared_session.dsession", report), "session route fixture: " + report.message);
+    adapter::GuiSessionOperations operations(session, local);
+    event.parameters = {{"success_target", "screen"}, {"success_value", "selected"}};
+    Require(operations.Dispatch("select", event, message), "select route: " + message);
+    Check(data.ResolveText("screen") == "selected", "successful selection did not publish declared screen state");
+    event.parameters = {{"success_target", "screen"}, {"success_value", "playing"}};
+    Require(operations.Dispatch("begin", event, message), "begin route: " + message);
+    std::vector<std::uint8_t> saved;
+    event.parameters = {{"slot", "one"}};
+    Check(operations.Dispatch("save", event, message, [&](const auto& slot, const auto& bytes, auto&) {
+        saved = bytes; return slot == "one";
+    }), "session save route failed");
+    Check(operations.Dispatch("load", event, message, {}, [&](const auto& slot, auto& bytes, auto&) {
+        bytes = saved; return slot == "one";
+    }) && session.IsPaused(), "session load route failed");
+    event.parameters = {{"paused", "toggle"}};
+    Check(operations.Dispatch("pause", event, message) && !session.IsPaused(), "session pause route failed");
+    event.parameters = {{"paused_source", "session.paused"}};
+    data.Set("session.paused.available", true);
+    for (const bool selectedPause : {false, true})
+    {
+        data.Set("session.paused", selectedPause);
+        Check(operations.Dispatch("pause", event, message) && session.IsPaused() == selectedPause,
+            "typed Boolean pause source was rejected: " + message);
+    }
+    const auto rejectSource = [&](const std::string& operation, const std::string& name, const std::string& source) {
+        gui::GuiActionContext request;
+        request.parameters = {{name + "_source", source},
+            {name, name == "date" ? "1.1.1" : name == "paused" ? "toggle" : "1"},
+            {"success_target", "screen"}, {"success_value", "wrong"}};
+        const auto* previous = session.Session();
+        const auto publication = previous->Runtime().Query().Publication();
+        const auto previousPaused = session.IsPaused();
+        bool storageCalled = false;
+        const auto success = operations.Dispatch(operation, request, message,
+            [&](const auto&, const auto&, auto&) { storageCalled = true; return true; },
+            [&](const auto&, auto& bytes, auto&) { storageCalled = true; bytes = saved; return true; });
+        Check(!success && !message.empty() && !storageCalled && session.Session() == previous
+            && session.Session()->Runtime().Query().Publication() == publication
+            && session.IsPaused() == previousPaused && data.ResolveText("screen") == "playing",
+            "invalid explicit " + name + " source changed the session, storage or success state: " + operation);
+    };
+    struct SessionSource
+    {
+        std::string operation, name;
+        gui::GuiDataValue value, wrongType;
+    };
+    for (const auto& source : std::vector<SessionSource>{
+        {"select", "date", std::string("1.1.1"), std::int64_t{1}},
+        {"pause", "paused", false, std::int64_t{1}},
+        {"advance", "ticks", std::int64_t{1}, 1.0},
+        {"save", "slot", std::string("one"), std::int64_t{1}},
+        {"load", "slot", std::string("one"), std::int64_t{1}}})
+    {
+        const auto key = "session.source." + source.name;
+        data.Remove(key);
+        data.Remove(key + ".available");
+        rejectSource(source.operation, source.name, key);
+        rejectSource(source.operation, source.name, "");
+        rejectSource(source.operation, source.name, " \t ");
+        data.Set(key, gui::GuiDataValue{});
+        rejectSource(source.operation, source.name, key);
+        data.Set(key, source.wrongType);
+        rejectSource(source.operation, source.name, key);
+        data.Set(key, source.value);
+        data.Set(key + ".available", false);
+        rejectSource(source.operation, source.name, key);
+        rejectSource(source.operation, source.name, " " + key + " ");
+        data.Set(key + ".available", "true");
+        rejectSource(source.operation, source.name, key);
+        data.Remove(key + ".available");
+    }
+    data.Set("session.source.date", "");
+    rejectSource("select", "date", "session.source.date");
+    event.parameters = {{"ticks_source", "session.source.ticks"}};
+    data.Set("session.source.ticks.available", true);
+    Check(operations.Dispatch("advance", event, message) && session.IsPaused(),
+        "typed Integer tick source was rejected: " + message);
+    event.parameters = {{"slot_source", "session.source.slot"}};
+    data.Set("session.source.slot.available", true);
+    Check(operations.Dispatch("save", event, message, [&](const auto& slot, const auto& bytes, auto&) {
+        saved = bytes; return slot == "one";
+    }), "typed String slot source was rejected: " + message);
+    event.parameters = {{"date", "bad"}, {"success_target", "screen"}, {"success_value", "wrong"}};
+    Check(!operations.Dispatch("select", event, message) && data.ResolveText("screen") == "playing",
+        "failed host operation advanced the screen state");
+    Check(operations.Dispatch("return", {}, message) && !session.Session(), "session return route failed");
+}
+
+void CheckProjectedDataFreshness(Fixture& fixture)
+{
+    auto asset = Binding("preview", "player", fixture.Read("details"));
+    asset.content.push_back(Block("projection", {Property("query", "preview"),
+        Block("field", {Property("name", "amount"), Property("path", "rank")})}));
+    adapter::GuiQueryPublisher publisher;
+    Bind(publisher, fixture, {asset});
+    gui::GuiDeclarativeDataStore local;
+    auto& data = *local.Registry();
+    const auto publish = [&] { Publish(publisher, fixture, {{"player", fixture.Subject(0)}}, data); };
+    publish();
+    const auto* projected = data.Find("preview.amount");
+    Require(projected && std::get_if<std::int64_t>(projected), "Query projection did not publish an Integer input");
+    const auto amount = std::get<std::int64_t>(*projected);
+    Asset actions;
+    actions.kind = "gui_action_binding";
+    actions.content = {Block("action", {Property("name", "confirm"), Property("phase", "click"),
+        Property("program", "tools::set_rank"), Property("subject", "player"),
+        Block("input", {Property("name", "amount"), Property("data", "preview.amount")})})};
+    adapter::GuiCommandRouter router;
+    std::string message;
+    Require(router.Bind({actions}, fixture.catalog, message), "projected data router bind: " + message);
+    adapter::GuiCommandRouter::Subjects subjects{{"player", {AlgorithmSemanticScopeSubjectKind::Entity,
+        fixture.nodeType.value, fixture.nodes[0].value, {}}}};
+    gui::GuiActionContext event;
+    event.action = "confirm";
+    event.phase = "click";
+    std::vector<std::uint8_t> snapshot;
+    Require(static_cast<bool>(persistence::RuntimePersistenceService{}.Save(*fixture.runtime, snapshot)),
+        "projected data save failed");
+    Require(static_cast<bool>(persistence::RuntimePersistenceService{}.Load(*fixture.runtime, snapshot)),
+        "projected data reload failed");
+    const auto revision = fixture.world.Revision();
+    const auto rank = fixture.catalog.ResolveComponentFieldSlot(fixture.profileType, 1, "rank");
+    Require(rank.has_value(), "projected data target field is missing");
+    const auto previous = *fixture.runtime->Query().Components().FindField(fixture.nodes[0], fixture.profileType, *rank);
+    Check(!publisher.IsCurrent(fixture.runtime->Query(), fixture.catalog) && data.Find("preview.amount"),
+        "projected data reload did not retain an expired publication");
+    const auto rejected = router.Dispatch(event, subjects, local, publisher, fixture.runtime.get(), fixture.policy);
+    Check(rejected.handled && !rejected.succeeded && !rejected.transaction && !rejected.message.empty()
+        && fixture.world.Revision() == revision
+        && *fixture.runtime->Query().Components().FindField(fixture.nodes[0], fixture.profileType, *rank) == previous,
+        "data input bypassed Query projection freshness after reload");
+    publish();
+    data.Set("preview.amount.available", false);
+    const auto unavailable = router.Dispatch(event, subjects, local, publisher, fixture.runtime.get(), fixture.policy);
+    Check(unavailable.handled && !unavailable.succeeded && !unavailable.transaction
+        && fixture.world.Revision() == revision, "unavailable GUI input reached the authoritative command");
+    data.Remove("preview.amount.available");
+    const auto accepted = router.Dispatch(event, subjects, local, publisher, fixture.runtime.get(), fixture.policy);
+    Check(accepted.handled && accepted.succeeded
+        && *fixture.runtime->Query().Components().FindField(fixture.nodes[0], fixture.profileType, *rank) == MechanismValue(amount),
+        "refreshed Query projection could not be submitted through the subject alias: " + accepted.message);
 }
 
 }
@@ -609,6 +960,9 @@ int main()
         CheckBindingRejection(fixture);
         CheckCollectionIdentityRejection(fixture);
         CheckWorldSubjectAndBudget(fixture);
+        CheckStructuredProjectionAndActions(fixture);
+        CheckProjectedDataFreshness(fixture);
+        CheckTextPublication();
     }
     catch (const std::exception& exception)
     {
