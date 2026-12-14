@@ -4,6 +4,7 @@ component_schema = {
     fields = {
         field = { name = initialization kind = object required = yes default = { object = {} } }
         field = { name = spy_placement kind = object required = yes default = { object = {} } }
+        field = { name = removed_ministers kind = list list_element_kind = integer required = yes default = { list = {} } }
         field = { name = inputs kind = object required = yes default = { object = {} } }
         field = { name = daily kind = object required = yes default = { object = {} } }
         field = { name = last_days kind = object required = yes default = { object = {} } }

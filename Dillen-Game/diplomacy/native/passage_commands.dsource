@@ -1,54 +1,143 @@
-source_layout = { binding = { name = game.diplomacy.passage_commands pattern = passage_commands.txt content_type = game.commands mode = document text_encoding = UTF-8
- interaction = { namespace = dillen.diplomacy.passage item_path = command identity = field:id subject_type = dillen.country context_role = { name = recipient entity_type = dillen.country cardinality = exactly_one missing = fault } predicate = trigger commit_predicate = trigger effect = effect }
-operator = { name = can_change_access role = predicate argument_type = boolean predicate_body = { exists = { scope = { root = current name = grantor } predicate = { exists = { scope = { root = role role = recipient name = recipient } predicate = { and = { predicate = { compare = { left = "$argument" op = eq right = yes } } predicate = { not = { predicate = { compare = { left = { scope_value = grantor } op = eq right = { scope_value = recipient } } } } } predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = grantor } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = recipient } } op = eq right = yes } } predicate = { not = { predicate = { exists = { scope = { root = entity_type type = dillen.war name = war } predicate = { and = { predicate = { literal = yes } predicate = { or = { predicate = { and = { predicate = { exists = { scope = { root = named context = war name = participant steps = { relation = { type = dillen.war.attacker direction = outgoing } } } predicate = { compare = { left = { scope_value = participant } op = eq right = { scope_value = grantor } } } } } predicate = { exists = { scope = { root = named context = war name = participant steps = { relation = { type = dillen.war.defender direction = outgoing } } } predicate = { compare = { left = { scope_value = participant } op = eq right = { scope_value = recipient } } } } } } } predicate = { and = { predicate = { exists = { scope = { root = named context = war name = participant steps = { relation = { type = dillen.war.defender direction = outgoing } } } predicate = { compare = { left = { scope_value = participant } op = eq right = { scope_value = grantor } } } } } predicate = { exists = { scope = { root = named context = war name = participant steps = { relation = { type = dillen.war.attacker direction = outgoing } } } predicate = { compare = { left = { scope_value = participant } op = eq right = { scope_value = recipient } } } } } } } } } } } } } } } } } } } } } }
-operator = { name = grant role = effect argument_type = boolean body = {
- scope = { root = current name = grantor }
- minimum_matches = 1 maximum_matches = 1
- sequence = {
-effect_block = {
- scope = { root = role role = recipient name = recipient }
- trigger = { and = { predicate = { compare = { left = "$argument" op = eq right = yes } } predicate = { not = { predicate = { compare = { left = { scope_value = grantor } op = eq right = { scope_value = recipient } } } } } predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = grantor } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = recipient } } op = eq right = yes } } predicate = { not = { predicate = { exists = { scope = { root = entity_type type = dillen.war name = war } predicate = { and = { predicate = { literal = yes } predicate = { or = { predicate = { and = { predicate = { exists = { scope = { root = named context = war name = participant steps = { relation = { type = dillen.war.attacker direction = outgoing } } } predicate = { compare = { left = { scope_value = participant } op = eq right = { scope_value = grantor } } } } } predicate = { exists = { scope = { root = named context = war name = participant steps = { relation = { type = dillen.war.defender direction = outgoing } } } predicate = { compare = { left = { scope_value = participant } op = eq right = { scope_value = recipient } } } } } } } predicate = { and = { predicate = { exists = { scope = { root = named context = war name = participant steps = { relation = { type = dillen.war.defender direction = outgoing } } } predicate = { compare = { left = { scope_value = participant } op = eq right = { scope_value = grantor } } } } } predicate = { exists = { scope = { root = named context = war name = participant steps = { relation = { type = dillen.war.attacker direction = outgoing } } } predicate = { compare = { left = { scope_value = participant } op = eq right = { scope_value = recipient } } } } } } } } } } } } } } } } }
-require_trigger = yes
- sequence = {
-effect_block = {
- scope = { root = named context = recipient }
- trigger = { not = { predicate = { exists = { scope = { root = named context = recipient name = related_country steps = { relation = { type = dillen.diplomacy.military_access direction = outgoing } } } predicate = { compare = { left = { scope_value = related_country } op = eq right = { scope_value = grantor } } } } } } }
+source_layout = {
+    binding = {
+        name = game.diplomacy.passage_commands pattern = passage_commands.txt content_type = game.commands mode = document text_encoding = UTF-8
+        operators_from = game.diplomacy.pact_commands
+        interaction = {
+            namespace = dillen.diplomacy.passage item_path = command identity = field:id subject_type = dillen.country
+            context_role = { name = recipient entity_type = dillen.country cardinality = exactly_one missing = fault }
+            predicate = trigger commit_predicate = trigger effect = effect
+        }
+        operator = {
+            name = may_offer_access role = predicate argument_type = boolean
+            predicate_body = {
+                exists = { scope = { root = current name = dispatch_actor }
+                    predicate = { exists = { scope = { root = role role = recipient name = dispatch_other }
+                        predicate = { compare = { left = { context_condition = { namespace = dillen.diplomacy.offer identity = offer_access predicate = trigger subject = { scope_value = dispatch_actor } roles = { recipient = { scope_value = dispatch_other } } } } op = eq right = yes } }
+                    } }
+                }
+            }
+        }
 
- sequence = {
-add_relation = { relation = dillen.diplomacy.military_access source = recipient target = grantor }
+        operator = {
+            name = propose_access role = effect argument_type = boolean
+            body = {
+                scope = { root = current name = dispatch_actor } minimum_matches = 1 maximum_matches = 1
+                sequence = {
+                    effect_block = {
+                        scope = { root = role role = recipient name = dispatch_other } minimum_matches = 1 maximum_matches = 1
+                        sequence = {
+                            invoke_context = { namespace = dillen.diplomacy.offer identity = offer_access target = dispatch_actor roles = { recipient = { scope_value = dispatch_other } } }
+                        }
+                    }
+                }
+            }
+        }
 
- }
+        operator = {
+            name = may_revoke_access role = predicate argument_type = boolean
+            predicate_body = {
+                exists = { scope = { root = current name = dispatch_actor }
+                    predicate = { exists = { scope = { root = role role = recipient name = dispatch_other }
+                        predicate = { and = {
+                            predicate = { compare = { left = { scope_value = dispatch_actor } op = ne right = { scope_value = dispatch_other } } }
+                            predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = dispatch_actor } } op = eq right = yes } }
+                            predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = dispatch_other } } op = eq right = yes } }
+                            predicate = { exists = { scope = { root = named context = dispatch_other name = access_grantor steps = { relation = { type = dillen.diplomacy.military_access direction = outgoing } } }
+                                predicate = { compare = { left = { scope_value = access_grantor } op = eq right = { scope_value = dispatch_actor } } }
+                            } }
+                            predicate = { not = { predicate = { exists = { scope = { root = named context = dispatch_actor name = member steps = { relation = { type = dillen.country.in_faction direction = outgoing } relation = { type = dillen.country.in_faction direction = incoming } } }
+                                predicate = { compare = { left = { scope_value = member } op = eq right = { scope_value = dispatch_other } } }
+                            } } } }
+                            predicate = { not = { predicate = { or = {
+                                predicate = { exists = { scope = { root = named context = dispatch_actor name = enemy_country steps = { relation = { type = dillen.war.attacker direction = incoming } relation = { type = dillen.war.defender direction = outgoing } } }
+                                    predicate = { compare = { left = { scope_value = enemy_country } op = eq right = { scope_value = dispatch_other } } }
+                                } }
+                                predicate = { exists = { scope = { root = named context = dispatch_actor name = enemy_country steps = { relation = { type = dillen.war.defender direction = incoming } relation = { type = dillen.war.attacker direction = outgoing } } }
+                                    predicate = { compare = { left = { scope_value = enemy_country } op = eq right = { scope_value = dispatch_other } } }
+                                } }
+                            } } } }
+                            predicate = { exists = { scope = { root = entity_type type = dillen.world.state name = dispatch_world }
+                                predicate = { and = {
+                                    predicate = { compare = { left = { field = { source = component component = dillen.ai.session name = initialized context = dispatch_world } } op = eq right = yes } }
+                                    predicate = { or = {
+                                        predicate = { not = { predicate = { or = {
+                                            predicate = { compare = { left = { field = { source = component component = dillen.ai.session name = player context = dispatch_world } } op = eq right = { scope_value = dispatch_actor } } }
+                                            predicate = { compare = { left = { field = { source = component component = dillen.ai.session name = player context = dispatch_world } } op = eq right = { scope_value = dispatch_other } } }
+                                        } } } }
+                                        predicate = { and = {
+                                            predicate = { compare = { left = { aggregate = { scope = { root = entity_type type = dillen.diplomacy.dispatch_pair name = view filters = { compare = { left = { field = { source = component component = dillen.diplomacy.dispatch_window name = sender context = view } } op = eq right = { scope_value = dispatch_actor } } compare = { left = { field = { source = component component = dillen.diplomacy.dispatch_window name = receiver context = view } } op = eq right = { scope_value = dispatch_other } } } } reduce = count missing = fault } } op = eq right = 1 } }
+                                            predicate = { exists = { scope = { root = entity_type type = dillen.diplomacy.dispatch_pair name = view filters = { compare = { left = { field = { source = component component = dillen.diplomacy.dispatch_window name = sender context = view } } op = eq right = { scope_value = dispatch_actor } } compare = { left = { field = { source = component component = dillen.diplomacy.dispatch_window name = receiver context = view } } op = eq right = { scope_value = dispatch_other } } } }
+                                                predicate = { and = {
+                                                    predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.diplomacy.dispatch_window name = standing context = view } } key = value } } op = eq right = yes } }
+                                                    predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.diplomacy.dispatch_window name = standing context = view } } key = value value_kind = decimal } } op = gte right = -200.0 } }
+                                                    predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.diplomacy.dispatch_window name = standing context = view } } key = value value_kind = decimal } } op = lte right = 200.0 } }
+                                                } }
+                                            } }
+                                            predicate = { compare = { left = { aggregate = { scope = { root = entity_type type = dillen.diplomacy.dispatch_pair name = reverse_channel filters = { compare = { left = { field = { source = component component = dillen.diplomacy.dispatch_window name = sender context = reverse_channel } } op = eq right = { scope_value = dispatch_other } } compare = { left = { field = { source = component component = dillen.diplomacy.dispatch_window name = receiver context = reverse_channel } } op = eq right = { scope_value = dispatch_actor } } } } reduce = count missing = fault } } op = lte right = 1 } }
+                                        } }
+                                    } }
+                                } }
+                            } }
+                        } }
+                    } }
+                }
+            }
+        }
+
+        operator = {
+            name = revoke_access role = effect argument_type = decimal
+            body = {
+                scope = { root = current name = dispatch_actor } minimum_matches = 1 maximum_matches = 1
+                sequence = {
+                    effect_block = {
+                        scope = { root = role role = recipient name = dispatch_other } minimum_matches = 1 maximum_matches = 1
+                        sequence = {
+                            remove_relation = { relation = dillen.diplomacy.military_access source = dispatch_other target = dispatch_actor }
+                            effect_block = {
+                                scope = { root = current }
+                                trigger = { exists = { scope = { root = named context = dispatch_actor name = access_grantor steps = { relation = { type = dillen.diplomacy.military_access direction = outgoing } } }
+                                    predicate = { compare = { left = { scope_value = access_grantor } op = eq right = { scope_value = dispatch_other } } }
+                                } }
+                                sequence = {
+                                    remove_relation = { relation = dillen.diplomacy.military_access source = dispatch_actor target = dispatch_other }
+                                }
+                            }
+                            effect_block = {
+                                scope = { root = entity_type type = dillen.world.state name = dispatch_world } minimum_matches = 1 maximum_matches = 1
+                                trigger = { or = {
+                                    predicate = { compare = { left = { field = { source = component component = dillen.ai.session name = player context = dispatch_world } } op = eq right = { scope_value = dispatch_actor } } }
+                                    predicate = { compare = { left = { field = { source = component component = dillen.ai.session name = player context = dispatch_world } } op = eq right = { scope_value = dispatch_other } } }
+                                } }
+                                sequence = {
+                                    effect_block = {
+                                        scope = { root = entity_type type = dillen.diplomacy.dispatch_pair name = view filters = { compare = { left = { field = { source = component component = dillen.diplomacy.dispatch_window name = sender context = view } } op = eq right = { scope_value = dispatch_actor } } compare = { left = { field = { source = component component = dillen.diplomacy.dispatch_window name = receiver context = view } } op = eq right = { scope_value = dispatch_other } } } } minimum_matches = 1 maximum_matches = 1
+                                        sequence = {
+                                            effect_block = {
+                                                scope = { root = current }
+                                                trigger = { compare = { left = { aggregate = { scope = { root = entity_type type = dillen.diplomacy.dispatch_pair name = reverse_channel filters = { compare = { left = { field = { source = component component = dillen.diplomacy.dispatch_window name = sender context = reverse_channel } } op = eq right = { scope_value = dispatch_other } } compare = { left = { field = { source = component component = dillen.diplomacy.dispatch_window name = receiver context = reverse_channel } } op = eq right = { scope_value = dispatch_actor } } } } reduce = count missing = fault } } op = eq right = 0 } }
+                                                sequence = {
+                                                    set_component_field = { target = dispatch_world component = dillen.world.instance_sequence field = next value = { binary = { left = { field = { source = component component = dillen.world.instance_sequence name = next context = dispatch_world } } op = add right = 1 } } }
+                                                    instantiate_entity = { entity_type = dillen.diplomacy.dispatch_pair definition = dillen.diplomacy.dispatch_window.runtime ordinal = { field = { source = component component = dillen.world.instance_sequence name = next context = dispatch_world } } bind = new_inward }
+                                                    set_component_field = { target = new_inward component = dillen.diplomacy.dispatch_window field = sender value = { scope_value = dispatch_other } }
+                                                    set_component_field = { target = new_inward component = dillen.diplomacy.dispatch_window field = receiver value = { scope_value = dispatch_actor } }
+                                                }
+                                            }
+                                            set_component_field = { target = view component = dillen.diplomacy.dispatch_window field = standing value = { object_set = { object = { field = { source = component component = dillen.diplomacy.dispatch_window name = standing context = view } } key = value value = { binary = { left = 200.0 op = min right = { binary = { left = -200.0 op = max right = { binary = { left = { object_get = { object = { field = { source = component component = dillen.diplomacy.dispatch_window name = standing context = view } } key = value value_kind = decimal } } op = add right = "$argument" } } } } } } } } }
+                                            effect_block = {
+                                                scope = { root = entity_type type = dillen.diplomacy.dispatch_pair name = reverse_channel filters = { compare = { left = { field = { source = component component = dillen.diplomacy.dispatch_window name = sender context = reverse_channel } } op = eq right = { scope_value = dispatch_other } } compare = { left = { field = { source = component component = dillen.diplomacy.dispatch_window name = receiver context = reverse_channel } } op = eq right = { scope_value = dispatch_actor } } } } minimum_matches = 1 maximum_matches = 1
+                                                sequence = {
+                                                    set_component_field = { target = reverse_channel component = dillen.diplomacy.dispatch_window field = standing value = { object_set = { object = { field = { source = component component = dillen.diplomacy.dispatch_window name = standing context = reverse_channel } } key = value value = { object_get = { object = { field = { source = component component = dillen.diplomacy.dispatch_window name = standing context = view } } key = value value_kind = decimal } } } } }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    apply_effect = { library = game.diplomacy.faction_actions operator = stamp_direct_diplomat target = dispatch_actor argument = yes }
+                }
+            }
+        }
+    }
 }
-
- }
-}
-
- }
-}
- }
-operator = { name = revoke role = effect argument_type = boolean body = {
- scope = { root = current name = grantor }
- minimum_matches = 1 maximum_matches = 1
- sequence = {
-effect_block = {
- scope = { root = role role = recipient name = recipient }
- trigger = { and = { predicate = { compare = { left = "$argument" op = eq right = yes } } predicate = { not = { predicate = { compare = { left = { scope_value = grantor } op = eq right = { scope_value = recipient } } } } } predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = grantor } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = recipient } } op = eq right = yes } } predicate = { not = { predicate = { exists = { scope = { root = entity_type type = dillen.war name = war } predicate = { and = { predicate = { literal = yes } predicate = { or = { predicate = { and = { predicate = { exists = { scope = { root = named context = war name = participant steps = { relation = { type = dillen.war.attacker direction = outgoing } } } predicate = { compare = { left = { scope_value = participant } op = eq right = { scope_value = grantor } } } } } predicate = { exists = { scope = { root = named context = war name = participant steps = { relation = { type = dillen.war.defender direction = outgoing } } } predicate = { compare = { left = { scope_value = participant } op = eq right = { scope_value = recipient } } } } } } } predicate = { and = { predicate = { exists = { scope = { root = named context = war name = participant steps = { relation = { type = dillen.war.defender direction = outgoing } } } predicate = { compare = { left = { scope_value = participant } op = eq right = { scope_value = grantor } } } } } predicate = { exists = { scope = { root = named context = war name = participant steps = { relation = { type = dillen.war.attacker direction = outgoing } } } predicate = { compare = { left = { scope_value = participant } op = eq right = { scope_value = recipient } } } } } } } } } } } } } } } } }
-require_trigger = yes
- sequence = {
-effect_block = {
- scope = { root = named context = recipient }
- trigger = { exists = { scope = { root = named context = recipient name = related_country steps = { relation = { type = dillen.diplomacy.military_access direction = outgoing } } } predicate = { compare = { left = { scope_value = related_country } op = eq right = { scope_value = grantor } } } } }
-
- sequence = {
-remove_relation = { relation = dillen.diplomacy.military_access source = recipient target = grantor }
-
- }
-}
-
- }
-}
-
- }
-}
- }
-} }

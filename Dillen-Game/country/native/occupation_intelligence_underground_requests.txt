@@ -1,4 +1,9 @@
 underground_command = {
+ id = initialize_build_up
+ trigger = { can_initialize_underground = build_up }
+ effect = { initialize_underground = build_up }
+}
+underground_command = {
  id = initialize_revolt
  trigger = { can_initialize_underground = revolt }
  effect = { initialize_underground = revolt }

@@ -1,0 +1,26 @@
+source_layout = {
+    binding = {
+        name = game.static.combat_tactics
+        pattern = combat_tactics.txt pattern_alias = common/combat_tactics.txt
+        content_type = game.combat_tactic_definitions mode = document text_encoding = UTF-8
+        definition = {
+            type = dillen.combat.tactic schema_version = 1
+            item_path = "." name_prefix = dillen.combat.tactic. duplicate_fields = reject
+            field = { target = source_key source = key }
+            field = { target = source_order source = ordinal }
+            field = { target = trigger source = field source_field = trigger key_case = lower_ascii nested_repeat = collect }
+        }
+    }
+    binding = {
+        name = game.static.combat_tactic_rules
+        pattern = static_content/combat_tactic_rules.txt pattern_alias = common/static_content/combat_tactic_rules.txt
+        content_type = game.combat_tactic_rules mode = document text_encoding = UTF-8
+        definition = {
+            type = dillen.combat.tactic_rules schema_version = 1
+            item_path = "." name_prefix = dillen.combat.tactic_rules. duplicate_fields = reject
+            field = { target = swap_hours source = field source_field = TACTIC_SWAP_FREQUENCEY }
+            field = { target = counter_advantage source = field source_field = INITIATIVE_PICK_COUNTER_ADVANTAGE_FACTOR }
+            field = { target = aggressiveness_impact source = field source_field = AGGRESSIVNESS_SELECTION_IMPACT }
+        }
+    }
+}

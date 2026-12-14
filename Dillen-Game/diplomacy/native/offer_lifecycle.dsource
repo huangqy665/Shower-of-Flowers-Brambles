@@ -26,6 +26,36 @@ source_layout = {
                 } }
             } }
         } }
+        operator = {
+            name = expire_camp_alliances role = effect argument_type = boolean
+            body = {
+                scope = { root = current name = clock required_entity_type = dillen.world.state }
+                sequence = {
+                    effect_block = {
+                        scope = { root = entity_type type = dillen.country name = partner }
+                        sequence = {
+                            effect_block = {
+                                scope = { root = named context = partner name = ally steps = { relation = { type = dillen.diplomacy.alliance direction = outgoing } } }
+                                trigger = { and = {
+                                    predicate = { compare = { left = { scope_value = partner } op = ne right = { scope_value = ally } } }
+                                    predicate = { exists = { scope = { root = named context = partner name = member steps = { relation = { type = dillen.country.in_faction direction = outgoing } relation = { type = dillen.country.in_faction direction = incoming } } }
+                                        predicate = { compare = { left = { scope_value = member } op = eq right = { scope_value = ally } } }
+                                    } }
+                                    predicate = { exists = { scope = { root = named context = partner steps = { relation = { type = dillen.country.owns_region direction = outgoing } } }} }
+                                    predicate = { exists = { scope = { root = named context = ally steps = { relation = { type = dillen.country.owns_region direction = outgoing } } }} }
+                                    predicate = { not = { predicate = { exists = { scope = { root = named context = partner name = dependant steps = { relation = { type = dillen.diplomacy.overlord direction = both } } }
+                                        predicate = { compare = { left = { scope_value = dependant } op = eq right = { scope_value = ally } } }
+                                    } } } }
+                                } }
+                                sequence = {
+                                    remove_relation = { relation = dillen.diplomacy.alliance source = partner target = ally }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
         operator = { name = expire_overdue role = effect argument_type = boolean body = {
             scope = { root = current name = expiry_clock required_entity_type = dillen.world.state }
             sequence = {
@@ -53,6 +83,18 @@ source_layout = {
                     sequence = {
                         set_component_field = { target = offer component = dillen.diplomacy.white_peace_state field = expired_units value = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = expiry_clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = expiry_clock } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = expiry_clock } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = expiry_clock } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = expiry_clock } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = expiry_clock } } } } }
                         set_component_field = { target = offer component = dillen.diplomacy.white_peace_state field = status value = expired }
+                    }
+                }
+                effect_block = {
+                    scope = { root = entity_type type = dillen.diplomacy.licence name = offer filters = { compare = { left = { field = { source = component component = dillen.diplomacy.licence_terms name = status context = offer } } op = eq right = pending } } }
+                    trigger = { and = {
+                        predicate = { compare = { left = { field = { source = component component = dillen.world.clock name = initialized context = expiry_clock } } op = eq right = yes } }
+                        predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.licence_terms name = created_units context = offer } } op = gte right = 0 } }
+                        predicate = { compare = { left = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = expiry_clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = expiry_clock } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = expiry_clock } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = expiry_clock } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = expiry_clock } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = expiry_clock } } } } op = gte right = { field = { source = component component = dillen.diplomacy.licence_terms name = created_units context = offer } } } }
+                        predicate = { compare = { left = { binary = { left = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = expiry_clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = expiry_clock } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = expiry_clock } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = expiry_clock } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = expiry_clock } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = expiry_clock } } } } op = sub right = { field = { source = component component = dillen.diplomacy.licence_terms name = created_units context = offer } } } } op = gt right = 96 } }
+                        } }
+                    sequence = {
+                        set_component_field = { target = offer component = dillen.diplomacy.licence_terms field = status value = expired }
                     }
                 }
             }

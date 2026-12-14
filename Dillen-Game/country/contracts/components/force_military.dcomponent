@@ -24,6 +24,7 @@ component_schema = {
         field = { name = combat_values kind = object required = yes default = { object = {} } }
         field = { name = initialized kind = boolean required = yes default = no }
         field = { name = strength kind = decimal }
+        field = { name = highest_strength kind = decimal }
         field = { name = organisation kind = decimal }
         field = { name = strength_source kind = string }
         field = { name = organisation_source kind = string }

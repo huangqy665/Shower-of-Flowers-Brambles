@@ -1,2 +1,3 @@
+initializer = { id = owner_areas invoke = explicit effect = { identify_ownership_areas = yes } }
 initializer = { id = daily invoke = explicit effect = { run_supply_network_day = yes } }
 initializer = { id = enable invoke = explicit effect = { enable_supply_network = yes } }

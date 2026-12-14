@@ -22,6 +22,7 @@ country_event = {
 	#picture = "VIC"
 
 	option = {
+		option_id = propose_vichy
 		name = "EVTOPTA4500"
 		ai_chance = { factor = 100 }
 		GER = {	add_wargoal = {	
@@ -32,6 +33,7 @@ country_event = {
 		set_country_flag = fr_goal_nag			
 	}
 	option = {
+		option_id = decline
 		name = "EVTOPTB4500"
 		set_country_flag = fr_goal_nag			
 		  #     	

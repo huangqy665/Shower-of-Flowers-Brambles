@@ -1,0 +1,2 @@
+order = { id = move trigger = { may_order = yes } effect = { issue_orders = yes } }
+tactical = { id = land_order trigger = { may_issue_land_order = yes } effect = { issue_land_order = yes } }

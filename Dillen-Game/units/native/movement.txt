@@ -1,2 +1,20 @@
-command = { id = move trigger = { can_move = yes } effect = { move = yes } }
-order = { id = halt trigger = { can_halt = yes } effect = { halt = yes } }
+sea_air_relation = { id = sea_air_friend trigger = { sea_air_relation = friend } }
+sea_air_relation = { id = sea_air_enemy trigger = { sea_air_relation = enemy } }
+sea_air_station = { id = naval_station trigger = { sea_air_station = naval_station } }
+sea_air_station = { id = naval_rebase_site trigger = { sea_air_station = naval_rebase_site } }
+sea_air_station = { id = air_station trigger = { sea_air_station = air_station } }
+sea_air_station = { id = air_rebase_site trigger = { sea_air_station = air_rebase_site } }
+sea_air_leg = { id = naval_leg trigger = { sea_air_leg = fleet } }
+sea_air_leg = { id = air_leg trigger = { sea_air_leg = air } }
+sea_air_deployment = { id = fleet_ready trigger = { sea_air_deployment = navy } }
+sea_air_deployment = { id = air_ready trigger = { sea_air_deployment = air } }
+sea_air_deployment = { id = air_rebase_ready trigger = { sea_air_deployment = air_rebase } }
+maintenance = { id = tactical_hour trigger = { active_land_order = yes } effect = { resume_land_order = yes support_hour = yes redeployment_hour = yes } }
+maintenance = { id = tactical_step trigger = { active_land_order = yes } effect = { redeployment_speed = yes synchronize_arrival = yes } }
+maintenance = { id = tactical_finish trigger = { active_land_order = yes } effect = { finish_land_order = yes } }
+command = { id = move trigger = { land_endpoint = yes can_move = yes } effect = { clear_land_order = yes move = yes } }
+order = { id = halt trigger = { can_halt = yes } effect = { halt = yes clear_land_order = yes } }
+command = { id = tactical_move trigger = { land_endpoint = yes can_move = yes land_tactics = tactical_move } effect = { clear_land_order = yes move = yes } }
+command = { id = support_attack trigger = { can_halt = yes land_tactics = support_attack } effect = { halt = yes clear_land_order = yes support_attack = yes } }
+command = { id = strategic_redeployment trigger = { can_halt = yes land_tactics = strategic_redeployment } effect = { halt = yes clear_land_order = yes redeploy = yes } }
+command = { id = redeploy_route trigger = { redeploying = yes land_endpoint = yes can_move = yes land_tactics = strategic_redeployment } effect = { move = yes } }

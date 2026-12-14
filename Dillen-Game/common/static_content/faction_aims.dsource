@@ -1,0 +1,37 @@
+source_layout = {
+    binding = {
+        name = game.static.faction_aims
+        pattern = faction_aims.txt pattern_alias = common/faction_aims.txt
+        content_type = game.faction_aims mode = document text_encoding = windows-1252
+        definition = {
+            type = dillen.faction.aim schema_version = 1
+            item_path = axis name_prefix = dillen.faction.aim.axis. duplicate_fields = reject
+            field = { target = source_key source = key }
+            field = { target = faction source = parent_key }
+            field = { target = source_order source = ordinal }
+            field = { target = controllers source = keys source_field = trigger item_pattern = "[0-9]+" match_parent_path = controller.faction }
+            field = { target = areas source = keys source_field = trigger item_pattern = "[a-z_][a-z_0-9]*" match_parent_path = controller.faction }
+            field = { target = countries source = keys source_field = trigger item_pattern = "[A-Z]{3}" match_parent_path = faction }
+        }
+        definition = {
+            type = dillen.faction.aim schema_version = 1
+            item_path = allies name_prefix = dillen.faction.aim.allies. duplicate_fields = reject
+            field = { target = source_key source = key }
+            field = { target = faction source = parent_key }
+            field = { target = source_order source = ordinal }
+            field = { target = controllers source = keys source_field = trigger item_pattern = "[0-9]+" match_parent_path = controller.faction }
+            field = { target = areas source = keys source_field = trigger item_pattern = "[a-z_][a-z_0-9]*" match_parent_path = controller.faction }
+            field = { target = countries source = keys source_field = trigger item_pattern = "[A-Z]{3}" match_parent_path = faction }
+        }
+        definition = {
+            type = dillen.faction.aim schema_version = 1
+            item_path = comintern name_prefix = dillen.faction.aim.comintern. duplicate_fields = reject
+            field = { target = source_key source = key }
+            field = { target = faction source = parent_key }
+            field = { target = source_order source = ordinal }
+            field = { target = controllers source = keys source_field = trigger item_pattern = "[0-9]+" match_parent_path = controller.faction }
+            field = { target = areas source = keys source_field = trigger item_pattern = "[a-z_][a-z_0-9]*" match_parent_path = controller.faction }
+            field = { target = countries source = keys source_field = trigger item_pattern = "[A-Z]{3}" match_parent_path = faction }
+        }
+    }
+}

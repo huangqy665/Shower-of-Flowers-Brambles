@@ -2,6 +2,7 @@ static_definition = {
     name = dillen.supply.native type = dillen.supply.rules schema_version = 1
     fields = {
         normal_distribution_factor = 1.0
+        years_of_nationalism = 20.0
         ic_to_supplies = 7.0
         newgame_base_days = 30
         newgame_days_per_month = 5

@@ -1,5 +1,8 @@
 initializer = {
     id = initialize
     invoke = explicit
-    effect = { create_missing_theatre = yes }
+    effect = {
+        resolve_oob_commands = yes
+        create_missing_theatre = yes
+    }
 }

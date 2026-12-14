@@ -1,4 +1,5 @@
 command = { id = request_nuclear_strike trigger = { can_request_nuclear = yes } effect = { request_nuclear = yes } }
+statistics_command = { id = initialize invoke = explicit effect = { initialize_strategic_statistics = yes } }
 statistics_command = { id = record invoke = explicit effect = { record_strategic_event = yes } }
 statistics_command = { id = refresh invoke = explicit effect = { refresh_strategic_statistics = yes } }
 command = { id = request_strategic_bombing trigger = { can_request_strategic = yes } effect = { request_strategic = yes } }

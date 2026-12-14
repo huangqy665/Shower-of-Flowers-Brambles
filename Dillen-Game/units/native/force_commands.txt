@@ -1,1 +1,15 @@
-command = { id = reparent trigger = { can_reparent = yes } effect = { reparent = yes } }
+command = {
+ id = reparent
+ trigger = { valid_command_link = yes command_link_safe = yes }
+ effect = { reparent = yes }
+}
+command = {
+ id = attach
+ trigger = { has_command_vacancy = yes valid_command_link = yes command_link_safe = yes }
+ effect = { attach = yes }
+}
+command = {
+ id = detach
+ trigger = { attached_to_parent = yes valid_command_link = yes command_link_safe = yes }
+ effect = { detach = yes }
+}

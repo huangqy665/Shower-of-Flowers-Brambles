@@ -19,6 +19,7 @@ country_event = {
 	picture = "VIC"
 
 	option = {
+		option_id = continue_fight
 		name = "EVTOPTA504"					# Continue the fight as Free France
 		ai_chance = { factor = 100 }
 		set_country_flag = fr_signs_peace
@@ -180,6 +181,7 @@ country_event = {
 	}
 
 	option = {
+		option_id = surrender
 		name = "EVTOPTA507"					# We surrender! Just let us keep what we still have.
 		ai_chance = { factor = 100 }
 		set_country_flag = su_signs_peace
@@ -255,6 +257,7 @@ country_event = {
 		#GER = { country_event = 31001 }
 	}
 	option = {
+		option_id = fight_on
 		name = "EVTOPTB507"					 # Fight to the bitter end!
 		set_country_flag = su_signs_peace
 		GER = { set_country_flag = su_signs_peace }
@@ -285,6 +288,7 @@ country_event = {
 	picture = "Bitter_Peace"
 
 	option = {
+		option_id = reunite
 		name = "EVTOPTA518"  #Reunited at last!
 		FRA = { inherit = VIC }
 		FRA = { war_exhaustion = -5 }

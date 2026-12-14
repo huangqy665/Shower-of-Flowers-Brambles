@@ -318,6 +318,8 @@ predicate = { or = {
     key = mission value_kind = string } } op = eq right = revolt } }
   predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.map.underground name = record context = province } }
     key = mission value_kind = string } } op = eq right = spread } }
+  predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.map.underground name = record context = province } }
+    key = mission value_kind = string } } op = eq right = build_up } }
 } }
 predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea context = province } } op = eq right = 0 } }
 predicate = { and = { predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.map.underground name =

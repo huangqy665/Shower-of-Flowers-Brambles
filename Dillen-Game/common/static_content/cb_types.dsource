@@ -3,6 +3,251 @@ source_layout = {
         name = game.static.cb_types
         pattern = cb_types.txt pattern_alias = common/cb_types.txt
         content_type = game.cb_type_definitions mode = document text_encoding = GBK
+        interaction = {
+            namespace = dillen.diplomacy.completion item_path = conquer identity = key subject_type = dillen.country
+            context_role = { name = victor entity_type = dillen.country cardinality = exactly_one missing = fault }
+            context_role = { name = world entity_type = dillen.world.state cardinality = exactly_one missing = fault }
+            predicate = trigger missing_predicate_true = trigger commit_predicate = trigger
+            effect = on_completion
+        }
+        interaction = {
+            namespace = dillen.diplomacy.completion item_path = install_communism identity = key subject_type = dillen.country
+            context_role = { name = victor entity_type = dillen.country cardinality = exactly_one missing = fault }
+            context_role = { name = world entity_type = dillen.world.state cardinality = exactly_one missing = fault }
+            case_insensitive = yes logical_not = not logical_any = or logical_all = and
+            predicate = is_valid
+            predicate = trigger missing_predicate_true = trigger commit_predicate = trigger
+            effect = on_completion
+        }
+        interaction = {
+            namespace = dillen.diplomacy.completion item_path = install_democracy identity = key subject_type = dillen.country
+            context_role = { name = victor entity_type = dillen.country cardinality = exactly_one missing = fault }
+            context_role = { name = world entity_type = dillen.world.state cardinality = exactly_one missing = fault }
+            case_insensitive = yes logical_not = not logical_any = or logical_all = and
+            predicate = is_valid
+            predicate = trigger missing_predicate_true = trigger commit_predicate = trigger
+            effect = on_completion
+        }
+        interaction = {
+            namespace = dillen.diplomacy.completion item_path = china_war_goal identity = key subject_type = dillen.country
+            context_role = { name = victor entity_type = dillen.country cardinality = exactly_one missing = fault }
+            context_role = { name = world entity_type = dillen.world.state cardinality = exactly_one missing = fault }
+            case_insensitive = yes logical_not = not logical_any = or logical_all = and
+            predicate = is_valid
+            predicate = trigger missing_predicate_true = trigger commit_predicate = trigger
+            effect = on_completion
+        }
+        interaction = {
+            namespace = dillen.diplomacy.completion item_path = vichy_war_goal identity = key subject_type = dillen.country
+            context_role = { name = victor entity_type = dillen.country cardinality = exactly_one missing = fault }
+            context_role = { name = world entity_type = dillen.world.state cardinality = exactly_one missing = fault }
+            predicate = trigger missing_predicate_true = trigger commit_predicate = trigger
+            effect = on_completion
+        }
+        interaction = {
+            namespace = dillen.diplomacy.completion item_path = barbarossa_war_goal identity = key subject_type = dillen.country
+            context_role = { name = victor entity_type = dillen.country cardinality = exactly_one missing = fault }
+            context_role = { name = world entity_type = dillen.world.state cardinality = exactly_one missing = fault }
+            case_insensitive = yes logical_not = not logical_any = or logical_all = and
+            predicate = is_valid
+            predicate = trigger missing_predicate_true = trigger commit_predicate = trigger
+            effect = on_completion
+        }
+        interaction = {
+            namespace = dillen.diplomacy.completion item_path = restore_france identity = key subject_type = dillen.country
+            context_role = { name = victor entity_type = dillen.country cardinality = exactly_one missing = fault }
+            context_role = { name = world entity_type = dillen.world.state cardinality = exactly_one missing = fault }
+            case_insensitive = yes logical_not = not logical_any = or logical_all = and
+            predicate = is_valid
+            predicate = trigger missing_predicate_true = trigger commit_predicate = trigger
+            effect = on_completion
+        }
+        interaction = {
+            namespace = dillen.diplomacy.completion item_path = civil_war identity = key subject_type = dillen.country
+            context_role = { name = victor entity_type = dillen.country cardinality = exactly_one missing = fault }
+            context_role = { name = world entity_type = dillen.world.state cardinality = exactly_one missing = fault }
+            case_insensitive = yes logical_not = not logical_any = or logical_all = and
+            predicate = is_valid
+            commit_predicate = is_valid
+        }
+        interaction = {
+            namespace = dillen.diplomacy.completion item_path = aquire_all_cores identity = key subject_type = dillen.country
+            context_role = { name = victor entity_type = dillen.country cardinality = exactly_one missing = fault }
+            context_role = { name = world entity_type = dillen.world.state cardinality = exactly_one missing = fault }
+            case_insensitive = yes logical_not = not logical_any = or logical_all = and
+            predicate = is_valid
+            commit_predicate = is_valid
+        }
+        interaction = {
+            namespace = dillen.diplomacy.completion item_path = aquire_territory identity = key subject_type = dillen.country
+            context_role = { name = victor entity_type = dillen.country cardinality = exactly_one missing = fault }
+            context_role = { name = world entity_type = dillen.world.state cardinality = exactly_one missing = fault }
+            case_insensitive = yes logical_not = not logical_any = or logical_all = and
+            predicate = is_valid
+            commit_predicate = is_valid
+        }
+        interaction = {
+            namespace = dillen.diplomacy.completion item_path = japan_USA_goal identity = key subject_type = dillen.country
+            context_role = { name = victor entity_type = dillen.country cardinality = exactly_one missing = fault }
+            context_role = { name = world entity_type = dillen.world.state cardinality = exactly_one missing = fault }
+            context_role = { name = province entity_type = dillen.map.region cardinality = zero_or_one missing = missing }
+            case_insensitive = yes logical_not = not logical_any = or logical_all = and
+            predicate = is_valid predicate = allowed_province
+            commit_predicate = is_valid
+        }
+        operator = { name = this role = predicate_scope root = role role_name = victor quantifier = exists }
+        operator = {
+            name = faction role = predicate argument_type = string
+            operation = related_field relation = dillen.country.in_faction direction = outgoing
+            field_source = component component = dillen.faction.identity field = identifier compare = eq
+        }
+        operator = {
+            name = tag role = predicate argument_type = string
+            field_source = component component = dillen.country.identity field = source_tag compare = eq
+        }
+        operator = {
+            name = ideology role = predicate argument_type = string
+            predicate_body = {
+                exists = { scope = { root = current name = coup_target required_entity_type = dillen.country } predicate = { compare = { left = { field = { source = static_definition name = source_key target = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = coup_target } } key = ruling_ideology value_kind = reference reference_kind = static_definition reference_type = dillen.ideology.definition default = { aggregate = { scope = { root = named context = coup_target name = head_coup_target steps = { relation = { type = dillen.country.head_of_state direction = outgoing } } } reduce = require_one missing = skip value = { field = { source = static_definition name = ideology target = { object_get = { object = { object = { field = { name = definition value = { field = { source = component component = dillen.source.static_profile name = definition context = head_coup_target } } } } } key = definition value_kind = reference reference_kind = static_definition reference_type = dillen.person.minister_definition } } } } } } } } } } op = eq right = "$argument" } } }
+            }
+        }
+        operator = {
+            name = leave_faction role = effect argument_type = string
+            body = {
+                scope = { root = current name = coup_target required_entity_type = dillen.country }
+                sequence = {
+                    effect_block = {
+                        scope = { root = named context = coup_target name = old_camp steps = { relation = { type = dillen.country.in_faction direction = outgoing } } }
+                        trigger = { compare = { left = { field = { source = component component = dillen.faction.identity name = identifier context = old_camp } } op = eq right = "$argument" } }
+                        sequence = {
+                            effect_block = {
+                                scope = { root = named context = old_camp name = faction_chief steps = { relation = { type = dillen.country.in_faction direction = incoming } } }
+                                trigger = { compare = { left = { context_condition = { namespace = dillen.diplomacy.faction identity = country predicate = leads subject = { scope_value = faction_chief } roles = {  } } } op = eq right = yes } }
+                                sequence = {
+                                    effect_block = {
+                                        scope = { root = named context = coup_target name = member_war steps = { relation = { types = { dillen.war.attacker dillen.war.defender } direction = incoming } } }
+                                        trigger = { and = {
+                                        predicate = { exists = { scope = { root = named context = member_war steps = { relation = { type = dillen.war.attacker direction = outgoing } } } } }
+                                        predicate = { exists = { scope = { root = named context = member_war steps = { relation = { type = dillen.war.defender direction = outgoing } } } } }
+                                        predicate = { or = {
+                                            predicate = { and = {
+                                                predicate = { exists = { scope = { root = named context = member_war name = endpoint steps = { relation = { type = dillen.war.attacker direction = outgoing } } } predicate = { compare = { left = { scope_value = endpoint } op = eq right = { scope_value = coup_target } } } } }
+                                                predicate = { compare = { left = { context_condition = { namespace = dillen.diplomacy.war_actions identity = side_facts predicate = leads_attacker subject = { scope_value = member_war } roles = { recipient = { scope_value = faction_chief } } } } op = eq right = yes } }
+                                            } }
+                                            predicate = { and = {
+                                                predicate = { exists = { scope = { root = named context = member_war name = endpoint steps = { relation = { type = dillen.war.defender direction = outgoing } } } predicate = { compare = { left = { scope_value = endpoint } op = eq right = { scope_value = coup_target } } } } }
+                                                predicate = { compare = { left = { context_condition = { namespace = dillen.diplomacy.war_actions identity = side_facts predicate = leads_defender subject = { scope_value = member_war } roles = { recipient = { scope_value = faction_chief } } } } op = eq right = yes } }
+                                            } }
+                                        } }
+                                    } }
+                                        sequence = {
+                                            invoke_context = { namespace = dillen.war.commands identity = leave target = member_war roles = { participant = { scope_value = coup_target } } }
+                                        }
+                                    }
+                                }
+                            }
+                            remove_relation = { relation = dillen.country.in_faction source = coup_target target = old_camp }
+                            set_component_field = { target = coup_target component = dillen.diplomacy.faction_seat field = generation value = 0 }
+                            invoke_context = { namespace = dillen.assembly.law identity = diplomacy_changed target = coup_target }
+                        }
+                    }
+                }
+            }
+        }
+        operator = {
+            name = coup_by role = effect argument_type = string argument_case = upper
+            body = {
+                scope = { root = current name = coup_target required_entity_type = dillen.country }
+                minimum_matches = 1 maximum_matches = 1 require_trigger = yes
+                trigger = { compare = { left = "$argument" op = eq right = FROM } }
+                sequence = {
+                    effect_block = {
+                        scope = { root = role role = victor name = instigator } minimum_matches = 1 maximum_matches = 1
+                        sequence = {
+                            effect_block = {
+                                scope = { root = role role = world name = coup_clock } minimum_matches = 1 maximum_matches = 1
+                                sequence = {
+                                    set_component_field = { target = coup_target component = dillen.country.government field = identifier value = { field = { source = component component = dillen.country.government name = identifier context = instigator } } }
+                                    set_component_field = { target = coup_target component = dillen.country.political_values field = alignment value = { object_set = { object = { object_set = { object = { field = { source = component component = dillen.country.political_values name = alignment context = coup_target } } key = x value = { binary = { left = { integer_quotient = { left = { binary = { left = { floor = { binary = { left = { binary = { left = { decimal_member = { object = { field = { source = component component = dillen.country.political_values name = alignment context = instigator } } key = x } } op = mul right = 1000.0 } } op = add right = 0.5 } } } op = add right = { floor = { binary = { left = { binary = { left = { decimal_member = { object = { field = { source = component component = dillen.country.political_values name = alignment context = coup_target } } key = x } } op = mul right = 1000.0 } } op = add right = 0.5 } } } } } right = 2 } } op = div right = 1000.0 } } } } key = y value = { binary = { left = { integer_quotient = { left = { binary = { left = { floor = { binary = { left = { binary = { left = { decimal_member = { object = { field = { source = component component = dillen.country.political_values name = alignment context = instigator } } key = y } } op = mul right = 1000.0 } } op = add right = 0.5 } } } op = add right = { floor = { binary = { left = { binary = { left = { decimal_member = { object = { field = { source = component component = dillen.country.political_values name = alignment context = coup_target } } key = y } } op = mul right = 1000.0 } } op = add right = 0.5 } } } } } right = 2 } } op = div right = 1000.0 } } } } }
+                                    set_component_field = { target = coup_target component = dillen.country.political_values field = values value = { object_set = { object = { object_set = { object = { field = { source = component component = dillen.country.political_values name = values context = coup_target } } key = ruling_ideology value = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = instigator } } key = ruling_ideology value_kind = reference reference_kind = static_definition reference_type = dillen.ideology.definition default = { aggregate = { scope = { root = named context = instigator name = head_instigator steps = { relation = { type = dillen.country.head_of_state direction = outgoing } } } reduce = require_one missing = skip value = { field = { source = static_definition name = ideology target = { object_get = { object = { object = { field = { name = definition value = { field = { source = component component = dillen.source.static_profile name = definition context = head_instigator } } } } } key = definition value_kind = reference reference_kind = static_definition reference_type = dillen.person.minister_definition } } } } } } } } } } key = last_election value = { list = { item = { calendar = { part = year units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = coup_clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = coup_clock } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = coup_clock } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = coup_clock } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = coup_clock } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = coup_clock } } } } item = { calendar = { part = month units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = coup_clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = coup_clock } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = coup_clock } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = coup_clock } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = coup_clock } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = coup_clock } } } } item = { calendar = { part = day units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = coup_clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = coup_clock } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = coup_clock } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = coup_clock } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = coup_clock } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = coup_clock } } } } } } } } }
+                                    invoke_context = { namespace = dillen.assembly.cabinet identity = appoint target = coup_target }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        operator = {
+            name = relation role = effect argument_type = string argument_case = upper argument_field = who value_field = value value_type = decimal
+            body = {
+                scope = { root = current name = coup_target required_entity_type = dillen.country }
+                minimum_matches = 1 maximum_matches = 1 require_trigger = yes
+                trigger = { compare = { left = "$argument" op = eq right = FROM } }
+                sequence = {
+                    effect_block = {
+                        scope = { root = role role = victor name = instigator } minimum_matches = 1 maximum_matches = 1
+                        sequence = {
+                            effect_block = {
+                                scope = { root = entity_type type = dillen.diplomacy.dispatch_pair name = outward filters = { compare = { left = { field = { source = component component = dillen.diplomacy.dispatch_window name = sender context = outward } } op = eq right = { scope_value = instigator } } compare = { left = { field = { source = component component = dillen.diplomacy.dispatch_window name = receiver context = outward } } op = eq right = { scope_value = coup_target } } } } minimum_matches = 1 maximum_matches = 1
+                                sequence = {
+                                    set_component_field = { target = outward component = dillen.diplomacy.dispatch_window field = standing value = { object_set = { object = { field = { source = component component = dillen.diplomacy.dispatch_window name = standing context = outward } } key = value value = { binary = { left = -200.0 op = max right = { binary = { left = 200.0 op = min right = { binary = { left = { object_get = { object = { field = { source = component component = dillen.diplomacy.dispatch_window name = standing context = outward } } key = value value_kind = decimal } } op = add right = "$value" } } } } } } } } }
+                                    effect_block = {
+                                        scope = { root = entity_type type = dillen.diplomacy.dispatch_pair name = inward filters = { compare = { left = { field = { source = component component = dillen.diplomacy.dispatch_window name = sender context = inward } } op = eq right = { scope_value = coup_target } } compare = { left = { field = { source = component component = dillen.diplomacy.dispatch_window name = receiver context = inward } } op = eq right = { scope_value = instigator } } } } minimum_matches = 1 maximum_matches = 1
+                                        sequence = {
+                                            set_component_field = { target = inward component = dillen.diplomacy.dispatch_window field = standing value = { object_set = { object = { field = { source = component component = dillen.diplomacy.dispatch_window name = standing context = inward } } key = value value = { object_get = { object = { field = { source = component component = dillen.diplomacy.dispatch_window name = standing context = outward } } key = value value_kind = decimal } } } } }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        operator = {
+            name = organisation role = effect argument_type = decimal
+            body = {
+                scope = { root = current name = coup_target required_entity_type = dillen.country }
+                sequence = {
+                    set_component_field = { target = coup_target component = dillen.country.political_values field = values value = { object_set = { object = { field = { source = component component = dillen.country.political_values name = values context = coup_target } } key = organization value = { object_set = { object = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = coup_target } } key = organization value_kind = object default = { field = { source = component component = dillen.country.political_values name = history_organization context = coup_target } } } } key = { field = { source = static_definition name = source_key target = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = coup_target } } key = ruling_ideology value_kind = reference reference_kind = static_definition reference_type = dillen.ideology.definition } } } } value = { binary = { left = 100.0 op = min right = { binary = { left = 0.0 op = max right = { binary = { left = { aggregate = { scope = { root = named context = coup_target name = party_figure where = { compare = { left = { object_contains = { object = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = coup_target } } key = organization value_kind = object default = { field = { source = component component = dillen.country.political_values name = history_organization context = coup_target } } } } key = { field = { source = static_definition name = source_key target = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = coup_target } } key = ruling_ideology value_kind = reference reference_kind = static_definition reference_type = dillen.ideology.definition } } } } } } op = eq right = yes } } } reduce = sum missing = skip value = { decimal_member = { object = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = coup_target } } key = organization value_kind = object default = { field = { source = component component = dillen.country.political_values name = history_organization context = coup_target } } } } key = { field = { source = static_definition name = source_key target = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = coup_target } } key = ruling_ideology value_kind = reference reference_kind = static_definition reference_type = dillen.ideology.definition } } } } } } } } op = add right = "$argument" } } } } } } } } } } }
+                }
+            }
+        }
+        operator = {
+            name = popularity role = effect argument_type = decimal
+            body = {
+                scope = { root = current name = coup_target required_entity_type = dillen.country }
+                sequence = {
+                    set_component_field = { target = coup_target component = dillen.country.political_values field = values value = { object_set = { object = { field = { source = component component = dillen.country.political_values name = values context = coup_target } } key = popularity value = { object_set = { object = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = coup_target } } key = popularity value_kind = object default = { field = { source = component component = dillen.country.political_values name = history_popularity context = coup_target } } } } key = { field = { source = static_definition name = source_key target = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = coup_target } } key = ruling_ideology value_kind = reference reference_kind = static_definition reference_type = dillen.ideology.definition } } } } value = { binary = { left = 100.0 op = min right = { binary = { left = 0.0 op = max right = { binary = { left = { aggregate = { scope = { root = named context = coup_target name = party_figure where = { compare = { left = { object_contains = { object = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = coup_target } } key = popularity value_kind = object default = { field = { source = component component = dillen.country.political_values name = history_popularity context = coup_target } } } } key = { field = { source = static_definition name = source_key target = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = coup_target } } key = ruling_ideology value_kind = reference reference_kind = static_definition reference_type = dillen.ideology.definition } } } } } } op = eq right = yes } } } reduce = sum missing = skip value = { decimal_member = { object = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = coup_target } } key = popularity value_kind = object default = { field = { source = component component = dillen.country.political_values name = history_popularity context = coup_target } } } } key = { field = { source = static_definition name = source_key target = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = coup_target } } key = ruling_ideology value_kind = reference reference_kind = static_definition reference_type = dillen.ideology.definition } } } } } } } } op = add right = "$argument" } } } } } } } } } } }
+                }
+            }
+        }
+        operator = {
+            name = national_unity role = effect argument_type = decimal
+            body = {
+                scope = { root = current name = coup_target required_entity_type = dillen.country }
+                sequence = {
+                    set_component_field = { target = coup_target component = dillen.country.political_values field = values value = { object_set = { object = { field = { source = component component = dillen.country.political_values name = values context = coup_target } } key = national_unity value = { binary = { left = { binary = { left = 100000 op = min right = { binary = { left = 1000 op = max right = { binary = { left = { floor = { binary = { left = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = coup_target } } key = national_unity value_kind = decimal } } op = mul right = 1000.0 } } op = add right = 0.5 } } } op = add right = { integer_quotient = { left = { binary = { left = { floor = { binary = { left = { binary = { left = "$argument" op = mul right = 1000.0 } } op = add right = 0.5 } } } op = mul right = { binary = { left = 1000 op = add right = { object_get = { object = { field = { source = component component = dillen.country.strategic name = inputs context = coup_target } } key = national_unity_effect_raw value_kind = integer default = { floor = { binary = { left = { binary = { left = { binary = { left = { binary = { left = { aggregate = { scope = { root = collection name = unity_law_mod collection = { field = { source = component component = dillen.country.modifier_inputs name = law_sources context = coup_target } } } reduce = sum missing = skip value = { field = { source = static_definition name = national_unity_effect target = { object_get = { object = { scope_value = unity_law_mod } key = value value_kind = reference reference_kind = static_definition reference_type = dillen.law.definition } } } } } } op = add right = { aggregate = { scope = { root = collection name = unity_minister_mod collection = { field = { source = component component = dillen.country.modifier_inputs name = minister_sources context = coup_target } } } reduce = sum missing = skip value = { field = { source = static_definition name = national_unity_effect target = { object_get = { object = { scope_value = unity_minister_mod } key = value value_kind = reference reference_kind = static_definition reference_type = dillen.minister_type.definition } } } } } } } } op = add right = { aggregate = { scope = { root = collection name = unity_event_mod collection = { field = { source = component component = dillen.country.modifier_inputs name = event_sources context = coup_target } } } reduce = sum missing = skip value = { field = { source = static_definition name = national_unity_effect target = { object_get = { object = { scope_value = unity_event_mod } key = value value_kind = reference reference_kind = static_definition reference_type = dillen.event_modifier.definition } } } } } } } } op = mul right = 1000.0 } } op = add right = 0.5 } } } } } } } } } right = 1000 } } } } } } } } op = div right = 1000.0 } } } } }
+                }
+            }
+        }
+        operator = {
+            name = region role = predicate argument_type = string
+            predicate_body = {
+                exists = { scope = { root = role role = province name = owned } predicate = { exists = { scope = { root = named context = owned name = area steps = { relation = { type = dillen.map.area.member direction = incoming } } } predicate = { compare = { left = { field = { source = component component = dillen.map.area.identity name = source_key context = area } } op = eq right = "$argument" } } } } }
+            }
+        }
+        operator = {
+            name = country_event role = effect argument_type = string
+            body = {
+                scope = { root = current required_entity_type = dillen.country }
+                effects = { call_context = {
+                    namespace = dillen.events identity = { constant = "$argument" } if_eligible = yes
+                    roles = { action_source = victor action_recipient = "@target" world = world }
+                } }
+            }
+        }
         definition = {
             type = dillen.cb_type.definition schema_version = 1
             item_path = "." item_excluded_keys = peace_order

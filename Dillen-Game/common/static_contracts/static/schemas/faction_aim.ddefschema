@@ -1,0 +1,12 @@
+static_definition_schema = {
+    name = dillen.faction.aim version = 1
+    fields = {
+        field = { name = source_key kind = string required = yes }
+        field = { name = faction kind = string required = yes }
+        field = { name = source_order kind = integer required = yes }
+        field = { name = primary kind = boolean default = no }
+        field = { name = controllers kind = list required = yes element = { kind = integer minimum_number = 1 } }
+        field = { name = areas kind = list required = yes element = { kind = string } }
+        field = { name = countries kind = list required = yes element = { kind = string } }
+    }
+}

@@ -1,3 +1,8 @@
+repayment = {
+    id = repay_trade_debt
+    trigger = { repayment_ready = yes }
+    effect = { post_repayment = yes }
+}
 command = {
     id = settle_land_cash_day
     trigger = { cleared_route = yes }

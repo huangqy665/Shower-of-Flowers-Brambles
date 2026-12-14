@@ -1,2 +1,10 @@
-command = { id = grant trigger = { can_change_access = yes } effect = { grant = yes } }
-command = { id = revoke trigger = { can_change_access = yes } effect = { revoke = yes } }
+command = {
+    id = grant
+    trigger = { may_offer_access = yes }
+    effect = { propose_access = yes }
+}
+command = {
+    id = revoke
+    trigger = { may_revoke_access = yes can_spend_influence = 1.0 diplomat_available = yes }
+    effect = { revoke_access = -20.0 }
+}

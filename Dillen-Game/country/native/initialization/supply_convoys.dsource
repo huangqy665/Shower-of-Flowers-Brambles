@@ -2,6 +2,35 @@ source_layout = {
  binding = {
  name = game.supply.convoys pattern = initialization/supply_convoys.txt content_type = game.supply_convoys mode = document text_encoding = UTF-8
  interaction = { namespace = dillen.supply.convoys item_path = initializer identity = field:id subject_type = dillen.country predicate = trigger commit_predicate = trigger unguarded_invocation_field = invoke unguarded_invocation_value = explicit effect = effect }
+  operator = {
+   name = seed_opening_transports role = effect argument_type = boolean
+   body = {
+    scope = { root = current name = country required_entity_type = dillen.country }
+    trigger = { and = {
+     predicate = { compare = { left = "$argument" op = eq right = yes } }
+     predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = country } } op = eq right = yes } }
+     predicate = { compare = { left = { field = { source = component component = dillen.country.supply name = auto_convoy_seeded context = country } } op = eq right = no } }
+     predicate = { compare = { left = { field = { source = component component = dillen.country.daily name = base_ic_known context = country } } op = eq right = yes } }
+    } }
+    sequence = {
+     effect_block = {
+      scope = { root = named context = country }
+      trigger = { compare = { left = { field = { source = component component = dillen.country.production name = convoys context = country } } op = eq right = 0 } }
+      sequence = {
+       set_component_field = { target = country component = dillen.country.production field = convoys value = { floor = { binary = {
+        left = { field = { source = component component = dillen.country.daily name = base_ic context = country } } op = div right = 2.0
+       } } } }
+       set_component_field = { target = country component = dillen.country.supply field = auto_convoy_seed value = { object = {
+        field = { name = source value = opening_base_ic }
+        field = { name = basic_ic value = { floor = { field = { source = component component = dillen.country.daily name = base_ic context = country } } } }
+        field = { name = ships value = { field = { source = component component = dillen.country.production name = convoys context = country } } }
+       } } }
+      }
+     }
+     set_component_field = { target = country component = dillen.country.supply field = auto_convoy_seeded value = yes }
+    }
+   }
+  }
   operator = { name = try_create_selected_supply_route role = effect argument_type = boolean
  body = {
  scope = { root = current name = country required_entity_type = dillen.country }

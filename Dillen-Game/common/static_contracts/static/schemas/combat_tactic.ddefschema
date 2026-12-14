@@ -1,0 +1,34 @@
+static_definition_schema = {
+    name = dillen.combat.tactic version = 1
+    fields = {
+        field = { name = source_key kind = string required = yes }
+        field = { name = source_order kind = integer required = yes minimum_number = 0 }
+        field = { name = base kind = decimal required = yes }
+        field = { name = picture kind = string required = yes }
+        field = { name = countered_by kind = string default = "" }
+        field = { name = aggressiveness kind = decimal default = 0.0 }
+        field = { name = combat_width kind = decimal default = 0.0 }
+        field = { name = attacker kind = decimal default = 0.0 }
+        field = { name = defender kind = decimal default = 0.0 }
+        field = { name = movement_speed kind = decimal default = 0.0 }
+        field = { name = trigger kind = object required = yes fields = {
+            field = { name = is_attacker kind = boolean required = yes }
+            field = { name = frontage_full kind = boolean }
+            field = { name = reserves kind = boolean }
+            field = { name = has_armour_unit kind = boolean }
+            field = { name = skill_advantage kind = integer }
+            field = { name = skill kind = integer }
+            field = { name = tag kind = string }
+            field = { name = or kind = object fields = {
+                field = { name = has_armour_unit kind = boolean }
+                field = { name = skill_advantage kind = integer }
+                field = { name = skill kind = integer }
+                field = { name = trait kind = list element = { kind = string } }
+                field = { name = and kind = object fields = {
+                    field = { name = trait kind = string required = yes }
+                    field = { name = skill kind = integer required = yes }
+                } }
+            } }
+        } }
+    }
+}

@@ -7,6 +7,23 @@ source_layout = {
    predicate = trigger commit_predicate = trigger unguarded_invocation_field = invoke unguarded_invocation_value = explicit effect = effect
   }
   operator = {
+      name = refresh_law_quote role = effect argument_type = boolean
+      body = {
+          scope = { root = current name = country required_entity_type = dillen.country }
+          trigger = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = country } } op = eq right = yes } }
+          sequence = {
+              apply_effect = { library = game.country.capacity_sources operator = collect_modifier target = country argument = global_money }
+              set_component_field = { target = country component = dillen.country.political_values field = values value = { object_set = {
+                  object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = law_money_modifier
+                  value = { object_set = {
+                      object = { field = { source = component component = dillen.country.capacity_sources name = modifier context = country } }
+                      key = priced_laws value = { field = { source = component component = dillen.country.modifier_inputs name = law_sources context = country } }
+                  } }
+              } } }
+          }
+      }
+  }
+  operator = {
    name = collect_economy_sources role = effect argument_type = boolean
    body = {
     scope = { root = current name = country required_entity_type = dillen.country }
@@ -729,6 +746,19 @@ source_layout = {
     sequence = {
      effect_block = {
       scope = { root = named context = country }
+      trigger = { compare = { left = { field = { source = component component = dillen.country.projects name = production context = country } } op = ne right = { list = {} } } }
+      sequence = {
+       set_component_field = { target = country component = dillen.country.projects field = production value = { aggregate = {
+        scope = { root = collection name = journal_line collection = { field = { source = component component = dillen.country.projects name = production context = country } } }
+        reduce = collect missing = fault value = { object_set = {
+         object = { object_get = { object = { scope_value = journal_line } key = value value_kind = object } }
+         key = status value = 0.0
+        } }
+       } } }
+      }
+     }
+     effect_block = {
+      scope = { root = named context = country }
       trigger = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.daily name = production_spending context = country } } key = day value_kind = integer default = -1 } } op = ne right = { floor = { binary = { left = { aggregate = { scope = { root = component_owners type = dillen.world.clock name = eco_clock } reduce = require_one missing = fault value = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = eco_clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = eco_clock } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = eco_clock } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = eco_clock } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = eco_clock } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = eco_clock } } } } } } op = div right = { aggregate = { scope = { root = component_owners type = dillen.world.clock name = eco_clock } reduce = require_one missing = fault value = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = eco_clock } } } } } } } } } } }
       sequence = {
        set_component_field = { target = country component = dillen.country.daily field = production_spending value = { object = { field = { name = day value = { floor = { binary = { left = { aggregate = { scope = { root = component_owners type = dillen.world.clock name = eco_clock } reduce = require_one missing = fault value = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = eco_clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = eco_clock } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = eco_clock } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = eco_clock } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = eco_clock } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = eco_clock } } } } } } op = div right = { aggregate = { scope = { root = component_owners type = dillen.world.clock name = eco_clock } reduce = require_one missing = fault value = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = eco_clock } } } } } } } } } } field = { name = production_spent_raw value = 0 } field = { name = source value = native_daily_production_journal } } } }
@@ -751,6 +781,48 @@ source_layout = {
    body = {
     scope = { root = current name = country required_entity_type = dillen.country }
     sequence = {
+     effect_block = {
+      scope = { root = named context = country }
+      trigger = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.projects name = work context = country } } key = kind value_kind = string } } op = eq right = building } }
+      sequence = {
+       set_component_field = { target = country component = dillen.country.projects field = work value = { object_set = {
+        object = { field = { source = component component = dillen.country.projects name = work context = country } }
+        key = status value = { binary = {
+         left = { integer_quotient = { left = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.production name = scratch context = country } } key = share_q15 value_kind = integer } } op = mul right = 1000 } } right = 32768 } }
+         op = div right = 1000.0
+        } }
+       } } }
+      }
+     }
+     effect_block = {
+      scope = { root = named context = country }
+      trigger = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.projects name = work context = country } } key = kind value_kind = string } } op = ne right = building } }
+      sequence = {
+       effect_block = {
+        scope = { root = named context = country }
+        trigger = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.projects name = work context = country } } key = cost value_kind = decimal } } op = gt right = 0.0 } }
+        sequence = {
+         set_component_field = { target = country component = dillen.country.projects field = work value = { object_set = {
+          object = { field = { source = component component = dillen.country.projects name = work context = country } }
+          key = status value = { binary = {
+           left = { field = { source = component component = dillen.country.projects name = investment context = country } }
+           op = div right = { object_get = { object = { field = { source = component component = dillen.country.projects name = work context = country } } key = cost value_kind = decimal } }
+          } }
+         } } }
+        }
+       }
+       effect_block = {
+        scope = { root = named context = country }
+        trigger = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.projects name = work context = country } } key = cost value_kind = decimal } } op = lte right = 0.0 } }
+        sequence = {
+         set_component_field = { target = country component = dillen.country.projects field = work value = { object_set = {
+          object = { field = { source = component component = dillen.country.projects name = work context = country } }
+          key = status value = 1.0
+         } } }
+        }
+       }
+      }
+     }
      set_component_field = { target = country component = dillen.country.daily field = production_spending value = { object_set = { object = { field = { source = component component = dillen.country.daily name = production_spending context = country } } key = production_spent_raw value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.daily name = production_spending context = country } } key = production_spent_raw value_kind = integer } } op = add right = { binary = { left = { floor = { binary = { left = { binary = { left = { field = { source = component component = dillen.country.projects name = investment context = country } } op = mul right = 1000.0 } } op = max right = 0.0 } } } op = sub right = { floor = { binary = { left = { binary = { left = 0.0 op = sub right = { binary = { left = { field = { source = component component = dillen.country.projects name = investment context = country } } op = mul right = 1000.0 } } } } op = max right = 0.0 } } } } } } } } } }
     }
    }

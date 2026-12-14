@@ -1,16 +1,15 @@
 root_ruleset = {
     name = dillen.native_world_root
     version = 1
+    allow_additions = { context_program package }
     required_packages = {
         requirement = { name = dillen.technology.native minimum_major = 1 minimum_minor = 0 minimum_patch = 0 }
         requirement = { name = dillen.unit.native minimum_major = 1 minimum_minor = 0 minimum_patch = 0 }
         requirement = { name = dillen.war.native minimum_major = 1 minimum_minor = 0 minimum_patch = 0 }
-        requirement = { name = dillen.events.province_notification minimum_major = 1 minimum_minor = 0 minimum_patch = 0 }
         requirement = { name = dillen.country.mechanisms minimum_major = 1 minimum_minor = 0 minimum_patch = 0 }
         requirement = { name = dillen.decisions.new_deal minimum_major = 1 minimum_minor = 0 minimum_patch = 0 }
         requirement = { name = dillen.events.rhineland minimum_major = 1 minimum_minor = 0 minimum_patch = 0 }
         requirement = { name = dillen.map.areas minimum_major = 1 minimum_minor = 0 minimum_patch = 0 }
-        requirement = { name = dillen.decisions.global_flags minimum_major = 1 minimum_minor = 0 minimum_patch = 0 maximum_major = 2 maximum_minor = 0 maximum_patch = 0 }
         requirement = { name = dillen.history.native minimum_major = 1 minimum_minor = 0 minimum_patch = 0 maximum_major = 2 maximum_minor = 0 maximum_patch = 0 }
         requirement = { name = dillen.map.production minimum_major = 1 minimum_minor = 0 minimum_patch = 0 maximum_major = 2 maximum_minor = 0 maximum_patch = 0 }
     }
@@ -193,7 +192,7 @@ root_ruleset = {
     required_static_definitions = { all = yes }
     required_entity_definitions = { all = yes }
     required_relation_definitions = { all = yes }
-    required_context_namespaces = { dillen.decisions dillen.events dillen.triggered dillen.technology.requirements dillen.defection dillen.supply.land_access dillen.supply.network dillen.supply.warmup dillen.supply.convoys dillen.occupation.runtime dillen.underground.spread dillen.intelligence.sea dillen.force.sea_air_lifecycle dillen.force.air_supply dillen.military.modernization dillen.military.modernization.query dillen.military.refit dillen.military.refit.query dillen.diplomacy.settlement dillen.diplomacy.white_peace dillen.diplomacy.treaty dillen.diplomacy.economic dillen.diplomacy.faction dillen.diplomacy.expedition dillen.diplomacy.sharing dillen.diplomacy.licence.purchase dillen.diplomacy.licence.reply dillen.diplomacy.lend_lease dillen.diplomacy.war_actions dillen.diplomacy.threat }
+    required_context_namespaces = { dillen.decisions dillen.events dillen.triggered dillen.technology.requirements dillen.defection dillen.supply.land_access dillen.supply.network dillen.supply.warmup dillen.supply.convoys dillen.occupation.runtime dillen.underground.spread dillen.intelligence.sea dillen.force.sea_air_lifecycle dillen.force.air_supply dillen.military.modernization dillen.military.modernization.query dillen.military.refit dillen.military.refit.query dillen.diplomacy.settlement dillen.diplomacy.completion dillen.diplomacy.white_peace dillen.diplomacy.treaty dillen.diplomacy.economic dillen.diplomacy.faction dillen.diplomacy.expedition dillen.diplomacy.sharing dillen.diplomacy.licence.purchase dillen.diplomacy.licence.reply dillen.diplomacy.lend_lease dillen.diplomacy.war_actions dillen.diplomacy.threat }
     required_context_programs = {
         dillen.country.capacity::initialize
         dillen.country.capacity.country::refresh
@@ -205,8 +204,11 @@ root_ruleset = {
         dillen.country.startup_production::initialize
         dillen.country.economy_details::sources
         dillen.country.economy_details::refresh
+        dillen.country.economy_details::refresh_law_quote
         dillen.production::convoy_batch
         dillen.production::escort_batch
+        dillen.production.underground::train
+        dillen.production.underground::place
         dillen.production.ic_budget::controls
         dillen.government.espionage::cycle_home_priority
         dillen.country.resource_initialization::initialize
@@ -214,12 +216,15 @@ root_ruleset = {
         dillen.ai.policy::decisions
         dillen.ai.maintenance::air
         dillen.force.sea_air_combat::air
+        dillen.force.sea_air_combat::naval
         dillen.force.sea_air_combat::advance
+        dillen.strategic.statistics::initialize
         dillen.strategic.statistics::record
         dillen.strategic.statistics::refresh
         dillen.country.convoys.statistics::escorts
         dillen.country.convoys.statistics::settle
         dillen.underground::initialize_revolt
+        dillen.underground::initialize_build_up
         dillen.underground::initialize_spread
         dillen.underground::set_revolt
         dillen.underground::set_spread
@@ -227,6 +232,7 @@ root_ruleset = {
         dillen.military.actor.rebel.force::attach
         dillen.military.actor.country.controller::assign
         dillen.military.actor.rebel.controller::assign
+        dillen.diplomacy.channels::open
         dillen.diplomacy.initialization::history
         dillen.diplomacy.menu::rows
         dillen.country.history::publish
@@ -244,6 +250,9 @@ root_ruleset = {
         dillen.diplomacy.offer::non_aggression
         dillen.diplomacy.offer::respond
         dillen.diplomacy.offer_ai::inbox
+        dillen.diplomacy.offer_ai::strategy_pair
+        dillen.diplomacy.offer_ai::special_inbox
+        dillen.diplomacy.surrender::daily
         dillen.diplomacy.offer_lifecycle::expire_daily
         dillen.diplomacy.settlement::declare_conquer
         dillen.diplomacy.settlement::settle_land_cash_day
@@ -253,14 +262,36 @@ root_ruleset = {
         dillen.combat.retreat::land
         dillen.combat::land
         dillen.force.movement::move
+        dillen.force.movement::tactical_move
+        dillen.force.movement::support_attack
+        dillen.force.movement::strategic_redeployment
+        dillen.force.movement::redeploy_route
+        dillen.force.movement::tactical_hour
+        dillen.force.movement::tactical_step
+        dillen.force.movement::tactical_finish
+        dillen.force.group::move
+        dillen.force.group::land_order
         dillen.force.movement::halt
         dillen.force.transport::embark
         dillen.force.transport::disembark
         dillen.force.transport::inspect
+        dillen.force.movement::sea_air_friend
+        dillen.force.movement::sea_air_enemy
+        dillen.force.movement::naval_station
+        dillen.force.movement::naval_rebase_site
+        dillen.force.movement::air_station
+        dillen.force.movement::air_rebase_site
+        dillen.force.movement::naval_leg
+        dillen.force.movement::air_leg
+        dillen.force.movement::fleet_ready
+        dillen.force.movement::air_ready
+        dillen.force.movement::air_rebase_ready
         dillen.force.missions::naval_move
         dillen.force.missions::naval_rebase
         dillen.force.missions::naval_transport
         dillen.force.missions::air_move
+        dillen.force.missions::air_superiority
+        dillen.force.missions::air_intercept
         dillen.force.missions::air_rebase
         dillen.country.convoys::create
         dillen.country.convoys::allocate
@@ -271,18 +302,26 @@ root_ruleset = {
         dillen.force.strategic::diagnose_nuclear_strike
         dillen.technology.initialization::history
         dillen.force.initialization::military
+        dillen.force.initialization::service_attributes
         dillen.world.initialization::random
         dillen.supply.initialization::network
+        dillen.supply.initialization::register_stocks
         dillen.supply.sources::refresh
         dillen.supply.demands::prepare
         dillen.supply.startup::normal_newgame
         dillen.force.commands::reparent
+        dillen.force.commands::attach
+        dillen.force.commands::detach
         dillen.war.commands::join_attacker
         dillen.war.commands::join_defender
         dillen.war.commands::leave
         dillen.war.commands::peace
         dillen.events::18050
         dillen.decisions::new_deal
+        dillen.events::504
+        dillen.events::507
+        dillen.events::518
+        dillen.events::4500
         dillen.events::1001
         dillen.events::1002
         dillen.country.initialization::lifecycle
@@ -304,10 +343,6 @@ root_ruleset = {
         dillen.combat.join::defender
         dillen.force.missions::naval_return
         dillen.force.missions::air_return
-        dillen.events::20990001
-        dillen.decisions::new_core_native_decision_direct_probe
-        dillen.decisions::new_core_native_decision_queue_probe
-        dillen.decisions::new_core_native_decision_cancel_probe
     }
     required_spawns = {
         requirement = { mechanism = dillen.ai.scheduler definition = dillen.ai.default name = dillen.ai.initial }
@@ -328,6 +363,7 @@ root_ruleset = {
         program = { name = dillen.technology.state::refresh entity_type = dillen.country instruction_budget = 1000000 }
         program = { name = dillen.modifier.inputs::initialize entity_type = dillen.world.state instruction_budget = 20000000 }
         program = { name = dillen.force.initialization::military entity_type = dillen.world.state instruction_budget = 20000000 }
+        program = { name = dillen.force.initialization::service_attributes entity_type = dillen.country instruction_budget = 80000000 }
         program = { name = dillen.officers.initialization::initialize entity_type = dillen.world.state instruction_budget = 20000000 }
         program = { name = dillen.combat.history.world::initialize entity_type = dillen.world.state instruction_budget = 2000000 }
         program = { name = dillen.commander.growth.initialization::initialize entity_type = dillen.world.state instruction_budget = 2000000 }
@@ -342,13 +378,18 @@ root_ruleset = {
         program = { name = dillen.country.resource_initialization::initialize entity_type = dillen.world.state instruction_budget = 20000000 }
         program = { name = dillen.supply.sources::refresh entity_type = dillen.world.state instruction_budget = 64000000 }
         program = { name = dillen.country.capacity::initialize entity_type = dillen.world.state instruction_budget = 20000000 }
+        program = { name = dillen.strategic.statistics::initialize entity_type = dillen.country instruction_budget = 131072 }
         program = { name = dillen.country.political_producers::initialize entity_type = dillen.country instruction_budget = 8000000 }
         program = { name = dillen.country.political_pools::initialize entity_type = dillen.world.state instruction_budget = 20000000 }
         program = { name = dillen.country.startup_production::initialize entity_type = dillen.world.state instruction_budget = 20000000 }
+        program = { name = dillen.supply.initialization::register_stocks entity_type = dillen.world.state instruction_budget = 1000000 }
+        program = { name = dillen.supply.network::owner_areas entity_type = dillen.world.state instruction_budget = 8000000 }
+        program = { name = dillen.supply.convoys::opening_transports entity_type = dillen.country instruction_budget = 1024 }
         program = { name = dillen.country.political_producers::finish_spy_opening entity_type = dillen.country instruction_budget = 8000000 }
         program = { name = dillen.diplomacy.opening_country::capture entity_type = dillen.world.state instruction_budget = 1000000 }
         program = { name = dillen.country.economy_details::sources entity_type = dillen.country instruction_budget = 8000000 }
         program = { name = dillen.country.economy_details::refresh entity_type = dillen.country instruction_budget = 8000000 }
+        program = { name = dillen.country.economy_details::refresh_law_quote entity_type = dillen.country instruction_budget = 8000000 }
         program = { name = dillen.diplomacy.lend_lease::initialize entity_type = dillen.world.state instruction_budget = 4000000 }
     }
     initial_entity_components = {

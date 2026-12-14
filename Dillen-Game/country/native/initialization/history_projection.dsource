@@ -13,6 +13,32 @@ source_layout = {
                 scope = { root = entity_type type = dillen.country name = country }
                 sequence = {
                     effect_block = {
+                        scope = { root = named context = country }
+                        trigger = { compare = { left = { object_contains = {
+                            object = { field = { source = component component = dillen.country.political_values name = values context = country } }
+                            key = neutrality
+                        } } op = eq right = no } }
+                        sequence = {
+                            set_component_field = { target = country component = dillen.country.political_values field = values value = { object_set = {
+                                object = { field = { source = component component = dillen.country.political_values name = values context = country } }
+                                key = neutrality value = 50.0
+                            } } }
+                        }
+                    }
+                    effect_block = {
+                        scope = { root = named context = country }
+                        trigger = { compare = { left = { object_contains = {
+                            object = { field = { source = component component = dillen.country.political_values name = values context = country } }
+                            key = national_unity
+                        } } op = eq right = no } }
+                        sequence = {
+                            set_component_field = { target = country component = dillen.country.political_values field = values value = { object_set = {
+                                object = { field = { source = component component = dillen.country.political_values name = values context = country } }
+                                key = national_unity value = 1.0
+                            } } }
+                        }
+                    }
+                    effect_block = {
                         scope = { root = collection name = flag collection = { field = { source = component component = dillen.country.political_values name = history_global_flags context = country } } }
                         sequence = { set_component_field = { target = world component = dillen.script.flags field = flags value = { object_set = {
                             object = { field = { source = component component = dillen.script.flags name = flags context = world } }

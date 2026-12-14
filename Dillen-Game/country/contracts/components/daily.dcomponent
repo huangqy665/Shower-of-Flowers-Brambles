@@ -25,5 +25,7 @@ component_schema = {
   field = { name = day_updates kind = integer required = yes default = 0 }
   field = { name = capital_lost kind = boolean required = yes default = no }
   field = { name = surrender_known kind = boolean required = yes default = no }
+  field = { name = last_surrender_units kind = integer required = yes default = -1 }
+  field = { name = surrender_case kind = object required = yes default = { object = {} } }
  }
 }

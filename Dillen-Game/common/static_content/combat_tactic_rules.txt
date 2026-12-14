@@ -1,0 +1,28 @@
+native = {
+    TACTIC_SWAP_FREQUENCEY = 24
+    INITIATIVE_PICK_COUNTER_ADVANTAGE_FACTOR = 0.35
+    AGGRESSIVNESS_SELECTION_IMPACT = 0.5
+    tactics = {
+        dillen.combat.tactic.tactic_basic_attack
+        dillen.combat.tactic.tactic_basic_defend
+        dillen.combat.tactic.tactic_assault
+        dillen.combat.tactic.tactic_reckless_assault
+        dillen.combat.tactic.tactic_encirclement
+        dillen.combat.tactic.tactic_delay
+        dillen.combat.tactic.tactic_slower_delay
+        dillen.combat.tactic.tactic_shock
+        dillen.combat.tactic.tactic_counterattack
+        dillen.combat.tactic.tactic_tactical_withdrawal
+        dillen.combat.tactic.tactic_breakthrough
+        dillen.combat.tactic.tactic_superior_breakthrough
+        dillen.combat.tactic.tactic_ambush
+        dillen.combat.tactic.tactic_blitz
+        dillen.combat.tactic.tactic_super_blitz
+        dillen.combat.tactic.tactic_elastic_defence
+        dillen.combat.tactic.tactic_backhand_blow
+        dillen.combat.tactic.tactic_sparrow
+        dillen.combat.tactic.tactic_road_breaking
+        dillen.combat.tactic.tactic_saodang
+    }
+    source_evidence = "common/defines.lua military; common/combat_tactics.txt declaration order; OpenHOI3-main/docs/mechanics/landcombat.md section 11"
+}

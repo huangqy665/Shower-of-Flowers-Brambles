@@ -1,0 +1,127 @@
+source_layout = {
+    binding = {
+        name = game.diplomacy.channels pattern = channels.txt content_type = game.commands mode = document text_encoding = UTF-8
+        interaction = {
+            namespace = dillen.diplomacy.channels item_path = pair identity = field:id subject_type = dillen.country
+            context_role = { name = recipient entity_type = dillen.country cardinality = exactly_one missing = fault }
+            context_role = { name = world entity_type = dillen.world.state cardinality = exactly_one missing = fault }
+            predicate = trigger commit_predicate = trigger effect = effect
+        }
+        operator = {
+            name = opening_pair role = predicate argument_type = boolean
+            predicate_body = { exists = { scope = { root = current name = holder }
+                predicate = { exists = { scope = { root = role role = recipient name = other }
+                    predicate = { exists = { scope = { root = role role = world name = world }
+                        predicate = { and = {
+                            predicate = { compare = { left = { scope_value = holder } op = ne right = { scope_value = other } } }
+                            predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.opening_country name = captured context = holder } } op = eq right = yes } }
+                            predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.opening_country name = captured context = other } } op = eq right = yes } }
+                            predicate = { compare = { left = { field = { source = component component = dillen.ai.session name = initialized context = world } } op = eq right = no } }
+                            predicate = { compare = { left = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = world } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = world } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = world } } } } op = eq right = { field = { source = component component = dillen.world.clock name = origin_units context = world } } } }
+                        } }
+                    } }
+                } }
+            } }
+        }
+        operator = {
+            name = prepare_direction role = effect argument_type = boolean
+            body = { scope = { root = current name = holder } sequence = {
+                effect_block = { scope = { root = role role = recipient name = other } minimum_matches = 1 maximum_matches = 1 sequence = {
+                    effect_block = { scope = { root = role role = world name = world } minimum_matches = 1 maximum_matches = 1 sequence = {
+                        effect_block = { scope = { root = current }
+                            trigger = { compare = { left = { aggregate = { scope = { root = entity_type type = dillen.diplomacy.dispatch_pair name = directed filters = { compare = { left = { field = { source = component component = dillen.diplomacy.dispatch_window name = sender context = directed } } op = eq right = { scope_value = holder } } compare = { left = { field = { source = component component = dillen.diplomacy.dispatch_window name = receiver context = directed } } op = eq right = { scope_value = other } } } } reduce = count missing = fault } } op = eq right = 0 } }
+                            sequence = {
+                                set_component_field = { target = world component = dillen.world.instance_sequence field = next value = { binary = { left = { field = { source = component component = dillen.world.instance_sequence name = next context = world } } op = add right = 1 } } }
+                                instantiate_entity = { entity_type = dillen.diplomacy.dispatch_pair definition = dillen.diplomacy.dispatch_window.runtime ordinal = { field = { source = component component = dillen.world.instance_sequence name = next context = world } } bind = new_directed }
+                                set_component_field = { target = new_directed component = dillen.diplomacy.dispatch_window field = sender value = { scope_value = holder } }
+                                set_component_field = { target = new_directed component = dillen.diplomacy.dispatch_window field = receiver value = { scope_value = other } }
+                            }
+                        }
+                        effect_block = {
+                            scope = { root = entity_type type = dillen.diplomacy.dispatch_pair name = directed filters = { compare = { left = { field = { source = component component = dillen.diplomacy.dispatch_window name = sender context = directed } } op = eq right = { scope_value = holder } } compare = { left = { field = { source = component component = dillen.diplomacy.dispatch_window name = receiver context = directed } } op = eq right = { scope_value = other } } } }
+                            minimum_matches = 1 maximum_matches = 1
+                            sequence = {
+                                set_component_field = { target = directed component = dillen.diplomacy.dispatch_window field = verified_units value = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = world } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = world } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = world } } } } }
+                                effect_block = {
+                                    scope = { root = current }
+                                    trigger = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.diplomacy.dispatch_window name = standing context = directed } } key = value } } op = eq right = no } }
+                                    sequence = {
+                                        set_component_field = { target = directed component = dillen.diplomacy.dispatch_window field = standing value = { object_set = {
+                                            object = { field = { source = component component = dillen.diplomacy.dispatch_window name = standing context = directed } }
+                                            key = value
+                                            value = { binary = { left = -200.0 op = max right = { binary = { left = 200.0 op = min
+                                                right = { binary = {
+                                                    left = { binary = {
+                                                        left = { aggregate = { scope = { root = named context = holder where = { and = {
+                                                            predicate = { exists = { scope = { root = named context = other steps = { relation = { type = dillen.country.owns_region direction = outgoing } } } } }
+                                                            predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.diplomacy.opening_country name = allies context = holder } } key = { field = { source = component component = dillen.country.identity name = source_tag context = other } } } } op = eq right = yes } }
+                                                        } } } reduce = sum missing = fault value = 125.0 } }
+                                                        op = add
+                                                        right = { binary = {
+                                                            left = { aggregate = { scope = { root = named context = holder where = { and = {
+                                                                predicate = { exists = { scope = { root = named context = other steps = { relation = { type = dillen.country.owns_region direction = outgoing } } } } }
+                                                                predicate = { and = {
+                                                                    predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.diplomacy.opening_country name = allies context = holder } } key = { field = { source = component component = dillen.country.identity name = source_tag context = other } } } } op = eq right = yes } }
+                                                                    predicate = { not = { predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.opening_country name = opponents context = holder } } op = eq right = { object = {} } } } } }
+                                                                    predicate = { not = { predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.opening_country name = opponents context = other } } op = eq right = { object = {} } } } } }
+                                                                } }
+                                                            } } } reduce = sum missing = fault value = 75.0 } }
+                                                            op = add
+                                                            right = { aggregate = { scope = { root = named context = holder where = { and = {
+                                                                predicate = { exists = { scope = { root = named context = other steps = { relation = { type = dillen.country.owns_region direction = outgoing } } } } }
+                                                                predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.diplomacy.opening_country name = opponents context = holder } } key = { field = { source = component component = dillen.country.identity name = source_tag context = other } } } } op = eq right = yes } }
+                                                            } } } reduce = sum missing = fault value = -200.0 } }
+                                                        } }
+                                                    } }
+                                                    op = add
+                                                    right = { binary = {
+                                                        left = { binary = {
+                                                            left = { aggregate = { scope = { root = named context = holder where = { and = {
+                                                                predicate = { exists = { scope = { root = named context = other steps = { relation = { type = dillen.country.owns_region direction = outgoing } } } } }
+                                                                predicate = { and = {
+                                                                    predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.diplomacy.opening_country name = opponents context = holder } } key = { field = { source = component component = dillen.country.identity name = source_tag context = other } } } } op = eq right = no } }
+                                                                    predicate = { compare = { left = { object_get = { object = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.source.initialization name = history context = holder } } key = opening_last_war value_kind = object default = { object = {} } } } key = { field = { source = component component = dillen.country.identity name = source_tag context = other } } value_kind = object default = { object = {} } } } key = last_war_units value_kind = integer default = -1 } } op = gte right = 0 } }
+                                                                    predicate = { compare = { left = { binary = { left = { object_get = { object = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.source.initialization name = history context = holder } } key = opening_last_war value_kind = object default = { object = {} } } } key = { field = { source = component component = dillen.country.identity name = source_tag context = other } } value_kind = object default = { object = {} } } } key = last_war_units value_kind = integer default = -1 } } op = add right = 2400 } } op = gt right = { field = { source = component component = dillen.diplomacy.opening_country name = origin_units context = holder } } } }
+                                                                } }
+                                                            } } } reduce = sum missing = fault value = -100.0 } }
+                                                            op = add
+                                                            right = { aggregate = { scope = { root = named context = holder where = { and = {
+                                                                predicate = { exists = { scope = { root = named context = other steps = { relation = { type = dillen.country.owns_region direction = outgoing } } } } }
+                                                                predicate = { and = {
+                                                                    predicate = { compare = { left = { object_get = { object = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.source.initialization name = history context = holder } } key = fields value_kind = object default = { object = {} } } } key = government value_kind = object default = { object = {} } } } key = status value_kind = string default = "unknown" } } op = eq right = applied } }
+                                                                    predicate = { compare = { left = { object_get = { object = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.source.initialization name = history context = other } } key = fields value_kind = object default = { object = {} } } } key = government value_kind = object default = { object = {} } } } key = status value_kind = string default = "unknown" } } op = eq right = applied } }
+                                                                    predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.opening_country name = government context = holder } } op = eq right = { field = { source = component component = dillen.diplomacy.opening_country name = government context = other } } } }
+                                                                } }
+                                                            } } } reduce = sum missing = fault value = 10.0 } }
+                                                        } }
+                                                        op = add
+                                                        right = { binary = {
+                                                            left = { aggregate = { scope = { root = named context = holder where = { not = { predicate = { exists = { scope = { root = named context = other steps = { relation = { type = dillen.country.owns_region direction = outgoing } } } } } } } } reduce = sum missing = fault value = 25.0 } }
+                                                            op = add
+                                                            right = { aggregate = { scope = { root = named context = holder where = { and = {
+                                                                predicate = { exists = { scope = { root = named context = other steps = { relation = { type = dillen.country.owns_region direction = outgoing } } } } }
+                                                                predicate = { or = {
+                                                                    predicate = { and = {
+                                                                        predicate = { not = { predicate = { exists = { scope = { root = named context = holder steps = { relation = { type = dillen.country.in_faction direction = outgoing } } } } } } }
+                                                                        predicate = { not = { predicate = { exists = { scope = { root = named context = other steps = { relation = { type = dillen.country.in_faction direction = outgoing } } } } } } }
+                                                                    } }
+                                                                    predicate = { exists = { scope = { root = named context = holder name = member steps = { relation = { type = dillen.country.in_faction direction = outgoing } relation = { type = dillen.country.in_faction direction = incoming } } }
+                                                                        predicate = { compare = { left = { scope_value = member } op = eq right = { scope_value = other } } }
+                                                                    } }
+                                                                } }
+                                                            } } } reduce = sum missing = fault value = 75.0 } }
+                                                        } }
+                                                    } }
+                                                } }
+                                            } } } }
+                                        } } }
+                                    }
+                                }
+                            }
+                        }
+                    } }
+                } }
+            } }
+        }
+    }
+}

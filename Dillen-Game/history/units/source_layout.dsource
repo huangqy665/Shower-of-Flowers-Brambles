@@ -15,6 +15,12 @@ source_layout = {
             parent_relation = dillen.force.parent
             subject_relation = dillen.country.force_node
             unavailable_source = report
+            runtime_records = {
+                source = military_construction component = dillen.force.node target = values member = construction_lines
+                columns = { country = string cost = decimal progress = decimal duration = decimal }
+                items = parts key_field = type
+                item_columns = { name = string historical_model = integer }
+            }
             node = theatre
             node = armygroup
             node = army
@@ -48,6 +54,7 @@ source_layout = {
                 relation_baseline = empty
                 provenance_component = dillen.source.initialization
                 provenance_field = history
+                field = { source = military_access operation = collect_by_key component = dillen.force.node target = values member = access_by_tag member_kind = boolean }
                 field = { source = name component = dillen.force.node target = values member = name member_kind = string }
                 field = { source = type component = dillen.force.node target = values member = type member_kind = reference reference_kind = static_definition reference_type = dillen.unit.definition reference_prefix = dillen.unit. missing_target = report }
                 field = { source = historical_model component = dillen.force.node target = values member = historical_model member_kind = integer }

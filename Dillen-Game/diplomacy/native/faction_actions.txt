@@ -18,7 +18,7 @@ selector = {
 admission = {
     id = admission
     valid = { live_pair = yes both_at_home = yes actor_unaffiliated = yes other_leads = yes frozen_other_faction = yes actor_not_at_war_with_camp = yes }
-    selectable = { live_pair = yes both_at_home = yes actor_unaffiliated = yes other_leads = yes frozen_other_faction = yes actor_not_at_war_with_camp = yes neutrality_within_limit = 25.0 within_join_distance = yes }
+    selectable = { live_pair = yes both_at_home = yes actor_unaffiliated = yes other_leads = yes frozen_other_faction = yes actor_not_at_war_with_camp = yes sender_neutrality_at_most = 25.0 within_join_distance = yes }
     settleable = { live_pair = yes both_at_home = yes actor_unaffiliated = yes other_leads = yes frozen_other_faction = yes actor_not_at_war_with_camp = yes known_join_obligations = yes }
 }
 
@@ -66,6 +66,12 @@ response = {
     can_accept = { faction_letter = yes is_recipient = yes can_admit_from_letter = yes }
     option = { option_id = accept admit_letter = yes }
     option = { option_id = reject decline_letter = yes }
+}
+
+inbox = {
+    id = inbox
+    trigger = { has_membership_mail = yes }
+    effect = { answer_membership_mail = yes }
 }
 
 sweep_terms = { id = inherited_wars known = { sweep_inputs = yes } }

@@ -685,38 +685,6 @@ source_layout = {
                   predicate = {
                     compare = {
                       left = {
-                        object_get = {
-                          object = { field = { source = component component = dillen.source.initialization name = history context = subject_country } }
-                          key = path
-                          value_kind = string
-                          default = ""
-                        }
-                      }
-                      op = ne
-                      right = ""
-                    }
-                  }
-                  predicate = {
-                    compare = {
-                      left = {
-                        object_get = {
-                          object = { field = { source = component component = dillen.source.initialization name = history context = subject_country } }
-                          key = digest
-                          value_kind = string
-                          default = ""
-                        }
-                      }
-                      op = ne
-                      right = ""
-                    }
-                  }
-                }
-              }
-              predicate = {
-                and = {
-                  predicate = {
-                    compare = {
-                      left = {
                         aggregate = {
                           scope = { root = named context = subject_country name = incumbent steps = { relation = { type = dillen.country.head_of_state direction = outgoing } } }
                           reduce = count
@@ -725,34 +693,6 @@ source_layout = {
                       }
                       op = lte
                       right = 1
-                    }
-                  }
-                  predicate = {
-                    compare = {
-                      left = {
-                        object_get = {
-                          object = {
-                            object_get = {
-                              object = {
-                                object_get = {
-                                  object = { field = { source = component component = dillen.source.initialization name = history context = subject_country } }
-                                  key = fields
-                                  value_kind = object
-                                  default = { object = {  } }
-                                }
-                              }
-                              key = head_of_state
-                              value_kind = object
-                              default = { object = {  } }
-                            }
-                          }
-                          key = status
-                          value_kind = string
-                          default = none
-                        }
-                      }
-                      op = ne
-                      right = unresolved
                     }
                   }
                   predicate = {
@@ -850,34 +790,6 @@ source_layout = {
                       }
                       op = lte
                       right = 1
-                    }
-                  }
-                  predicate = {
-                    compare = {
-                      left = {
-                        object_get = {
-                          object = {
-                            object_get = {
-                              object = {
-                                object_get = {
-                                  object = { field = { source = component component = dillen.source.initialization name = history context = subject_country } }
-                                  key = fields
-                                  value_kind = object
-                                  default = { object = {  } }
-                                }
-                              }
-                              key = head_of_government
-                              value_kind = object
-                              default = { object = {  } }
-                            }
-                          }
-                          key = status
-                          value_kind = string
-                          default = none
-                        }
-                      }
-                      op = ne
-                      right = unresolved
                     }
                   }
                   predicate = {
@@ -4528,13 +4440,6 @@ source_layout = {
                                                                         predicate = { compare = { left = { scope_value = holder } op = ne right = { scope_value = feared } } }
                                                                         predicate = { exists = { scope = { root = named context = holder name = held steps = { relation = { type = dillen.country.controls_region direction = outgoing } } } } }
                                                                         predicate = {
-                                                                          compare = {
-                                                                            left = { context_condition = { namespace = dillen.diplomacy.threat identity = profile predicate = resistance subject = { scope_value = holder } } }
-                                                                            op = eq
-                                                                            right = yes
-                                                                          }
-                                                                        }
-                                                                        predicate = {
                                                                           or = {
                                                                             predicate = {
                                                                               exists = {
@@ -4801,6 +4706,13 @@ source_layout = {
                                                                                 }
                                                                               }
                                                                             }
+                                                                          }
+                                                                        }
+                                                                        predicate = {
+                                                                          compare = {
+                                                                            left = { context_condition = { namespace = dillen.diplomacy.threat identity = profile predicate = resistance subject = { scope_value = holder } } }
+                                                                            op = eq
+                                                                            right = yes
                                                                           }
                                                                         }
                                                                       }
@@ -5632,13 +5544,6 @@ source_layout = {
                                                               predicate = { compare = { left = { scope_value = holder } op = ne right = { scope_value = feared } } }
                                                               predicate = { exists = { scope = { root = named context = holder name = held steps = { relation = { type = dillen.country.controls_region direction = outgoing } } } } }
                                                               predicate = {
-                                                                compare = {
-                                                                  left = { context_condition = { namespace = dillen.diplomacy.threat identity = profile predicate = resistance subject = { scope_value = holder } } }
-                                                                  op = eq
-                                                                  right = yes
-                                                                }
-                                                              }
-                                                              predicate = {
                                                                 or = {
                                                                   predicate = {
                                                                     exists = {
@@ -5905,6 +5810,13 @@ source_layout = {
                                                                       }
                                                                     }
                                                                   }
+                                                                }
+                                                              }
+                                                              predicate = {
+                                                                compare = {
+                                                                  left = { context_condition = { namespace = dillen.diplomacy.threat identity = profile predicate = resistance subject = { scope_value = holder } } }
+                                                                  op = eq
+                                                                  right = yes
                                                                 }
                                                               }
                                                             }

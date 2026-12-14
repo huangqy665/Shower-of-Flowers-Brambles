@@ -1,7 +1,7 @@
 proposal = {
     id = alliance
     eligible = { legal_pair = alliance }
-    trigger = { legal_pair = alliance no_pending = alliance can_pay = alliance diplomat_available = yes }
+    trigger = { legal_pair = alliance sender_neutrality_at_most = 25.0 recipient_neutrality_at_most = 25.0 no_pending = alliance can_pay = alliance diplomat_available = yes }
     effect = { send_offer = alliance }
 }
 
@@ -28,8 +28,9 @@ proposal = {
 
 response = {
     id = respond
-    trigger = { is_recipient = yes }
-    can_accept = { is_recipient = yes settlement_legal = yes }
+    answerable = { ordinary_letter = yes is_recipient = yes }
+    trigger = { ordinary_letter = yes is_recipient = yes refund_known = yes }
+    can_accept = { ordinary_letter = yes is_recipient = yes settlement_legal = yes }
     option = { option_id = accept accept_offer = yes }
     option = { option_id = reject reject_offer = yes }
 }

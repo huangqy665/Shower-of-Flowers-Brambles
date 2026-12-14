@@ -7,7 +7,14 @@ selection = {
     embargo_off = { economic_pair = yes embargo_row = lift }
     trade = { economic_pair = yes trade_row = yes }
     debt_terms = { economic_pair = yes debt_grantable = yes }
-    land_cash = { economic_pair = yes trade_row = yes land_cash_pair = yes }
+    cash_corridor = { economic_pair = yes cash_corridor = yes }
+    trade_stocks = { economic_pair = yes trade_stock_sources = yes }
+    trading_relations = { economic_pair = yes trading_relations = yes }
+    free_gifts = { economic_pair = yes mutual_gift_rules = yes }
+    sea_corridor = { economic_pair = yes trading_relations = yes overseas_exchange = yes capital_ports = yes }
+    sea_lane = { economic_pair = yes trading_relations = yes capital_ports = yes connected_harbours = yes }
+    tradable = { economic_pair = yes trade_row = yes trade_transport = yes trade_endpoints = yes }
+    land_cash = { economic_pair = yes trade_row = yes trade_endpoints = yes cash_corridor = yes priced_exchange = yes }
     opponents = { economic_pair = yes at_pair_war = yes }
 }
 
@@ -39,7 +46,7 @@ action = {
 
 action = {
     id = begin_trade
-    trigger = { select_land_cash = yes economic_clock = yes diplomat_available = yes can_spend_influence = 3.0 no_trade_draft = yes }
+    trigger = { select_land_cash = yes economic_clock = yes diplomat_available = yes can_spend_influence = 3.0 trade_draft_openable = yes }
     effect = { open_trade_draft = 0.10 }
 }
 
@@ -133,6 +140,19 @@ policy = {
     id = debt_inbox
     trigger = { economic_ai_recipient = yes economic_clock = yes }
     effect = { score_known_debts = yes }
+}
+
+trade_policy = {
+    id = trade_ai
+    trigger = { economic_ai_recipient = yes economic_clock = yes has_offer_kind = trade is_recipient = yes known_trade_reply = yes }
+    forced_decline = { has_offer_kind = trade is_recipient = yes trade_refused = yes }
+    effect = { answer_trade_item = yes }
+}
+
+policy = {
+    id = trade_inbox
+    trigger = { economic_ai_recipient = yes economic_clock = yes has_known_trade = yes }
+    effect = { answer_known_trades = yes }
 }
 
 day_item = {

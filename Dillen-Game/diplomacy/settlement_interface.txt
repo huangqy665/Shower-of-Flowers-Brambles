@@ -1,4 +1,15 @@
-结算交接（Parfit：注册/提议；Franklin：GUI 桥）
+结算入口（2026-12-14）
+
+正式入口以 assembly/game.dsession 及其规则集为准。以下旧交接单记录早期设计，不是当前功能清单。
+  贸易对话框经 dillen.diplomacy.economic 的 propose_trade 和 respond_trade 发单、答复。
+  日结按 offer 路由到 post_land_cash_day；它和内部 settle_land_cash_day 为兼容保留旧名，已不只限陆路现货。
+  贸易运输、实际交割、债务、取消返船见 native/settlement_trade.dsource 和 native/economic_actions.dsource。
+  日结还会按 route 调用 dillen.diplomacy.settlement::repay_trade_debt，撤约不免除已产生的债务。
+  普通与特殊来信分别由 dillen.diplomacy.offer_ai 的 inbox 和 special_inbox 处理。超期来信不能走答复结算。
+  投降由 dillen.diplomacy.surrender::daily 进入，不能把尚无可执行事件的特殊目标等同于普通吞并。
+  联合测试见 Project-Dillen/tests/assembly_diplomacy_acceptance.hpp，结果与未覆盖情形见根目录游戏开发概览。
+
+历史交接（以下为原记录）
 
 这是执行层，不是新的提议、答复或外交合法性引擎。与 offer_interface.md 的三个无载荷提议及 respond 不重叠。
 

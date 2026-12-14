@@ -1,5 +1,12 @@
 initializer = {
     id = military
     invoke = explicit
-    effect = { initialize_military = yes }
+    effect = {
+        initialize_military = yes
+    }
+}
+country_initializer = {
+    id = service_attributes
+    invoke = explicit
+    effect = { initialize_service_attributes = yes }
 }

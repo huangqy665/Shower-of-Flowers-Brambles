@@ -1,5 +1,51 @@
 command = {
     id = declare_conquer
     trigger = { new_war_pair = yes }
-    effect = { war = { target = THIS attacker_goal = { casus_belli = conquer } } }
+    effect = { declare_conquest = yes }
+}
+
+capitulation = {
+    id = capitulate
+    bound = { opposed_to_victor = yes }
+    filed = { opposed_to_victor = yes winning_filed = yes }
+    conquer = { opposed_to_victor = yes winning_conquer = yes }
+    requires_script = { opposed_to_victor = yes winning_requires_script = yes }
+    trigger = { opposed_to_victor = yes at_surrender_limit = yes executable_terms = yes }
+    effect = { enforce_capitulation = yes }
+}
+
+claim = {
+    id = goal
+    trigger = { on_winning_side = yes }
+    filed = { on_winning_side = yes effective_goal = filed }
+    requires_script = { on_winning_side = yes effective_goal = requires_script }
+    conquer = { on_winning_side = yes OR = { effective_goal = conquer default_conquest = yes } }
+    aquire_all_cores = { on_winning_side = yes effective_goal = aquire_all_cores }
+    aquire_territory = { on_winning_side = yes effective_goal = aquire_territory }
+    china_war_goal = { on_winning_side = yes effective_goal = china_war_goal }
+    japan_USA_goal = { on_winning_side = yes effective_goal = japan_USA_goal }
+    install_communism = { on_winning_side = yes effective_goal = install_communism }
+    install_democracy = { on_winning_side = yes effective_goal = install_democracy }
+    vichy_war_goal = { on_winning_side = yes effective_goal = vichy_war_goal }
+    barbarossa_war_goal = { on_winning_side = yes effective_goal = barbarossa_war_goal }
+    restore_france = { on_winning_side = yes effective_goal = restore_france }
+    civil_war = { on_winning_side = yes effective_goal = civil_war }
+    puppet = { on_winning_side = yes effective_goal = puppet }
+}
+
+inheritance = {
+    id = annex
+    trigger = { annexable = yes }
+    effect = { annex_country = yes }
+}
+
+civil_settlement = {
+    id = civil_war
+    trigger = { at_surrender_limit = yes authorized_civil_goal = yes }
+    effect = { enforce_civil_goal = yes }
+}
+
+pair = {
+    id = truce
+    trigger = { recent_war_hours = 2400 }
 }

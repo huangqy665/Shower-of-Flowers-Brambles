@@ -5,10 +5,14 @@ choice = {
     barbarossa_war_goal = { offered_goal = barbarossa_war_goal }
     china_war_goal = { offered_goal = china_war_goal }
     restore_france = { offered_goal = restore_france }
+    conquer = { offered_goal = conquer }
 }
 
 pair = {
     id = pair_facts
+    at_war = { war_distinct = yes at_pair_war = yes }
+    conquest_allowed = { conquest_terms = yes }
+    can_project = { declaration_projection_ready = yes }
     distinct = { war_distinct = yes }
     friend = { allied_or_faction = yes }
     can_hit = { directed_standing = yes }
@@ -20,6 +24,7 @@ pair = {
 
 country = {
     id = country_facts
+    war = { involved_in_war = yes }
     facts = { has_country_tag = yes }
     guarantee_rule = { war_camp_rule = allience_wide_guarantee }
     ranked = { ranked_country = yes }
@@ -52,8 +57,16 @@ answer = {
     trigger = { pending_invitation = yes }
     can_accept = { pending_invitation = yes can_settle_call = accept }
     can_reject = { pending_invitation = yes can_settle_call = reject }
+    ai_pending = { answerable_call_hours = 96 }
+    ai_backed = { called_by_camp_or_master = yes }
     option = { option_id = accept answer_call = accept }
     option = { option_id = reject answer_call = reject }
+}
+
+inbox = {
+    id = inbox
+    trigger = { pending_war_mail = yes }
+    effect = { answer_war_mail = { declined_at_or_below = 30 missing_score = 0 } }
 }
 
 joined = {
@@ -82,10 +95,12 @@ declaration = {
     can_barbarossa_war_goal = { offered_goal = barbarossa_war_goal }
     can_china_war_goal = { offered_goal = china_war_goal }
     can_restore_france = { offered_goal = restore_france }
-    option = { option_id = aquire_all_cores ordinary_war = aquire_all_cores mark_sent_hours = 168 }
-    option = { option_id = barbarossa_war_goal ordinary_war = barbarossa_war_goal mark_sent_hours = 168 }
-    option = { option_id = china_war_goal ordinary_war = china_war_goal mark_sent_hours = 168 }
-    option = { option_id = restore_france ordinary_war = restore_france mark_sent_hours = 168 }
+    can_conquer = { offered_goal = conquer }
+    option = { option_id = aquire_all_cores prepare_declaration = yes ordinary_war = aquire_all_cores mark_sent_hours = 168 }
+    option = { option_id = barbarossa_war_goal prepare_declaration = yes ordinary_war = barbarossa_war_goal mark_sent_hours = 168 }
+    option = { option_id = china_war_goal prepare_declaration = yes ordinary_war = china_war_goal mark_sent_hours = 168 }
+    option = { option_id = restore_france prepare_declaration = yes ordinary_war = restore_france mark_sent_hours = 168 }
+    option = { option_id = conquer prepare_declaration = yes ordinary_war = conquer mark_sent_hours = 168 }
 }
 
 declaration = {
@@ -96,10 +111,12 @@ declaration = {
     can_barbarossa_war_goal = { offered_goal = barbarossa_war_goal }
     can_china_war_goal = { offered_goal = china_war_goal }
     can_restore_france = { offered_goal = restore_france }
-    option = { option_id = aquire_all_cores limited_war = aquire_all_cores mark_sent_hours = 168 }
-    option = { option_id = barbarossa_war_goal limited_war = barbarossa_war_goal mark_sent_hours = 168 }
-    option = { option_id = china_war_goal limited_war = china_war_goal mark_sent_hours = 168 }
-    option = { option_id = restore_france limited_war = restore_france mark_sent_hours = 168 }
+    can_conquer = { offered_goal = conquer }
+    option = { option_id = aquire_all_cores prepare_declaration = yes limited_war = aquire_all_cores mark_sent_hours = 168 }
+    option = { option_id = barbarossa_war_goal prepare_declaration = yes limited_war = barbarossa_war_goal mark_sent_hours = 168 }
+    option = { option_id = china_war_goal prepare_declaration = yes limited_war = china_war_goal mark_sent_hours = 168 }
+    option = { option_id = restore_france prepare_declaration = yes limited_war = restore_france mark_sent_hours = 168 }
+    option = { option_id = conquer prepare_declaration = yes limited_war = conquer mark_sent_hours = 168 }
 }
 
 fresh_pair = {
@@ -113,6 +130,7 @@ goal_selection = {
     barbarossa_war_goal = { open_goal = barbarossa_war_goal }
     china_war_goal = { open_goal = china_war_goal }
     restore_france = { open_goal = restore_france }
+    conquer = { open_goal = conquer }
 }
 
 additional_goal = {
@@ -122,8 +140,10 @@ additional_goal = {
     can_barbarossa_war_goal = { bound_open_goal = barbarossa_war_goal }
     can_china_war_goal = { bound_open_goal = china_war_goal }
     can_restore_france = { bound_open_goal = restore_france }
+    can_conquer = { bound_open_goal = conquer }
     option = { option_id = aquire_all_cores file_goal = aquire_all_cores mark_sent_hours = 168 }
     option = { option_id = barbarossa_war_goal file_goal = barbarossa_war_goal mark_sent_hours = 168 }
     option = { option_id = china_war_goal file_goal = china_war_goal mark_sent_hours = 168 }
     option = { option_id = restore_france file_goal = restore_france mark_sent_hours = 168 }
+    option = { option_id = conquer file_goal = conquer mark_sent_hours = 168 }
 }

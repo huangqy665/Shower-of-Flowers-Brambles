@@ -17,6 +17,7 @@ predicate = { and = {
 predicate = { or = {
 predicate = { compare = { left = "$argument" op = eq right = revolt } }
 predicate = { compare = { left = "$argument" op = eq right = spread } }
+predicate = { compare = { left = "$argument" op = eq right = build_up } }
 } }
 predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea context = underground_province } } op = eq right = 0 } }
 predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.map.buildings name = levels context = underground_province } } key = underground value_kind = integer } } op = gt right = 0 } }
@@ -117,6 +118,7 @@ trigger = { and = {
 predicate = { or = {
 predicate = { compare = { left = "$argument" op = eq right = revolt } }
 predicate = { compare = { left = "$argument" op = eq right = spread } }
+predicate = { compare = { left = "$argument" op = eq right = build_up } }
 } }
 predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea context = underground_province } } op = eq right = 0 } }
 predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.map.buildings name = levels context = underground_province } } key = underground value_kind = integer } } op = gt right = 0 } }

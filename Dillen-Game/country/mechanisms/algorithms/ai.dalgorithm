@@ -1,7 +1,7 @@
 algorithm_descriptor = {
  name = dillen.ai.tick version = 1 backend = declarative deterministic = yes
  entry_points = { create tick }
- execution_policy = { instruction_budget = 1000000 failure_policy = fail_instance }
+ execution_policy = { instruction_budget = 32000000 failure_policy = fail_instance }
  semantic_program = {
   read_own_writes = yes
   create = { effect_block = { scope = { root = invocation } effects = { transition_lifecycle = { state = active } } } }
@@ -10,11 +10,26 @@ algorithm_descriptor = {
    trigger = { compare = { left = { field = { source = component component = dillen.ai.session name = initialized context = world } } op = eq right = yes } }
    sequence = {
     effect_block = {
+     scope = { root = entity_type type = dillen.diplomacy.dispatch_pair name = connection }
+     trigger = { compare = { left = { field = { source = component component = dillen.diplomacy.dispatch_window name = verified_units context = connection } } op = gte right = 0 } }
+     effects = { set_component_field = { target = connection component = dillen.diplomacy.dispatch_window field = verified_units value = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = world } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = world } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = world } } } } } }
+    }
+    effect_block = {
      scope = { root = entity_type type = dillen.country name = country }
      trigger = { and = { predicate = { compare = { left = { field = { source = component component = dillen.country.control name = ai context = country } } op = eq right = yes } }
 predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = country } } op = eq right = yes } } } }
      sequence = {
       invoke_context = { namespace = dillen.ai.maintenance identity = air target = country }
+      effect_block = {
+       scope = { root = named context = country }
+       trigger = { compare = { left = { context_condition = { namespace = dillen.diplomacy.offer_ai identity = special_inbox subject = { scope_value = country } } } op = eq right = yes } }
+       effects = { invoke_context = { namespace = dillen.diplomacy.offer_ai identity = special_inbox target = country } }
+      }
+      effect_block = {
+       scope = { root = named context = country }
+       trigger = { compare = { left = { context_condition = { namespace = dillen.diplomacy.war_actions identity = inbox subject = { scope_value = country } predicate = trigger } } op = eq right = yes } }
+       effects = { invoke_context = { namespace = dillen.diplomacy.war_actions identity = inbox target = country } }
+      }
       effect_block = {
        scope = { root = named context = country }
        trigger = { and = {
@@ -27,17 +42,14 @@ predicate = { compare = { left = { field = { source = component component = dill
        sequence = {
         invoke_context = { namespace = dillen.diplomacy.offer_ai identity = inbox target = country }
         effect_block = {
-            scope = { root = named context = country name = lease_inbox_item steps = { relation = { type = dillen.diplomacy.offer_recipient direction = incoming } } where = { and = {
-                predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = status context = lease_inbox_item } } op = eq right = pending } }
-                predicate = { or = {
-                predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = kind context = lease_inbox_item } } op = eq right = request_lend_lease } }
-                predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = kind context = lease_inbox_item } } op = eq right = offer_lend_lease } }
-            } }
-            } } }
-            trigger = { compare = { left = { context_condition = { namespace = dillen.diplomacy.lend_lease identity = answer_known_ai predicate = trigger subject = { scope_value = country } roles = { offer = { scope_value = lease_inbox_item } } } } op = eq right = yes } }
-            sequence = {
-                invoke_context = { namespace = dillen.diplomacy.lend_lease identity = answer_known_ai target = country roles = { offer = { scope_value = lease_inbox_item } } }
-            }
+            scope = { root = named context = country }
+            trigger = { compare = { left = { context_condition = { namespace = dillen.diplomacy.faction identity = inbox subject = { scope_value = country } predicate = trigger } } op = eq right = yes } }
+            effects = { invoke_context = { namespace = dillen.diplomacy.faction identity = inbox target = country } }
+        }
+        effect_block = {
+            scope = { root = named context = country }
+            trigger = { compare = { left = { context_condition = { namespace = dillen.diplomacy.economic identity = trade_inbox subject = { scope_value = country } predicate = trigger } } op = eq right = yes } }
+            effects = { invoke_context = { namespace = dillen.diplomacy.economic identity = trade_inbox target = country } }
         }
        }
       }

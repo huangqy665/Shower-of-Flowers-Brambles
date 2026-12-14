@@ -2,6 +2,7 @@ static_definition_schema = {
     name = dillen.supply.rules version = 1
     fields = {
         field = { name = normal_distribution_factor kind = decimal required = yes }
+        field = { name = years_of_nationalism kind = decimal required = yes }
         field = { name = ic_to_supplies kind = decimal required = yes }
         field = { name = newgame_base_days kind = integer required = yes }
         field = { name = newgame_days_per_month kind = integer required = yes }

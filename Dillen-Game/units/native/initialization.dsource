@@ -17,5 +17,38 @@ source_layout = {
             unguarded_invocation_value = explicit
             effect = effect
         }
+        interaction = {
+            namespace = dillen.force.initialization
+            item_path = country_initializer
+            identity = field:id
+            subject_type = dillen.country
+            predicate = trigger
+            commit_predicate = trigger
+            unguarded_invocation_field = invoke
+            unguarded_invocation_value = explicit
+            effect = effect
+        }
+        operator = {
+            name = initialize_service_attributes role = effect argument_type = boolean
+            body = {
+                scope = { root = current required_entity_type = dillen.country }
+                require_trigger = yes
+                trigger = { compare = { left = "$argument" op = eq right = yes } }
+                sequence = { effect_block = {
+                    scope = { root = current name = service_part steps = { relation = { type = dillen.country.force_node direction = outgoing } } where = { or = {
+                        predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = service_part } } op = eq right = ship } }
+                        predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = service_part } } op = eq right = wing } }
+                    } } }
+                    trigger = { and = {
+                        predicate = { compare = { left = { field = { source = component component = dillen.force.military name = initialized context = service_part } } op = eq right = yes } }
+                        predicate = { compare = { left = { field = { source = component component = dillen.force.military name = paid_attributes_ready context = service_part } } op = eq right = no } }
+                        predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.force.node name = values context = service_part } } key = type } } op = eq right = yes } }
+                    } }
+                    sequence = {
+                        apply_effect = { library = game.technology.unit_attributes operator = refresh_unit_technology_attributes target = service_part argument = yes }
+                    }
+                } }
+            }
+        }
     }
 }

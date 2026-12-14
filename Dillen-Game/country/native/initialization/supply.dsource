@@ -33,6 +33,37 @@ source_layout = {
             }
         }
         operator = {
+            name = register_opening_inventory role = effect argument_type = boolean
+            body = {
+                scope = { root = current name = world required_entity_type = dillen.world.state }
+                require_trigger = yes
+                trigger = { compare = { left = "$argument" op = eq right = yes } }
+                sequence = {
+                    effect_block = {
+                        scope = { root = entity_type type = dillen.country name = country }
+                        trigger = { exists = { scope = { root = named context = country steps = { relation = { type = dillen.country.owns_region direction = outgoing } } } } }
+                        sequence = {
+                            effect_block = {
+                                scope = { root = collection name = good collection = { list = { item = energy item = metal item = crude_oil item = rare_materials item = money item = supplies item = fuel } } }
+                                trigger = { and = {
+                                    predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.stockpiles name = amounts context = country } } key = { object_get = { object = { scope_value = good } key = value value_kind = string } } } } op = eq right = yes } }
+                                    predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.supply name = startup_applied context = country } } key = { object_get = { object = { scope_value = good } key = value value_kind = string } } } } op = eq right = no } }
+                                } }
+                                effects = {
+                                    set_component_field = { target = country component = dillen.country.supply field = startup_applied value = { object_set = {
+                                        object = { field = { source = component component = dillen.country.supply name = startup_applied context = country } }
+                                        key = { object_get = { object = { scope_value = good } key = value value_kind = string } }
+                                        value = { object = { field = { name = source value = explicit_existing_stock } } }
+                                    } } }
+                                }
+                            }
+                        }
+                    }
+                    apply_effect = { library = game.supply.initialization operator = initialize_supply_inventory target = world argument = yes }
+                }
+            }
+        }
+        operator = {
             name = initialize_supply_inventory role = effect argument_type = boolean
             body = {
                 scope = { root = current name = world required_entity_type = dillen.world.state }

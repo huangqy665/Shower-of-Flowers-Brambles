@@ -1,0 +1,5 @@
+maintenance = {
+    id = daily
+    trigger = { clock_ready = yes }
+    effect = { check_surrender_after_days = 30 }
+}

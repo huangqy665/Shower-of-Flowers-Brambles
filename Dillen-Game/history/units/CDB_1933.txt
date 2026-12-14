@@ -158,6 +158,7 @@ theatre = {
 			regiment = { type = cavalry_brigade name = "独立第13旅" experience = 20 historical_model = 0 }
 		}
 	}
+}
 	army = {
 			name = "第八军团"
 			location = 4979
@@ -230,6 +231,7 @@ theatre = {
 			regiment = { type = infantry_brigade name = "独立第32旅" historical_model = 0 }
 		}
 	}
+}
 }
 armygroup = {
 			name = "第二集团军"
@@ -395,4 +397,5 @@ army = {
 		regiment = { type = militia_brigade historical_model = 0 }
 		regiment = { type = militia_brigade historical_model = 0 }
 	}
+}
 }

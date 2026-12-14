@@ -1,4 +1,7 @@
-initializer = { id = initialize trigger = { at_origin = yes } effect = { publish_opening_evidence = yes } }
+initializer = {
+    id = initialize trigger = { at_origin = yes }
+    effect = { publish_opening_evidence = { defines = "common/defines.lua" start_date = "1931.9.1" } }
+}
 pair = {
     id = pair
     bound = { clock_ready = yes }

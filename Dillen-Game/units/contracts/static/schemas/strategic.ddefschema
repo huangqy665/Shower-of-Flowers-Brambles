@@ -5,6 +5,13 @@ static_definition_schema = {
   field = { name = window_days kind = integer required = yes }
   field = { name = impact_limit kind = decimal required = yes }
   field = { name = convoy_raid_impact kind = decimal required = yes }
+  field = { name = raider_fought_milli kind = integer required = yes }
+  field = { name = bomber_fought_milli kind = integer required = yes }
+  field = { name = bomber_noncrit_fraction_milli kind = integer required = yes }
+  field = { name = air_raider_fought_milli kind = integer required = yes }
+  field = { name = no_allies_help_penalty_milli kind = integer required = yes }
+  field = { name = allies_help_milli kind = integer required = yes }
+  field = { name = bombing_penalty_milli kind = integer required = yes }
   field = { name = evidence kind = string required = yes }
  }
 }

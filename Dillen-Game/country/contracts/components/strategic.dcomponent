@@ -3,12 +3,18 @@ component_schema = {
  fields = {
   field = { name = inputs kind = object required = yes default = { object = {} } }
   field = { name = events_initialized kind = boolean required = yes default = no }
+  field = { name = native_stream kind = boolean required = yes default = no }
   field = { name = sources_complete kind = boolean required = yes default = no }
   field = { name = covered_through_units kind = integer required = yes default = -1 }
   field = { name = published_units kind = integer required = yes default = -1 }
   field = { name = events kind = list required = yes default = { list = {} } }
   field = { name = retained_events kind = list required = yes default = { list = {} } }
+  field = { name = convoy_impact_milli kind = integer required = yes default = 0 }
+  field = { name = allies_impact_milli kind = integer required = yes default = 0 }
+  field = { name = bomb_impact_milli kind = integer required = yes default = 0 }
+  field = { name = event_milli kind = integer required = yes default = 0 }
   field = { name = pending_event kind = object required = yes default = { object = {} } }
+  field = { name = last_input kind = object required = yes default = { object = {} } }
   field = { name = last_event kind = object required = yes default = { object = {} } }
   field = { name = last_sequence kind = integer required = yes default = 0 }
  }

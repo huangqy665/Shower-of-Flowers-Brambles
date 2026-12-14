@@ -12,6 +12,8 @@ source_layout = {
             field = { target = kind source = key }
             field = { target = start source = field source_field = start_date format = ymd_dots }
             field = { target = end source = field source_field = end_date format = ymd_dots }
+            field = { target = start_text source = field source_field = start_date }
+            field = { target = end_text source = field source_field = end_date }
         }
     }
     binding = {
@@ -24,6 +26,7 @@ source_layout = {
             duplicate_fields = reject
             field = { target = kind source = key }
             field = { target = start_text source = field source_field = start_date }
+            field = { target = end_text source = field source_field = end_date }
             field = { target = start source = field source_field = start_date format = ymd_dots }
             field = { target = end source = field source_field = end_date format = ymd_dots }
         }

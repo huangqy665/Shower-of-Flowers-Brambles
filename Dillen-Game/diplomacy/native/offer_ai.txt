@@ -1,1 +1,9 @@
-policy = { id = inbox trigger = { ai_recipient = yes } effect = { assess_inbox = yes } }
+policy = { id = inbox trigger = { ai_recipient = yes } effect = { assess_inbox = yes assess_lease_mail = yes } }
+policy = { id = special_inbox trigger = { ai_recipient = yes has_special_mail = yes } effect = { answer_special_mail = yes } }
+strategy = {
+    id = strategy_pair
+    friendliness_absent = { excluded_from_friends = yes }
+    antagonism_absent = { excluded_from_antagonists = yes }
+    rankable = { ai_recipient = yes may_rate = yes }
+    project = { rate_pair = yes }
+}

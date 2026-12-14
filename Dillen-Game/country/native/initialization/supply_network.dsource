@@ -16,6 +16,33 @@ set_component_field = { target = world component = dillen.supply.world field = n
  }
  }
 }
+operator = { name = identify_ownership_areas role = effect argument_type = boolean
+ body = {
+ scope = { root = current required_entity_type = dillen.world.state }
+ trigger = { compare = { left = "$argument" op = eq right = yes } }
+ sequence = {
+effect_block = {
+ scope = { root = entity_type type = dillen.map.region name = area_seed }
+ trigger = { and = { predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea context = area_seed } } op = eq right = 0 } } predicate = { compare = { left = { field = { source = component component = dillen.supply.province name = area_known context = area_seed } } op = eq right = no } } } }
+ sequence = {
+effect_block = {
+ scope = { root = named context = area_seed name = owner steps = { relation = { type = dillen.country.owns_region direction = incoming } } }
+ maximum_matches = 1
+ sequence = {
+effect_block = {
+ scope = { root = graph name = member graph = { start = { scope_value = area_seed } from = owner_area_from node_limit = 65536 include_start = yes order = default neighbors = { root = current name = next steps = { relation = { types = { dillen.map.borders dillen.map.land_connection } direction = both } } where = { and = { predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea context = next } } op = eq right = 0 } } predicate = { exists = { scope = { root = named context = next name = area_owner steps = { relation = { type = dillen.country.owns_region direction = incoming } } } predicate = { compare = { left = { scope_value = area_owner } op = eq right = { scope_value = owner } } } } } } } } } }
+ sequence = {
+set_component_field = { target = member component = dillen.supply.province field = owner_area value = { scope_value = area_seed } }
+set_component_field = { target = member component = dillen.supply.province field = area_known value = yes }
+ }
+}
+ }
+}
+ }
+}
+ }
+ }
+}
 operator = { name = prepare_supply_network role = effect argument_type = boolean
  body = {
  scope = { root = current name = world required_entity_type = dillen.world.state }
@@ -838,25 +865,7 @@ effect_block = {
 set_component_field = { target = area_seed component = dillen.supply.province field = area_known value = no }
  }
 }
-effect_block = {
- scope = { root = entity_type type = dillen.map.region name = area_seed }
- trigger = { and = { predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea context = area_seed } } op = eq right = 0 } } predicate = { compare = { left = { field = { source = component component = dillen.supply.province name = area_known context = area_seed } } op = eq right = no } } } }
- sequence = {
-effect_block = {
- scope = { root = named context = area_seed name = owner steps = { relation = { type = dillen.country.owns_region direction = incoming } } }
- maximum_matches = 1
- sequence = {
-effect_block = {
- scope = { root = graph name = member graph = { start = { scope_value = area_seed } from = owner_area_from node_limit = 65536 include_start = yes order = default neighbors = { root = current name = next steps = { relation = { types = { dillen.map.borders dillen.map.land_connection } direction = both } } where = { and = { predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea context = next } } op = eq right = 0 } } predicate = { exists = { scope = { root = named context = next name = area_owner steps = { relation = { type = dillen.country.owns_region direction = incoming } } } predicate = { compare = { left = { scope_value = area_owner } op = eq right = { scope_value = owner } } } } } } } } } }
- sequence = {
-set_component_field = { target = member component = dillen.supply.province field = owner_area value = { scope_value = area_seed } }
-set_component_field = { target = member component = dillen.supply.province field = area_known value = yes }
- }
-}
- }
-}
- }
-}
+apply_effect = { library = game.supply.network operator = identify_ownership_areas target = world argument = yes }
  }
 }
 effect_block = {
@@ -2555,7 +2564,7 @@ effect_block = {
  trigger = { and = { predicate = { and = { predicate = { not = { predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.force.node name = values context = unit } } key = type } } op = eq right = yes } } } } predicate = { exists = { scope = { root = named context = unit name = member steps = { relation = { type = dillen.force.parent direction = incoming } } } predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.force.node name = values context = member } } key = type } } op = eq right = yes } } } } } } predicate = { compare = { left = { field = { source = component component = dillen.supply.unit name = settled context = unit } } op = eq right = yes } } } }
  sequence = {
 effect_block = {
- scope = { root = named context = unit name = member steps = { relation = { type = dillen.force.parent direction = incoming } } }
+ scope = { root = named context = unit name = member steps = { relation = { type = dillen.force.parent direction = incoming } } where = { or = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = member } } op = eq right = regiment } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = member } } op = eq right = ship } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = member } } op = eq right = wing } } } } }
  
  sequence = {
 set_component_field = { target = member component = dillen.supply.unit field = settled value = yes }

@@ -3,3 +3,8 @@ initializer = {
     invoke = explicit
     effect = { initialize_supply = yes }
 }
+initializer = {
+    id = register_stocks
+    invoke = explicit
+    effect = { register_opening_inventory = yes }
+}

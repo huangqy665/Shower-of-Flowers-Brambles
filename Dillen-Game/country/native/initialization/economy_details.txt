@@ -1,2 +1,3 @@
 initializer = { id = sources invoke = explicit effect = { collect_economy_sources = yes } }
 initializer = { id = refresh invoke = explicit effect = { refresh_economy_readings = yes } }
+initializer = { id = refresh_law_quote invoke = explicit effect = { refresh_law_quote = yes } }
