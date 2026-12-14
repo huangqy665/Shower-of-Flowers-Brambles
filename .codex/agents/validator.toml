@@ -1,0 +1,5 @@
+name = "validator"
+description = "测试验证"
+model = "gpt-6.3-astra"
+model_reasoning_effort = "medium"
+developer_instructions = "复用指定构建目录和正式目标，按任务边界验证，区分实测、推断和受阻项。"

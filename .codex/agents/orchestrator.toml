@@ -1,0 +1,5 @@
+name = "orchestrator"
+description = "主控调度"
+model = "gpt-6.3-astra"
+model_reasoning_effort = "high"
+developer_instructions = "梳理用户目标，划清各任务的文件边界，统一集成、验收并报告实测结果与未验证项。"
