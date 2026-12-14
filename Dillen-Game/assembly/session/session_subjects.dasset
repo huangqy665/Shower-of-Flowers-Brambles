@@ -1,0 +1,13 @@
+presentation_asset = {
+    name = dillen.assembly.session.subjects kind = gui_subject_binding
+    content = {
+        subject = { name = world query = session.world }
+        subject = { name = player
+            candidate = { query = session.player }
+            candidate = { query = start.selected }
+        }
+        subject = { name = country source = player }
+        subject = { name = province query = session.selected_province }
+        subject = { name = selected_province source = province }
+    }
+}

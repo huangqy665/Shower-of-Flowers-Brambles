@@ -1,0 +1,74 @@
+presentation_asset = {
+    name = dillen.assembly.session.actions kind = gui_action_binding
+    content = {
+        action = { name = start.map_country phase = click local = set_values
+            parameter = { name = set.start.tag value = "$data:start.map_owner.tag" }
+            parameter = { name = set.start.selected_country value = "$data:start.map_owner.country" }
+        }
+        action = { name = map.select_unit phase = click local = set_values
+            parameter = { name = set.military.battle.selected value = 0 }
+            parameter = { name = set.military.declined value = 0 }
+            parameter = { name = set.military.declined_region value = 0 }
+            parameter = { name = set.province.open value = no }
+            parameter = { name = set.military.attach_open value = no }
+            parameter = { name = set.military.leader_open value = no }
+        }
+        action = { name = app.initialize phase = click local = set_values
+            parameter = { name = set.map.mode value = political }
+            parameter = { name = set.app.screen value = menu }
+            parameter = { name = set.military.selected value = 0 }
+            parameter = { name = set.military.battle.selected value = 0 }
+            parameter = { name = set.military.attach_open value = no }
+            parameter = { name = set.military.leader_open value = no }
+            parameter = { name = set.map.focus_source_id value = 0 }
+            parameter = { name = set.start.date value = "$data:start.default.date" }
+            parameter = { name = set.start.tag value = "$data:start.default.tag" }
+            parameter = { name = set.app.speed value = 1 }
+        }
+        action = { name = start.select_world phase = click host = select
+            parameter = { name = date_source value = start.date }
+            parameter = { name = success_target value = app.screen }
+            parameter = { name = success_value value = selection }
+        }
+        action = { name = start.preview phase = click host = select
+            parameter = { name = date_source value = start.date }
+        }
+        action = { name = start.initialize_player phase = click program = dillen.ai.session::initialize subject_query = session.world
+            role = { name = player query = start.selected }
+        }
+        action = { name = start.begin phase = click host = begin
+            parameter = { name = success_target value = app.screen }
+            parameter = { name = success_value value = world }
+        }
+        action = { name = app.pause phase = click host = pause parameter = { name = paused value = toggle } }
+        action = { name = app.faster phase = click local = set_value parameter = { name = target value = app.speed } parameter = { name = value value = "$data:app.next_speed" } parameter = { name = type value = integer } }
+        action = { name = app.slower phase = click local = set_value parameter = { name = target value = app.speed } parameter = { name = value value = "$data:app.previous_speed" } parameter = { name = type value = integer } }
+        action = { name = app.step phase = click host = advance parameter = { name = ticks value = 1 } }
+        action = { name = app.save phase = click host = save
+            parameter = { name = slot_source value = input.save }
+            parameter = { name = confirm_target value = app.overwrite }
+            parameter = { name = confirm_path_target value = app.overwrite_path }
+        }
+        action = { name = app.load phase = click host = load parameter = { name = slot_source value = input.save } }
+        action = { name = app.return phase = click host = return
+            parameter = { name = success_target value = app.screen }
+            parameter = { name = success_value value = menu }
+        }
+        action = { name = start.bookmark phase = press local = select_item list = start.bookmarks
+            parameter = { name = target value = start.bookmark }
+            parameter = { name = set.start.date value = "$item:date" }
+            parameter = { name = set.start.tag value = "$item:tag" }
+        }
+        action = { name = start.bookmark phase = release host = select list = start.bookmarks
+            parameter = { name = date_source value = start.date }
+        }
+        action = { name = start.country phase = click local = select_item list = start.countries
+            parameter = { name = target value = start.selected_country }
+            parameter = { name = set.start.tag value = "$item:tag" }
+        }
+        action = { name = start.country phase = click local = select_item list = start.recommended
+            parameter = { name = target value = start.selected_country }
+            parameter = { name = set.start.tag value = "$item:tag" }
+        }
+    }
+}

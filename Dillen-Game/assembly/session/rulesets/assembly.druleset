@@ -1,0 +1,168 @@
+extension_ruleset = {
+    name = dillen.assembly.commands version = 1 priority = 100
+    target_root = dillen.native_world_root
+    target_minimum_version = 1 target_maximum_version = 2
+    required_packages = {
+        requirement = { name = dillen.assembly.bookmarks minimum_major = 1 minimum_minor = 0 minimum_patch = 0 }
+        requirement = { name = dillen.assembly.diplomacy.content minimum_major = 1 minimum_minor = 0 minimum_patch = 0 }
+        requirement = { name = dillen.assembly.government.content minimum_major = 1 minimum_minor = 0 minimum_patch = 0 }
+        requirement = { name = dillen.assembly.interactions.content minimum_major = 1 minimum_minor = 0 minimum_patch = 0 }
+        requirement = { name = dillen.assembly.production.content minimum_major = 1 minimum_minor = 0 minimum_patch = 0 }
+        requirement = { name = dillen.assembly.research.content minimum_major = 1 minimum_minor = 0 minimum_patch = 0 }
+        requirement = { name = dillen.assembly.session.content minimum_major = 1 minimum_minor = 0 minimum_patch = 0 }
+        requirement = { name = dillen.assembly.session.contract minimum_major = 1 minimum_minor = 0 minimum_patch = 0 }
+        requirement = { name = dillen.assembly.statistics.content minimum_major = 1 minimum_minor = 0 minimum_patch = 0 }
+    }
+    required_context_programs = {
+        dillen.assembly.law::diplomacy_changed
+        dillen.assembly.cabinet::appoint
+        dillen.assembly.cabinet::daily
+        dillen.assembly.theatre::set_plan_objectives
+        dillen.assembly.production_join::brigade
+        dillen.assembly.production_join::division
+        dillen.assembly.production_join::air
+        dillen.assembly.production_join::naval
+        dillen.assembly.theatre::build
+        dillen.assembly.theatre::set_plan
+        dillen.assembly.theatre::set_plan_forces
+        dillen.assembly.theatre::deactivate_plan
+        dillen.assembly.government::perform_coup
+        dillen.assembly.diplomacy::add_selected_goal_aquire_all_cores
+        dillen.assembly.diplomacy::add_selected_goal_barbarossa_war_goal
+        dillen.assembly.diplomacy::add_selected_goal_china_war_goal
+        dillen.assembly.diplomacy::add_selected_goal_restore_france
+        dillen.assembly.diplomacy::add_selected_goal_conquer
+        dillen.assembly.diplomacy::add_war_goal
+        dillen.assembly.diplomacy::alliance
+        dillen.assembly.diplomacy::buy_licence
+        dillen.assembly.diplomacy::call_ally
+        dillen.assembly.diplomacy::cancel_lend_lease
+        dillen.assembly.diplomacy::cancel_nap
+        dillen.assembly.diplomacy::declare_limited_war
+        dillen.assembly.diplomacy::declare_limited_war_aquire_all_cores
+        dillen.assembly.diplomacy::declare_limited_war_barbarossa_war_goal
+        dillen.assembly.diplomacy::declare_limited_war_china_war_goal
+        dillen.assembly.diplomacy::declare_limited_war_restore_france
+        dillen.assembly.diplomacy::declare_limited_war_conquer
+        dillen.assembly.diplomacy::declare_war
+        dillen.assembly.diplomacy::declare_war_aquire_all_cores
+        dillen.assembly.diplomacy::declare_war_barbarossa_war_goal
+        dillen.assembly.diplomacy::declare_war_china_war_goal
+        dillen.assembly.diplomacy::declare_war_restore_france
+        dillen.assembly.diplomacy::declare_war_conquer
+        dillen.assembly.diplomacy::dissolve_alliance
+        dillen.assembly.diplomacy::embargo_off
+        dillen.assembly.diplomacy::embargo_on
+        dillen.assembly.diplomacy::expedition_reclaim
+        dillen.assembly.diplomacy::expedition_return
+        dillen.assembly.diplomacy::expedition_send
+        dillen.assembly.diplomacy::guarantee
+        dillen.assembly.diplomacy::invite_faction
+        dillen.assembly.diplomacy::issue_call
+        dillen.assembly.diplomacy::join_faction
+        dillen.assembly.diplomacy::licence_accept
+        dillen.assembly.diplomacy::licence_reject
+        dillen.assembly.diplomacy::non_aggression
+        dillen.assembly.diplomacy::offer_access
+        dillen.assembly.diplomacy::offer_lend_lease
+        dillen.assembly.diplomacy::purchase_licence
+        dillen.assembly.diplomacy::recall_expedition
+        dillen.assembly.diplomacy::renounce_access
+        dillen.assembly.diplomacy::request_access
+        dillen.assembly.diplomacy::request_debt
+        dillen.assembly.diplomacy::request_lend_lease
+        dillen.assembly.diplomacy::return_expedition
+        dillen.assembly.diplomacy::revoke_access
+        dillen.assembly.diplomacy::revoke_debt
+        dillen.assembly.diplomacy::send_expedition
+        dillen.assembly.diplomacy::send_white_peace
+        dillen.assembly.diplomacy::set_trade_place
+        dillen.assembly.diplomacy::share_aeronautic_engineering
+        dillen.assembly.diplomacy::share_artillery_theory
+        dillen.assembly.diplomacy::share_automotive_theory
+        dillen.assembly.diplomacy::share_base_strike_doctrine
+        dillen.assembly.diplomacy::share_cas_focus
+        dillen.assembly.diplomacy::share_chemical_engineering
+        dillen.assembly.diplomacy::share_electornicegineering_theory
+        dillen.assembly.diplomacy::share_fighter_focus
+        dillen.assembly.diplomacy::share_fleet_in_being_doctrine
+        dillen.assembly.diplomacy::share_grand_battleplan_theory
+        dillen.assembly.diplomacy::share_human_wave_theory
+        dillen.assembly.diplomacy::share_infantry_theory
+        dillen.assembly.diplomacy::share_jetengine_theory
+        dillen.assembly.diplomacy::share_mechanicalengineering_theory
+        dillen.assembly.diplomacy::share_militia_theory
+        dillen.assembly.diplomacy::share_mobile_theory
+        dillen.assembly.diplomacy::share_nav_focus
+        dillen.assembly.diplomacy::share_nuclear_physics
+        dillen.assembly.diplomacy::share_rocket_science
+        dillen.assembly.diplomacy::share_sealane_interdiction_doctrine
+        dillen.assembly.diplomacy::share_spearhead_theory
+        dillen.assembly.diplomacy::share_strategic_air_focus
+        dillen.assembly.diplomacy::share_submarine_engineering
+        dillen.assembly.diplomacy::share_superior_firepower_theory
+        dillen.assembly.diplomacy::share_tac_focus
+        dillen.assembly.diplomacy::share_technology
+        dillen.assembly.diplomacy::start_align
+        dillen.assembly.diplomacy::start_influence
+        dillen.assembly.diplomacy::stop_align
+        dillen.assembly.diplomacy::stop_influence
+        dillen.assembly.diplomacy::stop_lend_lease
+        dillen.assembly.diplomacy::stop_sharing
+        dillen.assembly.diplomacy::trade
+        dillen.assembly.diplomacy::white_peace
+        dillen.assembly.government::cycle_home_priority
+        dillen.assembly.government::reverse_home_priority
+        dillen.assembly.government::cycle_target_priority
+        dillen.assembly.government::reverse_target_priority
+        dillen.assembly.government::cycle_spy_mission
+        dillen.assembly.government::reverse_spy_mission
+        dillen.assembly.law::adopt
+        dillen.assembly.mobilization::impact
+        dillen.assembly.mobilization::mobilize
+        dillen.assembly.mobilization::demobilize
+        dillen.assembly.sovereignty::release
+        dillen.assembly.sovereignty::liberate
+        dillen.assembly.production::cancel_production
+        dillen.assembly.production::deploy
+        dillen.assembly.production::order_building
+        dillen.assembly.production::order_convoy
+        dillen.assembly.production::order_division
+        dillen.assembly.production::order_escort
+        dillen.assembly.production::order_unit
+        dillen.assembly.production::set_ic_distribution
+        dillen.assembly.production::set_ic_locks
+        dillen.assembly.production_site::air_base
+        dillen.assembly.production_site::anti_air
+        dillen.assembly.production_site::coastal_fort
+        dillen.assembly.production_site::industry
+        dillen.assembly.production_site::infra
+        dillen.assembly.production_site::land_fort
+        dillen.assembly.production_site::naval_base
+        dillen.assembly.production_site::nuclear_reactor
+        dillen.assembly.production_site::radar_station
+        dillen.assembly.production_site::rocket_test
+        dillen.assembly.research::cancel_research
+        dillen.assembly.research::queue_research
+        dillen.assembly.research::research_down
+        dillen.assembly.research::research_first
+        dillen.assembly.research::research_last
+        dillen.assembly.research::research_up
+        dillen.assembly.research::set_leadership
+        dillen.assembly.research::toggle_research
+        dillen.assembly.statistics::oob_assembled
+        dillen.assembly.diplomacy::confirm_menu
+        dillen.assembly.diplomacy::confirm_call_accept
+        dillen.assembly.diplomacy::confirm_call_reject
+        dillen.assembly.diplomacy::confirm_expedition_accept
+        dillen.assembly.diplomacy::confirm_expedition_reject
+        dillen.assembly.diplomacy::confirm_licence_accept
+        dillen.assembly.diplomacy::confirm_licence_reject
+        dillen.assembly.diplomacy::confirm_stop_sharing
+        dillen.assembly.diplomacy::expire_invalid_licences
+        dillen.assembly.diplomacy::preview_declaration_snapshot
+        dillen.assembly.diplomacy::preview_licence_accept
+        dillen.assembly.diplomacy::preview_licence_catalogue
+        dillen.assembly.diplomacy::preview_licence_reject
+    }
+}

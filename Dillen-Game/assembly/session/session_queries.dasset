@@ -1,0 +1,63 @@
+presentation_asset = {
+    name = dillen.assembly.session.queries kind = gui_query_binding
+    queries = {
+        query = {
+            name = start.bookmarks subject = world result = expression cardinality = many missing = fault
+            scope = { root = static_definition_type definition_type = dillen.assembly.bookmark name = bookmark }
+            expression = { object_set = {
+                object = { definition_fields = { target = { scope_value = bookmark } } }
+                key = tag value = { aggregate = { reduce = require_one missing = fault
+                    scope = { root = collection name = recommendation collection = { field = { source = static_definition name = countries context = bookmark } }
+                        filters = { compare = { left = { object_get = { object = { scope_value = recommendation } key = key value_kind = integer } } op = eq right = 0 } }
+                    }
+                    value = { object_get = { object = { scope_value = recommendation } key = value value_kind = string } }
+                } }
+            } }
+        }
+        query = {
+            name = start.countries subject = world result = expression cardinality = many missing = fault
+            scope = { root = entity_type type = dillen.country name = country }
+            expression = { object = {
+                field = { name = reference value = { scope_value = country } }
+                field = { name = tag value = { field = { source = component component = dillen.country.identity name = source_tag context = country } } }
+                field = { name = active value = { field = { source = component component = dillen.country.lifecycle name = active context = country } } }
+            } }
+        }
+        query = { name = session.world subject = world result = expression cardinality = exactly_one missing = fault
+            scope = { root = entity_type type = dillen.world.state name = world }
+            expression = { scope_value = world }
+        }
+        query = { name = session.player subject = world result = expression cardinality = zero_or_one missing = empty
+            scope = { root = entity_type type = dillen.world.state name = world
+                filters = { compare = { left = { field = { source = component component = dillen.ai.session name = initialized } } op = eq right = yes } }
+            }
+            expression = { field = { source = component component = dillen.ai.session name = player context = world } }
+        }
+        query = { name = session.selected_province subject = world result = expression cardinality = zero_or_one missing = empty
+            context_input = { name = source_id kind = integer }
+            scope = { root = entity_type type = dillen.map.region name = province
+                filters = {
+                    compare = { left = { input = source_id } op = gt right = 0 }
+                    compare = { left = { field = { source = component component = dillen.map.geography name = source_id } } op = eq right = { input = source_id } }
+                }
+            }
+            expression = { scope_value = province }
+        }
+    }
+    content = {
+        input = { query = session.selected_province name = source_id data = province.selected_source_id }
+        projection = { query = start.bookmarks rows = results
+            field = { name = title_key path = title }
+            field = { name = description path = description }
+            field = { name = date path = date }
+            field = { name = icon path = icon }
+            field = { name = position path = position }
+            field = { name = tag path = tag }
+        }
+        projection = { query = start.countries rows = results
+            field = { name = reference path = reference }
+            field = { name = tag path = tag }
+            field = { name = active path = active }
+        }
+    }
+}

@@ -1,0 +1,476 @@
+presentation_asset = {
+    name = dillen.assembly.map.settings
+    kind = gui_query_binding
+    queries = {
+        query = {
+            name = map.camera
+            subject = world
+            result = expression
+            cardinality = exactly_one
+            missing = fault
+            expression = {
+                object = {
+                    field = { name = unit_scale value = 1000000 }
+                    field = { name = projection_asset value = "dillen.map.world_raster" }
+                    field = { name = look_at_u value = 500000 }
+                    field = { name = look_at_v value = 500000 }
+                    field = { name = distance value = 2000000 }
+                    field = { name = bend value = 1000000 }
+                    field = { name = near_distance value = 70000 }
+                    field = { name = far_distance value = 2000000 }
+                    field = { name = equatorial_band_degrees value = 15000000 }
+                    field = { name = flat_below_bend value = 20000 }
+                    field = { name = globe_above_bend value = 980000 }
+                    field = { name = rotate_radians_per_pixel value = 3500 }
+                    field = { name = pan_per_pixel value = 370 }
+                    field = { name = zoom_step value = 900000 }
+                    field = { name = orientation_locked value = no }
+                    field = { name = orientation_v value = 500000 }
+                }
+            }
+        }
+        query = {
+            name = map.line_styles
+            subject = world
+            result = expression
+            cardinality = exactly_one
+            missing = fault
+            expression = {
+                list = {
+                    item = {
+                        object = {
+                            field = { name = id value = "province_boundary" }
+                            field = { name = unit_scale value = 1000 }
+                            field = { name = red value = 12 }
+                            field = { name = green value = 15 }
+                            field = { name = blue value = 18 }
+                            field = { name = alpha value = 1000 }
+                            field = { name = width_pixels value = 750 }
+                        }
+                    }
+                    item = {
+                        object = {
+                            field = { name = id value = "region_boundary" }
+                            field = { name = unit_scale value = 1000 }
+                            field = { name = red value = 4 }
+                            field = { name = green value = 5 }
+                            field = { name = blue value = 7 }
+                            field = { name = alpha value = 1000 }
+                            field = { name = width_pixels value = 860 }
+                        }
+                    }
+                    item = {
+                        object = {
+                            field = { name = id value = "country_boundary" }
+                            field = { name = unit_scale value = 1000 }
+                            field = { name = red value = 750 }
+                            field = { name = green value = 40 }
+                            field = { name = blue value = 30 }
+                            field = { name = alpha value = 1000 }
+                            field = { name = width_pixels value = 1000 }
+                        }
+                    }
+                }
+            }
+        }
+        query = {
+            name = map.line_outline_styles
+            subject = world
+            result = expression
+            cardinality = exactly_one
+            missing = fault
+            expression = {
+                list = {
+                    item = {
+                        object = {
+                            field = { name = id value = "country_boundary" }
+                            field = { name = unit_scale value = 1000 }
+                            field = { name = red value = 100 }
+                            field = { name = green value = 10 }
+                            field = { name = blue value = 10 }
+                            field = { name = alpha value = 0 }
+                            field = { name = width_pixels value = 0 }
+                        }
+                    }
+                }
+            }
+        }
+        query = {
+            name = map.line_texture_sampling
+            subject = world
+            result = expression
+            cardinality = exactly_one
+            missing = fault
+            expression = {
+                object = {
+                    field = { name = resource_role value = "map_border_atlas" }
+                    field = { name = column_step_numerator value = 8 }
+                    field = { name = column_step_denominator value = 255 }
+                    field = { name = row_step_numerator value = 1 }
+                    field = { name = row_step_denominator value = 4 }
+                    field = { name = inset_u_numerator value = 16 }
+                    field = { name = inset_u_denominator value = 32000 }
+                    field = { name = inset_v_numerator value = 2 }
+                    field = { name = inset_v_denominator value = 100 }
+                    field = { name = span_u_numerator value = 768 }
+                    field = { name = span_u_denominator value = 32000 }
+                    field = { name = span_v_numerator value = 21 }
+                    field = { name = span_v_denominator value = 100 }
+                    field = { name = colour_alpha_exponent_numerator value = 2 }
+                    field = { name = colour_alpha_exponent_denominator value = 1 }
+                }
+            }
+        }
+        query = {
+            name = map.line_texture_styles
+            subject = world
+            result = expression
+            cardinality = exactly_one
+            missing = fault
+            expression = {
+                list = {
+                    item = {
+                        object = {
+                            field = { name = id value = "province_boundary" }
+                            field = { name = resource_role value = "map_border_atlas" }
+                            field = { name = cell_column value = 1 }
+                            field = { name = cell_row value = 0 }
+                            field = { name = unit_scale value = 1000 }
+                            field = { name = repeat_pixels value = 0 }
+                            field = { name = strength value = 1000 }
+                        }
+                    }
+                    item = {
+                        object = {
+                            field = { name = id value = "region_boundary" }
+                            field = { name = resource_role value = "map_border_atlas" }
+                            field = { name = cell_column value = 17 }
+                            field = { name = cell_row value = 0 }
+                            field = { name = unit_scale value = 1000 }
+                            field = { name = repeat_pixels value = 0 }
+                            field = { name = strength value = 1000 }
+                        }
+                    }
+                    item = {
+                        object = {
+                            field = { name = id value = "country_boundary" }
+                            field = { name = resource_role value = "map_border_atlas" }
+                            field = { name = cell_column value = 1 }
+                            field = { name = cell_row value = 1 }
+                            field = { name = unit_scale value = 1000 }
+                            field = { name = repeat_pixels value = 1000 }
+                            field = { name = strength value = 1000 }
+                        }
+                    }
+                }
+            }
+        }
+        query = {
+            name = map.material_resources
+            subject = world
+            result = expression
+            cardinality = exactly_one
+            missing = fault
+            expression = {
+                list = {
+                    item = {
+                        object = {
+                            field = { name = id value = "map_boundary_groups" }
+                            field = { name = order value = 1 }
+                            field = { name = asset value = "dillen.map.world.region_boundary_groups" }
+                            field = { name = loader value = "map_boundary_groups" }
+                            field = { name = upload value = "SetRegionBoundaryGroups" }
+                            field = { name = optional value = yes }
+                            field = { name = declared value = yes }
+                        }
+                    }
+                    item = {
+                        object = {
+                            field = { name = id value = "map_border_atlas" }
+                            field = { name = order value = 2 }
+                            field = { name = asset value = "dillen.map.world_border_atlas" }
+                            field = { name = loader value = "map_texture" }
+                            field = { name = upload value = "SetMapLineTextureAtlas" }
+                            field = { name = optional value = yes }
+                            field = { name = declared value = yes }
+                        }
+                    }
+                    item = {
+                        object = {
+                            field = { name = id value = "map_river_body_texture" }
+                            field = { name = order value = 3 }
+                            field = { name = asset value = "dillen.map.world_river_body" }
+                            field = { name = loader value = "map_texture" }
+                            field = { name = upload value = "SetRiverTexture" }
+                            field = { name = optional value = yes }
+                            field = { name = declared value = yes }
+                        }
+                    }
+                    item = {
+                        object = {
+                            field = { name = id value = "map_river_movement_texture" }
+                            field = { name = order value = 4 }
+                            field = { name = asset value = "dillen.map.world_river_movement" }
+                            field = { name = loader value = "map_texture" }
+                            field = { name = upload value = "SetRiverMovementTexture" }
+                            field = { name = optional value = yes }
+                            field = { name = declared value = yes }
+                        }
+                    }
+                    item = {
+                        object = {
+                            field = { name = id value = "map_terrain_raster" }
+                            field = { name = order value = 5 }
+                            field = { name = asset value = "dillen.map.world_terrain" }
+                            field = { name = loader value = "map_byte_raster" }
+                            field = { name = upload value = "SetTerrainRaster" }
+                            field = { name = optional value = yes }
+                            field = { name = declared value = yes }
+                        }
+                    }
+                    item = {
+                        object = {
+                            field = { name = id value = "map_terrain_raw" }
+                            field = { name = order value = 6 }
+                            field = { name = asset value = "dillen.map.world_terrain_raw" }
+                            field = { name = loader value = "map_byte_raster" }
+                            field = { name = upload value = "SetTerrainRaw" }
+                            field = { name = optional value = yes }
+                            field = { name = declared value = yes }
+                        }
+                    }
+                    item = {
+                        object = {
+                            field = { name = id value = "map_detail_texture" }
+                            field = { name = order value = 7 }
+                            field = { name = asset value = "dillen.map.world_terrain_detail" }
+                            field = { name = loader value = "map_texture" }
+                            field = { name = upload value = "SetTerrainDetail" }
+                            field = { name = optional value = yes }
+                            field = { name = declared value = yes }
+                        }
+                    }
+                    item = {
+                        object = {
+                            field = { name = id value = "map_detail_alpha" }
+                            field = { name = order value = 8 }
+                            field = { name = asset value = "dillen.map.world_terrain_alpha" }
+                            field = { name = loader value = "map_texture" }
+                            field = { name = upload value = "SetTerrainAlpha" }
+                            field = { name = optional value = yes }
+                            field = { name = declared value = yes }
+                        }
+                    }
+                    item = {
+                        object = {
+                            field = { name = id value = "map_colormap" }
+                            field = { name = order value = 9 }
+                            field = { name = asset value = "dillen.map.world_colormap" }
+                            field = { name = loader value = "map_texture" }
+                            field = { name = upload value = "SetTerrainColormap" }
+                            field = { name = optional value = yes }
+                            field = { name = declared value = yes }
+                        }
+                    }
+                    item = {
+                        object = {
+                            field = { name = id value = "map_colormap_close" }
+                            field = { name = order value = 10 }
+                            field = { name = asset value = "dillen.map.world_colormap_close" }
+                            field = { name = loader value = "map_texture" }
+                            field = { name = upload value = "SetTerrainColormapClose" }
+                            field = { name = optional value = yes }
+                            field = { name = declared value = yes }
+                        }
+                    }
+                    item = {
+                        object = {
+                            field = { name = id value = "map_colormap_near" }
+                            field = { name = order value = 11 }
+                            field = { name = asset value = "dillen.map.world_colormap_near" }
+                            field = { name = loader value = "map_texture" }
+                            field = { name = upload value = "SetTerrainColormapNear" }
+                            field = { name = optional value = yes }
+                            field = { name = declared value = yes }
+                        }
+                    }
+                    item = {
+                        object = {
+                            field = { name = id value = "map_political_relief" }
+                            field = { name = order value = 12 }
+                            field = { name = asset value = "dillen.map.world_political_relief" }
+                            field = { name = loader value = "map_texture" }
+                            field = { name = upload value = "SetPoliticalRelief" }
+                            field = { name = optional value = yes }
+                            field = { name = declared value = yes }
+                        }
+                    }
+                    item = {
+                        object = {
+                            field = { name = id value = "map_colormap_water" }
+                            field = { name = order value = 13 }
+                            field = { name = asset value = "dillen.map.world_colormap_water" }
+                            field = { name = loader value = "map_texture" }
+                            field = { name = upload value = "SetTerrainColormapWater" }
+                            field = { name = optional value = yes }
+                            field = { name = declared value = yes }
+                        }
+                    }
+                    item = {
+                        object = {
+                            field = { name = id value = "map_ocean_texture" }
+                            field = { name = order value = 14 }
+                            field = { name = asset value = "dillen.map.world_ocean" }
+                            field = { name = loader value = "map_texture" }
+                            field = { name = upload value = "SetOceanTexture" }
+                            field = { name = optional value = yes }
+                            field = { name = declared value = yes }
+                        }
+                    }
+                    item = {
+                        object = {
+                            field = { name = id value = "map_water_blur" }
+                            field = { name = order value = 15 }
+                            field = { name = asset value = "dillen.map.world_water_blur" }
+                            field = { name = loader value = "map_texture" }
+                            field = { name = upload value = "SetWaterBlurTexture" }
+                            field = { name = optional value = yes }
+                            field = { name = declared value = yes }
+                        }
+                    }
+                    item = {
+                        object = {
+                            field = { name = id value = "map_base_texture" }
+                            field = { name = order value = 16 }
+                            field = { name = asset value = "dillen.map.world_base" }
+                            field = { name = loader value = "map_texture" }
+                            field = { name = upload value = "SetBaseTexture" }
+                            field = { name = optional value = yes }
+                            field = { name = declared value = yes }
+                        }
+                    }
+                    item = {
+                        object = {
+                            field = { name = id value = "map_grain_noise" }
+                            field = { name = order value = 17 }
+                            field = { name = asset value = "dillen.map.world_grain_noise" }
+                            field = { name = loader value = "map_texture" }
+                            field = { name = upload value = "SetGrainNoiseTexture" }
+                            field = { name = optional value = yes }
+                            field = { name = declared value = yes }
+                        }
+                    }
+                    item = {
+                        object = {
+                            field = { name = id value = "map_sea_normal" }
+                            field = { name = order value = 18 }
+                            field = { name = asset value = "dillen.map.world_sea_normal" }
+                            field = { name = loader value = "map_texture" }
+                            field = { name = upload value = "SetSeaNormalTexture" }
+                            field = { name = optional value = yes }
+                            field = { name = declared value = yes }
+                        }
+                    }
+                    item = {
+                        object = {
+                            field = { name = id value = "map_shimmer_noise" }
+                            field = { name = order value = 19 }
+                            field = { name = asset value = "dillen.map.world_shimmer_noise" }
+                            field = { name = loader value = "map_texture" }
+                            field = { name = upload value = "SetShimmerNoiseTexture" }
+                            field = { name = optional value = yes }
+                            field = { name = declared value = yes }
+                        }
+                    }
+                    item = {
+                        object = {
+                            field = { name = id value = "map_overlay_tile" }
+                            field = { name = order value = 20 }
+                            field = { name = asset value = "dillen.map.world_overlay_tile" }
+                            field = { name = loader value = "map_texture" }
+                            field = { name = upload value = "SetOverlayTileTexture" }
+                            field = { name = optional value = yes }
+                            field = { name = declared value = yes }
+                        }
+                    }
+                    item = {
+                        object = {
+                            field = { name = id value = "map_water_raster" }
+                            field = { name = order value = 21 }
+                            field = { name = asset value = "dillen.map.world_water" }
+                            field = { name = loader value = "map_byte_raster" }
+                            field = { name = upload value = "SetWaterRaster" }
+                            field = { name = optional value = yes }
+                            field = { name = declared value = yes }
+                        }
+                    }
+                    item = {
+                        object = {
+                            field = { name = id value = "map_land_coverage_raster" }
+                            field = { name = order value = 22 }
+                            field = { name = asset value = "" }
+                            field = { name = loader value = "map_byte_raster" }
+                            field = { name = upload value = "SetLandCoverageRaster" }
+                            field = { name = optional value = yes }
+                            field = { name = declared value = no }
+                        }
+                    }
+                    item = {
+                        object = {
+                            field = { name = id value = "map_river_width_raster" }
+                            field = { name = order value = 23 }
+                            field = { name = asset value = "dillen.map.world_river_width" }
+                            field = { name = loader value = "map_byte_raster" }
+                            field = { name = upload value = "SetRiverWidthRaster" }
+                            field = { name = optional value = yes }
+                            field = { name = declared value = yes }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    content = {
+        projection = {
+            query = map.camera
+            field = { name = unit_scale path = unit_scale }
+            field = { name = projection_asset path = projection_asset }
+            field = { name = look_at_u path = look_at_u }
+            field = { name = look_at_v path = look_at_v }
+            field = { name = distance path = distance }
+            field = { name = bend path = bend }
+            field = { name = near_distance path = near_distance }
+            field = { name = far_distance path = far_distance }
+            field = { name = equatorial_band_degrees path = equatorial_band_degrees }
+            field = { name = flat_below_bend path = flat_below_bend }
+            field = { name = globe_above_bend path = globe_above_bend }
+            field = { name = rotate_radians_per_pixel path = rotate_radians_per_pixel }
+            field = { name = pan_per_pixel path = pan_per_pixel }
+            field = { name = zoom_step path = zoom_step }
+            field = { name = orientation_locked path = orientation_locked }
+            field = { name = orientation_v path = orientation_v }
+        }
+        projection = { query = map.line_styles rows = list row_key = id }
+        projection = { query = map.line_outline_styles rows = list row_key = id }
+        projection = {
+            query = map.line_texture_sampling
+            field = { name = resource_role path = resource_role }
+            field = { name = column_step_numerator path = column_step_numerator }
+            field = { name = column_step_denominator path = column_step_denominator }
+            field = { name = row_step_numerator path = row_step_numerator }
+            field = { name = row_step_denominator path = row_step_denominator }
+            field = { name = inset_u_numerator path = inset_u_numerator }
+            field = { name = inset_u_denominator path = inset_u_denominator }
+            field = { name = inset_v_numerator path = inset_v_numerator }
+            field = { name = inset_v_denominator path = inset_v_denominator }
+            field = { name = span_u_numerator path = span_u_numerator }
+            field = { name = span_u_denominator path = span_u_denominator }
+            field = { name = span_v_numerator path = span_v_numerator }
+            field = { name = span_v_denominator path = span_v_denominator }
+            field = { name = colour_alpha_exponent_numerator path = colour_alpha_exponent_numerator }
+            field = { name = colour_alpha_exponent_denominator path = colour_alpha_exponent_denominator }
+        }
+        projection = { query = map.line_texture_styles rows = list row_key = id }
+        projection = { query = map.material_resources rows = list row_key = id }
+    }
+}

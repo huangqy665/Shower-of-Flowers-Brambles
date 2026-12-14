@@ -1,0 +1,501 @@
+session = {
+    root = { name = dillen.native_world_root version = 1 }
+    extension = { name = dillen.assembly.commands version = 1 }
+    require_native_binding = no
+    retain_all_sources = no
+    retain_events = no
+    preview_until = dillen.country.initialization::lifecycle
+    clock = {
+        entity_type = dillen.world.state
+        entity = dillen.world.initial_state
+        component = dillen.world.clock
+        version = 1
+        calendar = calendar
+        origin_units = origin_units
+        origin_tick = origin_tick
+        initialized = initialized
+        units_per_day = units_per_day
+        units_per_tick = units_per_tick
+        month_lengths = month_lengths
+    }
+    source = {
+        name = world_map_contracts
+        path = "../map/contracts"
+        priority = 0
+    }
+    source = {
+        name = area_contracts
+        path = "../map/area_contracts"
+        priority = 1
+    }
+    source = {
+        name = country_contracts
+        path = "../country/contracts"
+        priority = 10
+    }
+    source = {
+        name = unit_contracts
+        path = "../units/contracts"
+        priority = 11
+    }
+    source = {
+        name = diplomacy_contracts
+        path = "../diplomacy/contracts"
+        priority = 12
+    }
+    source = {
+        name = common_static_contracts
+        path = "../common/static_contracts"
+        priority = 20
+    }
+    source = {
+        name = common_contracts
+        path = "../common/contracts"
+        priority = 25
+    }
+    source = {
+        name = world_map_mechanisms
+        path = "../production/map_world"
+        priority = 50
+    }
+    source = {
+        name = country_mechanisms
+        path = "../country/mechanisms"
+        priority = 51
+        include = "**/*.dalgorithm"
+        include = "**/*.dmechanism"
+        include = "packages/*.dpackage"
+    }
+    source = {
+        name = world_map_content
+        path = "../map/world"
+        priority = 100
+    }
+    source = {
+        name = area_content
+        path = "../map"
+        priority = 106
+        include = "packages/areas.dpackage"
+        include = "source/region.txt"
+        include = "source/region.dsource"
+        include = "entities/areas.dentitytable"
+        include = "relations/definitions/area_members.drelationtable"
+        include = "source/adjacencies.csv"
+        include = "source/adjacencies.dsource"
+        include = "relations/definitions/connections.drelationtable"
+        include = "relations/definitions/land_connections.drelationtable"
+        include = "source/port_links.csv"
+        include = "source/ports.dsource"
+        include = "relations/definitions/ports.drelationtable"
+        include = "source/continent.txt"
+        include = "source/supply_continents.dsource"
+        include = "entities/supply_continents.dentitytable"
+        include = "relations/definitions/supply_continents.drelationtable"
+    }
+    source = {
+        name = common_static_content
+        path = "../common"
+        priority = 105
+        include = "packages/common_static_content.dpackage"
+        include = "rulesets/common_static.druleset"
+        include = "static_content/**/*.dsource"
+        include = "static/definitions/**/*.dstatic"
+        include = "buildings.txt"
+        include = "cb_types.txt"
+        include = "combat_tactics.txt"
+        include = "faction_aims.txt"
+        include = "static_content/combat_tactic_rules.txt"
+        include = "ideologies.txt"
+        include = "governments.txt"
+        include = "government_positions.txt"
+        include = "minister_types.txt"
+        include = "laws.txt"
+        include = "countries.txt"
+        include = "countries/*.txt"
+        include = "event_modifiers.txt"
+        include = "triggered_modifiers.txt"
+        include = "static_modifiers.txt"
+        include = "strategic_resources.txt"
+        include = "technology.txt"
+        include = "occupation_policies.txt"
+        include = "rebel_types.txt"
+        include = "traits.txt"
+        include = "unit_upgrades.txt"
+    }
+    source = {
+        name = native_country_content
+        path = "../country/native"
+        priority = 110
+    }
+    source = {
+        name = native_unit_content
+        path = "../units"
+        priority = 109
+        include = "*.txt"
+        include = "native/*.dsource"
+        include = "native/*.txt"
+        include = "native/*.dstatic"
+        include = "models/*.txt"
+        include = "entities/*.dentity"
+        include = "static/definitions/*.dstatic"
+        include = "native/packages/*.dpackage"
+    }
+    source = {
+        name = native_war_content
+        path = "../diplomacy/native"
+        priority = 109
+    }
+    source = {
+        name = native_technology
+        path = "../technology"
+        priority = 109
+        virtual_prefix = "technology"
+        include = "*.txt"
+        include = "native/**/*.dsource"
+        include = "native/**/*.dstatic"
+        include = "native/algorithms/requests.txt"
+        include = "native/packages/*.dpackage"
+    }
+    source = {
+        name = native_events
+        path = "../events"
+        priority = 113
+        virtual_prefix = "events"
+        include = "**/*.txt"
+        include = "source_layout.dsource"
+        include = "packages/rhineland_events.dpackage"
+    }
+    source = {
+        name = native_decisions
+        path = "../decisions"
+        priority = 114
+        virtual_prefix = "decisions"
+        include = "**/*.txt"
+        include = "native/packages/new_deal.dpackage"
+    }
+    source = {
+        name = native_history
+        path = "../history"
+        priority = 120
+        include = "packages/native_history.dpackage"
+        include = "countries/source_layout.dsource"
+        include = "provinces/source_layout.dsource"
+        include = "units/source_layout.dsource"
+        include = "leaders/source_layout.dsource"
+        include = "wars/source_layout.dsource"
+        include = "diplomacy/source_layout.dsource"
+        include = "diplomacy/Alliances.txt"
+        include = "diplomacy/PuppetStates.txt"
+        include = "diplomacy/Guarantees.txt"
+        include = "diplomacy/relation.txt"
+        include = "diplomacy/NAPs.txt"
+        include = "diplomacy/opening_evidence.txt"
+        include = "entities/**/*.dentitytable"
+        include = "countries/**/*.txt"
+        include = "provinces/**/*.txt"
+        include = "units/**/*.txt"
+        include = "leaders/**/*.txt"
+        include = "wars/*.txt"
+    }
+    source = {
+        name = world_map_presentation
+        path = "../presentation/map_world"
+        priority = 200
+    }
+    source = {
+        name = world_map_pattern
+        path = "../map/source"
+        priority = 201
+        include = "occupation_stripes.dasset"
+        include = "packages/occupation_stripes.dpackage"
+    }
+    source = {
+        name = player_interface
+        path = "../presentation/interface"
+        priority = 230
+        include = "core.dasset"
+        include = "eu3dialog.dasset"
+        include = "eventwindow.dasset"
+        include = "packages/native_events.dpackage"
+    }
+    source = {
+        name = player_topbar
+        path = "../presentation/interface"
+        priority = 235
+        include = "topbar.dasset"
+        include = "topbar_sprites.dasset"
+        include = "outliner_sprites.dasset"
+        include = "alerts.dasset"
+        include = "alert_sprites.dasset"
+        include = "packages/native_topbar.dpackage"
+    }
+    source = {
+        name = player_native_menus
+        path = "../presentation/interface"
+        priority = 237
+        include = "frontend.dasset"
+        include = "frontend_sprites.dasset"
+        include = "menubar.dasset"
+        include = "menubar_sprites.dasset"
+        include = "core_windows.dasset"
+        include = "dialog_windows.dasset"
+        include = "console_sprites.dasset"
+        include = "packages/native_menus.dpackage"
+    }
+    source = {
+        name = player_events
+        path = "../presentation/events"
+        priority = 240
+    }
+    source = {
+        name = player_fonts
+        path = "../presentation/fonts"
+        priority = 250
+    }
+    source = {
+        name = player_frontend
+        path = "bindings/hud"
+        priority = 260
+    }
+    source = {
+        name = player_native_lobby
+        path = "../presentation/interface"
+        priority = 238
+        include = "lobby.dasset"
+        include = "packages/native_player_start.dpackage"
+    }
+    source = {
+        name = player_start
+        path = "bindings/lobby"
+        priority = 265
+    }
+    source = {
+        name = player_flag
+        path = "bindings/flag"
+        priority = 267
+    }
+    source = {
+        name = player_map_labels
+        path = "../presentation/map_labels"
+        priority = 280
+    }
+    source = {
+        name = player_decision_interface
+        path = "../presentation/interface"
+        priority = 236
+        include = "country_diplomacy.dasset"
+        include = "country_diplomacy_sprites.dasset"
+        include = "wardialog_sprites.dasset"
+        include = "native_politics_sprites.dasset"
+        include = "native_technology_sprites.dasset"
+        include = "native_domesticpanel_sprites.dasset"
+        include = "native_espionage_sprites.dasset"
+        include = "diplomacy_extra_*.dasset"
+        include = "packages/native_decisions.dpackage"
+    }
+    source = {
+        name = desktop_native_sprites
+        path = "../presentation/interface"
+        priority = 246
+        include = "desktop_*_sprites.dasset"
+        include = "packages/native_desktop_sprites.dpackage"
+    }
+    source = {
+        name = player_decision_panel
+        path = "bindings/diplomacy"
+        priority = 270
+    }
+    source = {
+        name = player_province_native
+        path = "../presentation/interface"
+        priority = 269
+        include = "province_view.dasset"
+        include = "province_sprites.dasset"
+        include = "packages/native_province.dpackage"
+    }
+    source = {
+        name = player_province
+        path = "bindings/province"
+        priority = 270
+        include = "assets/province_bindings.dasset"
+        include = "assets/building_definitions.dasset"
+        include = "assets/values.dasset"
+        include = "assets/view.dasset"
+        include = "packages/player_province.dpackage"
+    }
+    source = {
+        name = player_economy_panels
+        path = "../presentation/interface"
+        priority = 292
+        include = "economy_*.dasset"
+        include = "packages/economy_panels.dpackage"
+    }
+    source = {
+        name = player_government
+        path = "../presentation/interface"
+        priority = 296
+        include = "government_politics_layout.dasset"
+        include = "government_espionage_layout.dasset"
+        include = "government_panels.dasset"
+        include = "packages/government_panels.dpackage"
+    }
+    source = {
+        name = player_native_theatre_ledger
+        path = "../presentation/interface"
+        priority = 300
+        include = "theatre_ledger_hq.dasset"
+        include = "theatre_ledger_hq_sprites.dasset"
+        include = "theatre_ledger_book.dasset"
+        include = "theatre_ledger_book_sprites.dasset"
+        include = "theatre_ledger_controls.dasset"
+        include = "packages/native_theatre_ledger.dpackage"
+        include = "war_statistics_*.dasset"
+    }
+    source = {
+        name = assembly_bookmarks
+        path = "../common"
+        priority = 121
+        include = "bookmarks.txt"
+        include = "packages/assembly_bookmarks.dpackage"
+    }
+    source = {
+        name = assembly_session_presentation
+        path = "session"
+        priority = 402
+        include = "*.dasset"
+        include = "packages/session_presentation.dpackage"
+    }
+    source = {
+        name = assembly_session_content
+        path = "session"
+        priority = 401
+        include = "*.dsource"
+        include = "*.txt"
+        include = "rulesets/*.druleset"
+        include = "packages/session_content.dpackage"
+    }
+    source = {
+        name = assembly_session_contract
+        path = "session"
+        priority = 400
+        include = "static/schemas/*.ddefschema"
+        include = "packages/session_contract.dpackage"
+    }
+    source = {
+        name = assembly_interactions_presentation
+        path = "interactions"
+        priority = 405
+        include = "*.dasset"
+        include = "packages/interactions_presentation.dpackage"
+    }
+    source = {
+        name = assembly_interactions_content
+        path = "interactions"
+        priority = 404
+        include = "*.dsource"
+        include = "*.txt"
+        include = "rulesets/*.druleset"
+        include = "packages/interactions_content.dpackage"
+    }
+    source = {
+        name = assembly_topbar_presentation
+        path = "topbar"
+        priority = 408
+        include = "*.dasset"
+        include = "packages/topbar_presentation.dpackage"
+    }
+    source = {
+        name = assembly_province_presentation
+        path = "province"
+        priority = 411
+        include = "*.dasset"
+        include = "packages/province_presentation.dpackage"
+    }
+    source = {
+        name = assembly_production_presentation
+        path = "production"
+        priority = 414
+        include = "*.dasset"
+        include = "packages/production_presentation.dpackage"
+    }
+    source = {
+        name = assembly_production_content
+        path = "production"
+        priority = 413
+        include = "*.dsource"
+        include = "*.txt"
+        include = "rulesets/*.druleset"
+        include = "packages/production_content.dpackage"
+    }
+    source = {
+        name = assembly_research_presentation
+        path = "research"
+        priority = 417
+        include = "*.dasset"
+        include = "packages/research_presentation.dpackage"
+    }
+    source = {
+        name = assembly_research_content
+        path = "research"
+        priority = 416
+        include = "*.dsource"
+        include = "*.txt"
+        include = "rulesets/*.druleset"
+        include = "packages/research_content.dpackage"
+    }
+    source = {
+        name = assembly_diplomacy_presentation
+        path = "diplomacy"
+        priority = 420
+        include = "*.dasset"
+        include = "packages/diplomacy_presentation.dpackage"
+    }
+    source = {
+        name = assembly_diplomacy_content
+        path = "diplomacy"
+        priority = 419
+        include = "*.dsource"
+        include = "*.txt"
+        include = "rulesets/*.druleset"
+        include = "packages/diplomacy_content.dpackage"
+    }
+    source = {
+        name = assembly_government_presentation
+        path = "government"
+        priority = 423
+        include = "*.dasset"
+        include = "packages/government_presentation.dpackage"
+    }
+    source = {
+        name = assembly_government_content
+        path = "government"
+        priority = 422
+        include = "*.dsource"
+        include = "*.txt"
+        include = "rulesets/*.druleset"
+        include = "packages/government_content.dpackage"
+    }
+    source = {
+        name = assembly_statistics_presentation
+        path = "statistics"
+        priority = 426
+        include = "*.dasset"
+        include = "packages/statistics_presentation.dpackage"
+    }
+    source = {
+        name = assembly_statistics_content
+        path = "statistics"
+        priority = 425
+        include = "*.dsource"
+        include = "*.txt"
+        include = "rulesets/*.druleset"
+        include = "packages/statistics_content.dpackage"
+    }
+    source = {
+        name = assembly_map_presentation
+        path = "map"
+        priority = 429
+        include = "*.dasset"
+        include = "packages/map_presentation.dpackage"
+    }
+}

@@ -1,0 +1,222 @@
+presentation_asset = {
+    name = dillen.assembly.session.display
+    kind = gui_query_binding
+    queries = {
+        query = { name = app.idle subject = world result = expression cardinality = exactly_one missing = fault
+            context_input = { name = busy kind = boolean }
+            scope = { root = collection name = truth collection = { list = { item = no item = yes } }
+                filters = { compare = { left = { object_get = { object = { scope_value = truth } key = value value_kind = boolean } } op = ne right = { input = busy } } }
+            }
+            expression = { object_get = { object = { scope_value = truth } key = value value_kind = boolean } }
+        }
+        query = { name = app.world subject = world result = expression cardinality = exactly_one missing = fault
+            context_input = { name = has_session kind = boolean }
+            context_input = { name = preview kind = boolean }
+            scope = { root = collection name = truth collection = { list = { item = no item = yes } }
+                filters = { compare = {
+                    left = { object_get = { object = { scope_value = truth } key = key value_kind = integer } } op = eq
+                    right = { aggregate = { reduce = count missing = fault
+                        scope = { root = collection name = present collection = { list = { item = 0 } }
+                            filters = {
+                                compare = { left = { input = has_session } op = eq right = yes }
+                                compare = { left = { input = preview } op = eq right = no }
+                            }
+                        }
+                    } }
+                } }
+            }
+            expression = { object_get = { object = { scope_value = truth } key = value value_kind = boolean } }
+        }
+        query = { name = app.command subject = world result = expression cardinality = exactly_one missing = fault
+            context_input = { name = world kind = boolean }
+            context_input = { name = idle kind = boolean }
+            context_input = { name = ready kind = boolean }
+            scope = { root = collection name = truth collection = { list = { item = no item = yes } }
+                filters = { compare = {
+                    left = { object_get = { object = { scope_value = truth } key = key value_kind = integer } } op = eq
+                    right = { aggregate = { reduce = count missing = fault
+                        scope = { root = collection name = usable collection = { list = { item = 0 } }
+                            filters = {
+                                compare = { left = { input = world } op = eq right = yes }
+                                compare = { left = { input = idle } op = eq right = yes }
+                                compare = { left = { input = ready } op = eq right = yes }
+                            }
+                        }
+                    } }
+                } }
+            }
+            expression = { object_get = { object = { scope_value = truth } key = value value_kind = boolean } }
+        }
+        query = { name = app.bookmarks subject = world result = expression cardinality = exactly_one missing = fault
+            context_input = { name = preparing kind = boolean }
+            context_input = { name = operation_pending kind = boolean }
+            context_input = { name = has_session kind = boolean }
+            context_input = { name = preview kind = boolean }
+            scope = { root = collection name = truth collection = { list = { item = no item = yes } }
+                filters = { compare = {
+                    left = { object_get = { object = { scope_value = truth } key = key value_kind = integer } } op = eq
+                    right = { aggregate = { reduce = count missing = fault
+                        scope = { root = collection name = selectable collection = { list = { item = 0 } }
+                            filters = {
+                                compare = { left = { input = preparing } op = eq right = no }
+                                compare = { left = { input = operation_pending } op = eq right = no }
+                            }
+                            where = { or = {
+                                predicate = { compare = { left = { input = has_session } op = eq right = no } }
+                                predicate = { compare = { left = { input = preview } op = eq right = yes } }
+                            } }
+                        }
+                    } }
+                } }
+            }
+            expression = { object_get = { object = { scope_value = truth } key = value value_kind = boolean } }
+        }
+        query = { name = start.display.preview_ready subject = world result = expression cardinality = exactly_one missing = fault
+            context_input = { name = idle kind = boolean }
+            context_input = { name = has_session kind = boolean }
+            context_input = { name = ready kind = boolean }
+            context_input = { name = preview kind = boolean }
+            context_input = { name = preview_date kind = string }
+            context_input = { name = selected_date kind = string }
+            scope = { root = collection name = truth collection = { list = { item = no item = yes } }
+                filters = { compare = {
+                    left = { object_get = { object = { scope_value = truth } key = key value_kind = integer } } op = eq
+                    right = { aggregate = { reduce = count missing = fault
+                        scope = { root = collection name = matching collection = { list = { item = 0 } }
+                            filters = {
+                                compare = { left = { input = idle } op = eq right = yes }
+                                compare = { left = { input = has_session } op = eq right = yes }
+                                compare = { left = { input = ready } op = eq right = yes }
+                                compare = { left = { input = preview } op = eq right = yes }
+                                compare = { left = { input = preview_date } op = eq right = { input = selected_date } }
+                            }
+                        }
+                    } }
+                } }
+            }
+            expression = { object_get = { object = { scope_value = truth } key = value value_kind = boolean } }
+        }
+        query = { name = start.ready subject = world result = expression cardinality = exactly_one missing = fault
+            context_input = { name = preview_ready kind = boolean }
+            context_input = { name = eligible kind = boolean }
+            scope = { root = collection name = truth collection = { list = { item = no item = yes } }
+                filters = { compare = {
+                    left = { object_get = { object = { scope_value = truth } key = key value_kind = integer } } op = eq
+                    right = { aggregate = { reduce = count missing = fault
+                        scope = { root = collection name = playable collection = { list = { item = 0 } }
+                            filters = {
+                                compare = { left = { input = preview_ready } op = eq right = yes }
+                                compare = { left = { input = eligible } op = eq right = yes }
+                            }
+                        }
+                    } }
+                } }
+            }
+            expression = { object_get = { object = { scope_value = truth } key = value value_kind = boolean } }
+        }
+        query = { name = start.display.country subject = world result = expression cardinality = zero_or_one missing = empty
+            context_input = { name = preview_ready kind = boolean }
+            context_input = { name = tag kind = string }
+            scopes = {
+                scope = { root = collection name = preview collection = { list = { item = 0 } }
+                    filters = { compare = { left = { input = preview_ready } op = eq right = yes } }
+                }
+                scope = { root = entity_type type = dillen.country name = country
+                    filters = { compare = { left = { field = { source = component component = dillen.country.identity name = source_tag } } op = eq right = { input = tag } } }
+                }
+            }
+            expression = { object = {
+                field = { name = reference value = { scope_value = country } }
+            } }
+        }
+        query = { name = start.display.active subject = world result = expression cardinality = exactly_one missing = empty
+            context_input = { name = country kind = reference reference_kind = entity reference_type = dillen.country }
+            expression = { field = { source = component component = dillen.country.lifecycle name = active target = { input = country } } }
+        }
+        query = { name = start.display.government_keys subject = world result = expression cardinality = many missing = empty
+            context_input = { name = country kind = reference reference_kind = entity reference_type = dillen.country }
+            context_input = { name = active kind = boolean }
+            scope = { root = static_definition_type definition_type = dillen.government.definition name = government
+                filters = {
+                    compare = { left = { input = active } op = eq right = yes }
+                    compare = { left = { field = { source = static_definition name = source_key context = government } } op = eq
+                        right = { field = { source = component component = dillen.country.government name = identifier target = { input = country } } }
+                    }
+                }
+            }
+            expression = { field = { source = static_definition name = source_key context = government } }
+        }
+        query = { name = start.government_key subject = world result = expression cardinality = exactly_one missing = fault
+            context_input = { name = government_keys kind = list }
+            scope = { root = collection name = row collection = { list_append = { list = { input = government_keys } value = { object = { } } } }
+                filters = { compare = { left = { object_get = { object = { scope_value = row } key = key value_kind = integer } } op = eq right = 0 } }
+            }
+            expression = { object_get = {
+                object = { object_get = { object = { scope_value = row } key = value value_kind = object } }
+                key = value value_kind = string default = ""
+            } }
+        }
+        query = { name = start.display.head_of_state_names subject = world result = expression cardinality = many missing = empty
+            context_input = { name = country kind = reference reference_kind = entity reference_type = dillen.country }
+            context_input = { name = active kind = boolean }
+            scopes = {
+                scope = { root = entity_type type = dillen.country name = nation
+                    filters = { compare = { left = { scope_value = nation } op = eq right = { input = country } } }
+                }
+                scope = { root = named context = nation name = holder steps = { relation = { type = dillen.country.head_of_state direction = outgoing } }
+                    filters = { compare = { left = { input = active } op = eq right = yes } }
+                    where = { count = {
+                        scope = { root = named context = nation steps = { relation = { type = dillen.country.head_of_state direction = outgoing } } }
+                        minimum = 1 maximum = 1
+                    } }
+                }
+            }
+            expression = { definition_fields = { target = { object_get = {
+                object = { object = { field = { name = definition value = { field = { source = component component = dillen.source.static_profile name = definition context = holder } } } } }
+                key = definition value_kind = reference reference_kind = static_definition reference_type = dillen.person.minister_definition
+            } } } }
+        }
+        query = { name = start.head_of_state subject = world result = expression cardinality = exactly_one missing = fault
+            context_input = { name = head_names kind = list }
+            scope = { root = collection name = row collection = { list_append = { list = { input = head_names } value = { object = { } } } }
+                filters = { compare = { left = { object_get = { object = { scope_value = row } key = key value_kind = integer } } op = eq right = 0 } }
+            }
+            expression = { object_get = {
+                object = { object_get = { object = { scope_value = row } key = value value_kind = object } }
+                key = name value_kind = string default = ""
+            } }
+        }
+        query = { name = start.head_of_state_picture subject = world result = expression cardinality = exactly_one missing = fault
+            context_input = { name = head_names kind = list }
+            scope = { root = collection name = row collection = { list_append = { list = { input = head_names } value = { object = { } } } }
+                filters = { compare = { left = { object_get = { object = { scope_value = row } key = key value_kind = integer } } op = eq right = 0 } }
+            }
+            expression = { object_get = {
+                object = { object_get = { object = { scope_value = row } key = value value_kind = object } }
+                key = picture value_kind = string default = ""
+            } }
+        }
+    }
+    content = {
+        input = { name = busy data = host.busy }
+        input = { name = ready data = host.ready }
+        input = { name = has_session data = host.has_session }
+        input = { name = preview data = host.preview }
+        input = { name = preparing data = host.preparing }
+        input = { name = operation_pending data = host.operation_pending }
+        input = { name = preview_date data = host.preview_date }
+        input = { name = selected_date data = start.date }
+        input = { name = idle data = app.idle }
+        input = { name = world data = app.world }
+        input = { name = preview_ready data = start.display.preview_ready }
+        input = { name = eligible data = start.selected.available }
+        input = { name = tag data = start.tag }
+        input = { name = country data = start.display.country.reference }
+        input = { name = active data = start.display.active }
+        input = { name = government_keys list = start.display.government_keys }
+        input = { name = head_names list = start.display.head_of_state_names }
+        projection = { query = start.display.country
+            field = { name = reference path = reference }
+        }
+    }
+}

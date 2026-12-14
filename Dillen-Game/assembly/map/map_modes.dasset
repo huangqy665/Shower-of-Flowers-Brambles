@@ -1,0 +1,583 @@
+presentation_asset = {
+    name = dillen.assembly.map.map_modes kind = gui_query_binding
+    properties = { subject_role = player }
+    queries = {
+        query = {
+            name = map.modes.diplomatic subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip
+            context_input = { name = mode kind = string }
+            scopes = {
+                scope = { root = subject name = player where = { compare = { left = { input = mode } op = eq right = diplomatic } } }
+                scope = { root = entity_type type = dillen.country name = owner }
+                scope = { root = collection name = colour
+                    collection = { list_append = {
+                        list = { aggregate = {
+                            scope = { root = collection name = candidate
+                                collection = { list = {
+                                    item = { object = {
+                                        field = { name = matches value = { aggregate = { scope = { root = named context = owner
+                                            where = { compare = { left = { scope_value = owner } op = eq right = { scope_value = player } } }
+                                        } reduce = count missing = fault } } }
+                                        field = { name = rgb value = { object = { field = { name = red value = 0 } field = { name = green value = 230 } field = { name = blue value = 0 } } } }
+                                    } }
+                                    item = { object = {
+                                        field = { name = matches value = { aggregate = { scope = { root = named context = owner
+                                            where = { or = {
+                                                predicate = { exists = {
+                                                    scope = { root = named context = owner name = peer steps = { relation = { type = dillen.war.attacker direction = incoming } relation = { type = dillen.war.attacker direction = outgoing } } }
+                                                    predicate = { compare = { left = { scope_value = peer } op = eq right = { scope_value = player } } }
+                                                } }
+                                                predicate = { exists = {
+                                                    scope = { root = named context = owner name = peer steps = { relation = { type = dillen.war.defender direction = incoming } relation = { type = dillen.war.defender direction = outgoing } } }
+                                                    predicate = { compare = { left = { scope_value = peer } op = eq right = { scope_value = player } } }
+                                                } }
+                                            } }
+                                        } reduce = count missing = fault } } }
+                                        field = { name = rgb value = { object = { field = { name = red value = 0 } field = { name = green value = 204 } field = { name = blue value = 230 } } } }
+                                    } }
+                                    item = { object = {
+                                        field = { name = matches value = { aggregate = { scope = { root = named context = owner
+                                            where = { exists = {
+                                                scope = { root = named context = owner name = peer steps = { relation = { type = dillen.diplomacy.overlord direction = both } } }
+                                                predicate = { compare = { left = { scope_value = peer } op = eq right = { scope_value = player } } }
+                                            } }
+                                        } reduce = count missing = fault } } }
+                                        field = { name = rgb value = { object = { field = { name = red value = 0 } field = { name = green value = 179 } field = { name = blue value = 0 } } } }
+                                    } }
+                                    item = { object = {
+                                        field = { name = matches value = { aggregate = { scope = { root = named context = owner
+                                            where = { exists = {
+                                                scope = { root = named context = owner name = peer steps = { relation = { type = dillen.country.in_faction direction = outgoing } relation = { type = dillen.country.in_faction direction = incoming } } }
+                                                predicate = { compare = { left = { scope_value = peer } op = eq right = { scope_value = player } } }
+                                            } }
+                                        } reduce = count missing = fault } } }
+                                        field = { name = rgb value = { object = { field = { name = red value = 0 } field = { name = green value = 230 } field = { name = blue value = 179 } } } }
+                                    } }
+                                    item = { object = {
+                                        field = { name = matches value = { aggregate = { scope = { root = named context = owner
+                                            where = { exists = {
+                                                scope = { root = named context = owner name = peer steps = { relation = { type = dillen.diplomacy.alliance direction = both } } }
+                                                predicate = { compare = { left = { scope_value = peer } op = eq right = { scope_value = player } } }
+                                            } }
+                                        } reduce = count missing = fault } } }
+                                        field = { name = rgb value = { object = { field = { name = red value = 0 } field = { name = green value = 179 } field = { name = blue value = 179 } } } }
+                                    } }
+                                    item = { object = {
+                                        field = { name = matches value = { aggregate = { scope = { root = named context = owner
+                                            where = { or = {
+                                                predicate = { exists = {
+                                                    scope = { root = named context = owner name = peer steps = { relation = { type = dillen.war.attacker direction = incoming } relation = { type = dillen.war.defender direction = outgoing } } }
+                                                    predicate = { compare = { left = { scope_value = peer } op = eq right = { scope_value = player } } }
+                                                } }
+                                                predicate = { exists = {
+                                                    scope = { root = named context = owner name = peer steps = { relation = { type = dillen.war.defender direction = incoming } relation = { type = dillen.war.attacker direction = outgoing } } }
+                                                    predicate = { compare = { left = { scope_value = peer } op = eq right = { scope_value = player } } }
+                                                } }
+                                            } }
+                                        } reduce = count missing = fault } } }
+                                        field = { name = rgb value = { object = { field = { name = red value = 179 } field = { name = green value = 0 } field = { name = blue value = 0 } } } }
+                                    } }
+                                } }
+                                where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = candidate } key = value value_kind = object } } key = matches value_kind = integer } } op = gt right = 0 } }
+                            }
+                            reduce = collect missing = fault value = { object_get = { object = { object_get = { object = { scope_value = candidate } key = value value_kind = object } } key = rgb value_kind = object } }
+                        } }
+                        value = { object = { field = { name = red value = 128 } field = { name = green value = 128 } field = { name = blue value = 128 } } }
+                    } }
+                    where = { compare = { left = { object_get = { object = { scope_value = colour } key = key value_kind = integer } } op = eq right = 0 } }
+                }
+                scope = { root = named context = owner name = cell steps = { relation = { type = dillen.country.owns_region direction = outgoing } }
+                    where = { and = {
+                        predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea context = cell } } op = eq right = 0 } }
+                        predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = source_id context = cell } } op = gt right = 0 } }
+                    } }
+                }
+            }
+            expression = { object = {
+                field = { name = source_id value = { field = { source = component component = dillen.map.geography name = source_id context = cell } } }
+                field = { name = red value = { object_get = { object = { object_get = { object = { scope_value = colour } key = value value_kind = object } } key = red value_kind = integer } } }
+                field = { name = green value = { object_get = { object = { object_get = { object = { scope_value = colour } key = value value_kind = object } } key = green value_kind = integer } } }
+                field = { name = blue value = { object_get = { object = { object_get = { object = { scope_value = colour } key = value value_kind = object } } key = blue value_kind = integer } } }
+            } }
+        }
+        query = {
+            name = map.modes.diplomatic_background subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip
+            context_input = { name = mode kind = string }
+            scopes = {
+                scope = { root = subject name = player where = { compare = { left = { input = mode } op = eq right = diplomatic } } }
+                scope = { root = entity_type type = dillen.map.region name = cell
+                    where = { and = {
+                        predicate = { and = {
+                            predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea context = cell } } op = eq right = 0 } }
+                            predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = source_id context = cell } } op = gt right = 0 } }
+                        } }
+                        predicate = { compare = { left = { aggregate = { scope = { root = named context = cell steps = { relation = { type = dillen.country.owns_region direction = incoming } } } reduce = count missing = fault } } op = eq right = 0 } }
+                    } }
+                }
+            }
+            expression = { object = {
+                field = { name = source_id value = { field = { source = component component = dillen.map.geography name = source_id context = cell } } }
+                field = { name = red value = 128 }
+                field = { name = green value = 128 }
+                field = { name = blue value = 128 }
+            } }
+        }
+        query = {
+            name = map.modes.region subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip
+            context_input = { name = mode kind = string }
+            scopes = {
+                scope = { root = subject name = player where = { compare = { left = { input = mode } op = eq right = region } } }
+                scope = { root = entity_type type = dillen.map.region name = cell
+                    where = { and = {
+                        predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea context = cell } } op = eq right = 0 } }
+                        predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = source_id context = cell } } op = gt right = 0 } }
+                    } }
+                }
+                scope = { root = collection name = brightness
+                    collection = { list_append = {
+                        list = { aggregate = { scope = { root = named context = cell where = { compare = { left = { aggregate = { scope = { root = named context = cell steps = { relation = { type = dillen.map.area.member direction = incoming } } } reduce = count missing = fault } } op = gt right = 0 } } } reduce = collect missing = fault value = 255 } }
+                        value = 128
+                    } }
+                    where = { compare = { left = { object_get = { object = { scope_value = brightness } key = key value_kind = integer } } op = eq right = 0 } }
+                }
+            }
+            expression = { object = {
+                field = { name = source_id value = { field = { source = component component = dillen.map.geography name = source_id context = cell } } }
+                field = { name = red value = { object_get = { object = { scope_value = brightness } key = value value_kind = integer } } }
+                field = { name = green value = { object_get = { object = { scope_value = brightness } key = value value_kind = integer } } }
+                field = { name = blue value = { object_get = { object = { scope_value = brightness } key = value value_kind = integer } } }
+            } }
+        }
+        query = {
+            name = map.modes.supply subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip
+            context_input = { name = mode kind = string }
+            scopes = {
+                scope = { root = subject name = player where = { compare = { left = { input = mode } op = eq right = supply } } }
+                scope = { root = named context = player name = cell steps = { relation = { type = dillen.country.controls_region direction = outgoing } }
+                    where = { and = {
+                        predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea context = cell } } op = eq right = 0 } }
+                        predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = source_id context = cell } } op = gt right = 0 } }
+                    } }
+                }
+                scope = { root = collection name = pool
+                    collection = { list_append = {
+                        list = { aggregate = {
+                            scope = { root = named context = player where = { and = {
+                                predicate = { compare = { left = { field = { source = component component = dillen.supply.province name = capital_alias context = cell } } op = eq right = yes } }
+                                predicate = { compare = { left = { field = { source = component component = dillen.supply.province name = pool_country context = cell } } op = eq right = { scope_value = player } } }
+                            } } }
+                            reduce = collect missing = skip value = { decimal_member = { object = { field = { source = component component = dillen.country.stockpiles name = amounts context = player } } key = supplies } }
+                        } }
+                        value = { decimal_member = { object = { field = { source = component component = dillen.supply.province name = amounts context = cell } } key = supplies } }
+                    } }
+                    where = { compare = { left = { object_get = { object = { scope_value = pool } key = key value_kind = integer } } op = eq right = 0 } }
+                }
+                scope = { root = collection name = colour
+                    collection = { list_append = {
+                        list = { aggregate = {
+                            scope = { root = collection name = candidate
+                                collection = { list = {
+                                    item = { object = {
+                                        field = { name = matches value = { aggregate = { scope = { root = named context = cell
+                                            where = { compare = { left = { object_get = { object = { field = { source = component component = dillen.supply.province name = source_work context = cell } } key = infra_base_raw value_kind = integer default = { binary = { left = { object_get = { object = { field = { source = component component = dillen.map.buildings name = levels context = cell } } key = infra value_kind = integer } } op = mul right = 100 } } } } op = lt right = 200 } }
+                                        } reduce = count missing = fault } } }
+                                        field = { name = rgb value = { object = { field = { name = red value = 0 } field = { name = green value = 0 } field = { name = blue value = 0 } } } }
+                                    } }
+                                    item = { object = {
+                                        field = { name = matches value = { aggregate = { scope = { root = named context = cell
+                                            where = { or = {
+                                                predicate = { compare = { left = { field = { source = component component = dillen.supply.province name = pool_known context = cell } } op = eq right = no } }
+                                                predicate = { compare = { left = { field = { source = component component = dillen.supply.province name = snapshot_valid context = cell } } op = eq right = no } }
+                                                predicate = { compare = { left = { field = { source = component component = dillen.supply.province name = flow_processed context = cell } } op = eq right = no } }
+                                                predicate = { compare = { left = { field = { source = component component = dillen.supply.province name = demand_known context = cell } } op = eq right = no } }
+                                                predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.supply.province name = snapshot context = cell } } key = supplies } } op = eq right = no } }
+                                                predicate = { and = {
+                                                    predicate = { compare = { left = { field = { source = component component = dillen.supply.province name = capital_alias context = cell } } op = eq right = yes } }
+                                                    predicate = { compare = { left = { field = { source = component component = dillen.supply.province name = pool_country context = cell } } op = ne right = { scope_value = player } } }
+                                                } }
+                                            } }
+                                        } reduce = count missing = fault } } }
+                                        field = { name = rgb value = { object = { field = { name = red value = 102 } field = { name = green value = 102 } field = { name = blue value = 102 } } } }
+                                    } }
+                                    item = { object = {
+                                        field = { name = matches value = { aggregate = { scope = { root = named context = cell
+                                            where = { and = {
+                                                predicate = { compare = { left = { object_get = { object = { scope_value = pool } key = value value_kind = decimal } } op = gte right = { decimal_member = { object = { field = { source = component component = dillen.supply.province name = request context = cell } } key = supplies } } } }
+                                                predicate = { compare = { left = { decimal_member = { object = { field = { source = component component = dillen.supply.province name = request context = cell } } key = supplies } } op = gt right = 0 } }
+                                            } }
+                                        } reduce = count missing = fault } } }
+                                        field = { name = rgb value = { object = { field = { name = red value = 102 } field = { name = green value = 204 } field = { name = blue value = 102 } } } }
+                                    } }
+                                    item = { object = {
+                                        field = { name = matches value = { aggregate = { scope = { root = named context = cell
+                                            where = { and = {
+                                                predicate = { compare = { left = { object_get = { object = { scope_value = pool } key = value value_kind = decimal } } op = lt right = { decimal_member = { object = { field = { source = component component = dillen.supply.province name = request context = cell } } key = supplies } } } }
+                                                predicate = { compare = { left = { decimal_member = { object = { field = { source = component component = dillen.supply.province name = request context = cell } } key = supplies } } op = gt right = 0 } }
+                                                predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.supply.province name = snapshot context = cell } } key = supplies value_kind = decimal default = 0.0 } } op = lte right = 0 } }
+                                                predicate = { compare = { left = { decimal_member = { object = { field = { source = component component = dillen.supply.province name = used context = cell } } key = supplies } } op = eq right = 0 } }
+                                                predicate = { compare = { left = { decimal_member = { object = { field = { source = component component = dillen.supply.province name = demand context = cell } } key = supplies } } op = gt right = 0 } }
+                                                predicate = { compare = { left = { decimal_member = { object = { field = { source = component component = dillen.supply.province name = demand context = cell } } key = supplies } } op = gt right = { object_get = { object = { scope_value = pool } key = value value_kind = decimal } } } }
+                                            } }
+                                        } reduce = count missing = fault } } }
+                                        field = { name = rgb value = { object = { field = { name = red value = 153 } field = { name = green value = 102 } field = { name = blue value = 102 } } } }
+                                    } }
+                                    item = { object = {
+                                        field = { name = matches value = { aggregate = { scope = { root = named context = cell
+                                            where = { and = {
+                                                predicate = { compare = { left = { object_get = { object = { scope_value = pool } key = value value_kind = decimal } } op = gt right = 0 } }
+                                                predicate = { compare = { left = { decimal_member = { object = { field = { source = component component = dillen.supply.province name = request context = cell } } key = supplies } } op = eq right = 0 } }
+                                            } }
+                                        } reduce = count missing = fault } } }
+                                        field = { name = rgb value = { object = { field = { name = red value = 102 } field = { name = green value = 153 } field = { name = blue value = 153 } } } }
+                                    } }
+                                    item = { object = {
+                                        field = { name = matches value = { aggregate = { scope = { root = named context = cell
+                                            where = { and = {
+                                                predicate = { and = {
+                                                    predicate = { compare = { left = { decimal_member = { object = { field = { source = component component = dillen.supply.province name = request context = cell } } key = supplies } } op = gt right = 0 } }
+                                                    predicate = { or = {
+                                                        predicate = { compare = { left = { object_get = { object = { scope_value = pool } key = value value_kind = decimal } } op = gt right = 0 } }
+                                                        predicate = { compare = { left = { decimal_member = { object = { field = { source = component component = dillen.supply.province name = used context = cell } } key = supplies } } op = gt right = 0 } }
+                                                        predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.supply.province name = snapshot context = cell } } key = supplies value_kind = decimal default = 0.0 } } op = gt right = 0 } }
+                                                    } }
+                                                } }
+                                                predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.supply.province name = source_work context = cell } } key = infra_base_raw value_kind = integer default = { binary = { left = { object_get = { object = { field = { source = component component = dillen.map.buildings name = levels context = cell } } key = infra value_kind = integer } } op = mul right = 100 } } } } op = gt right = { object_get = { object = { field = { source = component component = dillen.supply.province name = source_work context = cell } } key = infra_effective_raw value_kind = integer default = { integer_quotient = { left = { object_get = { object = { field = { source = component component = dillen.map.damage name = effective_raw context = cell } } key = infra value_kind = integer default = { binary = { left = { object_get = { object = { field = { source = component component = dillen.map.buildings name = levels context = cell } } key = infra value_kind = integer } } op = mul right = 1000 } } } } right = 10 } } } } } }
+                                            } }
+                                        } reduce = count missing = fault } } }
+                                        field = { name = rgb value = { object = { field = { name = red value = 204 } field = { name = green value = 204 } field = { name = blue value = 102 } } } }
+                                    } }
+                                    item = { object = {
+                                        field = { name = matches value = { aggregate = { scope = { root = named context = cell
+                                            where = { and = {
+                                                predicate = { compare = { left = { decimal_member = { object = { field = { source = component component = dillen.supply.province name = request context = cell } } key = supplies } } op = gt right = 0 } }
+                                                predicate = { or = {
+                                                    predicate = { compare = { left = { object_get = { object = { scope_value = pool } key = value value_kind = decimal } } op = gt right = 0 } }
+                                                    predicate = { compare = { left = { decimal_member = { object = { field = { source = component component = dillen.supply.province name = used context = cell } } key = supplies } } op = gt right = 0 } }
+                                                    predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.supply.province name = snapshot context = cell } } key = supplies value_kind = decimal default = 0.0 } } op = gt right = 0 } }
+                                                } }
+                                            } }
+                                        } reduce = count missing = fault } } }
+                                        field = { name = rgb value = { object = { field = { name = red value = 128 } field = { name = green value = 128 } field = { name = blue value = 102 } } } }
+                                    } }
+                                } }
+                                where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = candidate } key = value value_kind = object } } key = matches value_kind = integer } } op = gt right = 0 } }
+                            }
+                            reduce = collect missing = fault value = { object_get = { object = { object_get = { object = { scope_value = candidate } key = value value_kind = object } } key = rgb value_kind = object } }
+                        } }
+                        value = { object = { field = { name = red value = 102 } field = { name = green value = 102 } field = { name = blue value = 102 } } }
+                    } }
+                    where = { compare = { left = { object_get = { object = { scope_value = colour } key = key value_kind = integer } } op = eq right = 0 } }
+                }
+            }
+            expression = { object = {
+                field = { name = source_id value = { field = { source = component component = dillen.map.geography name = source_id context = cell } } }
+                field = { name = red value = { object_get = { object = { object_get = { object = { scope_value = colour } key = value value_kind = object } } key = red value_kind = integer } } }
+                field = { name = green value = { object_get = { object = { object_get = { object = { scope_value = colour } key = value value_kind = object } } key = green value_kind = integer } } }
+                field = { name = blue value = { object_get = { object = { object_get = { object = { scope_value = colour } key = value value_kind = object } } key = blue value_kind = integer } } }
+            } }
+        }
+        query = {
+            name = map.modes.infrastructure subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip
+            context_input = { name = mode kind = string }
+            scopes = {
+                scope = { root = subject name = player where = { compare = { left = { input = mode } op = eq right = infrastructure } } }
+                scope = { root = entity_type type = dillen.country name = controller
+                    where = { or = {
+                        predicate = { compare = { left = { scope_value = controller } op = eq right = { scope_value = player } } }
+                        predicate = { exists = {
+                            scope = { root = named context = controller name = peer steps = { relation = { type = dillen.diplomacy.alliance direction = both } } }
+                            predicate = { compare = { left = { scope_value = peer } op = eq right = { scope_value = player } } }
+                        } }
+                        predicate = { exists = {
+                            scope = { root = named context = controller name = peer steps = { relation = { type = dillen.diplomacy.overlord direction = both } } }
+                            predicate = { compare = { left = { scope_value = peer } op = eq right = { scope_value = player } } }
+                        } }
+                        predicate = { exists = {
+                            scope = { root = named context = controller name = peer steps = { relation = { type = dillen.country.in_faction direction = outgoing } relation = { type = dillen.country.in_faction direction = incoming } } }
+                            predicate = { compare = { left = { scope_value = peer } op = eq right = { scope_value = player } } }
+                        } }
+                    } }
+                }
+                scope = { root = named context = controller name = cell steps = { relation = { type = dillen.country.controls_region direction = outgoing } }
+                    where = { and = {
+                        predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea context = cell } } op = eq right = 0 } }
+                        predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = source_id context = cell } } op = gt right = 0 } }
+                    } }
+                }
+                scope = { root = collection name = level collection = { list = { item = { binary = { left = 10 op = min right = { binary = { left = 0 op = max right = { integer_quotient = { left = { object_get = { object = { field = { source = component component = dillen.map.damage name = effective_raw context = cell } } key = infra value_kind = integer default = { binary = { left = { object_get = { object = { field = { source = component component = dillen.map.buildings name = levels context = cell } } key = infra value_kind = integer } } op = mul right = 1000 } } } } right = 1000 } } } } } } } } }
+                scope = { root = collection name = colour
+                    collection = { list = {
+                        item = { object = { field = { name = red value = 0 } field = { name = green value = 0 } field = { name = blue value = 0 } } }
+                        item = { object = { field = { name = red value = 26 } field = { name = green value = 0 } field = { name = blue value = 0 } } }
+                        item = { object = { field = { name = red value = 153 } field = { name = green value = 0 } field = { name = blue value = 0 } } }
+                        item = { object = { field = { name = red value = 204 } field = { name = green value = 26 } field = { name = blue value = 0 } } }
+                        item = { object = { field = { name = red value = 255 } field = { name = green value = 77 } field = { name = blue value = 0 } } }
+                        item = { object = { field = { name = red value = 255 } field = { name = green value = 255 } field = { name = blue value = 0 } } }
+                        item = { object = { field = { name = red value = 166 } field = { name = green value = 191 } field = { name = blue value = 0 } } }
+                        item = { object = { field = { name = red value = 26 } field = { name = green value = 102 } field = { name = blue value = 0 } } }
+                        item = { object = { field = { name = red value = 51 } field = { name = green value = 128 } field = { name = blue value = 0 } } }
+                        item = { object = { field = { name = red value = 64 } field = { name = green value = 186 } field = { name = blue value = 0 } } }
+                        item = { object = { field = { name = red value = 0 } field = { name = green value = 255 } field = { name = blue value = 0 } } }
+                    } }
+                    where = { compare = { left = { object_get = { object = { scope_value = colour } key = key value_kind = integer } } op = eq right = { object_get = { object = { scope_value = level } key = value value_kind = integer } } } }
+                }
+            }
+            expression = { object = {
+                field = { name = source_id value = { field = { source = component component = dillen.map.geography name = source_id context = cell } } }
+                field = { name = red value = { object_get = { object = { object_get = { object = { scope_value = colour } key = value value_kind = object } } key = red value_kind = integer } } }
+                field = { name = green value = { object_get = { object = { object_get = { object = { scope_value = colour } key = value value_kind = object } } key = green value_kind = integer } } }
+                field = { name = blue value = { object_get = { object = { object_get = { object = { scope_value = colour } key = value value_kind = object } } key = blue value_kind = integer } } }
+            } }
+        }
+        query = {
+            name = map.modes.victorypoints subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip
+            context_input = { name = mode kind = string }
+            scopes = {
+                scope = { root = subject name = player where = { or = {
+                    predicate = { compare = { left = { input = mode } op = eq right = victory_points } }
+                    predicate = { compare = { left = { input = mode } op = eq right = victorypoints } }
+                } } }
+                scope = { root = entity_type type = dillen.map.region name = cell
+                    where = { and = {
+                        predicate = { and = {
+                            predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea context = cell } } op = eq right = 0 } }
+                            predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = source_id context = cell } } op = gt right = 0 } }
+                        } }
+                        predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.map.base_values name = amounts context = cell } } key = points value_kind = decimal default = 0.0 } } op = gt right = 0 } }
+                    } }
+                }
+                scope = { root = collection name = intensity
+                    collection = { list_append = {
+                        list = { aggregate = { scope = { root = named context = cell where = { compare = { left = { object_get = { object = { field = { source = component component = dillen.map.base_values name = amounts context = cell } } key = points value_kind = decimal default = 0.0 } } op = gte right = 15 } } } reduce = collect missing = fault value = 255 } }
+                        value = 179
+                    } }
+                    where = { compare = { left = { object_get = { object = { scope_value = intensity } key = key value_kind = integer } } op = eq right = 0 } }
+                }
+                scope = { root = collection name = colour
+                    collection = { list_append = {
+                        list = { aggregate = {
+                            scope = { root = collection name = candidate
+                                collection = { list = {
+                                    item = { object = {
+                                        field = { name = matches value = { aggregate = { scope = { root = named context = cell
+                                            where = { exists = {
+                                                scope = { root = named context = cell name = peer steps = { relation = { type = dillen.country.controls_region direction = incoming } } }
+                                                predicate = { compare = { left = { scope_value = peer } op = eq right = { scope_value = player } } }
+                                            } }
+                                        } reduce = count missing = fault } } }
+                                        field = { name = rgb value = { object = { field = { name = red value = 77 } field = { name = green value = { object_get = { object = { scope_value = intensity } key = value value_kind = integer } } } field = { name = blue value = 77 } } } }
+                                    } }
+                                    item = { object = {
+                                        field = { name = matches value = { aggregate = { scope = { root = named context = cell
+                                            where = { or = {
+                                                predicate = { compare = { left = { aggregate = { scope = { root = named context = cell steps = { relation = { type = dillen.rebel.controls_region direction = incoming } } } reduce = count missing = fault } } op = gt right = 0 } }
+                                                predicate = { or = {
+                                                    predicate = { exists = {
+                                                        scope = { root = named context = cell name = peer steps = { relation = { type = dillen.country.controls_region direction = incoming } relation = { type = dillen.war.attacker direction = incoming } relation = { type = dillen.war.defender direction = outgoing } } }
+                                                        predicate = { compare = { left = { scope_value = peer } op = eq right = { scope_value = player } } }
+                                                    } }
+                                                    predicate = { exists = {
+                                                        scope = { root = named context = cell name = peer steps = { relation = { type = dillen.country.controls_region direction = incoming } relation = { type = dillen.war.defender direction = incoming } relation = { type = dillen.war.attacker direction = outgoing } } }
+                                                        predicate = { compare = { left = { scope_value = peer } op = eq right = { scope_value = player } } }
+                                                    } }
+                                                } }
+                                            } }
+                                        } reduce = count missing = fault } } }
+                                        field = { name = rgb value = { object = { field = { name = red value = { object_get = { object = { scope_value = intensity } key = value value_kind = integer } } } field = { name = green value = 77 } field = { name = blue value = 77 } } } }
+                                    } }
+                                    item = { object = {
+                                        field = { name = matches value = { aggregate = { scope = { root = named context = cell
+                                            where = { exists = {
+                                                scope = { root = named context = cell name = peer steps = { relation = { type = dillen.country.controls_region direction = incoming } relation = { type = dillen.country.in_faction direction = outgoing } relation = { type = dillen.country.in_faction direction = incoming } } }
+                                                predicate = { compare = { left = { scope_value = peer } op = eq right = { scope_value = player } } }
+                                            } }
+                                        } reduce = count missing = fault } } }
+                                        field = { name = rgb value = { object = { field = { name = red value = 77 } field = { name = green value = { object_get = { object = { scope_value = intensity } key = value value_kind = integer } } } field = { name = blue value = 77 } } } }
+                                    } }
+                                } }
+                                where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = candidate } key = value value_kind = object } } key = matches value_kind = integer } } op = gt right = 0 } }
+                            }
+                            reduce = collect missing = fault value = { object_get = { object = { object_get = { object = { scope_value = candidate } key = value value_kind = object } } key = rgb value_kind = object } }
+                        } }
+                        value = { object = { field = { name = red value = { object_get = { object = { scope_value = intensity } key = value value_kind = integer } } } field = { name = green value = { object_get = { object = { scope_value = intensity } key = value value_kind = integer } } } field = { name = blue value = 77 } } }
+                    } }
+                    where = { compare = { left = { object_get = { object = { scope_value = colour } key = key value_kind = integer } } op = eq right = 0 } }
+                }
+            }
+            expression = { object = {
+                field = { name = source_id value = { field = { source = component component = dillen.map.geography name = source_id context = cell } } }
+                field = { name = red value = { object_get = { object = { object_get = { object = { scope_value = colour } key = value value_kind = object } } key = red value_kind = integer } } }
+                field = { name = green value = { object_get = { object = { object_get = { object = { scope_value = colour } key = value value_kind = object } } key = green value_kind = integer } } }
+                field = { name = blue value = { object_get = { object = { object_get = { object = { scope_value = colour } key = value value_kind = object } } key = blue value_kind = integer } } }
+            } }
+        }
+        query = {
+            name = map.modes.victorypoints_background subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip
+            context_input = { name = mode kind = string }
+            scopes = {
+                scope = { root = subject name = player where = { or = {
+                    predicate = { compare = { left = { input = mode } op = eq right = victory_points } }
+                    predicate = { compare = { left = { input = mode } op = eq right = victorypoints } }
+                } } }
+                scope = { root = entity_type type = dillen.map.region name = cell
+                    where = { and = {
+                        predicate = { and = {
+                            predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea context = cell } } op = eq right = 0 } }
+                            predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = source_id context = cell } } op = gt right = 0 } }
+                        } }
+                        predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.map.base_values name = amounts context = cell } } key = points value_kind = decimal default = 0.0 } } op = lte right = 0 } }
+                    } }
+                }
+            }
+            expression = { object = {
+                field = { name = source_id value = { field = { source = component component = dillen.map.geography name = source_id context = cell } } }
+                field = { name = red value = 230 }
+                field = { name = green value = 230 }
+                field = { name = blue value = 230 }
+            } }
+        }
+        query = {
+            name = map.modes.resources subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip
+            context_input = { name = mode kind = string }
+            scopes = {
+                scope = { root = subject name = player where = { compare = { left = { input = mode } op = eq right = resources } } }
+                scope = { root = named context = player name = cell steps = { relation = { type = dillen.country.controls_region direction = outgoing } }
+                    where = { and = {
+                        predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea context = cell } } op = eq right = 0 } }
+                        predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = source_id context = cell } } op = gt right = 0 } }
+                    } }
+                }
+                scope = { root = collection name = industry collection = { list = { item = { object_get = { object = { field = { source = component component = dillen.map.damage name = effective_raw context = cell } } key = industry value_kind = integer default = { binary = { left = { object_get = { object = { field = { source = component component = dillen.map.buildings name = levels context = cell } } key = industry value_kind = integer } } op = mul right = 1000 } } } } } } }
+                scope = { root = collection name = colour
+                    collection = { list_append = {
+                        list = { aggregate = {
+                            scope = { root = collection name = candidate
+                                collection = { list = {
+                                    item = { object = {
+                                        field = { name = matches value = { aggregate = { scope = { root = named context = cell
+                                            where = { compare = { left = { object_get = { object = { scope_value = industry } key = value value_kind = integer } } op = gt right = 0 } }
+                                        } reduce = count missing = fault } } }
+                                        field = { name = rgb value = { object = { field = { name = red value = 77 } field = { name = green value = { integer_quotient = { left = { binary = { left = { binary = { left = { binary = { left = { binary = { left = 10000 op = min right = { binary = { left = { object_get = { object = { scope_value = industry } key = value value_kind = integer } } op = max right = 0 } } } } op = add right = 10000 } } op = mul right = 255 } } op = add right = 10000 } } right = 20000 } } } field = { name = blue value = 77 } } } }
+                                    } }
+                                    item = { object = {
+                                        field = { name = matches value = { aggregate = { scope = { root = named context = cell
+                                            where = { compare = { left = { field = { source = component component = dillen.map.strategic_resource name = status context = cell } } op = eq right = declared } }
+                                        } reduce = count missing = fault } } }
+                                        field = { name = rgb value = { object = { field = { name = red value = 63 } field = { name = green value = 108 } field = { name = blue value = 255 } } } }
+                                    } }
+                                } }
+                                where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = candidate } key = value value_kind = object } } key = matches value_kind = integer } } op = gt right = 0 } }
+                            }
+                            reduce = collect missing = fault value = { object_get = { object = { object_get = { object = { scope_value = candidate } key = value value_kind = object } } key = rgb value_kind = object } }
+                        } }
+                        value = { object = { field = { name = red value = 230 } field = { name = green value = 230 } field = { name = blue value = 230 } } }
+                    } }
+                    where = { compare = { left = { object_get = { object = { scope_value = colour } key = key value_kind = integer } } op = eq right = 0 } }
+                }
+            }
+            expression = { object = {
+                field = { name = source_id value = { field = { source = component component = dillen.map.geography name = source_id context = cell } } }
+                field = { name = red value = { object_get = { object = { object_get = { object = { scope_value = colour } key = value value_kind = object } } key = red value_kind = integer } } }
+                field = { name = green value = { object_get = { object = { object_get = { object = { scope_value = colour } key = value value_kind = object } } key = green value_kind = integer } } }
+                field = { name = blue value = { object_get = { object = { object_get = { object = { scope_value = colour } key = value value_kind = object } } key = blue value_kind = integer } } }
+            } }
+        }
+        query = {
+            name = map.modes.simplified_terrain subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip
+            context_input = { name = mode kind = string }
+            scopes = {
+                scope = { root = subject name = player where = { or = {
+                    predicate = { compare = { left = { input = mode } op = eq right = simplified_terrain } }
+                    predicate = { compare = { left = { input = mode } op = eq right = simplifiedterrain } }
+                } } }
+                scope = { root = collection name = terrain_palette collection = { list = { item = { object = {
+                        field = { name = ocean value = { object = { field = { name = red value = 0 } field = { name = green value = 0 } field = { name = blue value = 255 } } } }
+                        field = { name = mountain value = { object = { field = { name = red value = 117 } field = { name = green value = 108 } field = { name = blue value = 119 } } } }
+                        field = { name = forest value = { object = { field = { name = red value = 91 } field = { name = green value = 123 } field = { name = blue value = 45 } } } }
+                        field = { name = woods value = { object = { field = { name = red value = 165 } field = { name = green value = 205 } field = { name = blue value = 108 } } } }
+                        field = { name = marsh value = { object = { field = { name = red value = 76 } field = { name = green value = 112 } field = { name = blue value = 105 } } } }
+                        field = { name = plains value = { object = { field = { name = red value = 241 } field = { name = green value = 221 } field = { name = blue value = 184 } } } }
+                        field = { name = urban value = { object = { field = { name = red value = 137 } field = { name = green value = 104 } field = { name = blue value = 165 } } } }
+                        field = { name = hills value = { object = { field = { name = red value = 135 } field = { name = green value = 70 } field = { name = blue value = 0 } } } }
+                        field = { name = jungle value = { object = { field = { name = red value = 32 } field = { name = green value = 151 } field = { name = blue value = 0 } } } }
+                        field = { name = desert value = { object = { field = { name = red value = 218 } field = { name = green value = 195 } field = { name = blue value = 0 } } } }
+                        field = { name = arctic value = { object = { field = { name = red value = 235 } field = { name = green value = 235 } field = { name = blue value = 235 } } } }
+                    } } } } }
+                scope = { root = entity_type type = dillen.map.region name = cell
+                    where = { and = {
+                        predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea context = cell } } op = eq right = 0 } }
+                        predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = source_id context = cell } } op = gt right = 0 } }
+                    } }
+                }
+                scope = { root = collection name = colour collection = { list = { item = { object_get = { object = { object_get = { object = { scope_value = terrain_palette } key = value value_kind = object } } key = { field = { source = component component = dillen.map.geography name = terrain context = cell } } value_kind = object default = { object = { field = { name = red value = 255 } field = { name = green value = 255 } field = { name = blue value = 255 } } } } } } } }
+            }
+            expression = { object = {
+                field = { name = source_id value = { field = { source = component component = dillen.map.geography name = source_id context = cell } } }
+                field = { name = red value = { object_get = { object = { object_get = { object = { scope_value = colour } key = value value_kind = object } } key = red value_kind = integer } } }
+                field = { name = green value = { object_get = { object = { object_get = { object = { scope_value = colour } key = value value_kind = object } } key = green value_kind = integer } } }
+                field = { name = blue value = { object_get = { object = { object_get = { object = { scope_value = colour } key = value value_kind = object } } key = blue value_kind = integer } } }
+            } }
+        }
+        query = {
+            name = map.colours subject = world result = expression cardinality = many missing = fault
+            context_input = { name = diplomatic kind = list list_element_kind = object }
+            context_input = { name = diplomatic_background kind = list list_element_kind = object }
+            context_input = { name = region kind = list list_element_kind = object }
+            context_input = { name = supply kind = list list_element_kind = object }
+            context_input = { name = infrastructure kind = list list_element_kind = object }
+            context_input = { name = victorypoints kind = list list_element_kind = object }
+            context_input = { name = victorypoints_background kind = list list_element_kind = object }
+            context_input = { name = resources kind = list list_element_kind = object }
+            context_input = { name = simplified_terrain kind = list list_element_kind = object }
+            scopes = {
+                scope = { root = collection name = layer collection = { list = {
+                    item = { input = diplomatic }
+                    item = { input = diplomatic_background }
+                    item = { input = region }
+                    item = { input = supply }
+                    item = { input = infrastructure }
+                    item = { input = victorypoints }
+                    item = { input = victorypoints_background }
+                    item = { input = resources }
+                    item = { input = simplified_terrain }
+                } } }
+                scope = { root = collection name = paint collection = { object_get = { object = { scope_value = layer } key = value value_kind = list } } }
+            }
+            expression = { object_get = { object = { object_get = { object = { scope_value = paint } key = value value_kind = object } } key = value value_kind = object } }
+        }
+    }
+    content = {
+        input = { query = map.modes.diplomatic name = mode data = map.mode }
+        projection = { query = map.modes.diplomatic rows = results row_key = source_id }
+        input = { query = map.modes.diplomatic_background name = mode data = map.mode }
+        projection = { query = map.modes.diplomatic_background rows = results row_key = source_id }
+        input = { query = map.modes.region name = mode data = map.mode }
+        projection = { query = map.modes.region rows = results row_key = source_id }
+        input = { query = map.modes.supply name = mode data = map.mode }
+        projection = { query = map.modes.supply rows = results row_key = source_id }
+        input = { query = map.modes.infrastructure name = mode data = map.mode }
+        projection = { query = map.modes.infrastructure rows = results row_key = source_id }
+        input = { query = map.modes.victorypoints name = mode data = map.mode }
+        projection = { query = map.modes.victorypoints rows = results row_key = source_id }
+        input = { query = map.modes.victorypoints_background name = mode data = map.mode }
+        projection = { query = map.modes.victorypoints_background rows = results row_key = source_id }
+        input = { query = map.modes.resources name = mode data = map.mode }
+        projection = { query = map.modes.resources rows = results row_key = source_id }
+        input = { query = map.modes.simplified_terrain name = mode data = map.mode }
+        projection = { query = map.modes.simplified_terrain rows = results row_key = source_id }
+        input = { query = map.colours name = diplomatic list = map.modes.diplomatic }
+        input = { query = map.colours name = diplomatic_background list = map.modes.diplomatic_background }
+        input = { query = map.colours name = region list = map.modes.region }
+        input = { query = map.colours name = supply list = map.modes.supply }
+        input = { query = map.colours name = infrastructure list = map.modes.infrastructure }
+        input = { query = map.colours name = victorypoints list = map.modes.victorypoints }
+        input = { query = map.colours name = victorypoints_background list = map.modes.victorypoints_background }
+        input = { query = map.colours name = resources list = map.modes.resources }
+        input = { query = map.colours name = simplified_terrain list = map.modes.simplified_terrain }
+        projection = { query = map.colours rows = results row_key = source_id
+            field = { name = source_id path = source_id }
+            field = { name = red path = red }
+            field = { name = green path = green }
+            field = { name = blue path = blue }
+        }
+    }
+}

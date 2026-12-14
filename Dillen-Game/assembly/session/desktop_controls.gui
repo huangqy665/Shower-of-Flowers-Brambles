@@ -1,0 +1,118 @@
+guiData = {
+    value = { name = desktop.status type = string value = "" }
+    value = { name = app.overwrite_path type = string value = "" }
+    value = { name = console.input type = string value = "" }
+    value = { name = start.bookmark type = string value = "" }
+    value = { name = start.title_color type = string value = "§Y" }
+    value = { name = start.body_color type = string value = "§W" }
+}
+
+guiBindings = {
+    windowBinding = {
+        name = country_selection_panel
+        widgetBinding = { name = country_selection_panel enabledWhen = "!app.console && desktop.status == ''" }
+        widgetBinding = { name = single_player_button path = mainmenu_panel/single_player_button onClick = app.start_setup enabledWhen = app.idle }
+    }
+    windowBinding = {
+        name = lobby
+        widgetBinding = { name = play_button onClick = desktop.start }
+        widgetBinding = { name = lobby enabledWhen = "!app.console && desktop.status == ''" }
+        widgetBinding = { name = bookmarks_list path = bookmarks/bookmarks_list dataSource = bookmarks_list itemTemplate = bookmark_entry }
+        widgetBinding = { name = chatlog dataSource = desktop.bookmark_caption itemTemplate = lobby_chat_text wrap = yes clipHorizontal = yes scrollToEnd = yes }
+        widgetBinding = { name = player_shield path = singleplayer/player_shield spriteSource = desktop.selected_flag
+            visibleWhen = desktop.selected_flag.available }
+    }
+    windowBinding = {
+        name = bookmark_entry
+        widgetBinding = { name = bookmark spriteSource = item.icon spriteSizing = selected frameSource = item.frame onClick = app.start_bookmark }
+        widgetBinding = { name = title textSource = item.title_key localized = yes }
+        widgetBinding = { name = date textSource = item.date localized = no }
+    }
+    windowBinding = {
+        name = topbar
+        widgetBinding = { name = topbar enabledWhen = "app.command && !app.menu && !app.console && !event.open && !decisions.preview.open && !app.overwrite && desktop.status == ''" }
+        widgetBinding = { name = player_flag spriteSource = player.topbar_flag_texture visibleWhen = player.topbar_flag_texture.available }
+        widgetBinding = { name = topbarbutton_diplo onClick = desktop.diplomacy }
+        widgetBinding = { name = topbarbutton_prod onClick = app.production }
+        widgetBinding = { name = topbarbutton_tech onClick = desktop.research }
+        widgetBinding = { name = topbarbutton_politics onClick = desktop.politics }
+        widgetBinding = { name = topbarbutton_intelligence onClick = desktop.espionage }
+        widgetBinding = { name = topbarbutton_theatre onClick = desktop.theatre }
+        widgetBinding = { name = topbarbutton_statistics onClick = desktop.statistics }
+        widgetBinding = { name = swm_open onClick = desktop.war_statistics }
+        widgetBinding = { name = topbar_outlinerbutton visibleWhen = "app.panel == 'none'" enabledWhen = app.command frameSource = outliner.open_frame onClick = outliner.toggle }
+    }
+    windowBinding = {
+        name = province_view
+        widgetBinding = { name = terrain spriteSource = province.view.picture }
+        widgetBinding = { name = owner_flag spriteSource = province.view.owner_flag }
+        widgetBinding = { name = occupier_flag spriteSource = province.view.controller_flag }
+        widgetBinding = { name = adj itemTemplate = adj_member }
+        widgetBinding = { name = buildings_left dataSource = buildings_left itemTemplate = building_member }
+        widgetBinding = { name = buildings_right dataSource = buildings_right itemTemplate = building_member }
+    }
+    windowBinding = {
+        name = country_diplomacy visibleWhen = "app.panel == 'diplomacy'"
+        widgetBinding = { name = close_button onClick = app.close_panel }
+    }
+    windowBinding = {
+        name = country_production
+        widgetBinding = { name = close_button onClick = app.close_panel }
+        widgetBinding = { name = build_queue dataSource = build_queue itemTemplate = queue_entry }
+        widgetBinding = { name = air_base onClick = economy.building.air_base enabledWhen = economy.buildable.air_base }
+        widgetBinding = { name = naval_base onClick = economy.building.naval_base enabledWhen = economy.buildable.naval_base }
+        widgetBinding = { name = industry onClick = economy.building.industry enabledWhen = economy.buildable.industry }
+        widgetBinding = { name = underground onClick = economy.building.underground enabledWhen = economy.buildable.underground }
+        widgetBinding = { name = anti_air onClick = economy.building.anti_air enabledWhen = economy.buildable.anti_air }
+        widgetBinding = { name = radar_station onClick = economy.building.radar_station enabledWhen = economy.buildable.radar_station }
+        widgetBinding = { name = nuclear_reactor onClick = economy.building.nuclear_reactor enabledWhen = economy.buildable.nuclear_reactor }
+        widgetBinding = { name = rocket_test onClick = economy.building.rocket_test enabledWhen = economy.buildable.rocket_test }
+    }
+    windowBinding = {
+        name = queue_entry
+        widgetBinding = { name = unit_name textSource = item.economy.name localized = no }
+        widgetBinding = { name = unit_target textSource = item.economy.target localized = no }
+        widgetBinding = { name = series_info textSource = item.economy.remaining localized = no }
+    }
+    windowBinding = {
+        name = country_technology
+        widgetBinding = { name = close_button onClick = desktop.close_research }
+        widgetBinding = { name = current_research dataSource = research.queue itemTemplate = current_research_entry }
+    }
+    windowBinding = {
+        name = country_politics
+        widgetBinding = { name = close_button onClick = desktop.close_government }
+    }
+    windowBinding = {
+        name = country_espionage
+        widgetBinding = { name = close_button onClick = desktop.close_government }
+    }
+    windowBinding = {
+        name = country_theatres
+        widgetBinding = { name = close_button onClick = desktop.close_theatre }
+    }
+    windowBinding = {
+        name = ledger
+        widgetBinding = { name = close_button onClick = desktop.close_statistics }
+    }
+    windowBinding = {
+        name = swm_window
+        widgetBinding = { name = close_button onClick = desktop.close_war_statistics }
+    }
+    windowBinding = {
+        name = menu
+        widgetBinding = { name = menu_panel enabledWhen = "!app.console && desktop.status == ''" }
+        widgetBinding = { name = menu_save enabledWhen = "!app.console && !app.overwrite && desktop.status == ''" }
+    }
+    windowBinding = {
+        name = DefaultConfirm
+        widgetBinding = { name = Description textSource = app.overwrite_path localized = no }
+        widgetBinding = { name = AgreeButton onClick = desktop.confirm_overwrite }
+        widgetBinding = { name = DeclineButton onClick = desktop.cancel_overwrite }
+    }
+    windowBinding = {
+        name = DefaultInfoDialog
+        widgetBinding = { name = Title textSource = desktop.error_title localized = no }
+        widgetBinding = { name = AgreeButton onClick = desktop.dismiss_status }
+    }
+}

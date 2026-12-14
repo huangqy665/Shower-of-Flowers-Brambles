@@ -1,0 +1,31 @@
+presentation_asset = {
+    name = dillen.assembly.session.desktop_province_columns
+    kind = gui_query_binding
+    queries = {
+        query = { name = desktop.buildings_left subject = world result = expression cardinality = many missing = empty
+            context_input = { name = buildings kind = list }
+            scope = { root = collection name = row collection = { input = buildings }
+                filters = { compare = {
+                    left = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = column value_kind = string } }
+                    op = eq right = buildings_left
+                } }
+            }
+            expression = { object_get = { object = { scope_value = row } key = value value_kind = object } }
+        }
+        query = { name = desktop.buildings_right subject = world result = expression cardinality = many missing = empty
+            context_input = { name = buildings kind = list }
+            scope = { root = collection name = row collection = { input = buildings }
+                filters = { compare = {
+                    left = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = column value_kind = string } }
+                    op = eq right = buildings_right
+                } }
+            }
+            expression = { object_get = { object = { scope_value = row } key = value value_kind = object } }
+        }
+    }
+    content = {
+        input = { name = buildings list = assembly.province.building_rows }
+        projection = { query = desktop.buildings_left rows = results row_key = reference field = { name = order path = order } }
+        projection = { query = desktop.buildings_right rows = results row_key = reference field = { name = order path = order } }
+    }
+}

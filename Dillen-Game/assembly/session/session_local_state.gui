@@ -1,0 +1,23 @@
+guiData = {
+    value = { name = app.menu type = bool value = yes }
+    value = { name = app.world type = bool value = no }
+    value = { name = app.start_page type = bool value = no }
+    value = { name = app.save_page type = bool value = no }
+    value = { name = app.console type = bool value = no }
+    value = { name = app.overwrite type = bool value = no }
+    value = { name = app.selection type = bool value = no }
+    value = { name = app.paused type = bool value = yes }
+    value = { name = app.idle type = bool value = yes }
+    value = { name = app.command type = bool value = no }
+    value = { name = app.bookmarks type = bool value = yes }
+    value = { name = app.speed type = integer value = 1 }
+    value = { name = app.screen type = string value = menu }
+    value = { name = app.panel type = string value = none }
+    value = { name = app.frontend_status type = string value = Dillen }
+    value = { name = input.save type = string value = player.dsave }
+    value = { name = start.tag type = string value = "" }
+    value = { name = start.date type = string value = "" }
+    value = { name = start.selected_country type = string value = "" }
+    value = { name = province.selected_source_id type = integer value = 0 }
+    value = { name = province.open type = bool value = no }
+}

@@ -1,0 +1,18 @@
+presentation_asset = {
+    name = dillen.assembly.session.console kind = gui_console_binding
+    content = {
+        command = { name = start action = console.start
+            argument = { name = date target = start.date type = string }
+            argument = { name = tag target = start.tag type = string }
+        }
+        command = { name = event action = console.event argument = { name = identity target = console.event_id type = string } }
+        command = { name = save action = app.save argument = { name = path target = input.save type = string } }
+        command = { name = load action = app.load argument = { name = path target = input.save type = string } }
+        command = { name = step action = app.step }
+        command = { name = mapmode action = app.mapmode }
+        command = { name = pending action = console.pending }
+        command = { name = world output_source = session.world_description }
+        command = { name = gaps output_source = session.audit_summary }
+        command = { name = menu action = app.menu }
+    }
+}

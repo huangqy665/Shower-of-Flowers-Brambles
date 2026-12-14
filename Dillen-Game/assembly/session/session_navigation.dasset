@@ -1,0 +1,23 @@
+presentation_asset = {
+    name = dillen.assembly.session.navigation kind = gui_action_binding
+    content = {
+        action = { name = app.diplomacy phase = click local = set_values parameter = { name = set.app.panel value = diplomacy } parameter = { name = set.production.placement.open value = no } parameter = { name = set.production.placement.project value = 0 } }
+        action = { name = app.decisions phase = click sequence = { step = app.diplomacy step = diplomacy.dialog.publish step = diplomacy.dialog.publish } }
+        action = { name = app.production phase = click local = set_values
+            parameter = { name = set.app.panel value = production }
+            parameter = { name = set.production.placement.open value = no }
+            parameter = { name = set.production.placement.project value = 0 }
+            parameter = { name = set.production.build.open value = no }
+            parameter = { name = set.production.builder.open value = no }
+            parameter = { name = set.production.builder.branch value = none }
+            parameter = { name = set.division.open value = no }
+        }
+        action = { name = app.research phase = click local = set_values parameter = { name = set.app.panel value = research } parameter = { name = set.production.placement.open value = no } parameter = { name = set.production.placement.project value = 0 } }
+        action = { name = app.politics phase = click local = set_values parameter = { name = set.app.panel value = politics } parameter = { name = set.production.placement.open value = no } parameter = { name = set.production.placement.project value = 0 } }
+        action = { name = app.espionage phase = click local = set_values parameter = { name = set.app.panel value = espionage } parameter = { name = set.production.placement.open value = no } parameter = { name = set.production.placement.project value = 0 } }
+        action = { name = app.theatre phase = click local = set_values parameter = { name = set.app.panel value = theatre } parameter = { name = set.production.placement.open value = no } parameter = { name = set.production.placement.project value = 0 } }
+        action = { name = app.statistics phase = click local = set_values parameter = { name = set.app.panel value = statistics } parameter = { name = set.production.placement.open value = no } parameter = { name = set.production.placement.project value = 0 } }
+        action = { name = app.war_statistics phase = click local = set_values parameter = { name = set.app.panel value = war_statistics } parameter = { name = set.production.placement.open value = no } parameter = { name = set.production.placement.project value = 0 } }
+        action = { name = app.close_panel phase = click local = set_values parameter = { name = set.app.panel value = none } parameter = { name = set.production.placement.open value = no } parameter = { name = set.production.placement.project value = 0 } }
+    }
+}

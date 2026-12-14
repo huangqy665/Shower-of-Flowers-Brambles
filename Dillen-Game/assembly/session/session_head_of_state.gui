@@ -1,0 +1,10 @@
+guiBindings = {
+    windowBinding = {
+        name = lobby
+        widgetBinding = {
+            name = photo_head_of_state path = singleplayer/photo_head_of_state
+            spriteSource = desktop.head_of_state_portrait
+            visibleWhen = "start.display.preview_ready && start.display.active && desktop.head_of_state_portrait.available && start.head_of_state_picture != 'empty_position' && start.head_of_state_picture != 'empty_minister_position'"
+        }
+    }
+}

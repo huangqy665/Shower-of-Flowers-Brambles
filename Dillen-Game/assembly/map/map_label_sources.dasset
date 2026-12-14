@@ -1,0 +1,17 @@
+presentation_asset = {
+    name = dillen.assembly.map.label_sources kind = gui_query_binding
+    queries = {
+        query = { name = map.labels.invalid_sources subject = world result = expression cardinality = exactly_one missing = fault
+            context_input = { name = rows kind = list }
+            expression = { aggregate = { reduce = count missing = fault
+                scope = { root = collection name = row collection = { input = rows }
+                    filters = { compare = {
+                        left = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = value value_kind = integer } }
+                        op = lte right = 0
+                    } }
+                }
+            } }
+        }
+    }
+    content = { input = { query = map.labels.invalid_sources name = rows list = map_labels.province_ids } }
+}

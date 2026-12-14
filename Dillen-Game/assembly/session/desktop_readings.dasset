@@ -1,0 +1,42 @@
+presentation_asset = {
+    name = dillen.assembly.session.desktop_readings
+    kind = gui_query_binding
+    queries = {
+        query = { name = app.pause_bg_frame subject = world result = expression cardinality = exactly_one missing = empty
+            context_input = { name = indicator kind = integer }
+            expression = { binary = { left = 2 op = min right = { input = indicator } } }
+        }
+        query = { name = desktop.bookmark_entries subject = world result = expression cardinality = many missing = empty
+            context_input = { name = rows kind = list }
+            context_input = { name = date kind = string }
+            scope = { root = collection name = row collection = { input = rows } }
+            expression = { object_set = {
+                object = { object_get = { object = { scope_value = row } key = value value_kind = object } }
+                key = frame value = { binary = { left = 1 op = add right = { aggregate = {
+                    reduce = count missing = fault
+                    scope = { root = collection name = chosen collection = { list = { item = 0 } }
+                        filters = { compare = {
+                            left = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = date value_kind = string } }
+                            op = eq right = { input = date }
+                        } }
+                    }
+                } } } }
+            } }
+        }
+        query = { name = desktop.bookmark_caption subject = world result = expression cardinality = many missing = empty
+            context_input = { name = description kind = string }
+            scope = { root = collection name = caption collection = { list = { item = { input = description } } }
+                filters = { compare = { left = { input = description } op = ne right = "" } }
+            }
+            expression = { object = { field = { name = key value = { input = description } } } }
+        }
+    }
+    content = {
+        input = { name = indicator data = app.speed_indicator_frame }
+        input = { name = rows list = start.bookmarks }
+        input = { name = date data = start.date }
+        input = { name = description data = start.bookmark_detail.description_key }
+        projection = { query = desktop.bookmark_entries rows = results row_key = title_key }
+        projection = { query = desktop.bookmark_caption rows = results row_key = key }
+    }
+}

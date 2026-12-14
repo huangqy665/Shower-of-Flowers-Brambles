@@ -1,0 +1,336 @@
+presentation_asset = {
+    name = dillen.assembly.session.desktop_view
+    kind = desktop_view
+    properties = {
+        title = "Dillen"
+        width = 1280
+        height = 800
+        content_root = ".."
+        gui_asset_root = presentation
+        source_prefix = Dillen-Game
+        initial_date = 1933.1.1
+        initial_date_target = start.date
+        startup_action = app.initialize
+        save_directory = saves
+        tick_interval_source = app.tick_interval_ms
+        query_binding_budget = 5000000
+        query_budget = 5000000
+        command_budget = 16000000
+        tick_enabled_when = "app.world && app.command && !app.paused"
+        paused_target = app.paused
+        status_target = desktop.status
+        refresh_retry_action = desktop.dismiss_status
+        refresh_recovery_action = desktop.recover_publication
+        console_input_source = console.input
+        console_output_list = console.lines
+        journal_target = map.log_entries
+        journal_limit = 200
+        journal_date = app.date
+    }
+    content = {
+        journal = { source = app.player_name when = app.world category = 5 hidden = map.log_hide.others }
+        journal = { source = event.title caption = map.log_event when = "app.world && event.open" category = 4 hidden = map.log_hide.events }
+        journal = { source = notice.heading list = notices.rows when = app.world category = 1 hidden = map.log_hide.diplomacy }
+        journal = { action = player.decisions.submit source = title caption = map.log_decision category = 4 hidden = map.log_hide.events }
+        journal = { action = province.construct source = name caption = province.view.name category = 3 hidden = map.log_hide.provinces }
+        journal = { action = military.move source = military.detail.name caption = military.move_tip category = 2 hidden = map.log_hide.units }
+        journal = { action = military.stop source = military.detail.name caption = military.cancel_tip category = 2 hidden = map.log_hide.units }
+        window = { name = country_selection_panel when = "app.menu && !app.world && !app.start_page" }
+        window = { name = lobby when = "app.start_page && !app.world" }
+        window = { name = outliner when = "app.world && app.panel == 'none' && !app.menu" }
+        window = { name = topbar when = app.world }
+        window = { name = map_log_backdrop when = app.world }
+        window = { name = menubar when = app.world }
+        window = { name = diplomessageicons_window when = "app.world && notices.bar.count > 0 && !app.menu" }
+        window = { name = single_unitpanel when = "app.world && app.panel == 'none' && military.selected != '0' && military.unit.available && !military.multi && !production.placement.open" }
+        window = { name = multi_unitpanel when = "app.world && app.panel == 'none' && military.multi && military.unit.available && !production.placement.open" }
+        window = { name = attachment_selection_panel when = "app.world && app.panel == 'none' && military.unit.available && military.attach_open && !production.placement.open" }
+        window = { name = leader_selection_panel when = "app.world && app.panel == 'none' && military.unit.available && military.leader_open && !military.multi && !production.placement.open" }
+        window = { name = land_unit_order when = "app.world && app.panel == 'none' && military.unit.available && military.tactical.open && !production.placement.open && military.land.available" }
+        window = { name = naval_unit_order when = "app.world && app.panel == 'none' && military.unit.available && military.tactical.open && !production.placement.open && military.detail.kind == 'navy'" }
+        window = { name = air_unit_order when = "app.world && app.panel == 'none' && military.unit.available && military.tactical.open && !production.placement.open && military.detail.kind == 'air'" }
+        window = { name = combat when = "app.world && app.panel == 'none' && military.selected == '0' && !province.open && military.fight.available && military.battle.view.available && !production.placement.open" }
+        window = { name = province_view when = "app.world && military.selected == '0' && province.open && province.view.source_id.available && app.panel == 'none'" }
+        window = { name = country_diplomacy when = "app.world && app.panel == 'diplomacy'" }
+        window = { name = country_production when = "app.world && app.panel == 'production' && !division.open && !production.builder.open && !production.build.open" }
+        window = { name = confirm_build when = "app.world && app.panel == 'production' && production.build.open" }
+        window = { name = building_deploy_alert when = "app.world && app.panel == 'none' && production.placement.count > 0" }
+        window = { name = sidebar_deploy when = "app.world && app.panel == 'none' && production.placement.count > 0 && production.placement.open && production.placement.selected_units == 0" }
+        window = { name = production_unit_deploy when = "app.world && app.panel == 'none' && production.placement.open && production.placement.selected_units > 0" }
+        window = { name = country_technology when = "app.world && app.panel == 'research' && research.open" }
+        window = { name = country_politics when = "app.world && app.panel == 'politics' && gov.page == 'politics'" }
+        window = { name = country_espionage when = "app.world && app.panel == 'espionage' && gov.page == 'intelligence'" }
+        window = { name = country_theatres when = "app.world && app.panel == 'theatre' && statistics.panel == 'theatre'" }
+        window = { name = ledger when = "app.world && app.panel == 'statistics' && statistics.panel == 'ledger'" }
+        window = { name = swm_window when = "app.world && app.panel == 'war_statistics' && swm.open" }
+        window = { name = division_designer when = "app.world && app.panel == 'production' && division.open" }
+        window = { name = brigade_picker when = "app.world && app.panel == 'production' && division.open" }
+        window = { name = brigade_builder_window when = "app.world && app.panel == 'production' && production.builder.open && production.builder.branch == 'land'" }
+        window = { name = air_builder_window when = "app.world && app.panel == 'production' && production.builder.open && production.builder.branch == 'air'" }
+        window = { name = ship_builder_window when = "app.world && app.panel == 'production' && production.builder.open && production.builder.branch == 'naval'" }
+        window = { name = DefaultDiplomacyDialog when = "app.world && app.panel == 'diplomacy' && dip.offer.open" }
+        window = { name = TradeDiplomacyDialog when = "app.world && app.panel == 'diplomacy' && dip.trade.open" }
+        window = { name = DeclareWarDialog when = "app.world && app.panel == 'diplomacy' && dip.war_choice.open" }
+        window = { name = LicenceDialog when = "app.world && app.panel == 'diplomacy' && dip.licence.open" }
+        window = { name = ExpeditionDialog when = "app.world && app.panel == 'diplomacy' && exp.open" }
+        window = { name = ShareTechnologyDialog when = "app.world && app.panel == 'diplomacy' && sharing.open" }
+        window = { name = DefaultDialog when = "app.world && notices.current.available && !app.menu" }
+        window = { name = EventWindow when = "app.world && event.open" }
+        window = { name = DecisionPreview when = "app.world && app.panel == 'diplomacy' && decisions.preview.open" }
+        window = { name = menu when = "app.world && app.menu" }
+        window = { name = console_wnd when = app.console }
+        window = { name = DefaultConfirm when = app.overwrite }
+        window = { name = DefaultInfoDialog when = "desktop.status != '' && !app.overwrite" }
+
+        key = { code = 53 action = desktop.console when = "!app.overwrite && desktop.status == ''" }
+        key = { code = 44 action = app.pause when = "app.command && !app.menu && !app.console && !event.open && desktop.status == ''" }
+        pick = { target = province.selected_source_id action = desktop.pick_country when = "app.start_page && start.display.preview_ready && !app.console && desktop.status == ''" accept_when = start.map_owner.available }
+        pick = { target = province.selected_source_id action = desktop.pick_province when = "app.command && app.panel == 'none' && !app.menu && !app.console && !app.overwrite && !event.open && desktop.status == ''" }
+
+        group = {
+            when = "yes"
+            asset = dillen.assembly.session.queries
+            asset = dillen.assembly.session.selection
+            asset = dillen.assembly.session.display
+            asset = dillen.assembly.session.playback
+            asset = dillen.assembly.session.desktop_readings
+            asset = dillen.assembly.map.settings
+        }
+        group = {
+            when = "app.start_page"
+            asset = dillen.assembly.session.map_selection
+        }
+        group = {
+            when = "app.start_page || app.world || app.screen == 'world'"
+            asset = dillen.assembly.map.areas
+        }
+        group = {
+            when = "app.world || app.screen == 'world'"
+            asset = dillen.assembly.session.clock
+            asset = dillen.assembly.map.vision
+            asset = dillen.assembly.military.counters
+            asset = dillen.assembly.diplomacy.receipts
+            asset = dillen.assembly.diplomacy.notices_queries
+            asset = dillen.assembly.diplomacy.notices_terms
+            asset = dillen.presentation.player.economy_details
+            asset = dillen.presentation.player.values
+            asset = dillen.presentation.player_topbar.flag
+            asset = dillen.assembly.topbar.calculations
+        }
+        group = {
+            when = "app.world && map.mode != 'political' && map.mode != 'terrain'"
+            asset = dillen.assembly.map.map_modes
+        }
+        group = {
+            when = "app.world && app.panel == 'none'"
+            asset = dillen.assembly.map.contacts
+            asset = dillen.assembly.military.battle_scores
+            asset = dillen.assembly.military.battle_detail
+            asset = dillen.assembly.military.figures
+            asset = dillen.assembly.diplomacy.outliner_queries
+            asset = dillen.assembly.diplomacy.outliner_units
+        }
+        group = {
+            when = "app.world && app.panel == 'none' && military.selected != '0'"
+            asset = dillen.assembly.military.hierarchy
+            asset = dillen.assembly.military.march
+            asset = dillen.assembly.military.attachments
+            asset = dillen.assembly.military.panel_layout
+        }
+        group = {
+            when = "app.world && app.panel == 'none' && military.selected != '0' && military.leader_open && !military.multi"
+            asset = dillen.assembly.military.leaders
+        }
+        group = {
+            when = "app.world && app.panel == 'none' && military.multi"
+            asset = dillen.assembly.military.group_details
+        }
+        group = {
+            when = "app.world && province.selected_source_id > 0"
+            asset = dillen.assembly.session.desktop_province_columns
+            asset = dillen.presentation.player_province.building_definitions
+            asset = dillen.presentation.player_province.values
+            asset = dillen.assembly.province.building_rows
+            asset = dillen.assembly.province.display
+            asset = dillen.assembly.province.level_map
+            asset = dillen.assembly.province.level_slots
+            asset = dillen.assembly.province.neighbor_identity
+            asset = dillen.assembly.province.edge_supplement
+            asset = dillen.assembly.province.neighbor_queries
+            asset = dillen.assembly.province.picture_identity
+            asset = dillen.assembly.province.queries
+        }
+        group = {
+            when = "app.world && app.panel == 'diplomacy'"
+            preload_when = app.world
+            interaction = dillen.assembly.interactions.decisions
+            asset = dillen.assembly.session.desktop_diplomacy
+            asset = dillen.assembly.diplomacy.call_receipt
+            asset = dillen.assembly.diplomacy.countries
+            asset = dillen.assembly.diplomacy.declaration_snapshot
+            asset = dillen.assembly.diplomacy.details
+            asset = dillen.assembly.diplomacy.dialog_candidates
+            asset = dillen.assembly.diplomacy.dialog_context
+            asset = dillen.assembly.diplomacy.dialog_requests
+            asset = dillen.assembly.diplomacy.dialog_selection
+            asset = dillen.assembly.diplomacy.facts_queries
+            asset = dillen.assembly.diplomacy.licence_catalogue
+            asset = dillen.assembly.diplomacy.licence_power
+            asset = dillen.assembly.diplomacy.licence_receipts
+            asset = dillen.assembly.diplomacy.menu
+            asset = dillen.assembly.diplomacy.parameter_queries
+            asset = dillen.assembly.diplomacy.preview_owner
+            asset = dillen.assembly.diplomacy.selection_queries
+            asset = dillen.assembly.diplomacy.sharing
+            asset = dillen.assembly.diplomacy.sharing_panel_queries
+            asset = dillen.assembly.diplomacy.trade
+            asset = dillen.assembly.diplomacy.treaty_records
+            asset = dillen.assembly.diplomacy.ui_queries
+            asset = dillen.assembly.diplomacy.victory
+            asset = dillen.assembly.diplomacy.view_queries
+            asset = dillen.assembly.diplomacy.war_choices
+            asset = dillen.assembly.topbar.notifications
+        }
+        group = {
+            when = "app.world && app.panel == 'diplomacy' && dip.offer.open && dip.offer.kind == 'embargo_on'"
+            asset = dillen.assembly.diplomacy.embargo_projection_snapshot
+            asset = dillen.assembly.diplomacy.embargo_projection
+        }
+        group = {
+            when = "app.world && app.panel == 'diplomacy' && exp.open"
+            asset = dillen.assembly.diplomacy.expedition
+            asset = dillen.assembly.diplomacy.expedition_panel_peer
+        }
+        group = {
+            when = "app.world && app.panel == 'diplomacy' && dip.war_choice.open"
+            asset = dillen.assembly.diplomacy.war_panel_rows
+        }
+        group = {
+            when = "app.world && app.panel == 'diplomacy' && dip.licence.open && licence.receipt_id == '0'"
+            asset = dillen.assembly.diplomacy.licence_models
+            asset = dillen.assembly.diplomacy.licence_panel
+        }
+        group = {
+            when = "app.world && app.panel == 'production'"
+            preload_when = app.world
+            asset = dillen.assembly.production.controls
+            asset = dillen.assembly.production.details
+            asset = dillen.assembly.production.ic_queries
+            asset = dillen.assembly.production.queries
+        }
+        group = {
+            when = "app.world && app.panel == 'production' && production.build.open"
+            asset = dillen.assembly.production.build_confirmation
+        }
+        group = {
+            when = "app.world && app.panel == 'none'"
+            asset = dillen.assembly.production.build_deployment
+        }
+        group = {
+            when = "app.world && app.panel == 'production' && division.open"
+            asset = dillen.assembly.production.division_candidates
+            asset = dillen.assembly.production.division_queries
+            asset = dillen.assembly.production.figures
+            asset = dillen.assembly.production.prices
+        }
+        group = {
+            when = "app.world && app.panel == 'production' && production.builder.open"
+            asset = dillen.assembly.production.builder_candidates
+            asset = dillen.assembly.production.figures
+            asset = dillen.assembly.production.model_queries
+            asset = dillen.assembly.production.prices
+            asset = dillen.assembly.production.quote_queries
+        }
+        group = {
+            when = "app.world && app.panel == 'research'"
+            preload_when = app.world
+            asset = dillen.assembly.research.effect_groups
+            asset = dillen.assembly.research.effects
+            asset = dillen.assembly.research.eta
+            asset = dillen.assembly.research.leadership
+            asset = dillen.assembly.research.leadership_inputs
+            asset = dillen.assembly.research.preview_captions
+            asset = dillen.assembly.research.queries
+            asset = dillen.assembly.research.readings
+            asset = dillen.assembly.research.text_selectors
+        }
+        group = {
+            when = "app.world && (app.panel == 'politics' || app.panel == 'espionage')"
+            preload_when = app.world
+            asset = dillen.assembly.government.cabinet
+            asset = dillen.assembly.government.cabinet_views
+            asset = dillen.assembly.government.country_values
+            asset = dillen.assembly.government.display_choices
+            asset = dillen.assembly.government.display_completeness
+            asset = dillen.assembly.government.display_state
+            asset = dillen.assembly.government.home_values
+            asset = dillen.assembly.government.intelligence
+            asset = dillen.assembly.government.law_modifiers
+            asset = dillen.assembly.government.laws_and_policies
+            asset = dillen.assembly.government.list_choices
+            asset = dillen.assembly.government.minister_type_modifiers
+            asset = dillen.assembly.government.mobilization
+            asset = dillen.assembly.government.modifier_rows
+            asset = dillen.assembly.government.sovereignty
+            asset = dillen.assembly.government.parties
+            asset = dillen.assembly.government.policy_modifiers
+            asset = dillen.assembly.government.reference_queries
+            asset = dillen.assembly.government.selected_reference
+            asset = dillen.assembly.government.target_reference
+        }
+        group = {
+            when = "app.world && app.panel == 'theatre'"
+            preload_when = app.world
+            asset = dillen.assembly.statistics.country_order
+            asset = dillen.assembly.statistics.force_identity
+            asset = dillen.assembly.statistics.hierarchy
+            asset = dillen.assembly.statistics.hq_selection
+            asset = dillen.assembly.statistics.selected_theatre
+            asset = dillen.assembly.statistics.theatre_focus
+            asset = dillen.assembly.statistics.theatre_plan
+            asset = dillen.assembly.statistics.theatre_needs
+            asset = dillen.assembly.statistics.theatre_build
+            asset = dillen.assembly.statistics.theatre_requirements
+            asset = dillen.assembly.statistics.theatre_catalog
+            asset = dillen.assembly.statistics.theatre_summary
+            asset = dillen.assembly.statistics.theatres
+        }
+        group = {
+            when = "app.world && app.panel == 'statistics'"
+            preload_when = app.world
+            asset = dillen.assembly.statistics.commanders
+            asset = dillen.assembly.statistics.convoy_places
+            asset = dillen.assembly.statistics.convoys
+            asset = dillen.assembly.statistics.country_order
+            asset = dillen.assembly.statistics.flow_categories
+            asset = dillen.assembly.statistics.flows
+            asset = dillen.assembly.statistics.force_countries
+            asset = dillen.assembly.statistics.force_counts
+            asset = dillen.assembly.statistics.ledger_columns
+            asset = dillen.assembly.statistics.ministers
+            asset = dillen.assembly.statistics.national
+            asset = dillen.assembly.statistics.navigation
+            asset = dillen.assembly.statistics.pies
+            asset = dillen.assembly.statistics.provinces
+            asset = dillen.assembly.statistics.sort
+            asset = dillen.assembly.statistics.strategic_resources
+            asset = dillen.assembly.statistics.units_regiment
+            asset = dillen.assembly.statistics.units_ship
+            asset = dillen.assembly.statistics.units_wing
+            asset = dillen.assembly.statistics.victory_provinces
+        }
+        group = {
+            when = "app.world && app.panel == 'war_statistics'"
+            preload_when = app.world
+            asset = dillen.assembly.statistics.latest_receipt
+            asset = dillen.assembly.statistics.selection
+            asset = dillen.assembly.statistics.text_queries
+            asset = dillen.assembly.statistics.view_state
+            asset = dillen.assembly.statistics.war_opponents
+            asset = dillen.assembly.statistics.war_periods
+            asset = dillen.assembly.statistics.war_readouts
+            asset = dillen.assembly.statistics.war_receipts
+            asset = dillen.assembly.statistics.war_series
+        }
+    }
+}

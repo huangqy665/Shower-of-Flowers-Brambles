@@ -1,0 +1,20 @@
+source_layout = {
+    binding = {
+        name = game.assembly.bookmarks
+        pattern = bookmarks.txt
+        content_type = game.bookmarks mode = document text_encoding = UTF-8
+        definition = {
+            type = dillen.assembly.bookmark schema_version = 1
+            item_path = . item_keys = bookmark
+            name_prefix = dillen.assembly.bookmark.
+            identity_encoding = escaped identity_fields = name
+            duplicate_fields = reject
+            field = { target = title source = field source_field = name }
+            field = { target = description source = field source_field = desc }
+            field = { target = date source = field source_field = date }
+            field = { target = icon source = field source_field = icon }
+            field = { target = countries source = field source_field = country repeat = collect }
+            field = { target = position source = ordinal }
+        }
+    }
+}

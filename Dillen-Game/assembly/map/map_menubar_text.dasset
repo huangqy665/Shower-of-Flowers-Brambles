@@ -1,0 +1,98 @@
+presentation_asset = {
+    name = dillen.assembly.map.menubar_text
+    kind = gui_text_binding
+    content = {
+        text = { name = map.mode_tip.terrain key = MAPMODE_1 }
+        format = { name = map.mode_frame.terrain source = map.released_frame precision = 0
+            variant = { condition = "map.mode == 'terrain'" text = "2" }
+        }
+        text = { name = map.mode_tip.political key = MAPMODE_2 }
+        format = { name = map.mode_frame.political source = map.released_frame precision = 0
+            variant = { condition = "map.mode == 'political'" text = "2" }
+        }
+        text = { name = map.mode_tip.weather key = MAPMODE_3 }
+        format = { name = map.mode_frame.weather source = map.released_frame precision = 0
+            variant = { condition = "map.mode == 'weather'" text = "2" }
+        }
+        text = { name = map.mode_tip.intel key = MAPMODE_4 }
+        format = { name = map.mode_frame.intel source = map.released_frame precision = 0
+            variant = { condition = "map.mode == 'intel'" text = "2" }
+        }
+        text = { name = map.mode_tip.revolt key = MAPMODE_5 }
+        format = { name = map.mode_frame.revolt source = map.released_frame precision = 0
+            variant = { condition = "map.mode == 'revolt'" text = "2" }
+        }
+        text = { name = map.mode_tip.diplomatic key = MAPMODE_6 }
+        format = { name = map.mode_frame.diplomatic source = map.released_frame precision = 0
+            variant = { condition = "map.mode == 'diplomatic'" text = "2" }
+        }
+        text = { name = map.mode_tip.region key = MAPMODE_7G }
+        format = { name = map.mode_frame.region source = map.released_frame precision = 0
+            variant = { condition = "map.mode == 'region'" text = "2" }
+        }
+        text = { name = map.mode_tip.supply key = MAPMODE_8 }
+        format = { name = map.mode_frame.supply source = map.released_frame precision = 0
+            variant = { condition = "map.mode == 'supply'" text = "2" }
+        }
+        text = { name = map.mode_tip.infrastructure key = MAPMODE_9 }
+        format = { name = map.mode_frame.infrastructure source = map.released_frame precision = 0
+            variant = { condition = "map.mode == 'infrastructure'" text = "2" }
+        }
+        text = { name = map.mode_tip.victorypoints key = MAPMODE_10 }
+        format = { name = map.mode_frame.victorypoints source = map.released_frame precision = 0
+            variant = { condition = "map.mode == 'victorypoints'" text = "2" }
+        }
+        text = { name = map.mode_tip.theatre key = MAPMODE_11 }
+        format = { name = map.mode_frame.theatre source = map.released_frame precision = 0
+            variant = { condition = "map.mode == 'theatre'" text = "2" }
+        }
+        text = { name = map.mode_tip.strength key = MAPMODE_12 }
+        format = { name = map.mode_frame.strength source = map.released_frame precision = 0
+            variant = { condition = "map.mode == 'strength'" text = "2" }
+        }
+        text = { name = map.mode_tip.resources key = MAPMODE_13 }
+        format = { name = map.mode_frame.resources source = map.released_frame precision = 0
+            variant = { condition = "map.mode == 'resources'" text = "2" }
+        }
+        text = { name = map.mode_tip.simplified_terrain key = MAPMODE_14 }
+        format = { name = map.mode_frame.simplified_terrain source = map.released_frame precision = 0
+            variant = { condition = "map.mode == 'simplified_terrain'" text = "2" }
+        }
+        text = { name = map.mode_tip.air key = MAPMODE_15 }
+        format = { name = map.mode_frame.air source = map.released_frame precision = 0
+            variant = { condition = "map.mode == 'air'" text = "2" }
+        }
+        text = { name = map.mode_tip.naval key = MAPMODE_16 }
+        format = { name = map.mode_frame.naval source = map.released_frame precision = 0
+            variant = { condition = "map.mode == 'naval'" text = "2" }
+        }
+
+        text = { name = map.log_event key = MESSAGESETTINGS_EVENTS }
+        text = { name = map.log_decision key = tut_2a_14 }
+        text = { name = map.log_tip.combat key = MESSAGECAT_COMBAT }
+        format = { name = map.log_frame.combat source = map.released_frame precision = 0
+            variant = { condition = map.log_hide.combat text = "2" }
+        }
+        text = { name = map.log_tip.diplomacy key = MESSAGECAT_DIPLOMACY }
+        format = { name = map.log_frame.diplomacy source = map.released_frame precision = 0
+            variant = { condition = map.log_hide.diplomacy text = "2" }
+        }
+        text = { name = map.log_tip.units key = MESSAGECAT_UNITS }
+        format = { name = map.log_frame.units source = map.released_frame precision = 0
+            variant = { condition = map.log_hide.units text = "2" }
+        }
+        text = { name = map.log_tip.provinces key = MESSAGECAT_PROVS }
+        format = { name = map.log_frame.provinces source = map.released_frame precision = 0
+            variant = { condition = map.log_hide.provinces text = "2" }
+        }
+        text = { name = map.log_tip.events key = MESSAGECAT_EVENTS }
+        format = { name = map.log_frame.events source = map.released_frame precision = 0
+            variant = { condition = map.log_hide.events text = "2" }
+        }
+        text = { name = map.log_tip.others key = MESSAGECAT_OTHERS }
+        format = { name = map.log_frame.others source = map.released_frame precision = 0
+            variant = { condition = map.log_hide.others text = "2" }
+        }
+
+    }
+}

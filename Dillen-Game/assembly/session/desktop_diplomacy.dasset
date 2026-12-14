@@ -1,0 +1,56 @@
+presentation_asset = {
+    name = dillen.assembly.session.desktop_diplomacy
+    kind = gui_query_binding
+    queries = {
+        query = {
+            name = desktop.relation_view subject = world result = expression cardinality = exactly_one missing = fault
+            context_input = { name = by_name kind = boolean }
+            context_input = { name = name_descending kind = boolean }
+            context_input = { name = value_descending kind = boolean }
+            scope = {
+                root = collection name = order collection = { list = {
+                    item = { object = {
+                        field = { name = by_name value = yes }
+                        field = { name = descending value = no }
+                        field = { name = direction value = { input = name_descending } }
+                        field = { name = view value = diplomacy.relations.key.ascending }
+                    } }
+                    item = { object = {
+                        field = { name = by_name value = yes }
+                        field = { name = descending value = yes }
+                        field = { name = direction value = { input = name_descending } }
+                        field = { name = view value = diplomacy.relations.key.descending }
+                    } }
+                    item = { object = {
+                        field = { name = by_name value = no }
+                        field = { name = descending value = no }
+                        field = { name = direction value = { input = value_descending } }
+                        field = { name = view value = diplomacy.relations.value.ascending }
+                    } }
+                    item = { object = {
+                        field = { name = by_name value = no }
+                        field = { name = descending value = yes }
+                        field = { name = direction value = { input = value_descending } }
+                        field = { name = view value = diplomacy.relations.value.descending }
+                    } }
+                } }
+                filters = {
+                    compare = {
+                        left = { object_get = { object = { object_get = { object = { scope_value = order } key = value value_kind = object } } key = by_name value_kind = boolean } }
+                        op = eq right = { input = by_name }
+                    }
+                    compare = {
+                        left = { object_get = { object = { object_get = { object = { scope_value = order } key = value value_kind = object } } key = descending value_kind = boolean } }
+                        op = eq right = { object_get = { object = { object_get = { object = { scope_value = order } key = value value_kind = object } } key = direction value_kind = boolean } }
+                    }
+                }
+            }
+            expression = { object_get = { object = { object_get = { object = { scope_value = order } key = value value_kind = object } } key = view value_kind = string } }
+        }
+    }
+    content = {
+        input = { name = by_name data = dip.relation.by_name }
+        input = { name = name_descending data = dip.relation.name_descending }
+        input = { name = value_descending data = dip.relation.value_descending }
+    }
+}

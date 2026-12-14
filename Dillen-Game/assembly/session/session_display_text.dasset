@@ -1,0 +1,8 @@
+presentation_asset = {
+    name = dillen.assembly.session.display_text
+    kind = gui_text_binding
+    content = {
+        text = { name = app.confirm_title key = MENU_BAR_SAVE_GAME }
+        text = { name = desktop.error_title key = MICRO_ERROR_TITLE }
+    }
+}

@@ -1,0 +1,11 @@
+static_definition_schema = {
+    name = dillen.assembly.bookmark version = 1
+    fields = {
+        field = { name = title kind = string required = yes }
+        field = { name = description kind = string required = yes }
+        field = { name = date kind = string required = yes }
+        field = { name = icon kind = string required = yes }
+        field = { name = position kind = integer required = yes minimum_number = 0 }
+        field = { name = countries kind = list required = yes minimum_size = 1 element = { kind = string } }
+    }
+}

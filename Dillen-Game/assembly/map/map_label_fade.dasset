@@ -1,0 +1,58 @@
+presentation_asset = {
+    name = dillen.assembly.map.label_fade kind = gui_query_binding
+    queries = {
+        query = { name = map.labels.fade subject = world result = expression cardinality = exactly_one missing = fault
+            context_input = { name = initialized kind = boolean }
+            context_input = { name = previous_in_band kind = boolean }
+            context_input = { name = previous_units kind = integer minimum_number = 0 maximum_number = 3600000000 }
+            context_input = { name = previous_ms kind = integer minimum_number = 0 }
+            context_input = { name = now_ms kind = integer minimum_number = 0 }
+            context_input = { name = fade_in_ms kind = integer minimum_number = 1 maximum_number = 60000 }
+            context_input = { name = fade_out_ms kind = integer minimum_number = 1 maximum_number = 60000 }
+            scopes = {
+                scope = { root = collection name = scale collection = { list = {
+                    item = { binary = { left = { input = fade_in_ms } op = mul right = { input = fade_out_ms } } }
+                } } }
+                scope = { root = collection name = elapsed collection = { list = {
+                    item = { binary = { left = 60000 op = min right = { binary = { left = 0 op = max
+                        right = { binary = { left = { input = now_ms } op = sub right = { input = previous_ms } } }
+                    } } } }
+                } } }
+                scope = { root = collection name = direction collection = { list = {
+                    item = { object = { field = { name = visible value = yes } field = { name = rate value = { input = fade_out_ms } } } }
+                    item = { object = { field = { name = visible value = no } field = { name = rate value = { binary = { left = 0 op = sub right = { input = fade_in_ms } } } } } }
+                } }
+                    filters = { compare = {
+                        left = { object_get = { object = { object_get = { object = { scope_value = direction } key = value value_kind = object } } key = visible value_kind = boolean } }
+                        op = eq right = { input = previous_in_band }
+                    } }
+                }
+            }
+            expression = { object = {
+                field = { name = scale value = { object_get = { object = { scope_value = scale } key = value value_kind = integer } } }
+                field = { name = opacity_units value = { binary = {
+                    left = { aggregate = { reduce = count missing = fault scope = { root = collection name = prior collection = { list = { item = 0 } }
+                        filters = { compare = { left = { input = initialized } op = eq right = yes } }
+                    } } }
+                    op = mul right = { binary = { left = 0 op = max right = { binary = {
+                        left = { object_get = { object = { scope_value = scale } key = value value_kind = integer } }
+                        op = min right = { binary = { left = { input = previous_units } op = add right = { binary = {
+                            left = { object_get = { object = { scope_value = elapsed } key = value value_kind = integer } }
+                            op = mul right = { object_get = { object = { object_get = { object = { scope_value = direction } key = value value_kind = object } } key = rate value_kind = integer } }
+                        } } } }
+                    } } } }
+                } } }
+            } }
+        }
+    }
+    content = {
+        input = { name = initialized data = map.frame.initialized }
+        input = { name = previous_in_band data = map.frame.previous_in_band }
+        input = { name = previous_units data = map.frame.previous_units }
+        input = { name = previous_ms data = map.frame.previous_ms }
+        input = { name = now_ms data = map.frame.now_ms }
+        input = { name = fade_in_ms data = map.layer.fade_in_milliseconds }
+        input = { name = fade_out_ms data = map.layer.fade_out_milliseconds }
+        projection = { query = map.labels.fade field = { name = scale path = scale } field = { name = opacity_units path = opacity_units } }
+    }
+}

@@ -1,0 +1,15 @@
+presentation_asset = {
+    name = dillen.assembly.map.text
+    kind = gui_text_binding
+    content = {
+        format = { name = label_key list = map_labels.province_ids source = value precision = 0 prefix = PROV
+            variant = { condition = "value <= 0" prefix = "" text = "" }
+        }
+        text = { name = label list = map_labels.province_ids key_source = label_key key_echo_missing = yes }
+        format = { name = has_label list = map_labels.province_ids source = value
+            variant = { condition = "!label.available" text = no }
+            variant = { condition = "value > 0 && label != ''" text = yes }
+            variant = { condition = yes text = no }
+        }
+    }
+}

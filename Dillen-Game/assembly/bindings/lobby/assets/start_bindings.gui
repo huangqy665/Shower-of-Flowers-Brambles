@@ -19,20 +19,19 @@ guiBindings = {
   widgetBinding = { name = newgame_tab enabledWhen = app.idle onClick = app.start_preview }
   widgetBinding = { name = bookmarks_list path = bookmarks/bookmarks_list enabledWhen = app.bookmarks dataSource = start.bookmarks }
   widgetBinding = { name = year_label textSource = start.heading localized = no }
-  widgetBinding = { name = select_label textSource = start.status localized = no }
   widgetBinding = { name = selected_nation_label textSource = start.country_title localized = no }
-  widgetBinding = { name = selected_fog textSource = start.country_status localized = no }
+  widgetBinding = { name = selected_fog textSource = start.government_key localized = yes }
   widgetBinding = { name = player_shield enabledWhen = yes }
   widgetBinding = { name = head_of_state textSource = start.head_of_state localized = no }
   widgetBinding = { name = photo_head_of_state visibleWhen = no }
   widgetBinding = { name = icon_factions visibleWhen = no }
   widgetBinding = { name = wars_label visibleWhen = no }
-  widgetBinding = { name = play_button enabledWhen = start.ready onClick = app.start }
-  widgetBinding = { name = back_button enabledWhen = app.idle onClick = app.start_back }
+  widgetBinding = { name = play_button enabledWhen = "start.ready && !host.operation_pending" onClick = app.start }
+  widgetBinding = { name = back_button enabledWhen = "app.idle && !host.operation_pending" onClick = app.start_back }
  }
  windowBinding = {
-  name = chat_entry_other
-  widgetBinding = { name = text textSource = start.description localized = no wrap = yes }
+  name = lobby_chat_text
+  widgetBinding = { name = messagelogtext textSource = start.introduction localized = no wrap = yes lineSpacing = 2 }
  }
  windowBinding = {
   name = bookmark_entry

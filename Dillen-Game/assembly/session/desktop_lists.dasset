@@ -1,0 +1,9 @@
+presentation_asset = {
+    name = dillen.assembly.session.desktop_lists
+    kind = gui_list_binding
+    content = {
+        view = { name = bookmarks_list source = desktop.bookmark_entries sort = { field = position direction = ascending } }
+        view = { name = buildings_left source = desktop.buildings_left merge = { source = province.view.buildings } sort = { field = order direction = ascending } }
+        view = { name = buildings_right source = desktop.buildings_right merge = { source = province.view.buildings } sort = { field = order direction = ascending } }
+    }
+}

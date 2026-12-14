@@ -1,0 +1,32 @@
+presentation_asset = {
+    name = dillen.assembly.session.playback kind = gui_query_binding
+    queries = {
+        query = { name = app.next_speed subject = world result = expression cardinality = exactly_one missing = fault
+            context_input = { name = speed kind = integer }
+            expression = { binary = { left = 5 op = min right = { binary = { left = { input = speed } op = add right = 1 } } } }
+        }
+        query = { name = app.previous_speed subject = world result = expression cardinality = exactly_one missing = fault
+            context_input = { name = speed kind = integer }
+            expression = { binary = { left = 1 op = max right = { binary = { left = { input = speed } op = sub right = 1 } } } }
+        }
+        query = { name = app.tick_interval_ms subject = world result = expression cardinality = exactly_one missing = fault
+            context_input = { name = speed kind = integer }
+            scope = { root = collection name = speed collection = { list = { item = { input = speed } } } filters = { compare = { left = { input = speed } op = gte right = 1 } compare = { left = { input = speed } op = lte right = 5 } } }
+            expression = { integer_quotient = { left = 1000 right = { input = speed } } }
+        }
+        query = { name = app.speed_indicator_frame subject = world result = expression cardinality = exactly_one missing = fault
+            context_input = { name = speed kind = integer }
+            context_input = { name = paused kind = boolean }
+            expression = { binary = { left = 1 op = add right = { aggregate = { reduce = sum missing = fault
+                scope = { root = collection name = running collection = { list = { item = { input = speed } } }
+                    filters = { compare = { left = { input = paused } op = eq right = no } }
+                }
+                value = { object_get = { object = { scope_value = running } key = value value_kind = integer } }
+            } } } }
+        }
+    }
+    content = {
+        input = { name = speed data = app.speed }
+        input = { name = paused data = app.paused }
+    }
+}

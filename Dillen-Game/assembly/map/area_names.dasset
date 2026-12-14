@@ -1,0 +1,45 @@
+presentation_asset = {
+    name = dillen.assembly.map.areas kind = gui_query_binding
+    queries = {
+        query = {
+            name = map.areas subject = world result = expression cardinality = exactly_one missing = fault
+            expression = { object = {
+                field = { name = water value = { aggregate = {
+                    scope = { root = entity_type type = dillen.map.region name = tile
+                        where = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea context = tile } } op = eq right = 1 } }
+                    }
+                    reduce = collect missing = skip value = { field = { source = component component = dillen.map.geography name = source_id context = tile } }
+                } } }
+                field = { name = blocked value = { aggregate = {
+                    scope = { root = entity_type type = dillen.map.region name = tile
+                        where = { or = {
+                            predicate = { count = { scope = { root = named context = tile steps = { relation = { type = dillen.country.controls_region direction = incoming } } } minimum = 1 } }
+                            predicate = { count = { scope = { root = named context = tile steps = { relation = { type = dillen.rebel.controls_region direction = incoming } } } minimum = 1 } }
+                        } }
+                    }
+                    reduce = collect missing = skip value = { field = { source = component component = dillen.map.geography name = source_id context = tile } }
+                } } }
+                field = { name = areas value = { aggregate = {
+                    scope = { root = entity_type type = dillen.country name = nation
+                        where = { count = { scope = { root = named context = nation steps = { relation = { type = dillen.country.owns_region direction = outgoing } } } minimum = 1 } }
+                    }
+                    reduce = collect missing = fault value = { object = {
+                        field = { name = key value = { field = { source = component component = dillen.country.identity name = source_tag context = nation } } }
+                        field = { name = styles value = { aggregate = {
+                            scope = { root = named context = nation name = bloc steps = { relation = { type = dillen.country.in_faction direction = outgoing } } }
+                            reduce = collect missing = skip value = { field = { source = component component = dillen.faction.identity name = identifier context = bloc } }
+                        } } }
+                        field = { name = anchors value = { aggregate = {
+                            scope = { root = named context = nation name = anchor steps = { relation = { type = dillen.country.capital_region direction = outgoing } } }
+                            reduce = collect missing = skip value = { field = { source = component component = dillen.map.geography name = source_id context = anchor } }
+                        } } }
+                        field = { name = members value = { aggregate = {
+                            scope = { root = named context = nation name = member steps = { relation = { type = dillen.country.controls_region direction = outgoing } } }
+                            reduce = collect missing = skip value = { field = { source = component component = dillen.map.geography name = source_id context = member } }
+                        } } }
+                    } }
+                } } }
+            } }
+        }
+    }
+}

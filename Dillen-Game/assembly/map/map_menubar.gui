@@ -1,0 +1,94 @@
+guiData = {
+    value = { name = map.mode type = string value = political }
+    value = { name = map.released_frame type = integer value = 1 }
+    value = { name = map.log_open type = boolean value = yes }
+    value = { name = map.log_hide.combat type = boolean value = no }
+    value = { name = map.log_hide.diplomacy type = boolean value = no }
+    value = { name = map.log_hide.units type = boolean value = no }
+    value = { name = map.log_hide.provinces type = boolean value = no }
+    value = { name = map.log_hide.events type = boolean value = no }
+    value = { name = map.log_hide.others type = boolean value = no }
+}
+
+guiTypes = {
+    windowType = {
+        name = map_log_backdrop orientation = "LOWER_RIGHT"
+        position = { x = -815 y = -143 } size = { x = 435 y = 143 }
+        clipChildren = yes moveable = no
+        visibleWhen = "app.world && app.panel == 'none' && !app.menu && !app.console && !app.overwrite && !event.open && !notices.current.available && desktop.status == '' && map.log_open"
+        iconType = { name = log_bg spriteType = "GFX_log_bg" position = { x = 0 y = 0 } }
+    }
+    windowType = {
+        name = map_logtext position = { x = 0 y = 0 } size = { x = 411 y = 16 }
+        clipChildren = yes moveable = no
+        guiButtonType = {
+            name = messagelogbutton position = { x = 10 y = 0 } size = { x = 401 y = 16 }
+            buttonFont = "Arial12" format = left wrap = no localized = no
+            textSource = item.text tooltipSource = item.text
+        }
+    }
+}
+
+guiBindings = {
+    windowBinding = {
+        name = menubar
+        visibleWhen = "app.world && app.panel == 'none' && !app.menu && !app.console && !app.overwrite && !event.open && !notices.current.available && desktop.status == ''"
+        widgetBinding = { name = chat_window visibleWhen = no }
+        widgetBinding = { name = menubar_panel_bg visibleWhen = no }
+        widgetBinding = { name = button_goto visibleWhen = no }
+        widgetBinding = { name = menubar_plans_toggle visibleWhen = no }
+        widgetBinding = { name = menubar_plans_open visibleWhen = no }
+        widgetBinding = { name = menubar_goals_button visibleWhen = no }
+        widgetBinding = { name = menubar_modifiers_button visibleWhen = no }
+        widgetBinding = { name = map_zoom_in visibleWhen = no }
+        widgetBinding = { name = map_zoom_out visibleWhen = no }
+        widgetBinding = { name = minimap_bg_shadow visibleWhen = no }
+
+        widgetBinding = { name = mapmode_1 frameSource = map.mode_frame.terrain tooltipSource = map.mode_tip.terrain onClick = map.set_mode.terrain }
+        widgetBinding = { name = mapmode_2 frameSource = map.mode_frame.political tooltipSource = map.mode_tip.political onClick = map.set_mode.political }
+        widgetBinding = { name = mapmode_3 frameSource = map.mode_frame.weather tooltipSource = map.mode_tip.weather enabledWhen = no }
+        widgetBinding = { name = mapmode_4 frameSource = map.mode_frame.intel tooltipSource = map.mode_tip.intel enabledWhen = no }
+        widgetBinding = { name = mapmode_5 frameSource = map.mode_frame.revolt tooltipSource = map.mode_tip.revolt enabledWhen = no }
+        widgetBinding = { name = mapmode_6 frameSource = map.mode_frame.diplomatic tooltipSource = map.mode_tip.diplomatic onClick = map.set_mode.diplomatic }
+        widgetBinding = { name = mapmode_7 frameSource = map.mode_frame.region tooltipSource = map.mode_tip.region onClick = map.set_mode.region }
+        widgetBinding = { name = mapmode_8 frameSource = map.mode_frame.supply tooltipSource = map.mode_tip.supply onClick = map.set_mode.supply }
+        widgetBinding = { name = mapmode_9 frameSource = map.mode_frame.infrastructure tooltipSource = map.mode_tip.infrastructure onClick = map.set_mode.infrastructure }
+        widgetBinding = { name = mapmode_10 frameSource = map.mode_frame.victorypoints tooltipSource = map.mode_tip.victorypoints onClick = map.set_mode.victorypoints }
+        widgetBinding = { name = mapmode_11 frameSource = map.mode_frame.theatre tooltipSource = map.mode_tip.theatre enabledWhen = no }
+        widgetBinding = { name = mapmode_12 frameSource = map.mode_frame.strength tooltipSource = map.mode_tip.strength enabledWhen = no }
+        widgetBinding = { name = mapmode_13 frameSource = map.mode_frame.resources tooltipSource = map.mode_tip.resources onClick = map.set_mode.resources }
+        widgetBinding = { name = mapmode_14 frameSource = map.mode_frame.simplified_terrain tooltipSource = map.mode_tip.simplified_terrain onClick = map.set_mode.simplified_terrain }
+        widgetBinding = { name = mapmode_15 frameSource = map.mode_frame.air tooltipSource = map.mode_tip.air enabledWhen = no }
+        widgetBinding = { name = mapmode_16 frameSource = map.mode_frame.naval tooltipSource = map.mode_tip.naval enabledWhen = no }
+
+        widgetBinding = { name = OPENbutton visibleWhen = "!map.log_open" onClick = map.open_log }
+        widgetBinding = { name = messagelog_window visibleWhen = map.log_open }
+        widgetBinding = { name = log_bg path = messagelog_window/log_bg visibleWhen = no }
+        widgetBinding = { name = closebutton path = messagelog_window/closebutton onClick = map.close_log }
+        widgetBinding = { name = messagelog path = messagelog_window/messagelog dataSource = map.log_entries itemTemplate = map_logtext clipHorizontal = yes wholeRows = yes }
+        widgetBinding = {
+            name = messagecat_combat path = messagelog_window/messagecat_combat
+            frameSource = map.log_frame.combat tooltipSource = map.log_tip.combat onClick = map.toggle_log.combat
+        }
+        widgetBinding = {
+            name = messagecat_diplomacy path = messagelog_window/messagecat_diplomacy
+            frameSource = map.log_frame.diplomacy tooltipSource = map.log_tip.diplomacy onClick = map.toggle_log.diplomacy
+        }
+        widgetBinding = {
+            name = messagecat_units path = messagelog_window/messagecat_units
+            frameSource = map.log_frame.units tooltipSource = map.log_tip.units onClick = map.toggle_log.units
+        }
+        widgetBinding = {
+            name = messagecat_provinces path = messagelog_window/messagecat_provinces
+            frameSource = map.log_frame.provinces tooltipSource = map.log_tip.provinces onClick = map.toggle_log.provinces
+        }
+        widgetBinding = {
+            name = messagecat_events path = messagelog_window/messagecat_events
+            frameSource = map.log_frame.events tooltipSource = map.log_tip.events onClick = map.toggle_log.events
+        }
+        widgetBinding = {
+            name = messagecat_others path = messagelog_window/messagecat_others
+            frameSource = map.log_frame.others tooltipSource = map.log_tip.others onClick = map.toggle_log.others
+        }
+    }
+}

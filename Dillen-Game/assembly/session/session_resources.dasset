@@ -1,0 +1,12 @@
+presentation_asset = {
+    name = dillen.assembly.session.resources
+    kind = gui_resource_binding
+    content = {
+        resource = { name = flag list = start.countries
+            candidate = { kind = texture source = tag prefix = gfx/flags/ suffix = .tga }
+        }
+        resource = { name = texture list = start.bookmarks
+            candidate = { kind = sprite source = icon }
+        }
+    }
+}

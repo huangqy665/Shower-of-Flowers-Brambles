@@ -1,0 +1,75 @@
+presentation_asset = {
+    name = dillen.assembly.map.menubar_actions
+    kind = gui_action_binding
+    content = {
+        action = {
+            name = map.set_mode.terrain phase = click event_source = widget source_widget = mapmode_1
+            local = set_value parameter = { name = target value = map.mode } parameter = { name = value value = terrain } parameter = { name = type value = string }
+        }
+        action = {
+            name = map.set_mode.political phase = click event_source = widget source_widget = mapmode_2
+            local = set_value parameter = { name = target value = map.mode } parameter = { name = value value = political } parameter = { name = type value = string }
+        }
+        action = {
+            name = map.set_mode.diplomatic phase = click event_source = widget source_widget = mapmode_6
+            local = set_value parameter = { name = target value = map.mode } parameter = { name = value value = diplomatic } parameter = { name = type value = string }
+        }
+        action = {
+            name = map.set_mode.region phase = click event_source = widget source_widget = mapmode_7
+            local = set_value parameter = { name = target value = map.mode } parameter = { name = value value = region } parameter = { name = type value = string }
+        }
+        action = {
+            name = map.set_mode.supply phase = click event_source = widget source_widget = mapmode_8
+            local = set_value parameter = { name = target value = map.mode } parameter = { name = value value = supply } parameter = { name = type value = string }
+        }
+        action = {
+            name = map.set_mode.infrastructure phase = click event_source = widget source_widget = mapmode_9
+            local = set_value parameter = { name = target value = map.mode } parameter = { name = value value = infrastructure } parameter = { name = type value = string }
+        }
+        action = {
+            name = map.set_mode.victorypoints phase = click event_source = widget source_widget = mapmode_10
+            local = set_value parameter = { name = target value = map.mode } parameter = { name = value value = victorypoints } parameter = { name = type value = string }
+        }
+        action = {
+            name = map.set_mode.resources phase = click event_source = widget source_widget = mapmode_13
+            local = set_value parameter = { name = target value = map.mode } parameter = { name = value value = resources } parameter = { name = type value = string }
+        }
+        action = {
+            name = map.set_mode.simplified_terrain phase = click event_source = widget source_widget = mapmode_14
+            local = set_value parameter = { name = target value = map.mode } parameter = { name = value value = simplified_terrain } parameter = { name = type value = string }
+        }
+
+        action = {
+            name = map.open_log phase = click event_source = widget source_widget = OPENbutton condition = "!map.log_open"
+            local = set_values parameter = { name = set.map.log_open value = yes }
+        }
+        action = {
+            name = map.close_log phase = click event_source = widget source_widget = closebutton condition = map.log_open
+            local = set_values parameter = { name = set.map.log_open value = no }
+        }
+        action = {
+            name = map.toggle_log.combat phase = click event_source = widget source_widget = messagecat_combat condition = map.log_open
+            local = toggle_value parameter = { name = target value = map.log_hide.combat }
+        }
+        action = {
+            name = map.toggle_log.diplomacy phase = click event_source = widget source_widget = messagecat_diplomacy condition = map.log_open
+            local = toggle_value parameter = { name = target value = map.log_hide.diplomacy }
+        }
+        action = {
+            name = map.toggle_log.units phase = click event_source = widget source_widget = messagecat_units condition = map.log_open
+            local = toggle_value parameter = { name = target value = map.log_hide.units }
+        }
+        action = {
+            name = map.toggle_log.provinces phase = click event_source = widget source_widget = messagecat_provinces condition = map.log_open
+            local = toggle_value parameter = { name = target value = map.log_hide.provinces }
+        }
+        action = {
+            name = map.toggle_log.events phase = click event_source = widget source_widget = messagecat_events condition = map.log_open
+            local = toggle_value parameter = { name = target value = map.log_hide.events }
+        }
+        action = {
+            name = map.toggle_log.others phase = click event_source = widget source_widget = messagecat_others condition = map.log_open
+            local = toggle_value parameter = { name = target value = map.log_hide.others }
+        }
+    }
+}

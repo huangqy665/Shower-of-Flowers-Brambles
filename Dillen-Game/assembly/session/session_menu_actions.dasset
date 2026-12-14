@@ -1,0 +1,43 @@
+presentation_asset = {
+    name = dillen.assembly.session.menu_actions kind = gui_action_binding
+    content = {
+        action = { name = app.menu phase = click local = set_values
+            parameter = { name = set.app.menu value = yes }
+            parameter = { name = set.app.save_page value = no }
+        }
+        action = { name = app.resume phase = click local = set_values
+            parameter = { name = set.app.menu value = no }
+            parameter = { name = set.app.save_page value = no }
+        }
+        action = { name = app.save_page phase = click local = set_value parameter = { name = target value = app.save_page } parameter = { name = value value = yes } }
+        action = { name = app.save_page_close phase = click local = set_value parameter = { name = target value = app.save_page } parameter = { name = value value = no } }
+        action = { name = app.save_cancel phase = click local = set_values
+            parameter = { name = set.app.overwrite value = no }
+            parameter = { name = set.app.overwrite_path value = "" }
+        }
+        action = { name = app.save_confirm phase = click host = save
+            parameter = { name = slot_source value = input.save }
+            parameter = { name = overwrite value = yes }
+            parameter = { name = confirm_target value = app.overwrite }
+            parameter = { name = confirm_path_target value = app.overwrite_path }
+        }
+        action = { name = app.start_back phase = click local = set_values
+            parameter = { name = set.app.start_page value = no }
+            parameter = { name = set.app.menu value = yes }
+            parameter = { name = set.app.screen value = menu }
+        }
+        action = { name = app.close_selection phase = click local = set_value parameter = { name = target value = app.selection } parameter = { name = value value = no } }
+        action = { name = app.quit phase = click host = quit }
+        action = { name = app.mapmode phase = click host = cycle_view parameter = { name = view value = map } }
+        action = { name = app.country phase = click host = inspect parameter = { name = subject value = player } }
+        action = { name = status.notice phase = click local = set_value parameter = { name = target value = app.console } parameter = { name = value value = yes } }
+        action = { name = app.start_country phase = click local = select_item list = start.countries
+            parameter = { name = target value = start.selected_country }
+            parameter = { name = set.start.tag value = "$item:tag" }
+        }
+        action = { name = app.start_country phase = click local = select_item list = start.recommended
+            parameter = { name = target value = start.selected_country }
+            parameter = { name = set.start.tag value = "$item:tag" }
+        }
+    }
+}

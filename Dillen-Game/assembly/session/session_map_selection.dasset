@@ -1,0 +1,23 @@
+presentation_asset = {
+    name = dillen.assembly.session.map_selection kind = gui_query_binding
+    properties = { subject_role = selected_province }
+    queries = {
+        query = { name = start.map_owner subject = entity result = expression cardinality = zero_or_one missing = empty
+            scopes = {
+                scope = { root = subject name = province where = { compare = {
+                    left = { aggregate = { scope = { root = current steps = { relation = { type = dillen.country.owns_region direction = incoming } } } reduce = count missing = fault } }
+                    op = eq right = 1
+                } } }
+                scope = { root = named context = province name = owner steps = { relation = { type = dillen.country.owns_region direction = incoming } } }
+            }
+            expression = { object = {
+                field = { name = country value = { scope_value = owner } }
+                field = { name = tag value = { field = { source = component component = dillen.country.identity name = source_tag context = owner } } }
+            } }
+        }
+    }
+    content = { projection = { query = start.map_owner
+        field = { name = country path = country }
+        field = { name = tag path = tag }
+    } }
+}

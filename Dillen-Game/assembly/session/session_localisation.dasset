@@ -1,0 +1,10 @@
+presentation_asset = {
+    name = dillen.assembly.session.localisation
+    kind = localisation_csv
+    properties = {
+        directory = "localisation"
+        load_order = "localisation/load_order.tsv"
+        exclusions = "localisation/excluded_entries.tsv"
+        text_column_one_based = 2
+    }
+}

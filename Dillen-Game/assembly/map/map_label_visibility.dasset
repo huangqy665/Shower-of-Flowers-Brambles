@@ -1,0 +1,15 @@
+presentation_asset = {
+    name = dillen.assembly.map.label_visibility kind = gui_text_binding
+    content = {
+        format = { name = map.labels.in_band source = map.frame.distance
+            variant = { condition = "map.frame.distance >= map.band.distance_min && map.frame.distance <= map.band.distance_max" text = yes }
+            variant = { condition = yes text = no }
+        }
+        format = { name = map.labels.row_policy source = map.labels.fade.opacity_units
+            variant = { condition = "map.labels.invalid_sources > 0" text = reject }
+            variant = { condition = "map.labels.fade.opacity_units <= 0" text = clear }
+            variant = { condition = map.labels.in_band text = candidates }
+            variant = { condition = yes text = retained }
+        }
+    }
+}

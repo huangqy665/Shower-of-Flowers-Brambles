@@ -1,0 +1,380 @@
+guiTypes = {
+    positionType = { name = theatre_force_origin position = { x = 69 y = 150 } }
+    positionType = { name = theatre_force_step position = { x = 66 y = 0 } }
+    positionType = { name = theatre_force_end position = { x = 597 y = 20 } }
+    windowType = {
+        name = theatre_force_cell
+        position = { x = 0 y = 0 } size = { x = 66 y = 16 }
+        instantTextBoxType = {
+            name = theatre_force_count position = { x = 0 y = 0 }
+            font = "Arial12_black" format = right maxWidth = 30 maxHeight = 16
+            textSource = item.count_text localized = no tooltipSource = item.type_text
+        }
+        windowType = {
+            name = theatre_force_symbol position = { x = 32 y = 0 } size = { x = 30 y = 16 }
+            clipChildren = yes visibleWhen = item.theatre.counter.available
+            iconType = {
+                name = theatre_force_counter position = { x = -16 y = -12 } size = { x = 61 y = 50 }
+                spriteSource = item.theatre.counter tooltipSource = item.type_text
+            }
+        }
+    }
+    windowType = {
+        name = intel_country_row
+        position = { x = 0 y = 0 } size = { x = 260 y = 29 }
+        checkboxType = {
+            name = country_button position = { x = 0 y = 0 }
+            quadTextureSprite = "GFX_big_listbutton_1" buttonFont = "Arial12"
+        }
+        guiButtonType = {
+            name = country_icon position = { x = 0 y = 0 }
+            quadTextureSprite = "GFX_minishield" clicksound = click
+        }
+        instantTextBoxType = {
+            name = name position = { x = 34 y = 7 }
+            font = "Arial12_black" format = left maxWidth = 67 maxHeight = 16
+        }
+        instantTextBoxType = {
+            name = threat position = { x = 103 y = 7 }
+            font = "Arial12_black" format = right maxWidth = 42 maxHeight = 16
+        }
+        instantTextBoxType = {
+            name = covert position = { x = 148 y = 7 }
+            font = "Arial12_black" format = right maxWidth = 36 maxHeight = 16
+        }
+        instantTextBoxType = {
+            name = spy_level position = { x = 187 y = 7 }
+            font = "Arial12_black" format = right maxWidth = 46 maxHeight = 16
+        }
+        guiButtonType = {
+            name = priority position = { x = 237 y = 5 }
+            quadTextureSprite = "GFX_autosend_priorities_small"
+        }
+    }
+    windowType = {
+        name = intel_mission_row
+        position = { x = 0 y = 0 } size = { x = 166 y = 26 }
+        guiButtonType = {
+            name = priority position = { x = 4 y = 4 }
+            quadTextureSprite = "GFX_autosend_priorities_small"
+        }
+        instantTextBoxType = {
+            name = missing_weight position = { x = 4 y = 5 }
+            font = "Arial12" format = left maxWidth = 22 maxHeight = 16
+        }
+        instantTextBoxType = {
+            name = title position = { x = 30 y = 5 }
+            font = "Arial12" format = left maxWidth = 135 maxHeight = 16
+        }
+    }
+    windowType = {
+        name = intel_minister_row
+        position = { x = 0 y = 0 } size = { x = 170 y = 48 }
+        iconType = { name = photo spriteType = "GFX_empty_position" position = { x = 0 y = 4 } scale = 0.75 }
+        iconType = { name = legend_color spriteType = "GFX_legend_icon" position = { x = -22 y = 14 } }
+        instantTextBoxType = {
+            name = title position = { x = 34 y = 0 }
+            font = "Arial12_headline" format = left maxWidth = 134 maxHeight = 16
+        }
+        instantTextBoxType = {
+            name = name position = { x = 34 y = 16 }
+            font = "Arial12" format = left maxWidth = 134 maxHeight = 16
+        }
+        instantTextBoxType = {
+            name = personality position = { x = 34 y = 32 }
+            font = "Arial12" format = left maxWidth = 134 maxHeight = 16
+        }
+    }
+}
+guiBindings = {
+    windowBinding = {
+        name = faction_member_entry
+        widgetBinding = { name = faction_button spriteSource = item.dip.flag tooltipSource = item.dip.country_name visibleWhen = item.dip.flag.available onClick = diplomacy.member }
+    }
+    windowBinding = {
+        name = country_diplomacy
+        repeatBinding = {
+            name = diplomacy.factions template = diplomacy_faction_sort_window
+            startPosition = diplomacy_sort_faction_start stepPosition = diplomacy_sort_faction_offset
+            dataSource = diplomacy.factions
+        }
+        widgetBinding = { name = faction_symbol_big_button path = diplomacy_faction_sort_window/faction_symbol_big_button spriteSource = item.dip.filter_art textSource = item.dip.faction_name localized = no visibleWhen = item.dip.filter_art.available onClick = diplomacy.faction }
+        repeatBinding = {
+            name = diplomacy.continents template = continent_button
+            startPosition = continent_offset stepPosition = continent_start endPosition = continent_end
+            dataSource = diplomacy.continents textSource = item.dip.continent_name localized = no onClick = diplomacy.continent
+        }
+        repeatBinding = {
+            name = diplomacy.faction_victory template = faction_box_window
+            startPosition = faction_start stepPosition = faction_offset dataSource = diplomacy.faction_victory.sorted
+        }
+        widgetBinding = { name = faction_box path = faction_box_window/faction_box itemTemplate = faction_member_entry dataSource = diplomacy.members.sorted itemFilterField = dip.faction_key itemFilterValueSource = item.dip.faction_key }
+        repeatBinding = {
+            name = diplomacy.assembly.alignment template = alignment_button startPosition = alignment_origo
+            markerXSource = dip.alignment_x markerYSource = dip.alignment_y dataSource = diplomacy.assembly.alignment
+            spriteSource = item.dip.flag tooltipSource = item.dip.country_name onClick = diplomacy.aligner
+        }
+        widgetBinding = { name = name path = faction_box_window/name textSource = item.dip.faction_name localized = no }
+        widgetBinding = { name = faction_symbol_button path = faction_box_window/faction_symbol_button frameSource = item.dip.faction_frame visibleWhen = "item.dip.faction_frame > 0" onClick = diplomacy.faction }
+        widgetBinding = { name = victory_progress path = faction_box_window/victory_progress visibleWhen = "item.dip.world_vp > 0" valueSource = item.dip.faction_vp_share tooltipSource = item.dip.faction_percent_text }
+        widgetBinding = { name = country_listbox dataSource = "{diplomacy.country_view}" itemTemplate = diplomatic_country_entry clipHorizontal = no }
+        widgetBinding = { name = country_info visibleWhen = selected.available }
+        widgetBinding = { name = country_flag spriteSource = dip.flag visibleWhen = dip.flag.available }
+        widgetBinding = { name = label_nation textSource = dip.name localized = no }
+        widgetBinding = { name = label_neutrality_value visibleWhen = dip.neutrality.available }
+        widgetBinding = { name = label_our_neutrality_value visibleWhen = dip.our_neutrality.available }
+        widgetBinding = { name = ruler_value visibleWhen = dip.ruling_party.available localized = no }
+        widgetBinding = { name = surrender_progress visibleWhen = dip.retained_vp_share.available }
+        widgetBinding = { name = domestictext_relationlist dataSource = "{desktop.relation_view}" itemTemplate = domesticpanel_relation_entry }
+        widgetBinding = { name = sortby_relation_button enabledWhen = selected.available }
+        widgetBinding = { name = diploaction_list dataSource = diploaction_list itemTemplate = diploactionentry }
+    }
+    windowBinding = {
+        name = domesticpanel_relation_entry
+        widgetBinding = { name = name textSource = item.dip.relation_name localized = no enabledWhen = item.dip.relation_selectable }
+        widgetBinding = { name = value textSource = item.dip.relation_value localized = no visibleWhen = "item.dip.relation_value != ''" enabledWhen = item.dip.relation_selectable }
+    }
+    windowBinding = {
+        name = diploactionentry
+        widgetBinding = { name = button_diploaction disabledGrayscale = yes disabledBrightness = 0.55 textSource = item.dip.action localized = no tooltipSource = item.dip.description enabledWhen = item.dip.enabled onClick = diplomacy.submit }
+    }
+    windowBinding = {
+        name = DefaultDiplomacyDialog
+        widgetBinding = {
+            name = AgreeButton onClick = diplomacy.offer.agree
+            visibleWhen = "dip.offer.mode != 'preview' || dip.offer.can_agree"
+            enabledWhen = "dip.offer.can_agree && ((dip.offer.mode == 'parameter' && dip.offer.kind == 'stop_sharing' && diplomacy.sharing.menu.stop_enabled && diplomacy.dialog.stop_request.available) || (dip.offer.mode == 'preview' && dip.offer.source == 'player.decisions.rows') || (diplomacy.dialog.offer_next.open && diplomacy.dialog.offer_next.accept && (dip.offer.mode == 'reply' || (dip.offer.mode == 'ordinary' && ((dip.offer.source == 'diplomacy.menu.choices' && diplomacy.dialog.offer_next.command != '') || dip.offer.source == 'diplomacy.white_peace.proposals' || dip.offer.source == 'diplomacy.trade.cancellable')))))"
+        }
+        widgetBinding = { name = DeclineButton textSource = diplomacy.dialog.offer_next.dismiss_key localized = yes enabledWhen = dip.offer.can_decline onClick = diplomacy.offer.decline }
+    }
+    windowBinding = {
+        name = diplomatic_country_entry
+        widgetBinding = { name = name textSource = item.dip.country_name localized = no }
+        widgetBinding = { name = country_icon spriteSource = item.dip.flag visibleWhen = item.dip.flag.available }
+    }
+    windowBinding = {
+        name = current_research_entry
+        widgetBinding = { name = name textSource = item.economy.name localized = no }
+        widgetBinding = { name = level textSource = item.economy.level localized = no }
+        widgetBinding = { name = data textSource = item.research.date localized = no }
+        widgetBinding = { name = bg_current_green visibleWhen = item.research.full onClick = economy.research_select }
+        widgetBinding = { name = bg_current_orange visibleWhen = item.research.partial onClick = economy.research_select }
+        widgetBinding = { name = bg_current_red visibleWhen = item.research.unfunded onClick = economy.research_select }
+        widgetBinding = { name = progress visibleWhen = item.economy.has_progress valueSource = item.economy.fraction }
+        widgetBinding = { name = tech_prio_maxup enabledWhen = item.research.can_up onClick = economy.research_first }
+        widgetBinding = { name = tech_prio_up enabledWhen = item.research.can_up onClick = economy.research_up }
+        widgetBinding = { name = tech_prio_down enabledWhen = item.research.can_down onClick = economy.research_down }
+        widgetBinding = { name = tech_prio_maxdown enabledWhen = item.research.can_down onClick = economy.research_last }
+        widgetBinding = { name = cancel onClick = economy.cancel_research }
+    }
+    windowBinding = {
+        name = country_politics
+        widgetBinding = { name = headline_politics localizationKey = headline_politics }
+        widgetBinding = { name = government_type textSource = gov.government localized = no }
+        widgetBinding = { name = government_desc textSource = gov.election localized = no }
+        widgetBinding = { name = ruling_ideology textSource = gov.party localized = no }
+        widgetBinding = { name = mobilize visibleWhen = "gov.mobilize > 0" localizationKey = MOBILIZE disabledGrayscale = yes disabledBrightness = 0.55 enabledWhen = "app.command && gov.popup == 'none' && gov.callup.mobilize" onClick = government.mobilize }
+        widgetBinding = { name = demobilize visibleWhen = "gov.demobilize > 0" localizationKey = DEMOBILIZE disabledGrayscale = yes disabledBrightness = 0.55 enabledWhen = "app.command && gov.popup == 'none' && gov.callup.demobilize" onClick = government.demobilize }
+        widgetBinding = { name = revolt visibleWhen = gov.revolt localizationKey = FULL_RISING enabledWhen = no }
+        widgetBinding = { name = liberate_country localizationKey = LIBERATE_COUNTRY disabledGrayscale = yes disabledBrightness = 0.55 enabledWhen = "app.command && gov.popup == 'none' && gov.liberate_count > 0" onClick = government.choose_liberate }
+        widgetBinding = { name = create_puppet localizationKey = CREATE_PUPPET disabledGrayscale = yes disabledBrightness = 0.55 enabledWhen = "app.command && gov.popup == 'none' && gov.release_count > 0" onClick = government.choose_release }
+        widgetBinding = { name = popularity_label localizationKey = POLITICAL_POPULARITY }
+        widgetBinding = { name = organization_label localizationKey = POLITICAL_ORGANIZATION tooltipSource = gov.organization_summary }
+        widgetBinding = { name = policies_label localizationKey = OCCUPIED_COUNTRIES }
+        widgetBinding = { name = label path = strat_warfare/label localizationKey = POL_SW_LABEL }
+        widgetBinding = { name = convoys_val path = strat_warfare/convoys_val textSource = gov.convoys localized = no }
+        widgetBinding = { name = allies_val path = strat_warfare/allies_val textSource = gov.allies localized = no }
+        widgetBinding = { name = bombs_val path = strat_warfare/bombs_val textSource = gov.bombs localized = no }
+        widgetBinding = { name = political_popularity_chart visibleWhen = "gov.pie > 0" valueSource = gov.popularity_chart }
+        widgetBinding = { name = org_chart valueSource = gov.organization_chart itemFilterField = gov.widget visibleWhen = "gov.organization > 0" }
+        widgetBinding = { name = national_socialist_org path = org_chart/national_socialist_org tooltipSource = gov.tip.national_socialist_org }
+        widgetBinding = { name = fascistic_org path = org_chart/fascistic_org tooltipSource = gov.tip.fascistic_org }
+        widgetBinding = { name = paternal_autocrat_org path = org_chart/paternal_autocrat_org tooltipSource = gov.tip.paternal_autocrat_org }
+        widgetBinding = { name = social_conservative_org path = org_chart/social_conservative_org tooltipSource = gov.tip.social_conservative_org }
+        widgetBinding = { name = market_liberal_org path = org_chart/market_liberal_org tooltipSource = gov.tip.market_liberal_org }
+        widgetBinding = { name = social_liberal_org path = org_chart/social_liberal_org tooltipSource = gov.tip.social_liberal_org }
+        widgetBinding = { name = social_democrat_org path = org_chart/social_democrat_org tooltipSource = gov.tip.social_democrat_org }
+        widgetBinding = { name = left_wing_radical_org path = org_chart/left_wing_radical_org tooltipSource = gov.tip.left_wing_radical_org }
+        widgetBinding = { name = leninist_org path = org_chart/leninist_org tooltipSource = gov.tip.leninist_org }
+        widgetBinding = { name = stalinist_org path = org_chart/stalinist_org tooltipSource = gov.tip.stalinist_org }
+        widgetBinding = { name = minister_position path = minister_select_win/minister_position textSource = gov.title localized = no }
+        widgetBinding = { name = category path = law_selection_window/category textSource = gov.title localized = no }
+        widgetBinding = { name = category path = policy_selection_window/category textSource = gov.title localized = no }
+        widgetBinding = { name = minister_list1 dataSource = gov.ministers.first itemTemplate = minister_entry clipHorizontal = no }
+        widgetBinding = { name = minister_list2 dataSource = gov.ministers.second itemTemplate = minister_entry clipHorizontal = no }
+        widgetBinding = { name = minister_list_select_new wholeRows = yes dataSource = gov.ministers.candidates itemTemplate = minister_select_entry }
+        widgetBinding = { name = laws_listbox wholeRows = yes dataSource = gov.laws.ordered itemTemplate = current_law_entry }
+        widgetBinding = { name = law_list wholeRows = yes dataSource = gov.law_candidates.ordered itemTemplate = possible_law_entry }
+        widgetBinding = { name = policies_listbox wholeRows = yes dataSource = gov.policies.ordered itemTemplate = current_policy_entry }
+        widgetBinding = { name = policy_list wholeRows = yes dataSource = gov.policy_candidates.ordered itemTemplate = possible_policy_entry }
+        widgetBinding = { name = political_legend wholeRows = yes dataSource = political_legend itemTemplate = political_legend_item }
+    }
+    windowBinding = {
+        name = country_espionage
+        repeatBinding = {
+            name = government.factions template = espionage_faction_box_window
+            startPosition = espionage_faction_start stepPosition = espionage_faction_offset
+            dataSource = government.factions
+        }
+        widgetBinding = { name = faction_symbol_button path = espionage_faction_box_window/faction_symbol_button spriteSource = item.gov.filter_art textSource = item.gov.name localized = no visibleWhen = item.gov.filter_art.available onClick = government.faction }
+        repeatBinding = {
+            name = government.continents template = continent_button
+            startPosition = espionage_continent_offset stepPosition = espionage_continent_start endPosition = espionage_continent_end
+            dataSource = government.continents textSource = item.gov.name localized = no onClick = government.continent
+        }
+        widgetBinding = { name = sortby_covert_button enabledWhen = yes onClick = government.sort_covert }
+        widgetBinding = { name = sortby_spy_level_button enabledWhen = yes onClick = government.sort_level }
+        widgetBinding = { name = sortby_spy_priority_button enabledWhen = yes onClick = government.sort_priority }
+        widgetBinding = { name = spy_bar path = country_info/spy_bar frameSource = gov.intel.spy_frame visibleWhen = "gov.intel.available && gov.intel.level_milli >= 0 && gov.intel.spy_frame >= 1 && gov.intel.spy_frame <= 11" }
+        widgetBinding = { name = units_label path = country_info/units_label textSource = gov.section_name localized = no }
+        widgetBinding = { name = political_popularity_chart path = country_info/political_popularity_chart visibleWhen = "gov.pie > 0" valueSource = gov.popularity_chart }
+        widgetBinding = { name = country_flag path = own_country_info/country_flag spriteSource = gov.own_flag_path visibleWhen = gov.own_flag_path.available spriteSizing = declared }
+        widgetBinding = { name = country_flag path = country_info/country_flag spriteSource = gov.target_flag_path visibleWhen = gov.target_flag_path.available spriteSizing = declared }
+        widgetBinding = { name = label_nation path = own_country_info/label_nation textSource = gov.own_name localized = no wrap = no truncateText = yes tooltipSource = gov.own_name }
+        widgetBinding = { name = label_nation path = country_info/label_nation textSource = gov.target_name localized = no wrap = no truncateText = yes tooltipSource = gov.target_name }
+        widgetBinding = { name = value_free_spies path = own_country_info/value_free_spies textSource = gov.intel_free localized = no wrap = no truncateText = yes }
+        widgetBinding = { name = value_active_spies path = own_country_info/value_active_spies textSource = gov.intel_home localized = no wrap = no truncateText = yes }
+        widgetBinding = { name = value_active_foreign_spies path = own_country_info/value_active_foreign_spies textSource = gov.intel_foreign localized = no wrap = no truncateText = yes }
+        widgetBinding = { name = value_partisan_efficiency path = own_country_info/value_partisan_efficiency textSource = gov.intel_partisan localized = no wrap = no truncateText = yes }
+        widgetBinding = { name = value_spies_caught path = own_country_info/value_spies_caught textSource = gov.intel_caught localized = no wrap = no truncateText = yes }
+        widgetBinding = { name = value_our_neutrality path = own_country_info/value_our_neutrality textSource = gov.intel_neutrality_text localized = no wrap = no truncateText = yes }
+        widgetBinding = { name = value_active_spies path = country_info/value_active_spies textSource = gov.intel_chosen localized = no wrap = no truncateText = yes }
+        widgetBinding = { name = covert_ops_value path = country_info/covert_ops_value textSource = gov.intel_covert localized = no wrap = no truncateText = yes }
+        widgetBinding = { name = counter_intel path = country_info/counter_intel textSource = gov.intel_counter_text localized = no wrap = no truncateText = yes }
+        widgetBinding = { name = ic_number path = country_info/ic_number textSource = gov.intel_ic_text tooltipSource = gov.intel_ic_tooltip localized = no wrap = no truncateText = yes }
+        widgetBinding = { name = dissent_number path = country_info/dissent_number textSource = gov.intel_dissent tooltipSource = gov.intel_dissent_tooltip localized = no wrap = no truncateText = yes }
+        widgetBinding = { name = national_unity_number path = country_info/national_unity_number textSource = gov.intel_national_unity tooltipSource = gov.intel_national_unity_tooltip localized = no wrap = no truncateText = yes }
+        widgetBinding = { name = energy_number path = country_info/energy_number textSource = gov.intel_energy tooltipSource = gov.intel_energy_tooltip localized = no wrap = no truncateText = yes }
+        widgetBinding = { name = metal_number path = country_info/metal_number textSource = gov.intel_metal tooltipSource = gov.intel_metal_tooltip localized = no wrap = no truncateText = yes }
+        widgetBinding = { name = raremat_number path = country_info/raremat_number textSource = gov.intel_raremat tooltipSource = gov.intel_raremat_tooltip localized = no wrap = no truncateText = yes }
+        widgetBinding = { name = oil_number path = country_info/oil_number textSource = gov.intel_oil tooltipSource = gov.intel_oil_tooltip localized = no wrap = no truncateText = yes }
+        widgetBinding = { name = supplies_number path = country_info/supplies_number textSource = gov.intel_supplies tooltipSource = gov.intel_supplies_tooltip localized = no wrap = no truncateText = yes }
+        widgetBinding = { name = fuel_number path = country_info/fuel_number textSource = gov.intel_fuel tooltipSource = gov.intel_fuel_tooltip localized = no wrap = no truncateText = yes }
+        widgetBinding = { name = money_number path = country_info/money_number textSource = gov.intel_money tooltipSource = gov.intel_money_tooltip localized = no wrap = no truncateText = yes }
+        widgetBinding = { name = manpower_number path = country_info/manpower_number textSource = gov.intel_manpower tooltipSource = gov.intel_manpower_tooltip localized = no wrap = no truncateText = yes }
+        widgetBinding = { name = diplomacy_number path = country_info/diplomacy_number textSource = gov.intel_diplomacy tooltipSource = gov.intel_diplomacy_tooltip localized = no wrap = no truncateText = yes }
+        widgetBinding = { name = espionage_number path = country_info/espionage_number textSource = gov.intel_espionage tooltipSource = gov.intel_espionage_tooltip localized = no wrap = no truncateText = yes }
+        widgetBinding = { name = leadership_number path = country_info/leadership_number textSource = gov.intel_leadership tooltipSource = gov.intel_leadership_tooltip localized = no wrap = no truncateText = yes }
+        widgetBinding = { name = target_priority path = country_info/target_priority frameSource = gov.intel.foreign_frame visibleWhen = "gov.intel.available && gov.intel.foreign_frame > 0 && gov.intel.foreign_frame <= 4" enabledWhen = gov.can_home_priority onClick = government.target_priority onRightClick = government.target_priority_reverse }
+        widgetBinding = { name = target_priority_label path = country_info/target_priority_label visibleWhen = no }
+        widgetBinding = { name = country_listbox dataSource = "{gov.country_view}" itemTemplate = intel_country_row wholeRows = yes }
+        widgetBinding = { name = our_spy_missions path = own_country_info/our_spy_missions dataSource = our_spy_missions itemTemplate = intel_mission_row wholeRows = yes }
+        widgetBinding = { name = spy_missions path = country_info/spy_missions dataSource = spy_missions itemTemplate = intel_mission_row wholeRows = yes }
+        widgetBinding = { name = current_research path = country_info/current_research dataSource = gov.intel_research itemTemplate = espionage_research_entry itemFilterField = gov.section itemFilterValueSource = gov.zero wholeRows = yes }
+        widgetBinding = { name = top_tech path = country_info/top_tech dataSource = gov.intel_research itemTemplate = espionage_research_entry itemFilterField = gov.section itemFilterValueSource = gov.intel_top_side wholeRows = yes }
+        widgetBinding = { name = weak_tech path = country_info/weak_tech dataSource = gov.intel_research itemTemplate = espionage_research_entry itemFilterField = gov.section itemFilterValueSource = gov.intel_weak_side wholeRows = yes }
+        widgetBinding = { name = minister_list1 path = country_info/minister_list1 dataSource = gov.ministers.first itemTemplate = intel_minister_row visibleWhen = gov.ministers wholeRows = yes }
+        widgetBinding = { name = minister_list2 path = country_info/minister_list2 dataSource = gov.ministers.second itemTemplate = intel_minister_row visibleWhen = gov.ministers wholeRows = yes }
+    }
+    windowBinding = {
+        name = minister_entry
+        widgetBinding = { name = replace_minister localizationKey = REPLACE_MINISTER_B onClick = government.cabinet enabledWhen = yes }
+        widgetBinding = { name = legend_color visibleWhen = item.gov.has_colour tintSource = item.gov.color tooltipSource = item.gov.party_name }
+        widgetBinding = { name = title textSource = item.gov.title localized = no }
+        widgetBinding = { name = name textSource = item.gov.name localized = no tooltipSource = item.gov.detail }
+        widgetBinding = { name = personality textSource = item.gov.trait localized = no }
+        widgetBinding = { name = ability textSource = item.gov.ability localized = no }
+        widgetBinding = { name = photo spriteSource = item.gov.portrait_path visibleWhen = item.gov.portrait_path.available }
+    }
+    windowBinding = {
+        name = minister_select_entry
+        widgetBinding = { name = legend_color visibleWhen = item.gov.has_colour tintSource = item.gov.color tooltipSource = item.gov.party_name }
+        widgetBinding = { name = name textSource = item.gov.name localized = no }
+        widgetBinding = { name = personality textSource = item.gov.trait localized = no }
+        widgetBinding = { name = ability textSource = item.gov.ability localized = no }
+        widgetBinding = { name = photo spriteSource = item.gov.portrait_path visibleWhen = item.gov.portrait_path.available }
+    }
+    windowBinding = {
+        name = espionage_research_entry
+        widgetBinding = { name = label textSource = item.gov.intel_research_line tooltipSource = item.gov.intel_research_line localized = no wrap = no truncateText = yes }
+    }
+    windowBinding = {
+        name = intel_minister_row
+        widgetBinding = { name = title textSource = item.gov.title localized = no wrap = no truncateText = yes tooltipSource = item.gov.title }
+        widgetBinding = { name = name textSource = item.gov.name localized = no wrap = no truncateText = yes tooltipSource = item.gov.name }
+        widgetBinding = { name = personality textSource = item.gov.trait localized = no wrap = no truncateText = yes tooltipSource = item.gov.trait }
+        widgetBinding = { name = photo spriteSource = item.gov.portrait_path visibleWhen = item.gov.portrait_path.available }
+        widgetBinding = { name = legend_color visibleWhen = item.gov.has_colour tintSource = item.gov.color tooltipSource = item.gov.party_name }
+    }
+    windowBinding = {
+        name = political_legend_item
+        widgetBinding = { name = title textSource = item.gov.name localized = no tooltipSource = item.gov.detail }
+        widgetBinding = { name = legend_color visibleWhen = item.gov.has_colour tintSource = item.color tooltipSource = item.gov.detail }
+    }
+    windowBinding = {
+        name = current_law_entry
+        widgetBinding = { name = select_button tooltipSource = item.gov.detail enabledWhen = item.gov.has_current onClick = government.law }
+        widgetBinding = { name = category textSource = item.gov.title localized = no enabledWhen = item.gov.has_current onClick = government.law }
+        widgetBinding = { name = which textSource = item.gov.name localized = no tooltipSource = item.gov.detail enabledWhen = item.gov.has_current onClick = government.law }
+    }
+    windowBinding = {
+        name = possible_law_entry
+        widgetBinding = { name = select_button enabledWhen = "item.gov.may_adopt && !item.gov.current" onClick = government.adopt_law tooltipSource = item.gov.law_hint }
+        widgetBinding = { name = current_indicator visibleWhen = item.gov.current }
+        widgetBinding = { name = possible_indicator visibleWhen = "!item.gov.current" }
+        widgetBinding = { name = name textSource = item.gov.law_caption localized = no tooltipSource = item.gov.detail }
+        widgetBinding = { name = effect textSource = item.gov.detail localized = no wrap = yes lineSpacing = -4 tooltipSource = item.gov.detail }
+    }
+    windowBinding = {
+        name = current_policy_entry
+        widgetBinding = { name = country textSource = item.gov.title localized = no }
+        widgetBinding = { name = which textSource = item.gov.name localized = no onClick = government.policy }
+        widgetBinding = { name = country_icon spriteSource = item.gov.flag_path visibleWhen = item.gov.flag_path.available }
+    }
+    windowBinding = {
+        name = possible_policy_entry
+        widgetBinding = { name = select_button enabledWhen = yes onClick = government.inspect_option tooltipSource = item.gov.detail }
+        widgetBinding = { name = current_indicator visibleWhen = item.gov.current }
+        widgetBinding = { name = name textSource = item.gov.name localized = no tooltipSource = item.gov.detail }
+        widgetBinding = { name = effect textSource = item.gov.detail localized = no }
+    }
+    windowBinding = {
+        name = intel_country_row
+        widgetBinding = { name = country_button onClick = government.country tooltipSource = item.gov.name }
+        widgetBinding = { name = country_icon spriteSource = item.gov.flag_path visibleWhen = item.gov.flag_path.available tooltipSource = item.gov.name onClick = government.country }
+        widgetBinding = { name = name textSource = item.gov.name localized = no wrap = no truncateText = yes tooltipSource = item.gov.name onClick = government.country }
+        widgetBinding = { name = threat textSource = item.gov.intel_row_threat localized = no wrap = no truncateText = yes tooltipSource = item.gov.intel_row_threat onClick = government.country }
+        widgetBinding = { name = spy_level textSource = item.gov.intel_row_level localized = no wrap = no truncateText = yes tooltipSource = item.gov.intel_row_level onClick = government.country }
+        widgetBinding = { name = covert textSource = item.gov.intel_row_covert localized = no wrap = no truncateText = yes tooltipSource = item.gov.intel_row_covert onClick = government.country }
+        widgetBinding = { name = priority frameSource = item.gov.foreign_frame visibleWhen = "item.gov.foreign_frame > 0 && item.gov.foreign_frame <= 4" enabledWhen = gov.can_home_priority onClick = government.row_priority onRightClick = government.row_priority_reverse }
+    }
+    windowBinding = {
+        name = intel_mission_row
+        widgetBinding = { name = title textSource = item.gov.name localized = no tooltipSource = item.gov.detail wrap = no truncateText = yes }
+        widgetBinding = { name = missing_weight textSource = item.gov.missing_weight localized = no visibleWhen = "item.gov.weight_frame == 0" tooltipSource = item.gov.detail }
+        widgetBinding = { name = priority visibleWhen = "item.gov.weight_frame > 0 && item.gov.weight_frame <= 4" frameSource = item.gov.weight_frame enabledWhen = gov.can_home_priority onClick = government.spy_mission onRightClick = government.spy_mission_reverse tooltipSource = item.gov.detail }
+    }
+    windowBinding = {
+        name = country_theatres
+        widgetBinding = { name = my_theatres dataSource = theatre.my_rows itemTemplate = theatre_entry clipHorizontal = no }
+        widgetBinding = { name = allied_theatres dataSource = theatre.allied_rows itemTemplate = theatre_entry clipHorizontal = no }
+        widgetBinding = { name = country_icon path = selected_theatre/country_icon spriteSource = theatre.flag visibleWhen = theatre.flag.available }
+        widgetBinding = { name = land_stance_icon path = selected_theatre/land_stance_icon visibleWhen = theatre.selected }
+        widgetBinding = { name = air_stance_icon path = selected_theatre/air_stance_icon visibleWhen = theatre.selected }
+        widgetBinding = { name = naval_stance_icon path = selected_theatre/naval_stance_icon visibleWhen = theatre.selected }
+        widgetBinding = { name = forces path = selected_theatre/forces visibleWhen = no }
+        repeatBinding = {
+            name = theatre.force_cells template = theatre_force_cell dataSource = theatre.force_summary
+            startPosition = theatre_force_origin stepPosition = theatre_force_step endPosition = theatre_force_end
+            visibleWhen = theatre.selected
+        }
+    }
+    windowBinding = {
+        name = theatre_entry
+        widgetBinding = { name = title textSource = item.theatre.row_name localized = no wrap = no truncateText = yes tooltipSource = item.theatre.row_name }
+        widgetBinding = { name = country_icon spriteSource = item.theatre.flag visibleWhen = item.theatre.flag.available }
+    }
+    windowBinding = {
+        name = swm_window
+        widgetBinding = { name = listbox_countries dataSource = swm.countries itemTemplate = swm_list_entry }
+    }
+    windowBinding = {
+        name = swm_list_entry
+        widgetBinding = { name = background_button_present visibleWhen = item.swm.present }
+        widgetBinding = { name = background_button_past visibleWhen = "!item.swm.present" }
+        widgetBinding = { name = country textSource = item.swm.country localized = no }
+        widgetBinding = { name = date_begin textSource = item.swm.begin localized = no }
+        widgetBinding = { name = date_end textSource = item.swm.end localized = no }
+        widgetBinding = { name = country_flag spriteSource = item.swm.flag visibleWhen = item.swm.flag.available }
+    }
+}

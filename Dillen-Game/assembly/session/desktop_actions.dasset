@@ -1,0 +1,62 @@
+presentation_asset = {
+    name = dillen.assembly.session.desktop_actions
+    kind = gui_action_binding
+    content = {
+        action = { name = desktop.preload phase = click host = preload }
+        action = { name = desktop.start phase = click sequence = {
+            step = app.start step = session.refresh step = desktop.preload step = session.refresh
+        } }
+        action = { name = desktop.select_bookmark phase = click list = bookmarks_list local = set_values
+            event_source = list source_widget = bookmark requires_current = yes condition = "app.start_page && app.bookmarks"
+            parameter = { name = set.start.bookmark value = "$list_item_id" }
+            parameter = { name = set.start.date value = "$item:date" }
+            parameter = { name = set.start.tag value = "$item:tag" }
+            parameter = { name = set.start.selected_country value = "" }
+        }
+        action = { name = app.start_bookmark phase = click list = bookmarks_list sequence = {
+            step = desktop.select_bookmark step = app.start_preview
+        } }
+        action = { name = desktop.pick_country phase = click sequence = {
+            step = session.refresh step = desktop.accept_owner
+        } }
+        action = { name = desktop.accept_owner phase = click requires_current = yes context_subject = selected_province
+            condition = "app.start_page && start.display.preview_ready && start.map_owner.available"
+            sequence = { step = start.map_country }
+        }
+        action = { name = desktop.pick_province phase = click condition = app.command sequence = {
+            step = military.deselect step = session.refresh step = production.placement.pick
+        } }
+        action = { name = desktop.console phase = click local = toggle_value
+            parameter = { name = target value = app.console }
+        }
+        action = { name = desktop.dismiss_status phase = click local = set_value
+            parameter = { name = target value = desktop.status } parameter = { name = value value = "" }
+            parameter = { name = type value = string }
+        }
+        action = { name = desktop.recover_publication phase = click sequence = {
+            step = desktop.recover_navigation step = desktop.dismiss_status
+        } }
+        action = { name = desktop.recover_navigation phase = click local = set_values
+            parameter = { name = set.app.panel value = none }
+            parameter = { name = set.province.open value = no }
+        }
+        action = { name = desktop.confirm_overwrite phase = click sequence = {
+            step = desktop.dismiss_status step = app.save_confirm
+        } }
+        action = { name = desktop.cancel_overwrite phase = click sequence = {
+            step = desktop.dismiss_status step = app.save_cancel
+        } }
+        action = { name = desktop.diplomacy phase = click sequence = { step = app.diplomacy step = diplomacy.selection.refresh } }
+        action = { name = desktop.research phase = click sequence = { step = app.research step = panel.tech } }
+        action = { name = desktop.politics phase = click sequence = { step = app.politics step = session.refresh step = panel.politics } }
+        action = { name = desktop.espionage phase = click sequence = { step = app.espionage step = session.refresh step = panel.intelligence } }
+        action = { name = desktop.theatre phase = click sequence = { step = app.theatre step = panel.theatre } }
+        action = { name = desktop.statistics phase = click sequence = { step = app.statistics step = panel.statistics } }
+        action = { name = desktop.war_statistics phase = click sequence = { step = app.war_statistics step = panel.war_statistics } }
+        action = { name = desktop.close_research phase = click sequence = { step = economy.research_close step = app.close_panel } }
+        action = { name = desktop.close_government phase = click sequence = { step = government.close step = app.close_panel } }
+        action = { name = desktop.close_theatre phase = click sequence = { step = theatre.close step = app.close_panel } }
+        action = { name = desktop.close_statistics phase = click sequence = { step = ledger.close step = app.close_panel } }
+        action = { name = desktop.close_war_statistics phase = click sequence = { step = swm.close step = app.close_panel } }
+    }
+}

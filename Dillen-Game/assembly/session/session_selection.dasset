@@ -1,0 +1,64 @@
+presentation_asset = {
+    name = dillen.assembly.session.selection kind = gui_query_binding
+    queries = {
+        query = { name = start.bookmark_detail subject = world result = expression cardinality = zero_or_one missing = empty
+            context_input = { name = date kind = string }
+            scope = { root = static_definition_type definition_type = dillen.assembly.bookmark name = bookmark
+                filters = { compare = { left = { field = { source = static_definition name = date } } op = eq right = { input = date } } }
+            }
+            expression = { definition_fields = { target = { scope_value = bookmark } } }
+        }
+        query = { name = start.default subject = world result = expression cardinality = exactly_one missing = fault
+            scope = { root = static_definition_type definition_type = dillen.assembly.bookmark name = bookmark
+                filters = { compare = { left = { field = { source = static_definition name = position } } op = eq right = 0 } }
+            }
+            expression = { object = {
+                field = { name = date value = { field = { source = static_definition name = date context = bookmark } } }
+                field = { name = tag value = { aggregate = { reduce = require_one missing = fault
+                    scope = { root = collection name = recommendation collection = { field = { source = static_definition name = countries context = bookmark } }
+                        filters = { compare = { left = { object_get = { object = { scope_value = recommendation } key = key value_kind = integer } } op = eq right = 0 } }
+                    }
+                    value = { object_get = { object = { scope_value = recommendation } key = value value_kind = string } }
+                } } }
+            } }
+        }
+        query = { name = start.selected subject = world result = expression cardinality = zero_or_one missing = empty
+            context_input = { name = tag kind = string }
+            scope = { root = entity_type type = dillen.country name = country
+                filters = {
+                    compare = { left = { field = { source = component component = dillen.country.identity name = source_tag } } op = eq right = { input = tag } }
+                    compare = { left = { field = { source = component component = dillen.country.lifecycle name = active } } op = eq right = yes }
+                }
+            }
+            expression = { scope_value = country }
+        }
+        query = { name = start.recommended subject = world result = expression cardinality = many missing = fault
+            context_input = { name = date kind = string }
+            scopes = {
+                scope = { root = static_definition_type definition_type = dillen.assembly.bookmark name = bookmark
+                    filters = { compare = { left = { field = { source = static_definition name = date } } op = eq right = { input = date } } }
+                }
+                scope = { root = collection name = recommendation collection = { field = { source = static_definition name = countries context = bookmark } } }
+                scope = { root = entity_type type = dillen.country name = country
+                    filters = { compare = { left = { field = { source = component component = dillen.country.identity name = source_tag } }
+                        op = eq right = { object_get = { object = { scope_value = recommendation } key = value value_kind = string } }
+                    } }
+                }
+            }
+            expression = { object = {
+                field = { name = reference value = { scope_value = country } }
+                field = { name = tag value = { field = { source = component component = dillen.country.identity name = source_tag context = country } } }
+                field = { name = position value = { object_get = { object = { scope_value = recommendation } key = key value_kind = integer } } }
+                field = { name = active value = { field = { source = component component = dillen.country.lifecycle name = active context = country } } }
+            } }
+        }
+    }
+    content = {
+        input = { query = start.bookmark_detail name = date data = start.date }
+        projection = { query = start.bookmark_detail field = { name = title_key path = title } field = { name = description_key path = description } }
+        input = { query = start.selected name = tag data = start.tag }
+        input = { query = start.recommended name = date data = start.date }
+        projection = { query = start.default field = { name = date path = date } field = { name = tag path = tag } }
+        projection = { query = start.recommended rows = results row_key = reference }
+    }
+}

@@ -1,0 +1,12 @@
+presentation_asset = {
+    name = dillen.assembly.session.desktop_resources
+    kind = gui_resource_binding
+    content = {
+        resource = { name = desktop.selected_flag
+            candidate = { kind = texture source = start.tag prefix = gfx/flags/ suffix = .tga source_leaf = yes }
+        }
+        resource = { name = desktop.head_of_state_portrait
+            candidate = { kind = texture source = start.head_of_state_picture prefix = gfx/pictures/portraits/ suffix = .tga source_leaf = yes }
+        }
+    }
+}

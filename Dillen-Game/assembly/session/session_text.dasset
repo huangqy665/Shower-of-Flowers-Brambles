@@ -1,0 +1,26 @@
+presentation_asset = {
+    name = dillen.assembly.session.text
+    kind = gui_text_binding
+    content = {
+        format = { name = session.date.year_text source = session.date.year suffix = "." }
+        format = { name = session.date.month_text source = session.date.month suffix = "." }
+        format = { name = session.date.day_text source = session.date.day suffix = " " }
+        format = { name = session.date.unit_text source = session.date.unit suffix = ":00" }
+        join = { name = app.date part = { source = session.date.year_text } part = { source = session.date.month_text } part = { source = session.date.day_text } part = { source = session.date.unit_text } }
+        text = { name = app.player_name key_source = session.player_tag }
+        join = { name = session.world_description separator = " | " part = { source = app.date } part = { source = session.player_tag } }
+        text = { name = name list = start.countries key_source = tag }
+        text = { name = title list = start.bookmarks key_source = title_key }
+        text = { name = text list = start.bookmarks key_source = description }
+        text = { name = name list = start.recommended key_source = tag }
+        text = { name = start.country_title key_source = start.tag }
+        text = { name = start.title key_source = start.bookmark_detail.title_key }
+        text = { name = start.description key_source = start.bookmark_detail.description_key }
+        text = { name = start.connected key = CONNECTED }
+        text = { name = start.player_name key = FE_PLAYER }
+        text = { name = start.joined key = PLR_CONNECT token = { name = NAME source = start.player_name } }
+        join = { name = start.caption separator = "" part = { source = start.title_color } part = { source = start.title } part = { source = start.body_color } }
+        join = { name = start.introduction separator = "\n" part = { source = start.connected } part = { source = start.caption } part = { source = start.description } part = { source = start.joined } }
+        join = { name = start.heading separator = " " part = { source = start.date } part = { source = start.title } }
+    }
+}

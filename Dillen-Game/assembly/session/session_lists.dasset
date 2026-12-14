@@ -1,0 +1,8 @@
+presentation_asset = {
+    name = dillen.assembly.session.lists kind = gui_list_binding
+    content = {
+        view = { name = start.bookmark_rows source = start.bookmarks sort = { field = position direction = ascending } }
+        view = { name = start.recommended_rows source = start.recommended sort = { field = position direction = ascending } }
+        view = { name = start.country_rows source = start.countries sort = { field = tag direction = ascending } }
+    }
+}

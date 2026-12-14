@@ -1,0 +1,55 @@
+presentation_asset = {
+    name = dillen.assembly.session.transitions kind = gui_action_binding
+    content = {
+        action = { name = session.refresh phase = click host = refresh }
+        action = { name = start.selection_ready phase = click local = set_values
+            parameter = { name = set.app.start_page value = yes }
+            parameter = { name = set.app.menu value = yes }
+            parameter = { name = set.app.world value = no }
+            parameter = { name = set.map.mode value = political }
+            parameter = { name = set.app.screen value = selection }
+            parameter = { name = set.app.paused value = yes }
+            parameter = { name = set.province.open value = no }
+            parameter = { name = set.province.selected_source_id value = 0 }
+            parameter = { name = set.military.selected value = 0 }
+            parameter = { name = set.military.battle.selected value = 0 }
+            parameter = { name = set.military.attach_open value = no }
+            parameter = { name = set.military.leader_open value = no }
+            parameter = { name = set.map.focus_source_id value = 0 }
+        }
+        action = { name = start.world_ready phase = click local = set_values
+            parameter = { name = set.app.start_page value = no }
+            parameter = { name = set.app.menu value = no }
+            parameter = { name = set.app.world value = yes }
+            parameter = { name = set.app.screen value = world }
+            parameter = { name = set.app.panel value = none }
+            parameter = { name = set.province.open value = no }
+            parameter = { name = set.province.selected_source_id value = 0 }
+            parameter = { name = set.military.selected value = 0 }
+            parameter = { name = set.military.battle.selected value = 0 }
+            parameter = { name = set.military.attach_open value = no }
+            parameter = { name = set.military.leader_open value = no }
+            parameter = { name = set.map.focus_source_id value = 0 }
+        }
+        action = { name = app.start_setup phase = click sequence = {
+            step = start.select_world step = session.refresh step = start.selection_ready
+        } }
+        action = { name = app.start_preview phase = click sequence = {
+            step = start.select_world step = session.refresh step = start.selection_ready
+        } }
+        action = { name = start.select_bookmark phase = click local = select_item list = start.bookmarks
+            parameter = { name = target value = start.bookmark }
+            parameter = { name = set.start.date value = "$item:date" }
+            parameter = { name = set.start.tag value = "$item:tag" }
+        }
+        action = { name = app.start_bookmark phase = click list = start.bookmarks sequence = {
+            step = start.select_bookmark step = start.select_world step = session.refresh step = start.selection_ready
+        } }
+        action = { name = app.start phase = click condition = "start.selected.available" sequence = {
+            step = start.begin step = session.refresh step = start.initialize_player step = session.refresh step = start.world_ready
+        } }
+        action = { name = console.start phase = click sequence = {
+            step = start.select_world step = session.refresh step = app.start
+        } }
+    }
+}
