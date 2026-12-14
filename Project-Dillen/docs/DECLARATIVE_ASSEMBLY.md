@@ -140,7 +140,7 @@ content = {
 }
 ```
 
-通过现有 CSV Catalog 的查询回调取得文本；不另读 CSV、不修改原文。只接受数值精度、截断／就近显示、前后缀及 `$TOKEN$` 替换。**不接受 scale、manpower_base_format 等数值业务换算**；单位转换和公式在上游 Query 中完成。缺值不补零；缺词条保留 missing，未绑定 token 保留原文并标记不可用。大整数不先转 double，避免身份／精确读数丢失。
+通过现有 CSV Catalog 的查询回调取得文本；不另读 CSV、不修改原文。接受数值精度、截断／就近显示、前后缀及 `$TOKEN$` 替换。2026-12-04 增加显式 `divisor`／`divisor_source`，让整数存储单位在最后显示时换算，避免提前经过 Decimal 导致精度丢失；不认识 manpower 等业务名称，也不改变权威数值。游戏公式仍由 Query 提供。缺值不补零；缺词条保留 missing，默认未绑定 token 保留原文并标记不可用。默认大整数不先转 double，避免身份／精确读数丢失。
 
 原生 `PieChartType`／`LineChartType` 是 GFX 资源，由 `iconType.spriteType` 引用，不新增政治／战争专用控件。图表 `valueSource` 指向既有列表：
 
@@ -150,6 +150,47 @@ content = {
 
 ## 6. 迁移与验收边界
 
+本节保留 2026-12-03 接口批次的边界。2026-12-04 的正式内容迁移入口为 `Dillen-Game/assembly/game.dsession`；各领域的迁移清单及本轮测试结果另见该目录说明和游戏开发概览，不沿用本节的旧验收数字。
+
 这些能力使旧装配层的参数拼 IR、结构列表构造、宿主动作分支、政治图表私绘等不再是必需接口；但**并未自动将旧业务 C++ 翻译成专语**。旧 `status_readouts` 中的人力计算、外交及生产组合命令、国旗／图片／标签策略和交互目录仍应在下一步逐项改写或挂接现有声明。不能把本文件的新绑定形式直接当作旧资产已全部消费。
 
 没有恢复 `apps`，没有修改 GUI／GFX／本地化及 OpenHOI3／逆向目录。下一阶段才以正式 Dillen 内容复用这些通路，恢复同一正式游戏窗口；本轮接口回归和 GPU smoke 不等同于真实国家、完整菜单或完整玩法验收。
+
+## 7. 正式内容迁移使用的通用约束
+
+- Query 的 `subject_type` 只用于 `subject=entity`，编译时检查 Catalog、求值时检查实际实体。没有 Scope 链的标量 expression 沿用原有 `subject` 上下文；一旦声明 Scope 链，链中的具名上下文必须显式命名，`subject_type` 不为它创建别名。
+- 多个 Query 的 `input.data`／`input.list` 引用同批 Query 输出时，按依赖图读取原始类型化值，而不是把 Reference 或 Object 绕经显示字符串。环路拒绝，整批共享预算；没有输入的前提不等于一个成功的空值。
+- `gui_subject_binding` 以 `subject={name=... query=... field=... row_source=...}` 从真实 Query 引用建立主体，或以多个 `candidate` 声明 Missing／Empty 时的回退顺序；`source` 只能引用另一已声明主体。主体与 Query 在同一依赖图中求值，Fault／预算错误不能回退；命令读取 `Subjects()`，已声明但缺失的主体不能用外部同名值冒充。
+- `projection.field.definition_source` 支持 `virtual_path`、`source_name`、`line`、`column`，`path` 必须指向真实 Static Definition 引用。调用方传入同一会话静态注册表；缺注册表或无效引用不能伪造出处。原文排序可以用这些字段，不依靠哈希 ID 排序冒充源顺序。
+- 整数加减乘、min/max 和整数 sum 保持 int64 精度并检查溢出；除法等仍遵从现有 Decimal 语义。`calendar_decode` 解码声明的绝对单位及月长；不是新加某款游戏日历。
+- `gui_list_binding` 负责稳定 ID 合并、树形展开、过滤和排序；列表转换不改变权威数据。内容选择的列名／方向也须由显式来源提供，不能在 C++ 识别统计页号。
+- `gui_resource_binding` 按声明候选顺序解析资源。`exact_frames`／`min_frames` 校验 sprite 元数据，`source_leaf=yes` 限制外部名称为安全文件基名，`kind=position` 要求实际 GUI 名称及有限坐标。简单字符串解析器不能冒充已取得帧数／位置；缺资源公开 unavailable，不画替代图案。
+- `gui_text_binding` 继续调用既有本地化目录。`notation=general` 的 precision 是有效数字，固定小数和罗马数字也是通用显示选择；实际单位换算、百分比及游戏公式写在 Query。按稳定父行关联的 join 可汇总稀疏文本，避免将几百个固定效果列塞进 C++。
+- general 默认仍完整显示 Integer；需要将整数也按有效位格式化时必须声明 `integer_mode=precision`。`divisor` 与 `divisor_source` 互斥、须有限且非零，不用于罗马数字。`fallback_source`、`key_echo_missing`、`token_mode=first`、`no_token_source` 显式保留原界面的翻译回退和首项替换；错误类型与上游 Fault 不被回退吞掉。join 的 `part.optional=yes` 只跳过 Missing／Empty／空串，不忽略 Fault。
+- 动作 `sequence={step=...}` 按声明顺序执行，循环或超出 256 步的组合拒绝，失败后不执行后续步。**客户端序列不是多事务原子提交**；必须原子的世界改动应合并进同一 Context Effect。`host=refresh` 等宿主回调需先完成声明发布，再执行读取它的下一步。
+- `condition`、`source_widget`、`event_source` 只约束客户端入口，不替代权威资格重验。成功清理、最终拖动值和草案失效规则由内容动作组合表达。Query 在世界写入／重载之后必须重新发布。
+- `source_widget_source` 与字面 `source_widget` 互斥；它要求绑定列表，以唯一稳定行 ID 读取非空 String 后匹配实际控件名。重复／缺失行、错型或错误控件拒绝，不使用显示索引或全局键回退。
+- `requires_current=yes` 可让本地／宿主／序列入口也要求当前 Runtime、Catalog 和 Query 发布；附加 `context_subject` 必须是可用的声明主体。外部同名主体只能相同，不能替换缺失的声明主体。它不替代最终权威程序的条件检查。
+- `gui_invalidation_binding` 的 `world_changed` 在世界发布失效时执行声明的 reset／erase；`context_changed` 只在主体、Catalog、回滚／重载边界清状态，正常向前 tick 保留。相同 stamp 但不同 snapshot 且 publication 未前进也视作重载。主体求值、重置、依赖本地值的 Query 按依赖图排序；空 List 重置不是空 String。
+- `preview_asset` 在独立写时复制世界执行同一冻结程序并发布预演 Query；不按滑块或型号参数生成新 IR，不提交正式世界，也不能将预演结果用于绕开正式提交重验。
+- `gui_console_binding` 把已经由控制台分词的参数按声明类型写入本地状态并派发同一动作。错误类型／数量在派发前拒绝；`output_source` 只读取已有发布值，不另造游戏检查器。
+- `gui_condition_groups` 通过明确的 `source`、`subject_source` 使用原有条件组解析器；已知组但主体缺失为 false，未知表达式返回未处理以交回原条件系统。不推断事件主体等于玩家主体。
+- 通用存档操作可声明 `confirm_target`／`confirm_path_target`，宿主提供槽位存在性查询；确认必须匹配当前路径。存档写入仍由通用存储回调负责，不在引擎中写死游戏文件名。
+- `gui_binary_table` 按内容声明的定长记录、u32le 字段偏移和计数组读取二进制展示数据；绑定检查 SHA-256、文件／组／行预算和截断，发布只读取 `group_source` 选中的一组。回调必须在分配前执行文件上限检查。它不解析另一套文本语言，不认识地理连接类型；这些数值的含义仍由内容 Query 决定。
+- 本地 `toggle_list_item`／`upsert_list_item` 以稳定行 ID 或声明的 `match_field` 操作真实列表；重复身份、无效行及错型在改动前失败，不按显示索引冒充对象。嵌套树、pivot 及动态列排序仍由同一通用列表发布器处理。
+
+`gui_source` 中的 `guiData` 与布局共用已经验过摘要的文档和加载顺序。目录装载时验证初值，失败保留旧目录；`GuiAssetCatalog::CreateDataStore()` 生成独立的本地状态。宿主无需按面板列文件、重读源码或补默认值。
+
+绑定已有 ListBox 时，`widgetBinding = { name = … template = … }` 可指定原文里独立定义的行窗口，不必新造列表或抄写行坐标。行内的 `item.*` 条件和父窗口条件沿用同一套条件求值。行与打开后的交互面板从同一绑定取得标题、说明和本地化回调；列表身份不依赖翻译后的文字。
+
+`kind = localisation_csv` 在一个会话中唯一。`LocalisationCsvCatalog::LoadDeclared(assets, contentBase, message)` 从声明取得 `directory`、`load_order`、`exclusions` 和从 1 起算的 `text_column_one_based`；路径从显式内容根解析，不以进程工作目录猜游戏名。每份 CSV 使用顺序表里的编码，重复键沿用原有确定性覆盖规则，查到的文本保留文件、行与字节位置。GUI 可以共享同一目录，不必为每个面板加载一遍。
+
+这些声明适配器不拥有操作系统窗口。实际窗口阶段应复用它们和原 GUI/GFX，提供输入、资源元数据、文件读写、刷新、镜头及绘制回调；不能借宿主回调重新编写已迁出的国家选择、价格、外交或统计规则。
+
+## 桌面入口
+
+启用 GL 后，同一正式宿主增加 `--window --session <file>`。会话须声明唯一 `kind=desktop_view`：`content_root` 相对会话文件，`save_directory` 相对内容根；`initial_date` 选择初始预览，`startup_action` 初始化界面值，不隐含开始游戏。场景按 `window={name when}` 的声明顺序绘制，`group={when asset …}` 限制需要发布的查询；地图拾取与键盘快捷键按声明的 `pick`、`key` 路由。桌面服务只消费 GUI 数据、调度通用宿主动作并呈现已发布的世界，不在平台输入回调中访问正在初始化或变更的权威世界。
+
+`tick_enabled_when` 和 `tick_interval_source` 必须成对给出。播放仅在会话已开始、未暂停且条件为真时推进；窗口绘制帧数不决定模拟步数。后台任务独占会话，主线程只读取上次完整发布的数据，保存／重载与其他命令串行。
+
+若展示发布失败，窗口保留上一次完整的界面与地图，不允许从旧帧提交世界命令或自动走时。可用 `status_target` 显示原因，并将原生确认控件的动作声明为 `refresh_retry_action` 以重新读取；重读不重放已经提交的命令。

@@ -233,7 +233,7 @@ query = {
 
 性能边界沿用现有优化：共享不可变准备结果和已编译模板；不以每次 GUI 输入特化 IR；不为界面保留另一份全世界；查询缓存必须在相关写入后失效。没有测量前不承诺具体性能增益。
 
-## 7. 本次交付状态
+## 7. 首轮盘点状态
 
 - 完成旧装配职责与当前前端／连接器／宿主／展示接口的静态对照，列出 14 组职责及对应 OpenHOI3 入口。
 - 区分了可以直接写内容、已有声明未消费、实际通用接口缺口及旧实现本身未完成的机制。
@@ -261,3 +261,19 @@ query = {
 同一 `bin/Release/project-dillen.exe` 另外用两个不同 `.dsession` 启动并执行 status／quit，均返回 0；这只是通用宿主验证，不是正式游戏实机验收。构建日志 `build/frontend-test/dsl-gap-build.log`，回归日志 `build/frontend-test/dsl-gap-regression.log`，CLI 日志 `build/frontend-test/dsl-gap-session.log`。
 
 本批未修改游戏原文、GUI、GFX、本地化、OpenHOI3、逆向目录及保留的旧 apps；未提交 Git。用户已有删除／暂存内容保持不动。下一步是第 2 步职责迁移，不再重新搭建已验证的 Scope／事务／模板底座；A 与 D 项仍保留为实际工作，不因接口通过而注销。
+
+## 9. 第 2 步：旧职责的专语入口与验收边界（2026-12-06）
+
+入口是 `Dillen-Game/assembly/game.dsession`。按上文 M 编号查下表；旧文件、对应声明和未完成的原能力逐项列在 `Dillen-Game/assembly/README.md` 及各域 `migration.md`。这里区分「已迁入内容」「真实语料执行过」与「在正式窗口操作过」。
+
+| 原职责 | 实际声明目录（相对 `Dillen-Game/assembly`） | 接线边界 |
+| --- | --- | --- |
+| M01／M02／M14 启动、历史、书签、时钟、存读 | `game.dsession`、`session/` | 准备结果跨日期复用；世界初值及更新顺序走已有权威程序。菜单动作不另算业务日期。 |
+| M03／M04／M13 顶栏、省份、地图 | `topbar/`、`province/`、`map/` | 声明发布资源、控制主体、建筑及邻接行；地形后备与省份专图分开。镜头、标签、图层参数已从旧代码迁出，参数发布不是窗口绘制。 |
+| M05／M06 原生交互、外交 | `interactions/`、`diplomacy/` | 真实 Decision 与 Event 走已有 Context；外交展示、报价／预演与权威提交分开。缺原始输入的快照不自动生成、不当作可成交。 |
+| M07／M08／M09 工业、师设计、科研与领导力 | `production/`、`research/` | 本地草案与权威队列分开；控件资格查询复用冻结程序，显式缺库存不应使整张生产面板消失。 |
+| M10／M11／M12 政治谍报、运输与统计 | `government/`、`production/`、`diplomacy/`、`statistics/` | 复用已有生产者与命令。原来仅预览的法律／任职、未生产的损失时间序列等不扩成新玩法。 |
+
+通用层只处理类型化主体校验、按已登记 GUI 来源加载本地初值、查询／动作及事务。国家、程序身份、默认草案及资源名写在游戏内容中；不会因缺值选择某个国家、图片或数值代替。GUI 初值从同一已校验资源目录创建，每个会话获得独立数据；重新绑定失败不污染既有目录。
+
+复验用同一 Release 构建的 `native_interaction_panel_probe --assembly`（非仅 `--assembly-bind`）及已注册 CTest；输出与实测证据见根目录《project dillen游戏开发概览》本日记录。正式宿主开窗和输入／绘制闭环仍是第 3 步，不以资源解析或无窗口成功代替。
