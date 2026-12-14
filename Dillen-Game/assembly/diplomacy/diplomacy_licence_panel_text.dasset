@@ -1,0 +1,19 @@
+presentation_asset = {
+    name = dillen.assembly.diplomacy.licence_panel_text
+    kind = gui_text_binding
+    content = {
+        text = { name = licence.panel.none key = BUYLICENCENONE }
+        text = { name = licence.panel.type key_source = licence.panel.chosen.key }
+        format = { name = licence.panel.pay source = licence.panel.chosen.fee precision = 1 rounding = truncate }
+        text = { name = licence.panel.terms key = BUYLICENCENEWDESC
+            token = { name = RUNS source = licence.draft.parallel }
+            token = { name = NUM source = licence.draft.serial }
+            token = { name = TYPE source = licence.panel.type }
+            token = { name = PAY source = licence.panel.pay }
+        }
+        format = { name = licence.panel.description source = licence.draft.serial prefix_source = licence.panel.none suffix_source = licence.panel.terms
+            variant = { condition = "licence.panel.chosen.available" text = "" prefix = "" }
+            variant = { condition = yes text = "" suffix = "" }
+        }
+    }
+}

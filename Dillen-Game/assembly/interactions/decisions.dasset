@@ -1,0 +1,12 @@
+presentation_asset = {
+    name = dillen.assembly.interactions.decisions kind = gui_interaction_binding
+    properties = {
+        content_type = game.decision_text namespace = dillen.decisions
+        list = player.decisions.rows subject_role = player role.world = world
+        data_prefix = item window = diplomatic_decision_entry
+        choice_list = player.decisions.rows choice_source = item.options
+        choice_action = player.decisions.submit direct_submit_widget = select_button
+        submit_without_choice = yes visibility_predicate = potential inspect_disabled = yes
+        title_suffix = _title description_suffix = _desc
+    }
+}

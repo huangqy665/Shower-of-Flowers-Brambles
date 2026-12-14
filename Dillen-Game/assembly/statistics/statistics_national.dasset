@@ -1,0 +1,48 @@
+presentation_asset = {
+    name = dillen.assembly.statistics.national
+    kind = gui_query_binding
+    properties = { subject_role = country }
+    queries = {
+        query = {
+            name = ledger.countries subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip
+            scopes = {
+                scope = { root = subject name = subject }
+                scope = { root = entity_type name = country type = dillen.country where = { exists = { scope = { root = named name = owned context = country steps = { relation = { type = dillen.country.owns_region direction = outgoing } } } } } }
+            }
+            expression = { object = { field = { name = id value = { scope_value = country } } field = { name = country value = { field = { source = component component = dillen.country.identity name = source_tag context = country } } } field = { name = text_selector value = 0 } } }
+        }
+        query = {
+            name = ledger.factions subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip
+            scopes = {
+                scope = { root = subject name = subject }
+                scope = { root = entity_type name = country type = dillen.country where = { exists = { scope = { root = named name = owned context = country steps = { relation = { type = dillen.country.owns_region direction = outgoing } } } } } }
+            }
+            expression = { object = { field = { name = id value = { scope_value = country } } field = { name = faction value = { aggregate = { scope = { root = named name = faction context = country steps = { relation = { type = dillen.country.in_faction direction = outgoing } } } reduce = require_one missing = fault value = { field = { source = component component = dillen.faction.identity name = identifier context = faction } } } } } field = { name = text_selector value = 0 } } }
+        }
+        query = {
+            name = ledger.victory_points subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip
+            scopes = {
+                scope = { root = subject name = subject }
+                scope = { root = entity_type name = country type = dillen.country where = { and = { predicate = { exists = { scope = { root = named name = owned context = country steps = { relation = { type = dillen.country.owns_region direction = outgoing } } } } } predicate = { all = { scope = { root = named name = controlled context = country steps = { relation = { type = dillen.country.controls_region direction = outgoing } } } predicate = { or = { predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.map.base_values name = amounts context = controlled } } key = points } } op = eq right = yes } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.source.initialization name = history context = controlled } } key = "path" value_kind = string default = "" } } op = ne right = "" } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.source.initialization name = history context = controlled } } key = "fields" value_kind = object default = { object = {  } } } } key = "points" value_kind = object default = { object = {  } } } } key = "status" value_kind = string default = "" } } op = eq right = "missing" } } } } } } } } } } }
+            }
+            expression = { object = { field = { name = id value = { scope_value = country } } field = { name = points value = { aggregate = { scope = { root = named name = controlled context = country steps = { relation = { type = dillen.country.controls_region direction = outgoing } } } reduce = sum missing = skip value = { decimal_member = { object = { field = { source = component component = dillen.map.base_values name = amounts context = controlled } } key = "points" } } } } } } }
+        }
+    }
+    content = {
+        projection = { query = ledger.countries rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = country path = country }
+            field = { name = text_selector path = text_selector }
+        }
+        projection = { query = ledger.factions rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = faction.faction path = faction }
+            field = { name = faction.text_selector path = text_selector }
+        }
+        projection = { query = ledger.victory_points rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = vp.points path = points }
+        }
+
+    }
+}

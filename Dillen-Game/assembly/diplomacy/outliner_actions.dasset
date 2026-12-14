@@ -1,0 +1,148 @@
+presentation_asset = {
+    name = dillen.assembly.diplomacy.outliner_actions
+    kind = gui_action_binding
+    content = {
+        action = {
+            name = outliner.toggle phase = click event_source = widget source_widget = topbar_outlinerbutton
+            condition = "app.command && app.panel == 'none' && !app.menu && !app.console && !event.open && !app.overwrite && !notices.current.available && desktop.status == ''"
+            dispatch = {
+                case = { when = "outliner.open_frame == 1" step = outliner.toggle.on }
+                otherwise = outliner.toggle.off
+            }
+        }
+        action = { name = outliner.toggle.on phase = click local = set_values parameter = { name = set.outliner.open_frame value = 2 } }
+        action = { name = outliner.toggle.off phase = click local = set_values parameter = { name = set.outliner.open_frame value = 1 } }
+        action = {
+            name = outliner.toggle.landcombat phase = click event_source = widget source_widget = outliner_view_landcombat
+            condition = "app.command && app.panel == 'none' && !app.menu && !app.console && !event.open && !app.overwrite && !notices.current.available && desktop.status == '' && outliner.open_frame == 2"
+            dispatch = {
+                case = { when = "outliner.landcombat_frame == 1" step = outliner.toggle.landcombat.on }
+                otherwise = outliner.toggle.landcombat.off
+            }
+        }
+        action = { name = outliner.toggle.landcombat.on phase = click local = set_values parameter = { name = set.outliner.landcombat_frame value = 2 } }
+        action = { name = outliner.toggle.landcombat.off phase = click local = set_values parameter = { name = set.outliner.landcombat_frame value = 1 } }
+        action = {
+            name = outliner.toggle.navalcombat phase = click event_source = widget source_widget = outliner_view_navalcombat
+            condition = "app.command && app.panel == 'none' && !app.menu && !app.console && !event.open && !app.overwrite && !notices.current.available && desktop.status == '' && outliner.open_frame == 2"
+            dispatch = {
+                case = { when = "outliner.navalcombat_frame == 1" step = outliner.toggle.navalcombat.on }
+                otherwise = outliner.toggle.navalcombat.off
+            }
+        }
+        action = { name = outliner.toggle.navalcombat.on phase = click local = set_values parameter = { name = set.outliner.navalcombat_frame value = 2 } }
+        action = { name = outliner.toggle.navalcombat.off phase = click local = set_values parameter = { name = set.outliner.navalcombat_frame value = 1 } }
+        action = {
+            name = outliner.toggle.aircombat phase = click event_source = widget source_widget = outliner_view_aircombat
+            condition = "app.command && app.panel == 'none' && !app.menu && !app.console && !event.open && !app.overwrite && !notices.current.available && desktop.status == '' && outliner.open_frame == 2"
+            dispatch = {
+                case = { when = "outliner.aircombat_frame == 1" step = outliner.toggle.aircombat.on }
+                otherwise = outliner.toggle.aircombat.off
+            }
+        }
+        action = { name = outliner.toggle.aircombat.on phase = click local = set_values parameter = { name = set.outliner.aircombat_frame value = 2 } }
+        action = { name = outliner.toggle.aircombat.off phase = click local = set_values parameter = { name = set.outliner.aircombat_frame value = 1 } }
+        action = {
+            name = outliner.toggle.landunits phase = click event_source = widget source_widget = outliner_view_landunits
+            condition = "app.command && app.panel == 'none' && !app.menu && !app.console && !event.open && !app.overwrite && !notices.current.available && desktop.status == '' && outliner.open_frame == 2"
+            dispatch = {
+                case = { when = "outliner.landunits_frame == 1" step = outliner.toggle.landunits.on }
+                otherwise = outliner.toggle.landunits.off
+            }
+        }
+        action = { name = outliner.toggle.landunits.on phase = click local = set_values parameter = { name = set.outliner.landunits_frame value = 2 } }
+        action = { name = outliner.toggle.landunits.off phase = click local = set_values parameter = { name = set.outliner.landunits_frame value = 1 } }
+        action = {
+            name = outliner.toggle.navalunits phase = click event_source = widget source_widget = outliner_view_navalunits
+            condition = "app.command && app.panel == 'none' && !app.menu && !app.console && !event.open && !app.overwrite && !notices.current.available && desktop.status == '' && outliner.open_frame == 2"
+            dispatch = {
+                case = { when = "outliner.navalunits_frame == 1" step = outliner.toggle.navalunits.on }
+                otherwise = outliner.toggle.navalunits.off
+            }
+        }
+        action = { name = outliner.toggle.navalunits.on phase = click local = set_values parameter = { name = set.outliner.navalunits_frame value = 2 } }
+        action = { name = outliner.toggle.navalunits.off phase = click local = set_values parameter = { name = set.outliner.navalunits_frame value = 1 } }
+        action = {
+            name = outliner.toggle.airunits phase = click event_source = widget source_widget = outliner_view_airunits
+            condition = "app.command && app.panel == 'none' && !app.menu && !app.console && !event.open && !app.overwrite && !notices.current.available && desktop.status == '' && outliner.open_frame == 2"
+            dispatch = {
+                case = { when = "outliner.airunits_frame == 1" step = outliner.toggle.airunits.on }
+                otherwise = outliner.toggle.airunits.off
+            }
+        }
+        action = { name = outliner.toggle.airunits.on phase = click local = set_values parameter = { name = set.outliner.airunits_frame value = 2 } }
+        action = { name = outliner.toggle.airunits.off phase = click local = set_values parameter = { name = set.outliner.airunits_frame value = 1 } }
+        action = {
+            name = outliner.toggle.provinces phase = click event_source = widget source_widget = outliner_view_provinces
+            condition = "app.command && app.panel == 'none' && !app.menu && !app.console && !event.open && !app.overwrite && !notices.current.available && desktop.status == '' && outliner.open_frame == 2"
+            dispatch = {
+                case = { when = "outliner.provinces_frame == 1" step = outliner.toggle.provinces.on }
+                otherwise = outliner.toggle.provinces.off
+            }
+        }
+        action = { name = outliner.toggle.provinces.on phase = click local = set_values parameter = { name = set.outliner.provinces_frame value = 2 } }
+        action = { name = outliner.toggle.provinces.off phase = click local = set_values parameter = { name = set.outliner.provinces_frame value = 1 } }
+        action = {
+            name = outliner.expand phase = click list = outliner_list event_source = list requires_current = yes context_subject = player
+            condition = "app.command && app.panel == 'none' && !app.menu && !app.console && !event.open && !app.overwrite && !notices.current.available && desktop.status == '' && outliner.open_frame == 2"
+            dispatch = {
+                case = { when = "item.row_type == 'unit' && item.branches > 0" step = outliner.toggle_branch }
+            }
+        }
+        action = {
+            name = outliner.toggle_branch phase = click list = outliner_list local = toggle_list_item
+            parameter = { name = target value = outliner.expanded }
+            parameter = { name = match_field value = unit_id }
+        }
+        action = {
+            name = outliner.choose phase = click list = outliner_list event_source = list requires_current = yes context_subject = player
+            condition = "app.command && app.panel == 'none' && !app.menu && !app.console && !event.open && !app.overwrite && !notices.current.available && desktop.status == '' && outliner.open_frame == 2"
+            dispatch = {
+                case = { when = "item.row_type == 'unit' && item.source_id > 0" step = outliner.select_located }
+                case = { when = "item.row_type == 'unit'" step = outliner.select }
+                case = { when = "item.row_type == 'battle' && item.section == 1 && item.source_id > 0" step = outliner.land_battle }
+                case = { when = "item.row_type == 'battle' && item.section != 1 && item.source_id > 0" step = outliner.battle }
+                case = { when = "item.row_type == 'province' && item.source_id > 0" step = outliner.province }
+            }
+        }
+        action = {
+            name = outliner.select_located phase = click list = outliner_list
+            sequence = { step = outliner.select step = outliner.focus_unit }
+        }
+        action = {
+            name = outliner.focus_unit phase = click list = outliner_list local = set_values
+            parameter = { name = set.map.focus_source_id value = "$item:source_id" }
+        }
+        action = {
+            name = outliner.select phase = click list = outliner_list local = set_values
+            parameter = { name = set.military.selected value = "$item:unit_id" }
+            parameter = { name = set.military.battle.selected value = 0 }
+            parameter = { name = set.military.multi value = no }
+            parameter = { name = set.military.attach_open value = no }
+            parameter = { name = set.military.leader_open value = no }
+            parameter = { name = set.province.open value = no }
+        }
+        action = {
+            name = outliner.battle phase = click list = outliner_list
+            sequence = { step = military.deselect step = outliner.focus }
+        }
+        action = {
+            name = outliner.land_battle phase = click list = outliner_list
+            sequence = { step = outliner.battle step = outliner.inspect_battle }
+        }
+        action = {
+            name = outliner.inspect_battle phase = click list = outliner_list local = set_values
+            parameter = { name = set.military.battle.selected value = "$list_item_id" }
+        }
+        action = {
+            name = outliner.province phase = click list = outliner_list
+            sequence = { step = military.deselect step = outliner.focus step = province.refresh step = province.publish_open }
+        }
+        action = {
+            name = outliner.focus phase = click list = outliner_list local = set_values
+            parameter = { name = set.map.focus_source_id value = "$item:source_id" }
+            parameter = { name = set.province.selected_source_id value = "$item:source_id" }
+            parameter = { name = set.province.open value = no }
+        }
+    }
+}

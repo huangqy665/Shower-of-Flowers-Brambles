@@ -1,0 +1,334 @@
+presentation_asset = {
+    name = dillen.assembly.government.home_values
+    kind = gui_query_binding
+    properties = { subject_role = player }
+    queries = {
+        query = {
+            name = gov.own_tag
+            subject = entity
+            subject_type = dillen.country
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            scopes = { scope = { root = subject name = subject required_entity_type = dillen.country } scope = { root = named name = country context = subject required_entity_type = dillen.country } }
+            expression = { field = { source = component component = dillen.country.identity name = source_tag context = country } }
+        }
+        query = {
+            name = gov.active
+            subject = entity
+            subject_type = dillen.country
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            scopes = { scope = { root = subject name = subject required_entity_type = dillen.country } scope = { root = named name = country context = subject required_entity_type = dillen.country } }
+            expression = { field = { source = component component = dillen.country.lifecycle name = active context = country } }
+        }
+        query = {
+            name = gov.free_raw
+            subject = entity
+            subject_type = dillen.country
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            scopes = {
+                scope = { root = subject name = subject required_entity_type = dillen.country } scope = { root = named name = country context = subject required_entity_type = dillen.country }
+                scope = {
+                    root = collection
+                    name = free
+                    collection = {
+                        list = { item = { object = { field = { name = value value = { decimal_member = { object = { field = { source = component component = dillen.country.stockpiles name = amounts context = country } } key = spies } } } } } }
+                    }
+                }
+                scope = {
+                    root = named
+                    name = valid_free
+                    context = free
+                    where = {
+                        and = {
+                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = free } key = value value_kind = object } } key = value value_kind = decimal } } op = gte right = 0.0 } }
+                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = free } key = value value_kind = object } } key = value value_kind = decimal } } op = lte right = 2147483647.0 } }
+                        }
+                    }
+                }
+            }
+            expression = { floor = { object_get = { object = { object_get = { object = { scope_value = free } key = value value_kind = object } } key = value value_kind = decimal } } }
+        }
+        query = {
+            name = gov.home_raw
+            subject = entity
+            subject_type = dillen.country
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            scopes = {
+                scope = { root = subject name = subject required_entity_type = dillen.country } scope = { root = named name = country context = subject required_entity_type = dillen.country }
+                scope = {
+                    root = collection
+                    name = home
+                    collection = {
+                        list = {
+                            item = {
+                                object = {
+                                    field = {
+                                        name = value
+                                        value = {
+                                            binary = {
+                                                left = { decimal_member = { object = { field = { source = component component = dillen.country.political_pools name = spy_placement context = country } } key = home_level_milli } }
+                                                op = div
+                                                right = 1000.0
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                scope = {
+                    root = named
+                    name = valid_home
+                    context = home
+                    where = {
+                        and = {
+                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = home } key = value value_kind = object } } key = value value_kind = decimal } } op = gte right = 0.0 } }
+                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = home } key = value value_kind = object } } key = value value_kind = decimal } } op = lte right = 2147483647.0 } }
+                        }
+                    }
+                }
+            }
+            expression = { floor = { object_get = { object = { object_get = { object = { scope_value = home } key = value value_kind = object } } key = value value_kind = decimal } } }
+        }
+        query = {
+            name = gov.has_home_priority
+            subject = entity
+            subject_type = dillen.country
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            scopes = {
+                scope = { root = subject name = subject required_entity_type = dillen.country } scope = { root = named name = country context = subject required_entity_type = dillen.country }
+                scope = {
+                    root = collection
+                    name = placement
+                    collection = { list = { item = { object = { field = { name = values value = { field = { source = component component = dillen.country.political_pools name = spy_placement context = country } } } } } } }
+                }
+                scope = {
+                    root = collection
+                    name = priority
+                    collection = {
+                        list = {
+                            item = {
+                                object = {
+                                    field = {
+                                        name = value
+                                        value = {
+                                            decimal_member = { object = { object_get = { object = { object_get = { object = { scope_value = placement } key = value value_kind = object } } key = values value_kind = object } } key = home_priority }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            expression = {
+                aggregate = {
+                    scope = {
+                        root = named
+                        name = valid_priority
+                        context = priority
+                        where = {
+                            and = {
+                                predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = priority } key = value value_kind = object } } key = value value_kind = decimal } } op = gte right = 0.0 } }
+                                predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = priority } key = value value_kind = object } } key = value value_kind = decimal } } op = lte right = 3.0 } }
+                                predicate = {
+                                    compare = {
+                                        left = { floor = { object_get = { object = { object_get = { object = { scope_value = priority } key = value value_kind = object } } key = value value_kind = decimal } } }
+                                        op = eq
+                                        right = { object_get = { object = { object_get = { object = { scope_value = priority } key = value value_kind = object } } key = value value_kind = decimal } }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    reduce = count
+                    missing = skip
+                }
+            }
+        }
+        query = {
+            name = gov.home_frame
+            subject = entity
+            subject_type = dillen.country
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            scopes = {
+                scope = { root = subject name = subject required_entity_type = dillen.country } scope = { root = named name = country context = subject required_entity_type = dillen.country }
+                scope = {
+                    root = collection
+                    name = placement
+                    collection = { list = { item = { object = { field = { name = values value = { field = { source = component component = dillen.country.political_pools name = spy_placement context = country } } } } } } }
+                }
+                scope = {
+                    root = collection
+                    name = priority
+                    collection = {
+                        list = {
+                            item = {
+                                object = {
+                                    field = {
+                                        name = value
+                                        value = {
+                                            decimal_member = { object = { object_get = { object = { object_get = { object = { scope_value = placement } key = value value_kind = object } } key = values value_kind = object } } key = home_priority }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                scope = {
+                    root = named
+                    name = valid_priority
+                    context = priority
+                    where = {
+                        and = {
+                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = priority } key = value value_kind = object } } key = value value_kind = decimal } } op = gte right = 0.0 } }
+                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = priority } key = value value_kind = object } } key = value value_kind = decimal } } op = lte right = 3.0 } }
+                            predicate = {
+                                compare = {
+                                    left = { floor = { object_get = { object = { object_get = { object = { scope_value = priority } key = value value_kind = object } } key = value value_kind = decimal } } }
+                                    op = eq
+                                    right = { object_get = { object = { object_get = { object = { scope_value = priority } key = value value_kind = object } } key = value value_kind = decimal } }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            expression = { binary = { left = { floor = { object_get = { object = { object_get = { object = { scope_value = priority } key = value value_kind = object } } key = value value_kind = decimal } } } op = add right = 1 } }
+        }
+        query = {
+            name = gov.has_foreign_priority
+            subject = entity
+            subject_type = dillen.country
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            scopes = {
+                scope = { root = subject name = subject required_entity_type = dillen.country } scope = { root = named name = country context = subject required_entity_type = dillen.country }
+                scope = {
+                    root = collection
+                    name = placement
+                    collection = { list = { item = { object = { field = { name = values value = { field = { source = component component = dillen.country.political_pools name = spy_placement context = country } } } } } } }
+                }
+            }
+            expression = {
+                aggregate = {
+                    scope = {
+                        root = named
+                        name = valid_foreign
+                        context = placement
+                        where = {
+                            and = {
+                                predicate = {
+                                    compare = {
+                                        left = {
+                                            object_get = { object = { object_get = { object = { object_get = { object = { scope_value = placement } key = value value_kind = object } } key = values value_kind = object } } key = mode value_kind = string }
+                                        }
+                                        op = eq
+                                        right = native_home_priorities
+                                    }
+                                }
+                                predicate = {
+                                    compare = {
+                                        left = {
+                                            decimal_member = { object = { object_get = { object = { object_get = { object = { scope_value = placement } key = value value_kind = object } } key = values value_kind = object } } key = foreign_priority }
+                                        }
+                                        op = eq
+                                        right = 0.0
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    reduce = count
+                    missing = skip
+                }
+            }
+        }
+        query = {
+            name = gov.foreign_frame
+            subject = entity
+            subject_type = dillen.country
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            scopes = {
+                scope = { root = subject name = subject required_entity_type = dillen.country } scope = { root = named name = country context = subject required_entity_type = dillen.country }
+                scope = {
+                    root = collection
+                    name = placement
+                    collection = { list = { item = { object = { field = { name = values value = { field = { source = component component = dillen.country.political_pools name = spy_placement context = country } } } } } } }
+                }
+                scope = {
+                    root = named
+                    name = valid_foreign
+                    context = placement
+                    where = {
+                        and = {
+                            predicate = {
+                                compare = {
+                                    left = {
+                                        object_get = { object = { object_get = { object = { object_get = { object = { scope_value = placement } key = value value_kind = object } } key = values value_kind = object } } key = mode value_kind = string }
+                                    }
+                                    op = eq
+                                    right = native_home_priorities
+                                }
+                            }
+                            predicate = {
+                                compare = {
+                                    left = {
+                                        decimal_member = { object = { object_get = { object = { object_get = { object = { scope_value = placement } key = value value_kind = object } } key = values value_kind = object } } key = foreign_priority }
+                                    }
+                                    op = eq
+                                    right = 0.0
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            expression = 1
+        }
+        query = {
+            name = gov.can_home_priority
+            subject = entity
+            subject_type = dillen.country
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            scopes = { scope = { root = subject name = subject required_entity_type = dillen.country } scope = { root = named name = country context = subject required_entity_type = dillen.country } }
+            expression = { context_condition = { namespace = dillen.assembly.government identity = cycle_home_priority subject = { scope_value = country } } }
+        }
+        query = {
+            name = gov.neutrality_raw
+            subject = entity
+            subject_type = dillen.country
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            scopes = {
+                scope = { root = subject name = subject required_entity_type = dillen.country } scope = { root = named name = country context = subject required_entity_type = dillen.country }
+                scope = {
+                    root = named
+                    name = known_neutrality
+                    context = country
+                    where = { compare = { left = { decimal_member = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = neutrality } } op = lte right = 0.0 } }
+                }
+            }
+            expression = 0
+        }
+    }
+}

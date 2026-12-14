@@ -1,0 +1,19 @@
+presentation_asset = {
+    name = dillen.assembly.statistics.theatre_actions
+    kind = gui_action_binding
+    content = {
+        action = {
+            name = theatre.build phase = click event_source = widget source_widget = build
+            requires_current = yes context_subject = country
+            condition = "app.command && app.panel == 'theatre' && statistics.panel == 'theatre' && theatre.own_hq && theatre.build_request.available"
+            sequence = { step = theatre.refresh step = theatre.place_orders step = theatre.refresh }
+        }
+        action = { name = theatre.refresh phase = click host = refresh }
+        action = {
+            name = theatre.place_orders phase = click program = dillen.assembly.theatre::build subject = player
+            requires_current = yes context_subject = country
+            condition = "app.command && theatre.own_hq && theatre.build_request.available"
+            input = { name = request query = theatre.build_request }
+        }
+    }
+}

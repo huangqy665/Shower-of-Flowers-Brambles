@@ -1,0 +1,21 @@
+presentation_asset = {
+    name = dillen.assembly.military.counter_text
+    kind = gui_text_binding
+    content = {
+        join = { name = figures list = military.counter_markers separator = " - "
+            part = { source = attack }
+            part = { source = defence }
+        }
+        join = { name = leader_name list = military.counter_markers
+            part = { source = commander_name }
+        }
+        format = { name = figures list = military.contact_markers source = intel prefix_source = attack suffix_source = defence
+            variant = { condition = "intel < 7" prefix = "" text = "? - ?" suffix = "" }
+            variant = { condition = yes text = " - " }
+        }
+        format = { name = leader_name list = military.contact_markers source = intel prefix_source = commander_name
+            variant = { condition = "intel < 5" prefix = "" text = "???" }
+            variant = { condition = yes text = "" }
+        }
+    }
+}

@@ -1,0 +1,174 @@
+source_layout = {
+    binding = {
+        name = game.assembly.production_join pattern = production_join_commands.txt content_type = game.commands
+        mode = document text_encoding = UTF-8
+        interaction = {
+            namespace = dillen.assembly.production_join item_path = command identity = field:id subject_type = dillen.country
+            context_role = { name = recipient entity_type = dillen.force.node cardinality = exactly_one missing = fault }
+            context_role = { name = site entity_type = dillen.map.region cardinality = exactly_one missing = fault }
+            subject_guard_component = dillen.country.lifecycle subject_guard_field = active
+            predicate = trigger predicate = carrier commit_predicate = trigger logical_all = and logical_any = or logical_not = not case_insensitive = yes
+        }
+        operator = {
+            name = owns_receiver role = predicate argument_type = boolean
+            predicate_body = { exists = {
+                scope = { root = current name = country required_entity_type = dillen.country }
+                predicate = { exists = {
+                    scope = { root = role role = recipient name = receiver }
+                    predicate = { and = {
+                        predicate = { exists = {
+                            scope = { root = named context = receiver name = holder steps = { relation = { type = dillen.country.force_node direction = incoming } } }
+                            predicate = { compare = { left = { scope_value = holder } op = eq right = { scope_value = country } } }
+                        } }
+                        predicate = { not = { predicate = { exists = {
+                            scope = { root = named context = receiver steps = { relation = { type = dillen.rebel.force_node direction = incoming } } }
+                        } } } }
+                        predicate = { exists = {
+                            scope = { root = role role = site name = province }
+                            predicate = { exists = {
+                                scope = { root = named context = receiver name = location steps = { relation = { type = dillen.force.location direction = outgoing } } }
+                                predicate = { compare = { left = { scope_value = location } op = eq right = { scope_value = province } } }
+                            } }
+                        } }
+                    } }
+                } }
+            } }
+        }
+        operator = {
+            name = formation_kind role = predicate argument_type = string
+            predicate_body = { exists = {
+                scope = { root = role role = recipient name = receiver }
+                predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = receiver } } op = eq right = "$argument" } }
+            } }
+        }
+        operator = {
+            name = land_formation role = predicate argument_type = boolean
+            predicate_body = { exists = {
+                scope = { root = role role = recipient name = receiver }
+                predicate = { exists = {
+                    scope = { root = static_definition_type definition_type = dillen.force.kind.definition name = level
+                        where = { compare = {
+                            left = { field = { source = static_definition name = source_key context = level } } op = eq
+                            right = { field = { source = component component = dillen.force.node name = kind context = receiver } }
+                        } }
+                    }
+                    predicate = { and = {
+                        predicate = { compare = { left = { field = { source = static_definition name = branch context = level } } op = eq right = land } }
+                        predicate = { compare = { left = { field = { source = static_definition name = source_key context = level } } op = ne right = regiment } }
+                    } }
+                } }
+            } }
+        }
+        operator = {
+            name = brigade_room role = predicate argument_type = boolean
+            predicate_body = { exists = {
+                scope = { root = current name = country required_entity_type = dillen.country where = { or = {
+                    predicate = { and = {
+                        predicate = { compare = { left = { field = { source = component component = dillen.country.technology name = catalog_ready context = country } } op = eq right = yes } }
+                        predicate = { compare = { left = { field = { source = component component = dillen.country.technology name = source_levels context = country } } op = eq right = { field = { source = component component = dillen.country.projects name = levels context = country } } } }
+                    } }
+                    predicate = { compare = { left = { field = { source = component component = dillen.country.projects name = technology_initialized context = country } } op = eq right = yes } }
+                } } }
+                predicate = { exists = {
+                    scope = { root = role role = recipient name = receiver }
+                    predicate = { compare = {
+                        left = { aggregate = {
+                            scope = { root = named context = receiver name = child steps = { relation = { type = dillen.force.parent direction = incoming } }
+                                where = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = child } } op = eq right = regiment } }
+                            }
+                            reduce = count missing = fault
+                        } }
+                        op = lt
+                        right = { floor = { binary = {
+                            left = 4.0 op = add
+                            right = { binary = {
+                                left = { aggregate = {
+                                    scope = { root = named context = country name = published where = { and = {
+                                predicate = { compare = { left = { field = { source = component component = dillen.country.technology name = catalog_ready context = country } } op = eq right = yes } }
+                                predicate = { compare = { left = { field = { source = component component = dillen.country.technology name = source_levels context = country } } op = eq right = { field = { source = component component = dillen.country.projects name = levels context = country } } } }
+                            } } }
+                                    reduce = sum missing = fault
+                                    value = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = division_size value_kind = decimal default = 0.0 } }
+                                } }
+                                op = add
+                                right = { aggregate = {
+                                    scope = { root = named context = country name = unpublished where = { not = { predicate = { and = {
+                                predicate = { compare = { left = { field = { source = component component = dillen.country.technology name = catalog_ready context = country } } op = eq right = yes } }
+                                predicate = { compare = { left = { field = { source = component component = dillen.country.technology name = source_levels context = country } } op = eq right = { field = { source = component component = dillen.country.projects name = levels context = country } } } }
+                            } } } } }
+                                    reduce = sum missing = fault
+                                    value = { aggregate = {
+                                        scope = { root = static_definition_type definition_type = dillen.technology.definition name = tech where = { compare = {
+                                            left = { object_get = {
+                                                object = { field = { source = component component = dillen.country.projects name = levels context = country } }
+                                                key = { field = { source = static_definition name = source_key context = tech } } value_kind = integer default = 0
+                                            } }
+                                            op = gt right = 0
+                                        } } }
+                                        reduce = sum missing = fault
+                                        value = { binary = {
+                                            left = { object_get = { object = { definition_fields = { target = { scope_value = tech } key = division_size numeric = decimal } } key = division_size value_kind = decimal default = 0.0 } }
+                                            op = mul
+                                            right = { object_get = {
+                                                object = { field = { source = component component = dillen.country.projects name = levels context = country } }
+                                                key = { field = { source = static_definition name = source_key context = tech } } value_kind = integer default = 0
+                                            } }
+                                        } }
+                                    } }
+                                } }
+                            } }
+                        } } }
+                    } }
+                } }
+            } }
+        }
+        operator = {
+            name = command_room role = predicate argument_type = boolean
+            predicate_body = { exists = {
+                scope = { root = role role = recipient name = receiver }
+                predicate = { or = {
+                    predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = receiver } } op = eq right = theatre } }
+                    predicate = { and = {
+                        predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = receiver } } op = ne right = division } }
+                        predicate = { compare = {
+                            left = { aggregate = {
+                                scope = { root = named context = receiver name = subordinate steps = { relation = { type = dillen.force.parent direction = incoming } }
+                                    where = { or = {
+                                        predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = subordinate } } op = eq right = division } }
+                                        predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = subordinate } } op = eq right = corps } }
+                                        predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = subordinate } } op = eq right = army } }
+                                        predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = subordinate } } op = eq right = armygroup } }
+                                    } }
+                                }
+                                reduce = count missing = fault
+                            } }
+                            op = lt right = 5
+                        } }
+                    } }
+                } }
+            } }
+        }
+        operator = {
+            name = regular_air_group role = predicate argument_type = boolean
+            predicate_body = { exists = {
+                scope = { root = role role = recipient name = receiver }
+                predicate = { not = { predicate = { exists = {
+                    scope = { root = collection name = first_wing collection = { aggregate = {
+                        scope = { root = named context = receiver name = wing steps = { relation = { type = dillen.force.parent direction = incoming } }
+                            where = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = wing } } op = eq right = wing } }
+                        }
+                        reduce = collect missing = fault
+                        value = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = wing } } key = type value_kind = reference reference_kind = static_definition reference_type = dillen.unit.definition } }
+                    } } where = { compare = { left = { object_get = { object = { scope_value = first_wing } key = key value_kind = integer } } op = eq right = 0 } } }
+                    predicate = { compare = { left = { object_get = {
+                        object = { definition_fields = {
+                            target = { object_get = { object = { scope_value = first_wing } key = value value_kind = reference reference_kind = static_definition reference_type = dillen.unit.definition } }
+                            key = is_cag numeric = preserve
+                        } }
+                        key = is_cag value_kind = boolean default = no
+                    } } op = eq right = yes } }
+                } } } }
+            } }
+        }
+    }
+}

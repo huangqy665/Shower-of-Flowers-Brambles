@@ -1,0 +1,59 @@
+presentation_asset = { name = dillen.assembly.research.text_selectors kind = gui_query_binding properties = { subject_role = player } queries = {
+query = { name = research.start_key subject = entity subject_type = dillen.country result = expression cardinality = zero_or_one missing = skip context_input = { name = detail kind = object } scopes = {
+        scope = { root = subject name = subject }
+        scope = { root = subject name = country } } expression = { aggregate = {
+        scope = { root = collection name = choice_1 collection = { list = {
+        item = "ITEM_RESEARCH_START"
+        item = "cancel" } } where = { compare = { left = { object_get = { object = { scope_value = choice_1 } key = key value_kind = integer } } op = eq right = { aggregate = {
+        scope = { root = named context = country where = { compare = { left = { object_get = { object = { input = detail } key = economy.queued value_kind = boolean } } op = eq right = yes } } } reduce = count missing = fault } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = choice_1 } key = value value_kind = string } } } } }
+query = { name = research.folder_frames subject = entity subject_type = dillen.country result = expression cardinality = exactly_one missing = skip context_input = { name = folder kind = string } scopes = {
+        scope = { root = subject name = subject }
+        scope = { root = subject name = country } } expression = { object = {
+        field = { name = infantry_folder value = { binary = { left = 1 op = add right = { aggregate = {
+        scope = { root = named context = country where = { compare = { left = { input = folder } op = eq right = "infantry_folder" } } } reduce = count missing = fault } } } } }
+        field = { name = armour_folder value = { binary = { left = 1 op = add right = { aggregate = {
+        scope = { root = named context = country where = { compare = { left = { input = folder } op = eq right = "armour_folder" } } } reduce = count missing = fault } } } } }
+        field = { name = smallship_folder value = { binary = { left = 1 op = add right = { aggregate = {
+        scope = { root = named context = country where = { compare = { left = { input = folder } op = eq right = "smallship_folder" } } } reduce = count missing = fault } } } } }
+        field = { name = submarine_and_anti_submarine_folder value = { binary = { left = 1 op = add right = { aggregate = {
+        scope = { root = named context = country where = { compare = { left = { input = folder } op = eq right = "submarine_and_anti_submarine_folder" } } } reduce = count missing = fault } } } } }
+        field = { name = capitalship_folder value = { binary = { left = 1 op = add right = { aggregate = {
+        scope = { root = named context = country where = { compare = { left = { input = folder } op = eq right = "capitalship_folder" } } } reduce = count missing = fault } } } } }
+        field = { name = bomber_folder value = { binary = { left = 1 op = add right = { aggregate = {
+        scope = { root = named context = country where = { compare = { left = { input = folder } op = eq right = "bomber_folder" } } } reduce = count missing = fault } } } } }
+        field = { name = fighter_folder value = { binary = { left = 1 op = add right = { aggregate = {
+        scope = { root = named context = country where = { compare = { left = { input = folder } op = eq right = "fighter_folder" } } } reduce = count missing = fault } } } } }
+        field = { name = industry_folder value = { binary = { left = 1 op = add right = { aggregate = {
+        scope = { root = named context = country where = { compare = { left = { input = folder } op = eq right = "industry_folder" } } } reduce = count missing = fault } } } } }
+        field = { name = sophisticated_equipment_folder value = { binary = { left = 1 op = add right = { aggregate = {
+        scope = { root = named context = country where = { compare = { left = { input = folder } op = eq right = "sophisticated_equipment_folder" } } } reduce = count missing = fault } } } } }
+        field = { name = secretweapon_folder value = { binary = { left = 1 op = add right = { aggregate = {
+        scope = { root = named context = country where = { compare = { left = { input = folder } op = eq right = "secretweapon_folder" } } } reduce = count missing = fault } } } } }
+        field = { name = theory_folder value = { binary = { left = 1 op = add right = { aggregate = {
+        scope = { root = named context = country where = { compare = { left = { input = folder } op = eq right = "theory_folder" } } } reduce = count missing = fault } } } } }
+        field = { name = land_doctrine_folder value = { binary = { left = 1 op = add right = { aggregate = {
+        scope = { root = named context = country where = { compare = { left = { input = folder } op = eq right = "land_doctrine_folder" } } } reduce = count missing = fault } } } } }
+        field = { name = naval_doctrine_folder value = { binary = { left = 1 op = add right = { aggregate = {
+        scope = { root = named context = country where = { compare = { left = { input = folder } op = eq right = "naval_doctrine_folder" } } } reduce = count missing = fault } } } } }
+        field = { name = air_doctrine_folder value = { binary = { left = 1 op = add right = { aggregate = {
+        scope = { root = named context = country where = { compare = { left = { input = folder } op = eq right = "air_doctrine_folder" } } } reduce = count missing = fault } } } } } } } }
+} content = {
+projection = { query = research.folder_frames
+    field = { name = infantry_folder path = infantry_folder }
+    field = { name = armour_folder path = armour_folder }
+    field = { name = smallship_folder path = smallship_folder }
+    field = { name = submarine_and_anti_submarine_folder path = submarine_and_anti_submarine_folder }
+    field = { name = capitalship_folder path = capitalship_folder }
+    field = { name = bomber_folder path = bomber_folder }
+    field = { name = fighter_folder path = fighter_folder }
+    field = { name = industry_folder path = industry_folder }
+    field = { name = sophisticated_equipment_folder path = sophisticated_equipment_folder }
+    field = { name = secretweapon_folder path = secretweapon_folder }
+    field = { name = theory_folder path = theory_folder }
+    field = { name = land_doctrine_folder path = land_doctrine_folder }
+    field = { name = naval_doctrine_folder path = naval_doctrine_folder }
+    field = { name = air_doctrine_folder path = air_doctrine_folder }
+}
+input = { query = research.start_key name = detail data = research.detail }
+input = { query = research.folder_frames name = folder data = research.folder }
+} }

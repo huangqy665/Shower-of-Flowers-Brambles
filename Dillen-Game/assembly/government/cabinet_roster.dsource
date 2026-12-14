@@ -1,0 +1,11 @@
+source_layout = {
+    binding = {
+        name = game.assembly.cabinet_roster
+        pattern = cabinet_roster.txt
+        content_type = game.assembly.cabinet_roster mode = document text_encoding = UTF-8
+        definition = {
+            type = dillen.cabinet.roster schema_version = 1 item_path = "."
+            name_prefix = dillen.cabinet.roster. duplicate_fields = reject
+        }
+    }
+}

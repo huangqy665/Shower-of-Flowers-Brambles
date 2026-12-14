@@ -1,0 +1,20 @@
+guiBindings = {
+    windowBinding = {
+        name = queue_entry
+        widgetBinding = { name = production_queue_green visibleWhen = "item.economy.speed > 99" }
+        widgetBinding = { name = production_queue_orange visibleWhen = "item.economy.speed > 0 && item.economy.speed <= 99" }
+        widgetBinding = { name = production_queue_red visibleWhen = "item.economy.speed <= 0" }
+        widgetBinding = { name = production_queue_division visibleWhen = "item.economy.kind == 'military' && item.economy.branch == 'land'" }
+        widgetBinding = { name = production_queue_air visibleWhen = "item.economy.kind == 'military' && item.economy.branch == 'air'" }
+        widgetBinding = { name = production_queue_naval visibleWhen = "item.economy.kind == 'military' && item.economy.branch == 'naval'" }
+        widgetBinding = { name = production_queue_buildings visibleWhen = "item.economy.kind == 'building' || item.economy.kind == 'convoy' || item.economy.kind == 'escort'" }
+        widgetBinding = { name = counter_type visibleWhen = item.production.queue.counter.available spriteSource = item.production.queue.counter }
+        widgetBinding = { name = prodqueue_progress visibleWhen = yes valueSource = item.economy.fraction }
+        widgetBinding = { name = eta_date visibleWhen = "(item.economy.has_status || item.economy.state == 'queued') && item.economy.duration > 0 && item.production.queue.eta.available" textSource = item.production.queue.eta localized = no }
+        widgetBinding = { name = production_speed visibleWhen = "(item.economy.has_status || item.economy.state == 'queued') && item.production.queue.speed.available" textSource = item.production.queue.speed localized = no }
+        widgetBinding = { name = ic_cost visibleWhen = "item.economy.priced && item.production.queue.cost.available" textSource = item.production.queue.cost localized = no }
+        widgetBinding = { name = series_info visibleWhen = "item.economy.remaining > 1" textSource = item.production.queue.series localized = no }
+        widgetBinding = { name = unit_name visibleWhen = item.economy.name.available textSource = item.economy.name localized = no }
+        widgetBinding = { name = unit_target visibleWhen = "item.economy.kind == 'military' && item.has_target && item.production.queue.target.available" textSource = item.production.queue.target localized = no }
+    }
+}

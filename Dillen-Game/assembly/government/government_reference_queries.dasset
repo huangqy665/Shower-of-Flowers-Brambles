@@ -1,0 +1,83 @@
+presentation_asset = {
+    name = dillen.assembly.government.reference_queries
+    kind = gui_query_binding
+    properties = { subject_role = player }
+    queries = {
+        query = {
+            name = gov.country_references
+            subject = entity
+            subject_type = dillen.country
+            result = expression
+            cardinality = many
+            missing = empty
+            scopes = {
+                scope = { root = subject name = subject required_entity_type = dillen.country }
+                scope = {
+                    root = entity_type
+                    name = country
+                    type = dillen.country
+                    where = {
+                        and = {
+                            predicate = { compare = { left = { scope_value = country } op = ne right = { scope_value = subject } } }
+                            predicate = { exists = { scope = { root = named name = owned context = country steps = { relation = { type = dillen.country.owns_region direction = outgoing } } } predicate = { literal = yes } } }
+                        }
+                    }
+                }
+            }
+            expression = { object = { field = { name = id value = { scope_value = country } } } }
+        }
+        query = {
+            name = gov.player_reference
+            subject = entity
+            subject_type = dillen.country
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            context_input = { name = page kind = string }
+            scopes = {
+                scope = {
+                    root = subject
+                    name = subject
+                    required_entity_type = dillen.country
+                    where = { compare = { left = { input = page } op = ne right = intelligence } }
+                }
+            }
+            expression = { scope_value = subject }
+        }
+        query = {
+            name = gov.cabinet_traits
+            subject = world
+            result = expression
+            cardinality = many
+            missing = empty
+            context_input = { name = owners kind = list }
+            scopes = {
+                scope = { root = collection name = owner collection = { input = owners } }
+                scope = {
+                    root = static_definition_type
+                    name = trait
+                    definition_type = dillen.minister_type.definition
+                    where = {
+                        compare = {
+                            left = { field = { source = static_definition name = source_key context = trait } }
+                            op = eq
+                            right = { object_get = { object = { object_get = { object = { scope_value = owner } key = value value_kind = object } } key = gov.trait_key value_kind = string } }
+                        }
+                    }
+                }
+            }
+            expression = {
+                object = {
+                    field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = owner } key = value value_kind = object } } key = id value_kind = reference reference_kind = static_definition reference_type = dillen.government_position.definition } } }
+                    field = { name = trait value = { scope_value = trait } }
+                }
+            }
+        }
+    }
+    content = {
+        projection = { query = gov.country_references rows = results row_key = id }
+        input = { query = gov.player_reference name = page data = gov.page }
+        input = { query = gov.cabinet_traits name = owners list = gov.cabinet }
+        projection = { query = gov.cabinet_traits rows = results row_key = id }
+    }
+}

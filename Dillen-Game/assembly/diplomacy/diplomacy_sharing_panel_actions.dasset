@@ -1,0 +1,81 @@
+presentation_asset = {
+    name = dillen.assembly.diplomacy.sharing_panel_actions
+    kind = gui_action_binding
+    content = {
+        action = {
+            name = diplomacy.sharing_panel.open phase = click list = diploaction_list event_source = list source_widget = button_diploaction
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && selected.available && !sharing.open && !dip.offer.open && !dip.trade.open && !dip.licence.open && !dip.war_choice.open && !exp.open"
+            dispatch = {
+                case = { when = "item.dip.enabled && item.dip.source_list == 'diplomacy.menu.choices' && item.dip.kind == 'share_technology' && diplomacy.sharing.menu.share_enabled" step = diplomacy.sharing_panel.begin }
+                case = { when = "item.dip.enabled && item.dip.source_list == 'diplomacy.menu.choices' && item.dip.kind == 'stop_sharing' && diplomacy.sharing.menu.stop_enabled && sharing.stop_request.available" step = diplomacy.sharing_panel.prompt }
+            }
+        }
+        action = {
+            name = diplomacy.sharing_panel.begin phase = click list = diploaction_list
+            sequence = { step = sharing.open step = diplomacy.dialog.publish }
+        }
+        action = {
+            name = diplomacy.sharing_panel.prompt phase = click list = diploaction_list
+            sequence = { step = diplomacy.offer.stop_sharing step = diplomacy.sharing_panel.describe_stop step = diplomacy.dialog.publish }
+        }
+        action = {
+            name = diplomacy.sharing_panel.describe_stop phase = click list = diploaction_list local = upsert_list_item
+            parameter = { name = target value = dip.offer.shown }
+            parameter = { name = field.dip.action value = "$data:sharing.stop_title" }
+            parameter = { name = field.dip.description value = "$data:sharing.panel.stop_description" }
+        }
+        action = {
+            name = diplomacy.sharing_panel.stop phase = click event_source = widget source_widget = AgreeButton
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && dip.offer.open && dip.offer.can_agree && dip.offer.mode == 'parameter' && dip.offer.kind == 'stop_sharing' && dip.offer.source == 'diplomacy.menu.choices' && diplomacy.sharing.menu.stop_enabled && diplomacy.dialog.stop_request.available"
+            sequence = { step = dip.send.stop_sharing }
+        }
+        action = {
+            name = diplomacy.sharing_panel.choose phase = click list = tech_list
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && sharing.open"
+            sequence = { step = sharing.select step = diplomacy.dialog.publish }
+        }
+        action = {
+            name = diplomacy.sharing_panel.accept phase = click event_source = widget source_widget = AgreeButton
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && sharing.open && sharing.chosen && diplomacy.sharing.menu.share_enabled && sharing.panel.choice.available && sharing.panel.choice.allowed"
+            dispatch = {
+                case = { when = "sharing.panel.choice.id > 0" step = diplomacy.sharing_panel.commit list = sharing.options row_source = sharing.panel.choice.id }
+            }
+        }
+        action = {
+            name = diplomacy.sharing_panel.commit phase = click list = sharing.options source_widget = AgreeButton
+            requires_current = yes context_subject = selected
+            condition = "sharing.open && sharing.chosen && sharing.panel.choice.allowed"
+            dispatch = {
+                case = { when = "sharing.selected_key == 'infantry_theory' && item.sharing.theory_key == 'infantry_theory' && item.sharing.command == 'share_infantry_theory'" step = sharing.start.infantry_theory }
+                case = { when = "sharing.selected_key == 'militia_theory' && item.sharing.theory_key == 'militia_theory' && item.sharing.command == 'share_militia_theory'" step = sharing.start.militia_theory }
+                case = { when = "sharing.selected_key == 'mobile_theory' && item.sharing.theory_key == 'mobile_theory' && item.sharing.command == 'share_mobile_theory'" step = sharing.start.mobile_theory }
+                case = { when = "sharing.selected_key == 'artillery_theory' && item.sharing.theory_key == 'artillery_theory' && item.sharing.command == 'share_artillery_theory'" step = sharing.start.artillery_theory }
+                case = { when = "sharing.selected_key == 'rocket_science' && item.sharing.theory_key == 'rocket_science' && item.sharing.command == 'share_rocket_science'" step = sharing.start.rocket_science }
+                case = { when = "sharing.selected_key == 'submarine_engineering' && item.sharing.theory_key == 'submarine_engineering' && item.sharing.command == 'share_submarine_engineering'" step = sharing.start.submarine_engineering }
+                case = { when = "sharing.selected_key == 'electornicegineering_theory' && item.sharing.theory_key == 'electornicegineering_theory' && item.sharing.command == 'share_electornicegineering_theory'" step = sharing.start.electornicegineering_theory }
+                case = { when = "sharing.selected_key == 'aeronautic_engineering' && item.sharing.theory_key == 'aeronautic_engineering' && item.sharing.command == 'share_aeronautic_engineering'" step = sharing.start.aeronautic_engineering }
+                case = { when = "sharing.selected_key == 'automotive_theory' && item.sharing.theory_key == 'automotive_theory' && item.sharing.command == 'share_automotive_theory'" step = sharing.start.automotive_theory }
+                case = { when = "sharing.selected_key == 'spearhead_theory' && item.sharing.theory_key == 'spearhead_theory' && item.sharing.command == 'share_spearhead_theory'" step = sharing.start.spearhead_theory }
+                case = { when = "sharing.selected_key == 'superior_firepower_theory' && item.sharing.theory_key == 'superior_firepower_theory' && item.sharing.command == 'share_superior_firepower_theory'" step = sharing.start.superior_firepower_theory }
+                case = { when = "sharing.selected_key == 'grand_battleplan_theory' && item.sharing.theory_key == 'grand_battleplan_theory' && item.sharing.command == 'share_grand_battleplan_theory'" step = sharing.start.grand_battleplan_theory }
+                case = { when = "sharing.selected_key == 'human_wave_theory' && item.sharing.theory_key == 'human_wave_theory' && item.sharing.command == 'share_human_wave_theory'" step = sharing.start.human_wave_theory }
+                case = { when = "sharing.selected_key == 'base_strike_doctrine' && item.sharing.theory_key == 'base_strike_doctrine' && item.sharing.command == 'share_base_strike_doctrine'" step = sharing.start.base_strike_doctrine }
+                case = { when = "sharing.selected_key == 'fleet_in_being_doctrine' && item.sharing.theory_key == 'fleet_in_being_doctrine' && item.sharing.command == 'share_fleet_in_being_doctrine'" step = sharing.start.fleet_in_being_doctrine }
+                case = { when = "sharing.selected_key == 'sealane_interdiction_doctrine' && item.sharing.theory_key == 'sealane_interdiction_doctrine' && item.sharing.command == 'share_sealane_interdiction_doctrine'" step = sharing.start.sealane_interdiction_doctrine }
+                case = { when = "sharing.selected_key == 'fighter_focus' && item.sharing.theory_key == 'fighter_focus' && item.sharing.command == 'share_fighter_focus'" step = sharing.start.fighter_focus }
+                case = { when = "sharing.selected_key == 'cas_focus' && item.sharing.theory_key == 'cas_focus' && item.sharing.command == 'share_cas_focus'" step = sharing.start.cas_focus }
+                case = { when = "sharing.selected_key == 'tac_focus' && item.sharing.theory_key == 'tac_focus' && item.sharing.command == 'share_tac_focus'" step = sharing.start.tac_focus }
+                case = { when = "sharing.selected_key == 'nav_focus' && item.sharing.theory_key == 'nav_focus' && item.sharing.command == 'share_nav_focus'" step = sharing.start.nav_focus }
+                case = { when = "sharing.selected_key == 'strategic_air_focus' && item.sharing.theory_key == 'strategic_air_focus' && item.sharing.command == 'share_strategic_air_focus'" step = sharing.start.strategic_air_focus }
+                case = { when = "sharing.selected_key == 'mechanicalengineering_theory' && item.sharing.theory_key == 'mechanicalengineering_theory' && item.sharing.command == 'share_mechanicalengineering_theory'" step = sharing.start.mechanicalengineering_theory }
+                case = { when = "sharing.selected_key == 'chemical_engineering' && item.sharing.theory_key == 'chemical_engineering' && item.sharing.command == 'share_chemical_engineering'" step = sharing.start.chemical_engineering }
+                case = { when = "sharing.selected_key == 'jetengine_theory' && item.sharing.theory_key == 'jetengine_theory' && item.sharing.command == 'share_jetengine_theory'" step = sharing.start.jetengine_theory }
+                case = { when = "sharing.selected_key == 'nuclear_physics' && item.sharing.theory_key == 'nuclear_physics' && item.sharing.command == 'share_nuclear_physics'" step = sharing.start.nuclear_physics }
+            }
+        }
+    }
+}

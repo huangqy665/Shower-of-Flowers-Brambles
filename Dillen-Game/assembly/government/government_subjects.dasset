@@ -1,0 +1,24 @@
+presentation_asset = {
+    name = dillen.assembly.government.subjects
+    kind = gui_subject_binding
+    content = {
+        subject = { name = government_selected_country query = gov.country_references row_source = gov.selected_id field = id }
+        subject = {
+            name = government_target
+            candidate = { source = government_selected_country }
+            candidate = { query = gov.default_target field = country }
+        }
+        subject = {
+            name = government_country
+            candidate = { query = gov.player_reference }
+            candidate = { query = gov.target_reference }
+        }
+        subject = {
+            name = government_law
+            candidate = { query = law_list row_source = gov.preview_id field = id }
+            candidate = { query = laws_listbox row_source = gov.choice_id field = gov.modifier_reference }
+        }
+        subject = { name = government_policy query = policy_list row_source = gov.preview_id field = id }
+        subject = { name = government_minister_type query = gov.cabinet_traits row_source = gov.choice_id field = trait }
+    }
+}

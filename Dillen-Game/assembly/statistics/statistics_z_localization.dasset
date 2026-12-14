@@ -1,0 +1,15 @@
+presentation_asset = {
+    name = dillen.assembly.statistics.localized_rows
+    kind = gui_text_binding
+    content = {
+        join = { name = "swm.begin" list = "swm.countries" separator = "" part = { source = "begin.text" } }
+        text = { name = "end.today" list = "swm.countries" key = "SWM_RECORDS_TODAY" token_mode = first }
+        text = { name = "end.present" list = "swm.countries" key = "SWM_RECORDS_END_DATE" token_mode = first
+            token = { name = "DATE" source = "end.today" }
+        }
+        format = { name = "swm.end" list = "swm.countries" source = "text_selector" prefix_source = "end.text" suffix_source = "end.present"
+            variant = { condition = "swm.present > 0" prefix = "" text = "" }
+            variant = { condition = "yes" suffix = "" text = "" }
+        }
+    }
+}

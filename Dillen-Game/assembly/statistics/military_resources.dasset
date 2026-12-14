@@ -1,0 +1,33 @@
+presentation_asset = {
+    name = dillen.assembly.military.resources
+    kind = gui_resource_binding
+    content = {
+        resource = { name = military.panel_counter
+            candidate = { kind = sprite source = military.panel_type prefix = "GFX_counter_" source_leaf = yes }
+            candidate = { kind = texture source = military.panel_type prefix = "gfx/mapitems/counters/" suffix = ".dds" source_leaf = yes }
+        }
+        resource = { name = military.portrait
+            candidate = { kind = texture source = military.panel_leader.picture prefix = "gfx/pictures/portraits/" suffix = ".tga" source_leaf = yes }
+            candidate = { kind = sprite value = GFX_empty_position }
+        }
+        resource = { name = counter list = military.selection
+            candidate = { kind = sprite source = unit_type prefix = "GFX_counter_" source_leaf = yes }
+        }
+        resource = { name = portrait list = military.selection
+            candidate = { kind = texture source = picture prefix = "gfx/pictures/portraits/" suffix = ".tga" source_leaf = yes }
+            candidate = { kind = sprite value = GFX_empty_position }
+        }
+        resource = { name = counter list = military.brigades
+            candidate = { kind = sprite source = unit_type prefix = "GFX_counter_" source_leaf = yes }
+            candidate = { kind = texture source = unit_type prefix = "gfx/mapitems/counters/" suffix = ".dds" source_leaf = yes }
+        }
+        resource = { name = counter list = military.assignments
+            candidate = { kind = sprite source = unit_type prefix = "GFX_counter_" source_leaf = yes }
+            candidate = { kind = texture source = unit_type prefix = "gfx/mapitems/counters/" suffix = ".dds" source_leaf = yes }
+        }
+        resource = { name = counter list = military.direct
+            candidate = { kind = sprite source = unit_type prefix = "GFX_counter_" source_leaf = yes }
+            candidate = { kind = texture source = unit_type prefix = "gfx/mapitems/counters/" suffix = ".dds" source_leaf = yes }
+        }
+    }
+}

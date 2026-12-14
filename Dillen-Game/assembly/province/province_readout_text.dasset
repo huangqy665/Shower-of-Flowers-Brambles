@@ -1,0 +1,35 @@
+presentation_asset = {
+    name = dillen.assembly.province.readout_text kind = gui_text_binding
+    content = {
+        format = { name = province.energy.display source = province.source_id prefix_source = province.energy
+            variant = { condition = "!province.energy.available" prefix = "" text = "—" }
+            variant = { condition = yes text = "" }
+        }
+        text = { name = province.energy.tooltip key = PW_ENERGY key_echo_missing = yes }
+        format = { name = province.metal.display source = province.source_id prefix_source = province.metal
+            variant = { condition = "!province.metal.available" prefix = "" text = "—" }
+            variant = { condition = yes text = "" }
+        }
+        text = { name = province.metal.tooltip key = PW_METAL key_echo_missing = yes }
+        format = { name = province.rare_materials.display source = province.source_id prefix_source = province.rare_materials
+            variant = { condition = "!province.rare_materials.available" prefix = "" text = "—" }
+            variant = { condition = yes text = "" }
+        }
+        text = { name = province.rare_materials.tooltip key = PW_RM key_echo_missing = yes }
+        format = { name = province.crude_oil.display source = province.source_id prefix_source = province.crude_oil
+            variant = { condition = "!province.crude_oil.available" prefix = "" text = "—" }
+            variant = { condition = yes text = "" }
+        }
+        text = { name = province.crude_oil.tooltip key = PW_CRUDE_OIL key_echo_missing = yes }
+        format = { name = province.manpower.display source = province.source_id prefix_source = province.manpower
+            variant = { condition = "!province.manpower.available" prefix = "" text = "—" }
+            variant = { condition = yes text = "" }
+        }
+        text = { name = province.manpower.tooltip key = PV_MANPOWER key_echo_missing = yes }
+        format = { name = province.leadership.display source = province.source_id prefix_source = province.leadership
+            variant = { condition = "!province.leadership.available" prefix = "" text = "—" }
+            variant = { condition = yes text = "" }
+        }
+        text = { name = province.leadership.tooltip key = PV_LEADERSHIP key_echo_missing = yes }
+    }
+}

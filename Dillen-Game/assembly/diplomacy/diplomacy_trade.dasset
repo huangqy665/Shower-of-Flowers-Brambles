@@ -1,0 +1,167 @@
+presentation_asset = {
+    name = dillen.assembly.diplomacy.trade
+    kind = gui_query_binding
+    properties = { subject_role = player }
+    queries = {
+        query = {
+            name = trade.good.crude_oil subject = world result = expression cardinality = exactly_one missing = fault
+            expression = crude_oil
+        }
+        query = {
+            name = trade.good.fuel subject = world result = expression cardinality = exactly_one missing = fault
+            expression = fuel
+        }
+        query = {
+            name = trade.good.supplies subject = world result = expression cardinality = exactly_one missing = fault
+            expression = supplies
+        }
+        query = {
+            name = trade.good.metal subject = world result = expression cardinality = exactly_one missing = fault
+            expression = metal
+        }
+        query = {
+            name = trade.good.rare_materials subject = world result = expression cardinality = exactly_one missing = fault
+            expression = rare_materials
+        }
+        query = {
+            name = trade.good.energy subject = world result = expression cardinality = exactly_one missing = fault
+            expression = energy
+        }
+        query = {
+            name = diplomacy.trade.draft subject = entity subject_type = dillen.country result = expression cardinality = zero_or_one missing = fault
+            context_input = { name = selected_country_available kind = boolean }
+            context_role = { name = recipient reference_kind = entity reference_type = dillen.country minimum_count = 0 maximum_count = 1 }
+            
+            expression = { aggregate = { scope = { root = current where = { compare = { left = { input = selected_country_available } op = eq right = yes } } } reduce = require_one missing = skip value = { aggregate = { scope = { root = entity_type type = dillen.diplomacy.offer name = draft where = { and = { predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = kind context = draft } } op = eq right = trade } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = status context = draft } } op = eq right = draft } } predicate = { compare = { left = { aggregate = { scope = { root = named context = draft steps = { relation = { type = dillen.diplomacy.offer_sender direction = outgoing } } name = party } reduce = require_one missing = fault value = { scope_value = party } } } op = eq right = { scope_value = subject } } } predicate = { compare = { left = { aggregate = { scope = { root = named context = draft steps = { relation = { type = dillen.diplomacy.offer_recipient direction = outgoing } } name = party } reduce = require_one missing = fault value = { scope_value = party } } } op = eq right = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } } } } } } reduce = require_one missing = skip value = { object = {
+    field = { name = offer value = { scope_value = draft } }
+    field = { name = trade.quantity_per_step value = { field = { source = component component = dillen.diplomacy.trade_payload name = quantity_per_step context = draft } } }
+    field = { name = trade.can_edit value = { context_condition = { namespace = dillen.diplomacy.economic identity = edit_trade predicate = trigger subject = { scope_value = subject } roles = { offer = { scope_value = draft } } } } }
+    field = { name = trade.can_send value = { context_condition = { namespace = dillen.diplomacy.economic identity = propose_trade predicate = trigger subject = { scope_value = subject } roles = { recipient = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } offer = { scope_value = draft } } } } }
+    field = { name = trade.country_tag value = { aggregate = { scope = { root = role role = recipient name = partner } reduce = require_one missing = fault value = { field = { source = component component = dillen.country.identity name = source_tag context = partner } } } } }
+    field = { name = trade.free_gifts value = { context_condition = { namespace = dillen.diplomacy.economic identity = rows predicate = free_gifts subject = { scope_value = subject } roles = { recipient = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } } } } }
+    field = { name = trade.on_credit value = { aggregate = { reduce = count missing = fault scope = {
+        root = named context = subject name = lender
+        steps = { relation = { type = dillen.diplomacy.debt_permission direction = outgoing } }
+        where = { and = {
+            predicate = { compare = { left = { scope_value = lender } op = eq right = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } } }
+            predicate = { or = {
+                predicate = { exists = { scope = { root = named context = subject steps = { relation = { type = dillen.war.attacker direction = incoming } } } predicate = { literal = yes } } }
+                predicate = { exists = { scope = { root = named context = subject steps = { relation = { type = dillen.war.defender direction = incoming } } } predicate = { literal = yes } } }
+            } }
+        } }
+    } } } }
+    field = { name = trade.type_key value = { aggregate = { scope = { root = collection name = label collection = { list = { item = TRADE_BUY item = TRADE_SELL } } where = { compare = { left = { object_get = { object = { scope_value = label } key = key value_kind = integer } } op = eq right = { aggregate = { scope = { root = named context = draft where = { and = { predicate = { compare = { left = { context_condition = { namespace = dillen.diplomacy.economic identity = rows predicate = free_gifts subject = { scope_value = subject } roles = { recipient = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } } } } op = eq right = no } } predicate = { exists = { scope = { root = collection name = slider collection = { field = { source = component component = dillen.diplomacy.trade_payload name = unit_cost_milli context = draft } } } predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.diplomacy.trade_payload name = slider_places context = draft } } key = { object_get = { object = { scope_value = slider } key = key value_kind = string } } value_kind = integer } } op = gt right = 500 } } } } } } } reduce = count missing = fault } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = label } key = value value_kind = string } } } } }
+    field = { name = trade.description_key value = { aggregate = { scope = { root = collection name = label collection = { list = { item = TRADEDESC item = TRADENEWDESCTWO } } where = { compare = { left = { object_get = { object = { scope_value = label } key = key value_kind = integer } } op = eq right = { aggregate = { scope = { root = named context = draft where = { compare = { left = { context_condition = { namespace = dillen.diplomacy.economic identity = propose_trade predicate = trigger subject = { scope_value = subject } roles = { recipient = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } offer = { scope_value = draft } } } } op = eq right = yes } } } reduce = count missing = fault } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = label } key = value value_kind = string } } } } }
+    field = { name = trade.price_milli value = { aggregate = { scope = { root = entity_type type = dillen.diplomacy.dispatch_pair name = pricing filters = { compare = { left = { field = { source = component component = dillen.diplomacy.dispatch_window name = sender context = pricing } } op = eq right = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } } compare = { left = { field = { source = component component = dillen.diplomacy.dispatch_window name = receiver context = pricing } } op = eq right = { scope_value = subject } } } where = { and = { predicate = { compare = { left = { context_condition = { namespace = dillen.diplomacy.economic identity = rows predicate = free_gifts subject = { scope_value = subject } roles = { recipient = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } } } } op = eq right = no } } predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.diplomacy.dispatch_window name = standing context = pricing } } key = value } } op = eq right = yes } } } } } reduce = sum missing = skip value = { aggregate = { scope = { root = collection name = slider collection = { field = { source = component component = dillen.diplomacy.trade_payload name = unit_cost_milli context = draft } } } reduce = sum missing = fault value = { integer_quotient = { left = { binary = { left = { integer_quotient = { left = { binary = { left = { binary = { left = { binary = { left = { binary = { left = { object_get = { object = { field = { source = component component = dillen.diplomacy.trade_payload name = slider_places context = draft } } key = { object_get = { object = { scope_value = slider } key = key value_kind = string } } value_kind = integer } } op = sub right = 500 } } op = max right = { binary = { left = 500 op = sub right = { object_get = { object = { field = { source = component component = dillen.diplomacy.trade_payload name = slider_places context = draft } } key = { object_get = { object = { scope_value = slider } key = key value_kind = string } } value_kind = integer } } } } } } op = mul right = { floor = { binary = { left = { field = { source = component component = dillen.diplomacy.trade_payload name = quantity_per_step context = draft } } op = mul right = 1000.0 } } } } } op = mul right = { object_get = { object = { scope_value = slider } key = value value_kind = integer } } } } right = 1000 } } op = mul right = { binary = { left = 1000 op = sub right = { integer_quotient = { left = { integer_quotient = { left = { floor = { binary = { left = { binary = { left = { object_get = { object = { field = { source = component component = dillen.diplomacy.dispatch_window name = standing context = pricing } } key = value value_kind = decimal } } op = add right = 200.0 } } op = mul right = 1000.0 } } } right = 400 } } right = 2 } } } } } } right = 1000 } } } } } } }
+    field = { name = trade.crude_oil.size value = { binary = { left = { binary = { left = { binary = { left = { object_get = { object = { field = { source = component component = dillen.diplomacy.trade_payload name = slider_places context = draft } } key = crude_oil value_kind = integer } } op = sub right = 500 } } op = max right = { binary = { left = 500 op = sub right = { object_get = { object = { field = { source = component component = dillen.diplomacy.trade_payload name = slider_places context = draft } } key = crude_oil value_kind = integer } } } } } } op = mul right = { field = { source = component component = dillen.diplomacy.trade_payload name = quantity_per_step context = draft } } } } }
+    field = { name = trade.fuel.size value = { binary = { left = { binary = { left = { binary = { left = { object_get = { object = { field = { source = component component = dillen.diplomacy.trade_payload name = slider_places context = draft } } key = fuel value_kind = integer } } op = sub right = 500 } } op = max right = { binary = { left = 500 op = sub right = { object_get = { object = { field = { source = component component = dillen.diplomacy.trade_payload name = slider_places context = draft } } key = fuel value_kind = integer } } } } } } op = mul right = { field = { source = component component = dillen.diplomacy.trade_payload name = quantity_per_step context = draft } } } } }
+    field = { name = trade.supplies.size value = { binary = { left = { binary = { left = { binary = { left = { object_get = { object = { field = { source = component component = dillen.diplomacy.trade_payload name = slider_places context = draft } } key = supplies value_kind = integer } } op = sub right = 500 } } op = max right = { binary = { left = 500 op = sub right = { object_get = { object = { field = { source = component component = dillen.diplomacy.trade_payload name = slider_places context = draft } } key = supplies value_kind = integer } } } } } } op = mul right = { field = { source = component component = dillen.diplomacy.trade_payload name = quantity_per_step context = draft } } } } }
+    field = { name = trade.metal.size value = { binary = { left = { binary = { left = { binary = { left = { object_get = { object = { field = { source = component component = dillen.diplomacy.trade_payload name = slider_places context = draft } } key = metal value_kind = integer } } op = sub right = 500 } } op = max right = { binary = { left = 500 op = sub right = { object_get = { object = { field = { source = component component = dillen.diplomacy.trade_payload name = slider_places context = draft } } key = metal value_kind = integer } } } } } } op = mul right = { field = { source = component component = dillen.diplomacy.trade_payload name = quantity_per_step context = draft } } } } }
+    field = { name = trade.rare_materials.size value = { binary = { left = { binary = { left = { binary = { left = { object_get = { object = { field = { source = component component = dillen.diplomacy.trade_payload name = slider_places context = draft } } key = rare_materials value_kind = integer } } op = sub right = 500 } } op = max right = { binary = { left = 500 op = sub right = { object_get = { object = { field = { source = component component = dillen.diplomacy.trade_payload name = slider_places context = draft } } key = rare_materials value_kind = integer } } } } } } op = mul right = { field = { source = component component = dillen.diplomacy.trade_payload name = quantity_per_step context = draft } } } } }
+    field = { name = trade.energy.size value = { binary = { left = { binary = { left = { binary = { left = { object_get = { object = { field = { source = component component = dillen.diplomacy.trade_payload name = slider_places context = draft } } key = energy value_kind = integer } } op = sub right = 500 } } op = max right = { binary = { left = 500 op = sub right = { object_get = { object = { field = { source = component component = dillen.diplomacy.trade_payload name = slider_places context = draft } } key = energy value_kind = integer } } } } } } op = mul right = { field = { source = component component = dillen.diplomacy.trade_payload name = quantity_per_step context = draft } } } } }
+    field = { name = trade_from value = { field = { source = component component = dillen.diplomacy.trade_payload name = trade_from context = draft } } }
+    field = { name = trade_to value = { field = { source = component component = dillen.diplomacy.trade_payload name = trade_to context = draft } } }
+    field = { name = trade.crude_oil.place value = { object_get = { object = { field = { source = component component = dillen.diplomacy.trade_payload name = slider_places context = draft } } key = crude_oil value_kind = integer } } }
+    field = { name = trade.fuel.place value = { object_get = { object = { field = { source = component component = dillen.diplomacy.trade_payload name = slider_places context = draft } } key = fuel value_kind = integer } } }
+    field = { name = trade.supplies.place value = { object_get = { object = { field = { source = component component = dillen.diplomacy.trade_payload name = slider_places context = draft } } key = supplies value_kind = integer } } }
+    field = { name = trade.metal.place value = { object_get = { object = { field = { source = component component = dillen.diplomacy.trade_payload name = slider_places context = draft } } key = metal value_kind = integer } } }
+    field = { name = trade.rare_materials.place value = { object_get = { object = { field = { source = component component = dillen.diplomacy.trade_payload name = slider_places context = draft } } key = rare_materials value_kind = integer } } }
+    field = { name = trade.energy.place value = { object_get = { object = { field = { source = component component = dillen.diplomacy.trade_payload name = slider_places context = draft } } key = energy value_kind = integer } } }
+    field = { name = trade.crude_oil.amount value = { binary = {
+        left = { binary = {
+            left = { object_get = { object = { field = { source = component component = dillen.diplomacy.trade_payload name = slider_places context = draft } } key = crude_oil value_kind = integer } }
+            op = sub right = 500
+        } }
+        op = mul right = { field = { source = component component = dillen.diplomacy.trade_payload name = quantity_per_step context = draft } }
+    } } }
+    field = { name = trade.fuel.amount value = { binary = {
+        left = { binary = {
+            left = { object_get = { object = { field = { source = component component = dillen.diplomacy.trade_payload name = slider_places context = draft } } key = fuel value_kind = integer } }
+            op = sub right = 500
+        } }
+        op = mul right = { field = { source = component component = dillen.diplomacy.trade_payload name = quantity_per_step context = draft } }
+    } } }
+    field = { name = trade.supplies.amount value = { binary = {
+        left = { binary = {
+            left = { object_get = { object = { field = { source = component component = dillen.diplomacy.trade_payload name = slider_places context = draft } } key = supplies value_kind = integer } }
+            op = sub right = 500
+        } }
+        op = mul right = { field = { source = component component = dillen.diplomacy.trade_payload name = quantity_per_step context = draft } }
+    } } }
+    field = { name = trade.metal.amount value = { binary = {
+        left = { binary = {
+            left = { object_get = { object = { field = { source = component component = dillen.diplomacy.trade_payload name = slider_places context = draft } } key = metal value_kind = integer } }
+            op = sub right = 500
+        } }
+        op = mul right = { field = { source = component component = dillen.diplomacy.trade_payload name = quantity_per_step context = draft } }
+    } } }
+    field = { name = trade.rare_materials.amount value = { binary = {
+        left = { binary = {
+            left = { object_get = { object = { field = { source = component component = dillen.diplomacy.trade_payload name = slider_places context = draft } } key = rare_materials value_kind = integer } }
+            op = sub right = 500
+        } }
+        op = mul right = { field = { source = component component = dillen.diplomacy.trade_payload name = quantity_per_step context = draft } }
+    } } }
+    field = { name = trade.energy.amount value = { binary = {
+        left = { binary = {
+            left = { object_get = { object = { field = { source = component component = dillen.diplomacy.trade_payload name = slider_places context = draft } } key = energy value_kind = integer } }
+            op = sub right = 500
+        } }
+        op = mul right = { field = { source = component component = dillen.diplomacy.trade_payload name = quantity_per_step context = draft } }
+    } } }
+} } } } } }
+        }
+        query = {
+            name = diplomacy.trade.cancellable subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            context_input = { name = selected_country_available kind = boolean }
+            context_role = { name = recipient reference_kind = entity reference_type = dillen.country minimum_count = 0 maximum_count = 1 }
+            scopes = { scope = { root = subject name = subject }  scope = { root = current where = { compare = { left = { input = selected_country_available } op = eq right = yes } } } scope = { root = entity_type type = dillen.diplomacy.offer name = draft where = { compare = { left = { context_condition = { namespace = dillen.diplomacy.economic identity = cancel_trade predicate = trigger subject = { scope_value = subject } roles = { recipient = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } offer = { scope_value = draft } } } } op = eq right = yes } } } }
+            expression = { object = {
+    field = { name = offer value = { scope_value = draft } }
+    field = { name = dip.kind value = cancel_trade }
+    field = { name = dip.enabled value = { context_condition = { namespace = dillen.diplomacy.economic identity = cancel_trade predicate = trigger subject = { scope_value = subject } roles = { recipient = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } offer = { scope_value = draft } } } } }
+} }
+        }
+    }
+    content = {
+        input = { query = diplomacy.trade.cancellable name = selected_country_available data = selected.available }
+        input = { query = diplomacy.trade.draft name = selected_country_available data = selected.available }
+        role = { name = recipient source = selected }
+        projection = { query = diplomacy.trade.draft rows = results
+            field = { name = offer path = offer }
+            field = { name = trade.quantity_per_step path = trade.quantity_per_step }
+            field = { name = trade.can_edit path = trade.can_edit }
+            field = { name = trade.can_send path = trade.can_send }
+            field = { name = trade.country_tag path = trade.country_tag }
+            field = { name = trade.free_gifts path = trade.free_gifts }
+            field = { name = trade.on_credit path = trade.on_credit }
+            field = { name = trade.type_key path = trade.type_key }
+            field = { name = trade.description_key path = trade.description_key }
+            field = { name = trade.price_milli path = trade.price_milli }
+            field = { name = trade.crude_oil.size path = trade.crude_oil.size }
+            field = { name = trade.fuel.size path = trade.fuel.size }
+            field = { name = trade.supplies.size path = trade.supplies.size }
+            field = { name = trade.metal.size path = trade.metal.size }
+            field = { name = trade.rare_materials.size path = trade.rare_materials.size }
+            field = { name = trade.energy.size path = trade.energy.size }
+            field = { name = trade.crude_oil.place path = trade.crude_oil.place }
+            field = { name = trade.fuel.place path = trade.fuel.place }
+            field = { name = trade.supplies.place path = trade.supplies.place }
+            field = { name = trade.metal.place path = trade.metal.place }
+            field = { name = trade.rare_materials.place path = trade.rare_materials.place }
+            field = { name = trade.energy.place path = trade.energy.place }
+            field = { name = trade.crude_oil.amount path = trade.crude_oil.amount }
+            field = { name = trade.fuel.amount path = trade.fuel.amount }
+            field = { name = trade.supplies.amount path = trade.supplies.amount }
+            field = { name = trade.metal.amount path = trade.metal.amount }
+            field = { name = trade.rare_materials.amount path = trade.rare_materials.amount }
+            field = { name = trade.energy.amount path = trade.energy.amount }
+        }
+        projection = { query = diplomacy.trade.cancellable rows = results row_key = offer
+            field = { name = offer path = offer }
+            field = { name = dip.kind path = dip.kind }
+            field = { name = dip.enabled path = dip.enabled }
+        }
+    }
+}
+

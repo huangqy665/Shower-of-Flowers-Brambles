@@ -1,0 +1,373 @@
+presentation_asset = { name = dillen.assembly.research.navigation kind = gui_action_binding content = {
+action = { name = panel.tech phase = click local = set_values
+
+parameter = { name = "set.research.selected_key" value = "$data:research.empty" }
+parameter = { name = "set.research.selected_id" value = "0" }
+parameter = { name = "set.research.effects_scroll" value = "0" }
+parameter = { name = "set.research.dragging" value = "no" }
+parameter = { name = "set.research.drag_finalizing" value = "no" }
+parameter = { name = "set.research.pending_pin" value = "0" }
+parameter = { name = "set.research.drag_row" value = "0" }
+parameter = { name = "set.research.drag_initial" value = "-1" }
+parameter = { name = "set.research.drag_revision" value = "-1" }
+parameter = { name = "set.research.drag_gross" value = "-1" }
+parameter = { name = "set.research.drag_mirror" value = "-1" }
+parameter = { name = "set.research.slider_step" value = "0" }
+parameter = { name = "set.research.leadership_mode" value = "direct" }
+parameter = { name = "set.research.pins" value = "0" }
+parameter = { name = "set.research.folder" value = "infantry_folder" }
+parameter = { name = "set.research.tree_scroll" value = "0" }
+parameter = { name = "set.research.queue_scroll" value = "0" }
+parameter = { name = "set.research.slider_row" value = "1" }
+parameter = { name = "set.research.target_cents" value = "0" }
+parameter = { name = "set.research.committed" value = "no" }
+parameter = { name = "set.research.error" value = "$data:research.empty" }
+parameter = { name = "set.research.open" value = "yes" }
+}
+action = { name = economy.research_close phase = click local = set_values
+
+parameter = { name = "set.research.selected_key" value = "$data:research.empty" }
+parameter = { name = "set.research.selected_id" value = "0" }
+parameter = { name = "set.research.effects_scroll" value = "0" }
+parameter = { name = "set.research.dragging" value = "no" }
+parameter = { name = "set.research.drag_finalizing" value = "no" }
+parameter = { name = "set.research.pending_pin" value = "0" }
+parameter = { name = "set.research.drag_row" value = "0" }
+parameter = { name = "set.research.drag_initial" value = "-1" }
+parameter = { name = "set.research.drag_revision" value = "-1" }
+parameter = { name = "set.research.drag_gross" value = "-1" }
+parameter = { name = "set.research.drag_mirror" value = "-1" }
+parameter = { name = "set.research.slider_step" value = "0" }
+parameter = { name = "set.research.leadership_mode" value = "direct" }
+parameter = { name = "set.research.pins" value = "0" }
+parameter = { name = "set.research.folder" value = "infantry_folder" }
+parameter = { name = "set.research.tree_scroll" value = "0" }
+parameter = { name = "set.research.queue_scroll" value = "0" }
+parameter = { name = "set.research.slider_row" value = "1" }
+parameter = { name = "set.research.target_cents" value = "0" }
+parameter = { name = "set.research.committed" value = "no" }
+parameter = { name = "set.research.error" value = "$data:research.empty" }
+parameter = { name = "set.research.open" value = "no" }
+}
+action = { name = economy.research_return phase = click local = set_values
+
+parameter = { name = "set.research.selected_key" value = "$data:research.empty" }
+parameter = { name = "set.research.selected_id" value = "0" }
+parameter = { name = "set.research.effects_scroll" value = "0" }
+parameter = { name = "set.research.dragging" value = "no" }
+parameter = { name = "set.research.drag_finalizing" value = "no" }
+parameter = { name = "set.research.pending_pin" value = "0" }
+parameter = { name = "set.research.drag_row" value = "0" }
+parameter = { name = "set.research.drag_initial" value = "-1" }
+parameter = { name = "set.research.drag_revision" value = "-1" }
+parameter = { name = "set.research.drag_gross" value = "-1" }
+parameter = { name = "set.research.drag_mirror" value = "-1" }
+parameter = { name = "set.research.slider_step" value = "0" }
+parameter = { name = "set.research.leadership_mode" value = "direct" }
+parameter = { name = "set.research.pins" value = "0" }
+parameter = { name = "set.research.folder" value = "infantry_folder" }
+parameter = { name = "set.research.tree_scroll" value = "0" }
+parameter = { name = "set.research.queue_scroll" value = "0" }
+parameter = { name = "set.research.slider_row" value = "1" }
+parameter = { name = "set.research.target_cents" value = "0" }
+parameter = { name = "set.research.committed" value = "no" }
+parameter = { name = "set.research.error" value = "$data:research.empty" }
+parameter = { name = "set.research.open" value = "no" }
+}
+action = { name = economy.detail_close phase = click local = set_values
+
+parameter = { name = "set.research.selected_key" value = "$data:research.empty" }
+parameter = { name = "set.research.selected_id" value = "0" }
+parameter = { name = "set.research.effects_scroll" value = "0" }
+}
+action = { name = economy.research_select phase = click local = set_values list = research.tree_cards
+parameter = { name = "set.research.selected_id" value = "$list_item_id" }
+parameter = { name = "set.research.selected_key" value = "$item:research.key" }
+parameter = { name = "set.research.folder" value = "$item:research.folder" }
+parameter = { name = "set.research.effects_scroll" value = "$item:research.effects_scroll_next" }
+parameter = { name = "set.research.tree_scroll" value = "$item:research.tree_scroll_next" }
+}
+action = { name = economy.research_select phase = click local = set_values list = current_research
+parameter = { name = "set.research.selected_id" value = "$list_item_id" }
+parameter = { name = "set.research.selected_key" value = "$item:research.key" }
+parameter = { name = "set.research.folder" value = "$item:research.folder" }
+parameter = { name = "set.research.effects_scroll" value = "$item:research.effects_scroll_next" }
+parameter = { name = "set.research.tree_scroll" value = "$item:research.tree_scroll_next" }
+}
+action = { name = economy.research_filter phase = click local = set_values list = research.folders
+
+parameter = { name = "set.research.selected_key" value = "$data:research.empty" }
+parameter = { name = "set.research.selected_id" value = "0" }
+parameter = { name = "set.research.effects_scroll" value = "0" }
+parameter = { name = "set.research.dragging" value = "no" }
+parameter = { name = "set.research.drag_finalizing" value = "no" }
+parameter = { name = "set.research.pending_pin" value = "0" }
+parameter = { name = "set.research.drag_row" value = "0" }
+parameter = { name = "set.research.drag_initial" value = "-1" }
+parameter = { name = "set.research.drag_revision" value = "-1" }
+parameter = { name = "set.research.drag_gross" value = "-1" }
+parameter = { name = "set.research.drag_mirror" value = "-1" }
+parameter = { name = "set.research.slider_step" value = "0" }
+parameter = { name = "set.research.leadership_mode" value = "direct" }
+parameter = { name = "set.research.folder" value = "$item:research.folder" }
+parameter = { name = "set.research.tree_scroll" value = "0" }
+}
+action = { name = economy.folder.infantry_folder phase = click local = set_values
+
+parameter = { name = "set.research.selected_key" value = "$data:research.empty" }
+parameter = { name = "set.research.selected_id" value = "0" }
+parameter = { name = "set.research.effects_scroll" value = "0" }
+parameter = { name = "set.research.dragging" value = "no" }
+parameter = { name = "set.research.drag_finalizing" value = "no" }
+parameter = { name = "set.research.pending_pin" value = "0" }
+parameter = { name = "set.research.drag_row" value = "0" }
+parameter = { name = "set.research.drag_initial" value = "-1" }
+parameter = { name = "set.research.drag_revision" value = "-1" }
+parameter = { name = "set.research.drag_gross" value = "-1" }
+parameter = { name = "set.research.drag_mirror" value = "-1" }
+parameter = { name = "set.research.slider_step" value = "0" }
+parameter = { name = "set.research.leadership_mode" value = "direct" }
+parameter = { name = "set.research.folder" value = "infantry_folder" }
+parameter = { name = "set.research.tree_scroll" value = "0" }
+}
+action = { name = economy.folder.armour_folder phase = click local = set_values
+
+parameter = { name = "set.research.selected_key" value = "$data:research.empty" }
+parameter = { name = "set.research.selected_id" value = "0" }
+parameter = { name = "set.research.effects_scroll" value = "0" }
+parameter = { name = "set.research.dragging" value = "no" }
+parameter = { name = "set.research.drag_finalizing" value = "no" }
+parameter = { name = "set.research.pending_pin" value = "0" }
+parameter = { name = "set.research.drag_row" value = "0" }
+parameter = { name = "set.research.drag_initial" value = "-1" }
+parameter = { name = "set.research.drag_revision" value = "-1" }
+parameter = { name = "set.research.drag_gross" value = "-1" }
+parameter = { name = "set.research.drag_mirror" value = "-1" }
+parameter = { name = "set.research.slider_step" value = "0" }
+parameter = { name = "set.research.leadership_mode" value = "direct" }
+parameter = { name = "set.research.folder" value = "armour_folder" }
+parameter = { name = "set.research.tree_scroll" value = "0" }
+}
+action = { name = economy.folder.smallship_folder phase = click local = set_values
+
+parameter = { name = "set.research.selected_key" value = "$data:research.empty" }
+parameter = { name = "set.research.selected_id" value = "0" }
+parameter = { name = "set.research.effects_scroll" value = "0" }
+parameter = { name = "set.research.dragging" value = "no" }
+parameter = { name = "set.research.drag_finalizing" value = "no" }
+parameter = { name = "set.research.pending_pin" value = "0" }
+parameter = { name = "set.research.drag_row" value = "0" }
+parameter = { name = "set.research.drag_initial" value = "-1" }
+parameter = { name = "set.research.drag_revision" value = "-1" }
+parameter = { name = "set.research.drag_gross" value = "-1" }
+parameter = { name = "set.research.drag_mirror" value = "-1" }
+parameter = { name = "set.research.slider_step" value = "0" }
+parameter = { name = "set.research.leadership_mode" value = "direct" }
+parameter = { name = "set.research.folder" value = "smallship_folder" }
+parameter = { name = "set.research.tree_scroll" value = "0" }
+}
+action = { name = economy.folder.submarine_and_anti_submarine_folder phase = click local = set_values
+
+parameter = { name = "set.research.selected_key" value = "$data:research.empty" }
+parameter = { name = "set.research.selected_id" value = "0" }
+parameter = { name = "set.research.effects_scroll" value = "0" }
+parameter = { name = "set.research.dragging" value = "no" }
+parameter = { name = "set.research.drag_finalizing" value = "no" }
+parameter = { name = "set.research.pending_pin" value = "0" }
+parameter = { name = "set.research.drag_row" value = "0" }
+parameter = { name = "set.research.drag_initial" value = "-1" }
+parameter = { name = "set.research.drag_revision" value = "-1" }
+parameter = { name = "set.research.drag_gross" value = "-1" }
+parameter = { name = "set.research.drag_mirror" value = "-1" }
+parameter = { name = "set.research.slider_step" value = "0" }
+parameter = { name = "set.research.leadership_mode" value = "direct" }
+parameter = { name = "set.research.folder" value = "submarine_and_anti_submarine_folder" }
+parameter = { name = "set.research.tree_scroll" value = "0" }
+}
+action = { name = economy.folder.capitalship_folder phase = click local = set_values
+
+parameter = { name = "set.research.selected_key" value = "$data:research.empty" }
+parameter = { name = "set.research.selected_id" value = "0" }
+parameter = { name = "set.research.effects_scroll" value = "0" }
+parameter = { name = "set.research.dragging" value = "no" }
+parameter = { name = "set.research.drag_finalizing" value = "no" }
+parameter = { name = "set.research.pending_pin" value = "0" }
+parameter = { name = "set.research.drag_row" value = "0" }
+parameter = { name = "set.research.drag_initial" value = "-1" }
+parameter = { name = "set.research.drag_revision" value = "-1" }
+parameter = { name = "set.research.drag_gross" value = "-1" }
+parameter = { name = "set.research.drag_mirror" value = "-1" }
+parameter = { name = "set.research.slider_step" value = "0" }
+parameter = { name = "set.research.leadership_mode" value = "direct" }
+parameter = { name = "set.research.folder" value = "capitalship_folder" }
+parameter = { name = "set.research.tree_scroll" value = "0" }
+}
+action = { name = economy.folder.bomber_folder phase = click local = set_values
+
+parameter = { name = "set.research.selected_key" value = "$data:research.empty" }
+parameter = { name = "set.research.selected_id" value = "0" }
+parameter = { name = "set.research.effects_scroll" value = "0" }
+parameter = { name = "set.research.dragging" value = "no" }
+parameter = { name = "set.research.drag_finalizing" value = "no" }
+parameter = { name = "set.research.pending_pin" value = "0" }
+parameter = { name = "set.research.drag_row" value = "0" }
+parameter = { name = "set.research.drag_initial" value = "-1" }
+parameter = { name = "set.research.drag_revision" value = "-1" }
+parameter = { name = "set.research.drag_gross" value = "-1" }
+parameter = { name = "set.research.drag_mirror" value = "-1" }
+parameter = { name = "set.research.slider_step" value = "0" }
+parameter = { name = "set.research.leadership_mode" value = "direct" }
+parameter = { name = "set.research.folder" value = "bomber_folder" }
+parameter = { name = "set.research.tree_scroll" value = "0" }
+}
+action = { name = economy.folder.fighter_folder phase = click local = set_values
+
+parameter = { name = "set.research.selected_key" value = "$data:research.empty" }
+parameter = { name = "set.research.selected_id" value = "0" }
+parameter = { name = "set.research.effects_scroll" value = "0" }
+parameter = { name = "set.research.dragging" value = "no" }
+parameter = { name = "set.research.drag_finalizing" value = "no" }
+parameter = { name = "set.research.pending_pin" value = "0" }
+parameter = { name = "set.research.drag_row" value = "0" }
+parameter = { name = "set.research.drag_initial" value = "-1" }
+parameter = { name = "set.research.drag_revision" value = "-1" }
+parameter = { name = "set.research.drag_gross" value = "-1" }
+parameter = { name = "set.research.drag_mirror" value = "-1" }
+parameter = { name = "set.research.slider_step" value = "0" }
+parameter = { name = "set.research.leadership_mode" value = "direct" }
+parameter = { name = "set.research.folder" value = "fighter_folder" }
+parameter = { name = "set.research.tree_scroll" value = "0" }
+}
+action = { name = economy.folder.industry_folder phase = click local = set_values
+
+parameter = { name = "set.research.selected_key" value = "$data:research.empty" }
+parameter = { name = "set.research.selected_id" value = "0" }
+parameter = { name = "set.research.effects_scroll" value = "0" }
+parameter = { name = "set.research.dragging" value = "no" }
+parameter = { name = "set.research.drag_finalizing" value = "no" }
+parameter = { name = "set.research.pending_pin" value = "0" }
+parameter = { name = "set.research.drag_row" value = "0" }
+parameter = { name = "set.research.drag_initial" value = "-1" }
+parameter = { name = "set.research.drag_revision" value = "-1" }
+parameter = { name = "set.research.drag_gross" value = "-1" }
+parameter = { name = "set.research.drag_mirror" value = "-1" }
+parameter = { name = "set.research.slider_step" value = "0" }
+parameter = { name = "set.research.leadership_mode" value = "direct" }
+parameter = { name = "set.research.folder" value = "industry_folder" }
+parameter = { name = "set.research.tree_scroll" value = "0" }
+}
+action = { name = economy.folder.sophisticated_equipment_folder phase = click local = set_values
+
+parameter = { name = "set.research.selected_key" value = "$data:research.empty" }
+parameter = { name = "set.research.selected_id" value = "0" }
+parameter = { name = "set.research.effects_scroll" value = "0" }
+parameter = { name = "set.research.dragging" value = "no" }
+parameter = { name = "set.research.drag_finalizing" value = "no" }
+parameter = { name = "set.research.pending_pin" value = "0" }
+parameter = { name = "set.research.drag_row" value = "0" }
+parameter = { name = "set.research.drag_initial" value = "-1" }
+parameter = { name = "set.research.drag_revision" value = "-1" }
+parameter = { name = "set.research.drag_gross" value = "-1" }
+parameter = { name = "set.research.drag_mirror" value = "-1" }
+parameter = { name = "set.research.slider_step" value = "0" }
+parameter = { name = "set.research.leadership_mode" value = "direct" }
+parameter = { name = "set.research.folder" value = "sophisticated_equipment_folder" }
+parameter = { name = "set.research.tree_scroll" value = "0" }
+}
+action = { name = economy.folder.secretweapon_folder phase = click local = set_values
+
+parameter = { name = "set.research.selected_key" value = "$data:research.empty" }
+parameter = { name = "set.research.selected_id" value = "0" }
+parameter = { name = "set.research.effects_scroll" value = "0" }
+parameter = { name = "set.research.dragging" value = "no" }
+parameter = { name = "set.research.drag_finalizing" value = "no" }
+parameter = { name = "set.research.pending_pin" value = "0" }
+parameter = { name = "set.research.drag_row" value = "0" }
+parameter = { name = "set.research.drag_initial" value = "-1" }
+parameter = { name = "set.research.drag_revision" value = "-1" }
+parameter = { name = "set.research.drag_gross" value = "-1" }
+parameter = { name = "set.research.drag_mirror" value = "-1" }
+parameter = { name = "set.research.slider_step" value = "0" }
+parameter = { name = "set.research.leadership_mode" value = "direct" }
+parameter = { name = "set.research.folder" value = "secretweapon_folder" }
+parameter = { name = "set.research.tree_scroll" value = "0" }
+}
+action = { name = economy.folder.theory_folder phase = click local = set_values
+
+parameter = { name = "set.research.selected_key" value = "$data:research.empty" }
+parameter = { name = "set.research.selected_id" value = "0" }
+parameter = { name = "set.research.effects_scroll" value = "0" }
+parameter = { name = "set.research.dragging" value = "no" }
+parameter = { name = "set.research.drag_finalizing" value = "no" }
+parameter = { name = "set.research.pending_pin" value = "0" }
+parameter = { name = "set.research.drag_row" value = "0" }
+parameter = { name = "set.research.drag_initial" value = "-1" }
+parameter = { name = "set.research.drag_revision" value = "-1" }
+parameter = { name = "set.research.drag_gross" value = "-1" }
+parameter = { name = "set.research.drag_mirror" value = "-1" }
+parameter = { name = "set.research.slider_step" value = "0" }
+parameter = { name = "set.research.leadership_mode" value = "direct" }
+parameter = { name = "set.research.folder" value = "theory_folder" }
+parameter = { name = "set.research.tree_scroll" value = "0" }
+}
+action = { name = economy.folder.land_doctrine_folder phase = click local = set_values
+
+parameter = { name = "set.research.selected_key" value = "$data:research.empty" }
+parameter = { name = "set.research.selected_id" value = "0" }
+parameter = { name = "set.research.effects_scroll" value = "0" }
+parameter = { name = "set.research.dragging" value = "no" }
+parameter = { name = "set.research.drag_finalizing" value = "no" }
+parameter = { name = "set.research.pending_pin" value = "0" }
+parameter = { name = "set.research.drag_row" value = "0" }
+parameter = { name = "set.research.drag_initial" value = "-1" }
+parameter = { name = "set.research.drag_revision" value = "-1" }
+parameter = { name = "set.research.drag_gross" value = "-1" }
+parameter = { name = "set.research.drag_mirror" value = "-1" }
+parameter = { name = "set.research.slider_step" value = "0" }
+parameter = { name = "set.research.leadership_mode" value = "direct" }
+parameter = { name = "set.research.folder" value = "land_doctrine_folder" }
+parameter = { name = "set.research.tree_scroll" value = "0" }
+}
+action = { name = economy.folder.naval_doctrine_folder phase = click local = set_values
+
+parameter = { name = "set.research.selected_key" value = "$data:research.empty" }
+parameter = { name = "set.research.selected_id" value = "0" }
+parameter = { name = "set.research.effects_scroll" value = "0" }
+parameter = { name = "set.research.dragging" value = "no" }
+parameter = { name = "set.research.drag_finalizing" value = "no" }
+parameter = { name = "set.research.pending_pin" value = "0" }
+parameter = { name = "set.research.drag_row" value = "0" }
+parameter = { name = "set.research.drag_initial" value = "-1" }
+parameter = { name = "set.research.drag_revision" value = "-1" }
+parameter = { name = "set.research.drag_gross" value = "-1" }
+parameter = { name = "set.research.drag_mirror" value = "-1" }
+parameter = { name = "set.research.slider_step" value = "0" }
+parameter = { name = "set.research.leadership_mode" value = "direct" }
+parameter = { name = "set.research.folder" value = "naval_doctrine_folder" }
+parameter = { name = "set.research.tree_scroll" value = "0" }
+}
+action = { name = economy.folder.air_doctrine_folder phase = click local = set_values
+
+parameter = { name = "set.research.selected_key" value = "$data:research.empty" }
+parameter = { name = "set.research.selected_id" value = "0" }
+parameter = { name = "set.research.effects_scroll" value = "0" }
+parameter = { name = "set.research.dragging" value = "no" }
+parameter = { name = "set.research.drag_finalizing" value = "no" }
+parameter = { name = "set.research.pending_pin" value = "0" }
+parameter = { name = "set.research.drag_row" value = "0" }
+parameter = { name = "set.research.drag_initial" value = "-1" }
+parameter = { name = "set.research.drag_revision" value = "-1" }
+parameter = { name = "set.research.drag_gross" value = "-1" }
+parameter = { name = "set.research.drag_mirror" value = "-1" }
+parameter = { name = "set.research.slider_step" value = "0" }
+parameter = { name = "set.research.leadership_mode" value = "direct" }
+parameter = { name = "set.research.folder" value = "air_doctrine_folder" }
+parameter = { name = "set.research.tree_scroll" value = "0" }
+}
+action = { name = economy.research_first phase = click program = dillen.assembly.research::research_first subject = player list = research.queue input = { name = request query = current_research field = request row = item } }
+action = { name = economy.research_up phase = click program = dillen.assembly.research::research_up subject = player list = research.queue input = { name = request query = current_research field = request row = item } }
+action = { name = economy.research_down phase = click program = dillen.assembly.research::research_down subject = player list = research.queue input = { name = request query = current_research field = request row = item } }
+action = { name = economy.research_last phase = click program = dillen.assembly.research::research_last subject = player list = research.queue input = { name = request query = current_research field = request row = item } }
+action = { name = economy.cancel_research phase = click program = dillen.assembly.research::cancel_research subject = player list = research.queue input = { name = request query = current_research field = request row = item } }
+action = { name = economy.research_start_row phase = click program = dillen.assembly.research::queue_research subject = player list = tech_tree input = { name = request query = research.technologies field = start_request row = item } }
+} }

@@ -1,0 +1,7 @@
+command = { id = brigade trigger = { owns_receiver = yes land_formation = yes brigade_room = yes } }
+command = { id = division trigger = { owns_receiver = yes land_formation = yes command_room = yes } }
+command = { id = naval trigger = { owns_receiver = yes formation_kind = navy } }
+command = { id = air
+    trigger = { owns_receiver = yes formation_kind = air regular_air_group = yes }
+    carrier = { owns_receiver = yes formation_kind = air }
+}

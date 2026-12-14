@@ -1,0 +1,65 @@
+presentation_asset = {
+    name = dillen.assembly.statistics.hq_selection
+    kind = gui_query_binding
+    queries = {
+        query = {
+            name = theatre.candidates subject = world result = expression cardinality = many missing = skip
+            context_input = { name = panel kind = string } context_input = { name = own kind = list list_element_kind = object } context_input = { name = allied kind = list list_element_kind = object }
+            scopes = {
+                scope = { root = collection name = owner_group collection = { list = { item = { input = own } item = { input = allied } } } where = { compare = { left = { input = panel } op = eq right = "theatre" } } }
+                scope = { root = collection name = candidate collection = { object_get = { object = { scope_value = owner_group } key = "value" value_kind = list } } }
+            }
+            expression = { object = { field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = candidate } key = "value" value_kind = object } } key = "id" value_kind = reference reference_kind = entity reference_type = dillen.force.node } } } field = { name = owner value = { object_get = { object = { object_get = { object = { scope_value = candidate } key = "value" value_kind = object } } key = "theatre.owner" value_kind = reference reference_kind = entity reference_type = dillen.country } } } field = { name = group value = { object_get = { object = { scope_value = owner_group } key = "key" value_kind = integer } } } field = { name = order value = { object_get = { object = { object_get = { object = { scope_value = candidate } key = "value" value_kind = object } } key = "order" value_kind = integer } } } field = { name = index value = { object_get = { object = { scope_value = candidate } key = "key" value_kind = integer } } } } }
+        }
+        query = {
+            name = theatre.default_reference subject = world result = expression cardinality = zero_or_one missing = skip
+            context_input = { name = candidates kind = list list_element_kind = object }
+            scope = { root = collection name = first_candidate collection = { input = candidates } where = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = first_candidate } key = "value" value_kind = object } } key = "index" value_kind = integer } } op = eq right = 0 } } predicate = { or = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = first_candidate } key = "value" value_kind = object } } key = "group" value_kind = integer } } op = eq right = 0 } } predicate = { compare = { left = { aggregate = { scope = { root = collection name = own_candidate collection = { input = candidates } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = own_candidate } key = "value" value_kind = object } } key = "group" value_kind = integer } } op = eq right = 0 } } } reduce = count missing = fault } } op = eq right = 0 } } } } } } }
+            expression = { object_get = { object = { object_get = { object = { scope_value = first_candidate } key = "value" value_kind = object } } key = "id" value_kind = reference reference_kind = entity reference_type = dillen.force.node } }
+        }
+        query = {
+            name = theatre.selection subject = world result = expression cardinality = many missing = skip
+            context_input = { name = candidates kind = list list_element_kind = object } context_input = { name = chosen kind = reference reference_kind = entity reference_type = dillen.force.node }
+            scope = { root = collection name = candidate collection = { input = candidates } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = candidate } key = "value" value_kind = object } } key = "id" value_kind = reference reference_kind = entity reference_type = dillen.force.node } } op = eq right = { input = chosen } } } }
+            expression = { object = { field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = candidate } key = "value" value_kind = object } } key = "id" value_kind = reference reference_kind = entity reference_type = dillen.force.node } } } field = { name = owner value = { object_get = { object = { object_get = { object = { scope_value = candidate } key = "value" value_kind = object } } key = "owner" value_kind = reference reference_kind = entity reference_type = dillen.country } } } } }
+        }
+        query = {
+            name = theatre.selected_reference subject = world result = expression cardinality = zero_or_one missing = skip
+            context_input = { name = chosen kind = reference reference_kind = entity reference_type = dillen.force.node }
+            expression = { input = chosen }
+        }
+        query = {
+            name = theatre.selected_rows subject = world result = expression cardinality = many missing = skip
+            context_input = { name = candidates kind = list list_element_kind = object } context_input = { name = chosen kind = reference reference_kind = entity reference_type = dillen.force.node } context_input = { name = saved_available kind = boolean }
+            scopes = {
+                scope = { root = collection name = candidate collection = { input = candidates } }
+                scope = { root = collection name = selected_flag collection = { list = { item = { object = { field = { name = selected value = { aggregate = { scope = { root = collection name = match collection = { list = { item = 1 } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = candidate } key = "value" value_kind = object } } key = "id" value_kind = reference reference_kind = entity reference_type = dillen.force.node } } op = eq right = { input = chosen } } } } reduce = count missing = fault } } } } } } } }
+            }
+            expression = { object = { field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = candidate } key = "value" value_kind = object } } key = "id" value_kind = reference reference_kind = entity reference_type = dillen.force.node } } } field = { name = selected value = { object_get = { object = { object_get = { object = { scope_value = selected_flag } key = "value" value_kind = object } } key = "selected" value_kind = integer } } } field = { name = collapse_target value = { aggregate = { scope = { root = collection name = source collection = { list = { item = "theatre.collapsed" item = "statistics.empty" } } where = { compare = { left = { object_get = { object = { scope_value = source } key = "key" value_kind = integer } } op = eq right = { aggregate = { scope = { root = collection name = keep collection = { list = { item = 1 } } where = { and = { predicate = { compare = { left = { input = saved_available } op = eq right = yes } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = selected_flag } key = "value" value_kind = object } } key = "selected" value_kind = integer } } op = eq right = 1 } } } } } reduce = count missing = fault } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = source } key = "value" value_kind = string } } } } } } }
+        }
+    }
+    content = {
+        projection = { query = theatre.candidates rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = owner path = owner }
+            field = { name = group path = group }
+            field = { name = order path = order }
+            field = { name = index path = index }
+        }
+        projection = { query = theatre.selection rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = owner path = owner }
+        }
+        projection = { query = theatre.selected_rows rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = selected path = selected }
+            field = { name = collapse_target path = collapse_target }
+        }
+        input = { name = own list = my_theatres }
+        input = { name = allied list = allied_theatres }
+        input = { name = candidates list = theatre.candidates }
+        input = { name = panel data = statistics.panel }
+        input = { name = chosen data = statistics.theatre }
+        input = { name = saved_available data = statistics.saved_theatre.available }
+    }
+}

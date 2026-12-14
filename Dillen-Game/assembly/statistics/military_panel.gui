@@ -1,0 +1,748 @@
+guiData = {
+    value = { name = military.tactical.open type = boolean value = no }
+    value = { name = military.tactical.primary type = string value = "0" }
+    value = { name = military.tactical.province type = integer value = 0 }
+    value = { name = military.tactical.count type = integer value = 0 }
+    value = { name = military.tactical.kind type = string value = "none" }
+    value = { name = military.tactical.start type = integer value = 0 }
+    value = { name = military.tactical.sync type = boolean value = no }
+    list = { name = military.tactical.batch }
+    value = { name = military.selected type = string value = "0" }
+    value = { name = military.attach_open type = boolean value = no }
+    value = { name = military.declined type = string value = "0" }
+    value = { name = military.declined_region type = integer value = 0 }
+    list = { name = military.collapsed }
+}
+
+spriteTypes = {
+    spriteType = {
+        name = GFX_selectdate_up texturefile = "gfx/interface/time_up.dds"
+        effectFile = "gfx/FX/buttonstate.fx" norefcount = yes
+    }
+    spriteType = {
+        name = GFX_selectdate_down texturefile = "gfx/interface/time_down.dds"
+        effectFile = "gfx/FX/buttonstate.fx" norefcount = yes
+    }
+    spriteType = { name = GFX_time_bg texturefile = "gfx/interface/time_bg.dds" norefcount = yes }
+    spriteType = { name = GFX_time_overlay texturefile = "gfx/interface/time_overlay.dds" norefcount = yes }
+    spriteType = {
+        name = GFX_military_panel_attach texturefile = "gfx/interface/unit_attach_button.dds"
+        effectFile = "gfx/FX/buttonstate.fx" transparencecheck = yes norefcount = yes
+    }
+    spriteType = {
+        name = GFX_military_panel_detach texturefile = "gfx/interface/unit_detach_button.dds"
+        effectFile = "gfx/FX/buttonstate.fx" transparencecheck = yes norefcount = yes
+    }
+    spriteType = {
+        name = GFX_military_oob_expand texturefile = "gfx/interface/SemperFi/oob_expand_button.dds"
+        noOfFrames = 2 norefcount = yes
+    }
+}
+
+guiTypes = {
+    windowType = {
+        name = land_unit_order backGround = background
+        position = { x = 340 y = 115 } size = { x = 400 y = 400 } moveable = 1
+        guiButtonType = {
+            name = background quadTextureSprite = GFX_order_land_bg position = { x = -8 y = -12 }
+        }
+        instantTextBoxType = {
+            name = title position = { x = 48 y = 17 } font = Arial12_black
+            borderSize = { x = 4 y = 2 } maxWidth = 200 maxHeight = 10 format = centre
+            textSource = province.view.name localized = no
+        }
+        listboxType = {
+            name = orders_list position = { x = 38 y = 60 } size = { x = 270 y = 250 } spacing = 2
+            visibleWhen = military.land.available
+            dataSource = military.tactical.rows itemTemplate = order_entry scrollbartype = standardlistbox_slider
+        }
+        windowType = {
+            name = datewidget position = { x = 50 y = 200 } size = { x = 180 y = 80 }
+            visibleWhen = "military.land.available && military.tactical.date.available"
+            iconType = { name = time_bg position = { x = 0 y = 0 } spriteType = GFX_time_bg }
+            iconType = { name = time_overlay position = { x = 2 y = 28 } spriteType = GFX_time_overlay }
+            instantTextBoxType = {
+                name = year position = { x = 2 y = 32 } maxWidth = 42 maxHeight = 18
+                font = Arial12 format = centre textSource = military.tactical.year_text localized = no
+            }
+            instantTextBoxType = {
+                name = month position = { x = 46 y = 32 } maxWidth = 42 maxHeight = 18
+                font = Arial12 format = centre textSource = military.tactical.month_text localized = no
+            }
+            instantTextBoxType = {
+                name = day position = { x = 90 y = 32 } maxWidth = 42 maxHeight = 18
+                font = Arial12 format = centre textSource = military.tactical.day_text localized = no
+            }
+            instantTextBoxType = {
+                name = hour position = { x = 134 y = 32 } maxWidth = 42 maxHeight = 18
+                font = Arial12 format = centre textSource = military.tactical.hour_text localized = no
+            }
+            guiButtonType = {
+                name = year_up position = { x = 10 y = 2 } quadTextureSprite = GFX_selectdate_up
+                enabledWhen = "app.command && military.tactical.date.year_up > military.tactical.date.shown"
+                onClick = military.tactical.year_up
+            }
+            guiButtonType = {
+                name = year_down position = { x = 10 y = 54 } quadTextureSprite = GFX_selectdate_down
+                enabledWhen = "app.command && military.tactical.date.year_down < military.tactical.date.shown"
+                onClick = military.tactical.year_down
+            }
+            guiButtonType = {
+                name = month_up position = { x = 54 y = 2 } quadTextureSprite = GFX_selectdate_up
+                enabledWhen = "app.command && military.tactical.date.month_up > military.tactical.date.shown"
+                onClick = military.tactical.month_up
+            }
+            guiButtonType = {
+                name = month_down position = { x = 54 y = 54 } quadTextureSprite = GFX_selectdate_down
+                enabledWhen = "app.command && military.tactical.date.month_down < military.tactical.date.shown"
+                onClick = military.tactical.month_down
+            }
+            guiButtonType = {
+                name = day_up position = { x = 98 y = 2 } quadTextureSprite = GFX_selectdate_up
+                enabledWhen = "app.command && military.tactical.date.day_up > military.tactical.date.shown"
+                onClick = military.tactical.day_up
+            }
+            guiButtonType = {
+                name = day_down position = { x = 98 y = 54 } quadTextureSprite = GFX_selectdate_down
+                enabledWhen = "app.command && military.tactical.date.day_down < military.tactical.date.shown"
+                onClick = military.tactical.day_down
+            }
+            guiButtonType = {
+                name = hour_up position = { x = 142 y = 2 } quadTextureSprite = GFX_selectdate_up
+                enabledWhen = "app.command && military.tactical.date.hour_up > military.tactical.date.shown"
+                onClick = military.tactical.hour_up
+            }
+            guiButtonType = {
+                name = hour_down position = { x = 142 y = 54 } quadTextureSprite = GFX_selectdate_down
+                enabledWhen = "app.command && military.tactical.date.hour_down < military.tactical.date.shown"
+                onClick = military.tactical.hour_down
+            }
+        }
+        textBoxType = {
+            visibleWhen = military.land.available
+            name = daytime_title position = { x = 90 y = 316 } font = Arial12_black maxWidth = 200 maxHeight = 32
+            textSource = military.tactical.daytime_title localized = no tooltipSource = military.tactical.daytime_tip
+        }
+        iconType = {
+            visibleWhen = military.land.available
+            name = daytime_icon position = { x = 115 y = 331 } spriteType = GFX_prov_daynight
+            frameSource = military.tactical.daytime_frame tooltipSource = military.tactical.daytime_tip
+        }
+        textBoxType = {
+            visibleWhen = military.land.available
+            name = daytime_icondesc position = { x = 139 y = 333 } font = Arial12_black maxWidth = 200 maxHeight = 32
+            textSource = military.tactical.daytime_name localized = no tooltipSource = military.tactical.daytime_tip
+        }
+        checkboxType = {
+            name = sync_checkbox position = { x = 77 y = 290 } quadTextureSprite = GFX_checkbox_default
+            visibleWhen = "military.tactical.kind == 'tactical_move'" frameSource = military.tactical.sync_frame
+            onClick = military.tactical.toggle_sync
+        }
+        textBoxType = {
+            name = sync_title position = { x = 106 y = 294 } font = Arial12_black
+            maxWidth = 200 maxHeight = 16 text = ORDER_SYNC_ARRIVAL
+            visibleWhen = "military.tactical.kind == 'tactical_move'"
+        }
+        guiButtonType = {
+            name = cancel position = { x = 18 y = 352 } quadTextureSprite = GFX_button_128wide
+            buttonText = GOTO_CANCEL buttonFont = Arial12_black shortcut = ESCAPE onClick = military.tactical.cancel
+        }
+        guiButtonType = {
+            name = accept position = { x = 156 y = 352 } quadTextureSprite = GFX_button_128wide
+            buttonText = ACCEPT buttonFont = Arial12_black shortcut = ENTER onClick = military.tactical.accept
+            enabledWhen = "(app.command && app.panel == 'none' && military.tactical.open && military.unit.available && military.land.available && province.available && military.tactical.province >= province.selected_source_id && military.tactical.province <= province.selected_source_id && military.tactical.options.available && military.tactical.count > 0 && military.tactical.options.count >= military.tactical.count && military.tactical.options.count <= military.tactical.count && ((military.tactical.kind == 'tactical_move' && military.tactical.options.tactical_move >= military.tactical.count && military.tactical.options.tactical_move <= military.tactical.count) || (military.tactical.kind == 'support_attack' && military.tactical.options.support_attack >= military.tactical.count && military.tactical.options.support_attack <= military.tactical.count) || (military.tactical.kind == 'strategic_redeployment' && military.tactical.options.strategic_redeployment >= military.tactical.count && military.tactical.options.strategic_redeployment <= military.tactical.count)))"
+        }
+    }
+    windowType = {
+        name = naval_unit_order backGround = background
+        position = { x = 340 y = 115 } size = { x = 400 y = 400 } moveable = 1
+        guiButtonType = {
+            name = background quadTextureSprite = GFX_order_naval_bg position = { x = -8 y = -12 }
+        }
+        instantTextBoxType = {
+            position = { x = 48 y = 17 } name = title font = Arial12_black borderSize = { x = 4 y = 2 } textSource = province.view.name localized = no maxWidth = 200 maxHeight = 10 format = centre
+        }
+        listboxType = {
+            name = orders_list position = { x = 38 y = 60 } size = { x = 220 y = 220 } spacing = 2 scrollbartype = standardlistbox_slider borderSize = { x = 0 y = 0 }
+            dataSource = military.tactical.rows itemTemplate = order_entry
+        }
+        instantTextBoxType = {
+            position = { x = 48 y = 317 } name = stance_label font = Arial12 borderSize = { x = 0 y = 0 } maxWidth = 200 maxHeight = 18 text = ORDER_STANCE format = centre
+        }
+        guiButtonType = {
+            name = decrease_stance_button position = { x = 68 y = 332 } quadTextureSprite = GFX_button_arrow_left
+            enabledWhen = no
+        }
+        guiButtonType = {
+            name = increase_stance_button position = { x = 196 y = 332 } quadTextureSprite = GFX_button_arrow_right
+            enabledWhen = no
+        }
+        instantTextBoxType = {
+            position = { x = 48 y = 387 } name = priority_label font = Arial12 borderSize = { x = 0 y = 0 } maxWidth = 200 maxHeight = 18 text = ORDER_PRIO format = centre
+        }
+        guiButtonType = {
+            name = decrease_priority_button position = { x = 68 y = 402 } quadTextureSprite = GFX_button_arrow_left
+            enabledWhen = no
+        }
+        guiButtonType = {
+            name = increase_priority_button position = { x = 196 y = 402 } quadTextureSprite = GFX_button_arrow_right
+            enabledWhen = no
+        }
+        guiButtonType = {
+            name = cancel position = { x = 18 y = 452 } quadTextureSprite = GFX_button_128wide buttonText = CANCEL buttonFont = Arial12_black shortcut = ESCAPE
+            onClick = military.tactical.cancel
+        }
+        guiButtonType = {
+            name = accept position = { x = 156 y = 452 } quadTextureSprite = GFX_button_128wide buttonText = ACCEPT buttonFont = Arial12_black shortcut = ENTER
+            onClick = military.tactical.accept
+            enabledWhen = "app.command && app.panel == 'none' && military.tactical.open && military.unit.available && military.service.target.available && military.detail.battles == 0 && province.available && military.tactical.province >= province.selected_source_id && military.tactical.province <= province.selected_source_id && military.service.ready > 0"
+        }
+    }
+    windowType = {
+        name = air_unit_order backGround = background
+        position = { x = 340 y = 115 } size = { x = 400 y = 400 } moveable = 1
+        guiButtonType = {
+            name = background quadTextureSprite = GFX_order_air_bg position = { x = -8 y = -12 }
+        }
+        instantTextBoxType = {
+            position = { x = 40 y = 16 } name = title font = Arial12_black borderSize = { x = 4 y = 2 } textSource = province.view.name localized = no maxWidth = 300 maxHeight = 10 format = centre
+        }
+        listboxType = {
+            name = orders_list position = { x = 15 y = 49 } size = { x = 145 y = 283 } spacing = 2 scrollbartype = standardlistbox_slider borderSize = { x = 0 y = 0 }
+            dataSource = military.tactical.rows itemTemplate = order_entry
+        }
+        instantTextBoxType = {
+            position = { x = 193 y = 46 } name = area_selection_title font = Arial12 borderSize = { x = 4 y = 2 } text = AREA_SELECTION maxWidth = 150 maxHeight = 10 format = centre
+        }
+        guiButtonType = {
+            name = point_target_button position = { x = 195 y = 63 } quadTextureSprite = GFX_order_air_button_province
+            enabledWhen = no frame = 2
+        }
+        guiButtonType = {
+            name = region_target_button position = { x = 235 y = 63 } quadTextureSprite = GFX_order_air_button_region
+            enabledWhen = no
+        }
+        guiButtonType = {
+            name = cone_target_button position = { x = 275 y = 63 } quadTextureSprite = GFX_order_air_button_cone
+            enabledWhen = no
+        }
+        guiButtonType = {
+            name = circle_target_button position = { x = 315 y = 63 } quadTextureSprite = GFX_order_air_button_circle
+            enabledWhen = no
+        }
+        instantTextBoxType = {
+            position = { x = 47 y = 346 } name = stance_label font = Arial12 borderSize = { x = 0 y = 0 } maxWidth = 100 maxHeight = 18 text = ORDER_STANCE format = centre
+        }
+        guiButtonType = {
+            name = decrease_stance_button position = { x = 17 y = 361 } quadTextureSprite = GFX_button_arrow_left
+            enabledWhen = no
+        }
+        guiButtonType = {
+            name = increase_stance_button position = { x = 145 y = 361 } quadTextureSprite = GFX_button_arrow_right
+            enabledWhen = no
+        }
+        instantTextBoxType = {
+            position = { x = 235 y = 346 } name = priority_label font = Arial12 borderSize = { x = 0 y = 0 } maxWidth = 100 maxHeight = 18 text = ORDER_PRIO format = centre
+        }
+        guiButtonType = {
+            name = decrease_priority_button position = { x = 207 y = 361 } quadTextureSprite = GFX_button_arrow_left
+            enabledWhen = no
+        }
+        guiButtonType = {
+            name = increase_priority_button position = { x = 335 y = 361 } quadTextureSprite = GFX_button_arrow_right
+            enabledWhen = no
+        }
+        checkboxType = {
+            name = day_checkbox position = { x = 45 y = 402 } quadTextureSprite = GFX_checkbox_default
+            enabledWhen = no
+        }
+        instantTextBoxType = {
+            name = day_title position = { x = 75 y = 407 } font = Arial12_black borderSize = { x = 0 y = 0 } text = ORDER_DAY maxWidth = 200 maxHeight = 32
+        }
+        checkboxType = {
+            name = night_checkbox position = { x = 155 y = 402 } quadTextureSprite = GFX_checkbox_default
+            enabledWhen = no
+        }
+        instantTextBoxType = {
+            name = night_title position = { x = 185 y = 407 } font = Arial12_black borderSize = { x = 0 y = 0 } text = ORDER_NIGHT maxWidth = 200 maxHeight = 32
+        }
+        checkboxType = {
+            name = both_checkbox position = { x = 265 y = 402 } quadTextureSprite = GFX_checkbox_default
+            enabledWhen = no frame = 2
+        }
+        instantTextBoxType = {
+            name = both_title position = { x = 295 y = 407 } font = Arial12_black borderSize = { x = 0 y = 0 } text = ORDER_BOTH maxWidth = 200 maxHeight = 32
+        }
+        guiButtonType = {
+            name = cancel position = { x = 35 y = 567 } quadTextureSprite = GFX_button_128wide buttonText = CANCEL buttonFont = Arial12_black shortcut = ESCAPE
+            onClick = military.tactical.cancel
+        }
+        guiButtonType = {
+            name = accept position = { x = 218 y = 567 } quadTextureSprite = GFX_button_128wide buttonText = ACCEPT buttonFont = Arial12_black shortcut = ENTER
+            onClick = military.tactical.accept
+            enabledWhen = "app.command && app.panel == 'none' && military.tactical.open && military.unit.available && military.service.target.available && military.detail.battles == 0 && province.available && military.tactical.province >= province.selected_source_id && military.tactical.province <= province.selected_source_id && military.service.ready > 0"
+        }
+    }
+    windowType = {
+        name = order_entry position = { x = 0 y = 0 } size = { x = 200 y = 24 }
+        checkboxType = {
+            name = checkbox position = { x = 0 y = 0 } quadTextureSprite = GFX_checkbox_default
+            frameSource = item.check_frame enabledWhen = "item.enabled == 1" onClick = military.tactical.choose
+        }
+        textBoxType = {
+            name = name position = { x = 29 y = 4 } font = Arial12_black maxWidth = 200 maxHeight = 32
+            textSource = item.label localized = no enabledWhen = "item.enabled == 1" onClick = military.tactical.choose
+        }
+    }
+    windowType = {
+        name = single_unitpanel
+        position = { x = 0 y = 108 } size = { x = 342 y = 712 }
+        listboxType = {
+            name = military.parents position = { x = 20 y = 54 } size = { x = 310 y = 18 }
+            visibleWhen = "military.parent_count == 1"
+            dataSource = military.parents itemTemplate = sup_parent_unit_entry
+        }
+        listboxType = {
+            name = military.parents position = { x = 20 y = 36 } size = { x = 310 y = 36 }
+            visibleWhen = "military.parent_count == 2"
+            dataSource = military.parents itemTemplate = sup_parent_unit_entry
+        }
+        listboxType = {
+            name = military.parents position = { x = 20 y = 18 } size = { x = 310 y = 54 }
+            visibleWhen = "military.parent_count == 3"
+            dataSource = military.parents itemTemplate = sup_parent_unit_entry
+        }
+        listboxType = {
+            name = military.parents position = { x = 20 y = 0 } size = { x = 310 y = 72 }
+            visibleWhen = "!military.parent_count.available || military.parent_count >= 4"
+            dataSource = military.parents itemTemplate = sup_parent_unit_entry
+        }
+        windowType = {
+            name = unitpanel
+            position = { x = 20 y = 72 } size = { x = 400 y = 40 }
+            iconType = { name = unitpanel_bg spriteType = GFX_unitpanel_bg position = { x = 0 y = 0 } }
+            iconType = { name = counter_type position = { x = 127 y = 88 } spriteSource = military.panel_counter visibleWhen = military.panel_counter.available }
+            iconType = { name = counter_size position = { x = 127 y = 90 } spriteType = GFX_counter_size frameSource = military.size_frame visibleWhen = military.size_frame.available }
+            iconType = { name = unit_activity position = { x = 177 y = 50 } spriteType = GFX_unit_activity_strip frameSource = military.activity_frame }
+            iconType = { name = leader_types position = { x = 176 y = 35 } spriteType = GFX_leader_types frameSource = military.leader_frame scale = 0.5 }
+            guiButtonType = {
+                name = leader_button position = { x = 70 y = 0 } quadTextureSprite = GFX_leader_button buttonFont = Arial12_headline
+                enabledWhen = "app.command && military.unit.available && !military.detail.withdrawing" onClick = military.leader_open
+            }
+            iconType = {
+                name = leader_photo position = { x = 143 y = 38 } size = { x = 36 y = 50 }
+                spriteType = GFX_empty_position spriteSource = military.portrait
+                enabledWhen = "app.command && military.unit.available" onClick = military.leader_open
+            }
+            textBoxType = {
+                name = unitname position = { x = 100 y = 13 } borderSize = { x = 8 y = 4 }
+                font = Arial12_bold size = { x = 150 y = 24 } format = left
+                textSource = military.detail.name localized = no tooltipSource = military.detail.name
+            }
+            textBoxType = {
+                name = unitstrength position = { x = 10 y = 58 } font = Arial14_black maxWidth = 100 maxHeight = 32 format = right
+                visibleWhen = "military.detail.kind != 'navy' && military.detail.kind != 'air' && military.panel_strength.available && military.panel_strength.count >= military.part_count && military.panel_strength.count <= military.part_count"
+                textSource = military.panel_strength.men localized = no
+            }
+            textBoxType = {
+                name = unit_count position = { x = 10 y = 58 } font = Arial14_black maxWidth = 100 maxHeight = 32 format = right
+                visibleWhen = "(military.detail.kind == 'navy' || military.detail.kind == 'air') && military.part_count.available"
+                textSource = military.part_count localized = no
+            }
+            textBoxType = {
+                name = no_leader position = { x = 60 y = 6 } font = Arial12_headline maxWidth = 200 maxHeight = 32 format = centre
+                text = NO_LEADER visibleWhen = "!military.commander.available"
+            }
+            textBoxType = {
+                name = unitleader position = { x = 60 y = 6 } font = Arial12_headline maxWidth = 200 maxHeight = 32 format = centre
+                textSource = military.commander localized = no visibleWhen = military.commander.available
+            }
+            iconType = {
+                name = org_bar spriteType = supply_progress_org_sub_army position = { x = 320 y = 36 }
+                rotation = -90 pivot = { x = 0 y = 1 }
+                visibleWhen = "military.unit_org_meter != ''" valueSource = military.unit_org_meter
+            }
+            iconType = {
+                name = str_bar spriteType = supply_progress_str_sub_army position = { x = 311 y = 36 }
+                rotation = -90 pivot = { x = 0 y = 1 }
+                visibleWhen = "military.unit_strength_meter != ''" valueSource = military.unit_strength_meter
+            }
+            guiButtonType = {
+                name = remove_unit_from_selection_button position = { x = 302 y = 1 }
+                quadTextureSprite = GFX_remove_unit_button buttonFont = Arial12 onClick = military.deselect
+            }
+        }
+        windowType = {
+            name = sup_unit_status position = { x = 20 y = 112 } size = { x = 254 y = 44 }
+            iconType = { name = status_bg spriteType = GFX_unit_bg_status position = { x = 0 y = 42 } }
+            iconType = { name = unitstatus_distance spriteType = GFX_unitstatus_range position = { x = 125 y = 13 }
+                visibleWhen = "military.superior.available && military.radio.available" frameSource = military.radio_frame
+            }
+            iconType = { name = unitstatus_moving spriteType = GFX_unitstatus_moving position = { x = 53 y = 57 }
+                visibleWhen = "military.detail.order == 'moving'" tooltipSource = military.route_text
+            }
+            iconType = { name = icon_supplies_small spriteType = GFX_unit_supplies_icon position = { x = 195 y = 63 } }
+            iconType = {
+                name = supply_status spriteType = supply_progress position = { x = 217 y = 65 }
+                visibleWhen = military.panel_supply.available valueSource = military.panel_supply.supplies
+            }
+            iconType = { name = icon_fuel_small spriteType = GFX_unit_fuel_icon position = { x = 265 y = 61 } }
+            iconType = {
+                name = fuel_status spriteType = fuel_progress position = { x = 280 y = 65 }
+                visibleWhen = military.panel_supply.available valueSource = military.panel_supply.fuel
+            }
+            iconType = { name = unit_cw_strip spriteType = GFX_unit_cw_strip position = { x = 95 y = 45 }
+                visibleWhen = "military.detail.kind != 'navy' && military.detail.kind != 'air' && military.width_frame.available"
+                frameSource = military.width_frame
+            }
+            iconType = { name = bg_weight spriteType = GFX_bg_weight position = { x = 50 y = 76 }
+                visibleWhen = "military.detail.kind != 'navy' && military.detail.kind != 'air' && military.panel_weight.available"
+            }
+            instantTextBoxType = {
+                name = unit_weight position = { x = 28 y = 78 } font = Arial12_bold_black maxWidth = 70 maxHeight = 16 format = centre
+                visibleWhen = "military.detail.kind != 'navy' && military.detail.kind != 'air' && military.panel_weight.available"
+                textSource = military.panel_weight localized = no
+            }
+            guiButtonType = {
+                name = unit_location_button position = { x = 85 y = 77 }
+                quadTextureSprite = GFX_goto_location_button buttonFont = Arial12_bold
+                visibleWhen = "military.region.available && military.location > 0" onClick = military.focus tooltipSource = military.locate_tip
+            }
+            textBoxType = {
+                name = unitlocation position = { x = 120 y = 77 }
+                font = Arial12_bold_black maxWidth = 90 maxHeight = 16 format = centre
+                textSource = military.location_text localized = no visibleWhen = military.location.available
+            }
+            textBoxType = {
+                name = unitbase position = { x = 198 y = 45 } font = Arial12_headline maxWidth = 150 maxHeight = 16 format = left
+                textSource = military.supplied_from localized = no visibleWhen = "military.panel_base.available && military.supplied_from.available"
+                tooltipSource = military.supplied_from
+            }
+            textBoxType = {
+                name = speed position = { x = 5 y = 45 } font = Arial12_headline maxWidth = 80 maxHeight = 16 format = right
+                textSource = military.speed_text localized = no visibleWhen = military.speed_text.available
+            }
+        }
+        windowType = {
+            name = sup_current_orders position = { x = 20 y = 156 } size = { x = 254 y = 28 }
+            iconType = { name = orders_bg spriteType = GFX_unit_bg_order position = { x = 0 y = 50 } }
+            instantTextBoxType = {
+                name = orders position = { x = 10 y = 53 } font = Arial12_headline borderSize = { x = 4 y = 4 }
+                maxWidth = 300 maxHeight = 10 format = centre
+                visibleWhen = "(military.detail.order == 'moving' || military.detail.order == 'waiting') && military.destination.available && military.detail.mission != 'strategic_redeployment' && military.detail.mission != 'air_rebase' && military.detail.mission != 'naval_rebase' && (!military.detail.mission_active || military.detail.mission_mode == 'return')"
+                textSource = military.move_text localized = no tooltipSource = military.route_text
+            }
+            instantTextBoxType = {
+                name = rebase_orders position = { x = 10 y = 53 } font = Arial12_headline borderSize = { x = 4 y = 4 }
+                maxWidth = 300 maxHeight = 10 format = centre
+                visibleWhen = "military.detail.order == 'moving' && military.destination.available && (military.detail.mission == 'air_rebase' || military.detail.mission == 'naval_rebase')"
+                textSource = military.rebase_text localized = no tooltipSource = military.route_text
+            }
+            instantTextBoxType = {
+                name = blocked_orders position = { x = 10 y = 53 } font = Arial12_headline borderSize = { x = 4 y = 4 }
+                maxWidth = 300 maxHeight = 10 format = centre
+                visibleWhen = "military.detail.order == 'blocked'" textSource = military.unavailable localized = no tooltipSource = military.route_text
+            }
+            instantTextBoxType = {
+                name = no_orders position = { x = 10 y = 53 } font = Arial12_headline borderSize = { x = 4 y = 4 }
+                maxWidth = 300 maxHeight = 10 format = centre
+                visibleWhen = "(military.detail.order == 'idle' || military.detail.order == 'arrived') && military.detail.mission != 'support_attack' && (!military.detail.mission_active || military.detail.mission_mode == 'return')" text = NO_ORDERS
+            }
+            instantTextBoxType = {
+                name = air_superiority_orders position = { x = 10 y = 53 } font = Arial12_headline borderSize = { x = 4 y = 4 }
+                maxWidth = 300 maxHeight = 10 format = centre
+                visibleWhen = "military.detail.mission_active && military.detail.mission_mode == 'air_superiority' && military.detail.order != 'blocked'"
+                text = AIRSUP tooltipSource = military.route_text
+            }
+            instantTextBoxType = {
+                name = air_intercept_orders position = { x = 10 y = 53 } font = Arial12_headline borderSize = { x = 4 y = 4 }
+                maxWidth = 300 maxHeight = 10 format = centre
+                visibleWhen = "military.detail.mission_active && military.detail.mission_mode == 'air_intercept' && military.detail.order != 'blocked'"
+                text = INTERCEPT tooltipSource = military.route_text
+            }
+            instantTextBoxType = {
+                name = naval_transport_orders position = { x = 10 y = 53 } font = Arial12_headline borderSize = { x = 4 y = 4 }
+                maxWidth = 300 maxHeight = 10 format = centre
+                visibleWhen = "military.detail.mission_active && military.detail.mission_mode == 'naval_transport' && military.detail.order != 'blocked'"
+                text = ORDER_TRANSPORT tooltipSource = military.route_text
+            }
+            instantTextBoxType = {
+                name = supporting_orders position = { x = 10 y = 53 } font = Arial12_headline borderSize = { x = 4 y = 4 }
+                maxWidth = 300 maxHeight = 10 format = centre
+                visibleWhen = "military.detail.mission == 'support_attack'" text = SUPPORT_ATTACK
+            }
+            instantTextBoxType = {
+                name = deployment_orders position = { x = 10 y = 53 } font = Arial12_headline borderSize = { x = 4 y = 4 }
+                maxWidth = 300 maxHeight = 10 format = centre
+                visibleWhen = "(military.detail.order == 'moving' || military.detail.order == 'waiting') && military.detail.mission == 'strategic_redeployment'"
+                text = ORDER_STRATEGIC_REDEPLOYMENT tooltipSource = military.route_text
+            }
+            instantTextBoxType = {
+                name = order_status position = { x = 10 y = 53 } font = Arial12_headline borderSize = { x = 4 y = 4 }
+                maxWidth = 300 maxHeight = 10 format = centre
+                visibleWhen = "military.order_text.available && military.detail.order != 'idle' && military.detail.order != 'arrived' && military.detail.order != 'moving' && military.detail.order != 'blocked' && military.detail.order != 'waiting'"
+                textSource = military.order_text localized = no tooltipSource = military.route_text
+            }
+            guiButtonType = {
+                name = cancel_order_button position = { x = 297 y = 55 } quadTextureSprite = GFX_cancel_order
+                visibleWhen = "military.detail.order == 'moving' || military.detail.order == 'blocked' || military.detail.order == 'waiting' || military.detail.mission == 'support_attack'"
+                enabledWhen = "app.command && military.detail.can_halt" onClick = military.stop tooltipSource = military.cancel_tip
+            }
+        }
+        windowType = {
+            name = sup_objectives position = { x = 20 y = 184 } size = { x = 254 y = 28 }
+            visibleWhen = "military.detail.kind == 'theatre' || military.detail.kind == 'armygroup' || military.detail.kind == 'army' || military.detail.kind == 'corps'"
+            iconType = { name = obj_bg spriteType = GFX_unit_bg_objectives position = { x = 0 y = 50 } }
+            guiButtonType = { name = automate_checkbox position = { x = 4 y = 46 } quadTextureSprite = GFX_checkbox_automate enabledWhen = no }
+            iconType = { name = tac_aggro_bg spriteType = GFX_tac_aggro_bg position = { x = 29 y = 50 } }
+            iconType = { name = tac_aggro_slider_bg spriteType = GFX_tac_aggro_slider_bg position = { x = 98 y = 52 } }
+            guiButtonType = { name = aggression_checkbox position = { x = 272 y = 52 } quadTextureSprite = GFX_tac_aggro_toggle enabledWhen = no }
+        }
+        windowType = {
+            name = sup_body position = { x = 0 y = 0 } size = { x = 342 y = 712 } yOffsetSource = military.objective_height
+            windowType = {
+                name = sup_buttons_window position = { x = 20 y = 184 } size = { x = 254 y = 32 }
+                enabledWhen = app.command
+                iconType = { name = bg_buttons spriteType = GFX_unit_bg_buttons position = { x = 0 y = 50 } }
+                guiButtonType = { name = prio_checkbox position = { x = 140 y = 50 } quadTextureSprite = GFX_checkbox_prio enabledWhen = no }
+                guiButtonType = { name = reinf_checkbox position = { x = 165 y = 50 } quadTextureSprite = GFX_checkbox_reinforce enabledWhen = no }
+                guiButtonType = { name = upgrade_checkbox position = { x = 190 y = 50 } quadTextureSprite = GFX_checkbox_upgrade enabledWhen = no }
+                guiButtonType = { name = edit_theatre position = { x = 62 y = 52 } quadTextureSprite = GFX_edit_theatre visibleWhen = "military.detail.kind == 'theatre'" enabledWhen = no }
+                guiButtonType = { name = create_corps position = { x = 57 y = 50 } quadTextureSprite = GFX_create_corps visibleWhen = "military.detail.kind == 'division'" enabledWhen = no }
+                guiButtonType = { name = create_army position = { x = 57 y = 50 } quadTextureSprite = GFX_create_army visibleWhen = "military.detail.kind == 'corps'" enabledWhen = no }
+                guiButtonType = { name = create_armygroup position = { x = 57 y = 50 } quadTextureSprite = GFX_create_armygroup visibleWhen = "military.detail.kind == 'army' || military.detail.kind == 'armygroup'" enabledWhen = no }
+                guiButtonType = { name = disbandbutton position = { x = 276 y = 53 } quadTextureSprite = GFX_unit_disband_button enabledWhen = no }
+                guiButtonType = { name = newunitbutton position = { x = 298 y = 55 } quadTextureSprite = GFX_unit_reorg_button enabledWhen = no }
+                guiButtonType = {
+                    name = attach_button position = { x = -2 y = 50 } quadTextureSprite = GFX_military_panel_attach buttonFont = Arial12_bold_black
+                    visibleWhen = "!military.superior.available"
+                    enabledWhen = "military.detail.reparentable && !military.superior.available && military.candidate_count > 0"
+                    onClick = military.attach tooltipSource = military.attach_tip
+                }
+                guiButtonType = {
+                    name = detach_button position = { x = -2 y = 50 } quadTextureSprite = GFX_military_panel_detach buttonFont = Arial12_bold_black
+                    visibleWhen = military.superior.available
+                    enabledWhen = "military.superior.available && military.superior.can_detach"
+                    onClick = military.detach tooltipSource = military.detach_tip
+                }
+            }
+            windowType = {
+                name = sup_subunits position = { x = 20 y = 216 } size = { x = 254 y = 455 }
+                visibleWhen = "military.part_count > 0"
+                iconType = { name = bg_label_brigade spriteType = GFX_bg_label_brigade position = { x = 0 y = 46 } }
+                textBoxType = {
+                    name = header position = { x = 8 y = 46 } font = Arial12_headline maxWidth = 254 maxHeight = 32
+                    visibleWhen = "military.detail.kind != 'navy' && military.detail.kind != 'air'"
+                    textSource = military.land_count localized = no
+                }
+                textBoxType = {
+                    name = naval_header position = { x = 8 y = 46 } font = Arial12_headline maxWidth = 254 maxHeight = 32
+                    visibleWhen = "military.detail.kind == 'navy' && military.naval_count.available"
+                    textSource = military.naval_count localized = no
+                }
+                textBoxType = {
+                    name = air_header position = { x = 8 y = 46 } font = Arial12_headline maxWidth = 254 maxHeight = 32
+                    visibleWhen = "military.detail.kind == 'air' && military.air_count.available"
+                    textSource = military.air_count localized = no
+                }
+                listboxType = {
+                    name = military.brigades position = { x = 0 y = 60 } size = { x = 307 y = 176 } spacing = 2
+                    dataSource = military.brigades itemTemplate = subunit_entry
+                    scrollbartype = standardlistbox_slider
+                }
+            }
+            windowType = {
+                name = sup_children yOffsetSource = military.subunits_height position = { x = 20 y = 218 } size = { x = 254 y = 180 }
+                visibleWhen = "military.child_totals.count > 0"
+                iconType = { name = children_label_bg spriteType = GFX_children_label_bg position = { x = 0 y = 44 } }
+                textBoxType = {
+                    name = header position = { x = 15 y = 37 } borderSize = { x = 0 y = 7 } fixedsize = yes font = Arial12_bold maxWidth = 260 maxHeight = 32
+                    textSource = military.children_header localized = no
+                }
+                textBoxType = {
+                    name = str position = { x = 64 y = 44 } font = Arial12_bold maxWidth = 254 maxHeight = 32 format = right
+                    textSource = military.child_totals.men localized = no
+                    visibleWhen = "military.detail.kind != 'navy' && military.detail.kind != 'air' && military.child_totals.available"
+                }
+                listboxType = {
+                    name = military.direct position = { x = 0 y = 60 } size = { x = 307 y = 192 } spacing = 2
+                    dataSource = military.direct itemTemplate = childunit_entry scrollbartype = standardlistbox_slider
+                }
+            }
+        }
+    }
+
+    windowType = {
+        name = sup_parent_unit_entry position = { x = 0 y = 0 } size = { x = 254 y = 18 }
+        guiButtonType = {
+            name = unit quadTextureSprite = GFX_parent_button position = { x = -5 y = -3 }
+            buttonFont = Arial12_bold_black textSource = item.name localized = no tooltipSource = item.name
+            enabledWhen = app.command onClick = military.select
+        }
+    }
+    windowType = {
+        name = childunit_entry position = { x = 0 y = 0 } size = { x = 360 y = 38 }
+        guiButtonType = {
+            name = select quadTextureSprite = GFX_children_banner position = { x = 0 y = 0 }
+            buttonFont = Arial12 onClick = military.select enabledWhen = app.command
+        }
+        guiButtonType = {
+            name = expand_button position = { x = -11 y = 10 } quadTextureSprite = GFX_military_oob_expand
+            visibleWhen = "item.branch > 0 && item.collapsed == 1" frame = 1 onClick = military.fold
+        }
+        guiButtonType = {
+            name = collapse_button position = { x = -11 y = 10 } quadTextureSprite = GFX_military_oob_expand
+            visibleWhen = "item.branch > 0 && item.collapsed == 0" frame = 2 onClick = military.fold
+        }
+        iconType = { name = counter_type position = { x = -11 y = -2 } spriteSource = item.counter visibleWhen = item.counter.available }
+        iconType = { name = counter_size position = { x = -11 y = -1 } spriteType = GFX_counter_size frameSource = item.size_frame visibleWhen = "item.counter.available && item.size_frame.available" }
+        instantTextBoxType = {
+            name = name position = { x = 44 y = 15 } font = arial_18 borderSize = { x = 4 y = 4 }
+            maxWidth = 215 maxHeight = 10 format = left
+            textSource = item.name localized = no tooltipSource = item.name
+        }
+        instantTextBoxType = {
+            name = str position = { x = 31 y = -2 } font = Arial12_headline borderSize = { x = 4 y = 4 }
+            maxWidth = 255 maxHeight = 10 format = right textSource = item.child_men localized = no
+            visibleWhen = "item.kind != 'navy' && item.kind != 'air'"
+        }
+        instantTextBoxType = {
+            name = order position = { x = -120 y = 0 } font = Arial12_headline borderSize = { x = 4 y = 4 }
+            maxWidth = 300 maxHeight = 10 format = right
+            textSource = item.commander localized = no visibleWhen = "item.assigned == 1" tooltipSource = item.commander
+        }
+        instantTextBoxType = {
+            name = no_leader position = { x = -120 y = 0 } font = Arial12_headline borderSize = { x = 4 y = 4 }
+            maxWidth = 300 maxHeight = 10 format = right text = NO_LEADER visibleWhen = "!item.assigned.available || item.assigned != 1"
+        }
+        iconType = {
+            name = org_bar spriteType = supply_progress_org_sub_army position = { x = 307 y = 23 }
+            rotation = -90 pivot = { x = 0 y = 1 } valueSource = item.org_share
+        }
+        iconType = {
+            name = str_bar spriteType = supply_progress_str_sub_army position = { x = 299 y = 23 }
+            rotation = -90 pivot = { x = 0 y = 1 } valueSource = item.strength_share
+        }
+    }
+    windowType = {
+        name = subunit_entry position = { x = 0 y = 0 } size = { x = 360 y = 32 }
+        iconType = { name = select spriteType = GFX_brigade_band position = { x = 0 y = 0 } tooltipSource = item.readiness_text }
+        iconType = { name = counter_type position = { x = -12 y = -4 } spriteSource = item.counter visibleWhen = item.counter.available }
+        iconType = { name = counter_size position = { x = -12 y = -3 } spriteType = GFX_counter_size frame = 1 visibleWhen = item.counter.available }
+        instantTextBoxType = {
+            name = subunit_name position = { x = 41 y = 0 } font = Arial12_headline borderSize = { x = 4 y = 4 }
+            maxWidth = 237 maxHeight = 32 textSource = item.name localized = no tooltipSource = item.readiness_text
+            visibleWhen = "item.name != ''"
+        }
+        instantTextBoxType = {
+            name = unnamed_subunit position = { x = 41 y = 0 } font = Arial12_headline borderSize = { x = 4 y = 4 }
+            maxWidth = 237 maxHeight = 32 textSource = item.type_text localized = no tooltipSource = item.readiness_text
+            visibleWhen = "item.name == '' && item.type_text.available"
+        }
+        instantTextBoxType = {
+            name = subunit_amount position = { x = 239 y = 0 } font = Arial12_headline borderSize = { x = 4 y = 4 }
+            maxWidth = 50 maxHeight = 10 format = right textSource = item.men localized = no visibleWhen = "item.kind == 'regiment' && item.men.available"
+            tooltipSource = item.readiness_text
+        }
+        instantTextBoxType = {
+            name = service_amount position = { x = 239 y = 0 } font = Arial12_headline borderSize = { x = 4 y = 4 }
+            maxWidth = 50 maxHeight = 10 format = right textSource = item.strength_text localized = no visibleWhen = "item.kind != 'regiment' && item.strength_text.available"
+            tooltipSource = item.readiness_text
+        }
+        instantTextBoxType = {
+            name = subunit_type position = { x = 63 y = 19 } font = Arial12_headline borderSize = { x = 4 y = 0 }
+            maxWidth = 300 maxHeight = 24 format = left textSource = item.type_text localized = no tooltipSource = item.readiness_text
+            visibleWhen = "item.name != '' && item.type_text.available"
+        }
+        iconType = {
+            name = unit_cw_strip spriteType = GFX_unit_cw_strip position = { x = 258 y = 16 }
+            visibleWhen = "item.kind == 'regiment' && item.width_frame > 0" frameSource = item.width_frame
+        }
+        iconType = {
+            name = unit_experience spriteType = GFX_unit_stars position = { x = 157 y = 16 }
+            visibleWhen = "item.experience_frame > 0" frameSource = item.experience_frame
+        }
+        iconType = {
+            name = org_bar spriteType = supply_progress_org_sub_army position = { x = 307 y = 20 }
+            rotation = -90 pivot = { x = 0 y = 1 }
+            valueSource = item.org_share
+        }
+        iconType = {
+            name = str_bar spriteType = supply_progress_str_sub_army position = { x = 299 y = 20 }
+            rotation = -90 pivot = { x = 0 y = 1 }
+            valueSource = item.strength_share
+        }
+        iconType = {
+            name = unitstatus_reserve spriteType = GFX_unitstatus_reserve position = { x = 302 y = 4 }
+            visibleWhen = "item.reserve_badge.available && item.reserve_badge != ''"
+        }
+    }
+
+    windowType = {
+        name = attachment_selection_panel position = { x = 320 y = 150 } size = { x = 400 y = 100 }
+        iconType = { name = attach_bg spriteType = GFX_attach_bg position = { x = 0 y = -14 } }
+        instantTextBoxType = {
+            name = label position = { x = 27 y = -7 } font = Arial12_headline borderSize = { x = 4 y = 4 }
+            text = attach_label maxWidth = 200 maxHeight = 10 format = centre
+        }
+        guiButtonType = {
+            name = back_button position = { x = 65 y = 308 } quadTextureSprite = GFX_button_128wide
+            buttonText = CLOSE buttonFont = Arial12_bold_black onClick = military.back
+        }
+        listboxType = {
+            name = military.assignments position = { x = 5 y = 14 } size = { x = 230 y = 298 } spacing = 2
+            dataSource = military.assignments itemTemplate = unit_assignment_entry scrollbartype = standardlistbox_slider
+        }
+        instantTextBoxType = {
+            name = no_superior position = { x = 12 y = 32 } font = Arial12_black maxWidth = 222 maxHeight = 86
+            visibleWhen = "!military.candidates.available || military.candidate_count < 1" text = UW_NOT_POSSIBLE_TO_ATTACH
+        }
+    }
+    windowType = {
+        name = unit_assignment_entry position = { x = 0 y = 0 } size = { x = 360 y = 32 }
+        guiButtonType = {
+            name = assign position = { x = 10 y = 1 } quadTextureSprite = GFX_attach_banner
+            buttonFont = Arial12 onClick = military.reparent enabledWhen = app.command
+        }
+        iconType = { name = counter_type position = { x = 0 y = 0 } spriteSource = item.counter visibleWhen = item.counter.available }
+        iconType = { name = counter_size position = { x = 0 y = 0 } spriteType = GFX_counter_size frameSource = item.size_frame visibleWhen = "item.counter.available && item.size_frame.available" }
+        instantTextBoxType = {
+            name = name position = { x = 48 y = 2 } font = Arial12_bold borderSize = { x = 4 y = 4 }
+            maxWidth = 360 maxHeight = 10 textSource = item.name localized = no tooltipSource = item.name
+        }
+        instantTextBoxType = {
+            name = location position = { x = 48 y = 16 } font = Arial12_black borderSize = { x = 4 y = 4 }
+            maxWidth = 360 maxHeight = 10 textSource = item.location_text localized = no visibleWhen = item.location_text.available
+        }
+    }
+}
+
+guiBindings = {
+    windowBinding = {
+        name = single_unitpanel
+        widgetBinding = { name = single_unitpanel enabledWhen = "!military.attach_open && !military.leader_open" }
+        widgetBinding = { name = unitname path = unitpanel/unitname truncateText = yes }
+        widgetBinding = { name = unitleader path = unitpanel/unitleader truncateText = yes }
+        widgetBinding = { name = unitlocation path = sup_unit_status/unitlocation truncateText = yes }
+        widgetBinding = { name = unitbase path = sup_unit_status/unitbase truncateText = yes }
+        widgetBinding = { name = orders path = sup_current_orders/orders truncateText = yes }
+        widgetBinding = { name = rebase_orders path = sup_current_orders/rebase_orders truncateText = yes }
+        widgetBinding = { name = military.brigades path = sup_body/sup_subunits/military.brigades clipHorizontal = no }
+        widgetBinding = { name = military.direct path = sup_body/sup_children/military.direct clipHorizontal = no }
+    }
+    windowBinding = {
+        name = childunit_entry
+        widgetBinding = { name = name truncateText = yes }
+        widgetBinding = { name = order truncateText = yes }
+    }
+    windowBinding = {
+        name = subunit_entry
+        widgetBinding = { name = subunit_name truncateText = yes }
+        widgetBinding = { name = unnamed_subunit truncateText = yes }
+        widgetBinding = { name = subunit_type truncateText = yes }
+    }
+    windowBinding = {
+        name = unit_assignment_entry
+        widgetBinding = { name = name truncateText = yes }
+    }
+}

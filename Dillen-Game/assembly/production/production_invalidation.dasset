@@ -1,0 +1,107 @@
+presentation_asset = {
+name = dillen.assembly.production.invalidation
+kind = gui_invalidation_binding
+properties = { event = world_changed }
+content = {
+reset = { target = economy.can_order type = bool value = no }
+reset = { target = builder.quote.can_afford type = bool value = no }
+reset = { target = economy.paid.available type = bool value = no }
+erase = { target = economy.paid }
+erase = { target = economy.paid.status }
+erase = { target = economy.paid.message }
+reset = { target = economy.total_manpower.available type = bool value = no }
+erase = { target = economy.total_manpower }
+erase = { target = economy.total_manpower.status }
+erase = { target = economy.total_manpower.message }
+reset = { target = economy.project.available type = bool value = no }
+erase = { target = economy.project }
+erase = { target = economy.project.status }
+erase = { target = economy.project.message }
+reset = { target = builder.quote.key.available type = bool value = no }
+erase = { target = builder.quote.key }
+erase = { target = builder.quote.key.status }
+erase = { target = builder.quote.key.message }
+reset = { target = builder.quote.ic.available type = bool value = no }
+erase = { target = builder.quote.ic }
+erase = { target = builder.quote.ic.status }
+erase = { target = builder.quote.ic.message }
+reset = { target = builder.quote.manpower.available type = bool value = no }
+erase = { target = builder.quote.manpower }
+erase = { target = builder.quote.manpower.status }
+erase = { target = builder.quote.manpower.message }
+reset = { target = builder.quote.total_mp.available type = bool value = no }
+erase = { target = builder.quote.total_mp }
+erase = { target = builder.quote.total_mp.status }
+erase = { target = builder.quote.total_mp.message }
+reset = { target = builder.quote.days.available type = bool value = no }
+erase = { target = builder.quote.days }
+erase = { target = builder.quote.days.status }
+erase = { target = builder.quote.days.message }
+reset = { target = builder.quote.serial_days.available type = bool value = no }
+erase = { target = builder.quote.serial_days }
+erase = { target = builder.quote.serial_days.status }
+erase = { target = builder.quote.serial_days.message }
+reset = { target = builder.quote.duration.available type = bool value = no }
+erase = { target = builder.quote.duration }
+erase = { target = builder.quote.duration.status }
+erase = { target = builder.quote.duration.message }
+reset = { target = builder.quote.duration_key.available type = bool value = no }
+erase = { target = builder.quote.duration_key }
+erase = { target = builder.quote.duration_key.status }
+erase = { target = builder.quote.duration_key.message }
+reset = { target = builder.quote.can_afford.available type = bool value = no }
+erase = { target = builder.quote.can_afford.status }
+erase = { target = builder.quote.can_afford.message }
+reset = { target = builder.quote.efficiency.available type = bool value = no }
+erase = { target = builder.quote.efficiency }
+erase = { target = builder.quote.efficiency.status }
+erase = { target = builder.quote.efficiency.message }
+reset = { target = economy.can_order.available type = bool value = no }
+erase = { target = economy.can_order.status }
+erase = { target = economy.can_order.message }
+reset = { target = builder.quote.available type = bool value = no }
+erase = { target = builder.quote }
+erase = { target = builder.quote.status }
+erase = { target = builder.quote.message }
+reset = { target = builder.ic.available type = bool value = no }
+erase = { target = builder.ic }
+erase = { target = builder.ic.status }
+erase = { target = builder.ic.message }
+reset = { target = builder.total_mp.available type = bool value = no }
+erase = { target = builder.total_mp }
+erase = { target = builder.total_mp.status }
+erase = { target = builder.total_mp.message }
+reset = { target = builder.duration_number.available type = bool value = no }
+erase = { target = builder.duration_number }
+erase = { target = builder.duration_number.status }
+erase = { target = builder.duration_number.message }
+reset = { target = builder.duration_period.available type = bool value = no }
+erase = { target = builder.duration_period }
+erase = { target = builder.duration_period.status }
+erase = { target = builder.duration_period.message }
+reset = { target = builder.duration.available type = bool value = no }
+erase = { target = builder.duration }
+erase = { target = builder.duration.status }
+erase = { target = builder.duration.message }
+reset = { target = division.can_order type = bool value = no }
+reset = { target = division.paid.available type = bool value = no }
+erase = { target = division.paid }
+erase = { target = division.paid.status }
+erase = { target = division.paid.message }
+reset = { target = division.project.available type = bool value = no }
+erase = { target = division.project }
+erase = { target = division.project.status }
+erase = { target = division.project.message }
+reset = { target = division.can_order.available type = bool value = no }
+erase = { target = division.can_order.status }
+erase = { target = division.can_order.message }
+reset = { target = division.available type = bool value = no }
+erase = { target = division }
+erase = { target = division.status }
+erase = { target = division.message }
+reset = { target = division.manpower.available type = bool value = no }
+erase = { target = division.manpower }
+erase = { target = division.manpower.status }
+erase = { target = division.manpower.message }
+}
+}

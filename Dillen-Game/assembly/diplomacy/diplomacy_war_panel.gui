@@ -1,0 +1,32 @@
+guiData = {
+    value = { name = war_panel.title type = string value = "" }
+    value = { name = war_panel.description type = string value = "" }
+    value = { name = war_panel.peer_tag type = string value = "" }
+    value = { name = war_panel.route type = string value = "" }
+}
+guiBindings = {
+    windowBinding = {
+        name = DeclareWarDialog
+        widgetBinding = { name = LeftShield visibleWhen = player.topbar_flag_texture.available spriteSource = player.topbar_flag_texture }
+        widgetBinding = { name = RightShield visibleWhen = dip.flag.available spriteSource = dip.flag }
+        widgetBinding = { name = Title textSource = war_panel.title localized = no }
+        widgetBinding = { name = Description textSource = war_panel.description localized = no }
+        widgetBinding = { name = wargoal_setup visibleWhen = "war_choice.mode != 'call_ally'" }
+        widgetBinding = { name = wargoal_list path = wargoal_setup/wargoal_list dataSource = diplomacy.war_panel.goals itemTemplate = wargoal_item }
+        widgetBinding = { name = wargoal_state_select visibleWhen = no }
+        widgetBinding = { name = wargoal_country_select visibleWhen = "war_choice.mode == 'call_ally'" }
+        widgetBinding = { name = country_list path = wargoal_country_select/country_list dataSource = diplomacy.war_panel.enemies itemTemplate = wargoal_country_item }
+        widgetBinding = { name = cancel_select path = wargoal_country_select/cancel_select onClick = diplomacy.war_panel.cancel }
+        widgetBinding = { name = AgreeButton textSource = war_panel.agree localized = no enabledWhen = "app.panel == 'diplomacy' && selected.available && dip.war_choice.open && war_choice.receipt_id == '0' && diplomacy.war_panel.current.matches == 1 && diplomacy.dialog.war_next.open && diplomacy.dialog.war_next.agree && war_choice.selected_id != '0'" onClick = diplomacy.war_panel.agree tooltipSource = war_panel.description }
+        widgetBinding = { name = DeclineButton textSource = war_panel.decline localized = no onClick = diplomacy.war_panel.cancel }
+    }
+    windowBinding = {
+        name = wargoal_item
+        widgetBinding = { name = wargoal_icon visibleWhen = item.war_choice.frame.available frameSource = item.war_choice.frame }
+        widgetBinding = { name = select_goal textSource = item.war_panel.label localized = no enabledWhen = item.war_choice.selectable onClick = diplomacy.war_panel.pick tooltipSource = item.war_panel.label }
+    }
+    windowBinding = {
+        name = wargoal_country_item
+        widgetBinding = { name = select_country textSource = item.war_panel.label localized = no enabledWhen = "item.war_choice.selectable && item.dip.enabled" onClick = diplomacy.war_panel.pick tooltipSource = item.war_panel.label }
+    }
+}

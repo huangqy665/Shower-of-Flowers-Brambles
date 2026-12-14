@@ -1,0 +1,42 @@
+presentation_asset = {
+    name = dillen.assembly.statistics.audit_summary
+    kind = gui_text_binding
+    content = {
+        join = { name = "detail" list = "statistics.audit.errors" separator = ""
+            part = { source = "prefix" }
+            part = { source = "identity" }
+            part = { source = "suffix" }
+            part = { source = "origin" }
+        }
+        format = { name = "text" list = "statistics.audit.errors" source = "id" prefix = "\nERROR " suffix_source = "detail"
+            variant = { condition = "yes" text = "" }
+        }
+        join = { name = "statistics.audit.errors_text" source_list = "statistics.audit.errors" field = "text" separator = "" limit = 8 }
+        join = { name = "detail" list = "statistics.audit.gaps" separator = ""
+            part = { source = "prefix" }
+            part = { source = "identity" }
+            part = { source = "suffix" }
+            part = { source = "origin" }
+        }
+        format = { name = "text" list = "statistics.audit.gaps" source = "id" prefix = "\nGAP " suffix_source = "detail"
+            variant = { condition = "yes" text = "" }
+        }
+        join = { name = "statistics.audit.gaps_text" source_list = "statistics.audit.gaps" field = "text" separator = "" limit = 8 }
+        format = { name = "statistics.audit.countries_count_text" source = "statistics.audit.counts.countries" precision = 0 prefix = "Country/province audit: countries=" }
+        format = { name = "statistics.audit.provinces_count_text" source = "statistics.audit.counts.provinces" precision = 0 prefix = " provinces=" }
+        format = { name = "statistics.audit.active_count_text" source = "statistics.audit.counts.active" precision = 0 prefix = " active=" }
+        format = { name = "statistics.audit.inactive_count_text" source = "statistics.audit.counts.inactive" precision = 0 prefix = " inactive=" }
+        format = { name = "statistics.audit.errors_count_text" source = "statistics.audit.counts.errors" precision = 0 prefix = " errors=" }
+        format = { name = "statistics.audit.gaps_count_text" source = "statistics.audit.counts.gaps" precision = 0 prefix = " gaps=" }
+        join = { name = "session.audit_summary" separator = ""
+            part = { source = "statistics.audit.countries_count_text" }
+            part = { source = "statistics.audit.provinces_count_text" }
+            part = { source = "statistics.audit.active_count_text" }
+            part = { source = "statistics.audit.inactive_count_text" }
+            part = { source = "statistics.audit.errors_count_text" }
+            part = { source = "statistics.audit.gaps_count_text" }
+            part = { source = "statistics.audit.errors_text" }
+            part = { source = "statistics.audit.gaps_text" }
+        }
+    }
+}

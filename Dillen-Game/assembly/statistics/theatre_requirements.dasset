@@ -1,0 +1,167 @@
+presentation_asset = {
+    name = dillen.assembly.statistics.theatre_requirements
+    kind = gui_query_binding
+    properties = { subject_role = statistics.theatre }
+    queries = {
+        query = {
+            name = theatre.requirements subject = entity subject_type = dillen.force.node result = expression cardinality = many missing = skip
+            context_input = { name = formations kind = list list_element_kind = object }
+            context_input = { name = catalog kind = list list_element_kind = object }
+            scopes = {
+                scope = { root = subject name = subject }
+                scope = { root = named name = owner context = subject steps = { relation = { type = dillen.country.force_node direction = incoming } } where = { and = {
+                    predicate = { compare = { left = { aggregate = { scope = { root = named name = unique_country context = subject steps = { relation = { type = dillen.country.force_node direction = incoming } } } reduce = count missing = fault } } op = eq right = 1 } }
+                    predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = subject } } op = eq right = "theatre" } }
+                } } }
+                scope = { root = collection name = settings collection = { list = { item = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = subject } } key = plan value_kind = object default = { object = {} } } } } } where = { and = {
+                    predicate = { compare = { left = { aggregate = { scope = { root = collection name = registered collection = { input = catalog } } reduce = count missing = fault } } op = gt right = 0 } }
+                    predicate = { compare = { left = { aggregate = { scope = { root = collection name = leaf collection = { input = formations } where = { or = {
+                        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = leaf } key = value value_kind = object } } key = theatre.kind value_kind = string } } op = eq right = "regiment" } }
+                        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = leaf } key = value value_kind = object } } key = theatre.kind value_kind = string } } op = eq right = "wing" } }
+                        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = leaf } key = value value_kind = object } } key = theatre.kind value_kind = string } } op = eq right = "ship" } }
+                    } } } reduce = count missing = fault } } op = eq right = { aggregate = { scope = { root = collection name = holding collection = { input = catalog } } reduce = sum missing = fault value = { object_get = { object = { object_get = { object = { scope_value = holding } key = value value_kind = object } } key = held value_kind = integer } } } } } }
+                } } }
+                scope = { root = collection name = wartime collection = { list = { item = { aggregate = { scope = { root = collection name = at_war collection = { list = { item = 1 } } where = { or = {
+                    predicate = { exists = { scope = { root = named name = war context = owner steps = { relation = { type = dillen.war.attacker direction = incoming } } } predicate = { and = {
+                        predicate = { not = { predicate = { exists = { scope = { root = named name = same_side context = war steps = { relation = { type = dillen.war.defender direction = outgoing } } } predicate = { compare = { left = { scope_value = same_side } op = eq right = { scope_value = owner } } } } } } }
+                        predicate = { exists = { scope = { root = named name = foe context = war steps = { relation = { type = dillen.war.defender direction = outgoing } } } predicate = { not = { predicate = { exists = { scope = { root = named name = coalition context = war steps = { relation = { type = dillen.war.attacker direction = outgoing } } } predicate = { compare = { left = { scope_value = coalition } op = eq right = { scope_value = foe } } } } } } } } }
+                    } } } }
+                    predicate = { exists = { scope = { root = named name = war context = owner steps = { relation = { type = dillen.war.defender direction = incoming } } } predicate = { and = {
+                        predicate = { not = { predicate = { exists = { scope = { root = named name = same_side context = war steps = { relation = { type = dillen.war.attacker direction = outgoing } } } predicate = { compare = { left = { scope_value = same_side } op = eq right = { scope_value = owner } } } } } } }
+                        predicate = { exists = { scope = { root = named name = foe context = war steps = { relation = { type = dillen.war.attacker direction = outgoing } } } predicate = { not = { predicate = { exists = { scope = { root = named name = coalition context = war steps = { relation = { type = dillen.war.defender direction = outgoing } } } predicate = { compare = { left = { scope_value = coalition } op = eq right = { scope_value = foe } } } } } } } } }
+                    } } } }
+                } } } reduce = count missing = fault } } } } }
+                scope = { root = collection name = scale collection = { list = { item = { binary = { left = 200 op = add right = { binary = { left = 800 op = mul right = { object_get = { object = { scope_value = wartime } key = value value_kind = integer } } } } } } } } }
+                scope = { root = collection name = base_size collection = { list = { item = { integer_quotient = { left = { binary = { left = { binary = { left = 9 op = max right = { aggregate = { scope = { root = collection name = child collection = { input = formations } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = child } key = value value_kind = object } } key = theatre.depth value_kind = decimal } } op = eq right = 0.0 } } } reduce = sum missing = fault value = { object_get = { object = { object = { field = { name = division value = 3 } field = { name = corps value = 9 } field = { name = army value = 27 } field = { name = armygroup value = 81 } } } key = { object_get = { object = { object_get = { object = { scope_value = child } key = value value_kind = object } } key = theatre.kind value_kind = string } } value_kind = integer default = 0 } } } } } } op = mul right = { object_get = { object = { scope_value = scale } key = value value_kind = integer } } } } right = 1000 } } } } where = { or = {
+                    predicate = { and = {
+                        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = settings } key = value value_kind = object } } key = active value_kind = boolean default = no } } op = eq right = yes } }
+                        predicate = { not = { predicate = { compare = { left = { object_contains = { object = { object_get = { object = { scope_value = settings } key = value value_kind = object } } key = min } } op = eq right = no } } } }
+                    } }
+                    predicate = { and = {
+                        predicate = { not = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = settings } key = value value_kind = object } } key = active value_kind = boolean default = no } } op = eq right = yes } } } }
+                        predicate = { or = {
+                            predicate = { compare = { left = { object_get = { object = { scope_value = wartime } key = value value_kind = integer } } op = eq right = 1 } }
+                            predicate = { compare = { left = { object_get = { object = { scope_value = base_size } key = value value_kind = integer } } op = lte right = 3 } }
+                            predicate = { and = {
+                                predicate = { compare = { left = { field = { source = component component = dillen.country.daily name = capacity_known context = owner } } op = eq right = yes } }
+                                predicate = { or = {
+                                    predicate = { not = { predicate = { compare = { left = { field = { source = component component = dillen.country.daily name = ic context = owner } } op = gte right = 1.0 } } } }
+                                    predicate = { compare = { left = { object_get = { object = { scope_value = base_size } key = value value_kind = integer } } op = lte right = { binary = { left = { floor = { field = { source = component component = dillen.country.daily name = ic context = owner } } } op = mul right = 1000 } } } }
+                                } }
+                            } }
+                        } }
+                        predicate = { or = {
+                            predicate = { compare = { left = { field = { source = component component = dillen.country.projects name = technology_initialized context = owner } } op = eq right = yes } }
+                            predicate = { and = {
+                                predicate = { compare = { left = { field = { source = component component = dillen.country.technology name = catalog_ready context = owner } } op = eq right = yes } }
+                                predicate = { compare = { left = { field = { source = component component = dillen.country.technology name = source_levels context = owner } } op = eq right = { field = { source = component component = dillen.country.projects name = levels context = owner } } } }
+                            } }
+                        } }
+                        predicate = { exists = { scope = { root = collection name = infantry_type collection = { input = catalog } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = infantry_type } key = value value_kind = object } } key = type value_kind = string } } op = eq right = "infantry_brigade" } } } }
+                    } }
+                } } }
+                scope = { root = collection name = have collection = { list = { item = { object = {
+                    field = { name = armour value = { aggregate = { scope = { root = collection name = unit collection = { input = catalog } where = { and = {
+                        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = unit } key = value value_kind = object } } key = branch value_kind = string } } op = eq right = "land" } }
+                        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = unit } key = value value_kind = object } } key = role value_kind = integer } } op = eq right = 3 } }
+                    } } } reduce = sum missing = fault value = { object_get = { object = { object_get = { object = { scope_value = unit } key = value value_kind = object } } key = held value_kind = integer } } } } }
+                    field = { name = fast value = { aggregate = { scope = { root = collection name = unit collection = { input = catalog } where = { and = {
+                        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = unit } key = value value_kind = object } } key = branch value_kind = string } } op = eq right = "land" } }
+                        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = unit } key = value value_kind = object } } key = role value_kind = integer } } op = eq right = 4 } }
+                    } } } reduce = sum missing = fault value = { object_get = { object = { object_get = { object = { scope_value = unit } key = value value_kind = object } } key = held value_kind = integer } } } } }
+                    field = { name = infantry value = { aggregate = { scope = { root = collection name = unit collection = { input = catalog } where = { and = {
+                        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = unit } key = value value_kind = object } } key = branch value_kind = string } } op = eq right = "land" } }
+                        predicate = { or = {
+                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = unit } key = value value_kind = object } } key = role value_kind = integer } } op = eq right = 1 } }
+                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = unit } key = value value_kind = object } } key = role value_kind = integer } } op = eq right = 2 } }
+                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = unit } key = value value_kind = object } } key = role value_kind = integer } } op = eq right = 7 } }
+                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = unit } key = value value_kind = object } } key = role value_kind = integer } } op = eq right = 8 } }
+                        } }
+                    } } } reduce = sum missing = fault value = { object_get = { object = { object_get = { object = { scope_value = unit } key = value value_kind = object } } key = held value_kind = integer } } } } }
+                    field = { name = mountain value = { aggregate = { scope = { root = collection name = unit collection = { input = catalog } where = { and = {
+                        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = unit } key = value value_kind = object } } key = branch value_kind = string } } op = eq right = "land" } }
+                        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = unit } key = value value_kind = object } } key = role value_kind = integer } } op = eq right = 6 } }
+                    } } } reduce = sum missing = fault value = { object_get = { object = { object_get = { object = { scope_value = unit } key = value value_kind = object } } key = held value_kind = integer } } } } }
+                    field = { name = garrison value = { aggregate = { scope = { root = collection name = unit collection = { input = catalog } where = { and = {
+                        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = unit } key = value value_kind = object } } key = branch value_kind = string } } op = eq right = "land" } }
+                        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = unit } key = value value_kind = object } } key = role value_kind = integer } } op = eq right = 5 } }
+                    } } } reduce = sum missing = fault value = { object_get = { object = { object_get = { object = { scope_value = unit } key = value value_kind = object } } key = held value_kind = integer } } } } }
+                    field = { name = tactical value = { aggregate = { scope = { root = collection name = unit collection = { input = catalog } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = unit } key = value value_kind = object } } key = type value_kind = string } } op = eq right = "tactical_bomber" } } } reduce = sum missing = fault value = { object_get = { object = { object_get = { object = { scope_value = unit } key = value value_kind = object } } key = held value_kind = integer } } } } }
+                    field = { name = interceptors value = { aggregate = { scope = { root = collection name = unit collection = { input = catalog } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = unit } key = value value_kind = object } } key = type value_kind = string } } op = eq right = "interceptor" } } } reduce = sum missing = fault value = { object_get = { object = { object_get = { object = { scope_value = unit } key = value value_kind = object } } key = held value_kind = integer } } } } }
+                } } } } }
+                scope = { root = collection name = chosen collection = { list = { item = { object = {
+                    field = { name = armour value = { aggregate = { scope = { root = collection name = preferred collection = { list = { item = "armor_brigade" item = "light_armor_brigade" item = "mechanized_brigade" item = "motorized_brigade" item = "infantry_brigade" } } where = { compare = { left = { object_get = { object = { scope_value = preferred } key = key value_kind = integer } } op = eq right = { aggregate = { scope = { root = collection name = option collection = { list = { item = "armor_brigade" item = "light_armor_brigade" item = "mechanized_brigade" item = "motorized_brigade" item = "infantry_brigade" } } where = { or = {
+                        predicate = { compare = { left = { object_get = { object = { scope_value = option } key = value value_kind = string } } op = eq right = "infantry_brigade" } }
+                        predicate = { exists = { scope = { root = collection name = enabled collection = { input = catalog } } predicate = { and = {
+                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = enabled } key = value value_kind = object } } key = type value_kind = string } } op = eq right = { object_get = { object = { scope_value = option } key = value value_kind = string } } } }
+                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = enabled } key = value value_kind = object } } key = unlocked value_kind = integer } } op = eq right = 1 } }
+                        } } } }
+                    } } } reduce = min missing = fault value = { object_get = { object = { scope_value = option } key = key value_kind = integer } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = preferred } key = value value_kind = string } } } } }
+                    field = { name = fast value = { aggregate = { scope = { root = collection name = preferred collection = { list = { item = "mechanized_brigade" item = "motorized_brigade" item = "cavalry_brigade" item = "infantry_brigade" } } where = { compare = { left = { object_get = { object = { scope_value = preferred } key = key value_kind = integer } } op = eq right = { aggregate = { scope = { root = collection name = option collection = { list = { item = "mechanized_brigade" item = "motorized_brigade" item = "cavalry_brigade" item = "infantry_brigade" } } where = { or = {
+                        predicate = { compare = { left = { object_get = { object = { scope_value = option } key = value value_kind = string } } op = eq right = "infantry_brigade" } }
+                        predicate = { exists = { scope = { root = collection name = enabled collection = { input = catalog } } predicate = { and = {
+                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = enabled } key = value value_kind = object } } key = type value_kind = string } } op = eq right = { object_get = { object = { scope_value = option } key = value value_kind = string } } } }
+                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = enabled } key = value value_kind = object } } key = unlocked value_kind = integer } } op = eq right = 1 } }
+                        } } } }
+                    } } } reduce = min missing = fault value = { object_get = { object = { scope_value = option } key = key value_kind = integer } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = preferred } key = value value_kind = string } } } } }
+                    field = { name = mountain value = { aggregate = { scope = { root = collection name = preferred collection = { list = { item = "bergsjaeger_brigade" item = "infantry_brigade" } } where = { compare = { left = { object_get = { object = { scope_value = preferred } key = key value_kind = integer } } op = eq right = { aggregate = { scope = { root = collection name = option collection = { list = { item = "bergsjaeger_brigade" item = "infantry_brigade" } } where = { or = {
+                        predicate = { compare = { left = { object_get = { object = { scope_value = option } key = value value_kind = string } } op = eq right = "infantry_brigade" } }
+                        predicate = { exists = { scope = { root = collection name = enabled collection = { input = catalog } } predicate = { and = {
+                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = enabled } key = value value_kind = object } } key = type value_kind = string } } op = eq right = { object_get = { object = { scope_value = option } key = value value_kind = string } } } }
+                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = enabled } key = value value_kind = object } } key = unlocked value_kind = integer } } op = eq right = 1 } }
+                        } } } }
+                    } } } reduce = min missing = fault value = { object_get = { object = { scope_value = option } key = key value_kind = integer } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = preferred } key = value value_kind = string } } } } }
+                    field = { name = garrison value = { aggregate = { scope = { root = collection name = preferred collection = { list = { item = "garrison_brigade" item = "infantry_brigade" } } where = { compare = { left = { object_get = { object = { scope_value = preferred } key = key value_kind = integer } } op = eq right = { aggregate = { scope = { root = collection name = option collection = { list = { item = "garrison_brigade" item = "infantry_brigade" } } where = { or = {
+                        predicate = { compare = { left = { object_get = { object = { scope_value = option } key = value value_kind = string } } op = eq right = "infantry_brigade" } }
+                        predicate = { exists = { scope = { root = collection name = enabled collection = { input = catalog } } predicate = { and = {
+                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = enabled } key = value value_kind = object } } key = type value_kind = string } } op = eq right = { object_get = { object = { scope_value = option } key = value value_kind = string } } } }
+                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = enabled } key = value value_kind = object } } key = unlocked value_kind = integer } } op = eq right = 1 } }
+                        } } } }
+                    } } } reduce = min missing = fault value = { object_get = { object = { scope_value = option } key = key value_kind = integer } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = preferred } key = value value_kind = string } } } } }
+                } } } } }
+                scope = { root = collection name = low collection = { list = { item = { integer_quotient = { left = { binary = { left = 3 op = max right = { binary = { left = { object_get = { object = { scope_value = base_size } key = value value_kind = integer } } op = mul right = { aggregate = { scope = { root = collection name = industrial_limit collection = { list = { item = 1 } } where = { or = {
+                    predicate = { compare = { left = { object_get = { object = { scope_value = wartime } key = value value_kind = integer } } op = eq right = 1 } }
+                    predicate = { compare = { left = { field = { source = component component = dillen.country.daily name = ic context = owner } } op = gte right = 1.0 } }
+                } } } reduce = count missing = fault } } } } } } right = 2 } } } } }
+                scope = { root = collection name = armour collection = { list = { item = { binary = { left = { integer_quotient = { left = { object_get = { object = { scope_value = low } key = value value_kind = integer } } right = 5 } } op = mul right = { aggregate = { scope = { root = collection name = armour_available collection = { list = { item = 1 } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = chosen } key = value value_kind = object } } key = armour value_kind = string } } op = ne right = "infantry_brigade" } } } reduce = count missing = fault } } } } } } }
+                scope = { root = collection name = fast collection = { list = { item = { integer_quotient = { left = { object_get = { object = { scope_value = low } key = value value_kind = integer } } right = 4 } } } } }
+                scope = { root = collection name = infantry collection = { list = { item = { binary = { left = 0 op = max right = { binary = { left = { binary = { left = { binary = { left = { object_get = { object = { scope_value = low } key = value value_kind = integer } } op = sub right = { object_get = { object = { scope_value = armour } key = value value_kind = integer } } } } op = sub right = { object_get = { object = { scope_value = fast } key = value value_kind = integer } } } } op = sub right = { object_get = { object = { object_get = { object = { scope_value = have } key = value value_kind = object } } key = infantry value_kind = integer } } } } } } } } }
+                scope = { root = collection name = mountain collection = { list = { item = { binary = { left = { object_get = { object = { scope_value = infantry } key = value value_kind = integer } } op = min right = { binary = { left = 0 op = max right = { binary = { left = 1 op = sub right = { object_get = { object = { object_get = { object = { scope_value = have } key = value value_kind = object } } key = mountain value_kind = integer } } } } } } } } } } }
+                scope = { root = collection name = garrison collection = { list = { item = { binary = { left = { binary = { left = { object_get = { object = { scope_value = infantry } key = value value_kind = integer } } op = sub right = { object_get = { object = { scope_value = mountain } key = value value_kind = integer } } } } op = min right = { binary = { left = 0 op = max right = { binary = { left = 1 op = sub right = { object_get = { object = { object_get = { object = { scope_value = have } key = value value_kind = object } } key = garrison value_kind = integer } } } } } } } } } } }
+                scope = { root = collection name = air collection = { list = { item = { binary = { left = 1 op = max right = { integer_quotient = { left = { binary = { left = 9 op = mul right = { object_get = { object = { scope_value = scale } key = value value_kind = integer } } } } right = 2000 } } } } } } }
+            }
+            expression = { object = {
+                field = { name = id value = { scope_value = subject } }
+                field = { name = armour_type value = { object_get = { object = { object_get = { object = { scope_value = chosen } key = value value_kind = object } } key = armour value_kind = string } } }
+                field = { name = armour value = { binary = { left = 0 op = max right = { binary = { left = { object_get = { object = { scope_value = armour } key = value value_kind = integer } } op = sub right = { object_get = { object = { object_get = { object = { scope_value = have } key = value value_kind = object } } key = armour value_kind = integer } } } } } } }
+                field = { name = fast_type value = { object_get = { object = { object_get = { object = { scope_value = chosen } key = value value_kind = object } } key = fast value_kind = string } } }
+                field = { name = fast value = { binary = { left = 0 op = max right = { binary = { left = { object_get = { object = { scope_value = fast } key = value value_kind = integer } } op = sub right = { object_get = { object = { object_get = { object = { scope_value = have } key = value value_kind = object } } key = fast value_kind = integer } } } } } } }
+                field = { name = mountain_type value = { object_get = { object = { object_get = { object = { scope_value = chosen } key = value value_kind = object } } key = mountain value_kind = string } } }
+                field = { name = mountain value = { object_get = { object = { scope_value = mountain } key = value value_kind = integer } } }
+                field = { name = garrison_type value = { object_get = { object = { object_get = { object = { scope_value = chosen } key = value value_kind = object } } key = garrison value_kind = string } } }
+                field = { name = garrison value = { object_get = { object = { scope_value = garrison } key = value value_kind = integer } } }
+                field = { name = infantry value = { binary = { left = { binary = { left = { object_get = { object = { scope_value = infantry } key = value value_kind = integer } } op = sub right = { object_get = { object = { scope_value = mountain } key = value value_kind = integer } } } } op = sub right = { object_get = { object = { scope_value = garrison } key = value value_kind = integer } } } } }
+                field = { name = tactical value = { binary = { left = 0 op = max right = { binary = { left = { binary = { left = { object_get = { object = { scope_value = air } key = value value_kind = integer } } op = sub right = { integer_quotient = { left = { object_get = { object = { scope_value = air } key = value value_kind = integer } } right = 3 } } } } op = sub right = { object_get = { object = { object_get = { object = { scope_value = have } key = value value_kind = object } } key = tactical value_kind = integer } } } } } } }
+                field = { name = interceptors value = { binary = { left = 0 op = max right = { binary = { left = { integer_quotient = { left = { object_get = { object = { scope_value = air } key = value value_kind = integer } } right = 3 } } op = sub right = { object_get = { object = { object_get = { object = { scope_value = have } key = value value_kind = object } } key = interceptors value_kind = integer } } } } } } }
+            } }
+        }
+    }
+    content = {
+        input = { query = theatre.requirements name = formations list = theatre.oob }
+        input = { query = theatre.requirements name = catalog list = theatre.catalog }
+        projection = { query = theatre.requirements rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = armour_type path = armour_type }
+            field = { name = armour path = armour }
+            field = { name = fast_type path = fast_type }
+            field = { name = fast path = fast }
+            field = { name = mountain_type path = mountain_type }
+            field = { name = mountain path = mountain }
+            field = { name = garrison_type path = garrison_type }
+            field = { name = garrison path = garrison }
+            field = { name = infantry path = infantry }
+            field = { name = tactical path = tactical }
+            field = { name = interceptors path = interceptors }
+        }
+    }
+}

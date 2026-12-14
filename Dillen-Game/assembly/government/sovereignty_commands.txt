@@ -1,0 +1,13 @@
+command = {
+    id = release
+    bond_safe = { avoids_overlord_cycle = yes inherited_standings_known = yes }
+    trigger = { may_release = yes }
+    effect = { release_homeland = yes }
+}
+liberation = {
+    id = liberate
+    exile = { non_enemy_exile = yes }
+    same_camp = { same_administration = yes }
+    trigger = { may_liberate = yes }
+    effect = { return_administration = yes }
+}

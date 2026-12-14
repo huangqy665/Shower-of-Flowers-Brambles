@@ -1,0 +1,52 @@
+presentation_asset = {
+    name = dillen.assembly.statistics.flows
+    kind = gui_query_binding
+    properties = { subject_role = country }
+    queries = {
+        query = {
+            name = ledger.flow.crude_oil subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip
+            scopes = {
+                scope = { root = subject name = subject }
+                scope = { root = collection name = category collection = { list = { item = { object = { field = { name = id value = 1 } field = { name = label value = "LEDGER_HOME_PRODUCED" } field = { name = key value = "home" } } } item = { object = { field = { name = id value = 2 } field = { name = label value = "LEDGER_CONVOYED_IN" } field = { name = key value = "convoyed_in" } } } item = { object = { field = { name = id value = 4 } field = { name = label value = "LEDGER_REPAID_DEBT" } field = { name = key value = "repayment" } } } item = { object = { field = { name = id value = 8 } field = { name = label value = "LEDGER_PUPPET_FROM" } field = { name = key value = "vassal_transfer" } } } item = { object = { field = { name = id value = 13 } field = { name = label value = "LEDGER_STOCKPILE" } field = { name = key value = "back" } } } item = { object = { field = { name = id value = 14 } field = { name = label value = "LEDGER_FROM_EXILES" } field = { name = key value = "exile_transfer" } } } item = { object = { field = { name = id value = 15 } field = { name = label value = "LEDGER_TRADED_FOR" } field = { name = key value = "traded_for" } } } } } where = { compare = { left = { field = { source = component component = dillen.country.supply name = refinery_income_day context = subject } } op = eq right = { integer_quotient = { left = { aggregate = { scope = { root = component_owners name = clock type = dillen.world.clock } reduce = require_one missing = fault value = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = clock } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = clock } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = clock } } } } } } right = { aggregate = { scope = { root = component_owners name = clock type = dillen.world.clock } reduce = require_one missing = fault value = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } } } } } } } }
+            }
+            expression = { object = { field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = category } key = "value" value_kind = object } } key = "id" value_kind = integer } } } field = { name = category value = { object_get = { object = { object_get = { object = { scope_value = category } key = "value" value_kind = object } } key = "label" value_kind = string } } } field = { name = value value = { decimal_member = { object = { field = { source = component component = dillen.country.supply name = refinery_income context = subject } } key = { object_get = { object = { object_get = { object = { scope_value = category } key = "value" value_kind = object } } key = "key" value_kind = string } } } } } field = { name = text_selector value = 0 } } }
+        }
+        query = {
+            name = ledger.flow.converted_to subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip
+            scopes = {
+                scope = { root = subject name = subject }
+                scope = { root = subject name = country  where = { and = { predicate = { compare = { left = { field = { source = component component = dillen.country.supply name = refinery_status context = subject } } op = eq right = "settled" } } predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.supply name = refinery_receipt context = subject } } key = "day" value_kind = integer } } op = eq right = { integer_quotient = { left = { aggregate = { scope = { root = component_owners name = clock type = dillen.world.clock } reduce = require_one missing = fault value = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = clock } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = clock } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = clock } } } } } } right = { aggregate = { scope = { root = component_owners name = clock type = dillen.world.clock } reduce = require_one missing = fault value = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } } } } } } } } } }
+            }
+            expression = { object = { field = { name = id value = 6 } field = { name = category value = "LEDGER_CONVERTED_TO" } field = { name = value value = { decimal_member = { object = { field = { source = component component = dillen.country.supply name = refinery_receipt context = subject } } key = "fuel" } } } field = { name = text_selector value = 0 } } }
+        }
+        query = {
+            name = ledger.flow.converted_from subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip
+            scopes = {
+                scope = { root = subject name = subject }
+                scope = { root = subject name = country  where = { and = { predicate = { compare = { left = { field = { source = component component = dillen.country.supply name = refinery_status context = subject } } op = eq right = "settled" } } predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.supply name = refinery_receipt context = subject } } key = "day" value_kind = integer } } op = eq right = { integer_quotient = { left = { aggregate = { scope = { root = component_owners name = clock type = dillen.world.clock } reduce = require_one missing = fault value = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = clock } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = clock } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = clock } } } } } } right = { aggregate = { scope = { root = component_owners name = clock type = dillen.world.clock } reduce = require_one missing = fault value = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = clock } } } } } } } } } } } } }
+            }
+            expression = { object = { field = { name = id value = 7 } field = { name = category value = "LEDGER_CONVERTED_FROM" } field = { name = value value = { decimal_member = { object = { field = { source = component component = dillen.country.supply name = refinery_receipt context = subject } } key = "crude_used" } } } field = { name = text_selector value = 0 } } }
+        }
+    }
+    content = {
+        projection = { query = ledger.flow.crude_oil rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = category path = category }
+            field = { name = crude_oil path = value }
+            field = { name = text_selector path = text_selector }
+        }
+        projection = { query = ledger.flow.converted_to rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = category path = category }
+            field = { name = fuel path = value }
+            field = { name = text_selector path = text_selector }
+        }
+        projection = { query = ledger.flow.converted_from rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = category path = category }
+            field = { name = crude_oil path = value }
+            field = { name = text_selector path = text_selector }
+        }
+
+    }
+}

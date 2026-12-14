@@ -1,0 +1,126 @@
+presentation_asset = {
+    name = dillen.assembly.statistics.theatre_needs
+    kind = gui_query_binding
+    properties = { subject_role = statistics.theatre }
+    queries = {
+        query = {
+            name = theatre.differences subject = entity subject_type = dillen.force.node result = expression cardinality = many missing = skip
+            context_input = { name = catalog kind = list list_element_kind = object }
+            context_input = { name = demands kind = list list_element_kind = object }
+            scopes = {
+                scope = { root = subject name = subject }
+                scope = { root = collection name = demand collection = { input = demands } }
+                scope = { root = collection name = settings collection = { list = { item = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = subject } } key = plan value_kind = object default = { object = {} } } } } } }
+                scope = { root = collection name = claims collection = { list = { item = { list = { item = { object = {
+                    field = { name = key value = { object_get = { object = { object_get = { object = { scope_value = demand } key = value value_kind = object } } key = armour_type value_kind = string } } }
+                    field = { name = amount value = { object_get = { object = { object_get = { object = { scope_value = demand } key = value value_kind = object } } key = armour value_kind = integer } } }
+                } } item = { object = {
+                    field = { name = key value = { object_get = { object = { object_get = { object = { scope_value = demand } key = value value_kind = object } } key = fast_type value_kind = string } } }
+                    field = { name = amount value = { object_get = { object = { object_get = { object = { scope_value = demand } key = value value_kind = object } } key = fast value_kind = integer } } }
+                } } item = { object = {
+                    field = { name = key value = { object_get = { object = { object_get = { object = { scope_value = demand } key = value value_kind = object } } key = mountain_type value_kind = string } } }
+                    field = { name = amount value = { object_get = { object = { object_get = { object = { scope_value = demand } key = value value_kind = object } } key = mountain value_kind = integer } } }
+                } } item = { object = {
+                    field = { name = key value = { object_get = { object = { object_get = { object = { scope_value = demand } key = value value_kind = object } } key = garrison_type value_kind = string } } }
+                    field = { name = amount value = { object_get = { object = { object_get = { object = { scope_value = demand } key = value value_kind = object } } key = garrison value_kind = integer } } }
+                } } item = { object = {
+                    field = { name = key value = "infantry_brigade" }
+                    field = { name = amount value = { object_get = { object = { object_get = { object = { scope_value = demand } key = value value_kind = object } } key = infantry value_kind = integer } } }
+                } } item = { object = {
+                    field = { name = key value = "tactical_bomber" }
+                    field = { name = amount value = { object_get = { object = { object_get = { object = { scope_value = demand } key = value value_kind = object } } key = tactical value_kind = integer } } }
+                } } item = { object = {
+                    field = { name = key value = "interceptor" }
+                    field = { name = amount value = { object_get = { object = { object_get = { object = { scope_value = demand } key = value value_kind = object } } key = interceptors value_kind = integer } } }
+                } } } } } } }
+                scope = { root = collection name = model collection = { input = catalog } }
+                scope = { root = collection name = delta collection = { list = { item = { binary = { left = { aggregate = { scope = { root = collection name = demand_source collection = { list = { item = { aggregate = { scope = { root = collection name = claim collection = { object_get = { object = { scope_value = claims } key = value value_kind = list } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = claim } key = value value_kind = object } } key = key value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = model } key = value value_kind = object } } key = type value_kind = string } } } } } reduce = sum missing = fault value = { object_get = { object = { object_get = { object = { scope_value = claim } key = value value_kind = object } } key = amount value_kind = integer } } } } item = { object_get = { object = { object_get = { object = { object_get = { object = { scope_value = settings } key = value value_kind = object } } key = min value_kind = object default = { object = {} } } } key = { object_get = { object = { object_get = { object = { scope_value = model } key = value value_kind = object } } key = type value_kind = string } } value_kind = integer default = 0 } } } } where = { compare = { left = { object_get = { object = { scope_value = demand_source } key = key value_kind = integer } } op = eq right = { aggregate = { scope = { root = collection name = demand_source_test collection = { list = { item = 1 } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = settings } key = value value_kind = object } } key = active value_kind = boolean default = no } } op = eq right = yes } } } reduce = count missing = fault } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = demand_source } key = value value_kind = integer } } } } op = sub right = { object_get = { object = { object_get = { object = { scope_value = model } key = value value_kind = object } } key = held value_kind = integer } } } } } } where = { compare = { left = { object_get = { object = { scope_value = delta } key = value value_kind = integer } } op = ne right = 0 } } }
+            }
+            expression = { object = {
+                field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = model } key = value value_kind = object } } key = id value_kind = reference reference_kind = static_definition reference_type = dillen.unit.definition } } }
+                field = { name = type value = { object_get = { object = { object_get = { object = { scope_value = model } key = value value_kind = object } } key = type value_kind = string } } }
+                field = { name = group value = { object_get = { object = { object_get = { object = { scope_value = model } key = value value_kind = object } } key = group value_kind = string } } }
+                field = { name = branch value = { object_get = { object = { object_get = { object = { scope_value = model } key = value value_kind = object } } key = branch value_kind = string } } }
+                field = { name = unlocked value = { object_get = { object = { object_get = { object = { scope_value = model } key = value value_kind = object } } key = unlocked value_kind = integer } } }
+                field = { name = buildable value = { object_get = { object = { object_get = { object = { scope_value = model } key = value value_kind = object } } key = buildable value_kind = boolean } } }
+                field = { name = difference value = { object_get = { object = { scope_value = delta } key = value value_kind = integer } } }
+            } }
+        }
+        query = {
+            name = theatre.needs subject = entity subject_type = dillen.force.node result = expression cardinality = many missing = skip
+            context_input = { name = differences kind = list list_element_kind = object }
+            context_role = { name = player reference_kind = entity reference_type = dillen.country minimum_count = 1 maximum_count = 1 }
+            scopes = {
+                scope = { root = subject name = subject }
+                scope = { root = role name = player_country role = player }
+                scope = { root = collection name = shortfall collection = { input = differences } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = shortfall } key = value value_kind = object } } key = difference value_kind = integer } } op = gt right = 0 } } }
+                scope = { root = collection name = total collection = { list = { item = { aggregate = { scope = { root = collection name = peer collection = { input = differences } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = peer } key = value value_kind = object } } key = group value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = shortfall } key = value value_kind = object } } key = group value_kind = string } } } } } reduce = sum missing = fault value = { object_get = { object = { object_get = { object = { scope_value = peer } key = value value_kind = object } } key = difference value_kind = integer } } } } } } where = { compare = { left = { object_get = { object = { scope_value = total } key = value value_kind = integer } } op = gt right = 0 } } }
+                scope = { root = collection name = allocated collection = { list = { item = { aggregate = { scope = { root = collection name = peer collection = { input = differences } where = { and = {
+                    predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = peer } key = value value_kind = object } } key = group value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = shortfall } key = value value_kind = object } } key = group value_kind = string } } } }
+                    predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = peer } key = value value_kind = object } } key = difference value_kind = integer } } op = gt right = 0 } }
+                    predicate = { or = {
+                        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = peer } key = value value_kind = object } } key = source_path value_kind = string } } op = lt right = { object_get = { object = { object_get = { object = { scope_value = shortfall } key = value value_kind = object } } key = source_path value_kind = string } } } }
+                        predicate = { and = {
+                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = peer } key = value value_kind = object } } key = source_path value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = shortfall } key = value value_kind = object } } key = source_path value_kind = string } } } }
+                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = peer } key = value value_kind = object } } key = source_line value_kind = integer } } op = lt right = { object_get = { object = { object_get = { object = { scope_value = shortfall } key = value value_kind = object } } key = source_line value_kind = integer } } } }
+                        } }
+                    } }
+                } } } reduce = sum missing = fault value = { object_get = { object = { object_get = { object = { scope_value = peer } key = value value_kind = object } } key = difference value_kind = integer } } } } } } where = { compare = { left = { object_get = { object = { scope_value = allocated } key = value value_kind = integer } } op = lt right = { object_get = { object = { scope_value = total } key = value value_kind = integer } } } } }
+                scope = { root = collection name = queued collection = { list = { item = { aggregate = { scope = { root = collection name = line collection = { field = { source = component component = dillen.country.projects name = production context = player_country } } where = { and = {
+                    predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = line } key = value value_kind = object } } key = kind value_kind = string } } op = eq right = "military" } }
+                    predicate = { compare = { left = { object_contains = { object = { object_get = { object = { scope_value = line } key = value value_kind = object } } key = target } } op = eq right = yes } }
+                } } } reduce = sum missing = fault value = { aggregate = { scope = { root = collection name = directed collection = { list = { item = { object_get = { object = { scope_value = line } key = value value_kind = object } } } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = directed } key = value value_kind = object } } key = target value_kind = reference reference_kind = entity reference_type = dillen.force.node } } op = eq right = { scope_value = subject } } } } reduce = sum missing = fault value = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = directed } key = value value_kind = object } } key = remaining value_kind = integer } } op = mul right = { aggregate = { scope = { root = collection name = part collection = { object_get = { object = { object_get = { object = { scope_value = directed } key = value value_kind = object } } key = parts value_kind = list } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = part } key = value value_kind = object } } key = key value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = shortfall } key = value value_kind = object } } key = type value_kind = string } } } } } reduce = count missing = fault } } } } } } } } } } }
+                scope = { root = collection name = need collection = { list = { item = { binary = { left = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = shortfall } key = value value_kind = object } } key = difference value_kind = integer } } op = min right = { binary = { left = { object_get = { object = { scope_value = total } key = value value_kind = integer } } op = sub right = { object_get = { object = { scope_value = allocated } key = value value_kind = integer } } } } } } op = sub right = { object_get = { object = { scope_value = queued } key = value value_kind = integer } } } } } } where = { compare = { left = { object_get = { object = { scope_value = need } key = value value_kind = integer } } op = gt right = 0 } } }
+            }
+            expression = { object = {
+                field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = shortfall } key = value value_kind = object } } key = id value_kind = reference reference_kind = static_definition reference_type = dillen.unit.definition } } }
+                field = { name = type value = { object_get = { object = { object_get = { object = { scope_value = shortfall } key = value value_kind = object } } key = type value_kind = string } } }
+                field = { name = branch value = { object_get = { object = { object_get = { object = { scope_value = shortfall } key = value value_kind = object } } key = branch value_kind = string } } }
+                field = { name = unlocked value = { object_get = { object = { object_get = { object = { scope_value = shortfall } key = value value_kind = object } } key = unlocked value_kind = integer } } }
+                field = { name = buildable value = { object_get = { object = { object_get = { object = { scope_value = shortfall } key = value value_kind = object } } key = buildable value_kind = boolean } } }
+                field = { name = count value = { object_get = { object = { scope_value = need } key = value value_kind = integer } } }
+                field = { name = source_path value = { object_get = { object = { object_get = { object = { scope_value = shortfall } key = value value_kind = object } } key = source_path value_kind = string } } }
+                field = { name = source_line value = { object_get = { object = { object_get = { object = { scope_value = shortfall } key = value value_kind = object } } key = source_line value_kind = integer } } }
+            } }
+        }
+        query = {
+            name = theatre.need_count subject = entity subject_type = dillen.force.node result = expression cardinality = zero_or_one missing = skip
+            context_input = { name = demands kind = list list_element_kind = object }
+            context_input = { name = needs kind = list list_element_kind = object }
+            scopes = {
+                scope = { root = subject name = subject }
+                scope = { root = collection name = demand collection = { input = demands } }
+            }
+            expression = { aggregate = { scope = { root = collection name = need collection = { input = needs } } reduce = count missing = fault } }
+        }
+    }
+    content = {
+        input = { query = theatre.differences name = catalog list = theatre.catalog }
+        input = { query = theatre.differences name = demands list = theatre.requirements }
+        projection = { query = theatre.differences rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = type path = type }
+            field = { name = group path = group }
+            field = { name = branch path = branch }
+            field = { name = unlocked path = unlocked }
+            field = { name = buildable path = buildable }
+            field = { name = difference path = difference }
+            field = { name = source_path path = id definition_source = virtual_path }
+            field = { name = source_line path = id definition_source = line }
+        }
+        role = { query = theatre.needs name = player source = country }
+        input = { query = theatre.needs name = differences list = theatre.differences }
+        projection = { query = theatre.needs rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = type path = type }
+            field = { name = branch path = branch }
+            field = { name = unlocked path = unlocked }
+            field = { name = buildable path = buildable }
+            field = { name = count path = count }
+            field = { name = source_path path = source_path }
+            field = { name = source_line path = source_line }
+        }
+        input = { query = theatre.need_count name = demands list = theatre.requirements }
+        input = { query = theatre.need_count name = needs list = theatre.needs }
+    }
+}

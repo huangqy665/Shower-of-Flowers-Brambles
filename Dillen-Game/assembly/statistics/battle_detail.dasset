@@ -1,0 +1,128 @@
+presentation_asset = {
+    name = dillen.assembly.military.battle_detail
+    kind = gui_query_binding
+    properties = { subject_role = military.fight }
+    queries = {
+        query = {
+            name = military.battle.view subject = entity subject_type = dillen.battle result = expression cardinality = zero_or_one missing = skip
+            context_input = { name = records kind = list list_element_kind = object }
+            scopes = {
+                scope = { root = subject name = fight }
+                scope = {
+                    root = collection name = entry collection = { input = records }
+                    where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = entry } key = value value_kind = object } } key = id value_kind = reference reference_kind = entity reference_type = dillen.battle } } op = eq right = { scope_value = fight } } }
+                }
+            }
+            expression = { object_set = {
+                object = { object_get = { object = { scope_value = entry } key = value value_kind = object } }
+                key = progress value = { binary = { left = { decimal_member = { object = { object_get = { object = { scope_value = entry } key = value value_kind = object } } key = score } } op = div right = 100.0 } }
+            } }
+        }
+        query = {
+            name = military.battle.members subject = entity subject_type = dillen.battle result = expression cardinality = many missing = skip
+            context_input = { name = roster kind = list list_element_kind = object }
+            scopes = {
+                scope = { root = subject name = fight }
+                scope = {
+                    root = collection name = unit collection = { input = roster }
+                    where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = unit } key = value value_kind = object } } key = battle_id value_kind = reference reference_kind = entity reference_type = dillen.battle } } op = eq right = { scope_value = fight } } }
+                }
+                scope = {
+                    root = collection name = category collection = { list = {
+                        item = { object = { field = { name = key value = attacker_committed } field = { name = side value = attacker } field = { name = front value = yes } } }
+                        item = { object = { field = { name = key value = attacker_reserves } field = { name = side value = attacker } field = { name = front value = no } } }
+                        item = { object = { field = { name = key value = defender_committed } field = { name = side value = defender } field = { name = front value = yes } } }
+                        item = { object = { field = { name = key value = defender_reserves } field = { name = side value = defender } field = { name = front value = no } } }
+                    } }
+                    where = { and = {
+                        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = category } key = value value_kind = object } } key = side value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = unit } key = value value_kind = object } } key = side value_kind = string } } } }
+                        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = category } key = value value_kind = object } } key = front value_kind = boolean } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = unit } key = value value_kind = object } } key = frontline value_kind = boolean } } } }
+                    } }
+                }
+            }
+            expression = { object_set = { object = { object_get = { object = { scope_value = unit } key = value value_kind = object } } key = slot value = { object_get = { object = { object_get = { object = { scope_value = category } key = value value_kind = object } } key = key value_kind = string } } } }
+        }
+        query = {
+            name = military.battle.totals subject = entity subject_type = dillen.battle result = expression cardinality = zero_or_one missing = skip
+            context_input = { name = entries kind = list list_element_kind = object }
+            expression = { object = {
+                field = { name = attacker_committed value = { aggregate = {
+                    scope = { root = collection name = member collection = { input = entries }
+                        where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = member } key = value value_kind = object } } key = slot value_kind = string } } op = eq right = attacker_committed } }
+                    }
+                    reduce = count missing = fault
+                } } }
+                field = { name = attacker_reserves value = { aggregate = {
+                    scope = { root = collection name = member collection = { input = entries }
+                        where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = member } key = value value_kind = object } } key = slot value_kind = string } } op = eq right = attacker_reserves } }
+                    }
+                    reduce = count missing = fault
+                } } }
+                field = { name = defender_committed value = { aggregate = {
+                    scope = { root = collection name = member collection = { input = entries }
+                        where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = member } key = value value_kind = object } } key = slot value_kind = string } } op = eq right = defender_committed } }
+                    }
+                    reduce = count missing = fault
+                } } }
+                field = { name = defender_reserves value = { aggregate = {
+                    scope = { root = collection name = member collection = { input = entries }
+                        where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = member } key = value value_kind = object } } key = slot value_kind = string } } op = eq right = defender_reserves } }
+                    }
+                    reduce = count missing = fault
+                } } }
+            } }
+        }
+    }
+    content = {
+        input = { name = records list = military.battles }
+        input = { name = roster list = military.battle_units }
+        input = { name = entries list = military.battle.members }
+        projection = { query = military.battle.view
+            field = { name = id path = id }
+            field = { name = source_id path = source_id }
+            field = { name = terrain path = terrain }
+            field = { name = score path = score }
+            field = { name = hours path = hours }
+            field = { name = width path = width }
+            field = { name = attacker_tag path = attacker_tag }
+            field = { name = attacker_used path = attacker_used }
+            field = { name = attacker_leader path = attacker_leader }
+            field = { name = attacker_leader_picture path = attacker_leader_picture }
+            field = { name = attacker_skill path = attacker_skill }
+            field = { name = attacker_rank path = attacker_rank }
+            field = { name = attacker_tactic path = attacker_tactic }
+            field = { name = attacker_picture path = attacker_picture }
+            field = { name = attacker_countered path = attacker_countered }
+            field = { name = defender_tag path = defender_tag }
+            field = { name = defender_used path = defender_used }
+            field = { name = defender_leader path = defender_leader }
+            field = { name = defender_leader_picture path = defender_leader_picture }
+            field = { name = defender_skill path = defender_skill }
+            field = { name = defender_rank path = defender_rank }
+            field = { name = defender_tactic path = defender_tactic }
+            field = { name = defender_picture path = defender_picture }
+            field = { name = defender_countered path = defender_countered }
+            field = { name = progress path = progress }
+        }
+        projection = { query = military.battle.members rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = name path = name }
+            field = { name = from_id path = from_id }
+            field = { name = width path = width }
+            field = { name = org_share path = org_share }
+            field = { name = strength_share path = strength_share }
+            field = { name = unit_type path = unit_type }
+            field = { name = leader path = leader }
+            field = { name = strength path = strength }
+            field = { name = organisation path = organisation }
+            field = { name = efficiency path = efficiency }
+            field = { name = slot path = slot }
+        }
+        projection = { query = military.battle.totals
+            field = { name = attacker_committed path = attacker_committed }
+            field = { name = attacker_reserves path = attacker_reserves }
+            field = { name = defender_committed path = defender_committed }
+            field = { name = defender_reserves path = defender_reserves }
+        }
+    }
+}

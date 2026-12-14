@@ -1,0 +1,96 @@
+presentation_asset = {
+name = dillen.assembly.production.build_confirmation
+kind = gui_query_binding
+properties = { subject_role = player }
+queries = {
+query = {
+name = production.build.quote subject = entity subject_type = dillen.country result = expression cardinality = zero_or_one
+context_input = { name = buildings kind = list list_element_kind = object }
+context_input = { name = key kind = string }
+context_input = { name = serial kind = integer minimum_number = 1 maximum_number = 99 }
+context_input = { name = parallel kind = integer minimum_number = 1 maximum_number = 99 }
+context_input = { name = days kind = integer }
+context_input = { name = ic_milli kind = integer }
+scopes = {
+scope = { root = subject name = country required_entity_type = dillen.country }
+scope = { root = collection name = option collection = { input = buildings }
+    where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = option } key = value value_kind = object } } key = key value_kind = string } } op = eq right = { input = key } } }
+}
+scope = { root = static_definition_type definition_type = dillen.building.definition name = building
+    where = { compare = { left = { field = { source = static_definition name = source_key context = building } } op = eq right = { input = key } } }
+}
+scope = { root = collection name = quote_total collection = { list = { item = { object = {
+    field = { name = days value = { binary = { left = { input = days } op = mul right = { input = serial } } } }
+} } } } }
+}
+expression = { object = {
+field = { name = key value = { input = key } }
+field = { name = practical value = { field = { source = static_definition name = on_completion context = building } } }
+field = { name = impact value = { object_get = { object = { definition_fields = { target = { scope_value = building } numeric = decimal } } key = completion_size value_kind = decimal } } }
+field = { name = ic value = { binary = { left = { binary = { left = { input = ic_milli } op = mul right = { input = parallel } } } op = div right = 1000.0 } } }
+field = { name = "duration" value = { binary = { left = { aggregate = { scope = { root = collection name = true_case collection = { list = { item = 0 } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = quote_total } key = "value" value_kind = object } } key = "days" value_kind = integer } } op = gt right = 365 } } } reduce = sum missing = fault value = { integer_quotient = { left = { object_get = { object = { object_get = { object = { scope_value = quote_total } key = "value" value_kind = object } } key = "days" value_kind = integer } } right = 30 } } } } op = add right = { aggregate = { scope = { root = collection name = false_case collection = { list = { item = 0 } } where = { not = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = quote_total } key = "value" value_kind = object } } key = "days" value_kind = integer } } op = gt right = 365 } } } } } reduce = sum missing = fault value = { object_get = { object = { object_get = { object = { scope_value = quote_total } key = "value" value_kind = object } } key = "days" value_kind = integer } } } } } } }
+field = { name = "duration_key" value = { aggregate = { scope = { root = collection name = branch collection = { object = {
+field = { name = "yes" value = "MONTHS" }
+field = { name = "no" value = "DAYS" }
+} } where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = branch } key = "key" value_kind = string } } op = eq right = "yes" } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = quote_total } key = "value" value_kind = object } } key = "days" value_kind = integer } } op = gt right = 365 } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = branch } key = "key" value_kind = string } } op = eq right = "no" } } predicate = { not = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = quote_total } key = "value" value_kind = object } } key = "days" value_kind = integer } } op = gt right = 365 } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = branch } key = "value" value_kind = string } } } } }
+field = { name = serial_more value = { binary = { left = { input = serial } op = add right = 1 } } }
+field = { name = serial_less value = { binary = { left = { input = serial } op = sub right = 1 } } }
+field = { name = parallel_more value = { binary = { left = { input = parallel } op = add right = 1 } } }
+field = { name = parallel_less value = { binary = { left = { input = parallel } op = sub right = 1 } } }
+field = { name = command value = { object = {
+    field = { name = key value = { input = key } }
+    field = { name = serial value = { input = serial } }
+    field = { name = parallel value = { input = parallel } }
+} } }
+} }
+}
+query = {
+name = production.build.funding subject = entity subject_type = dillen.country result = expression cardinality = zero_or_one
+context_input = { name = allocations kind = list list_element_kind = object }
+context_input = { name = needs kind = list list_element_kind = object }
+context_input = { name = ic_milli kind = integer }
+context_input = { name = parallel kind = integer minimum_number = 1 maximum_number = 99 }
+scopes = {
+scope = { root = subject name = country required_entity_type = dillen.country }
+scope = { root = collection name = production_slot collection = { input = allocations } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = production_slot } key = "value" value_kind = object } } key = "slot" value_kind = integer } } op = eq right = 2 } } }
+scope = { root = collection name = production_need collection = { input = needs } where = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = production_need } key = "value" value_kind = object } } key = "slot" value_kind = integer } } op = eq right = 2 } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = production_need } key = "value" value_kind = object } } key = "need_known" value_kind = boolean } } op = eq right = yes } } } } }
+scope = { root = collection name = spare collection = { list = { item = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = production_slot } key = "value" value_kind = object } } key = "amount" value_kind = integer } } op = sub right = { object_get = { object = { object_get = { object = { scope_value = production_need } key = "value" value_kind = object } } key = "need" value_kind = integer } } } } } } }
+scope = { root = collection name = cost collection = { list = { item = { binary = { left = { input = ic_milli } op = mul right = { input = parallel } } } } } }
+}
+expression = { object = {
+field = { name = "green" value = { aggregate = { scope = { root = collection name = truth collection = { list = { item = yes item = no } } where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } op = eq right = yes } } predicate = { compare = { left = { object_get = { object = { scope_value = spare } key = "value" value_kind = integer } } op = gte right = { object_get = { object = { scope_value = cost } key = "value" value_kind = integer } } } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { compare = { left = { object_get = { object = { scope_value = spare } key = "value" value_kind = integer } } op = gte right = { object_get = { object = { scope_value = cost } key = "value" value_kind = integer } } } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } } } }
+field = { name = "orange" value = { aggregate = { scope = { root = collection name = truth collection = { list = { item = yes item = no } } where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } op = eq right = yes } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = spare } key = "value" value_kind = integer } } op = gt right = 0 } } predicate = { compare = { left = { object_get = { object = { scope_value = spare } key = "value" value_kind = integer } } op = lt right = { object_get = { object = { scope_value = cost } key = "value" value_kind = integer } } } } } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = spare } key = "value" value_kind = integer } } op = gt right = 0 } } predicate = { compare = { left = { object_get = { object = { scope_value = spare } key = "value" value_kind = integer } } op = lt right = { object_get = { object = { scope_value = cost } key = "value" value_kind = integer } } } } } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } } } }
+field = { name = "red" value = { aggregate = { scope = { root = collection name = truth collection = { list = { item = yes item = no } } where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } op = eq right = yes } } predicate = { compare = { left = { object_get = { object = { scope_value = spare } key = "value" value_kind = integer } } op = lte right = 0 } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { compare = { left = { object_get = { object = { scope_value = spare } key = "value" value_kind = integer } } op = lte right = 0 } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } } } }
+} }
+}
+}
+content = {
+input = { query = production.build.quote name = buildings list = production.buildings }
+input = { query = production.build.quote name = key data = production.build.key }
+input = { query = production.build.quote name = serial data = production.build.serial }
+input = { query = production.build.quote name = parallel data = production.build.parallel }
+input = { query = production.build.quote name = ic_milli data = production.build.ic_milli }
+input = { query = production.build.quote name = days data = production.build.days }
+projection = { query = production.build.quote rows = results
+field = { name = key path = key }
+field = { name = practical path = practical }
+field = { name = impact path = impact }
+field = { name = ic path = ic }
+field = { name = duration path = duration }
+field = { name = duration_key path = duration_key }
+field = { name = serial_more path = serial_more }
+field = { name = serial_less path = serial_less }
+field = { name = parallel_more path = parallel_more }
+field = { name = parallel_less path = parallel_less }
+}
+input = { query = production.build.funding name = allocations list = production.ic.allocations }
+input = { query = production.build.funding name = needs list = production.ic.need.production }
+input = { query = production.build.funding name = ic_milli data = production.build.ic_milli }
+input = { query = production.build.funding name = parallel data = production.build.parallel }
+projection = { query = production.build.funding rows = results
+field = { name = green path = green }
+field = { name = orange path = orange }
+field = { name = red path = red }
+}
+}
+}

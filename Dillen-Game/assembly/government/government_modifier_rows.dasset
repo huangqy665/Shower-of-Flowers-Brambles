@@ -1,0 +1,530 @@
+presentation_asset = {
+    name = dillen.assembly.government.modifier_rows
+    kind = gui_query_binding
+    queries = {
+        query = {
+            name = gov.law_modifier_fields
+            subject = world
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            expression = {
+                list = {
+                    item = { object = { field = { name = id value = 1 } field = { name = key value = counter_espionage } field = { name = localization value = "MODIFIER_COUNTER_ESPIONAGE" } } }
+                    item = { object = { field = { name = id value = 2 } field = { name = key value = counter_intelligence } field = { name = localization value = "MODIFIER_COUNTER_INTELLIGENCE" } } }
+                    item = { object = { field = { name = id value = 3 } field = { name = key value = dissent } field = { name = localization value = "MODIFIER_DISSENT" } } }
+                    item = { object = { field = { name = id value = 4 } field = { name = key value = drift_speed } field = { name = localization value = "MODIFIER_DRIFT_SPEED" } } }
+                    item = { object = { field = { name = id value = 5 } field = { name = key value = global_ic } field = { name = localization value = "MODIFIER_GLOBAL_IC" } } }
+                    item = { object = { field = { name = id value = 6 } field = { name = key value = global_leadership_modifier } field = { name = localization value = "MODIFIER_GLOBAL_LEADERSHIP_MODIFIER" } } }
+                    item = { object = { field = { name = id value = 7 } field = { name = key value = global_manpower_modifier } field = { name = localization value = "MODIFIER_GLOBAL_MANPOWER_MODIFIER" } } }
+                    item = { object = { field = { name = id value = 8 } field = { name = key value = global_money } field = { name = localization value = "MODIFIER_GLOBAL_MONEY" } } }
+                    item = { object = { field = { name = id value = 9 } field = { name = key value = global_resources } field = { name = localization value = "MODIFIER_GLOBAL_RESOURCES" } } }
+                    item = { object = { field = { name = id value = 10 } field = { name = key value = global_revolt_risk } field = { name = localization value = "MODIFIER_GLOBAL_REVOLT_RISK" } } }
+                    item = { object = { field = { name = id value = 11 } field = { name = key value = global_supplies } field = { name = localization value = "MODIFIER_GLOBAL_SUPPLIES" } } }
+                    item = { object = { field = { name = id value = 12 } field = { name = key value = industrial_efficiency } field = { name = localization value = "MODIFIER_INDUSTRIAL_EFFICIENCY" } } }
+                    item = { object = { field = { name = id value = 13 } field = { name = key value = national_unity_effect } field = { name = localization value = "MODIFIER_NATIONAL_UNITY_EFFECT" } } }
+                    item = { object = { field = { name = id value = 14 } field = { name = key value = officer_recruitment } field = { name = localization value = "MODIFIER_OFFICER_RECRUITMENT" } } }
+                    item = { object = { field = { name = id value = 15 } field = { name = key value = org_regain } field = { name = localization value = "MODIFIER_ORG_REGAIN" } } }
+                    item = { object = { field = { name = id value = 16 } field = { name = key value = partisan_efficiency } field = { name = localization value = "MODIFIER_PARTISAN_EFFICIENCY" } } }
+                    item = { object = { field = { name = id value = 17 } field = { name = key value = peace_consumer_goods_demand } field = { name = localization value = "MODIFIER_PEACE_CONSUMER_GOODS_DEMAND" } } }
+                    item = { object = { field = { name = id value = 18 } field = { name = key value = peacetime_manpower_rotation } field = { name = localization value = "MODIFIER_PEACETIME_MANPOWER_ROTATION" } } }
+                    item = { object = { field = { name = id value = 19 } field = { name = key value = reserves_penalty_size } field = { name = localization value = "MODIFIER_RESERVES_PENALTY_SIZE" } } }
+                    item = { object = { field = { name = id value = 20 } field = { name = key value = ruling_party_support } field = { name = localization value = "MODIFIER_RULING_PARTY_SUPPORT" } } }
+                    item = { object = { field = { name = id value = 21 } field = { name = key value = supply_consumption } field = { name = localization value = "MODIFIER_SUPPLY_CONSUMPTION" } } }
+                    item = { object = { field = { name = id value = 22 } field = { name = key value = total_ic } field = { name = localization value = "MODIFIER_TOTAL_IC" } } }
+                    item = { object = { field = { name = id value = 23 } field = { name = key value = unit_recruitment_time } field = { name = localization value = "MODIFIER_UNIT_RECRUITMENT_TIME" } } }
+                    item = { object = { field = { name = id value = 24 } field = { name = key value = unit_start_experience } field = { name = localization value = "MODIFIER_UNIT_START_EXPERIENCE" } } }
+                    item = { object = { field = { name = id value = 25 } field = { name = key value = war_consumer_goods_demand } field = { name = localization value = "MODIFIER_WAR_CONSUMER_GOODS_DEMAND" } } }
+                }
+            }
+        }
+        query = {
+            name = gov.law_modifier_rows
+            subject = world
+            result = expression
+            cardinality = many
+            missing = empty
+            context_input = { name = owners kind = list }
+            context_input = { name = modifier_fields kind = list }
+            scopes = {
+                scope = { root = collection name = owner collection = { input = owners } }
+                scope = {
+                    root = collection
+                    name = definition_data
+                    collection = {
+                        list = {
+                            item = {
+                                object = {
+                                    field = {
+                                        name = values
+                                        value = {
+                                            definition_fields = {
+                                                target = {
+                                                    object_get = {
+                                                        object = { object_get = { object = { scope_value = owner } key = value value_kind = object } }
+                                                        key = id
+                                                        value_kind = reference
+                                                        reference_kind = static_definition
+                                                        reference_type = dillen.law.definition
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                scope = {
+                    root = collection
+                    name = modifier
+                    collection = { input = modifier_fields }
+                    where = {
+                        compare = {
+                            left = {
+                                object_contains = {
+                                    object = { object_get = { object = { object_get = { object = { scope_value = definition_data } key = value value_kind = object } } key = values value_kind = object } }
+                                    key = { object_get = { object = { object_get = { object = { scope_value = modifier } key = value value_kind = object } } key = key value_kind = string } }
+                                }
+                            }
+                            op = eq
+                            right = yes
+                        }
+                    }
+                }
+            }
+            expression = {
+                object = {
+                    field = {
+                        name = id
+                        value = {
+                            binary = {
+                                left = {
+                                    binary = {
+                                        left = {
+                                            binary = {
+                                                left = {
+                                                    binary = {
+                                                        left = {
+                                                            object_get = {
+                                                                object = {
+                                                                    object = {
+                                                                        field = { name = civil_law value = 1 }
+                                                                        field = { name = conscription_law value = 2 }
+                                                                        field = { name = economic_law value = 3 }
+                                                                        field = { name = education_investment_law value = 4 }
+                                                                        field = { name = industrial_policy_laws value = 5 }
+                                                                        field = { name = press_laws value = 6 }
+                                                                        field = { name = training_laws value = 7 }
+                                                                    }
+                                                                }
+                                                                key = { object_get = { object = { object_get = { object = { scope_value = owner } key = value value_kind = object } } key = gov.group_key value_kind = string } }
+                                                                value_kind = integer
+                                                            }
+                                                        }
+                                                        op = mul
+                                                        right = 1000
+                                                    }
+                                                }
+                                                op = add
+                                                right = {
+                                                    binary = { left = { object_get = { object = { object_get = { object = { scope_value = owner } key = value value_kind = object } } key = gov.order value_kind = integer } } op = add right = 1 }
+                                                }
+                                            }
+                                        }
+                                        op = mul
+                                        right = 100
+                                    }
+                                }
+                                op = add
+                                right = { object_get = { object = { object_get = { object = { scope_value = modifier } key = value value_kind = object } } key = id value_kind = integer } }
+                            }
+                        }
+                    }
+                    field = {
+                        name = gov.parent
+                        value = {
+                            object_get = { object = { object_get = { object = { scope_value = owner } key = value value_kind = object } } key = id value_kind = reference reference_kind = static_definition reference_type = dillen.law.definition }
+                        }
+                    }
+                    field = { name = gov.modifier_key value = { object_get = { object = { object_get = { object = { scope_value = modifier } key = value value_kind = object } } key = key value_kind = string } } }
+                    field = { name = gov.localization_key value = { object_get = { object = { object_get = { object = { scope_value = modifier } key = value value_kind = object } } key = localization value_kind = string } } }
+                    field = {
+                        name = gov.amount
+                        value = {
+                            decimal_member = {
+                                object = { object_get = { object = { object_get = { object = { scope_value = definition_data } key = value value_kind = object } } key = values value_kind = object } }
+                                key = { object_get = { object = { object_get = { object = { scope_value = modifier } key = value value_kind = object } } key = key value_kind = string } }
+                            }
+                        }
+                    }
+                    field = { name = gov.order value = { object_get = { object = { object_get = { object = { scope_value = modifier } key = value value_kind = object } } key = id value_kind = integer } } }
+                }
+            }
+        }
+        query = {
+            name = gov.policy_modifier_fields
+            subject = world
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            expression = {
+                list = {
+                    item = { object = { field = { name = id value = 1 } field = { name = key value = local_partisan_support } field = { name = localization value = "MODIFIER_LOCAL_PARTISAN_SUPPORT" } } }
+                    item = { object = { field = { name = id value = 2 } field = { name = key value = local_manpower_modifier } field = { name = localization value = "MODIFIER_LOCAL_MANPOWER_MODIFIER" } } }
+                    item = { object = { field = { name = id value = 3 } field = { name = key value = local_leadership_modifier } field = { name = localization value = "MODIFIER_LOCAL_LEADERSHIP_MODIFIER" } } }
+                    item = { object = { field = { name = id value = 4 } field = { name = key value = local_ic } field = { name = localization value = "MODIFIER_LOCAL_IC" } } }
+                    item = { object = { field = { name = id value = 5 } field = { name = key value = local_resources } field = { name = localization value = "MODIFIER_LOCAL_RESOURCES" } } }
+                }
+            }
+        }
+        query = {
+            name = gov.policy_modifier_rows
+            subject = world
+            result = expression
+            cardinality = many
+            missing = empty
+            context_input = { name = owners kind = list }
+            context_input = { name = modifier_fields kind = list }
+            scopes = {
+                scope = { root = collection name = owner collection = { input = owners } }
+                scope = {
+                    root = collection
+                    name = definition_data
+                    collection = {
+                        list = {
+                            item = {
+                                object = {
+                                    field = {
+                                        name = values
+                                        value = {
+                                            definition_fields = {
+                                                target = {
+                                                    object_get = {
+                                                        object = { object_get = { object = { scope_value = owner } key = value value_kind = object } }
+                                                        key = id
+                                                        value_kind = reference
+                                                        reference_kind = static_definition
+                                                        reference_type = dillen.occupation_policy.definition
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                scope = {
+                    root = collection
+                    name = modifier
+                    collection = { input = modifier_fields }
+                    where = {
+                        compare = {
+                            left = {
+                                object_contains = {
+                                    object = { object_get = { object = { object_get = { object = { scope_value = definition_data } key = value value_kind = object } } key = values value_kind = object } }
+                                    key = { object_get = { object = { object_get = { object = { scope_value = modifier } key = value value_kind = object } } key = key value_kind = string } }
+                                }
+                            }
+                            op = eq
+                            right = yes
+                        }
+                    }
+                }
+            }
+            expression = {
+                object = {
+                    field = {
+                        name = id
+                        value = {
+                            binary = {
+                                left = {
+                                    binary = {
+                                        left = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = owner } key = value value_kind = object } } key = gov.order value_kind = integer } } op = add right = 1 } }
+                                        op = mul
+                                        right = 100
+                                    }
+                                }
+                                op = add
+                                right = { object_get = { object = { object_get = { object = { scope_value = modifier } key = value value_kind = object } } key = id value_kind = integer } }
+                            }
+                        }
+                    }
+                    field = {
+                        name = gov.parent
+                        value = {
+                            object_get = {
+                                object = { object_get = { object = { scope_value = owner } key = value value_kind = object } }
+                                key = id
+                                value_kind = reference
+                                reference_kind = static_definition
+                                reference_type = dillen.occupation_policy.definition
+                            }
+                        }
+                    }
+                    field = { name = gov.modifier_key value = { object_get = { object = { object_get = { object = { scope_value = modifier } key = value value_kind = object } } key = key value_kind = string } } }
+                    field = { name = gov.localization_key value = { object_get = { object = { object_get = { object = { scope_value = modifier } key = value value_kind = object } } key = localization value_kind = string } } }
+                    field = {
+                        name = gov.amount
+                        value = {
+                            decimal_member = {
+                                object = { object_get = { object = { object_get = { object = { scope_value = definition_data } key = value value_kind = object } } key = values value_kind = object } }
+                                key = { object_get = { object = { object_get = { object = { scope_value = modifier } key = value value_kind = object } } key = key value_kind = string } }
+                            }
+                        }
+                    }
+                    field = { name = gov.order value = { object_get = { object = { object_get = { object = { scope_value = modifier } key = value value_kind = object } } key = id value_kind = integer } } }
+                }
+            }
+        }
+        query = {
+            name = gov.minister_modifier_fields
+            subject = world
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            expression = {
+                list = {
+                    item = { object = { field = { name = id value = 1 } field = { name = key value = air_organisation } field = { name = localization value = "MODIFIER_AIR_ORGANISATION" } } }
+                    item = { object = { field = { name = id value = 2 } field = { name = key value = attack_reinforce_chance } field = { name = localization value = "MODIFIER_ATTACK_REINFORCE_CHANCE" } } }
+                    item = { object = { field = { name = id value = 3 } field = { name = key value = combat_movement_speed } field = { name = localization value = "MODIFIER_COMBAT_MOVEMENT_SPEED" } } }
+                    item = { object = { field = { name = id value = 4 } field = { name = key value = counter_espionage } field = { name = localization value = "MODIFIER_COUNTER_ESPIONAGE" } } }
+                    item = { object = { field = { name = id value = 5 } field = { name = key value = counter_intelligence } field = { name = localization value = "MODIFIER_COUNTER_INTELLIGENCE" } } }
+                    item = { object = { field = { name = id value = 6 } field = { name = key value = defence_reinforce_chance } field = { name = localization value = "MODIFIER_DEFENCE_REINFORCE_CHANCE" } } }
+                    item = { object = { field = { name = id value = 7 } field = { name = key value = defend_reinforce_chance } field = { name = localization value = "MODIFIER_DEFEND_REINFORCE_CHANCE" } } }
+                    item = { object = { field = { name = id value = 8 } field = { name = key value = dissent } field = { name = localization value = "MODIFIER_DISSENT" } } }
+                    item = { object = { field = { name = id value = 9 } field = { name = key value = drift_speed } field = { name = localization value = "MODIFIER_DRIFT_SPEED" } } }
+                    item = { object = { field = { name = id value = 10 } field = { name = key value = espionage_bonus } field = { name = localization value = "MODIFIER_ESPIONAGE_BONUS" } } }
+                    item = { object = { field = { name = id value = 11 } field = { name = key value = global_crude_oil } field = { name = localization value = "MODIFIER_GLOBAL_CRUDE_OIL" } } }
+                    item = { object = { field = { name = id value = 12 } field = { name = key value = global_ic } field = { name = localization value = "MODIFIER_GLOBAL_IC" } } }
+                    item = { object = { field = { name = id value = 13 } field = { name = key value = global_leadership_modifier } field = { name = localization value = "MODIFIER_GLOBAL_LEADERSHIP_MODIFIER" } } }
+                    item = { object = { field = { name = id value = 14 } field = { name = key value = global_manpower_modifier } field = { name = localization value = "MODIFIER_GLOBAL_MANPOWER_MODIFIER" } } }
+                    item = { object = { field = { name = id value = 15 } field = { name = key value = global_money } field = { name = localization value = "MODIFIER_GLOBAL_MONEY" } } }
+                    item = { object = { field = { name = id value = 16 } field = { name = key value = global_resources } field = { name = localization value = "MODIFIER_GLOBAL_RESOURCES" } } }
+                    item = { object = { field = { name = id value = 17 } field = { name = key value = global_supplies } field = { name = localization value = "MODIFIER_GLOBAL_SUPPLIES" } } }
+                    item = { object = { field = { name = id value = 18 } field = { name = key value = industrial_efficiency } field = { name = localization value = "MODIFIER_INDUSTRIAL_EFFICIENCY" } } }
+                    item = { object = { field = { name = id value = 19 } field = { name = key value = land_build_speed } field = { name = localization value = "MODIFIER_LAND_BUILD_SPEED" } } }
+                    item = { object = { field = { name = id value = 20 } field = { name = key value = land_organisation } field = { name = localization value = "MODIFIER_LAND_ORGANISATION" } } }
+                    item = { object = { field = { name = id value = 21 } field = { name = key value = national_unity_effect } field = { name = localization value = "MODIFIER_NATIONAL_UNITY_EFFECT" } } }
+                    item = { object = { field = { name = id value = 22 } field = { name = key value = naval_base_efficiency } field = { name = localization value = "MODIFIER_NAVAL_BASE_EFFICIENCY" } } }
+                    item = { object = { field = { name = id value = 23 } field = { name = key value = naval_organisation } field = { name = localization value = "MODIFIER_NAVAL_ORGANISATION" } } }
+                    item = { object = { field = { name = id value = 24 } field = { name = key value = offmap_industry_intel } field = { name = localization value = "MODIFIER_OFFMAP_INDUSTRY_INTEL" } } }
+                    item = { object = { field = { name = id value = 25 } field = { name = key value = offmap_land_intel } field = { name = localization value = "MODIFIER_OFFMAP_LAND_INTEL" } } }
+                    item = { object = { field = { name = id value = 26 } field = { name = key value = offmap_naval_intel } field = { name = localization value = "MODIFIER_OFFMAP_NAVAL_INTEL" } } }
+                    item = { object = { field = { name = id value = 27 } field = { name = key value = offmap_political_intel } field = { name = localization value = "MODIFIER_OFFMAP_POLITICAL_INTEL" } } }
+                    item = { object = { field = { name = id value = 28 } field = { name = key value = org_regain } field = { name = localization value = "MODIFIER_ORG_REGAIN" } } }
+                    item = { object = { field = { name = id value = 29 } field = { name = key value = partisan_efficiency } field = { name = localization value = "MODIFIER_PARTISAN_EFFICIENCY" } } }
+                    item = { object = { field = { name = id value = 30 } field = { name = key value = peace_consumer_goods_demand } field = { name = localization value = "MODIFIER_PEACE_CONSUMER_GOODS_DEMAND" } } }
+                    item = { object = { field = { name = id value = 31 } field = { name = key value = peace_offmap_intel } field = { name = localization value = "MODIFIER_PEACE_OFFMAP_INTEL" } } }
+                    item = { object = { field = { name = id value = 32 } field = { name = key value = ruling_party_support } field = { name = localization value = "MODIFIER_RULING_PARTY_SUPPORT" } } }
+                    item = { object = { field = { name = id value = 33 } field = { name = key value = soft_attack } field = { name = localization value = "MODIFIER_SOFT_ATTACK" } } }
+                    item = { object = { field = { name = id value = 34 } field = { name = key value = supply_consumption } field = { name = localization value = "MODIFIER_SUPPLY_CONSUMPTION" } } }
+                    item = { object = { field = { name = id value = 35 } field = { name = key value = supply_throughput } field = { name = localization value = "MODIFIER_SUPPLY_THROUGHPUT" } } }
+                    item = { object = { field = { name = id value = 36 } field = { name = key value = suseptibility } field = { name = localization value = "MODIFIER_SUSEPTIBILITY" } } }
+                    item = { object = { field = { name = id value = 37 } field = { name = key value = suseptibility_allies } field = { name = localization value = "MODIFIER_SUSEPTIBILITY_ALLIES" } } }
+                    item = { object = { field = { name = id value = 38 } field = { name = key value = suseptibility_axis } field = { name = localization value = "MODIFIER_SUSEPTIBILITY_AXIS" } } }
+                    item = { object = { field = { name = id value = 39 } field = { name = key value = suseptibility_comintern } field = { name = localization value = "MODIFIER_SUSEPTIBILITY_COMINTERN" } } }
+                    item = { object = { field = { name = id value = 40 } field = { name = key value = threat_impact } field = { name = localization value = "MODIFIER_THREAT_IMPACT" } } }
+                    item = { object = { field = { name = id value = 41 } field = { name = key value = threat_resistance } field = { name = localization value = "MODIFIER_THREAT_RESISTANCE" } } }
+                    item = { object = { field = { name = id value = 42 } field = { name = key value = war_consumer_goods_demand } field = { name = localization value = "MODIFIER_WAR_CONSUMER_GOODS_DEMAND" } } }
+                }
+            }
+        }
+        query = {
+            name = gov.cabinet_modifier_rows
+            subject = world
+            result = expression
+            cardinality = many
+            missing = empty
+            context_input = { name = owners kind = list }
+            context_input = { name = modifier_fields kind = list }
+            scopes = {
+                scope = { root = collection name = owner collection = { input = owners } }
+                scope = {
+                    root = static_definition_type
+                    name = trait
+                    definition_type = dillen.minister_type.definition
+                    where = {
+                        compare = {
+                            left = { field = { source = static_definition name = source_key context = trait } }
+                            op = eq
+                            right = { object_get = { object = { object_get = { object = { scope_value = owner } key = value value_kind = object } } key = gov.trait_key value_kind = string } }
+                        }
+                    }
+                }
+                scope = { root = collection name = definition_data collection = { list = { item = { object = { field = { name = values value = { definition_fields = { target = { scope_value = trait } } } } } } } } }
+                scope = {
+                    root = collection
+                    name = modifier
+                    collection = { input = modifier_fields }
+                    where = {
+                        compare = {
+                            left = {
+                                object_contains = {
+                                    object = { object_get = { object = { object_get = { object = { scope_value = definition_data } key = value value_kind = object } } key = values value_kind = object } }
+                                    key = { object_get = { object = { object_get = { object = { scope_value = modifier } key = value value_kind = object } } key = key value_kind = string } }
+                                }
+                            }
+                            op = eq
+                            right = yes
+                        }
+                    }
+                }
+            }
+            expression = {
+                object = {
+                    field = {
+                        name = id
+                        value = {
+                            binary = {
+                                left = {
+                                    binary = {
+                                        left = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = owner } key = value value_kind = object } } key = gov.order value_kind = integer } } op = add right = 1 } }
+                                        op = mul
+                                        right = 100
+                                    }
+                                }
+                                op = add
+                                right = { object_get = { object = { object_get = { object = { scope_value = modifier } key = value value_kind = object } } key = id value_kind = integer } }
+                            }
+                        }
+                    }
+                    field = {
+                        name = gov.parent
+                        value = {
+                            object_get = {
+                                object = { object_get = { object = { scope_value = owner } key = value value_kind = object } }
+                                key = id
+                                value_kind = reference
+                                reference_kind = static_definition
+                                reference_type = dillen.government_position.definition
+                            }
+                        }
+                    }
+                    field = { name = gov.modifier_key value = { object_get = { object = { object_get = { object = { scope_value = modifier } key = value value_kind = object } } key = key value_kind = string } } }
+                    field = { name = gov.localization_key value = { object_get = { object = { object_get = { object = { scope_value = modifier } key = value value_kind = object } } key = localization value_kind = string } } }
+                    field = {
+                        name = gov.amount
+                        value = {
+                            decimal_member = {
+                                object = { object_get = { object = { object_get = { object = { scope_value = definition_data } key = value value_kind = object } } key = values value_kind = object } }
+                                key = { object_get = { object = { object_get = { object = { scope_value = modifier } key = value value_kind = object } } key = key value_kind = string } }
+                            }
+                        }
+                    }
+                    field = { name = gov.order value = { object_get = { object = { object_get = { object = { scope_value = modifier } key = value value_kind = object } } key = id value_kind = integer } } }
+                }
+            }
+        }
+        query = {
+            name = gov.law_group_modifier_rows
+            subject = world
+            result = expression
+            cardinality = many
+            missing = empty
+            context_input = { name = groups kind = list }
+            context_input = { name = lines kind = list }
+            scopes = {
+                scope = {
+                    root = collection
+                    name = group
+                    collection = { input = groups }
+                    where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = group } key = value value_kind = object } } key = gov.has_current value_kind = boolean } } op = eq right = yes } }
+                }
+                scope = {
+                    root = collection
+                    name = line
+                    collection = { input = lines }
+                    where = {
+                        compare = {
+                            left = {
+                                object_get = {
+                                    object = { object_get = { object = { scope_value = line } key = value value_kind = object } }
+                                    key = gov.parent
+                                    value_kind = reference
+                                    reference_kind = static_definition
+                                    reference_type = dillen.law.definition
+                                }
+                            }
+                            op = eq
+                            right = {
+                                object_get = {
+                                    object = { object_get = { object = { scope_value = group } key = value value_kind = object } }
+                                    key = gov.modifier_reference
+                                    value_kind = reference
+                                    reference_kind = static_definition
+                                    reference_type = dillen.law.definition
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            expression = {
+                object_set = {
+                    object = { object_get = { object = { scope_value = line } key = value value_kind = object } }
+                    key = gov.parent
+                    value = {
+                        object_get = { object = { object_get = { object = { scope_value = group } key = value value_kind = object } } key = id value_kind = reference reference_kind = static_definition reference_type = dillen.law.definition }
+                    }
+                }
+            }
+        }
+    }
+    content = {
+        projection = { query = gov.law_modifier_fields rows = list row_key = id field = { name = key path = key } field = { name = localization path = localization } }
+        input = { query = gov.law_modifier_rows name = owners list = gov.law_options }
+        input = { query = gov.law_modifier_rows name = modifier_fields list = gov.law_modifier_fields }
+        projection = {
+            query = gov.law_modifier_rows
+            rows = results
+            row_key = id
+            field = { name = gov.parent path = gov.parent }
+            field = { name = gov.modifier_key path = gov.modifier_key }
+            field = { name = gov.localization_key path = gov.localization_key }
+            field = { name = gov.amount path = gov.amount }
+            field = { name = gov.order path = gov.order }
+        }
+        projection = { query = gov.policy_modifier_fields rows = list row_key = id field = { name = key path = key } field = { name = localization path = localization } }
+        input = { query = gov.policy_modifier_rows name = owners list = policy_list }
+        input = { query = gov.policy_modifier_rows name = modifier_fields list = gov.policy_modifier_fields }
+        projection = {
+            query = gov.policy_modifier_rows
+            rows = results
+            row_key = id
+            field = { name = gov.parent path = gov.parent }
+            field = { name = gov.modifier_key path = gov.modifier_key }
+            field = { name = gov.localization_key path = gov.localization_key }
+            field = { name = gov.amount path = gov.amount }
+            field = { name = gov.order path = gov.order }
+        }
+        projection = { query = gov.minister_modifier_fields rows = list row_key = id field = { name = key path = key } field = { name = localization path = localization } }
+        input = { query = gov.cabinet_modifier_rows name = owners list = gov.cabinet }
+        input = { query = gov.cabinet_modifier_rows name = modifier_fields list = gov.minister_modifier_fields }
+        projection = {
+            query = gov.cabinet_modifier_rows
+            rows = results
+            row_key = id
+            field = { name = gov.parent path = gov.parent }
+            field = { name = gov.modifier_key path = gov.modifier_key }
+            field = { name = gov.localization_key path = gov.localization_key }
+            field = { name = gov.amount path = gov.amount }
+            field = { name = gov.order path = gov.order }
+        }
+        input = { query = gov.law_group_modifier_rows name = groups list = laws_listbox }
+        input = { query = gov.law_group_modifier_rows name = lines list = gov.law_modifier_rows }
+        projection = {
+            query = gov.law_group_modifier_rows
+            rows = results
+            row_key = id
+            field = { name = gov.parent path = gov.parent }
+            field = { name = gov.modifier_key path = gov.modifier_key }
+            field = { name = gov.localization_key path = gov.localization_key }
+            field = { name = gov.amount path = gov.amount }
+            field = { name = gov.order path = gov.order }
+        }
+    }
+}

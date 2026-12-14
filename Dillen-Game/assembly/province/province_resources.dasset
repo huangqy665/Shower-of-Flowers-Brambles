@@ -1,0 +1,19 @@
+presentation_asset = {
+    name = dillen.assembly.province.resources
+    kind = gui_resource_binding
+    content = {
+        resource = { name = adjacent_sprite list = province.view.adjacent candidate = { kind = sprite source = sprite } }
+        resource = { name = province.view.picture
+            candidate = { kind = texture source = province.view.source_id prefix = gfx/interface/prov_pictures/provimg_ suffix = .dds }
+            candidate = { kind = sprite source = province.view.picture_terrain prefix = GFX_terrainimg_ source_leaf = yes }
+        }
+        resource = { name = province.view.owner_flag
+            candidate = { kind = texture source = province.view.owner.tag prefix = gfx/flags/ suffix = .tga source_leaf = yes }
+        }
+        resource = { name = province.view.controller_flag
+            candidate = { kind = texture source = province.view.country_controller.tag prefix = gfx/flags/ suffix = .tga source_leaf = yes }
+            candidate = { kind = texture source = province.view.rebel_controller.tag prefix = gfx/flags/ suffix = .tga source_leaf = yes }
+        }
+        resource = { name = texture list = assembly.province.cores candidate = { kind = texture source = tag prefix = gfx/flags/ suffix = .tga source_leaf = yes } }
+    }
+}

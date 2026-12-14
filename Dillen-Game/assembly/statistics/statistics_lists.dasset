@@ -1,0 +1,302 @@
+presentation_asset = {
+    name = dillen.assembly.statistics.lists
+    kind = gui_list_binding
+    content = {
+        view = { name = swm.selected source = swm.choices.current }
+        view = { name = swm.capture_marker source = swm.choices.current }
+        view = { name = theatre.my_rows source = my_theatres
+            merge = { source = theatre.selected_rows }
+            merge = { source = theatre.balance }
+            sort = { field = order direction = ascending }
+        }
+        view = { name = theatre.allied_rows source = allied_theatres
+            merge = { source = theatre.selected_rows }
+            merge = { source = theatre.balance }
+            sort = { field = order direction = ascending }
+        }
+        view = { name = ledger.column_buttons.0 source = ledger.columns.0.actions
+            merge = { source = ledger.headers }
+        }
+        view = { name = ledger.column_buttons.1 source = ledger.columns.1.actions
+            merge = { source = ledger.headers }
+        }
+        view = { name = ledger.column_buttons.2 source = ledger.columns.2.actions
+            merge = { source = ledger.headers }
+        }
+        view = { name = ledger.column_buttons.3 source = ledger.columns.3.actions
+            merge = { source = ledger.headers }
+        }
+        view = { name = ledger.column_buttons.4 source = ledger.columns.4.actions
+            merge = { source = ledger.headers }
+        }
+        view = { name = ledger.column_buttons.5 source = ledger.columns.5.actions
+            merge = { source = ledger.headers }
+        }
+        view = { name = ledger.column_buttons.6 source = ledger.columns.6.actions
+            merge = { source = ledger.headers }
+        }
+        view = { name = ledger.column_buttons.7 source = ledger.columns.7.actions
+            merge = { source = ledger.headers }
+        }
+        view = { name = ledger.column_buttons.8 source = ledger.columns.8.actions
+            merge = { source = ledger.headers }
+        }
+        view = { name = ledger.column_buttons.9 source = ledger.columns.9.actions
+            merge = { source = ledger.headers }
+        }
+        view = { name = ledger.column_buttons.10 source = ledger.columns.10.actions
+            merge = { source = ledger.headers }
+        }
+        view = { name = ledger.column_buttons.11 source = ledger.columns.11.actions
+            merge = { source = ledger.headers }
+        }
+        view = { name = ledger.column_buttons.12 source = ledger.columns.12.actions
+            merge = { source = ledger.headers }
+        }
+        view = { name = ledger.column_buttons.13 source = ledger.columns.13.actions
+            merge = { source = ledger.headers }
+        }
+        view = { name = ledger.column_buttons.14 source = ledger.columns.14.actions
+            merge = { source = ledger.headers }
+        }
+        view = { name = ledger.column_buttons.15 source = ledger.columns.15.actions
+            merge = { source = ledger.headers }
+        }
+        view = { name = ledger.column_buttons.16 source = ledger.columns.16.actions
+            merge = { source = ledger.headers }
+        }
+        view = { name = ledger.column_buttons.17 source = ledger.columns.17.actions
+            merge = { source = ledger.headers }
+        }
+        view = { name = ledger.column_buttons.18 source = ledger.columns.18.actions
+            merge = { source = ledger.headers }
+        }
+        view = { name = ledger.column_buttons.19 source = ledger.columns.19.actions
+            merge = { source = ledger.headers }
+        }
+        view = { name = ledger.column_buttons.20 source = ledger.columns.20.actions
+            merge = { source = ledger.headers }
+        }
+        view = { name = ledger.column_buttons.21 source = ledger.columns.21.actions
+            merge = { source = ledger.headers }
+        }
+        view = { name = ledger.rows.9 source = ledger.resource_rows
+            merge = { source = ledger.resource_cells row_field = row column_field = column value_field = cell }
+            sort = { field_source = ledger.sort.9.field direction_source = ledger.sort.9.direction empty_as_missing = yes }
+        }
+        view = { name = ledger.rows.10 source = ledger.resource_rows
+            merge = { source = ledger.resource_cells row_field = row column_field = column value_field = cell }
+            sort = { field_source = ledger.sort.10.field direction_source = ledger.sort.10.direction empty_as_missing = yes }
+        }
+        view = { name = ledger.rows.4 source = ledger.force_rows
+            merge = { source = ledger.force_totals }
+            merge = { source = ledger.force_cells row_field = row column_field = column value_field = cell }
+            merge = { source = ledger.force_cells row_field = row column_field = column_text value_field = cell_text }
+            sort = { field_source = ledger.sort.4.field direction_source = ledger.sort.4.direction empty_as_missing = yes }
+        }
+        view = { name = ledger.rows.3 source = ledger.force_rows
+            merge = { source = ledger.force_totals }
+            merge = { source = ledger.force_cells row_field = row column_field = column value_field = cell }
+            merge = { source = ledger.force_cells row_field = row column_field = column_text value_field = cell_text }
+            sort = { field_source = ledger.sort.3.field direction_source = ledger.sort.3.direction empty_as_missing = yes }
+        }
+        view = { name = ledger.rows.2 source = ledger.force_rows
+            merge = { source = ledger.force_totals }
+            merge = { source = ledger.force_cells row_field = row column_field = column value_field = cell }
+            merge = { source = ledger.force_cells row_field = row column_field = column_text value_field = cell_text }
+            sort = { field_source = ledger.sort.2.field direction_source = ledger.sort.2.direction empty_as_missing = yes }
+        }
+        view = { name = ledger.rows.0 source = ledger.countries
+            merge = { source = ledger.factions }
+            merge = { source = ledger.victory_points }
+            sort = { field_source = ledger.sort.0.field direction_source = ledger.sort.0.direction empty_as_missing = yes }
+        }
+        view = { name = ledger.rows.1 source = ledger.vp_provinces
+            merge = { source = ledger.vp_controllers }
+            merge = { source = ledger.vp_neutral }
+            merge = { source = ledger.vp_cells row_field = row column_field = column value_field = cell }
+            merge = { source = ledger.vp_cells row_field = row column_field = column_text value_field = cell_text }
+            sort = { field_source = ledger.sort.1.field direction_source = ledger.sort.1.direction empty_as_missing = yes }
+        }
+        view = { name = ledger.rows.6 source = ledger.provinces
+            merge = { source = ledger.territory.manpower }
+            merge = { source = ledger.territory.leadership }
+            sort = { field_source = ledger.sort.6.field direction_source = ledger.sort.6.direction empty_as_missing = yes }
+        }
+        view = { name = ledger.rows.7 source = ledger.provinces
+            merge = { source = ledger.buildings.air_base }
+            merge = { source = ledger.buildings.naval_base }
+            merge = { source = ledger.buildings.coastal_fort }
+            merge = { source = ledger.buildings.land_fort }
+            merge = { source = ledger.buildings.anti_air }
+            merge = { source = ledger.buildings.radar_station }
+            merge = { source = ledger.buildings.underground }
+            merge = { source = ledger.buildings.nuclear_reactor }
+            merge = { source = ledger.buildings.rocket_test }
+            merge = { source = ledger.buildings.industry }
+            merge = { source = ledger.buildings.infra }
+            sort = { field_source = ledger.sort.7.field direction_source = ledger.sort.7.direction empty_as_missing = yes }
+        }
+        view = { name = ledger.rows.8 source = ledger.flow.categories
+            merge = { source = ledger.flow.crude_oil }
+            merge = { source = ledger.flow.converted_to }
+            merge = { source = ledger.flow.converted_from }
+            sort = { field_source = ledger.sort.8.field direction_source = ledger.sort.8.direction empty_as_missing = yes }
+        }
+        view = { name = ledger.rows.11 source = ledger.convoys
+            merge = { source = ledger.convoy_origins }
+            merge = { source = ledger.convoy_destinations }
+            sort = { field_source = ledger.sort.11.field direction_source = ledger.sort.11.direction empty_as_missing = yes }
+        }
+        view = { name = ledger.rows.13 source = ledger.units.13
+            merge = { source = ledger.unit_types.13 }
+            merge = { source = ledger.units.13.strength }
+            merge = { source = ledger.units.13.organisation }
+            merge = { source = ledger.unit_location.13 }
+            merge = { source = ledger.unit_parent_location.13 }
+            merge = { source = ledger.unit_ancestor.13.division }
+            merge = { source = ledger.unit_ancestor.13.corps }
+            merge = { source = ledger.unit_ancestor.13.army }
+            merge = { source = ledger.unit_ancestor.13.armygroup }
+            merge = { source = ledger.unit_ancestor.13.theatre }
+            sort = { field_source = ledger.sort.13.field direction_source = ledger.sort.13.direction empty_as_missing = yes }
+        }
+        view = { name = ledger.rows.14 source = ledger.units.14
+            merge = { source = ledger.unit_types.14 }
+            merge = { source = ledger.units.14.strength }
+            merge = { source = ledger.units.14.organisation }
+            merge = { source = ledger.unit_location.14 }
+            merge = { source = ledger.unit_parent_location.14 }
+            merge = { source = ledger.unit_ancestor.14.navy }
+            merge = { source = ledger.unit_base.14 }
+            merge = { source = ledger.unit_parent_base.14 }
+            sort = { field_source = ledger.sort.14.field direction_source = ledger.sort.14.direction empty_as_missing = yes }
+        }
+        view = { name = ledger.rows.15 source = ledger.units.15
+            merge = { source = ledger.unit_types.15 }
+            merge = { source = ledger.units.15.strength }
+            merge = { source = ledger.units.15.organisation }
+            merge = { source = ledger.unit_location.15 }
+            merge = { source = ledger.unit_parent_location.15 }
+            merge = { source = ledger.unit_ancestor.15.air }
+            merge = { source = ledger.unit_base.15 }
+            merge = { source = ledger.unit_parent_base.15 }
+            sort = { field_source = ledger.sort.15.field direction_source = ledger.sort.15.direction empty_as_missing = yes }
+        }
+        view = { name = ledger.rows.16 source = ledger.units.13
+            merge = { source = ledger.unit_types.13 }
+            merge = { source = ledger.unit_attributes.16.soft_attack }
+            merge = { source = ledger.unit_attributes.16.hard_attack }
+            merge = { source = ledger.unit_attributes.16.defensiveness }
+            merge = { source = ledger.unit_attributes.16.air_defence }
+            merge = { source = ledger.unit_attributes.16.maximum_speed }
+            sort = { field_source = ledger.sort.16.field direction_source = ledger.sort.16.direction empty_as_missing = yes }
+        }
+        view = { name = ledger.rows.17 source = ledger.units.14
+            merge = { source = ledger.unit_types.14 }
+            merge = { source = ledger.unit_attributes.17.range }
+            merge = { source = ledger.unit_attributes.17.sea_attack }
+            merge = { source = ledger.unit_attributes.17.sea_defence }
+            merge = { source = ledger.unit_attributes.17.air_attack }
+            merge = { source = ledger.unit_attributes.17.convoy_attack }
+            sort = { field_source = ledger.sort.17.field direction_source = ledger.sort.17.direction empty_as_missing = yes }
+        }
+        view = { name = ledger.rows.18 source = ledger.units.15
+            merge = { source = ledger.unit_types.15 }
+            merge = { source = ledger.unit_attributes.18.range }
+            merge = { source = ledger.unit_attributes.18.air_attack }
+            merge = { source = ledger.unit_attributes.18.air_defence }
+            merge = { source = ledger.unit_attributes.18.soft_attack }
+            merge = { source = ledger.unit_attributes.18.maximum_speed }
+            sort = { field_source = ledger.sort.18.field direction_source = ledger.sort.18.direction empty_as_missing = yes }
+        }
+        view = { name = ledger.rows.19 source = ledger.commanders.19
+            merge = { source = ledger.commanders.19.skill }
+            merge = { source = ledger.commanders.19.experience }
+            merge = { source = ledger.commanders.19.assignment }
+            merge = { source = ledger.commanders.19.trait1 }
+            merge = { source = ledger.commanders.19.trait2 }
+            merge = { source = ledger.commanders.19.trait3 }
+            merge = { source = ledger.commanders.19.trait4 }
+            sort = { field_source = ledger.sort.19.field direction_source = ledger.sort.19.direction empty_as_missing = yes }
+        }
+        view = { name = ledger.rows.20 source = ledger.commanders.20
+            merge = { source = ledger.commanders.20.skill }
+            merge = { source = ledger.commanders.20.experience }
+            merge = { source = ledger.commanders.20.assignment }
+            merge = { source = ledger.commanders.20.trait1 }
+            merge = { source = ledger.commanders.20.trait2 }
+            merge = { source = ledger.commanders.20.trait3 }
+            merge = { source = ledger.commanders.20.trait4 }
+            sort = { field_source = ledger.sort.20.field direction_source = ledger.sort.20.direction empty_as_missing = yes }
+        }
+        view = { name = ledger.rows.21 source = ledger.commanders.21
+            merge = { source = ledger.commanders.21.skill }
+            merge = { source = ledger.commanders.21.experience }
+            merge = { source = ledger.commanders.21.assignment }
+            merge = { source = ledger.commanders.21.trait1 }
+            merge = { source = ledger.commanders.21.trait2 }
+            merge = { source = ledger.commanders.21.trait3 }
+            merge = { source = ledger.commanders.21.trait4 }
+            sort = { field_source = ledger.sort.21.field direction_source = ledger.sort.21.direction empty_as_missing = yes }
+        }
+        view = { name = theatre.tree source = theatre.oob parent = parent collapsed = theatre.collapsed collapsed_match_field = theatre.root collapsed_match_source = statistics.theatre
+            merge = { source = theatre.oob_parents }
+        }
+        view = { name = theatre.force_summary source = theatre.forces
+            sort = { field = type direction = ascending }
+        }
+        view = { name = theatre.need_summary source = theatre.needs
+            sort = { field = source_path direction = ascending }
+            sort = { field = source_line direction = ascending }
+        }
+        view = { name = swm.countries source = listbox_countries
+            merge = { source = swm.choices.current }
+            merge = { source = swm.country_order }
+            merge = { source = swm.country_color }
+            merge = { source = swm.begin }
+            merge = { source = swm.end }
+            sort = { field = swm.present direction = descending }
+            sort = { field = order direction = ascending }
+            sort = { field = swm.tag direction = ascending }
+        }
+        view = { name = ledger.sorted_columns.2 source = ledger.columns.2
+            sort = { field = key direction = ascending }
+        }
+        view = { name = ledger.sorted_columns.3 source = ledger.columns.3
+            sort = { field = key direction = ascending }
+        }
+        view = { name = ledger.sorted_columns.4 source = ledger.columns.4
+            sort = { field = key direction = ascending }
+        }
+        view = { name = ledger.sorted_pie.all.count source = ledger.pie.all.count
+            sort = { field = label direction = ascending }
+        }
+        view = { name = ledger.sorted_pie.all.supply_consumption source = ledger.pie.all.supply_consumption
+            sort = { field = label direction = ascending }
+        }
+        view = { name = ledger.sorted_pie.all.fuel_consumption source = ledger.pie.all.fuel_consumption
+            sort = { field = label direction = ascending }
+        }
+        view = { name = ledger.sorted_pie.all.reinforcement source = ledger.pie.all.reinforcement
+            sort = { field = label direction = ascending }
+        }
+        view = { name = ledger.sorted_pie.types.count source = ledger.pie.types.count
+            sort = { field = label direction = ascending }
+        }
+        view = { name = ledger.sorted_pie.types.supply_consumption source = ledger.pie.types.supply_consumption
+            sort = { field = label direction = ascending }
+        }
+        view = { name = ledger.sorted_pie.types.fuel_consumption source = ledger.pie.types.fuel_consumption
+            sort = { field = label direction = ascending }
+        }
+        view = { name = ledger.sorted_pie.types.reinforcement source = ledger.pie.types.reinforcement
+            sort = { field = label direction = ascending }
+        }
+        view = { name = ledger.rows.12 source = ledger.ministers.people
+            merge = { source = ledger.ministers.personalities }
+            merge = { source = ledger.ministers.ideologies }
+            sort = { field_source = ledger.sort.12.field direction_source = ledger.sort.12.direction empty_as_missing = yes }
+        }
+    }
+}

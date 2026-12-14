@@ -1,0 +1,85 @@
+presentation_asset = { name = dillen.assembly.research.reading_text kind = gui_text_binding content = {
+format = { name = research.difficulty_text list = tech_tree source = economy.difficulty notation = general precision = 12 prefix = "§Y" variant = { condition = "economy.finished" text = "" prefix = "" } variant = { condition = "economy.difficulty < 3" prefix = "§G" } variant = { condition = "economy.difficulty > 5" prefix = "§R" } }
+format = { name = research.year_text list = tech_tree source = economy.year notation = general precision = 12 variant = { condition = "economy.finished" text = "" } }
+format = { name = research.year_text list = research.queue source = research.finish_year precision = 0  }
+text = { name = research.month_text list = research.queue key_source = research.finish_month_key }
+format = { name = research.day_text list = research.queue source = research.finish_day precision = 0  }
+join = { name = research.known_date list = research.queue separator = " " part = { source = research.year_text } part = { source = research.month_text } part = { source = research.day_text } }
+format = { name = research.date list = research.queue source = research.position prefix_source = research.known_date variant = { condition = "research.unfunded" text = "" prefix = "" } variant = { condition = "yes" text = "" } }
+text = { name = research.category_name list = research.knowledge_sorted key_source = research.key }
+text = { name = research.category_name list = research.card_inputs key_source = research.key }
+text = { name = research.category_name list = research.inputs key_source = research.key }
+format = { name = research.skill list = research.knowledge_sorted source = research.knowledge precision = 1 rounding = truncate variant = { condition = "research.knowledge < 0.1" text = "-" } variant = { condition = "research.knowledge > research.own_knowledge" prefix = "§G" } }
+join = { name = research.icon_candidate list = research.knowledge_sorted separator = "" part = { source = research.icon_prefix } part = { source = research.key } }
+join = { name = research.icon_small_candidate list = research.knowledge_sorted separator = "" part = { source = research.icon_prefix } part = { source = research.key } part = { source = research.small_suffix } }
+join = { name = research.position_name list = research.knowledge_sorted separator = "" part = { source = research.key } part = { source = research.position_suffix } }
+format = { name = research.skill list = research.inputs source = research.knowledge precision = 1 rounding = truncate variant = { condition = "!research.has_value" text = "" } variant = { condition = "research.knowledge < 0.1" text = "-" } }
+join = { name = research.icon_candidate list = research.inputs separator = "" part = { source = research.icon_prefix } part = { source = research.key } }
+join = { name = research.icon_small_candidate list = research.inputs separator = "" part = { source = research.icon_prefix } part = { source = research.key } part = { source = research.small_suffix } }
+text = { name = research.localized_name list = tech_tree key_source = research.key }
+format = { name = research.card_level list = tech_tree source = research.effects_level precision = 0 prefix = " (" suffix = ")" }
+join = { name = research.card_heading list = tech_tree separator = "" part = { source = research.localized_name } part = { source = research.card_level } }
+text = { name = research.card_finish_name list = tech_tree key_source = research.completion_key }
+text = { name = research.card_finish_tooltip list = tech_tree key = ICON_FINISH token = { name = NAME source = research.card_finish_name } fallback_source = research.card_finish_name }
+format = { name = research.level_number list = tech_tree source = research.next_level precision = 0  }
+format = { name = economy.level list = tech_tree source = research.next_level precision = 0 notation = roman variant = { condition = "research.next_level < 1 || research.next_level >= 4000" text = "" } }
+join = { name = research.repeat_name list = tech_tree separator = ": " part = { source = research.localized_name } part = { source = research.level_number } }
+join = { name = research.finish_candidate list = tech_tree separator = "" part = { source = research.icon_prefix } part = { source = research.completion_key } part = { source = research.small_suffix } }
+join = { name = research.position_name list = tech_tree separator = "" part = { source = research.key } part = { source = research.position_suffix } }
+text = { name = research.localized_name list = research.queue key_source = research.key }
+format = { name = research.level_number list = research.queue source = research.next_level precision = 0  }
+format = { name = economy.level list = research.queue source = research.next_level precision = 0 notation = roman variant = { condition = "research.next_level < 1 || research.next_level >= 4000" text = "" } }
+join = { name = research.repeat_name list = research.queue separator = ": " part = { source = research.localized_name } part = { source = research.level_number } }
+join = { name = research.finish_candidate list = research.queue separator = "" part = { source = research.icon_prefix } part = { source = research.completion_key } part = { source = research.small_suffix } }
+join = { name = research.position_name list = research.queue separator = "" part = { source = research.key } part = { source = research.position_suffix } }
+text = { name = research.caption_leadership key = DISPOSAL_OF_LEADERSHIP }
+format = { name = research.caption_total source = research.captions.total precision = 2 prefix = ":§Y " }
+join = { name = research.leadership_label separator = "" part = { source = research.caption_leadership } part = { source = research.caption_total } }
+format = { name = research.caption_current source = research.captions.count precision = 0 prefix = "§G" suffix = "§W" variant = { condition = "research.captions.over" prefix = "§Y" } }
+format = { name = research.caption_max source = research.captions.maximum precision = 2  }
+text = { name = research.projects_label key = CURR_RES_LABEL token = { name = CURR source = research.caption_current } token = { name = MAX source = research.caption_max } }
+text = { name = research.detail_name key_source = research.detail_metadata.research.key }
+text = { name = research.difficulty_tooltip key = DIFFICULTY_TECH }
+text = { name = research.finish_name key_source = research.detail_metadata.research.completion_key }
+text = { name = research.finish_tooltip key = ICON_FINISH token = { name = NAME source = research.finish_name } fallback_source = research.finish_name }
+text = { name = research.queued_tooltip key = TTE_ALREADY }
+format = { name = research.detail_effects_level source = research.detail_metadata.research.effects_level precision = 0 prefix = " (" suffix = ")" }
+join = { name = economy.selected_name separator = "" part = { source = research.detail_name } part = { source = research.detail_effects_level } }
+join = { name = research.detail_desc_key separator = "" part = { source = research.detail_metadata.research.key } part = { source = research.detail_metadata.research.description_suffix } }
+text = { name = economy.selected_desc key_source = research.detail_desc_key }
+format = { name = research.detail_model_level source = research.detail_metadata.research.model_level precision = 0  }
+join = { name = research.detail_model_key separator = "_" part = { source = research.detail_metadata.research.key } part = { source = research.detail_model_level } }
+join = { name = research.detail_country_model_key separator = "_" part = { source = research.detail_metadata.research.tag } part = { source = research.detail_model_key } }
+text = { name = research.detail_country_model key_source = research.detail_country_model_key }
+text = { name = research.detail_generic_model key_source = research.detail_model_key }
+format = { name = research.detail_next source = research.detail_metadata.research.next_level precision = 0  }
+join = { name = research.detail_default_model separator = ": " part = { source = research.detail_name } part = { source = research.detail_next } }
+format = { name = economy.selected_difficulty source = research.detail.economy.difficulty notation = general precision = 12 prefix = "§Y" variant = { condition = "research.detail.economy.finished" text = "" prefix = "" } variant = { condition = "research.detail.economy.difficulty < 3" prefix = "§G" } variant = { condition = "research.detail.economy.difficulty > 5" prefix = "§R" } }
+format = { name = economy.selected_year source = research.detail.economy.year notation = general precision = 12 variant = { condition = "research.detail.economy.finished" text = "" } }
+join = { name = research.detail_photo_candidate separator = "" part = { source = research.detail_metadata.research.photo_prefix } part = { source = research.detail_metadata.research.key } part = { source = research.detail_metadata.research.photo_suffix } }
+join = { name = research.detail_finish_candidate separator = "" part = { source = research.detail_metadata.research.icon_prefix } part = { source = research.detail_metadata.research.completion_key } }
+format = { name = research.maximum_text list = tech_tree source = research.maximum_level precision = 0  }
+join = { name = research.level_range list = tech_tree separator = " / " part = { source = research.level_number } part = { source = research.maximum_text } }
+join = { name = research.range_name list = tech_tree separator = ": " part = { source = research.localized_name } part = { source = research.level_range } }
+text = { name = research.at_max list = tech_tree key = TECH_AT_MAX }
+join = { name = research.max_name list = tech_tree separator = ": " part = { source = research.localized_name } part = { source = research.at_max } }
+format = { name = research.name_base list = tech_tree source = research.next_level precision = 0 prefix_source = research.localized_name variant = { condition = "!research.single && research.maximum_level > 0 && (research.current_level < research.maximum_level || research.at_max.available) || !research.localized_name.available" prefix = "" text = "" } variant = { condition = "yes" text = "" } }
+format = { name = research.name_range list = tech_tree source = research.next_level precision = 0 prefix_source = research.range_name variant = { condition = "research.single || research.maximum_level <= 0 || research.current_level >= research.maximum_level || !research.range_name.available" prefix = "" text = "" } variant = { condition = "yes" text = "" } }
+format = { name = research.name_max list = tech_tree source = research.next_level precision = 0 prefix_source = research.max_name variant = { condition = "research.single || research.maximum_level <= 0 || research.current_level < research.maximum_level || !research.max_name.available" prefix = "" text = "" } variant = { condition = "yes" text = "" } }
+join = { name = economy.name list = tech_tree separator = "" part = { source = research.name_base } part = { source = research.name_range } part = { source = research.name_max } }
+format = { name = research.name_base list = research.queue source = research.next_level precision = 0 prefix_source = research.localized_name variant = { condition = "!research.single && research.next_level < 4000 || !research.localized_name.available" prefix = "" text = "" } variant = { condition = "yes" text = "" } }
+format = { name = research.name_repeat list = research.queue source = research.next_level precision = 0 prefix_source = research.repeat_name variant = { condition = "research.single || research.next_level >= 4000 || !research.repeat_name.available" prefix = "" text = "" } variant = { condition = "yes" text = "" } }
+join = { name = economy.name list = research.queue separator = "" part = { source = research.name_base } part = { source = research.name_repeat } }
+format = { name = research.model_country source = research.detail_metadata.research.effects_level precision = 0 prefix_source = research.detail_country_model variant = { condition = "no || !research.detail_country_model.available" prefix = "" text = "" } variant = { condition = "yes" text = "" } }
+format = { name = research.model_generic source = research.detail_metadata.research.effects_level precision = 0 prefix_source = research.detail_generic_model variant = { condition = "research.detail_country_model.available || !research.detail_generic_model.available" prefix = "" text = "" } variant = { condition = "yes" text = "" } }
+format = { name = research.model_single source = research.detail_metadata.research.effects_level precision = 0 prefix_source = research.detail_name variant = { condition = "research.detail_country_model.available || research.detail_generic_model.available || !research.detail_metadata.research.single || !research.detail_name.available" prefix = "" text = "" } variant = { condition = "yes" text = "" } }
+format = { name = research.model_repeat source = research.detail_metadata.research.effects_level precision = 0 prefix_source = research.detail_default_model variant = { condition = "research.detail_country_model.available || research.detail_generic_model.available || research.detail_metadata.research.single || !research.detail_default_model.available" prefix = "" text = "" } variant = { condition = "yes" text = "" } }
+join = { name = economy.selected_level separator = "" part = { source = research.model_country } part = { source = research.model_generic } part = { source = research.model_single } part = { source = research.model_repeat } }
+text = { name = research.start key_source = research.start_key }
+format = { name = research.preview_current source = research.preview_captions.count precision = 0 prefix = "§G" suffix = "§W" variant = { condition = "research.preview_captions.over" prefix = "§Y" } }
+format = { name = research.preview_max source = research.preview_captions.maximum precision = 2  }
+text = { name = research.preview_projects_label key = CURR_RES_LABEL token = { name = CURR source = research.preview_current } token = { name = MAX source = research.preview_max } }
+format = { name = research.live_projects_visible source = research.captions.count precision = 0 prefix_source = research.projects_label variant = { condition = "research.dragging && research.preview_projects_label.available" prefix = "" text = "" } variant = { condition = "yes" text = "" } }
+format = { name = research.preview_projects_visible source = research.captions.count precision = 0 prefix_source = research.preview_projects_label variant = { condition = "!research.dragging || !research.preview_projects_label.available" prefix = "" text = "" } variant = { condition = "yes" text = "" } }
+join = { name = research.visible_projects_label separator = "" part = { source = research.live_projects_visible } part = { source = research.preview_projects_visible } }
+} }

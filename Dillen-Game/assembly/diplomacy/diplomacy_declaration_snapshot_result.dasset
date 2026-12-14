@@ -1,0 +1,12 @@
+presentation_asset = {
+    name = dillen.assembly.diplomacy.declaration_snapshot_result
+    kind = gui_preview_queries
+    queries = {
+        query = {
+            name = diplomacy.declaration_snapshot.live subject = world result = expression cardinality = exactly_one missing = fault
+            context_input = { name = request kind = object }
+            expression = { object_get = { object = { field = { source = component component = dillen.diplomacy.war_record name = declaration_frames target = { object_get = { object = { input = request } key = actor value_kind = reference reference_kind = entity reference_type = dillen.country } } } } key = { object_get = { object = { input = request } key = recipient_tag value_kind = string } } value_kind = object } }
+        }
+    }
+    content = {}
+}

@@ -1,0 +1,27 @@
+presentation_asset = {
+    name = dillen.assembly.statistics.view_state
+    kind = gui_query_binding
+    queries = {
+        query = {
+            name = swm subject = world result = expression cardinality = exactly_one missing = skip
+            context_input = { name = tab kind = integer minimum_number = 0 maximum_number = 2 }
+            context_input = { name = duration kind = integer minimum_number = 0 maximum_number = 2 }
+            expression = { object = { field = { name = naval value = { aggregate = { scope = { root = collection name = flag collection = { list = { item = 1 } } where = { compare = { left = { input = tab } op = eq right = 0 } } } reduce = count missing = fault } } } field = { name = naval_frame value = { binary = { left = 1 op = add right = { aggregate = { scope = { root = collection name = flag collection = { list = { item = 1 } } where = { compare = { left = { input = tab } op = eq right = 0 } } } reduce = count missing = fault } } } } } field = { name = air value = { aggregate = { scope = { root = collection name = flag collection = { list = { item = 1 } } where = { compare = { left = { input = tab } op = eq right = 1 } } } reduce = count missing = fault } } } field = { name = air_frame value = { binary = { left = 1 op = add right = { aggregate = { scope = { root = collection name = flag collection = { list = { item = 1 } } where = { compare = { left = { input = tab } op = eq right = 1 } } } reduce = count missing = fault } } } } } field = { name = land value = { aggregate = { scope = { root = collection name = flag collection = { list = { item = 1 } } where = { compare = { left = { input = tab } op = eq right = 2 } } } reduce = count missing = fault } } } field = { name = land_frame value = { binary = { left = 1 op = add right = { aggregate = { scope = { root = collection name = flag collection = { list = { item = 1 } } where = { compare = { left = { input = tab } op = eq right = 2 } } } reduce = count missing = fault } } } } } field = { name = duration_1_frame value = { binary = { left = 2 op = sub right = { aggregate = { scope = { root = collection name = flag collection = { list = { item = 1 } } where = { compare = { left = { input = duration } op = eq right = 0 } } } reduce = count missing = fault } } } } } field = { name = duration_2_frame value = { binary = { left = 2 op = sub right = { aggregate = { scope = { root = collection name = flag collection = { list = { item = 1 } } where = { compare = { left = { input = duration } op = eq right = 1 } } } reduce = count missing = fault } } } } } field = { name = duration_3_frame value = { binary = { left = 2 op = sub right = { aggregate = { scope = { root = collection name = flag collection = { list = { item = 1 } } where = { compare = { left = { input = duration } op = eq right = 2 } } } reduce = count missing = fault } } } } } } }
+        }
+    }
+    content = {
+        projection = { query = swm
+            field = { name = naval path = naval }
+            field = { name = naval_frame path = naval_frame }
+            field = { name = air path = air }
+            field = { name = air_frame path = air_frame }
+            field = { name = land path = land }
+            field = { name = land_frame path = land_frame }
+            field = { name = duration_1_frame path = duration_1_frame }
+            field = { name = duration_2_frame path = duration_2_frame }
+            field = { name = duration_3_frame path = duration_3_frame }
+        }
+        input = { name = tab data = swm.tab_index }
+        input = { name = duration data = swm.duration_index }
+    }
+}

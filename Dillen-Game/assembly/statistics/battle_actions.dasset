@@ -1,0 +1,17 @@
+presentation_asset = {
+    name = dillen.assembly.military.battle_actions
+    kind = gui_action_binding
+    content = {
+        action = { name = military.battle.open phase = click local = set_values
+            parameter = { name = set.military.selected value = 0 }
+            parameter = { name = set.military.multi value = no }
+            parameter = { name = set.military.attach_open value = no }
+            parameter = { name = set.military.leader_open value = no }
+            parameter = { name = set.military.tactical.open value = no }
+            parameter = { name = set.province.open value = no }
+        }
+        action = { name = military.battle.close phase = click local = set_values
+            parameter = { name = set.military.battle.selected value = 0 }
+        }
+    }
+}

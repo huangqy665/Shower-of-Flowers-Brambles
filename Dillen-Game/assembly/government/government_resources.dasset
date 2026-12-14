@@ -1,0 +1,15 @@
+presentation_asset = {
+    name = dillen.assembly.government.resources
+    kind = gui_resource_binding
+    content = {
+        resource = { name = gov.flag_path list = gov.release_targets candidate = { kind = texture source = gov.tag prefix = "gfx/flags/" suffix = ".tga" } }
+        resource = { name = gov.flag_path list = gov.liberate_targets candidate = { kind = texture source = gov.tag prefix = "gfx/flags/" suffix = ".tga" } }
+        resource = { name = gov.own_flag_path candidate = { kind = texture source = gov.own_tag prefix = "gfx/flags/" suffix = ".tga" } }
+        resource = { name = gov.target_flag_path candidate = { kind = texture source = gov.country_tag prefix = "gfx/flags/" suffix = ".tga" } }
+        resource = { name = gov.skin_path candidate = { kind = texture source = gov.own_tag prefix = "gfx/interface/skins/country_bg_" suffix = ".dds" } }
+        resource = { name = gov.flag_path list = country_listbox candidate = { kind = texture source = gov.tag prefix = "gfx/flags/" suffix = ".tga" } }
+        resource = { name = gov.flag_path list = policies_listbox candidate = { kind = texture source = gov.title_key prefix = "gfx/flags/" suffix = ".tga" } }
+        resource = { name = gov.portrait_path list = gov.cabinet candidate = { kind = texture source = gov.portrait_key prefix = "gfx/pictures/portraits/" suffix = ".tga" source_leaf = yes } }
+        resource = { name = gov.filter_art list = government.factions candidate = { kind = sprite source = gov.filter_sprite prefix = "" suffix = "" } }
+    }
+}

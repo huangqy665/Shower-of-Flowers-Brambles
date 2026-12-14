@@ -1,0 +1,13 @@
+presentation_asset = {
+    name = dillen.assembly.diplomacy.declaration_snapshot_connection
+    kind = gui_action_binding
+    content = {
+        action = {
+            name = diplomacy.declaration_snapshot.preview phase = click
+            program = dillen.assembly.diplomacy::preview_declaration_snapshot
+            preview_asset = dillen.assembly.diplomacy.declaration_snapshot_result
+            subject_query = diplomacy.declaration_snapshot.request subject_field = actor
+            input = { name = request query = diplomacy.declaration_snapshot.request }
+        }
+    }
+}

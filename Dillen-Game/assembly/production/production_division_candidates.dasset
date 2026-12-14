@@ -1,0 +1,801 @@
+presentation_asset = {
+name = dillen.assembly.production.division_candidates
+kind = gui_query_binding
+properties = { subject_role = player }
+queries = {
+query = {
+name = division.order_request subject = entity subject_type = dillen.country result = expression cardinality = exactly_one
+context_input = { name = design kind = list list_element_kind = object }
+context_input = { name = serial kind = integer minimum_number = 1 maximum_number = 99 }
+scopes = {
+scope = { root = subject name = subject required_entity_type = dillen.country }
+scope = { root = subject name = country required_entity_type = dillen.country }
+}
+expression = { object = {
+field = { name = "design" value = { aggregate = {
+    scope = { root = collection name = part collection = { input = design } }
+    reduce = collect missing = fault value = { object = {
+        field = { name = key value = { object_get = { object = { object_get = { object = { scope_value = part } key = value value_kind = object } } key = key value_kind = string } } }
+    } }
+} } }
+field = { name = "serial" value = { input = serial } }
+field = { name = "before_queue" value = { field = { source = component component = dillen.country.projects name = production context = country } } }
+field = { name = "before_manpower" value = { object_get = { object = { field = { source = component component = dillen.country.stockpiles name = amounts context = country } } key = "manpower" value_kind = decimal } } }
+field = { name = "expected_id" value = { field = { source = component component = dillen.country.projects name = next_id context = country } } }
+} }
+}
+
+query = {
+  name = division.maximum subject = entity subject_type = dillen.country result = expression cardinality = exactly_one
+  scopes = {
+    scope = { root = subject name = country required_entity_type = dillen.country }
+    scope = {
+      root = collection name = catalog_freshness
+      collection = { list = { item = { aggregate = {
+        scope = {
+          root = collection name = published
+          collection = { list = { item = 0 } }
+          where = { and = {
+            predicate = { compare = { left = { field = { source = component component = dillen.country.technology name = catalog_ready context = country } } op = eq right = yes } }
+            predicate = { compare = {
+              left = { field = { source = component component = dillen.country.technology name = source_levels context = country } }
+              op = eq
+              right = { field = { source = component component = dillen.country.projects name = levels context = country } }
+            } }
+          } }
+        }
+        reduce = count missing = fault
+      } } } }
+    }
+  }
+  expression = { binary = {
+    left = 0 op = max
+    right = { aggregate = {
+      scope = {
+        root = collection name = initialized
+        collection = { list = { item = 0 } }
+        where = { or = {
+          predicate = { compare = { left = { object_get = { object = { scope_value = catalog_freshness } key = value value_kind = integer } } op = eq right = 1 } }
+          predicate = { compare = { left = { field = { source = component component = dillen.country.projects name = technology_initialized context = country } } op = eq right = yes } }
+        } }
+      }
+      reduce = sum missing = fault
+      value = { floor = { binary = {
+        left = 4.0 op = add
+        right = { binary = {
+          left = { aggregate = {
+            scope = {
+              root = collection name = published_bonus
+              collection = { list = { item = 0 } }
+              where = { compare = { left = { object_get = { object = { scope_value = catalog_freshness } key = value value_kind = integer } } op = eq right = 1 } }
+            }
+            reduce = sum missing = fault
+            value = { object_get = { object = { field = { source = component component = dillen.country.technology name = scalars context = country } } key = "division_size" value_kind = decimal default = 0.0 } }
+          } }
+          op = add
+          right = { aggregate = {
+            scope = {
+              root = collection name = research_bonus
+              collection = { list = { item = 0 } }
+              where = { not = { predicate = { compare = { left = { object_get = { object = { scope_value = catalog_freshness } key = value value_kind = integer } } op = eq right = 1 } } } }
+            }
+            reduce = sum missing = fault
+            value = { aggregate = {
+              scope = {
+                root = static_definition_type definition_type = dillen.technology.definition name = tech
+                where = { compare = {
+                  left = { object_get = {
+                    object = { field = { source = component component = dillen.country.projects name = levels context = country } }
+                    key = { field = { source = static_definition name = source_key context = tech } }
+                    value_kind = integer default = 0
+                  } }
+                  op = gt right = 0
+                } }
+              }
+              reduce = sum missing = fault
+              value = { binary = {
+                left = { object_get = { object = { definition_fields = { target = { scope_value = tech } key = "division_size" numeric = decimal } } key = "division_size" value_kind = decimal default = 0.0 } }
+                op = mul
+                right = { object_get = {
+                  object = { field = { source = component component = dillen.country.projects name = levels context = country } }
+                  key = { field = { source = static_definition name = source_key context = tech } }
+                  value_kind = integer default = 0
+                } }
+              } }
+            } }
+          } }
+        } }
+      } } }
+    } }
+  } }
+}
+
+query = {
+  name = division.catalog.unlocks subject = entity subject_type = dillen.country result = expression cardinality = many
+  context_input = { name = maximum kind = integer minimum_number = 0 }
+  scopes = {
+    scope = {
+      root = subject name = country required_entity_type = dillen.country
+      where = { and = {
+        predicate = { compare = { left = { input = maximum } op = gt right = 0 } }
+        predicate = { and = {
+          predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = country } } op = eq right = yes } }
+          predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = government_in_exile context = country } } op = eq right = no } }
+        } }
+      } }
+    }
+    scope = {
+      root = collection name = catalog_freshness
+      collection = { list = { item = { aggregate = {
+        scope = {
+          root = collection name = published
+          collection = { list = { item = 0 } }
+          where = { and = {
+            predicate = { compare = { left = { field = { source = component component = dillen.country.technology name = catalog_ready context = country } } op = eq right = yes } }
+            predicate = { compare = {
+              left = { field = { source = component component = dillen.country.technology name = source_levels context = country } }
+              op = eq
+              right = { field = { source = component component = dillen.country.projects name = levels context = country } }
+            } }
+          } }
+        }
+        reduce = count missing = fault
+      } } } }
+    }
+    scope = {
+      root = collection name = grants
+      collection = { list = { item = { aggregate = {
+        scope = {
+          root = collection name = stale_catalog
+          collection = { list = { item = 0 } }
+          where = { compare = { left = { object_get = { object = { scope_value = catalog_freshness } key = value value_kind = integer } } op = eq right = 0 } }
+        }
+        reduce = collect missing = fault
+        value = { aggregate = {
+          scope = {
+            root = static_definition_type definition_type = dillen.technology.definition name = tech
+            where = { compare = {
+              left = { object_get = {
+                object = { field = { source = component component = dillen.country.projects name = levels context = country } }
+                key = { field = { source = static_definition name = source_key context = tech } }
+                value_kind = integer default = 0
+              } }
+              op = gt right = 0
+            } }
+          }
+          reduce = collect missing = skip
+          value = { field = { source = static_definition name = activate_unit context = tech } }
+        } }
+      } } } }
+    }
+    scope = {
+      root = static_definition_type definition_type = dillen.unit.definition name = unit
+      where = { and = {
+        predicate = { compare = { left = { field = { source = static_definition name = type context = unit } } op = eq right = "land" } }
+        predicate = { compare = {
+          left = { object_get = { object = { definition_fields = { target = { scope_value = unit } key = "is_buildable" } } key = "is_buildable" value_kind = boolean default = yes } }
+          op = eq right = yes
+        } }
+      } }
+    }
+    scope = {
+      root = collection name = allowed_tags
+      collection = { list = { item = { object_get = { object = { definition_fields = { target = { scope_value = unit } key = "usable_by" } } key = "usable_by" value_kind = list default = { list = {  } } } } } }
+      where = { and = {
+        predicate = { or = {
+          predicate = { compare = {
+            left = { aggregate = { scope = { root = collection name = tag collection = { object_get = { object = { scope_value = allowed_tags } key = value value_kind = list } } } reduce = count missing = fault } }
+            op = eq right = 0
+          } }
+          predicate = { exists = {
+            scope = { root = collection name = tag collection = { object_get = { object = { scope_value = allowed_tags } key = value value_kind = list } } }
+            predicate = { compare = {
+              left = { object_get = { object = { scope_value = tag } key = value value_kind = string } }
+              op = eq
+              right = { field = { source = component component = dillen.country.identity name = source_tag context = country } }
+            } }
+          } }
+        } }
+        predicate = { or = {
+          predicate = { compare = {
+            left = { object_get = { object = { definition_fields = { target = { scope_value = unit } key = "active" } } key = "active" value_kind = boolean default = yes } }
+            op = eq right = yes
+          } }
+          predicate = { and = {
+            predicate = { compare = { left = { object_get = { object = { scope_value = catalog_freshness } key = value value_kind = integer } } op = eq right = 1 } }
+            predicate = { compare = {
+              left = { object_get = {
+                object = { field = { source = component component = dillen.country.technology name = active_units context = country } }
+                key = { field = { source = static_definition name = source_key context = unit } }
+                value_kind = boolean default = no
+              } }
+              op = eq right = yes
+            } }
+          } }
+          predicate = { and = {
+            predicate = { not = { predicate = { compare = { left = { object_get = { object = { scope_value = catalog_freshness } key = value value_kind = integer } } op = eq right = 1 } } } }
+            predicate = { exists = {
+              scope = { root = collection name = batch collection = { object_get = { object = { scope_value = grants } key = value value_kind = list } } }
+              predicate = { exists = {
+                scope = { root = collection name = grant collection = { object_get = { object = { scope_value = batch } key = value value_kind = list } } }
+                predicate = { exists = {
+                  scope = { root = collection name = unlock collection = { object_get = { object = { scope_value = grant } key = value value_kind = list } } }
+                  predicate = { compare = {
+                    left = { object_get = { object = { scope_value = unlock } key = value value_kind = string } }
+                    op = eq
+                    right = { field = { source = static_definition name = source_key context = unit } }
+                  } }
+                } }
+              } }
+            } }
+          } }
+        } }
+      } }
+    }
+    scope = {
+      root = collection name = quota
+      collection = { list = { item = { object = {
+        field = {
+          name = minimum
+          value = { object_get = { object = { definition_fields = { target = { scope_value = unit } key = "minimum_of_type" numeric = decimal } } key = "minimum_of_type" value_kind = decimal default = 0.0 } }
+        }
+        field = {
+          name = fraction
+          value = { object_get = {
+            object = { definition_fields = { target = { scope_value = unit } key = "max_percentage_of_type" numeric = decimal } }
+            key = "max_percentage_of_type" value_kind = decimal default = 0.0
+          } }
+        }
+      } } } }
+    }
+  }
+  expression = { object = {
+    field = { name = id value = { scope_value = unit } }
+    field = { name = key value = { field = { source = static_definition name = source_key context = unit } } }
+    field = {
+      name = priority
+      value = { object_get = { object = { definition_fields = { target = { scope_value = unit } key = "priority" numeric = decimal } } key = "priority" value_kind = decimal default = 0.0 } }
+    }
+    field = { name = minimum value = { object_get = { object = { object_get = { object = { scope_value = quota } key = value value_kind = object } } key = "minimum" value_kind = decimal } } }
+    field = { name = fraction value = { object_get = { object = { object_get = { object = { scope_value = quota } key = value value_kind = object } } key = "fraction" value_kind = decimal } } }
+    field = {
+      name = limited
+      value = { aggregate = {
+        scope = {
+          root = collection name = finite
+          collection = { list = { item = 0 } }
+          where = { or = {
+            predicate = { compare = {
+              left = { object_get = { object = { object_get = { object = { scope_value = quota } key = value value_kind = object } } key = "minimum" value_kind = decimal } }
+              op = gte right = 1.0
+            } }
+            predicate = { compare = {
+              left = { object_get = { object = { object_get = { object = { scope_value = quota } key = value value_kind = object } } key = "fraction" value_kind = decimal } }
+              op = gt right = 0.0
+            } }
+          } }
+        }
+        reduce = count missing = fault
+      } }
+    }
+  } }
+}
+
+query = {
+  name = division.catalog.usage subject = entity subject_type = dillen.country result = expression cardinality = many
+  context_input = { name = candidates kind = list list_element_kind = object }
+  scopes = {
+    scope = { root = subject name = country required_entity_type = dillen.country }
+    scope = {
+      root = collection name = finite
+      collection = { list = { item = { aggregate = {
+        scope = {
+          root = collection name = option
+          collection = { input = candidates }
+          where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = option } key = value value_kind = object } } key = "limited" value_kind = integer } } op = eq right = 1 } }
+        }
+        reduce = collect missing = fault
+        value = { object_get = { object = { scope_value = option } key = value value_kind = object } }
+      } } } }
+      where = { exists = { scope = { root = collection name = limited collection = { object_get = { object = { scope_value = finite } key = value value_kind = list } } } } }
+    }
+    scope = {
+      root = collection name = anchors
+      collection = { list = { item = { object = {
+        field = {
+          name = armor_brigade
+          value = { aggregate = {
+            scope = {
+              root = static_definition_type definition_type = dillen.unit.definition name = anchor
+              where = { and = {
+                predicate = { compare = { left = { field = { source = static_definition name = source_key context = anchor } } op = eq right = "armor_brigade" } }
+                predicate = { compare = { left = { field = { source = static_definition name = type context = anchor } } op = eq right = "land" } }
+              } }
+            }
+            reduce = count missing = fault
+          } }
+        }
+        field = {
+          name = infantry_brigade
+          value = { aggregate = {
+            scope = {
+              root = static_definition_type definition_type = dillen.unit.definition name = anchor
+              where = { and = {
+                predicate = { compare = { left = { field = { source = static_definition name = source_key context = anchor } } op = eq right = "infantry_brigade" } }
+                predicate = { compare = { left = { field = { source = static_definition name = type context = anchor } } op = eq right = "land" } }
+              } }
+            }
+            reduce = count missing = fault
+          } }
+        }
+      } } } }
+    }
+    scope = {
+      root = collection name = classified
+      collection = { list = { item = { aggregate = {
+        scope = {
+          root = collection name = batch
+          collection = { object = {
+            field = {
+              name = deployed
+              value = { aggregate = {
+                scope = {
+                  root = named context = country name = force
+                  steps = { relation = { type = dillen.country.force_node direction = outgoing } }
+                  where = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = force } } op = eq right = "regiment" } }
+                }
+                reduce = collect missing = fault
+                value = { object_get = {
+                  object = { field = { source = component component = dillen.force.node name = values context = force } }
+                  key = "type" value_kind = reference reference_kind = static_definition reference_type = dillen.unit.definition
+                } }
+              } }
+            }
+            field = {
+              name = limited
+              value = { aggregate = {
+                scope = { root = collection name = option collection = { object_get = { object = { scope_value = finite } key = value value_kind = list } } }
+                reduce = collect missing = fault
+                value = { object_get = {
+                  object = { object_get = { object = { scope_value = option } key = value value_kind = object } }
+                  key = id value_kind = reference reference_kind = static_definition reference_type = dillen.unit.definition
+                } }
+              } }
+            }
+          } }
+        }
+        reduce = collect missing = fault
+        value = { object = {
+          field = { name = batch value = { object_get = { object = { scope_value = batch } key = "key" value_kind = string } } }
+          field = {
+            name = units
+            value = { aggregate = {
+              scope = { root = collection name = type_ref collection = { object_get = { object = { scope_value = batch } key = value value_kind = list } } }
+              reduce = collect missing = fault
+              value = { object = {
+                field = { name = id value = { object_get = { object = { scope_value = type_ref } key = value value_kind = reference reference_kind = static_definition reference_type = dillen.unit.definition } } }
+                field = {
+                  name = group
+                  value = { aggregate = {
+                    scope = {
+                      root = collection name = traits
+                      collection = { list = { item = { object = {
+                        field = {
+                          name = key
+                          value = { field = {
+                            source = static_definition name = source_key
+                            target = { object_get = { object = { scope_value = type_ref } key = value value_kind = reference reference_kind = static_definition reference_type = dillen.unit.definition } }
+                          } }
+                        }
+                        field = {
+                          name = width
+                          value = { object_get = {
+                            object = { definition_fields = {
+                              target = { object_get = { object = { scope_value = type_ref } key = value value_kind = reference reference_kind = static_definition reference_type = dillen.unit.definition } }
+                              key = "combat_width" numeric = decimal
+                            } }
+                            key = "combat_width" value_kind = decimal default = 0.0
+                          } }
+                        }
+                        field = {
+                          name = softness
+                          value = { object_get = {
+                            object = { definition_fields = {
+                              target = { object_get = { object = { scope_value = type_ref } key = value value_kind = reference reference_kind = static_definition reference_type = dillen.unit.definition } }
+                              key = "softness" numeric = decimal
+                            } }
+                            key = "softness" value_kind = decimal default = 0.0
+                          } }
+                        }
+                        field = {
+                          name = drop
+                          value = { object_get = {
+                            object = { definition_fields = {
+                              target = { object_get = { object = { scope_value = type_ref } key = value value_kind = reference reference_kind = static_definition reference_type = dillen.unit.definition } }
+                              key = "can_paradrop"
+                            } }
+                            key = "can_paradrop" value_kind = boolean default = no
+                          } }
+                        }
+                      } } } }
+                      where = { compare = {
+                        left = { field = {
+                          source = static_definition name = type
+                          target = { object_get = { object = { scope_value = type_ref } key = value value_kind = reference reference_kind = static_definition reference_type = dillen.unit.definition } }
+                        } }
+                        op = eq right = "land"
+                      } }
+                    }
+                    reduce = require_one missing = fault
+                    value = { aggregate = {
+                      scope = {
+                        root = collection name = pool_index
+                        collection = { list = { item = { binary = {
+                          left = { aggregate = {
+                            scope = {
+                              root = collection name = armored
+                              collection = { list = { item = 0 } }
+                              where = { and = {
+                                predicate = { and = {
+                                  predicate = { compare = {
+                                    left = { object_get = { object = { object_get = { object = { scope_value = traits } key = value value_kind = object } } key = "width" value_kind = decimal } }
+                                    op = gt right = 0.0
+                                  } }
+                                  predicate = { compare = {
+                                    left = { object_get = { object = { object_get = { object = { scope_value = traits } key = value value_kind = object } } key = "key" value_kind = string } }
+                                    op = ne right = "hq_brigade"
+                                  } }
+                                } }
+                                predicate = { compare = {
+                                  left = { object_get = { object = { object_get = { object = { scope_value = traits } key = value value_kind = object } } key = "softness" value_kind = decimal } }
+                                  op = lt right = 0.5
+                                } }
+                                predicate = { compare = {
+                                  left = { object_get = { object = { object_get = { object = { scope_value = anchors } key = value value_kind = object } } key = "armor_brigade" value_kind = integer } }
+                                  op = gt right = 0
+                                } }
+                              } }
+                            }
+                            reduce = count missing = fault
+                          } }
+                          op = add
+                          right = { binary = {
+                            left = 2 op = mul
+                            right = { aggregate = {
+                              scope = {
+                                root = collection name = infantry
+                                collection = { list = { item = 0 } }
+                                where = { and = {
+                                  predicate = { and = {
+                                    predicate = { compare = {
+                                      left = { object_get = { object = { object_get = { object = { scope_value = traits } key = value value_kind = object } } key = "width" value_kind = decimal } }
+                                      op = gt right = 0.0
+                                    } }
+                                    predicate = { compare = {
+                                      left = { object_get = { object = { object_get = { object = { scope_value = traits } key = value value_kind = object } } key = "key" value_kind = string } }
+                                      op = ne right = "hq_brigade"
+                                    } }
+                                  } }
+                                  predicate = { compare = {
+                                    left = { object_get = { object = { object_get = { object = { scope_value = traits } key = value value_kind = object } } key = "softness" value_kind = decimal } }
+                                    op = gte right = 0.5
+                                  } }
+                                  predicate = { compare = {
+                                    left = { object_get = { object = { object_get = { object = { scope_value = traits } key = value value_kind = object } } key = "drop" value_kind = boolean } }
+                                    op = eq right = no
+                                  } }
+                                  predicate = { compare = {
+                                    left = { object_get = { object = { object_get = { object = { scope_value = traits } key = value value_kind = object } } key = "key" value_kind = string } }
+                                    op = ne right = "bergsjaeger_brigade"
+                                  } }
+                                  predicate = { compare = {
+                                    left = { object_get = { object = { object_get = { object = { scope_value = traits } key = value value_kind = object } } key = "key" value_kind = string } }
+                                    op = ne right = "marine_brigade"
+                                  } }
+                                  predicate = { compare = {
+                                    left = { object_get = { object = { object_get = { object = { scope_value = anchors } key = value value_kind = object } } key = "infantry_brigade" value_kind = integer } }
+                                    op = gt right = 0
+                                  } }
+                                } }
+                              }
+                              reduce = count missing = fault
+                            } }
+                          } }
+                        } } } }
+                      }
+                      reduce = require_one missing = fault
+                      value = { aggregate = {
+                        scope = {
+                          root = collection name = group_name
+                          collection = { list = {
+                            item = { object_get = { object = { object_get = { object = { scope_value = traits } key = value value_kind = object } } key = "key" value_kind = string } }
+                            item = "armor_brigade" item = "infantry_brigade"
+                          } }
+                          where = { compare = {
+                            left = { object_get = { object = { scope_value = group_name } key = "key" value_kind = integer } }
+                            op = eq
+                            right = { object_get = { object = { scope_value = pool_index } key = value value_kind = integer } }
+                          } }
+                        }
+                        reduce = require_one missing = fault
+                        value = { object_get = { object = { scope_value = group_name } key = value value_kind = string } }
+                      } }
+                    } }
+                  } }
+                }
+              } }
+            } }
+          }
+        } }
+      } } } }
+    }
+    scope = {
+      root = collection name = roster
+      collection = { object_get = { object = { scope_value = classified } key = value value_kind = list } }
+      where = { compare = {
+        left = { object_get = { object = { object_get = { object = { scope_value = roster } key = value value_kind = object } } key = "batch" value_kind = string } }
+        op = eq right = "deployed"
+      } }
+    }
+    scope = {
+      root = collection name = capped
+      collection = { object_get = { object = { scope_value = classified } key = value value_kind = list } }
+      where = { compare = {
+        left = { object_get = { object = { object_get = { object = { scope_value = capped } key = value value_kind = object } } key = "batch" value_kind = string } }
+        op = eq right = "limited"
+      } }
+    }
+    scope = {
+      root = collection name = orders
+      collection = { list = { item = { aggregate = {
+        scope = {
+          root = collection name = queue
+          collection = { object = {
+            field = { name = production value = { field = { source = component component = dillen.country.projects name = production context = country } } }
+            field = { name = completed value = { field = { source = component component = dillen.country.projects name = completed context = country } } }
+          } }
+        }
+        reduce = collect missing = fault
+        value = { aggregate = {
+          scope = {
+            root = collection name = line
+            collection = { object_get = { object = { scope_value = queue } key = value value_kind = list } }
+            where = { and = {
+              predicate = { compare = {
+                left = { object_get = { object = { object_get = { object = { scope_value = line } key = value value_kind = object } } key = "kind" value_kind = string default = "" } }
+                op = eq right = "military"
+              } }
+              predicate = { or = {
+                predicate = { compare = { left = { object_get = { object = { scope_value = queue } key = "key" value_kind = string } } op = eq right = "production" } }
+                predicate = { compare = {
+                  left = { object_get = { object = { object_get = { object = { scope_value = line } key = value value_kind = object } } key = "state" value_kind = string default = "" } }
+                  op = eq right = "ready_military"
+                } }
+              } }
+            } }
+          }
+          reduce = collect missing = fault
+          value = { object = {
+            field = { name = serial value = { object_get = { object = { object_get = { object = { scope_value = line } key = value value_kind = object } } key = "remaining" value_kind = integer } } }
+            field = {
+              name = parts
+              value = { aggregate = {
+                scope = { root = collection name = part collection = { object_get = { object = { object_get = { object = { scope_value = line } key = value value_kind = object } } key = "parts" value_kind = list } } }
+                reduce = collect missing = fault
+                value = { object_get = { object = { object_get = { object = { scope_value = part } key = value value_kind = object } } key = "key" value_kind = string } }
+              } }
+            }
+          } }
+        } }
+      } } } }
+    }
+    scope = { root = collection name = candidate collection = { object_get = { object = { scope_value = finite } key = value value_kind = list } } }
+    scope = {
+      root = collection name = candidate_group
+      collection = { object_get = { object = { object_get = { object = { scope_value = capped } key = value value_kind = object } } key = "units" value_kind = list } }
+      where = { compare = {
+        left = { object_get = {
+          object = { object_get = { object = { scope_value = candidate_group } key = value value_kind = object } }
+          key = id value_kind = reference reference_kind = static_definition reference_type = dillen.unit.definition
+        } }
+        op = eq
+        right = { object_get = {
+          object = { object_get = { object = { scope_value = candidate } key = value value_kind = object } }
+          key = id value_kind = reference reference_kind = static_definition reference_type = dillen.unit.definition
+        } }
+      } }
+    }
+  }
+  expression = { object = {
+    field = {
+      name = id
+      value = { object_get = {
+        object = { object_get = { object = { scope_value = candidate } key = value value_kind = object } }
+        key = id value_kind = reference reference_kind = static_definition reference_type = dillen.unit.definition
+      } }
+    }
+    field = {
+      name = remaining
+      value = { binary = {
+        left = 0 op = max
+        right = { binary = {
+          left = { binary = {
+            left = { floor = { binary = {
+              left = { object_get = { object = { object_get = { object = { scope_value = candidate } key = value value_kind = object } } key = "minimum" value_kind = decimal } }
+              op = max
+              right = { binary = {
+                left = { object_get = { object = { object_get = { object = { scope_value = candidate } key = value value_kind = object } } key = "fraction" value_kind = decimal } }
+                op = mul
+                right = { aggregate = {
+                  scope = {
+                    root = collection name = uses_fraction
+                    collection = { list = { item = 0 } }
+                    where = { compare = {
+                      left = { object_get = { object = { object_get = { object = { scope_value = candidate } key = value value_kind = object } } key = "fraction" value_kind = decimal } }
+                      op = gt right = 0.0
+                    } }
+                  }
+                  reduce = sum missing = fault
+                  value = { aggregate = {
+                    scope = {
+                      root = collection name = regiment
+                      collection = { object_get = { object = { object_get = { object = { scope_value = roster } key = value value_kind = object } } key = "units" value_kind = list } }
+                      where = { compare = {
+                        left = { object_get = { object = { object_get = { object = { scope_value = regiment } key = value value_kind = object } } key = "group" value_kind = string } }
+                        op = eq
+                        right = { object_get = { object = { object_get = { object = { scope_value = candidate_group } key = value value_kind = object } } key = "group" value_kind = string } }
+                      } }
+                    }
+                    reduce = count missing = fault
+                  } }
+                } }
+              } }
+            } } }
+            op = sub
+            right = { aggregate = {
+              scope = {
+                root = collection name = regiment
+                collection = { object_get = { object = { object_get = { object = { scope_value = roster } key = value value_kind = object } } key = "units" value_kind = list } }
+                where = { compare = {
+                  left = { object_get = {
+                    object = { object_get = { object = { scope_value = regiment } key = value value_kind = object } }
+                    key = id value_kind = reference reference_kind = static_definition reference_type = dillen.unit.definition
+                  } }
+                  op = eq
+                  right = { object_get = {
+                    object = { object_get = { object = { scope_value = candidate } key = value value_kind = object } }
+                    key = id value_kind = reference reference_kind = static_definition reference_type = dillen.unit.definition
+                  } }
+                } }
+              }
+              reduce = count missing = fault
+            } }
+          } }
+          op = sub
+          right = { aggregate = {
+            scope = { root = collection name = batch collection = { object_get = { object = { scope_value = orders } key = value value_kind = list } } }
+            reduce = sum missing = fault
+            value = { aggregate = {
+              scope = { root = collection name = line collection = { object_get = { object = { scope_value = batch } key = value value_kind = list } } }
+              reduce = sum missing = fault
+              value = { binary = {
+                left = { object_get = { object = { object_get = { object = { scope_value = line } key = value value_kind = object } } key = "serial" value_kind = integer } }
+                op = mul
+                right = { aggregate = {
+                  scope = {
+                    root = collection name = part
+                    collection = { object_get = { object = { object_get = { object = { scope_value = line } key = value value_kind = object } } key = "parts" value_kind = list } }
+                    where = { compare = {
+                      left = { object_get = { object = { scope_value = part } key = value value_kind = string } }
+                      op = eq
+                      right = { object_get = { object = { object_get = { object = { scope_value = candidate } key = value value_kind = object } } key = "key" value_kind = string } }
+                    } }
+                  }
+                  reduce = count missing = fault
+                } }
+              } }
+            } }
+          } }
+        } }
+      } }
+    }
+  } }
+}
+
+query = {
+  name = division.catalog subject = entity subject_type = dillen.country result = expression cardinality = many
+  context_input = { name = maximum kind = integer minimum_number = 0 }
+  context_input = { name = candidates kind = list list_element_kind = object }
+  context_input = { name = usage kind = list list_element_kind = object }
+  scopes = {
+    scope = { root = subject name = country required_entity_type = dillen.country where = { compare = { left = { input = maximum } op = gt right = 0 } } }
+    scope = { root = collection name = candidate collection = { input = candidates } }
+    scope = {
+      root = collection name = balance
+      collection = { list = { item = { binary = {
+        left = { aggregate = {
+          scope = {
+            root = collection name = finite
+            collection = { list = { item = 0 } }
+            where = { compare = {
+              left = { object_get = { object = { object_get = { object = { scope_value = candidate } key = value value_kind = object } } key = "limited" value_kind = integer } }
+              op = eq right = 1
+            } }
+          }
+          reduce = sum missing = fault
+          value = { aggregate = {
+            scope = {
+              root = collection name = quota
+              collection = { input = usage }
+              where = { compare = {
+                left = { object_get = {
+                  object = { object_get = { object = { scope_value = quota } key = value value_kind = object } }
+                  key = id value_kind = reference reference_kind = static_definition reference_type = dillen.unit.definition
+                } }
+                op = eq
+                right = { object_get = {
+                  object = { object_get = { object = { scope_value = candidate } key = value value_kind = object } }
+                  key = id value_kind = reference reference_kind = static_definition reference_type = dillen.unit.definition
+                } }
+              } }
+            }
+            reduce = require_one missing = fault
+            value = { object_get = { object = { object_get = { object = { scope_value = quota } key = value value_kind = object } } key = "remaining" value_kind = integer } }
+          } }
+        } }
+        op = sub
+        right = { binary = {
+          left = 1 op = sub
+          right = { object_get = { object = { object_get = { object = { scope_value = candidate } key = value value_kind = object } } key = "limited" value_kind = integer } }
+        } }
+      } } } }
+      where = { compare = { left = { object_get = { object = { scope_value = balance } key = value value_kind = integer } } op = ne right = 0 } }
+    }
+  }
+  expression = { object = {
+    field = {
+      name = id
+      value = { object_get = {
+        object = { object_get = { object = { scope_value = candidate } key = value value_kind = object } }
+        key = id value_kind = reference reference_kind = static_definition reference_type = dillen.unit.definition
+      } }
+    }
+    field = { name = key value = { object_get = { object = { object_get = { object = { scope_value = candidate } key = value value_kind = object } } key = "key" value_kind = string } } }
+    field = { name = priority value = { object_get = { object = { object_get = { object = { scope_value = candidate } key = value value_kind = object } } key = "priority" value_kind = decimal } } }
+    field = {
+      name = sort_priority
+      value = { binary = {
+        left = 0.0 op = sub
+        right = { object_get = { object = { object_get = { object = { scope_value = candidate } key = value value_kind = object } } key = "priority" value_kind = decimal } }
+      } }
+    }
+    field = { name = remaining value = { object_get = { object = { scope_value = balance } key = value value_kind = integer } } }
+  } }
+}
+}
+content = {
+input = { query = division.order_request name = design list = division.design }
+input = { query = division.order_request name = serial data = division.serial }
+input = { query = division.catalog.unlocks name = maximum data = division.maximum }
+projection = { query = division.catalog.unlocks rows = results row_key = id
+field = { name = key path = key }
+field = { name = priority path = priority }
+field = { name = minimum path = minimum }
+field = { name = fraction path = fraction }
+field = { name = limited path = limited }
+}
+input = { query = division.catalog.usage name = candidates list = division.catalog.unlocks }
+projection = { query = division.catalog.usage rows = results row_key = id
+field = { name = remaining path = remaining }
+}
+input = { query = division.catalog name = maximum data = division.maximum }
+input = { query = division.catalog name = candidates list = division.catalog.unlocks }
+input = { query = division.catalog name = usage list = division.catalog.usage }
+projection = { query = division.catalog rows = results row_key = id
+field = { name = "key" path = "key" }
+field = { name = "priority" path = "priority" }
+field = { name = "sort_priority" path = "sort_priority" }
+field = { name = "remaining" path = "remaining" }
+}
+}
+}

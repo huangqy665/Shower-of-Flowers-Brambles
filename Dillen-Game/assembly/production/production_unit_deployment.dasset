@@ -1,0 +1,7 @@
+presentation_asset = {
+    name = dillen.assembly.production.unit_deployment
+    kind = gui_source
+    asset = production_unit_deployment.gui
+    asset_digest = "8d8ace7fa05bcc5f03aecfb0df5e32f882b5e0d8eba60a64d45fc535596b4e23"
+    properties = { format = clausewitz_gui_v1 load_order = 723 entry_window = production_unit_deploy }
+}

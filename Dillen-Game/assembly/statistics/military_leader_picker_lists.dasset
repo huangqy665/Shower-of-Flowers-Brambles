@@ -1,0 +1,9 @@
+presentation_asset = {
+    name = dillen.assembly.military.leader_picker_lists
+    kind = gui_list_binding
+    content = {
+        view = { name = leaderlist source = military.leaders
+            sort = { field_source = military.leader_sort.field direction_source = military.leader_sort.direction comparator = lexical }
+        }
+    }
+}

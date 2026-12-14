@@ -1,0 +1,8 @@
+presentation_asset = {
+    name = dillen.assembly.statistics.summary_text
+    kind = gui_text_binding
+    content = {
+        join = { name = theatre.forces source_list = theatre.force_summary field = text separator = ", " }
+        join = { name = theatre.needs_text source_list = theatre.need_summary field = text separator = ", " }
+    }
+}

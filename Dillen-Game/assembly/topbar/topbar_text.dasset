@@ -1,0 +1,104 @@
+presentation_asset = {
+    name = dillen.assembly.topbar.text kind = gui_text_binding
+    content = {
+        join = { name = player.decisions_list source_list = player.decisions.rows field = title condition = "visible && eligible" separator = "\n" }
+        format = { name = topbar.energy.part_1 source = player.energy   }
+        format = { name = topbar.metal.part_1 source = player.metal   }
+        format = { name = topbar.rare_materials.part_1 source = player.rare_materials   }
+        format = { name = topbar.crude_oil.part_1 source = player.crude_oil   }
+        format = { name = topbar.supplies.part_1 source = player.supplies   }
+        format = { name = topbar.fuel.part_1 source = player.fuel   }
+        format = { name = topbar.money.part_1 source = player.money precision = "1"  }
+        format = { name = topbar.manpower.part_1 source = player.manpower_need_raw divisor = 1000 precision = "2" rounding = "truncate" variant = { condition = "player.manpower_need_raw >= 10000" precision = 1 } }
+        format = { name = topbar.manpower.part_2 source = player.manpower_used_raw divisor = 1000 precision = "2" rounding = "truncate" variant = { condition = "player.manpower_need_raw >= 10000" precision = 1 } }
+        format = { name = topbar.manpower.part_3 source = player.manpower_monthly_raw divisor = 1000 precision = "1" rounding = "truncate"  }
+        format = { name = topbar.manpower.part_4 source = player.manpower_max_raw divisor_source = assembly.topbar.manpower_base_divisor precision = "3"  }
+        format = { name = topbar.manpower.part_5 source = player.manpower_max_raw   }
+        format = { name = topbar.manpower.part_6 source = player.manpower_modifier_raw   }
+        format = { name = topbar.manpower.part_7 source = player.manpower_tech_raw   }
+        format = { name = topbar.manpower.part_8 source = player.manpower rounding = "truncate"  }
+        format = { name = topbar.dissent.part_1 source = player.dissent_change_q15 divisor = 32768 precision = "2" variant = { condition = "player.dissent_change_q15 > 0" prefix = "§R" suffix = "§W" } variant = { condition = "player.dissent_change_q15 < 0" prefix = "§G" suffix = "§W" } variant = { condition = "player.dissent_change_q15 == 0" prefix = "§Y" suffix = "§W" } }
+        format = { name = topbar.dissent.part_2 source = player.dissent precision = "1" suffix = "%"  }
+        format = { name = topbar.national_unity.part_1 source = player.national_unity precision = "1" suffix = "%"  }
+        format = { name = topbar.ic.part_1 source = player.ic_wasted   }
+        format = { name = topbar.ic.part_2 source = player.ic_available rounding = "truncate"  }
+        format = { name = topbar.ic.part_3 source = player.ic_base rounding = "truncate"  }
+        format = { name = topbar.diplomacy.part_1 source = player.diplomacy_produced_milli divisor = 1000 precision = "2" rounding = "truncate"  }
+        format = { name = topbar.diplomacy.part_2 source = player.diplomacy rounding = "truncate"  }
+        format = { name = topbar.espionage.part_1 source = player.espionage rounding = "truncate" variant = { condition = "player.espionage >= 100" text = "99+" } }
+        format = { name = topbar.officers.part_1 source = player.officers_pool rounding = "truncate"  }
+        format = { name = topbar.officers.part_2 source = player.officers_required rounding = "truncate"  }
+        format = { name = topbar.officers.part_3 source = player.officers_units   }
+        format = { name = topbar.officers.part_4 source = assembly.topbar.officers_percent rounding = "truncate" suffix = "%" variant = { condition = "player.officers_ratio >= 0.9" prefix = "§G" } variant = { condition = "player.officers_ratio >= 0.5" prefix = "§Y" } variant = { condition = "yes" prefix = "§R" } }
+        text = { name = topbar.energy.tooltip_1 key = ENERGY_IRO  }
+        text = { name = topbar.energy.tooltip_2 key = ENERGY_DRO  }
+        text = { name = topbar.metal.tooltip_1 key = METAL_IRO  }
+        text = { name = topbar.metal.tooltip_2 key = METAL_DRO  }
+        text = { name = topbar.rare_materials.tooltip_1 key = RAREMAT_IRO  }
+        text = { name = topbar.rare_materials.tooltip_2 key = RAREMAT_DRO  }
+        text = { name = topbar.crude_oil.tooltip_1 key = CRUDE_OIL_IRO  }
+        text = { name = topbar.crude_oil.tooltip_2 key = CRUDE_OIL_DRO  }
+        text = { name = topbar.supplies.tooltip_1 key = SUPPLIES_IRO  }
+        text = { name = topbar.supplies.tooltip_2 key = SUPPLIES_DRO  }
+        text = { name = topbar.fuel.tooltip_1 key = FUEL_IRO  }
+        text = { name = topbar.fuel.tooltip_2 key = FUEL_DRO  }
+        text = { name = topbar.money.tooltip_1 key = MONEY_IRO  }
+        text = { name = topbar.money.tooltip_2 key = MONEY_DRO  }
+        text = { name = topbar.manpower.tooltip_1 key = MANPOWER_DETAILS_IRO token = { name = NEED source = topbar.manpower.part_1 } token = { name = USED source = topbar.manpower.part_2 } }
+        text = { name = topbar.manpower.tooltip_2 key = MANPOWER_DETAILS_DRO token = { name = MONTHLY source = topbar.manpower.part_3 } token = { name = BASE source = topbar.manpower.part_4 } }
+        text = { name = topbar.manpower.icon_tooltip_1 key = MANPOWER_IRO  }
+        text = { name = topbar.manpower.icon_tooltip_2 key = MANPOWER_DRO  }
+        text = { name = topbar.dissent.tooltip_1 key = DISSENTV_IRO token = { name = CHANGE source = topbar.dissent.part_1 } }
+        text = { name = topbar.dissent.icon_tooltip_1 key = DISSENT_IRO  }
+        text = { name = topbar.dissent.icon_tooltip_2 key = DISSENT_DRO  }
+        text = { name = topbar.national_unity.tooltip_1 key = NATIONAL_UNITY_IRO  }
+        text = { name = topbar.national_unity.tooltip_2 key = NATIONAL_UNITY_DRO  }
+        text = { name = topbar.ic.tooltip_1 key = IC_NUMBER_IRO token = { name = WASTED source = topbar.ic.part_1 } token = { name = BASE source = topbar.ic.part_3 } token = { name = AVAILABLE source = topbar.ic.part_2 } }
+        text = { name = topbar.ic.icon_tooltip_1 key = IC_IRO  }
+        text = { name = topbar.ic.icon_tooltip_2 key = IC_DRO  }
+        text = { name = topbar.diplomacy.tooltip_1 key = DIPDETAILS_IRO token = { name = PRODUCED source = topbar.diplomacy.part_1 } }
+        text = { name = topbar.diplomacy.icon_tooltip_1 key = DIPLOINF_IRO  }
+        text = { name = topbar.diplomacy.icon_tooltip_2 key = DIPLOINF_DRO  }
+        text = { name = topbar.espionage.tooltip_1 key = FREE_SPIES  }
+        text = { name = topbar.espionage.icon_tooltip_1 key = ESPIONAGE_IRO  }
+        text = { name = topbar.espionage.icon_tooltip_2 key = ESPIONAGE_DRO  }
+        text = { name = topbar.officers.tooltip_1 key = OFFICER_NUMBER2_IRO token = { name = OFFICERS source = topbar.officers.part_1 } token = { name = NEED source = topbar.officers.part_2 } token = { name = DIVISIONS source = topbar.officers.part_3 } }
+        text = { name = topbar.officers.icon_tooltip_1 key = OFFICERS_IRO  }
+        text = { name = topbar.officers.icon_tooltip_2 key = OFFICERS_DRO  }
+        join = { name = topbar.energy separator = "" part = { source = topbar.energy.part_1 } }
+        join = { name = topbar.energy.tooltip separator = "\n" part = { source = topbar.energy.tooltip_1 } part = { source = topbar.energy.tooltip_2 } }
+        join = { name = topbar.metal separator = "" part = { source = topbar.metal.part_1 } }
+        join = { name = topbar.metal.tooltip separator = "\n" part = { source = topbar.metal.tooltip_1 } part = { source = topbar.metal.tooltip_2 } }
+        join = { name = topbar.rare_materials separator = "" part = { source = topbar.rare_materials.part_1 } }
+        join = { name = topbar.rare_materials.tooltip separator = "\n" part = { source = topbar.rare_materials.tooltip_1 } part = { source = topbar.rare_materials.tooltip_2 } }
+        join = { name = topbar.crude_oil separator = "" part = { source = topbar.crude_oil.part_1 } }
+        join = { name = topbar.crude_oil.tooltip separator = "\n" part = { source = topbar.crude_oil.tooltip_1 } part = { source = topbar.crude_oil.tooltip_2 } }
+        join = { name = topbar.supplies separator = "" part = { source = topbar.supplies.part_1 } }
+        join = { name = topbar.supplies.tooltip separator = "\n" part = { source = topbar.supplies.tooltip_1 } part = { source = topbar.supplies.tooltip_2 } }
+        join = { name = topbar.fuel separator = "" part = { source = topbar.fuel.part_1 } }
+        join = { name = topbar.fuel.tooltip separator = "\n" part = { source = topbar.fuel.tooltip_1 } part = { source = topbar.fuel.tooltip_2 } }
+        join = { name = topbar.money separator = "" part = { source = topbar.money.part_1 } }
+        join = { name = topbar.money.tooltip separator = "\n" part = { source = topbar.money.tooltip_1 } part = { source = topbar.money.tooltip_2 } }
+        join = { name = topbar.manpower separator = "" part = { source = topbar.manpower.part_8 } }
+        join = { name = topbar.manpower.tooltip separator = "\n" part = { source = topbar.manpower.tooltip_1 } part = { source = topbar.manpower.tooltip_2 } }
+        join = { name = topbar.manpower.icon_tooltip separator = "\n" part = { source = topbar.manpower.icon_tooltip_1 } part = { source = topbar.manpower.icon_tooltip_2 } }
+        join = { name = topbar.dissent separator = "" part = { source = topbar.dissent.part_2 } }
+        join = { name = topbar.dissent.tooltip separator = "\n" part = { source = topbar.dissent.tooltip_1 } }
+        join = { name = topbar.dissent.icon_tooltip separator = "\n" part = { source = topbar.dissent.icon_tooltip_1 } part = { source = topbar.dissent.icon_tooltip_2 } }
+        join = { name = topbar.national_unity separator = "" part = { source = topbar.national_unity.part_1 } }
+        join = { name = topbar.national_unity.tooltip separator = "\n" part = { source = topbar.national_unity.tooltip_1 } part = { source = topbar.national_unity.tooltip_2 } }
+        join = { name = topbar.ic separator = "/" part = { source = topbar.ic.part_2 } part = { source = topbar.ic.part_3 } }
+        join = { name = topbar.ic.tooltip separator = "\n" part = { source = topbar.ic.tooltip_1 } }
+        join = { name = topbar.ic.icon_tooltip separator = "\n" part = { source = topbar.ic.icon_tooltip_1 } part = { source = topbar.ic.icon_tooltip_2 } }
+        join = { name = topbar.diplomacy separator = "" part = { source = topbar.diplomacy.part_2 } }
+        join = { name = topbar.diplomacy.tooltip separator = "\n" part = { source = topbar.diplomacy.tooltip_1 } }
+        join = { name = topbar.diplomacy.icon_tooltip separator = "\n" part = { source = topbar.diplomacy.icon_tooltip_1 } part = { source = topbar.diplomacy.icon_tooltip_2 } }
+        join = { name = topbar.espionage separator = "" part = { source = topbar.espionage.part_1 } }
+        join = { name = topbar.espionage.tooltip separator = "\n" part = { source = topbar.espionage.tooltip_1 } }
+        join = { name = topbar.espionage.icon_tooltip separator = "\n" part = { source = topbar.espionage.icon_tooltip_1 } part = { source = topbar.espionage.icon_tooltip_2 } }
+        join = { name = topbar.officers separator = "" part = { source = topbar.officers.part_4 } }
+        join = { name = topbar.officers.styled part = { source = topbar.officers } }
+        join = { name = topbar.officers.tooltip separator = "\n" part = { source = topbar.officers.tooltip_1 } }
+        join = { name = topbar.officers.icon_tooltip separator = "\n" part = { source = topbar.officers.icon_tooltip_1 } part = { source = topbar.officers.icon_tooltip_2 } }
+    }
+}

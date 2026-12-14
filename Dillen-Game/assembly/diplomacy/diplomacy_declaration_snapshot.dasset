@@ -1,0 +1,137 @@
+presentation_asset = {
+    name = dillen.assembly.diplomacy.declaration_snapshot
+    kind = gui_query_binding
+    queries = {
+        query = {
+            name = diplomacy.declaration_snapshot.words subject = world result = expression cardinality = many missing = skip
+            context_input = { name = declaration_provinces kind = list }
+            scopes = {
+                scope = { root = collection name = stride collection = { list = { item = { binary = { left = { aggregate = {
+                    scope = { root = collection name = province_size collection = { input = declaration_provinces } }
+                    reduce = max missing = fault
+                    value = { aggregate = { scope = { root = collection collection = { object_get = { object = { object_get = { object = { scope_value = province_size } key = value value_kind = object } } key = edges_in_source_order value_kind = list } } } reduce = count missing = fault } }
+                } } op = add right = 2 } } } } }
+                scope = { root = collection name = province collection = { input = declaration_provinces } }
+                scope = { root = collection name = part collection = { list = { item = { list = { item = { binary = { left = 1 op = add right = { binary = { left = { integer_quotient = { left = { object_get = { object = { object_get = { object = { scope_value = province } key = value value_kind = object } } key = span value_kind = integer } } right = 30 } } op = min right = 3 } } } } item = { aggregate = { scope = { root = collection collection = { object_get = { object = { object_get = { object = { scope_value = province } key = value value_kind = object } } key = edges_in_source_order value_kind = list } } } reduce = count missing = fault } } } } item = { object_get = { object = { object_get = { object = { scope_value = province } key = value value_kind = object } } key = edges_in_source_order value_kind = list } } } } }
+                scope = { root = collection name = word collection = { object_get = { object = { scope_value = part } key = value value_kind = list } } }
+            }
+            expression = { object = {
+                field = { name = id value = { binary = { left = { binary = { left = { binary = { left = { object_get = { object = { scope_value = province } key = key value_kind = integer } } op = mul right = { object_get = { object = { scope_value = stride } key = value value_kind = integer } } } } op = add right = { binary = { left = { binary = { left = { object_get = { object = { scope_value = part } key = key value_kind = integer } } op = mul right = 2 } } op = add right = { object_get = { object = { scope_value = word } key = key value_kind = integer } } } } } } op = add right = 1 } } }
+                field = { name = word value = { object_get = { object = { scope_value = word } key = value value_kind = integer } } }
+            } }
+        }
+        query = {
+            name = diplomacy.declaration_snapshot.observers subject = world result = expression cardinality = exactly_one missing = skip
+            context_input = { name = declaration_countries kind = list }
+            expression = { aggregate = {
+                scope = { root = collection name = raw_observer collection = { input = declaration_countries } }
+                reduce = collect missing = fault
+                value = { object_set = {
+                    object = { object_get = { object = { scope_value = raw_observer } key = value value_kind = object } }
+                    key = country
+                    value = { object_get = { object = { object_get = { object = { scope_value = raw_observer } key = value value_kind = object } } key = country value_kind = reference reference_kind = entity reference_type = dillen.country } }
+                } }
+            } }
+        }
+        query = {
+            name = diplomacy.declaration_snapshot.origin subject = world result = expression cardinality = zero_or_one missing = skip
+            context_input = { name = declaration_terms kind = object }
+            context_input = { name = declaration_provinces kind = list }
+            scope = { root = collection name = capital_row collection = { input = declaration_provinces }
+                where = { compare = { left = { object_get = { object = { scope_value = capital_row } key = key value_kind = integer } } op = eq right = { object_get = { object = { input = declaration_terms } key = acting_capital value_kind = integer } } } }
+            }
+            expression = { object_get = { object = { object_get = { object = { scope_value = capital_row } key = value value_kind = object } } key = region value_kind = reference reference_kind = entity reference_type = dillen.map.region } }
+        }
+        query = {
+            name = diplomacy.declaration_snapshot.request subject = world result = expression cardinality = zero_or_one missing = skip
+            context_input = { name = declaration_origin kind = reference reference_kind = entity reference_type = dillen.map.region }
+            context_input = { name = declaration_terms kind = object }
+            context_input = { name = declaration_members kind = list }
+            context_input = { name = declaration_provinces kind = list }
+            context_input = { name = declaration_words kind = list }
+            scopes = {
+                scope = { root = collection name = sizes collection = { list = { item = { object = {
+                    field = { name = countries value = { aggregate = { scope = { root = collection collection = { input = declaration_members } } reduce = count missing = fault } } }
+                    field = { name = provinces value = { aggregate = { scope = { root = collection collection = { input = declaration_provinces } } reduce = count missing = fault } } }
+                } } } }
+                    where = { and = {
+                        predicate = { compare = { left = { object_get = { object = { input = declaration_terms } key = actor value_kind = integer } } op = ne right = { object_get = { object = { input = declaration_terms } key = recipient value_kind = integer } } } }
+                        predicate = { all = {
+                            scope = { root = collection name = place collection = { input = declaration_provinces } }
+                            predicate = { and = {
+                                predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = place } key = value value_kind = object } } key = span value_kind = integer } } op = gte right = 0 } }
+                                predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = place } key = value value_kind = object } } key = span value_kind = integer } } op = lte right = 2147483647 } }
+                                predicate = { or = {
+                                    predicate = { not = { predicate = { compare = { left = { object_contains = { object = { object_get = { object = { scope_value = place } key = value value_kind = object } } key = controller } } op = eq right = yes } } } }
+                                    predicate = { and = {
+                                        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = place } key = value value_kind = object } } key = controller value_kind = integer default = -1 } } op = gte right = 0 } }
+                                        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = place } key = value value_kind = object } } key = controller value_kind = integer default = -1 } } op = lt right = { object_get = { object = { object_get = { object = { scope_value = sizes } key = value value_kind = object } } key = countries value_kind = integer } } } }
+                                    } }
+                                } }
+                                predicate = { all = {
+                                    scope = { root = collection name = edge collection = { object_get = { object = { object_get = { object = { scope_value = place } key = value value_kind = object } } key = edges_in_source_order value_kind = list } } }
+                                    predicate = { and = {
+                                        predicate = { compare = { left = { object_get = { object = { scope_value = edge } key = value value_kind = integer } } op = gte right = 0 } }
+                                        predicate = { compare = { left = { object_get = { object = { scope_value = edge } key = value value_kind = integer } } op = lt right = { object_get = { object = { object_get = { object = { scope_value = sizes } key = value value_kind = object } } key = provinces value_kind = integer } } } }
+                                    } }
+                                } }
+                            } }
+                        } }
+                    } }
+                }
+                scope = { root = collection name = actor_row collection = { input = declaration_members }
+                    where = { compare = { left = { object_get = { object = { scope_value = actor_row } key = key value_kind = integer } } op = eq right = { object_get = { object = { input = declaration_terms } key = actor value_kind = integer } } } }
+                }
+                scope = { root = collection name = peer_row collection = { input = declaration_members }
+                    where = { compare = { left = { object_get = { object = { scope_value = peer_row } key = key value_kind = integer } } op = eq right = { object_get = { object = { input = declaration_terms } key = recipient value_kind = integer } } } }
+                }
+            }
+            expression = { object = {
+                field = { name = actor value = { object_get = { object = { object_get = { object = { scope_value = actor_row } key = value value_kind = object } } key = country value_kind = reference reference_kind = entity reference_type = dillen.country } } }
+                field = { name = recipient value = { object_get = { object = { object_get = { object = { scope_value = peer_row } key = value value_kind = object } } key = country value_kind = reference reference_kind = entity reference_type = dillen.country } } }
+                field = { name = actor_tag value = { object_get = { object = { object_get = { object = { scope_value = actor_row } key = value value_kind = object } } key = tag value_kind = string } } }
+                field = { name = recipient_tag value = { object_get = { object = { object_get = { object = { scope_value = peer_row } key = value value_kind = object } } key = tag value_kind = string } } }
+                field = { name = acting_capital value = { input = declaration_origin } }
+                field = { name = terms value = { input = declaration_terms } }
+                field = { name = graph value = { list_append = { list = { list_append = { list = { aggregate = {
+                    scope = { root = collection name = packed_word collection = { input = declaration_words } }
+                    reduce = collect missing = fault
+                    value = { object_get = { object = { object_get = { object = { scope_value = packed_word } key = value value_kind = object } } key = word value_kind = integer } }
+                } } value = 1 } } value = 0 } } }
+                field = { name = sentinel value = { object_get = { object = { object_get = { object = { scope_value = sizes } key = value value_kind = object } } key = provinces value_kind = integer } } }
+                field = { name = countries value = { aggregate = {
+                    scope = { root = collection name = holder collection = { input = declaration_members } }
+                    reduce = collect missing = fault
+                    value = { object_set = {
+                        object = { object_get = { object = { object_get = { object = { scope_value = holder } key = value value_kind = object } } key = value value_kind = object } }
+                        key = nodes
+                        value = { aggregate = {
+                            scope = { root = collection name = owned collection = { input = declaration_provinces }
+                                where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = owned } key = value value_kind = object } } key = controller value_kind = integer default = -1 } } op = eq right = { object_get = { object = { scope_value = holder } key = key value_kind = integer } } } }
+                            }
+                            reduce = collect missing = fault
+                            value = { object_get = { object = { scope_value = owned } key = key value_kind = integer } }
+                        } }
+                    } }
+                } } }
+                field = { name = unassigned value = { aggregate = {
+                    scope = { root = collection name = vacant collection = { input = declaration_provinces }
+                        where = { not = { predicate = { compare = { left = { object_contains = { object = { object_get = { object = { scope_value = vacant } key = value value_kind = object } } key = controller } } op = eq right = yes } } } }
+                    }
+                    reduce = collect missing = fault
+                    value = { object_get = { object = { scope_value = vacant } key = key value_kind = integer } }
+                } } }
+            } }
+        }
+    }
+    content = {
+        projection = { query = diplomacy.declaration_snapshot.words rows = results row_key = id field = { name = word path = word } }
+        projection = { query = diplomacy.declaration_snapshot.observers rows = list row_key = country
+            field = { name = country path = country }
+            field = { name = tag path = tag }
+        }
+        input = { query = diplomacy.declaration_snapshot.request name = declaration_members list = diplomacy.declaration_snapshot.observers }
+        input = { query = diplomacy.declaration_snapshot.request name = declaration_words list = diplomacy.declaration_snapshot.words }
+        input = { query = diplomacy.declaration_snapshot.request name = declaration_origin data = diplomacy.declaration_snapshot.origin }
+    }
+}

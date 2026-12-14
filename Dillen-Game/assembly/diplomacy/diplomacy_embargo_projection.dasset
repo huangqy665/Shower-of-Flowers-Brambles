@@ -1,0 +1,325 @@
+presentation_asset = {
+  name = dillen.assembly.diplomacy.embargo_projection kind = gui_query_binding
+  queries = {
+    query = {
+      name = diplomacy.embargo.spread_milli subject = world result = expression cardinality = zero_or_one missing = empty
+      context_input = { name = snapshot kind = object }
+      scopes = {
+        scope = {
+          root = collection name = frame
+          collection = { list = { item = { input = snapshot } } }
+          where = { and = {
+            predicate = { and = {
+              predicate = { compare = {
+                left = { object_get = {
+                  object = { object_get = { object = { scope_value = frame } key = value value_kind = object } }
+                  key = impact_milli value_kind = integer
+                } }
+                op = gte right = -1000000
+              } }
+              predicate = { compare = {
+                left = { object_get = {
+                  object = { object_get = { object = { scope_value = frame } key = value value_kind = object } }
+                  key = impact_milli value_kind = integer
+                } }
+                op = lte right = 1000000
+              } }
+            } }
+            predicate = { compare = {
+              left = { object_get = { object = { object_get = { object = { scope_value = frame } key = value value_kind = object } } key = start value_kind = integer } }
+              op = gt right = 0
+            } }
+          } }
+        }
+        scope = {
+          root = collection name = division
+          collection = { list = {
+            item = { object = { field = { name = has_group value = yes } field = { name = divisor value = 1 } } }
+            item = { object = { field = { name = has_group value = no } field = { name = divisor value = 2 } } }
+          } }
+          where = { compare = {
+            left = { object_get = {
+              object = { object_get = { object = { scope_value = division } key = value value_kind = object } }
+              key = has_group value_kind = boolean
+            } }
+            op = eq
+            right = { object_get = {
+              object = { object_get = { object = { scope_value = frame } key = value value_kind = object } }
+              key = has_faction_group value_kind = boolean
+            } }
+          } }
+        }
+        scope = {
+          root = collection name = roster
+          collection = { list = { item = { aggregate = {
+            scope = {
+              root = collection name = partition
+              collection = { object_get = {
+                object = { object_get = { object = { scope_value = frame } key = value value_kind = object } }
+                key = partitions value_kind = list
+              } }
+            }
+            reduce = collect missing = fault
+            value = { object_get = {
+              object = { object_get = { object = { scope_value = partition } key = value value_kind = object } }
+              key = key value_kind = string
+            } }
+          } } } }
+          where = { and = {
+            predicate = { and = {
+              predicate = { count = {
+                scope = {
+                  root = collection name = matching_tag
+                  collection = { object_get = { object = { scope_value = roster } key = value value_kind = list } }
+                  where = { compare = {
+                    left = { object_get = { object = { scope_value = matching_tag } key = value value_kind = string } }
+                    op = eq
+                    right = { object_get = {
+                      object = { object_get = { object = { scope_value = frame } key = value value_kind = object } }
+                      key = exclude value_kind = string
+                    } }
+                  } }
+                }
+                minimum = 1 maximum = 1
+              } }
+              predicate = { all = {
+                scope = { root = collection name = tag collection = { object_get = { object = { scope_value = roster } key = value value_kind = list } } }
+                predicate = { and = {
+                  predicate = { compare = { left = { object_get = { object = { scope_value = tag } key = value value_kind = string } } op = ne right = "" } }
+                  predicate = { compare = { left = { object_get = { object = { scope_value = tag } key = value value_kind = string } } op = ne right = --- } }
+                  predicate = { count = {
+                    scope = {
+                      root = collection name = matching_tag
+                      collection = { object_get = { object = { scope_value = roster } key = value value_kind = list } }
+                      where = { compare = {
+                        left = { object_get = { object = { scope_value = matching_tag } key = value value_kind = string } }
+                        op = eq
+                        right = { object_get = { object = { scope_value = tag } key = value value_kind = string } }
+                      } }
+                    }
+                    minimum = 1 maximum = 1
+                  } }
+                } }
+              } }
+            } }
+            predicate = { compare = {
+              left = { object_get = { object = { object_get = { object = { scope_value = frame } key = value value_kind = object } } key = start value_kind = integer } }
+              op = lte
+              right = { binary = {
+                left = { aggregate = {
+                  scope = {
+                    root = collection name = vacant_id
+                    collection = { object_get = {
+                      object = { object_get = { object = { scope_value = frame } key = value value_kind = object } }
+                      key = unassigned value_kind = list
+                    } }
+                  }
+                  reduce = count missing = fault
+                } }
+                op = add
+                right = { aggregate = {
+                  scope = {
+                    root = collection name = partition
+                    collection = { object_get = {
+                      object = { object_get = { object = { scope_value = frame } key = value value_kind = object } }
+                      key = partitions value_kind = list
+                    } }
+                  }
+                  reduce = sum missing = fault
+                  value = { aggregate = {
+                    scope = {
+                      root = collection name = controlled_id
+                      collection = { object_get = {
+                        object = { object_get = { object = { scope_value = partition } key = value value_kind = object } }
+                        key = nodes value_kind = list
+                      } }
+                    }
+                    reduce = count missing = fault
+                  } }
+                } }
+              } }
+            } }
+          } }
+        }
+        scope = {
+          root = collection name = whole
+          collection = { list = { item = { integer_quotient = {
+            left = { binary = {
+              left = 1000 op = add
+              right = { object_get = {
+                object = { object_get = { object = { scope_value = frame } key = value value_kind = object } }
+                key = impact_milli value_kind = integer
+              } }
+            } }
+            right = { object_get = {
+              object = { object_get = { object = { scope_value = division } key = value value_kind = object } }
+              key = divisor value_kind = integer
+            } }
+          } } } }
+        }
+        scope = {
+          root = collection name = spread
+          collection = { list = { item = { fifo_partition_fold = {
+            graph = { object_get = { object = { object_get = { object = { scope_value = frame } key = value value_kind = object } } key = graph value_kind = list } }
+            parameters = { object = {
+              field = {
+                name = start
+                value = { object_get = {
+                  object = { object_get = { object = { scope_value = frame } key = value value_kind = object } }
+                  key = start value_kind = integer
+                } }
+              }
+              field = { name = budget value = { object_get = { object = { scope_value = whole } key = value value_kind = integer } } }
+              field = {
+                name = minimum
+                value = { integer_quotient = {
+                  left = { binary = { left = { object_get = { object = { scope_value = whole } key = value value_kind = integer } } op = mul right = 50 } }
+                  right = 1000
+                } }
+              }
+              field = { name = loss value = 130 }
+              field = { name = divisor value = 1000 }
+              field = { name = limit value = 99999 }
+              field = {
+                name = exclude
+                value = { object_get = {
+                  object = { object_get = { object = { scope_value = frame } key = value value_kind = object } }
+                  key = exclude value_kind = string
+                } }
+              }
+              field = { name = sentinel value = 0 }
+              field = {
+                name = unassigned
+                value = { object_get = {
+                  object = { object_get = { object = { scope_value = frame } key = value value_kind = object } }
+                  key = unassigned value_kind = list
+                } }
+              }
+              field = {
+                name = partitions
+                value = { aggregate = {
+                  scope = {
+                    root = collection name = partition
+                    collection = { object_get = {
+                      object = { object_get = { object = { scope_value = frame } key = value value_kind = object } }
+                      key = partitions value_kind = list
+                    } }
+                  }
+                  reduce = collect missing = fault
+                  value = { object = {
+                    field = {
+                      name = key
+                      value = { object_get = {
+                        object = { object_get = { object = { scope_value = partition } key = value value_kind = object } }
+                        key = key value_kind = string
+                      } }
+                    }
+                    field = {
+                      name = nodes
+                      value = { object_get = {
+                        object = { object_get = { object = { scope_value = partition } key = value value_kind = object } }
+                        key = nodes value_kind = list
+                      } }
+                    }
+                    field = {
+                      name = rates
+                      value = { aggregate = {
+                        scope = {
+                          root = collection name = raw_rate
+                          collection = { object_get = {
+                            object = { object_get = { object = { scope_value = partition } key = value value_kind = object } }
+                            key = rates value_kind = list
+                            default = { list = {  } }
+                          } }
+                          where = { and = {
+                            predicate = { compare = {
+                              left = { aggregate = {
+                                scope = {
+                                  root = collection name = candidate
+                                  collection = { object_get = {
+                                    object = { object_get = { object = { scope_value = partition } key = value value_kind = object } }
+                                    key = rates value_kind = list
+                                    default = { list = {  } }
+                                  } }
+                                }
+                                reduce = count missing = fault
+                              } }
+                              op = eq right = 1
+                            } }
+                            predicate = { and = {
+                              predicate = { compare = {
+                                left = { object_get = {
+                                  object = { object_get = { object = { scope_value = raw_rate } key = value value_kind = object } }
+                                  key = resistance_milli value_kind = integer
+                                } }
+                                op = gte right = -1000000
+                              } }
+                              predicate = { compare = {
+                                left = { object_get = {
+                                  object = { object_get = { object = { scope_value = raw_rate } key = value value_kind = object } }
+                                  key = resistance_milli value_kind = integer
+                                } }
+                                op = lte right = 1000000
+                              } }
+                            } }
+                            predicate = { and = {
+                              predicate = { compare = {
+                                left = { object_get = {
+                                  object = { object_get = { object = { scope_value = raw_rate } key = value value_kind = object } }
+                                  key = alignment_factor_milli value_kind = integer
+                                } }
+                                op = gte right = -1
+                              } }
+                              predicate = { compare = {
+                                left = { object_get = {
+                                  object = { object_get = { object = { scope_value = raw_rate } key = value value_kind = object } }
+                                  key = alignment_factor_milli value_kind = integer
+                                } }
+                                op = lte right = 1000000
+                              } }
+                            } }
+                          } }
+                        }
+                        reduce = collect missing = fault
+                        value = { object = {
+                          field = {
+                            name = pass
+                            value = { binary = {
+                              left = 1000 op = sub
+                              right = { object_get = {
+                                object = { object_get = { object = { scope_value = raw_rate } key = value value_kind = object } }
+                                key = resistance_milli value_kind = integer
+                              } }
+                            } }
+                          }
+                          field = {
+                            name = weight
+                            value = { object_get = {
+                              object = { object_get = { object = { scope_value = raw_rate } key = value value_kind = object } }
+                              key = alignment_factor_milli value_kind = integer
+                            } }
+                          }
+                        } }
+                      } }
+                    }
+                  } }
+                } }
+              }
+            } }
+          } } } }
+          where = { all = {
+            scope = { root = collection name = amount collection = { object_get = { object = { scope_value = spread } key = value value_kind = object } } }
+            predicate = { and = {
+              predicate = { compare = { left = { object_get = { object = { scope_value = amount } key = value value_kind = integer } } op = gte right = -1000000000 } }
+              predicate = { compare = { left = { object_get = { object = { scope_value = amount } key = value value_kind = integer } } op = lte right = 1000000000 } }
+            } }
+          } }
+        }
+      }
+      expression = { object_get = { object = { scope_value = spread } key = value value_kind = object } }
+    }
+  }
+  content = {
+    input = { query = diplomacy.embargo.spread_milli name = snapshot data = diplomacy.embargo.snapshot }
+  }
+}

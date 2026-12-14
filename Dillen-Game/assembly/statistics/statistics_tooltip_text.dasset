@@ -1,0 +1,24 @@
+presentation_asset = {
+    name = dillen.assembly.statistics.tooltip_text
+    kind = gui_text_binding
+    content = {
+        text = { name = "swm_tooltip_tab_naval" key = "SWM_TOOLTIP_TAB_NAVAL" token_mode = first }
+        text = { name = "swm_tooltip_tab_air" key = "SWM_TOOLTIP_TAB_AIR" token_mode = first }
+        text = { name = "swm_tooltip_tab_land" key = "SWM_TOOLTIP_TAB_LAND" token_mode = first }
+        text = { name = "swm_tooltip_naval_our_convoys" key = "SWM_TOOLTIP_NAVAL_OUR_CONVOYS" token_mode = first }
+        text = { name = "swm_tooltip_naval_our_attackers" key = "SWM_TOOLTIP_NAVAL_OUR_ATTACKERS" token_mode = first }
+        text = { name = "swm_tooltip_naval_our_cargo" key = "SWM_TOOLTIP_NAVAL_OUR_CARGO" token_mode = first }
+        text = { name = "swm_tooltip_naval_their_convoys" key = "SWM_TOOLTIP_NAVAL_THEIR_CONVOYS" token_mode = first }
+        text = { name = "swm_tooltip_naval_their_attackers" key = "SWM_TOOLTIP_NAVAL_THEIR_ATTACKERS" token_mode = first }
+        text = { name = "swm_tooltip_naval_their_cargo" key = "SWM_TOOLTIP_NAVAL_THEIR_CARGO" token_mode = first }
+        text = { name = "swm_tooltip_air_our_province" key = "SWM_TOOLTIP_AIR_OUR_PROVINCE" token_mode = first }
+        text = { name = "swm_tooltip_air_our_bombers" key = "SWM_TOOLTIP_AIR_OUR_BOMBERS" token_mode = first }
+        text = { name = "swm_tooltip_air_their_province" key = "SWM_TOOLTIP_AIR_THEIR_PROVINCE" token_mode = first }
+        text = { name = "swm_tooltip_air_their_bombers" key = "SWM_TOOLTIP_AIR_THEIR_BOMBERS" token_mode = first }
+        text = { name = "swm_tooltip_land_ic_us" key = "SWM_TOOLTIP_LAND_IC_US" token_mode = first }
+        text = { name = "swm_tooltip_land_ic_them" key = "SWM_TOOLTIP_LAND_IC_THEM" token_mode = first }
+        text = { name = "swm_tooltip_land_man_us" key = "SWM_TOOLTIP_LAND_MAN_US" token_mode = first }
+        text = { name = "swm_tooltip_land_man_them" key = "SWM_TOOLTIP_LAND_MAN_THEM" token_mode = first }
+        text = { name = "swm_button_show" key = "SWM_BUTTON_SHOW" token_mode = first }
+    }
+}

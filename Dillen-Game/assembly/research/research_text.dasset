@@ -1,0 +1,7 @@
+presentation_asset = { name = dillen.assembly.research.text kind = gui_text_binding content = {
+ format = { name = research.leadership_value source = research.leadership_total precision = 2 rounding = nearest }
+ text = { name = research.research_title key = DISTRIBUTE_RESEARCH }
+ text = { name = research.espionage_title key = DISTRIBUTE_ESPIONAGE }
+ text = { name = research.diplomacy_title key = DISTRIBUTE_DIPLOMACY }
+ text = { name = research.officers_title key = DISTRIBUTE_NCO }
+} }

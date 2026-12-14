@@ -1,0 +1,64 @@
+presentation_asset = {
+    name = dillen.assembly.government.law_modifiers
+    kind = gui_query_binding
+    queries = {
+        query = {
+            name = gov.law_modifiers
+            subject = world
+            result = expression
+            cardinality = many
+            missing = empty
+            context_role = { name = law reference_kind = static_definition reference_type = dillen.law.definition minimum_count = 1 maximum_count = 1 }
+            context_input = { name = modifier_fields kind = list }
+            scopes = {
+                scope = { root = role name = definition role = law }
+                scope = { root = collection name = modifier_values collection = { list = { item = { object = { field = { name = values value = { definition_fields = { target = { scope_value = definition } } } } } } } } }
+                scope = {
+                    root = collection
+                    name = modifier
+                    collection = { input = modifier_fields }
+                    where = {
+                        compare = {
+                            left = {
+                                object_contains = {
+                                    object = { object_get = { object = { object_get = { object = { scope_value = modifier_values } key = value value_kind = object } } key = values value_kind = object } }
+                                    key = { object_get = { object = { object_get = { object = { scope_value = modifier } key = value value_kind = object } } key = key value_kind = string } }
+                                }
+                            }
+                            op = eq
+                            right = yes
+                        }
+                    }
+                }
+            }
+            expression = {
+                object = {
+                    field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = modifier } key = value value_kind = object } } key = id value_kind = integer } } }
+                    field = { name = gov.modifier_key value = { object_get = { object = { object_get = { object = { scope_value = modifier } key = value value_kind = object } } key = key value_kind = string } } }
+                    field = { name = gov.localization_key value = { object_get = { object = { object_get = { object = { scope_value = modifier } key = value value_kind = object } } key = localization value_kind = string } } }
+                    field = {
+                        name = gov.amount
+                        value = {
+                            decimal_member = {
+                                object = { object_get = { object = { object_get = { object = { scope_value = modifier_values } key = value value_kind = object } } key = values value_kind = object } }
+                                key = { object_get = { object = { object_get = { object = { scope_value = modifier } key = value value_kind = object } } key = key value_kind = string } }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    content = {
+        role = { name = law source = government_law }
+        projection = {
+            query = gov.law_modifiers
+            rows = results
+            row_key = id
+            field = { name = gov.modifier_key path = gov.modifier_key }
+            field = { name = gov.localization_key path = gov.localization_key }
+            field = { name = gov.amount path = gov.amount }
+        }
+        input = { name = modifier_fields list = gov.law_modifier_fields }
+    }
+}

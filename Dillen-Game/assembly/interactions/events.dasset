@@ -1,0 +1,12 @@
+presentation_asset = {
+    name = dillen.assembly.interactions.events kind = gui_interaction_binding
+    properties = {
+        content_type = game.event_text namespace = dillen.events
+        list = event.catalog subject_role = subject role.world = world
+        role.action_source = action_source role.action_recipient = action_recipient
+        data_prefix = event window = EventWindow
+        choice_list = event_options choice_source = event.options choice_action = event.choose
+        submit_without_choice = no
+        title_field = title description_field = desc
+    }
+}

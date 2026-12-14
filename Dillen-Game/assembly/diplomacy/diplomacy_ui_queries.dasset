@@ -1,0 +1,110 @@
+presentation_asset = {
+    name = dillen.assembly.diplomacy.ui_queries
+    kind = gui_query_binding
+    properties = { subject_role = player }
+    queries = {
+        query = {
+            name = licence.serial_plus_value subject = world result = expression cardinality = exactly_one missing = fault
+            context_input = { name = current kind = integer }
+            expression = { binary = { left = 1 op = max right = { binary = { left = 99 op = min right = { binary = { left = { input = current } op = add right = 1 } } } } } }
+        }
+        query = {
+            name = licence.serial_minus_value subject = world result = expression cardinality = exactly_one missing = fault
+            context_input = { name = current kind = integer }
+            expression = { binary = { left = 1 op = max right = { binary = { left = 99 op = min right = { binary = { left = { input = current } op = add right = -1 } } } } } }
+        }
+        query = {
+            name = licence.paralell_plus_value subject = world result = expression cardinality = exactly_one missing = fault
+            context_input = { name = current kind = integer }
+            expression = { binary = { left = 1 op = max right = { binary = { left = 99 op = min right = { binary = { left = { input = current } op = add right = 1 } } } } } }
+        }
+        query = {
+            name = licence.paralell_minus_value subject = world result = expression cardinality = exactly_one missing = fault
+            context_input = { name = current kind = integer }
+            expression = { binary = { left = 1 op = max right = { binary = { left = 99 op = min right = { binary = { left = { input = current } op = add right = -1 } } } } } }
+        }
+        query = {
+            name = licence.price_less_value subject = world result = expression cardinality = exactly_one missing = fault
+            context_input = { name = current kind = integer }
+            expression = { binary = { left = 0 op = max right = { binary = { left = 1000 op = min right = { binary = { left = { input = current } op = add right = -1 } } } } } }
+        }
+        query = {
+            name = licence.price_more_value subject = world result = expression cardinality = exactly_one missing = fault
+            context_input = { name = current kind = integer }
+            expression = { binary = { left = 0 op = max right = { binary = { left = 1000 op = min right = { binary = { left = { input = current } op = add right = 1 } } } } } }
+        }
+        query = {
+            name = diplomacy.country_view subject = world result = expression cardinality = exactly_one missing = fault
+            context_input = { name = mode kind = string }
+            context_input = { name = descending kind = boolean }
+            expression = { aggregate = { scope = { root = collection collection = { list = { item = { object = {
+    field = { name = mode value = all }
+    field = { name = descending value = no }
+    field = { name = output value = diplomacy.countries.all.ascending }
+} } item = { object = {
+    field = { name = mode value = all }
+    field = { name = descending value = yes }
+    field = { name = output value = diplomacy.countries.all.descending }
+} } item = { object = {
+    field = { name = mode value = self }
+    field = { name = descending value = no }
+    field = { name = output value = diplomacy.countries.self.ascending }
+} } item = { object = {
+    field = { name = mode value = self }
+    field = { name = descending value = yes }
+    field = { name = output value = diplomacy.countries.self.descending }
+} } item = { object = {
+    field = { name = mode value = unaligned }
+    field = { name = descending value = no }
+    field = { name = output value = diplomacy.countries.unaligned.ascending }
+} } item = { object = {
+    field = { name = mode value = unaligned }
+    field = { name = descending value = yes }
+    field = { name = output value = diplomacy.countries.unaligned.descending }
+} } item = { object = {
+    field = { name = mode value = neighbours }
+    field = { name = descending value = no }
+    field = { name = output value = diplomacy.countries.neighbours.ascending }
+} } item = { object = {
+    field = { name = mode value = neighbours }
+    field = { name = descending value = yes }
+    field = { name = output value = diplomacy.countries.neighbours.descending }
+} } item = { object = {
+    field = { name = mode value = major }
+    field = { name = descending value = no }
+    field = { name = output value = diplomacy.countries.major.ascending }
+} } item = { object = {
+    field = { name = mode value = major }
+    field = { name = descending value = yes }
+    field = { name = output value = diplomacy.countries.major.descending }
+} } item = { object = {
+    field = { name = mode value = faction }
+    field = { name = descending value = no }
+    field = { name = output value = diplomacy.countries.faction.ascending }
+} } item = { object = {
+    field = { name = mode value = faction }
+    field = { name = descending value = yes }
+    field = { name = output value = diplomacy.countries.faction.descending }
+} } item = { object = {
+    field = { name = mode value = continent }
+    field = { name = descending value = no }
+    field = { name = output value = diplomacy.countries.continent.ascending }
+} } item = { object = {
+    field = { name = mode value = continent }
+    field = { name = descending value = yes }
+    field = { name = output value = diplomacy.countries.continent.descending }
+} } } } name = country_view where = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = country_view } key = value value_kind = object } } key = mode value_kind = string } } op = eq right = { input = mode } } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = country_view } key = value value_kind = object } } key = descending value_kind = boolean } } op = eq right = { input = descending } } } } } } reduce = require_one missing = fault value = { object_get = { object = { object_get = { object = { scope_value = country_view } key = value value_kind = object } } key = output value_kind = string } } } }
+        }
+    }
+    content = {
+        input = { query = licence.serial_plus_value name = current data = licence.draft.serial }
+        input = { query = licence.serial_minus_value name = current data = licence.draft.serial }
+        input = { query = licence.paralell_plus_value name = current data = licence.draft.parallel }
+        input = { query = licence.paralell_minus_value name = current data = licence.draft.parallel }
+        input = { query = licence.price_less_value name = current data = licence.draft.price_place }
+        input = { query = licence.price_more_value name = current data = licence.draft.price_place }
+        input = { query = diplomacy.country_view name = mode data = dip.filter.mode }
+        input = { query = diplomacy.country_view name = descending data = dip.country.descending }
+    }
+}
+

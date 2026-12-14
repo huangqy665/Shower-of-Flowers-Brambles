@@ -1,0 +1,43 @@
+presentation_asset = {
+    name = dillen.assembly.statistics.text_queries
+    kind = gui_query_binding
+    properties = { subject_role = country }
+    queries = {
+        query = {
+            name = swm.text_ready subject = entity subject_type = dillen.country result = expression cardinality = zero_or_one missing = skip
+            scopes = { scope = { root = subject name = subject } }
+            expression = 1
+        }
+        query = {
+            name = swm.text_counts subject = world result = expression cardinality = exactly_one missing = skip
+            context_input = { name = opponents kind = list list_element_kind = object }
+            context_input = { name = selected kind = list list_element_kind = reference }
+            scopes = { scope = { root = collection name = text_frame collection = { list = { item = 0 } } } }
+            expression = { object = {
+                field = { name = opponents value = { aggregate = { scope = { root = collection name = opponent collection = { input = opponents } } reduce = count missing = fault } } }
+                field = { name = selected value = { aggregate = { scope = { root = collection name = selection collection = { input = selected } } reduce = count missing = fault } } }
+            } }
+        }
+        query = {
+            name = swm.text_latest_owned subject = entity subject_type = dillen.country result = expression cardinality = zero_or_one missing = skip
+            context_input = { name = latest kind = object }
+            scopes = {
+                scope = { root = subject name = subject }
+                scope = { root = named context = subject where = { compare = {
+                    left = { scope_value = subject } op = eq
+                    right = { object_get = { object = { input = latest } key = "id" value_kind = reference reference_kind = entity reference_type = dillen.country } }
+                } } }
+            }
+            expression = 1
+        }
+    }
+    content = {
+        projection = { query = swm.text_counts
+            field = { name = opponents path = opponents }
+            field = { name = selected path = selected }
+        }
+        input = { query = swm.text_counts name = opponents list = listbox_countries }
+        input = { query = swm.text_counts name = selected data = swm.selection }
+        input = { query = swm.text_latest_owned name = latest data = swm.latest_convoy }
+    }
+}

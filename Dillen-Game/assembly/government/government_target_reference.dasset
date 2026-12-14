@@ -1,0 +1,88 @@
+presentation_asset = {
+    name = dillen.assembly.government.target_reference
+    kind = gui_query_binding
+    properties = { subject_role = government_target }
+    queries = {
+        query = {
+            name = gov.effective_target
+            subject = entity
+            subject_type = dillen.country
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            scopes = { scope = { root = subject name = subject required_entity_type = dillen.country } }
+            expression = {
+                object = {
+                    field = { name = country value = { scope_value = subject } }
+                    field = { name = tag value = { field = { source = component component = dillen.country.identity name = source_tag context = subject } } }
+                }
+            }
+        }
+        query = {
+            name = gov.intel_ic
+            subject = entity
+            subject_type = dillen.country
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            context_input = { name = target_tag kind = string }
+            context_input = { name = level_milli kind = integer }
+            context_input = { name = page kind = string }
+            scopes = {
+                scope = {
+                    root = subject name = subject required_entity_type = dillen.country
+                    where = { and = {
+                        predicate = { compare = { left = { input = page } op = eq right = intelligence } }
+                        predicate = { compare = { left = { input = level_milli } op = gte right = 1000 } }
+                        predicate = { compare = { left = { field = { source = component component = dillen.country.identity name = source_tag context = subject } } op = eq right = { input = target_tag } } }
+                    } }
+                }
+                scope = {
+                    root = named name = capacity context = subject
+                    where = { and = {
+                        predicate = { compare = { left = { field = { source = component component = dillen.country.daily name = base_ic_known context = subject } } op = eq right = yes } }
+                        predicate = { compare = { left = { field = { source = component component = dillen.country.daily name = capacity_known context = subject } } op = eq right = yes } }
+                        predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.daily name = economy_readings context = subject } } key = ic_wasted value_kind = integer default = -1 } } op = gte right = 0 } }
+                    } }
+                }
+                scope = { root = named name = current_day context = subject where = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.daily name = economy_readings context = subject } } key = day value_kind = integer default = -1 } } op = eq right = { floor = { binary = { left = { aggregate = { scope = { root = component_owners type = dillen.world.clock name = eco_clock } reduce = require_one missing = fault value = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = eco_clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = eco_clock } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = eco_clock } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = eco_clock } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = eco_clock } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = eco_clock } } } } } } op = div right = { aggregate = { scope = { root = component_owners type = dillen.world.clock name = eco_clock } reduce = require_one missing = fault value = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = eco_clock } } } } } } } } } } } }
+            }
+            expression = { object = {
+                    field = { name = wasted value = { object_get = { object = { field = { source = component component = dillen.country.daily name = economy_readings context = subject } } key = ic_wasted value_kind = integer } } }
+                    field = { name = base value = { field = { source = component component = dillen.country.daily name = base_ic context = subject } } }
+                    field = { name = total value = { field = { source = component component = dillen.country.daily name = available_ic context = subject } } }
+            } }
+        }
+        query = {
+            name = gov.target_reference
+            subject = entity
+            subject_type = dillen.country
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            context_input = { name = page kind = string }
+            scopes = {
+                scope = {
+                    root = subject
+                    name = subject
+                    required_entity_type = dillen.country
+                    where = { compare = { left = { input = page } op = eq right = intelligence } }
+                }
+            }
+            expression = { scope_value = subject }
+        }
+    }
+    content = {
+        projection = { query = gov.effective_target field = { name = tag path = tag } field = { name = country path = country } }
+        input = { query = gov.target_reference name = page data = gov.page }
+        input = { query = gov.intel_ic name = target_tag data = gov.effective_target.tag }
+        input = { query = gov.intel_ic name = level_milli data = gov.intel.level_milli }
+        input = { query = gov.intel_ic name = page data = gov.page }
+        projection = {
+            query = gov.intel_ic
+            field = { name = wasted path = wasted }
+            field = { name = base path = base }
+            field = { name = total path = total }
+        }
+    }
+}

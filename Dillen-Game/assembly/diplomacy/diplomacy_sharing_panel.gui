@@ -1,0 +1,21 @@
+guiBindings = {
+    windowBinding = {
+        name = ShareTechnologyDialog
+        visibleWhen = "app.panel == 'diplomacy' && sharing.open"
+        widgetBinding = { name = Title localizationKey = SHARE_TECHTITLE }
+        widgetBinding = { name = Description textSource = sharing.panel.description localized = no }
+        widgetBinding = { name = LeftShield spriteSource = sharing.panel.left visibleWhen = sharing.panel.left.available }
+        widgetBinding = { name = RightShield spriteSource = dip.flag visibleWhen = dip.flag.available }
+        widgetBinding = { name = tech_list dataSource = diplomacy.dialog.sharing_list itemTemplate = share_tech_category_entry wholeRows = yes }
+        widgetBinding = { name = AgreeButton localizationKey = ACCEPT enabledWhen = "sharing.chosen && diplomacy.sharing.menu.share_enabled && sharing.panel.choice.available && sharing.panel.choice.allowed" onClick = diplomacy.sharing_panel.accept }
+        widgetBinding = { name = DeclineButton localizationKey = DECLINE onClick = sharing.decline }
+    }
+    windowBinding = {
+        name = share_tech_category_entry
+        widgetBinding = { name = select_frame frameSource = item.sharing.panel.frame onClick = diplomacy.sharing_panel.choose }
+        widgetBinding = { name = tech_icon spriteSource = item.sharing.panel.icon visibleWhen = item.sharing.panel.icon.available onClick = diplomacy.sharing_panel.choose }
+        widgetBinding = { name = info textSource = item.sharing.panel.theory localized = no wrap = no onClick = diplomacy.sharing_panel.choose }
+        widgetBinding = { name = our_ability textSource = item.sharing.panel.ours localized = no onClick = diplomacy.sharing_panel.choose }
+        widgetBinding = { name = their_ability textSource = item.sharing.panel.theirs localized = no onClick = diplomacy.sharing_panel.choose }
+    }
+}

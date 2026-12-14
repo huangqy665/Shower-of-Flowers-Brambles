@@ -1,0 +1,78 @@
+presentation_asset = {
+    name = dillen.assembly.diplomacy.notices_text
+    kind = gui_text_binding
+    content = {
+        text = { name = goods.crude_oil list = notices.trade key = PW_CRUDE_OIL }
+        text = { name = goods.fuel list = notices.trade key = PW_FUEL }
+        text = { name = goods.supplies list = notices.trade key = PW_SUPPLIES }
+        text = { name = goods.metal list = notices.trade key = PW_METAL }
+        text = { name = goods.rare_materials list = notices.trade key = PW_RM }
+        text = { name = goods.energy list = notices.trade key = PW_ENERGY }
+        text = { name = goods.money list = notices.trade key = PW_MONEY }
+        format = { name = from.crude_oil.text list = notices.trade source = from.crude_oil precision = 2 rounding = truncate suffix_source = goods.crude_oil variant = { condition = "from.crude_oil == 0" text = "" suffix = "" } }
+        format = { name = from.fuel.text list = notices.trade source = from.fuel precision = 2 rounding = truncate suffix_source = goods.fuel variant = { condition = "from.fuel == 0" text = "" suffix = "" } }
+        format = { name = from.supplies.text list = notices.trade source = from.supplies precision = 2 rounding = truncate suffix_source = goods.supplies variant = { condition = "from.supplies == 0" text = "" suffix = "" } }
+        format = { name = from.metal.text list = notices.trade source = from.metal precision = 2 rounding = truncate suffix_source = goods.metal variant = { condition = "from.metal == 0" text = "" suffix = "" } }
+        format = { name = from.rare_materials.text list = notices.trade source = from.rare_materials precision = 2 rounding = truncate suffix_source = goods.rare_materials variant = { condition = "from.rare_materials == 0" text = "" suffix = "" } }
+        format = { name = from.energy.text list = notices.trade source = from.energy precision = 2 rounding = truncate suffix_source = goods.energy variant = { condition = "from.energy == 0" text = "" suffix = "" } }
+        format = { name = from.money.text list = notices.trade source = from.money precision = 2 rounding = truncate suffix_source = goods.money variant = { condition = "from.money == 0" text = "" suffix = "" } }
+        join = { name = goods.from list = notices.trade separator = ", "
+            part = { source = from.crude_oil.text optional = yes }
+            part = { source = from.fuel.text optional = yes }
+            part = { source = from.supplies.text optional = yes }
+            part = { source = from.metal.text optional = yes }
+            part = { source = from.rare_materials.text optional = yes }
+            part = { source = from.energy.text optional = yes }
+            part = { source = from.money.text optional = yes }
+        }
+        join = { name = notice.from list = notices.rows source_list = notices.trade field = goods.from match_field = receipt separator = "" }
+        format = { name = to.crude_oil.text list = notices.trade source = to.crude_oil precision = 2 rounding = truncate suffix_source = goods.crude_oil variant = { condition = "to.crude_oil == 0" text = "" suffix = "" } }
+        format = { name = to.fuel.text list = notices.trade source = to.fuel precision = 2 rounding = truncate suffix_source = goods.fuel variant = { condition = "to.fuel == 0" text = "" suffix = "" } }
+        format = { name = to.supplies.text list = notices.trade source = to.supplies precision = 2 rounding = truncate suffix_source = goods.supplies variant = { condition = "to.supplies == 0" text = "" suffix = "" } }
+        format = { name = to.metal.text list = notices.trade source = to.metal precision = 2 rounding = truncate suffix_source = goods.metal variant = { condition = "to.metal == 0" text = "" suffix = "" } }
+        format = { name = to.rare_materials.text list = notices.trade source = to.rare_materials precision = 2 rounding = truncate suffix_source = goods.rare_materials variant = { condition = "to.rare_materials == 0" text = "" suffix = "" } }
+        format = { name = to.energy.text list = notices.trade source = to.energy precision = 2 rounding = truncate suffix_source = goods.energy variant = { condition = "to.energy == 0" text = "" suffix = "" } }
+        format = { name = to.money.text list = notices.trade source = to.money precision = 2 rounding = truncate suffix_source = goods.money variant = { condition = "to.money == 0" text = "" suffix = "" } }
+        join = { name = goods.to list = notices.trade separator = ", "
+            part = { source = to.crude_oil.text optional = yes }
+            part = { source = to.fuel.text optional = yes }
+            part = { source = to.supplies.text optional = yes }
+            part = { source = to.metal.text optional = yes }
+            part = { source = to.rare_materials.text optional = yes }
+            part = { source = to.energy.text optional = yes }
+            part = { source = to.money.text optional = yes }
+        }
+        join = { name = notice.to list = notices.rows source_list = notices.trade field = goods.to match_field = receipt separator = "" }
+        text = { name = faction_name list = notices.factions key_source = faction_key fallback_source = faction_key }
+        join = { name = notice.faction list = notices.rows source_list = notices.factions field = faction_name match_field = receipt separator = "" }
+        text = { name = notice.sender list = notices.rows key_source = tag fallback_source = tag }
+        text = { name = notice.target list = notices.rows key_source = target fallback_source = target }
+        text = { name = notice.title list = notices.rows key_source = title_key }
+        text = { name = notice.unit_type list = notices.rows key_source = type_key fallback_source = type_key }
+        format = { name = notice.count list = notices.rows source = amount precision = 0 }
+        format = { name = notice.fee list = notices.rows source = fee precision = 2 rounding = truncate }
+        format = { name = notice.province_key list = notices.rows source = location prefix = PROV precision = 0 variant = { condition = "location == 0" text = "" prefix = "" } }
+        text = { name = notice.province list = notices.rows key_source = notice.province_key }
+        text = { name = notice.settlement list = notices.rows key = PEACENONE }
+        text = {
+            name = notice.body list = notices.rows key_source = body_key
+            token = { name = ACTOR source = notice.sender }
+            token = { name = COUNTRY source = notice.sender }
+            token = { name = LIST source = notice.target }
+            token = { name = FACTION source = notice.faction }
+            token = { name = RESULT source = notice.settlement }
+            token = { name = UNIT source = formation }
+            token = { name = NUM source = notice.count }
+            token = { name = TYPE source = notice.unit_type }
+            token = { name = PROV source = notice.province }
+            token = { name = CASH source = notice.fee }
+            token = { name = FROM source = notice.from }
+            token = { name = TO source = notice.to }
+        }
+        join = { name = notice.heading list = notices.rows separator = " · " part = { source = notice.sender } part = { source = notice.title } }
+        join = { name = notice.tip list = notices.rows separator = "\n" part = { source = notice.heading } part = { source = notice.body optional = yes } }
+        join = { name = notice.dialog.title source_list = notices.shown field = notice.heading separator = "" }
+        join = { name = notice.dialog.tag source_list = notices.shown field = tag separator = "" }
+        join = { name = notice.dialog.body source_list = notices.shown field = notice.body separator = "" }
+    }
+}

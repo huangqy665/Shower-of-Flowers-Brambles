@@ -1,0 +1,15 @@
+presentation_asset = {
+    name = dillen.assembly.province.edge_data kind = gui_binary_table
+    properties = {
+        name = province.edge_records
+        source = Dillen-Game/map/source/cache/adjacencies.bin
+        digest = eb8c3118d2c6d6d76d2848013ac947da53e3072d252b71989ffdf0e5d18cf3f8
+        format = counted_u32le_records
+        group_source = province.selected_source_id
+        record_size = 20 max_rows = 1024 max_groups = 20000 max_bytes = 33554432
+    }
+    content = {
+        field = { name = type offset = 0 type = u32 }
+        field = { name = target offset = 4 type = u32 }
+    }
+}

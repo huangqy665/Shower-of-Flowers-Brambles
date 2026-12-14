@@ -1,0 +1,13 @@
+presentation_asset = {
+    name = dillen.assembly.diplomacy.dialog_subjects
+    kind = gui_subject_binding
+    content = {
+        subject = { name = diplomacy_exp_receipt query = diplomacy.receipts.expedition field = receipt row_source = dip.offer.row_id }
+        subject = { name = diplomacy_panel_player query = diplomacy.dialog.panel_player }
+        subject = { name = diplomacy_dialog_target query = diplomacy.dialog.targets field = country row_source = dip.dialog.target_id }
+        subject = { name = diplomacy_preview_target query = diplomacy.dialog.preview_owner }
+        subject = { name = diplomacy_exp_pick query = diplomacy.dialog.exp_units field = unit row_source = exp.selected_id }
+        subject = { name = diplomacy_licence_design query = diplomacy.licence.candidates field = design row_source = licence.selected_id }
+        subject = { name = diplomacy_licence_reply query = diplomacy.dialog.licence_inbox field = receipt row_source = licence.receipt_id }
+    }
+}

@@ -1,0 +1,125 @@
+presentation_asset = {
+    name = dillen.assembly.statistics.audit_results
+    kind = gui_query_binding
+    queries = {
+        query = {
+            name = statistics.audit.country_errors subject = world result = expression cardinality = many missing = skip
+            context_input = { name = countries kind = list list_element_kind = object } context_input = { name = provinces kind = list list_element_kind = object }
+            scopes = {
+                scope = { root = collection name = audit_row collection = { input = countries } }
+                scope = { root = collection name = issue collection = { list = { item = { object = { field = { name = applies value = { aggregate = { scope = { root = collection name = flag_value collection = { list = { item = 1 } } where = { or = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = audit_row } key = "value" value_kind = object } } key = "identity_known" value_kind = integer } } op = eq right = 0 } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = audit_row } key = "value" value_kind = object } } key = "identity_ordinal" value_kind = integer } } op = gt right = 0 } } } } } reduce = count missing = fault } } } field = { name = prefix value = "country identity missing/duplicated: " } field = { name = suffix value = "" } } } item = { object = { field = { name = applies value = { aggregate = { scope = { root = collection name = flag_value collection = { list = { item = 1 } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = audit_row } key = "value" value_kind = object } } key = "lifecycle_error" value_kind = integer } } op = eq right = 1 } } } reduce = count missing = fault } } } field = { name = prefix value = "" } field = { name = suffix value = ": active != (owned or exile)" } } } item = { object = { field = { name = applies value = { aggregate = { scope = { root = collection name = flag_value collection = { list = { item = 1 } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = audit_row } key = "value" value_kind = object } } key = "capitals" value_kind = integer } } op = gt right = 1 } } } reduce = count missing = fault } } } field = { name = prefix value = "" } field = { name = suffix value = ": multiple declared capitals" } } } } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = issue } key = "value" value_kind = object } } key = "applies" value_kind = integer } } op = eq right = 1 } } }
+            }
+            expression = { object = { field = { name = id value = { binary = { left = { binary = { left = 0 op = add right = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = audit_row } key = "value" value_kind = object } } key = "audit_order" value_kind = integer } } op = mul right = 3 } } } } op = add right = { binary = { left = { object_get = { object = { scope_value = issue } key = "key" value_kind = integer } } op = add right = 1 } } } } } field = { name = identity value = { object_get = { object = { object_get = { object = { scope_value = audit_row } key = "value" value_kind = object } } key = "normalized_name" value_kind = string } } } field = { name = prefix value = { object_get = { object = { object_get = { object = { scope_value = issue } key = "value" value_kind = object } } key = "prefix" value_kind = string } } } field = { name = suffix value = { object_get = { object = { object_get = { object = { scope_value = issue } key = "value" value_kind = object } } key = "suffix" value_kind = string } } } field = { name = origin value = "" } } }
+        }
+        query = {
+            name = statistics.audit.province_errors subject = world result = expression cardinality = many missing = skip
+            context_input = { name = countries kind = list list_element_kind = object } context_input = { name = provinces kind = list list_element_kind = object }
+            scopes = {
+                scope = { root = collection name = audit_row collection = { input = provinces } }
+                scope = { root = collection name = issue collection = { list = { item = { object = { field = { name = applies value = { aggregate = { scope = { root = collection name = flag_value collection = { list = { item = 1 } } where = { or = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = audit_row } key = "value" value_kind = object } } key = "identity_valid" value_kind = integer } } op = eq right = 0 } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = audit_row } key = "value" value_kind = object } } key = "identity_ordinal" value_kind = integer } } op = gt right = 0 } } } } } reduce = count missing = fault } } } field = { name = prefix value = "province identity missing/duplicated: " } field = { name = suffix value = "" } } } item = { object = { field = { name = applies value = { aggregate = { scope = { root = collection name = flag_value collection = { list = { item = 1 } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = audit_row } key = "value" value_kind = object } } key = "owners" value_kind = integer } } op = gt right = 1 } } } reduce = count missing = fault } } } field = { name = prefix value = "" } field = { name = suffix value = ": multiple owners" } } } item = { object = { field = { name = applies value = { aggregate = { scope = { root = collection name = flag_value collection = { list = { item = 1 } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = audit_row } key = "value" value_kind = object } } key = "controllers" value_kind = integer } } op = gt right = 1 } } } reduce = count missing = fault } } } field = { name = prefix value = "" } field = { name = suffix value = ": multiple controllers" } } } } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = issue } key = "value" value_kind = object } } key = "applies" value_kind = integer } } op = eq right = 1 } } }
+            }
+            expression = { object = { field = { name = id value = { binary = { left = { binary = { left = { binary = { left = { aggregate = { scope = { root = collection name = country_count collection = { input = countries } } reduce = count missing = fault } } op = mul right = 3 } } op = add right = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = audit_row } key = "value" value_kind = object } } key = "audit_order" value_kind = integer } } op = mul right = 3 } } } } op = add right = { binary = { left = { object_get = { object = { scope_value = issue } key = "key" value_kind = integer } } op = add right = 1 } } } } } field = { name = identity value = { object_get = { object = { object_get = { object = { scope_value = audit_row } key = "value" value_kind = object } } key = "normalized_name" value_kind = string } } } field = { name = prefix value = { object_get = { object = { object_get = { object = { scope_value = issue } key = "value" value_kind = object } } key = "prefix" value_kind = string } } } field = { name = suffix value = { object_get = { object = { object_get = { object = { scope_value = issue } key = "value" value_kind = object } } key = "suffix" value_kind = string } } } field = { name = origin value = "" } } }
+        }
+        query = {
+            name = statistics.audit.country_gaps subject = world result = expression cardinality = many missing = skip
+            context_input = { name = countries kind = list list_element_kind = object } context_input = { name = provinces kind = list list_element_kind = object }
+            scopes = {
+                scope = { root = collection name = audit_row collection = { input = countries } }
+                scope = { root = collection name = issue collection = { list = { item = { object = { field = { name = applies value = { aggregate = { scope = { root = collection name = flag_value collection = { list = { item = 1 } } where = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = audit_row } key = "value" value_kind = object } } key = "active" value_kind = integer } } op = eq right = 1 } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = audit_row } key = "value" value_kind = object } } key = "capitals" value_kind = integer } } op = eq right = 0 } } } } } reduce = count missing = fault } } } field = { name = suffix value = ": capital missing; " } } } item = { object = { field = { name = applies value = { aggregate = { scope = { root = collection name = flag_value collection = { list = { item = 1 } } where = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = audit_row } key = "value" value_kind = object } } key = "active" value_kind = integer } } op = eq right = 1 } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = audit_row } key = "value" value_kind = object } } key = "capitals" value_kind = integer } } op = eq right = 1 } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = audit_row } key = "value" value_kind = object } } key = "owned_capital" value_kind = integer } } op = eq right = 0 } } } } } reduce = count missing = fault } } } field = { name = suffix value = ": declared capital not owned; awaiting eligible relocation; " } } } } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = issue } key = "value" value_kind = object } } key = "applies" value_kind = integer } } op = eq right = 1 } } }
+            }
+            expression = { object = { field = { name = id value = { binary = { left = { binary = { left = 0 op = add right = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = audit_row } key = "value" value_kind = object } } key = "audit_order" value_kind = integer } } op = mul right = 2 } } } } op = add right = { binary = { left = { object_get = { object = { scope_value = issue } key = "key" value_kind = integer } } op = add right = 1 } } } } } field = { name = identity value = { object_get = { object = { object_get = { object = { scope_value = audit_row } key = "value" value_kind = object } } key = "normalized_name" value_kind = string } } } field = { name = prefix value = "" } field = { name = suffix value = { object_get = { object = { object_get = { object = { scope_value = issue } key = "value" value_kind = object } } key = "suffix" value_kind = string } } } field = { name = origin value = { object_get = { object = { object_get = { object = { scope_value = audit_row } key = "value" value_kind = object } } key = "origin_text" value_kind = string } } } } }
+        }
+        query = {
+            name = statistics.audit.province_gaps subject = world result = expression cardinality = many missing = skip
+            context_input = { name = countries kind = list list_element_kind = object } context_input = { name = provinces kind = list list_element_kind = object }
+            scopes = {
+                scope = { root = collection name = audit_row collection = { input = provinces } }
+                scope = { root = collection name = issue collection = { list = { item = { object = { field = { name = applies value = { aggregate = { scope = { root = collection name = flag_value collection = { list = { item = 1 } } where = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = audit_row } key = "value" value_kind = object } } key = "owners" value_kind = integer } } op = eq right = 0 } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = audit_row } key = "value" value_kind = object } } key = "controllers" value_kind = integer } } op = gt right = 0 } } } } } reduce = count missing = fault } } } field = { name = suffix value = ": controller without owner; " } } } } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = issue } key = "value" value_kind = object } } key = "applies" value_kind = integer } } op = eq right = 1 } } }
+            }
+            expression = { object = { field = { name = id value = { binary = { left = { binary = { left = { binary = { left = { aggregate = { scope = { root = collection name = country_count collection = { input = countries } } reduce = count missing = fault } } op = mul right = 2 } } op = add right = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = audit_row } key = "value" value_kind = object } } key = "audit_order" value_kind = integer } } op = mul right = 1 } } } } op = add right = { binary = { left = { object_get = { object = { scope_value = issue } key = "key" value_kind = integer } } op = add right = 1 } } } } } field = { name = identity value = { object_get = { object = { object_get = { object = { scope_value = audit_row } key = "value" value_kind = object } } key = "normalized_name" value_kind = string } } } field = { name = prefix value = "" } field = { name = suffix value = { object_get = { object = { object_get = { object = { scope_value = issue } key = "value" value_kind = object } } key = "suffix" value_kind = string } } } field = { name = origin value = { object_get = { object = { object_get = { object = { scope_value = audit_row } key = "value" value_kind = object } } key = "origin_text" value_kind = string } } } } }
+        }
+        query = {
+            name = statistics.audit.errors subject = world result = expression cardinality = many missing = skip
+            context_input = { name = country_errors kind = list list_element_kind = object } context_input = { name = province_errors kind = list list_element_kind = object }
+            scopes = {
+                scope = { root = collection name = issue_group collection = { list = { item = { input = country_errors } item = { input = province_errors } } } }
+                scope = { root = collection name = issue_row collection = { object_get = { object = { scope_value = issue_group } key = "value" value_kind = list } } }
+            }
+            expression = { object = { field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = issue_row } key = "value" value_kind = object } } key = "id" value_kind = integer } } } field = { name = identity value = { object_get = { object = { object_get = { object = { scope_value = issue_row } key = "value" value_kind = object } } key = "identity" value_kind = string } } } field = { name = prefix value = { object_get = { object = { object_get = { object = { scope_value = issue_row } key = "value" value_kind = object } } key = "prefix" value_kind = string } } } field = { name = suffix value = { object_get = { object = { object_get = { object = { scope_value = issue_row } key = "value" value_kind = object } } key = "suffix" value_kind = string } } } field = { name = origin value = { object_get = { object = { object_get = { object = { scope_value = issue_row } key = "value" value_kind = object } } key = "origin" value_kind = string } } } } }
+        }
+        query = {
+            name = statistics.audit.gaps subject = world result = expression cardinality = many missing = skip
+            context_input = { name = country_gaps kind = list list_element_kind = object } context_input = { name = province_gaps kind = list list_element_kind = object }
+            scopes = {
+                scope = { root = collection name = issue_group collection = { list = { item = { input = country_gaps } item = { input = province_gaps } } } }
+                scope = { root = collection name = issue_row collection = { object_get = { object = { scope_value = issue_group } key = "value" value_kind = list } } }
+            }
+            expression = { object = { field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = issue_row } key = "value" value_kind = object } } key = "id" value_kind = integer } } } field = { name = identity value = { object_get = { object = { object_get = { object = { scope_value = issue_row } key = "value" value_kind = object } } key = "identity" value_kind = string } } } field = { name = prefix value = { object_get = { object = { object_get = { object = { scope_value = issue_row } key = "value" value_kind = object } } key = "prefix" value_kind = string } } } field = { name = suffix value = { object_get = { object = { object_get = { object = { scope_value = issue_row } key = "value" value_kind = object } } key = "suffix" value_kind = string } } } field = { name = origin value = { object_get = { object = { object_get = { object = { scope_value = issue_row } key = "value" value_kind = object } } key = "origin" value_kind = string } } } } }
+        }
+        query = {
+            name = statistics.audit.counts subject = world result = expression cardinality = exactly_one missing = skip
+            context_input = { name = countries kind = list list_element_kind = object } context_input = { name = provinces kind = list list_element_kind = object } context_input = { name = errors kind = list list_element_kind = object } context_input = { name = gaps kind = list list_element_kind = object }
+            expression = { object = { field = { name = countries value = { aggregate = { scope = { root = collection name = country collection = { input = countries } } reduce = count missing = fault } } } field = { name = provinces value = { aggregate = { scope = { root = collection name = province collection = { input = provinces } } reduce = count missing = fault } } } field = { name = active value = { aggregate = { scope = { root = collection name = country collection = { input = countries } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = country } key = "value" value_kind = object } } key = "active" value_kind = integer } } op = eq right = 1 } } } reduce = count missing = fault } } } field = { name = inactive value = { aggregate = { scope = { root = collection name = country collection = { input = countries } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = country } key = "value" value_kind = object } } key = "active" value_kind = integer } } op = eq right = 0 } } } reduce = count missing = fault } } } field = { name = errors value = { aggregate = { scope = { root = collection name = error collection = { input = errors } } reduce = count missing = fault } } } field = { name = gaps value = { aggregate = { scope = { root = collection name = gap collection = { input = gaps } } reduce = count missing = fault } } } } }
+        }
+    }
+    content = {
+        projection = { query = statistics.audit.country_errors rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = identity path = identity }
+            field = { name = prefix path = prefix }
+            field = { name = suffix path = suffix }
+            field = { name = origin path = origin }
+        }
+        projection = { query = statistics.audit.province_errors rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = identity path = identity }
+            field = { name = prefix path = prefix }
+            field = { name = suffix path = suffix }
+            field = { name = origin path = origin }
+        }
+        projection = { query = statistics.audit.country_gaps rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = identity path = identity }
+            field = { name = prefix path = prefix }
+            field = { name = suffix path = suffix }
+            field = { name = origin path = origin }
+        }
+        projection = { query = statistics.audit.province_gaps rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = identity path = identity }
+            field = { name = prefix path = prefix }
+            field = { name = suffix path = suffix }
+            field = { name = origin path = origin }
+        }
+        projection = { query = statistics.audit.errors rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = identity path = identity }
+            field = { name = prefix path = prefix }
+            field = { name = suffix path = suffix }
+            field = { name = origin path = origin }
+        }
+        projection = { query = statistics.audit.gaps rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = identity path = identity }
+            field = { name = prefix path = prefix }
+            field = { name = suffix path = suffix }
+            field = { name = origin path = origin }
+        }
+        projection = { query = statistics.audit.counts
+            field = { name = countries path = countries }
+            field = { name = provinces path = provinces }
+            field = { name = active path = active }
+            field = { name = inactive path = inactive }
+            field = { name = errors path = errors }
+            field = { name = gaps path = gaps }
+        }
+        input = { name = countries list = statistics.audit.country_index }
+        input = { name = provinces list = statistics.audit.province_index }
+        input = { name = country_errors list = statistics.audit.country_errors }
+        input = { name = province_errors list = statistics.audit.province_errors }
+        input = { name = country_gaps list = statistics.audit.country_gaps }
+        input = { name = province_gaps list = statistics.audit.province_gaps }
+        input = { name = errors list = statistics.audit.errors }
+        input = { name = gaps list = statistics.audit.gaps }
+    }
+}

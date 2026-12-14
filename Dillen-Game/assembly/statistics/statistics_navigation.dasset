@@ -1,0 +1,25 @@
+presentation_asset = {
+    name = dillen.assembly.statistics.navigation
+    kind = gui_query_binding
+    queries = {
+        query = {
+            name = ledger.page subject = world result = expression cardinality = zero_or_one missing = skip
+            context_input = { name = page kind = integer }
+            expression = { binary = { left = { binary = { left = { input = page } op = sub right = { binary = { left = { floor = { binary = { left = { input = page } op = div right = 26 } } } op = mul right = 26 } } } } op = add right = 1 } }
+        }
+        query = {
+            name = ledger.next_page subject = world result = expression cardinality = zero_or_one missing = skip
+            context_input = { name = page kind = integer }
+            expression = { binary = { left = { binary = { left = { binary = { left = { input = page } op = sub right = { binary = { left = { floor = { binary = { left = { input = page } op = div right = 26 } } } op = mul right = 26 } } } } op = add right = 1 } } op = sub right = { binary = { left = { floor = { binary = { left = { binary = { left = { binary = { left = { input = page } op = sub right = { binary = { left = { floor = { binary = { left = { input = page } op = div right = 26 } } } op = mul right = 26 } } } } op = add right = 1 } } op = div right = 26 } } } op = mul right = 26 } } } }
+        }
+        query = {
+            name = ledger.previous_page subject = world result = expression cardinality = zero_or_one missing = skip
+            context_input = { name = page kind = integer }
+            expression = { binary = { left = { binary = { left = { binary = { left = { input = page } op = sub right = { binary = { left = { floor = { binary = { left = { input = page } op = div right = 26 } } } op = mul right = 26 } } } } op = add right = 25 } } op = sub right = { binary = { left = { floor = { binary = { left = { binary = { left = { binary = { left = { input = page } op = sub right = { binary = { left = { floor = { binary = { left = { input = page } op = div right = 26 } } } op = mul right = 26 } } } } op = add right = 25 } } op = div right = 26 } } } op = mul right = 26 } } } }
+        }
+    }
+    content = {
+
+        input = { name = page data = ledger.page_index }
+    }
+}

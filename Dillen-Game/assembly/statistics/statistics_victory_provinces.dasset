@@ -1,0 +1,92 @@
+presentation_asset = {
+    name = dillen.assembly.statistics.victory_provinces
+    kind = gui_query_binding
+    properties = { subject_role = country }
+    queries = {
+        query = {
+            name = ledger.vp_provinces subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip
+            scopes = {
+                scope = { root = subject name = subject }
+                scope = { root = entity_type name = province type = dillen.map.region where = { compare = { left = { decimal_member = { object = { field = { source = component component = dillen.map.base_values name = amounts context = province } } key = "points" } } op = gt right = 0 } } }
+            }
+            expression = { object = { field = { name = id value = { scope_value = province } } field = { name = province value = { field = { source = component component = dillen.map.geography name = source_id context = province } } } field = { name = points value = { decimal_member = { object = { field = { source = component component = dillen.map.base_values name = amounts context = province } } key = "points" } } } } }
+        }
+        query = {
+            name = ledger.vp_controllers subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip
+            scopes = {
+                scope = { root = subject name = subject }
+                scope = { root = entity_type name = province type = dillen.map.region where = { compare = { left = { decimal_member = { object = { field = { source = component component = dillen.map.base_values name = amounts context = province } } key = "points" } } op = gt right = 0 } } }
+            }
+            expression = { object = { field = { name = id value = { scope_value = province } } field = { name = controller value = { field = { source = component component = dillen.country.identity name = source_tag target = { aggregate = { scope = { root = named name = controller context = province steps = { relation = { type = dillen.country.controls_region direction = incoming } } } reduce = require_one missing = fault value = { scope_value = controller } } } } } } field = { name = text_selector value = 0 } } }
+        }
+        query = {
+            name = ledger.vp_factions subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip
+            scopes = {
+                scope = { root = subject name = subject }
+                scope = { root = entity_type name = faction type = dillen.faction }
+            }
+            expression = { object = { field = { name = id value = { scope_value = faction } } field = { name = faction value = { field = { source = component component = dillen.faction.identity name = identifier context = faction } } } field = { name = text_selector value = 0 } } }
+        }
+        query = {
+            name = ledger.vp_neutral subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip
+            scopes = {
+                scope = { root = subject name = subject }
+                scope = { root = entity_type name = province type = dillen.map.region where = { compare = { left = { decimal_member = { object = { field = { source = component component = dillen.map.base_values name = amounts context = province } } key = "points" } } op = gt right = 0 } } }
+                scope = { root = named name = controller context = province steps = { relation = { type = dillen.country.controls_region direction = incoming } } where = { compare = { left = { aggregate = { scope = { root = named name = candidate_controller context = province steps = { relation = { type = dillen.country.controls_region direction = incoming } } } reduce = count missing = fault } } op = eq right = 1 } } }
+                scope = { root = named context = controller  where = { compare = { left = { aggregate = { scope = { root = named name = membership context = controller steps = { relation = { type = dillen.country.in_faction direction = outgoing } } } reduce = count missing = fault } } op = ne right = 1 } } }
+            }
+            expression = { object = { field = { name = id value = { scope_value = province } } field = { name = points value = { decimal_member = { object = { field = { source = component component = dillen.map.base_values name = amounts context = province } } key = "points" } } } } }
+        }
+        query = {
+            name = ledger.vp_cells subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip
+            scopes = {
+                scope = { root = subject name = subject }
+                scope = { root = entity_type name = province type = dillen.map.region where = { compare = { left = { decimal_member = { object = { field = { source = component component = dillen.map.base_values name = amounts context = province } } key = "points" } } op = gt right = 0 } } }
+                scope = { root = named name = controller context = province steps = { relation = { type = dillen.country.controls_region direction = incoming } } where = { compare = { left = { aggregate = { scope = { root = named name = candidate_controller context = province steps = { relation = { type = dillen.country.controls_region direction = incoming } } } reduce = count missing = fault } } op = eq right = 1 } } }
+                scope = { root = named name = membership context = controller steps = { relation = { type = dillen.country.in_faction direction = outgoing } } where = { compare = { left = { aggregate = { scope = { root = named name = all_memberships context = controller steps = { relation = { type = dillen.country.in_faction direction = outgoing } } } reduce = count missing = fault } } op = eq right = 1 } } }
+            }
+            expression = { object = { field = { name = id value = { scope_value = province } } field = { name = row value = { scope_value = province } } field = { name = column value = { field = { source = component component = dillen.faction.identity name = identifier context = membership } } } field = { name = cell value = { decimal_member = { object = { field = { source = component component = dillen.map.base_values name = amounts context = province } } key = "points" } } } } }
+        }
+        query = {
+            name = ledger.columns.factions subject = world result = expression cardinality = many missing = skip
+            context_input = { name = factions kind = list }
+            scope = { root = collection name = faction_header collection = { input = factions } }
+            expression = { object = { field = { name = id value = { binary = { left = { object_get = { object = { scope_value = faction_header } key = "key" value_kind = integer } } op = add right = 5 } } } field = { name = key value = { object_get = { object = { object_get = { object = { scope_value = faction_header } key = "value" value_kind = object } } key = "faction" value_kind = string } } } field = { name = field value = { object_get = { object = { object_get = { object = { scope_value = faction_header } key = "value" value_kind = object } } key = "faction" value_kind = string } } } field = { name = text_selector value = 0 } field = { name = short value = 0 } } }
+        }
+    }
+    content = {
+        projection = { query = ledger.vp_provinces rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = province path = province }
+            field = { name = points path = points }
+        }
+        projection = { query = ledger.vp_controllers rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = controller.controller path = controller }
+            field = { name = controller.text_selector path = text_selector }
+        }
+        projection = { query = ledger.vp_factions rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = faction path = faction }
+            field = { name = text_selector path = text_selector }
+        }
+        projection = { query = ledger.vp_neutral rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = neutral.points path = points }
+        }
+        projection = { query = ledger.vp_cells rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = row path = row }
+            field = { name = column path = column }
+            field = { name = cell path = cell }
+        }
+        projection = { query = ledger.columns.factions rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = key path = key }
+            field = { name = field path = field }
+            field = { name = text_selector path = text_selector }
+            field = { name = short path = short }
+        }
+        input = { name = factions list = ledger.vp_factions }
+    }
+}

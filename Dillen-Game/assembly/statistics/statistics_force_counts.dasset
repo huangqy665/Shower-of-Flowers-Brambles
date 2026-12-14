@@ -1,0 +1,142 @@
+presentation_asset = {
+    name = dillen.assembly.statistics.force_counts
+    kind = gui_query_binding
+    properties = { subject_role = country }
+    queries = {
+        query = {
+            name = ledger.columns.2 subject = world result = expression cardinality = many missing = skip
+            scopes = {
+                scope = { root = static_definition_type name = definition definition_type = dillen.unit.definition where = { and = { predicate = { compare = { left = { field = { source = static_definition name = type target = { scope_value = definition } } } op = eq right = "land" } } predicate = { compare = { left = { object_get = { object = { definition_fields = { target = { scope_value = definition } key = is_buildable } } key = "is_buildable" value_kind = boolean default = yes } } op = eq right = yes } } predicate = { compare = { left = { field = { source = static_definition name = source_key target = { scope_value = definition } } } op = ne right = "" } } } } }
+            }
+            expression = { object = { field = { name = id value = { scope_value = definition } } field = { name = key value = { field = { source = static_definition name = source_key target = { scope_value = definition } } } } field = { name = text_selector value = 0 } } }
+        }
+        query = {
+            name = ledger.columns.3 subject = world result = expression cardinality = many missing = skip
+            scopes = {
+                scope = { root = static_definition_type name = definition definition_type = dillen.unit.definition where = { and = { predicate = { compare = { left = { field = { source = static_definition name = type target = { scope_value = definition } } } op = eq right = "naval" } } predicate = { compare = { left = { object_get = { object = { definition_fields = { target = { scope_value = definition } key = is_buildable } } key = "is_buildable" value_kind = boolean default = yes } } op = eq right = yes } } predicate = { compare = { left = { field = { source = static_definition name = source_key target = { scope_value = definition } } } op = ne right = "" } } } } }
+            }
+            expression = { object = { field = { name = id value = { scope_value = definition } } field = { name = key value = { field = { source = static_definition name = source_key target = { scope_value = definition } } } } field = { name = text_selector value = 0 } } }
+        }
+        query = {
+            name = ledger.columns.4 subject = world result = expression cardinality = many missing = skip
+            scopes = {
+                scope = { root = static_definition_type name = definition definition_type = dillen.unit.definition where = { and = { predicate = { compare = { left = { field = { source = static_definition name = type target = { scope_value = definition } } } op = eq right = "air" } } predicate = { compare = { left = { object_get = { object = { definition_fields = { target = { scope_value = definition } key = is_buildable } } key = "is_buildable" value_kind = boolean default = yes } } op = eq right = yes } } predicate = { compare = { left = { field = { source = static_definition name = source_key target = { scope_value = definition } } } op = ne right = "" } } } } }
+            }
+            expression = { object = { field = { name = id value = { scope_value = definition } } field = { name = key value = { field = { source = static_definition name = source_key target = { scope_value = definition } } } } field = { name = text_selector value = 0 } } }
+        }
+        query = {
+            name = ledger.force_frames subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip
+            context_input = { name = page kind = integer minimum_number = 0 maximum_number = 25 }
+            context_input = { name = columns2 kind = list list_element_kind = object }
+            context_input = { name = columns3 kind = list list_element_kind = object }
+            context_input = { name = columns4 kind = list list_element_kind = object }
+            context_input = { name = countries kind = list list_element_kind = object }
+            scopes = {
+                scope = { root = subject name = subject }
+                scope = { root = collection name = selected_branch collection = { list = { item = { object = { field = { name = page value = 2 } field = { name = kind value = "regiment" } field = { name = branch value = "land" } field = { name = columns value = { input = columns2 } } } } item = { object = { field = { name = page value = 3 } field = { name = kind value = "ship" } field = { name = branch value = "naval" } field = { name = columns value = { input = columns3 } } } } item = { object = { field = { name = page value = 4 } field = { name = kind value = "wing" } field = { name = branch value = "air" } field = { name = columns value = { input = columns4 } } } } } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = selected_branch } key = "value" value_kind = object } } key = "page" value_kind = integer } } op = eq right = { input = page } } } }
+                scope = { root = collection name = country_row collection = { input = countries } }
+                scope = { root = entity_type name = table_country type = dillen.country where = { compare = { left = { scope_value = table_country } op = eq right = { object_get = { object = { object_get = { object = { scope_value = country_row } key = "value" value_kind = object } } key = "id" value_kind = reference reference_kind = entity reference_type = dillen.country } } } } }
+                scope = { root = collection name = country_nodes collection = { list = { item = { object = { field = { name = nodes value = { aggregate = { scope = { root = named name = owned_force context = table_country steps = { relation = { type = dillen.country.force_node direction = outgoing } } where = { and = { predicate = { compare = { left = { aggregate = { scope = { root = named name = force_owner context = owned_force steps = { relation = { type = dillen.country.force_node direction = incoming } } where = { compare = { left = { aggregate = { scope = { root = named name = owner_count context = owned_force steps = { relation = { type = dillen.country.force_node direction = incoming } } } reduce = count missing = fault } } op = eq right = 1 } } } reduce = require_one missing = fault value = { scope_value = force_owner } } } op = eq right = { scope_value = table_country } } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = owned_force } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = selected_branch } key = "value" value_kind = object } } key = "kind" value_kind = string } } } } } } } reduce = collect missing = fault value = { scope_value = owned_force } } } } } } } } }
+                scope = { root = collection name = typed_nodes collection = { list = { item = { object = { field = { name = keys value = { aggregate = { scope = { root = collection name = owned_item collection = { object_get = { object = { object_get = { object = { scope_value = country_nodes } key = "value" value_kind = object } } key = "nodes" value_kind = list } } where = { and = { predicate = { compare = { left = { field = { source = static_definition name = type target = { object_get = { object = { field = { source = component component = dillen.force.node name = values target = { object_get = { object = { scope_value = owned_item } key = "value" value_kind = reference reference_kind = entity reference_type = dillen.force.node } } } } key = "type" value_kind = reference reference_kind = static_definition reference_type = dillen.unit.definition } } } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = selected_branch } key = "value" value_kind = object } } key = "branch" value_kind = string } } } } predicate = { compare = { left = { field = { source = static_definition name = source_key target = { object_get = { object = { field = { source = component component = dillen.force.node name = values target = { object_get = { object = { scope_value = owned_item } key = "value" value_kind = reference reference_kind = entity reference_type = dillen.force.node } } } } key = "type" value_kind = reference reference_kind = static_definition reference_type = dillen.unit.definition } } } } op = ne right = "" } } } } } reduce = collect missing = fault value = { field = { source = static_definition name = source_key target = { object_get = { object = { field = { source = component component = dillen.force.node name = values target = { object_get = { object = { scope_value = owned_item } key = "value" value_kind = reference reference_kind = entity reference_type = dillen.force.node } } } } key = "type" value_kind = reference reference_kind = static_definition reference_type = dillen.unit.definition } } } } } } } } } } } }
+            }
+            expression = { object = { field = { name = id value = { scope_value = table_country } } field = { name = country value = { field = { source = component component = dillen.country.identity name = source_tag context = table_country } } } field = { name = order value = { object_get = { object = { object_get = { object = { scope_value = country_row } key = "value" value_kind = object } } key = "order" value_kind = integer } } } field = { name = keys value = { object_get = { object = { object_get = { object = { scope_value = typed_nodes } key = "value" value_kind = object } } key = "keys" value_kind = list } } } field = { name = complete value = { aggregate = { scope = { root = collection name = complete_flag collection = { list = { item = 1 } } where = { and = { predicate = { compare = { left = { context_condition = { namespace = dillen.assembly.statistics identity = oob_assembled predicate = trigger subject = { scope_value = table_country } } } op = eq right = yes } } predicate = { compare = { left = { aggregate = { scope = { root = collection name = type_count collection = { object_get = { object = { object_get = { object = { scope_value = selected_branch } key = "value" value_kind = object } } key = "columns" value_kind = list } } } reduce = count missing = fault } } op = gt right = 0 } } predicate = { compare = { left = { aggregate = { scope = { root = collection name = typed_count collection = { object_get = { object = { object_get = { object = { scope_value = typed_nodes } key = "value" value_kind = object } } key = "keys" value_kind = list } } } reduce = count missing = fault } } op = eq right = { aggregate = { scope = { root = collection name = node_count collection = { object_get = { object = { object_get = { object = { scope_value = country_nodes } key = "value" value_kind = object } } key = "nodes" value_kind = list } } } reduce = count missing = fault } } } } } } } reduce = count missing = fault } } } } }
+        }
+        query = {
+            name = ledger.force_rows subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip
+            context_input = { name = frames kind = list list_element_kind = object }
+            scopes = {
+                scope = { root = subject name = subject }
+                scope = { root = collection name = country_frame collection = { input = frames } }
+            }
+            expression = { object = { field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = country_frame } key = "value" value_kind = object } } key = "id" value_kind = reference reference_kind = entity reference_type = dillen.country } } } field = { name = country value = { object_get = { object = { object_get = { object = { scope_value = country_frame } key = "value" value_kind = object } } key = "country" value_kind = string } } } field = { name = order value = { object_get = { object = { object_get = { object = { scope_value = country_frame } key = "value" value_kind = object } } key = "order" value_kind = integer } } } field = { name = text_selector value = 0 } } }
+        }
+        query = {
+            name = ledger.columns.forces subject = world result = expression cardinality = many missing = skip
+            context_input = { name = page kind = integer minimum_number = 0 maximum_number = 25 }
+            context_input = { name = columns2 kind = list list_element_kind = object }
+            context_input = { name = columns3 kind = list list_element_kind = object }
+            context_input = { name = columns4 kind = list list_element_kind = object }
+            scopes = {
+                scope = { root = collection name = selected_branch collection = { list = { item = { object = { field = { name = page value = 2 } field = { name = kind value = "regiment" } field = { name = branch value = "land" } field = { name = columns value = { input = columns2 } } } } item = { object = { field = { name = page value = 3 } field = { name = kind value = "ship" } field = { name = branch value = "naval" } field = { name = columns value = { input = columns3 } } } } item = { object = { field = { name = page value = 4 } field = { name = kind value = "wing" } field = { name = branch value = "air" } field = { name = columns value = { input = columns4 } } } } } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = selected_branch } key = "value" value_kind = object } } key = "page" value_kind = integer } } op = eq right = { input = page } } } }
+                scope = { root = collection name = column_group collection = { list = { item = { list = { item = { object = { field = { name = id value = 1 } field = { name = key value = "LEDGER_COUNTRY" } field = { name = field value = "text" } field = { name = short value = 0 } field = { name = text_selector value = 0 } } } } } item = { aggregate = { scope = { root = collection name = column collection = { object_get = { object = { object_get = { object = { scope_value = selected_branch } key = "value" value_kind = object } } key = "columns" value_kind = list } } } reduce = collect missing = fault value = { object = { field = { name = id value = { binary = { left = { aggregate = { scope = { root = collection name = previous_column collection = { object_get = { object = { object_get = { object = { scope_value = selected_branch } key = "value" value_kind = object } } key = "columns" value_kind = list } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = previous_column } key = "value" value_kind = object } } key = "key" value_kind = string } } op = lt right = { object_get = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "key" value_kind = string } } } } } reduce = count missing = fault } } op = add right = 2 } } } field = { name = key value = { object_get = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "key" value_kind = string } } } field = { name = field value = { object_get = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "key" value_kind = string } } } field = { name = short value = 1 } field = { name = text_selector value = 0 } } } } } item = { list = { item = { object = { field = { name = id value = { binary = { left = { aggregate = { scope = { root = collection name = total_column_count collection = { object_get = { object = { object_get = { object = { scope_value = selected_branch } key = "value" value_kind = object } } key = "columns" value_kind = list } } } reduce = count missing = fault } } op = add right = 2 } } } field = { name = key value = "LEDGER_TOTAL" } field = { name = field value = "total" } field = { name = short value = 0 } field = { name = text_selector value = 0 } } } } } } } }
+                scope = { root = collection name = table_header collection = { object_get = { object = { scope_value = column_group } key = "value" value_kind = list } } }
+            }
+            expression = { object_get = { object = { scope_value = table_header } key = "value" value_kind = object } }
+        }
+        query = {
+            name = ledger.force_cells subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip
+            context_input = { name = frames kind = list list_element_kind = object }
+            context_input = { name = headers kind = list list_element_kind = object }
+            scopes = {
+                scope = { root = subject name = subject }
+                scope = { root = collection name = country_frame collection = { input = frames } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = country_frame } key = "value" value_kind = object } } key = "complete" value_kind = integer } } op = eq right = 1 } } }
+                scope = { root = collection name = header collection = { input = headers } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = header } key = "value" value_kind = object } } key = "short" value_kind = integer } } op = eq right = 1 } } }
+            }
+            expression = { object = { field = { name = id value = { binary = { left = { binary = { left = { object_get = { object = { scope_value = country_frame } key = "key" value_kind = integer } } op = mul right = { aggregate = { scope = { root = collection name = header_count collection = { input = headers } } reduce = count missing = fault } } } } op = add right = { object_get = { object = { object_get = { object = { scope_value = header } key = "value" value_kind = object } } key = "id" value_kind = integer } } } } } field = { name = row value = { object_get = { object = { object_get = { object = { scope_value = country_frame } key = "value" value_kind = object } } key = "id" value_kind = reference reference_kind = entity reference_type = dillen.country } } } field = { name = column value = { object_get = { object = { object_get = { object = { scope_value = header } key = "value" value_kind = object } } key = "field" value_kind = string } } } field = { name = cell value = { aggregate = { scope = { root = collection name = unit_key collection = { object_get = { object = { object_get = { object = { scope_value = country_frame } key = "value" value_kind = object } } key = "keys" value_kind = list } } where = { compare = { left = { object_get = { object = { scope_value = unit_key } key = "value" value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = header } key = "value" value_kind = object } } key = "field" value_kind = string } } } } } reduce = count missing = fault } } } } }
+        }
+        query = {
+            name = ledger.force_totals subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip
+            context_input = { name = frames kind = list list_element_kind = object }
+            context_input = { name = headers kind = list list_element_kind = object }
+            scopes = {
+                scope = { root = subject name = subject }
+                scope = { root = collection name = country_frame collection = { input = frames } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = country_frame } key = "value" value_kind = object } } key = "complete" value_kind = integer } } op = eq right = 1 } } }
+            }
+            expression = { object = { field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = country_frame } key = "value" value_kind = object } } key = "id" value_kind = reference reference_kind = entity reference_type = dillen.country } } } field = { name = total value = { aggregate = { scope = { root = collection name = total_unit collection = { object_get = { object = { object_get = { object = { scope_value = country_frame } key = "value" value_kind = object } } key = "keys" value_kind = list } } where = { exists = { scope = { root = collection name = total_header collection = { input = headers } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = total_header } key = "value" value_kind = object } } key = "short" value_kind = integer } } op = eq right = 1 } } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = total_header } key = "value" value_kind = object } } key = "field" value_kind = string } } op = eq right = { object_get = { object = { scope_value = total_unit } key = "value" value_kind = string } } } } } } } reduce = count missing = fault } } } } }
+        }
+    }
+    content = {
+        projection = { query = ledger.columns.2 rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = key path = key }
+            field = { name = text_selector path = text_selector }
+        }
+        projection = { query = ledger.columns.3 rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = key path = key }
+            field = { name = text_selector path = text_selector }
+        }
+        projection = { query = ledger.columns.4 rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = key path = key }
+            field = { name = text_selector path = text_selector }
+        }
+        projection = { query = ledger.force_frames rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = country path = country }
+            field = { name = order path = order }
+            field = { name = keys path = keys }
+            field = { name = complete path = complete }
+        }
+        projection = { query = ledger.force_rows rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = country path = country }
+            field = { name = order path = order }
+            field = { name = text_selector path = text_selector }
+        }
+        projection = { query = ledger.columns.forces rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = key path = key }
+            field = { name = field path = field }
+            field = { name = short path = short }
+            field = { name = text_selector path = text_selector }
+        }
+        projection = { query = ledger.force_cells rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = row path = row }
+            field = { name = column path = column }
+            field = { name = cell path = cell }
+        }
+        projection = { query = ledger.force_totals rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = total path = total }
+        }
+        input = { name = page data = ledger.page_index }
+        input = { name = columns2 list = ledger.columns.2 }
+        input = { name = columns3 list = ledger.columns.3 }
+        input = { name = columns4 list = ledger.columns.4 }
+        input = { name = countries list = ledger.force_countries }
+        input = { name = frames list = ledger.force_frames }
+        input = { name = headers list = ledger.columns.forces }
+    }
+}

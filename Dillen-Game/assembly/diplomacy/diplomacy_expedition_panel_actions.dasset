@@ -1,0 +1,113 @@
+presentation_asset = {
+    name = dillen.assembly.diplomacy.expedition_panel_actions
+    kind = gui_action_binding
+    content = {
+        action = {
+            name = diplomacy.expedition_panel.open phase = click list = diploaction_list source_widget = button_diploaction
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && selected.available && diplomacy.assembly.selection.available && !dip.offer.open && !dip.trade.open && !dip.licence.open && !dip.war_choice.open && !exp.open && !sharing.open"
+            dispatch = {
+                case = { when = "item.dip.enabled && item.dip.source_list == 'diplomacy.menu.choices' && item.dip.kind == 'send_expedition'" step = diplomacy.expedition_panel.open.send }
+                case = { when = "item.dip.enabled && item.dip.source_list == 'diplomacy.menu.choices' && item.dip.kind == 'return_expedition'" step = diplomacy.expedition_panel.open.return }
+                case = { when = "item.dip.enabled && item.dip.source_list == 'diplomacy.menu.choices' && item.dip.kind == 'recall_expedition'" step = diplomacy.expedition_panel.open.reclaim }
+            }
+        }
+        action = {
+            name = diplomacy.expedition_panel.open.send phase = click list = diploaction_list source_widget = button_diploaction
+            sequence = { step = diplomacy.expedition_panel.capture step = exp.open.send }
+        }
+        action = {
+            name = diplomacy.expedition_panel.open.return phase = click list = diploaction_list source_widget = button_diploaction
+            sequence = { step = diplomacy.expedition_panel.capture step = diplomacy.expedition_panel.date.return step = exp.open.return }
+        }
+        action = {
+            name = diplomacy.expedition_panel.open.reclaim phase = click list = diploaction_list source_widget = button_diploaction
+            sequence = { step = diplomacy.expedition_panel.capture step = diplomacy.expedition_panel.date.reclaim step = exp.open.reclaim }
+        }
+        action = {
+            name = diplomacy.expedition_panel.capture phase = click list = diploaction_list source_widget = button_diploaction
+            local = set_values
+            parameter = { name = set.exp.panel.peer value = "$data:diplomacy.assembly.selection.tag" }
+            parameter = { name = set.exp.panel.title value = "$item:dip.action" }
+            parameter = { name = set.exp.panel.row value = "0" }
+        }
+        action = {
+            name = diplomacy.expedition_panel.date.return phase = click list = diploaction_list local = set_values
+            parameter = { name = set.exp.panel.date value = "$data:exp.return_forecast" }
+        }
+        action = {
+            name = diplomacy.expedition_panel.date.reclaim phase = click list = diploaction_list local = set_values
+            parameter = { name = set.exp.panel.date value = "$data:exp.reclaim_forecast" }
+        }
+        action = {
+            name = diplomacy.expedition_panel.remember phase = click list = unitlist_list local = set_values
+            parameter = { name = set.exp.panel.row value = "$list_item_id" }
+        }
+        action = {
+            name = diplomacy.expedition_panel.select phase = click list = unitlist_list source_widget = select_frame
+            requires_current = yes context_subject = selected condition = "app.panel == 'diplomacy' && selected.available && exp.open && diplomacy.expedition_panel.peer.available"
+            sequence = { step = diplomacy.expedition_panel.remember step = diplomacy.expedition_panel.pick }
+        }
+        action = {
+            name = diplomacy.expedition_panel.pick phase = click list = unitlist_list source_widget = select_frame
+            dispatch = {
+                case = { when = "exp.mode == 'send' && item.exp.selectable" step = exp.select list = diplomacy.expedition.send.tree row_source = exp.panel.row }
+                case = { when = "exp.mode == 'return' && item.exp.selectable" step = exp.select list = diplomacy.expedition.return.tree row_source = exp.panel.row }
+                case = { when = "exp.mode == 'reclaim' && item.exp.selectable" step = exp.select list = diplomacy.expedition.reclaim.tree row_source = exp.panel.row }
+            }
+        }
+        action = {
+            name = diplomacy.expedition_panel.fold phase = click list = unitlist_list source_widget = expand
+            requires_current = yes context_subject = selected condition = "app.panel == 'diplomacy' && selected.available && exp.open && diplomacy.expedition_panel.peer.available"
+            sequence = { step = diplomacy.expedition_panel.remember step = diplomacy.expedition_panel.toggle }
+        }
+        action = {
+            name = diplomacy.expedition_panel.toggle phase = click list = unitlist_list source_widget = expand
+            dispatch = {
+                case = { when = "exp.mode == 'send' && item.collapsed == 1" step = exp.expand list = diplomacy.expedition.send.tree row_source = exp.panel.row }
+                case = { when = "exp.mode == 'return' && item.collapsed == 1" step = exp.expand list = diplomacy.expedition.return.tree row_source = exp.panel.row }
+                case = { when = "exp.mode == 'reclaim' && item.collapsed == 1" step = exp.expand list = diplomacy.expedition.reclaim.tree row_source = exp.panel.row }
+                case = { when = "exp.mode == 'send' && item.collapsed == 0" step = exp.collapse list = diplomacy.expedition.send.tree row_source = exp.panel.row }
+                case = { when = "exp.mode == 'return' && item.collapsed == 0" step = exp.collapse list = diplomacy.expedition.return.tree row_source = exp.panel.row }
+                case = { when = "exp.mode == 'reclaim' && item.collapsed == 0" step = exp.collapse list = diplomacy.expedition.reclaim.tree row_source = exp.panel.row }
+            }
+        }
+        action = {
+            name = diplomacy.expedition_panel.confirm phase = click event_source = widget source_widget = AgreeButton
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && selected.available && exp.open && diplomacy.expedition_panel.peer.available && diplomacy_exp_pick.available && exp.selected_id > 0 && exp.selected_key != ''"
+            dispatch = {
+                case = { when = "exp.mode == 'send'" step = diplomacy.expedition_panel.commit list = diplomacy.expedition.send.tree row_source = exp.selected_id }
+                case = { when = "exp.mode == 'return'" step = diplomacy.expedition_panel.commit list = diplomacy.expedition.return.tree row_source = exp.selected_id }
+                case = { when = "exp.mode == 'reclaim'" step = diplomacy.expedition_panel.commit list = diplomacy.expedition.reclaim.tree row_source = exp.selected_id }
+            }
+        }
+        action = {
+            name = diplomacy.expedition_panel.commit phase = click list = diplomacy.expedition.send.tree source_widget = AgreeButton
+            requires_current = yes context_subject = diplomacy_exp_pick
+            condition = "app.panel == 'diplomacy' && selected.available && exp.open && diplomacy.expedition_panel.peer.available && exp.mode == 'send'"
+            dispatch = {
+                case = { when = "exp.fleet_cleared && item.exp.kind == 'navy'" step = exp.agree_cleared }
+                case = { when = "!exp.fleet_cleared && item.exp.selectable && item.exp.check_frame == 2 && item.exp.can_agree" step = exp.send }
+            }
+        }
+        action = {
+            name = diplomacy.expedition_panel.commit phase = click list = diplomacy.expedition.return.tree source_widget = AgreeButton
+            requires_current = yes context_subject = diplomacy_exp_pick
+            condition = "app.panel == 'diplomacy' && selected.available && exp.open && diplomacy.expedition_panel.peer.available && exp.mode == 'return'"
+            dispatch = {
+                case = { when = "exp.fleet_cleared && item.exp.kind == 'navy'" step = exp.agree_cleared }
+                case = { when = "!exp.fleet_cleared && item.exp.selectable && item.exp.check_frame == 2 && item.exp.can_agree" step = exp.return }
+            }
+        }
+        action = {
+            name = diplomacy.expedition_panel.commit phase = click list = diplomacy.expedition.reclaim.tree source_widget = AgreeButton
+            requires_current = yes context_subject = diplomacy_exp_pick
+            condition = "app.panel == 'diplomacy' && selected.available && exp.open && diplomacy.expedition_panel.peer.available && exp.mode == 'reclaim'"
+            dispatch = {
+                case = { when = "exp.fleet_cleared && item.exp.kind == 'navy'" step = exp.agree_cleared }
+                case = { when = "!exp.fleet_cleared && item.exp.selectable && item.exp.check_frame == 2 && item.exp.can_agree" step = exp.reclaim }
+            }
+        }
+    }
+}

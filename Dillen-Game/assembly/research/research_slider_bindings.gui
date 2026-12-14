@@ -1,0 +1,67 @@
+guiTypes = {
+    positionType = { name = research_tree_origin position = { x = 0 y = 31 } }
+    positionType = { name = research_knowledge_origin position = { x = 48 y = 550 } }
+}
+guiBindings = {
+    windowBinding = {
+        name = country_technology
+        repeatBinding = {
+            name = research.leadership_live
+            template = tech_slider
+            startPosition = leadership_slider_start
+            stepPosition = leadership_slider_offset
+            dataSource = research.leadership_live
+        }
+        widgetBinding = { name = title path = tech_slider/title textSource = item.economy.budget_title localized = no }
+        widgetBinding = { name = value path = tech_slider/value textSource = item.economy.budget_value localized = no }
+        widgetBinding = { name = need path = tech_slider/need visibleWhen = item.research.need.available textSource = item.research.need localized = no }
+        widgetBinding = { name = ic_need_button path = tech_slider/ic_need_button visibleWhen = item.research.need.available enabledWhen = "item.research.need.available && !item.research.inherited_lock" onClick = economy.leadership_need }
+        widgetBinding = {
+            name = ds_SliderButton path = tech_slider/actual_slider/ds_SliderButton
+            enabledWhen = item.research.editable
+            dragValueSource = item.research.share
+            dragMaximum = 32768
+            onClick = ""
+            onRightClick = economy.leadership_lock
+            onDragStart = economy.leadership_drag
+            onDrag = economy.leadership_drag
+            onDragEnd = economy.leadership_drag
+        }
+        widgetBinding = {
+            name = ds_TrackButton path = tech_slider/actual_slider/ds_TrackButton
+            enabledWhen = "!item.research.inherited_lock"
+            onClick = economy.leadership_track
+            onRightClick = economy.leadership_lock
+            onDragStart = economy.leadership_track_drag
+            onDrag = economy.leadership_track_drag
+            onDragEnd = economy.leadership_track_drag
+        }
+        widgetBinding = { name = ds_upButton path = tech_slider/actual_slider/ds_upButton visibleWhen = yes enabledWhen = item.research.can_less onClick = economy.leadership_less }
+        widgetBinding = { name = ds_downButton path = tech_slider/actual_slider/ds_downButton visibleWhen = yes enabledWhen = item.research.can_more onClick = economy.leadership_more }
+        repeatBinding = {
+            name = research.tree_cards template = tech_entry dataSource = tech_tree
+            startPosition = research_tree_origin markerXSource = research.position.x markerYSource = research.position.y
+            visibleWhen = yes
+        }
+        widgetBinding = { name = research.tree_cards itemFilterField = research.folder itemFilterValueSource = research.folder }
+        widgetBinding = { name = bg_oneshot path = tech_entry/bg_oneshot visibleWhen = item.economy.oneshot onClick = economy.research_select tooltipSource = item.research.card_heading }
+        widgetBinding = { name = bg_endless path = tech_entry/bg_endless visibleWhen = item.economy.repeat onClick = economy.research_select tooltipSource = item.research.card_heading }
+        widgetBinding = { name = bg_finnished path = tech_entry/bg_finnished visibleWhen = item.economy.finished onClick = economy.research_select tooltipSource = item.research.card_heading }
+        widgetBinding = { name = bg_cant path = tech_entry/bg_cant visibleWhen = item.research.cannot onClick = economy.research_select tooltipSource = item.research.card_heading }
+        widgetBinding = { name = name path = tech_entry/name textSource = item.economy.name localized = no }
+        widgetBinding = { name = input_box path = tech_entry/input_box dataSource = research.card_inputs itemTemplate = tech_category_entry itemFilterField = research.technology_key itemFilterValueSource = item.research.key }
+        widgetBinding = { name = difficulty path = tech_entry/difficulty textSource = item.research.difficulty_text localized = no }
+        widgetBinding = { name = year path = tech_entry/year textSource = item.research.year_text localized = no }
+        widgetBinding = { name = progress path = tech_entry/progress visibleWhen = "item.economy.fraction > 0" valueSource = item.economy.fraction }
+        widgetBinding = { name = icon_finish_type path = tech_entry/icon_finish_type visibleWhen = item.research.finish.available spriteSource = item.research.finish spriteSizing = selected tooltipSource = item.research.card_finish_tooltip }
+        widgetBinding = { name = tech_status_researching path = tech_entry/tech_status_researching visibleWhen = item.economy.queued tooltipSource = research.queued_tooltip }
+        repeatBinding = {
+            name = research.skill_markers template = tech_category_skill_entry dataSource = research.knowledge_sorted
+            startPosition = research_knowledge_origin markerXSource = research.position.x markerYSource = research.position.y
+            visibleWhen = "!research.detail.available"
+        }
+        widgetBinding = { name = tech_cat_icon path = tech_category_skill_entry/tech_cat_icon visibleWhen = item.research.icon.available spriteSource = item.research.icon spriteSizing = selected tooltipSource = item.research.category_name }
+        widgetBinding = { name = skill path = tech_category_skill_entry/skill visibleWhen = yes textSource = item.research.skill localized = no tooltipSource = item.research.category_name }
+        widgetBinding = { name = tech_skill_indicator path = tech_category_skill_entry/tech_skill_indicator visibleWhen = item.research.indicator.available spriteSource = item.research.indicator frameSource = item.research.skill_frame tooltipSource = item.research.category_name }
+    }
+}

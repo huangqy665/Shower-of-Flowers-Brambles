@@ -1,0 +1,98 @@
+presentation_asset = {
+    name = dillen.assembly.province.actions kind = gui_action_binding
+    content = {
+        action = { name = map.pick phase = click sequence = { step = province.pick_source step = province.refresh step = province.publish_open } }
+        action = { name = province.pick_source phase = click local = set_value
+            parameter = { name = target value = province.selected_source_id }
+            parameter = { name = value value = "$list_item_id" }
+            parameter = { name = type value = integer }
+            parameter = { name = set.province.open value = no }
+        }
+        action = { name = province.close phase = click local = set_value source_widget = close_button event_source = widget condition = province.open
+            parameter = { name = target value = province.open }
+            parameter = { name = value value = no }
+            parameter = { name = type value = boolean }
+        }
+        action = { name = province.select phase = click list = province.view.adjacent
+            sequence = { step = province.select_neighbor step = province.refresh step = province.publish_open }
+        }
+        action = { name = province.select_neighbor phase = click local = set_value list = province.view.adjacent
+            source_widget = adj_text event_source = list requires_current = yes context_subject = province
+            condition = "province.open && province.source_id > 0 && province.source_id >= province.selected_source_id && province.source_id <= province.selected_source_id"
+            parameter = { name = target value = province.selected_source_id }
+            parameter = { name = value value = "$item:source_id" }
+            parameter = { name = type value = integer }
+            parameter = { name = set.province.open value = no }
+        }
+        action = {
+            name = province.construct phase = click list = buildings_left event_source = list source_widget = building_icon
+            condition = "app.command && app.panel == 'none' && province.open && province.view.source_id.available && province.source_id > 0 && province.source_id >= province.selected_source_id && province.source_id <= province.selected_source_id"
+            sequence = { step = province.refresh step = province.construct.route step = province.refresh }
+        }
+        action = {
+            name = province.construct.route phase = click list = buildings_left event_source = list source_widget = building_icon
+            requires_current = yes context_subject = province
+            condition = "app.command && app.panel == 'none' && province.open && province.source_id > 0 && province.source_id >= province.selected_source_id && province.source_id <= province.selected_source_id"
+            dispatch = {
+                case = { when = "item.enabled && item.key == 'air_base'" step = province.construct.air_base }
+                case = { when = "item.enabled && item.key == 'naval_base'" step = province.construct.naval_base }
+                case = { when = "item.enabled && item.key == 'coastal_fort'" step = province.construct.coastal_fort }
+                case = { when = "item.enabled && item.key == 'land_fort'" step = province.construct.land_fort }
+                case = { when = "item.enabled && item.key == 'anti_air'" step = province.construct.anti_air }
+            }
+        }
+        action = {
+            name = province.construct phase = click list = buildings_right event_source = list source_widget = building_icon
+            condition = "app.command && app.panel == 'none' && province.open && province.view.source_id.available && province.source_id > 0 && province.source_id >= province.selected_source_id && province.source_id <= province.selected_source_id"
+            sequence = { step = province.refresh step = province.construct.route step = province.refresh }
+        }
+        action = {
+            name = province.construct.route phase = click list = buildings_right event_source = list source_widget = building_icon
+            requires_current = yes context_subject = province
+            condition = "app.command && app.panel == 'none' && province.open && province.source_id > 0 && province.source_id >= province.selected_source_id && province.source_id <= province.selected_source_id"
+            dispatch = {
+                case = { when = "item.enabled && item.key == 'radar_station'" step = province.construct.radar_station }
+                case = { when = "item.enabled && item.key == 'nuclear_reactor'" step = province.construct.nuclear_reactor }
+                case = { when = "item.enabled && item.key == 'rocket_test'" step = province.construct.rocket_test }
+                case = { when = "item.enabled && item.key == 'industry'" step = province.construct.industry }
+                case = { when = "item.enabled && item.key == 'infra'" step = province.construct.infra }
+            }
+        }
+        action = { name = province.construct.air_base phase = click requires_current = yes context_subject = player
+            program = dillen.assembly.production_site::air_base subject = player role = { name = site source = province }
+        }
+        action = { name = province.construct.naval_base phase = click requires_current = yes context_subject = player
+            program = dillen.assembly.production_site::naval_base subject = player role = { name = site source = province }
+        }
+        action = { name = province.construct.coastal_fort phase = click requires_current = yes context_subject = player
+            program = dillen.assembly.production_site::coastal_fort subject = player role = { name = site source = province }
+        }
+        action = { name = province.construct.land_fort phase = click requires_current = yes context_subject = player
+            program = dillen.assembly.production_site::land_fort subject = player role = { name = site source = province }
+        }
+        action = { name = province.construct.anti_air phase = click requires_current = yes context_subject = player
+            program = dillen.assembly.production_site::anti_air subject = player role = { name = site source = province }
+        }
+        action = { name = province.construct.radar_station phase = click requires_current = yes context_subject = player
+            program = dillen.assembly.production_site::radar_station subject = player role = { name = site source = province }
+        }
+        action = { name = province.construct.nuclear_reactor phase = click requires_current = yes context_subject = player
+            program = dillen.assembly.production_site::nuclear_reactor subject = player role = { name = site source = province }
+        }
+        action = { name = province.construct.rocket_test phase = click requires_current = yes context_subject = player
+            program = dillen.assembly.production_site::rocket_test subject = player role = { name = site source = province }
+        }
+        action = { name = province.construct.industry phase = click requires_current = yes context_subject = player
+            program = dillen.assembly.production_site::industry subject = player role = { name = site source = province }
+        }
+        action = { name = province.construct.infra phase = click requires_current = yes context_subject = player
+            program = dillen.assembly.production_site::infra subject = player role = { name = site source = province }
+        }
+        action = { name = province.refresh phase = click host = refresh }
+        action = { name = province.publish_open phase = click local = set_value requires_current = yes
+            parameter = { name = target value = province.open }
+            parameter = { name = value value = "$data:province.view.source_id.available" }
+            parameter = { name = type value = boolean }
+        }
+    }
+}

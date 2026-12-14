@@ -1,0 +1,296 @@
+presentation_asset = {
+name = dillen.assembly.production.quote_queries
+kind = gui_query_binding
+properties = { subject_role = player }
+queries = {
+
+
+query = {
+name = builder.statistics subject = entity subject_type = dillen.country result = expression cardinality = many
+context_input = { name = key kind = string  }
+context_input = { name = figures kind = list list_element_kind = object }
+scopes = {
+scope = { root = subject name = subject required_entity_type = dillen.country }
+scope = { root = subject name = country required_entity_type = dillen.country }
+scope = { root = collection name = figure collection = { input = figures } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = figure } key = "value" value_kind = object } } key = "key" value_kind = string } } op = eq right = { input = key } } } }
+scope = { root = collection name = column collection = { list = { item = { object = {
+field = { name = "id" value = 1 }
+field = { name = "key" value = "prio" }
+field = { name = "raw_key" value = "raw_prio" }
+field = { name = "known_key" value = "known_prio" }
+} } item = { object = {
+field = { name = "id" value = 2 }
+field = { name = "key" value = "str" }
+field = { name = "raw_key" value = "raw_str" }
+field = { name = "known_key" value = "known_str" }
+} } item = { object = {
+field = { name = "id" value = 3 }
+field = { name = "key" value = "org" }
+field = { name = "raw_key" value = "raw_org" }
+field = { name = "known_key" value = "known_org" }
+} } item = { object = {
+field = { name = "id" value = 4 }
+field = { name = "key" value = "cw" }
+field = { name = "raw_key" value = "raw_cw" }
+field = { name = "known_key" value = "known_cw" }
+} } item = { object = {
+field = { name = "id" value = 5 }
+field = { name = "key" value = "sa" }
+field = { name = "raw_key" value = "raw_sa" }
+field = { name = "known_key" value = "known_sa" }
+} } item = { object = {
+field = { name = "id" value = 6 }
+field = { name = "key" value = "soft_a" }
+field = { name = "raw_key" value = "raw_soft_a" }
+field = { name = "known_key" value = "known_soft_a" }
+} } item = { object = {
+field = { name = "id" value = 7 }
+field = { name = "key" value = "ha" }
+field = { name = "raw_key" value = "raw_ha" }
+field = { name = "known_key" value = "known_ha" }
+} } item = { object = {
+field = { name = "id" value = 8 }
+field = { name = "key" value = "hard_a" }
+field = { name = "raw_key" value = "raw_hard_a" }
+field = { name = "known_key" value = "known_hard_a" }
+} } item = { object = {
+field = { name = "id" value = 9 }
+field = { name = "key" value = "piercing" }
+field = { name = "raw_key" value = "raw_piercing" }
+field = { name = "known_key" value = "known_piercing" }
+} } item = { object = {
+field = { name = "id" value = 10 }
+field = { name = "key" value = "armored" }
+field = { name = "raw_key" value = "raw_armored" }
+field = { name = "known_key" value = "known_armored" }
+} } item = { object = {
+field = { name = "id" value = 11 }
+field = { name = "key" value = "aa" }
+field = { name = "raw_key" value = "raw_aa" }
+field = { name = "known_key" value = "known_aa" }
+} } item = { object = {
+field = { name = "id" value = 12 }
+field = { name = "key" value = "air_a" }
+field = { name = "raw_key" value = "raw_air_a" }
+field = { name = "known_key" value = "known_air_a" }
+} } item = { object = {
+field = { name = "id" value = 13 }
+field = { name = "key" value = "def" }
+field = { name = "raw_key" value = "raw_def" }
+field = { name = "known_key" value = "known_def" }
+} } item = { object = {
+field = { name = "id" value = 14 }
+field = { name = "key" value = "tou" }
+field = { name = "raw_key" value = "raw_tou" }
+field = { name = "known_key" value = "known_tou" }
+} } item = { object = {
+field = { name = "id" value = 15 }
+field = { name = "key" value = "ad" }
+field = { name = "raw_key" value = "raw_ad" }
+field = { name = "known_key" value = "known_ad" }
+} } item = { object = {
+field = { name = "id" value = 16 }
+field = { name = "key" value = "air_d" }
+field = { name = "raw_key" value = "raw_air_d" }
+field = { name = "known_key" value = "known_air_d" }
+} } item = { object = {
+field = { name = "id" value = 17 }
+field = { name = "key" value = "sof" }
+field = { name = "raw_key" value = "raw_sof" }
+field = { name = "known_key" value = "known_sof" }
+} } item = { object = {
+field = { name = "id" value = 18 }
+field = { name = "key" value = "speed" }
+field = { name = "raw_key" value = "raw_speed" }
+field = { name = "known_key" value = "known_speed" }
+} } item = { object = {
+field = { name = "id" value = 19 }
+field = { name = "key" value = "sup" }
+field = { name = "raw_key" value = "raw_sup" }
+field = { name = "known_key" value = "known_sup" }
+} } item = { object = {
+field = { name = "id" value = 20 }
+field = { name = "key" value = "sc" }
+field = { name = "raw_key" value = "raw_sc" }
+field = { name = "known_key" value = "known_sc" }
+} } item = { object = {
+field = { name = "id" value = 21 }
+field = { name = "key" value = "fc" }
+field = { name = "raw_key" value = "raw_fc" }
+field = { name = "known_key" value = "known_fc" }
+} } item = { object = {
+field = { name = "id" value = 22 }
+field = { name = "key" value = "off" }
+field = { name = "raw_key" value = "raw_off" }
+field = { name = "known_key" value = "known_off" }
+} } item = { object = {
+field = { name = "id" value = 23 }
+field = { name = "key" value = "ic" }
+field = { name = "raw_key" value = "raw_ic" }
+field = { name = "known_key" value = "known_ic" }
+} } item = { object = {
+field = { name = "id" value = 24 }
+field = { name = "key" value = "mp" }
+field = { name = "raw_key" value = "raw_mp" }
+field = { name = "known_key" value = "known_mp" }
+} } item = { object = {
+field = { name = "id" value = 25 }
+field = { name = "key" value = "time" }
+field = { name = "raw_key" value = "raw_time" }
+field = { name = "known_key" value = "known_time" }
+} } item = { object = {
+field = { name = "id" value = 26 }
+field = { name = "key" value = "con_a" }
+field = { name = "raw_key" value = "raw_con_a" }
+field = { name = "known_key" value = "known_con_a" }
+} } item = { object = {
+field = { name = "id" value = 27 }
+field = { name = "key" value = "sea_a" }
+field = { name = "raw_key" value = "raw_sea_a" }
+field = { name = "known_key" value = "known_sea_a" }
+} } item = { object = {
+field = { name = "id" value = 28 }
+field = { name = "key" value = "sub_a" }
+field = { name = "raw_key" value = "raw_sub_a" }
+field = { name = "known_key" value = "known_sub_a" }
+} } item = { object = {
+field = { name = "id" value = 29 }
+field = { name = "key" value = "shore" }
+field = { name = "raw_key" value = "raw_shore" }
+field = { name = "known_key" value = "known_shore" }
+} } item = { object = {
+field = { name = "id" value = 30 }
+field = { name = "key" value = "sea_d" }
+field = { name = "raw_key" value = "raw_sea_d" }
+field = { name = "known_key" value = "known_sea_d" }
+} } item = { object = {
+field = { name = "id" value = 31 }
+field = { name = "key" value = "sur_det" }
+field = { name = "raw_key" value = "raw_sur_det" }
+field = { name = "known_key" value = "known_sur_det" }
+} } item = { object = {
+field = { name = "id" value = 32 }
+field = { name = "key" value = "air_det" }
+field = { name = "raw_key" value = "raw_air_det" }
+field = { name = "known_key" value = "known_air_det" }
+} } item = { object = {
+field = { name = "id" value = 33 }
+field = { name = "key" value = "sub_det" }
+field = { name = "raw_key" value = "raw_sub_det" }
+field = { name = "known_key" value = "known_sub_det" }
+} } item = { object = {
+field = { name = "id" value = 34 }
+field = { name = "key" value = "visibi" }
+field = { name = "raw_key" value = "raw_visibi" }
+field = { name = "known_key" value = "known_visibi" }
+} } item = { object = {
+field = { name = "id" value = 35 }
+field = { name = "key" value = "trans" }
+field = { name = "raw_key" value = "raw_trans" }
+field = { name = "known_key" value = "known_trans" }
+} } item = { object = {
+field = { name = "id" value = 36 }
+field = { name = "key" value = "range" }
+field = { name = "raw_key" value = "raw_range" }
+field = { name = "known_key" value = "known_range" }
+} } item = { object = {
+field = { name = "id" value = 37 }
+field = { name = "key" value = "distance" }
+field = { name = "raw_key" value = "raw_distance" }
+field = { name = "known_key" value = "known_distance" }
+} } item = { object = {
+field = { name = "id" value = 38 }
+field = { name = "key" value = "hull" }
+field = { name = "raw_key" value = "raw_hull" }
+field = { name = "known_key" value = "known_hull" }
+} } item = { object = {
+field = { name = "id" value = 39 }
+field = { name = "key" value = "pos" }
+field = { name = "raw_key" value = "raw_pos" }
+field = { name = "known_key" value = "known_pos" }
+} } item = { object = {
+field = { name = "id" value = 40 }
+field = { name = "key" value = "strat_a" }
+field = { name = "raw_key" value = "raw_strat_a" }
+field = { name = "known_key" value = "known_strat_a" }
+} } item = { object = {
+field = { name = "id" value = 41 }
+field = { name = "key" value = "surf_d" }
+field = { name = "raw_key" value = "raw_surf_d" }
+field = { name = "known_key" value = "known_surf_d" }
+} } item = { object = {
+field = { name = "id" value = 42 }
+field = { name = "key" value = "impact" }
+field = { name = "raw_key" value = "raw_impact" }
+field = { name = "known_key" value = "known_impact" }
+} } } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = figure } key = "value" value_kind = object } } key = { object_get = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "known_key" value_kind = string } } value_kind = boolean } } op = eq right = yes } } }
+}
+expression = { object = {
+field = { name = "id" value = { object_get = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "id" value_kind = integer } } }
+field = { name = "key" value = { object_get = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "key" value_kind = string } } }
+field = { name = "raw" value = { object_get = { object = { object_get = { object = { scope_value = figure } key = "value" value_kind = object } } key = { object_get = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "raw_key" value_kind = string } } value_kind = integer } } }
+field = { name = "value" value = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = figure } key = "value" value_kind = object } } key = { object_get = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "raw_key" value_kind = string } } value_kind = integer } } op = div right = 10000.0 } } }
+} }
+}
+
+query = {
+name = builder.components subject = entity subject_type = dillen.country result = expression cardinality = many
+context_input = { name = key kind = string  }
+scopes = {
+scope = { root = subject name = subject required_entity_type = dillen.country }
+scope = { root = subject name = country required_entity_type = dillen.country }
+scope = { root = static_definition_type definition_type = dillen.unit.definition name = unit where = { compare = { left = { object_get = { object = { definition_fields = { target = { scope_value = unit } numeric = preserve } } key = "source_key" value_kind = string } } op = eq right = { input = key } } } }
+scope = { root = collection name = unit_data collection = { list = { item = { definition_fields = { target = { scope_value = unit } numeric = decimal } } } } }
+scope = { root = static_definition_type definition_type = dillen.technology.definition name = unit_tech where = { compare = { left = { object_contains = { object = { definition_fields = { target = { scope_value = unit_tech } numeric = preserve } } key = { object_get = { object = { object_get = { object = { scope_value = unit_data } key = "value" value_kind = object } } key = "source_key" value_kind = string } } } } op = eq right = yes } } }
+scope = { root = collection name = component_level collection = { list = { item = { object_get = { object = { field = { source = component component = dillen.country.projects name = levels context = country } } key = { object_get = { object = { definition_fields = { target = { scope_value = unit_tech } numeric = preserve } } key = "source_key" value_kind = string } } value_kind = integer default = -1 } } } } }
+}
+expression = { object = {
+field = { name = "id" value = { scope_value = unit_tech } }
+field = { name = "key" value = { object_get = { object = { definition_fields = { target = { scope_value = unit_tech } numeric = preserve } } key = "source_key" value_kind = string } } }
+field = { name = "level" value = { object_get = { object = { scope_value = component_level } key = "value" value_kind = integer } } }
+field = { name = "change" value = { object_get = { object = { definition_fields = { target = { scope_value = unit_tech } numeric = preserve } } key = "change" value_kind = boolean default = yes } } }
+field = { name = "single" value = { aggregate = { scope = { root = collection name = truth collection = { list = { item = yes item = no } } where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } op = eq right = yes } } predicate = { compare = { left = { object_get = { object = { definition_fields = { target = { scope_value = unit_tech } numeric = decimal } } key = "additional_offset" value_kind = decimal default = -1.0 } } op = eq right = 0.0 } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { compare = { left = { object_get = { object = { definition_fields = { target = { scope_value = unit_tech } numeric = decimal } } key = "additional_offset" value_kind = decimal default = -1.0 } } op = eq right = 0.0 } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } } } }
+field = { name = "year" value = { binary = { left = { aggregate = { scope = { root = collection name = true_case collection = { list = { item = 0 } } where = { compare = { left = { object_get = { object = { scope_value = component_level } key = "value" value_kind = integer } } op = eq right = 1 } } } reduce = sum missing = fault value = { object_get = { object = { definition_fields = { target = { scope_value = unit_tech } numeric = decimal } } key = "start_year" value_kind = decimal default = 0.0 } } } } op = add right = { aggregate = { scope = { root = collection name = false_case collection = { list = { item = 0 } } where = { not = { predicate = { compare = { left = { object_get = { object = { scope_value = component_level } key = "value" value_kind = integer } } op = eq right = 1 } } } } } reduce = sum missing = fault value = { binary = { left = { object_get = { object = { definition_fields = { target = { scope_value = unit_tech } numeric = decimal } } key = "first_offset" value_kind = decimal default = 0.0 } } op = add right = { binary = { left = { binary = { left = { object_get = { object = { scope_value = component_level } key = "value" value_kind = integer } } op = sub right = 2 } } op = mul right = { object_get = { object = { definition_fields = { target = { scope_value = unit_tech } numeric = decimal } } key = "additional_offset" value_kind = decimal default = 0.0 } } } } } } } } } } }
+field = { name = "branch" value = { object_get = { object = { object_get = { object = { scope_value = unit_data } key = "value" value_kind = object } } key = "type" value_kind = string } } }
+field = { name = "tag" value = { field = { source = component component = dillen.country.identity name = source_tag context = country } } }
+field = { name = "boolean_level" value = { aggregate = { scope = { root = collection name = truth collection = { list = { item = yes item = no } } where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } op = eq right = yes } } predicate = { or = { predicate = { compare = { left = { object_get = { object = { scope_value = component_level } key = "value" value_kind = integer } } op = eq right = 0 } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = unit_data } key = "value" value_kind = object } } key = "type" value_kind = string } } op = eq right = "land" } } predicate = { compare = { left = { object_get = { object = { definition_fields = { target = { scope_value = unit_tech } numeric = decimal } } key = "additional_offset" value_kind = decimal default = -1.0 } } op = eq right = 0.0 } } } } } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { or = { predicate = { compare = { left = { object_get = { object = { scope_value = component_level } key = "value" value_kind = integer } } op = eq right = 0 } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = unit_data } key = "value" value_kind = object } } key = "type" value_kind = string } } op = eq right = "land" } } predicate = { compare = { left = { object_get = { object = { definition_fields = { target = { scope_value = unit_tech } numeric = decimal } } key = "additional_offset" value_kind = decimal default = -1.0 } } op = eq right = 0.0 } } } } } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } } } }
+field = { name = "boolean_key" value = { aggregate = { scope = { root = collection name = branch collection = { object = {
+field = { name = "yes" value = { aggregate = { scope = { root = collection name = branch collection = { object = {
+field = { name = "yes" value = "YES" }
+field = { name = "no" value = "NO" }
+} } where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = branch } key = "key" value_kind = string } } op = eq right = "yes" } } predicate = { compare = { left = { object_get = { object = { scope_value = component_level } key = "value" value_kind = integer } } op = gt right = 0 } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = branch } key = "key" value_kind = string } } op = eq right = "no" } } predicate = { not = { predicate = { compare = { left = { object_get = { object = { scope_value = component_level } key = "value" value_kind = integer } } op = gt right = 0 } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = branch } key = "value" value_kind = string } } } } }
+field = { name = "no" value = "" }
+} } where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = branch } key = "key" value_kind = string } } op = eq right = "yes" } } predicate = { or = { predicate = { compare = { left = { object_get = { object = { scope_value = component_level } key = "value" value_kind = integer } } op = eq right = 0 } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = unit_data } key = "value" value_kind = object } } key = "type" value_kind = string } } op = eq right = "land" } } predicate = { compare = { left = { object_get = { object = { definition_fields = { target = { scope_value = unit_tech } numeric = decimal } } key = "additional_offset" value_kind = decimal default = -1.0 } } op = eq right = 0.0 } } } } } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = branch } key = "key" value_kind = string } } op = eq right = "no" } } predicate = { not = { predicate = { or = { predicate = { compare = { left = { object_get = { object = { scope_value = component_level } key = "value" value_kind = integer } } op = eq right = 0 } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = unit_data } key = "value" value_kind = object } } key = "type" value_kind = string } } op = eq right = "land" } } predicate = { compare = { left = { object_get = { object = { definition_fields = { target = { scope_value = unit_tech } numeric = decimal } } key = "additional_offset" value_kind = decimal default = -1.0 } } op = eq right = 0.0 } } } } } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = branch } key = "value" value_kind = string } } } } }
+field = { name = "country_allowed" value = { aggregate = { scope = { root = collection name = truth collection = { list = { item = yes item = no } } where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } op = eq right = yes } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = unit_data } key = "value" value_kind = object } } key = "type" value_kind = string } } op = ne right = "air" } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = unit_data } key = "value" value_kind = object } } key = "type" value_kind = string } } op = ne right = "air" } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } } } }
+field = { name = "year_known" value = { aggregate = { scope = { root = collection name = truth collection = { list = { item = yes item = no } } where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } op = eq right = yes } } predicate = { compare = { left = { binary = { left = { aggregate = { scope = { root = collection name = true_case collection = { list = { item = 0 } } where = { compare = { left = { object_get = { object = { scope_value = component_level } key = "value" value_kind = integer } } op = eq right = 1 } } } reduce = sum missing = fault value = { object_get = { object = { definition_fields = { target = { scope_value = unit_tech } numeric = decimal } } key = "start_year" value_kind = decimal default = 0.0 } } } } op = add right = { aggregate = { scope = { root = collection name = false_case collection = { list = { item = 0 } } where = { not = { predicate = { compare = { left = { object_get = { object = { scope_value = component_level } key = "value" value_kind = integer } } op = eq right = 1 } } } } } reduce = sum missing = fault value = { binary = { left = { object_get = { object = { definition_fields = { target = { scope_value = unit_tech } numeric = decimal } } key = "first_offset" value_kind = decimal default = 0.0 } } op = add right = { binary = { left = { binary = { left = { object_get = { object = { scope_value = component_level } key = "value" value_kind = integer } } op = sub right = 2 } } op = mul right = { object_get = { object = { definition_fields = { target = { scope_value = unit_tech } numeric = decimal } } key = "additional_offset" value_kind = decimal default = 0.0 } } } } } } } } } } op = gt right = 0.0 } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { compare = { left = { binary = { left = { aggregate = { scope = { root = collection name = true_case collection = { list = { item = 0 } } where = { compare = { left = { object_get = { object = { scope_value = component_level } key = "value" value_kind = integer } } op = eq right = 1 } } } reduce = sum missing = fault value = { object_get = { object = { definition_fields = { target = { scope_value = unit_tech } numeric = decimal } } key = "start_year" value_kind = decimal default = 0.0 } } } } op = add right = { aggregate = { scope = { root = collection name = false_case collection = { list = { item = 0 } } where = { not = { predicate = { compare = { left = { object_get = { object = { scope_value = component_level } key = "value" value_kind = integer } } op = eq right = 1 } } } } } reduce = sum missing = fault value = { binary = { left = { object_get = { object = { definition_fields = { target = { scope_value = unit_tech } numeric = decimal } } key = "first_offset" value_kind = decimal default = 0.0 } } op = add right = { binary = { left = { binary = { left = { object_get = { object = { scope_value = component_level } key = "value" value_kind = integer } } op = sub right = 2 } } op = mul right = { object_get = { object = { definition_fields = { target = { scope_value = unit_tech } numeric = decimal } } key = "additional_offset" value_kind = decimal default = 0.0 } } } } } } } } } } op = gt right = 0.0 } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = truth } key = "value" value_kind = boolean } } } } }
+} }
+}
+}
+content = {
+input = { query = builder.statistics name = figures list = production.unit_figures }
+
+input = { query = builder.statistics name = key data = production.selection.key }
+projection = { query = builder.statistics rows = results row_key = id
+field = { name = "key" path = "key" }
+field = { name = "raw" path = "raw" }
+field = { name = "value" path = "value" }
+}
+input = { query = builder.components name = key data = production.selection.key }
+projection = { query = builder.components rows = results row_key = id
+field = { name = "builder.component_key" path = "key" }
+field = { name = "builder.level_number" path = "level" }
+field = { name = "builder.level_year" path = "year" }
+field = { name = "change" path = "change" }
+field = { name = "single" path = "single" }
+field = { name = "branch" path = "branch" }
+field = { name = "tag" path = "tag" }
+field = { name = "boolean_level" path = "boolean_level" }
+field = { name = "boolean_key" path = "boolean_key" }
+field = { name = "country_allowed" path = "country_allowed" }
+field = { name = "year_known" path = "year_known" }
+field = { name = source_path path = id definition_source = virtual_path }
+field = { name = source_line path = id definition_source = line }
+field = { name = source_column path = id definition_source = column }
+}
+}
+}

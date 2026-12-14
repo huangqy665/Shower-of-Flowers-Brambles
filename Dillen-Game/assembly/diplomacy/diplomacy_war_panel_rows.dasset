@@ -1,0 +1,127 @@
+presentation_asset = {
+    name = dillen.assembly.diplomacy.war_panel_rows
+    kind = gui_query_binding
+    properties = { subject_role = player }
+    queries = {
+        query = {
+            name = diplomacy.war_panel.current subject = entity subject_type = dillen.country result = expression cardinality = exactly_one missing = fault
+            context_input = { name = peer_tag kind = string }
+            context_input = { name = mode kind = string }
+            context_input = { name = menu kind = list }
+            context_role = { name = peer reference_kind = entity reference_type = dillen.country minimum_count = 0 maximum_count = 1 }
+            scopes = { scope = { root = subject name = subject } }
+            expression = { object = {
+                field = { name = matches value = { aggregate = {
+                    scope = { root = role role = peer name = recipient where = { and = {
+                        predicate = { compare = { left = { input = peer_tag } op = ne right = "" } }
+                        predicate = { compare = { left = { input = peer_tag } op = eq right = { field = { source = component component = dillen.country.identity name = source_tag context = recipient } } } }
+                        predicate = { exists = { scope = { root = collection name = entry collection = { input = menu } where = { and = {
+                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = entry } key = value value_kind = object } } key = dip.kind value_kind = string } } op = eq right = { input = mode } } }
+                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = entry } key = value value_kind = object } } key = dip.enabled value_kind = boolean } } op = eq right = yes } }
+                        } } } } }
+                    } } }
+                    reduce = count missing = fault
+                } } }
+            } }
+        }
+        query = {
+            name = diplomacy.war_panel.goals subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            context_input = { name = opened kind = boolean }
+            context_input = { name = mode kind = string }
+            context_input = { name = declare_war_aquire_all_cores kind = list }
+            context_input = { name = declare_war_barbarossa_war_goal kind = list }
+            context_input = { name = declare_war_china_war_goal kind = list }
+            context_input = { name = declare_war_restore_france kind = list }
+            context_input = { name = declare_war_conquer kind = list }
+            context_input = { name = declare_limited_war_aquire_all_cores kind = list }
+            context_input = { name = declare_limited_war_barbarossa_war_goal kind = list }
+            context_input = { name = declare_limited_war_china_war_goal kind = list }
+            context_input = { name = declare_limited_war_restore_france kind = list }
+            context_input = { name = declare_limited_war_conquer kind = list }
+            context_input = { name = add_selected_goal_aquire_all_cores kind = list }
+            context_input = { name = add_selected_goal_barbarossa_war_goal kind = list }
+            context_input = { name = add_selected_goal_china_war_goal kind = list }
+            context_input = { name = add_selected_goal_restore_france kind = list }
+            context_input = { name = add_selected_goal_conquer kind = list }
+            scopes = {
+                scope = { root = subject name = subject }
+                scope = { root = current where = { compare = { left = { input = opened } op = eq right = yes } } }
+                scope = { root = collection name = family collection = { list = {
+                    item = { object = { field = { name = mode value = declare_war } field = { name = route value = declare_war_aquire_all_cores } field = { name = rows value = { input = declare_war_aquire_all_cores } } } }
+                    item = { object = { field = { name = mode value = declare_war } field = { name = route value = declare_war_barbarossa_war_goal } field = { name = rows value = { input = declare_war_barbarossa_war_goal } } } }
+                    item = { object = { field = { name = mode value = declare_war } field = { name = route value = declare_war_china_war_goal } field = { name = rows value = { input = declare_war_china_war_goal } } } }
+                    item = { object = { field = { name = mode value = declare_war } field = { name = route value = declare_war_restore_france } field = { name = rows value = { input = declare_war_restore_france } } } }
+                    item = { object = { field = { name = mode value = declare_war } field = { name = route value = declare_war_conquer } field = { name = rows value = { input = declare_war_conquer } } } }
+                    item = { object = { field = { name = mode value = declare_limited_war } field = { name = route value = declare_limited_war_aquire_all_cores } field = { name = rows value = { input = declare_limited_war_aquire_all_cores } } } }
+                    item = { object = { field = { name = mode value = declare_limited_war } field = { name = route value = declare_limited_war_barbarossa_war_goal } field = { name = rows value = { input = declare_limited_war_barbarossa_war_goal } } } }
+                    item = { object = { field = { name = mode value = declare_limited_war } field = { name = route value = declare_limited_war_china_war_goal } field = { name = rows value = { input = declare_limited_war_china_war_goal } } } }
+                    item = { object = { field = { name = mode value = declare_limited_war } field = { name = route value = declare_limited_war_restore_france } field = { name = rows value = { input = declare_limited_war_restore_france } } } }
+                    item = { object = { field = { name = mode value = declare_limited_war } field = { name = route value = declare_limited_war_conquer } field = { name = rows value = { input = declare_limited_war_conquer } } } }
+                    item = { object = { field = { name = mode value = add_war_goal } field = { name = route value = add_selected_goal_aquire_all_cores } field = { name = rows value = { input = add_selected_goal_aquire_all_cores } } } }
+                    item = { object = { field = { name = mode value = add_war_goal } field = { name = route value = add_selected_goal_barbarossa_war_goal } field = { name = rows value = { input = add_selected_goal_barbarossa_war_goal } } } }
+                    item = { object = { field = { name = mode value = add_war_goal } field = { name = route value = add_selected_goal_china_war_goal } field = { name = rows value = { input = add_selected_goal_china_war_goal } } } }
+                    item = { object = { field = { name = mode value = add_war_goal } field = { name = route value = add_selected_goal_restore_france } field = { name = rows value = { input = add_selected_goal_restore_france } } } }
+                    item = { object = { field = { name = mode value = add_war_goal } field = { name = route value = add_selected_goal_conquer } field = { name = rows value = { input = add_selected_goal_conquer } } } }
+                } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = family } key = value value_kind = object } } key = mode value_kind = string } } op = eq right = { input = mode } } } }
+                scope = { root = current where = { compare = { left = { aggregate = { scope = { root = collection name = candidate collection = { object_get = { object = { object_get = { object = { scope_value = family } key = value value_kind = object } } key = rows value_kind = list } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = candidate } key = value value_kind = object } } key = war_choice.selectable value_kind = boolean } } op = eq right = yes } } } reduce = count missing = fault } } op = eq right = 1 } } }
+                scope = { root = collection name = option collection = { object_get = { object = { object_get = { object = { scope_value = family } key = value value_kind = object } } key = rows value_kind = list } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = option } key = value value_kind = object } } key = war_choice.selectable value_kind = boolean } } op = eq right = yes } } }
+            }
+            expression = { object_set = {
+                object = { object_get = { object = { scope_value = option } key = value value_kind = object } }
+                key = route value = { object_get = { object = { object_get = { object = { scope_value = family } key = value value_kind = object } } key = route value_kind = string } }
+            } }
+        }
+        query = {
+            name = diplomacy.war_panel.enemies subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            context_input = { name = opened kind = boolean }
+            context_input = { name = mode kind = string }
+            context_input = { name = attacker kind = list }
+            context_input = { name = defender kind = list }
+            scopes = {
+                scope = { root = subject name = subject }
+                scope = { root = current where = { compare = { left = { input = opened } op = eq right = yes } } }
+                scope = { root = collection name = family collection = { list = {
+                    item = { object = { field = { name = mode value = call_ally } field = { name = route value = attacker } field = { name = rows value = { input = attacker } } } }
+                    item = { object = { field = { name = mode value = call_ally } field = { name = route value = defender } field = { name = rows value = { input = defender } } } }
+                } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = family } key = value value_kind = object } } key = mode value_kind = string } } op = eq right = { input = mode } } } }
+                scope = { root = collection name = option collection = { object_get = { object = { object_get = { object = { scope_value = family } key = value value_kind = object } } key = rows value_kind = list } } where = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = option } key = value value_kind = object } } key = war_choice.selectable value_kind = boolean } } op = eq right = yes } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = option } key = value value_kind = object } } key = dip.enabled value_kind = boolean } } op = eq right = yes } } } } }
+            }
+            expression = { object_set = {
+                object = { object_get = { object = { scope_value = option } key = value value_kind = object } }
+                key = route value = { object_get = { object = { object_get = { object = { scope_value = family } key = value value_kind = object } } key = route value_kind = string } }
+            } }
+        }
+    }
+    content = {
+        input = { query = diplomacy.war_panel.current name = peer_tag data = war_panel.peer_tag }
+        input = { query = diplomacy.war_panel.current name = mode data = war_choice.mode }
+        input = { query = diplomacy.war_panel.current name = menu list = diplomacy.menu.choices }
+        role = { query = diplomacy.war_panel.current name = peer source = selected }
+        projection = { query = diplomacy.war_panel.current rows = results
+            field = { name = matches path = matches }
+        }
+        input = { query = diplomacy.war_panel.goals name = opened data = dip.war_choice.open }
+        input = { query = diplomacy.war_panel.goals name = mode data = war_choice.mode }
+        input = { query = diplomacy.war_panel.goals name = declare_war_aquire_all_cores list = diplomacy.choices.declare_war.aquire_all_cores }
+        input = { query = diplomacy.war_panel.goals name = declare_war_barbarossa_war_goal list = diplomacy.choices.declare_war.barbarossa_war_goal }
+        input = { query = diplomacy.war_panel.goals name = declare_war_china_war_goal list = diplomacy.choices.declare_war.china_war_goal }
+        input = { query = diplomacy.war_panel.goals name = declare_war_restore_france list = diplomacy.choices.declare_war.restore_france }
+        input = { query = diplomacy.war_panel.goals name = declare_war_conquer list = diplomacy.choices.declare_war.conquer }
+        input = { query = diplomacy.war_panel.goals name = declare_limited_war_aquire_all_cores list = diplomacy.choices.declare_limited_war.aquire_all_cores }
+        input = { query = diplomacy.war_panel.goals name = declare_limited_war_barbarossa_war_goal list = diplomacy.choices.declare_limited_war.barbarossa_war_goal }
+        input = { query = diplomacy.war_panel.goals name = declare_limited_war_china_war_goal list = diplomacy.choices.declare_limited_war.china_war_goal }
+        input = { query = diplomacy.war_panel.goals name = declare_limited_war_restore_france list = diplomacy.choices.declare_limited_war.restore_france }
+        input = { query = diplomacy.war_panel.goals name = declare_limited_war_conquer list = diplomacy.choices.declare_limited_war.conquer }
+        input = { query = diplomacy.war_panel.goals name = add_selected_goal_aquire_all_cores list = diplomacy.choices.add_selected_goal.aquire_all_cores }
+        input = { query = diplomacy.war_panel.goals name = add_selected_goal_barbarossa_war_goal list = diplomacy.choices.add_selected_goal.barbarossa_war_goal }
+        input = { query = diplomacy.war_panel.goals name = add_selected_goal_china_war_goal list = diplomacy.choices.add_selected_goal.china_war_goal }
+        input = { query = diplomacy.war_panel.goals name = add_selected_goal_restore_france list = diplomacy.choices.add_selected_goal.restore_france }
+        input = { query = diplomacy.war_panel.goals name = add_selected_goal_conquer list = diplomacy.choices.add_selected_goal.conquer }
+        projection = { query = diplomacy.war_panel.goals rows = results row_key = choice }
+        input = { query = diplomacy.war_panel.enemies name = opened data = dip.war_choice.open }
+        input = { query = diplomacy.war_panel.enemies name = mode data = war_choice.mode }
+        input = { query = diplomacy.war_panel.enemies name = attacker list = diplomacy.call.attacker }
+        input = { query = diplomacy.war_panel.enemies name = defender list = diplomacy.call.defender }
+        projection = { query = diplomacy.war_panel.enemies rows = results row_key = id }
+    }
+}

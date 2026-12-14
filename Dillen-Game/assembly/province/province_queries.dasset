@@ -1,0 +1,83 @@
+presentation_asset = {
+    name = dillen.assembly.province.queries kind = gui_query_binding
+    properties = { subject_role = province }
+    queries = {
+        query = { name = province.view.country_controller subject = entity result = expression cardinality = zero_or_one missing = fault
+            scopes = {
+                scope = { root = subject name = province filters = { compare = { left = { binary = { left = { aggregate = { scope = { root = named context = province steps = { relation = { type = dillen.country.controls_region direction = incoming } } } reduce = count missing = fault } } op = add right = { aggregate = { scope = { root = named context = province steps = { relation = { type = dillen.rebel.controls_region direction = incoming } } } reduce = count missing = fault } } } } op = eq right = 1 } } }
+                scope = { root = named context = province name = controller steps = { relation = { type = dillen.country.controls_region direction = incoming } } }
+            }
+            expression = { object = {
+                field = { name = reference value = { scope_value = controller } }
+                field = { name = tag value = { field = { source = component component = dillen.country.identity name = source_tag context = controller } } }
+            } }
+        }
+        query = { name = province.view.rebel_controller subject = entity result = expression cardinality = zero_or_one missing = fault
+            scopes = {
+                scope = { root = subject name = province filters = { compare = { left = { binary = { left = { aggregate = { scope = { root = named context = province steps = { relation = { type = dillen.country.controls_region direction = incoming } } } reduce = count missing = fault } } op = add right = { aggregate = { scope = { root = named context = province steps = { relation = { type = dillen.rebel.controls_region direction = incoming } } } reduce = count missing = fault } } } } op = eq right = 1 } } }
+                scope = { root = named context = province name = controller steps = { relation = { type = dillen.rebel.controls_region direction = incoming } } }
+            }
+            expression = { object = {
+                field = { name = reference value = { scope_value = controller } }
+                field = { name = tag value = { field = { source = component component = dillen.rebel.identity name = source_tag context = controller } } }
+            } }
+        }
+        query = { name = province.view.controller_count subject = entity result = expression cardinality = exactly_one missing = fault
+            scope = { root = subject name = province }
+            expression = { binary = { left = { aggregate = { scope = { root = named context = province steps = { relation = { type = dillen.country.controls_region direction = incoming } } } reduce = count missing = fault } } op = add right = { aggregate = { scope = { root = named context = province steps = { relation = { type = dillen.rebel.controls_region direction = incoming } } } reduce = count missing = fault } } } }
+        }
+        query = { name = province.view.owner subject = entity result = expression cardinality = zero_or_one missing = fault
+            scope = { root = subject name = owner steps = { relation = { type = dillen.country.owns_region direction = incoming } } }
+            expression = { object = {
+                field = { name = reference value = { scope_value = owner } }
+                field = { name = tag value = { field = { source = component component = dillen.country.identity name = source_tag context = owner } } }
+            } }
+        }
+        query = { name = assembly.province.building_levels subject = entity subject_type = dillen.map.region result = expression cardinality = many missing = skip
+            context_input = { name = levels kind = object }
+            context_input = { name = readable kind = object }
+            scopes = {
+                scope = { root = subject name = province }
+                scope = { root = static_definition_type definition_type = dillen.building.definition name = building filters = { compare = {
+                    left = { object_get = { object = { input = readable } key = { field = { source = static_definition name = source_key context = building } } value_kind = boolean default = no } }
+                    op = eq right = yes
+                } } }
+            }
+            expression = { object = {
+                field = { name = reference value = { scope_value = building } }
+                field = { name = level value = { object_get = { object = { input = levels } key = { field = { source = static_definition name = source_key context = building } } value_kind = integer } } }
+            } }
+        }
+        query = { name = assembly.province.cores subject = entity result = expression cardinality = many missing = fault
+            scope = { root = subject name = country steps = { relation = { type = dillen.country.core_on_region direction = incoming } } }
+            expression = { object = {
+                field = { name = reference value = { scope_value = country } }
+                field = { name = tag value = { field = { source = component component = dillen.country.identity name = source_tag context = country } } }
+            } }
+        }
+        query = { name = province.view.same_controller_owner subject = entity result = expression cardinality = zero_or_one missing = empty
+            scopes = {
+                scope = { root = subject name = province }
+                scope = { root = named context = province name = owner steps = { relation = { type = dillen.country.owns_region direction = incoming } } }
+            }
+            expression = { aggregate = { reduce = count missing = fault
+                scope = { root = named context = province name = controller steps = { relation = { type = dillen.country.controls_region direction = incoming } }
+                    filters = { compare = { left = { scope_value = controller } op = eq right = { scope_value = owner } } }
+                }
+            } }
+        }
+    }
+    content = {
+        input = { query = assembly.province.building_levels name = levels data = assembly.province.display_levels }
+        input = { query = assembly.province.building_levels name = readable data = assembly.province.readable_levels }
+        projection = { query = province.view.owner
+            field = { name = reference path = reference } field = { name = tag path = tag }
+        }
+        projection = { query = province.view.country_controller
+            field = { name = reference path = reference } field = { name = tag path = tag }
+        }
+        projection = { query = province.view.rebel_controller
+            field = { name = reference path = reference } field = { name = tag path = tag }
+        }
+    }
+}

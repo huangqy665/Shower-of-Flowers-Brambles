@@ -1,0 +1,8 @@
+presentation_asset = {
+    name = dillen.assembly.diplomacy.publication_invalidation
+    kind = gui_invalidation_binding
+    properties = { event = world_changed }
+    content = {
+        reset = { target = dip.preview.armed type = bool value = no }
+    }
+}

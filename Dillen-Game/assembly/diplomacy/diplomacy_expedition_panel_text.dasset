@@ -1,0 +1,11 @@
+presentation_asset = {
+    name = dillen.assembly.diplomacy.expedition_panel_text
+    kind = gui_text_binding
+    content = {
+        text = { name = exp.panel.recipient key_source = exp.panel.peer }
+        text = { name = exp.panel.actor key_source = diplomacy.assembly.selection.player_tag }
+        text = { name = exp.panel.send.description key = SENDEXPEDNEWDESC token = { name = RECIPIENT source = exp.panel.recipient } }
+        text = { name = exp.panel.return.description key = RETRIEVEEXPEDNEWDESC token = { name = RECIPIENT source = exp.panel.recipient } token = { name = DATE source = exp.panel.date } }
+        text = { name = exp.panel.reclaim.description key = RETRIEVEEXPEDNEWDESC token = { name = RECIPIENT source = exp.panel.actor } token = { name = DATE source = exp.panel.date } }
+    }
+}

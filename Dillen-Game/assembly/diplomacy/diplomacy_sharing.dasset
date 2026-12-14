@@ -1,0 +1,692 @@
+presentation_asset = {
+  name = dillen.assembly.diplomacy.sharing kind = gui_query_binding
+  properties = { subject_role = player }
+  queries = {
+    query = {
+      name = diplomacy.sharing.pair subject = entity subject_type = dillen.country result = expression
+      cardinality = many missing = fault
+      context_input = { name = selected_country_available kind = boolean }
+      context_role = { name = recipient reference_kind = entity reference_type = dillen.country minimum_count = 1 maximum_count = 1 }
+      scopes = {
+        scope = { root = subject name = subject }
+        scope = { root = current where = { compare = { left = { input = selected_country_available } op = eq right = yes } } }
+        scope = {
+          root = role role = recipient name = peer
+          where = { and = {
+            predicate = { compare = { left = { scope_value = subject } op = ne right = { scope_value = peer } } }
+            predicate = { compare = {
+              left = { context_condition = {
+                namespace = dillen.diplomacy.sharing identity = rows predicate = partners
+                subject = { scope_value = subject }
+                roles = { recipient = { scope_value = peer } }
+              } }
+              op = eq right = yes
+            } }
+          } }
+        }
+      }
+      expression = { object = {
+        field = { name = recipient value = { scope_value = peer } }
+        field = {
+          name = categories
+          value = { aggregate = {
+            scope = {
+              root = collection
+              collection = { object_get = {
+                object = { field = { source = component component = dillen.country.political_leadership name = sharing target = { scope_value = subject } } }
+                key = records value_kind = list
+                default = { list = {  } }
+              } }
+              name = record
+              where = { compare = {
+                left = { object_get = {
+                  object = { object_get = { object = { scope_value = record } key = value value_kind = object } }
+                  key = receiver value_kind = reference reference_kind = entity reference_type = dillen.country
+                } }
+                op = eq
+                right = { scope_value = peer }
+              } }
+            }
+            reduce = collect missing = fault
+            value = { object_get = { object = { object_get = { object = { scope_value = record } key = value value_kind = object } } key = category value_kind = string } }
+          } }
+        }
+      } }
+    }
+    query = {
+      name = diplomacy.sharing.choices subject = entity subject_type = dillen.country result = expression
+      cardinality = many missing = fault
+      context_input = { name = pair kind = list }
+      scopes = {
+        scope = { root = subject name = subject }
+        scope = {
+          root = collection
+          collection = { input = pair }
+          name = pair_row
+          where = { compare = {
+            left = { aggregate = {
+              scope = {
+                root = collection
+                collection = { object_get = { object = { object_get = { object = { scope_value = pair_row } key = value value_kind = object } } key = categories value_kind = list } }
+              }
+              reduce = count missing = fault
+            } }
+            op = eq right = 0
+          } }
+        }
+        scope = {
+          root = collection
+          collection = { aggregate = {
+            scope = { root = current }
+            reduce = collect missing = fault
+            value = { aggregate = {
+              scope = {
+                root = static_definition definition_type = dillen.technology.category_group
+                definition = dillen.technology.categories.theoretical name = frozen_group
+                where = { compare = {
+                  left = { aggregate = {
+                    scope = { root = collection collection = { field = { source = static_definition name = members context = frozen_group } } }
+                    reduce = count missing = fault
+                  } }
+                  op = gt right = 0
+                } }
+              }
+              reduce = require_one missing = fault
+              value = { field = { source = static_definition name = members context = frozen_group } }
+            } }
+          } }
+          name = members
+        }
+        scope = {
+          root = collection
+          collection = { list = {
+            item = { object = {
+              field = { name = infantry_theory value = { object = { field = { name = id value = 1 } field = { name = command value = share_infantry_theory } } } }
+              field = { name = militia_theory value = { object = { field = { name = id value = 2 } field = { name = command value = share_militia_theory } } } }
+              field = { name = mobile_theory value = { object = { field = { name = id value = 3 } field = { name = command value = share_mobile_theory } } } }
+              field = { name = artillery_theory value = { object = { field = { name = id value = 4 } field = { name = command value = share_artillery_theory } } } }
+              field = { name = rocket_science value = { object = { field = { name = id value = 5 } field = { name = command value = share_rocket_science } } } }
+              field = { name = submarine_engineering value = { object = { field = { name = id value = 6 } field = { name = command value = share_submarine_engineering } } } }
+              field = { name = electornicegineering_theory value = { object = { field = { name = id value = 7 } field = { name = command value = share_electornicegineering_theory } } } }
+              field = { name = aeronautic_engineering value = { object = { field = { name = id value = 8 } field = { name = command value = share_aeronautic_engineering } } } }
+              field = { name = automotive_theory value = { object = { field = { name = id value = 9 } field = { name = command value = share_automotive_theory } } } }
+              field = { name = spearhead_theory value = { object = { field = { name = id value = 10 } field = { name = command value = share_spearhead_theory } } } }
+              field = { name = superior_firepower_theory value = { object = { field = { name = id value = 11 } field = { name = command value = share_superior_firepower_theory } } } }
+              field = { name = grand_battleplan_theory value = { object = { field = { name = id value = 12 } field = { name = command value = share_grand_battleplan_theory } } } }
+              field = { name = human_wave_theory value = { object = { field = { name = id value = 13 } field = { name = command value = share_human_wave_theory } } } }
+              field = { name = base_strike_doctrine value = { object = { field = { name = id value = 14 } field = { name = command value = share_base_strike_doctrine } } } }
+              field = { name = fleet_in_being_doctrine value = { object = { field = { name = id value = 15 } field = { name = command value = share_fleet_in_being_doctrine } } } }
+              field = {
+                name = sealane_interdiction_doctrine
+                value = { object = { field = { name = id value = 16 } field = { name = command value = share_sealane_interdiction_doctrine } } }
+              }
+              field = { name = fighter_focus value = { object = { field = { name = id value = 17 } field = { name = command value = share_fighter_focus } } } }
+              field = { name = cas_focus value = { object = { field = { name = id value = 18 } field = { name = command value = share_cas_focus } } } }
+              field = { name = tac_focus value = { object = { field = { name = id value = 19 } field = { name = command value = share_tac_focus } } } }
+              field = { name = nav_focus value = { object = { field = { name = id value = 20 } field = { name = command value = share_nav_focus } } } }
+              field = { name = strategic_air_focus value = { object = { field = { name = id value = 21 } field = { name = command value = share_strategic_air_focus } } } }
+              field = { name = mechanicalengineering_theory value = { object = { field = { name = id value = 22 } field = { name = command value = share_mechanicalengineering_theory } } } }
+              field = { name = chemical_engineering value = { object = { field = { name = id value = 23 } field = { name = command value = share_chemical_engineering } } } }
+              field = { name = jetengine_theory value = { object = { field = { name = id value = 24 } field = { name = command value = share_jetengine_theory } } } }
+              field = { name = nuclear_physics value = { object = { field = { name = id value = 25 } field = { name = command value = share_nuclear_physics } } } }
+            } }
+          } }
+          name = commands
+        }
+        scope = {
+          root = collection
+          collection = { aggregate = {
+            scope = { root = current }
+            reduce = collect missing = fault
+            value = { object_get = {
+              object = { field = {
+                source = component component = dillen.country.political_leadership name = sharing
+                target = { object_get = {
+                  object = { object_get = { object = { scope_value = pair_row } key = value value_kind = object } }
+                  key = recipient value_kind = reference reference_kind = entity reference_type = dillen.country
+                } }
+              } }
+              key = providers value_kind = object
+              default = { object = {  } }
+            } }
+          } }
+          name = providers
+        }
+        scope = {
+          root = collection
+          collection = { aggregate = {
+            scope = { root = collection collection = { object_get = { object = { scope_value = members } key = value value_kind = list } } name = category }
+            reduce = collect missing = fault
+            value = { object = {
+              field = {
+                name = id
+                value = { object_get = {
+                  object = { object_get = {
+                    object = { object_get = { object = { scope_value = commands } key = value value_kind = object } }
+                    key = { object_get = { object = { scope_value = category } key = value value_kind = string } }
+                    value_kind = object
+                  } }
+                  key = id value_kind = integer
+                } }
+              }
+              field = {
+                name = command
+                value = { object_get = {
+                  object = { object_get = {
+                    object = { object_get = { object = { scope_value = commands } key = value value_kind = object } }
+                    key = { object_get = { object = { scope_value = category } key = value value_kind = string } }
+                    value_kind = object
+                  } }
+                  key = command value_kind = string
+                } }
+              }
+              field = { name = key value = { object_get = { object = { scope_value = category } key = value value_kind = string } } }
+              field = { name = order value = { object_get = { object = { scope_value = category } key = key value_kind = integer } } }
+              field = {
+                name = ours
+                value = { object_get = {
+                  object = { field = { source = component component = dillen.country.projects name = knowledge target = { scope_value = subject } } }
+                  key = { object_get = { object = { scope_value = category } key = value value_kind = string } }
+                  value_kind = decimal default = 0.0
+                } }
+              }
+              field = {
+                name = theirs
+                value = { aggregate = {
+                  scope = {
+                    root = collection
+                    collection = { list = {
+                      item = { list_append = {
+                        list = { aggregate = {
+                          scope = {
+                            root = current
+                            where = { compare = {
+                              left = { object_contains = {
+                                object = { object_get = { object = { scope_value = providers } key = value value_kind = object } }
+                                key = { object_get = { object = { scope_value = category } key = value value_kind = string } }
+                              } }
+                              op = eq right = yes
+                            } }
+                          }
+                          reduce = collect missing = fault
+                          value = { aggregate = {
+                            scope = {
+                              root = collection
+                              collection = { list = {
+                                item = { object_get = {
+                                  object = { object_get = {
+                                    object = { object_get = { object = { scope_value = providers } key = value value_kind = object } }
+                                    key = { object_get = { object = { scope_value = category } key = value value_kind = string } }
+                                    value_kind = object
+                                  } }
+                                  key = sender value_kind = reference reference_kind = entity reference_type = dillen.country
+                                } }
+                              } }
+                              name = provider
+                              where = { compare = {
+                                left = { object_get = { object = { scope_value = provider } key = value value_kind = reference reference_kind = entity reference_type = dillen.country } }
+                                op = ne
+                                right = { object_get = {
+                                  object = { object_get = { object = { scope_value = pair_row } key = value value_kind = object } }
+                                  key = recipient value_kind = reference reference_kind = entity reference_type = dillen.country
+                                } }
+                              } }
+                            }
+                            reduce = require_one missing = fault
+                            value = { object_get = {
+                              object = { field = {
+                                source = component component = dillen.country.projects name = knowledge
+                                target = { object_get = { object = { scope_value = provider } key = value value_kind = reference reference_kind = entity reference_type = dillen.country } }
+                              } }
+                              key = { object_get = { object = { scope_value = category } key = value value_kind = string } }
+                              value_kind = decimal default = 0.0
+                            } }
+                          } }
+                        } }
+                        value = { object_get = {
+                          object = { field = {
+                            source = component component = dillen.country.projects name = knowledge
+                            target = { object_get = {
+                              object = { object_get = { object = { scope_value = pair_row } key = value value_kind = object } }
+                              key = recipient value_kind = reference reference_kind = entity reference_type = dillen.country
+                            } }
+                          } }
+                          key = { object_get = { object = { scope_value = category } key = value value_kind = string } }
+                          value_kind = decimal default = 0.0
+                        } }
+                      } }
+                    } }
+                    name = knowledge_values
+                  }
+                  reduce = require_one missing = fault
+                  value = { aggregate = {
+                    scope = {
+                      root = collection
+                      collection = { object_get = { object = { scope_value = knowledge_values } key = value value_kind = list } }
+                      name = amount
+                      where = { not = {
+                        predicate = {
+                          exists = {
+                            scope = {
+                              root = collection
+                              collection = { object_get = { object = { scope_value = knowledge_values } key = value value_kind = list } }
+                              name = alternative
+                              where = { or = {
+                                predicate = { compare = {
+                                  left = { object_get = { object = { scope_value = alternative } key = value value_kind = decimal } }
+                                  op = gt
+                                  right = { object_get = { object = { scope_value = amount } key = value value_kind = decimal } }
+                                } }
+                                predicate = { and = {
+                                  predicate = { compare = {
+                                    left = { object_get = { object = { scope_value = alternative } key = value value_kind = decimal } }
+                                    op = eq
+                                    right = { object_get = { object = { scope_value = amount } key = value value_kind = decimal } }
+                                  } }
+                                  predicate = { compare = {
+                                    left = { object_get = { object = { scope_value = alternative } key = key value_kind = integer } }
+                                    op = lt
+                                    right = { object_get = { object = { scope_value = amount } key = key value_kind = integer } }
+                                  } }
+                                } }
+                              } }
+                            }
+                          }
+                        }
+                      } }
+                    }
+                    reduce = require_one missing = fault
+                    value = { object_get = { object = { scope_value = amount } key = value value_kind = decimal } }
+                  } }
+                } }
+              }
+            } }
+          } }
+          name = choice
+          where = { compare = {
+            left = { object_get = { object = { object_get = { object = { scope_value = choice } key = value value_kind = object } } key = ours value_kind = decimal } }
+            op = gt
+            right = { object_get = { object = { object_get = { object = { scope_value = choice } key = value value_kind = object } } key = theirs value_kind = decimal } }
+          } }
+        }
+      }
+      expression = { object = {
+        field = {
+          name = id
+          value = { object_get = { object = { object_get = { object = { scope_value = choice } key = value value_kind = object } } key = id value_kind = integer } }
+        }
+        field = {
+          name = key
+          value = { object_get = { object = { object_get = { object = { scope_value = choice } key = value value_kind = object } } key = key value_kind = string } }
+        }
+        field = {
+          name = order
+          value = { object_get = { object = { object_get = { object = { scope_value = choice } key = value value_kind = object } } key = order value_kind = integer } }
+        }
+        field = {
+          name = command
+          value = { object_get = { object = { object_get = { object = { scope_value = choice } key = value value_kind = object } } key = command value_kind = string } }
+        }
+        field = {
+          name = recipient
+          value = { object_get = {
+            object = { object_get = { object = { scope_value = pair_row } key = value value_kind = object } }
+            key = recipient value_kind = reference reference_kind = entity reference_type = dillen.country
+          } }
+        }
+        field = {
+          name = ours
+          value = { object_get = { object = { object_get = { object = { scope_value = choice } key = value value_kind = object } } key = ours value_kind = decimal } }
+        }
+        field = {
+          name = theirs
+          value = { object_get = { object = { object_get = { object = { scope_value = choice } key = value value_kind = object } } key = theirs value_kind = decimal } }
+        }
+      } }
+    }
+    query = {
+      name = diplomacy.sharing.theories subject = entity subject_type = dillen.country result = expression
+      cardinality = many missing = fault
+      context_input = { name = choices kind = list }
+      context_input = { name = selected_key kind = string }
+      scopes = { scope = { root = subject name = subject } scope = { root = collection collection = { input = choices } name = choice } }
+      expression = { object = {
+        field = {
+          name = id
+          value = { object_get = { object = { object_get = { object = { scope_value = choice } key = value value_kind = object } } key = id value_kind = integer } }
+        }
+        field = {
+          name = next
+          value = { aggregate = {
+            scope = {
+              root = collection
+              collection = { list = {
+                item = { object = {
+                  field = {
+                    name = id
+                    value = { object_get = { object = { object_get = { object = { scope_value = choice } key = value value_kind = object } } key = id value_kind = integer } }
+                  }
+                  field = {
+                    name = key
+                    value = { object_get = { object = { object_get = { object = { scope_value = choice } key = value value_kind = object } } key = key value_kind = string } }
+                  }
+                  field = { name = chosen value = yes }
+                } }
+                item = { object = { field = { name = id value = 0 } field = { name = key value = "" } field = { name = chosen value = no } } }
+              } }
+              name = toggle
+              where = { compare = {
+                left = { object_get = { object = { scope_value = toggle } key = key value_kind = integer } }
+                op = eq
+                right = { aggregate = {
+                  scope = {
+                    root = current
+                    where = { compare = {
+                      left = { input = selected_key }
+                      op = eq
+                      right = { object_get = { object = { object_get = { object = { scope_value = choice } key = value value_kind = object } } key = key value_kind = string } }
+                    } }
+                  }
+                  reduce = count missing = fault
+                } }
+              } }
+            }
+            reduce = require_one missing = fault
+            value = { object_get = { object = { scope_value = toggle } key = value value_kind = object } }
+          } }
+        }
+        field = {
+          name = sharing.theory_key
+          value = { object_get = { object = { object_get = { object = { scope_value = choice } key = value value_kind = object } } key = key value_kind = string } }
+        }
+        field = {
+          name = sharing.order
+          value = { object_get = { object = { object_get = { object = { scope_value = choice } key = value value_kind = object } } key = order value_kind = integer } }
+        }
+        field = {
+          name = sharing.ours
+          value = { object_get = { object = { object_get = { object = { scope_value = choice } key = value value_kind = object } } key = ours value_kind = decimal } }
+        }
+        field = {
+          name = sharing.theirs
+          value = { object_get = { object = { object_get = { object = { scope_value = choice } key = value value_kind = object } } key = theirs value_kind = decimal } }
+        }
+        field = {
+          name = sharing.command
+          value = { object_get = { object = { object_get = { object = { scope_value = choice } key = value value_kind = object } } key = command value_kind = string } }
+        }
+        field = {
+          name = sharing.can_send
+          value = { context_condition = {
+            namespace = dillen.assembly.diplomacy
+            identity = { object_get = { object = { object_get = { object = { scope_value = choice } key = value value_kind = object } } key = command value_kind = string } }
+            predicate = trigger
+            subject = { scope_value = subject }
+            roles = {
+              recipient = { object_get = {
+                object = { object_get = { object = { scope_value = choice } key = value value_kind = object } }
+                key = recipient value_kind = reference reference_kind = entity reference_type = dillen.country
+              } }
+            }
+          } }
+        }
+      } }
+    }
+    query = {
+      name = diplomacy.sharing.menu subject = entity subject_type = dillen.country result = expression
+      cardinality = exactly_one missing = fault
+      context_input = { name = pair kind = list }
+      context_input = { name = choices kind = list }
+      scopes = { scope = { root = subject name = subject } }
+      expression = { object = {
+        field = {
+          name = share_visible
+          value = { aggregate = {
+            scope = {
+              root = collection
+              collection = { list = { item = no item = yes } }
+              name = flag
+              where = { compare = {
+                left = { object_get = { object = { scope_value = flag } key = key value_kind = integer } }
+                op = eq
+                right = { binary = {
+                  left = 1 op = min
+                  right = { aggregate = {
+                    scope = {
+                      root = collection
+                      collection = { input = pair }
+                      name = pair_row
+                      where = { and = {
+                        predicate = { compare = {
+                          left = { aggregate = {
+                            scope = {
+                              root = collection
+                              collection = { object_get = { object = { object_get = { object = { scope_value = pair_row } key = value value_kind = object } } key = categories value_kind = list } }
+                            }
+                            reduce = count missing = fault
+                          } }
+                          op = eq right = 0
+                        } }
+                        predicate = { compare = { left = { aggregate = { scope = { root = collection collection = { input = choices } } reduce = count missing = fault } } op = gt right = 0 } }
+                      } }
+                    }
+                    reduce = count missing = fault
+                  } }
+                } }
+              } }
+            }
+            reduce = require_one missing = fault
+            value = { object_get = { object = { scope_value = flag } key = value value_kind = boolean } }
+          } }
+        }
+        field = {
+          name = stop_visible
+          value = { aggregate = {
+            scope = {
+              root = collection
+              collection = { list = { item = no item = yes } }
+              name = flag
+              where = { compare = {
+                left = { object_get = { object = { scope_value = flag } key = key value_kind = integer } }
+                op = eq
+                right = { binary = {
+                  left = 1 op = min
+                  right = { aggregate = {
+                    scope = {
+                      root = collection
+                      collection = { input = pair }
+                      name = pair_row
+                      where = { compare = {
+                        left = { aggregate = {
+                          scope = {
+                            root = collection
+                            collection = { object_get = { object = { object_get = { object = { scope_value = pair_row } key = value value_kind = object } } key = categories value_kind = list } }
+                          }
+                          reduce = count missing = fault
+                        } }
+                        op = gt right = 0
+                      } }
+                    }
+                    reduce = count missing = fault
+                  } }
+                } }
+              } }
+            }
+            reduce = require_one missing = fault
+            value = { object_get = { object = { scope_value = flag } key = value value_kind = boolean } }
+          } }
+        }
+        field = {
+          name = share_enabled
+          value = { aggregate = {
+            scope = {
+              root = collection
+              collection = { list = { item = no item = yes } }
+              name = flag
+              where = { compare = {
+                left = { object_get = { object = { scope_value = flag } key = key value_kind = integer } }
+                op = eq
+                right = { binary = {
+                  left = 1 op = min
+                  right = { aggregate = {
+                    scope = {
+                      root = collection
+                      collection = { input = pair }
+                      name = pair_row
+                      where = { and = {
+                        predicate = { compare = {
+                          left = { aggregate = {
+                            scope = {
+                              root = collection
+                              collection = { object_get = { object = { object_get = { object = { scope_value = pair_row } key = value value_kind = object } } key = categories value_kind = list } }
+                            }
+                            reduce = count missing = fault
+                          } }
+                          op = eq right = 0
+                        } }
+                        predicate = {
+                          exists = {
+                            scope = {
+                              root = collection
+                              collection = { input = choices }
+                              name = first
+                              where = { and = {
+                                predicate = { compare = {
+                                  left = { object_get = { object = { object_get = { object = { scope_value = first } key = value value_kind = object } } key = order value_kind = integer } }
+                                  op = eq
+                                  right = { aggregate = {
+                                    scope = { root = collection collection = { input = choices } name = ranked }
+                                    reduce = min missing = fault
+                                    value = { object_get = { object = { object_get = { object = { scope_value = ranked } key = value value_kind = object } } key = order value_kind = integer } }
+                                  } }
+                                } }
+                                predicate = { compare = {
+                                  left = { context_condition = {
+                                    namespace = dillen.assembly.diplomacy
+                                    identity = { object_get = { object = { object_get = { object = { scope_value = first } key = value value_kind = object } } key = command value_kind = string } }
+                                    predicate = trigger
+                                    subject = { scope_value = subject }
+                                    roles = {
+                                      recipient = { object_get = {
+                                        object = { object_get = { object = { scope_value = pair_row } key = value value_kind = object } }
+                                        key = recipient value_kind = reference reference_kind = entity reference_type = dillen.country
+                                      } }
+                                    }
+                                  } }
+                                  op = eq right = yes
+                                } }
+                              } }
+                            }
+                          }
+                        }
+                      } }
+                    }
+                    reduce = count missing = fault
+                  } }
+                } }
+              } }
+            }
+            reduce = require_one missing = fault
+            value = { object_get = { object = { scope_value = flag } key = value value_kind = boolean } }
+          } }
+        }
+        field = {
+          name = stop_enabled
+          value = { aggregate = {
+            scope = {
+              root = collection
+              collection = { list = { item = no item = yes } }
+              name = flag
+              where = { compare = {
+                left = { object_get = { object = { scope_value = flag } key = key value_kind = integer } }
+                op = eq
+                right = { binary = {
+                  left = 1 op = min
+                  right = { aggregate = {
+                    scope = {
+                      root = collection
+                      collection = { input = pair }
+                      name = pair_row
+                      where = { and = {
+                        predicate = { compare = {
+                          left = { aggregate = {
+                            scope = {
+                              root = collection
+                              collection = { object_get = { object = { object_get = { object = { scope_value = pair_row } key = value value_kind = object } } key = categories value_kind = list } }
+                            }
+                            reduce = count missing = fault
+                          } }
+                          op = gt right = 0
+                        } }
+                        predicate = { compare = {
+                          left = { context_condition = {
+                            namespace = dillen.assembly.diplomacy identity = stop_sharing predicate = enabled
+                            subject = { scope_value = subject }
+                            roles = {
+                              recipient = { object_get = {
+                                object = { object_get = { object = { scope_value = pair_row } key = value value_kind = object } }
+                                key = recipient value_kind = reference reference_kind = entity reference_type = dillen.country
+                              } }
+                            }
+                          } }
+                          op = eq right = yes
+                        } }
+                      } }
+                    }
+                    reduce = count missing = fault
+                  } }
+                } }
+              } }
+            }
+            reduce = require_one missing = fault
+            value = { object_get = { object = { scope_value = flag } key = value value_kind = boolean } }
+          } }
+        }
+      } }
+    }
+  }
+  content = {
+    role = { name = recipient source = selected }
+    input = { query = diplomacy.sharing.pair name = selected_country_available data = selected.available }
+    projection = {
+      query = diplomacy.sharing.pair rows = results row_key = recipient
+      field = { name = recipient path = recipient }
+      field = { name = categories path = categories }
+    }
+    input = { query = diplomacy.sharing.choices name = pair list = diplomacy.sharing.pair }
+    projection = {
+      query = diplomacy.sharing.choices rows = results row_key = id
+      field = { name = id path = id }
+      field = { name = key path = key }
+      field = { name = order path = order }
+      field = { name = command path = command }
+      field = { name = ours path = ours }
+      field = { name = theirs path = theirs }
+      field = { name = recipient path = recipient }
+    }
+    input = { query = diplomacy.sharing.theories name = choices list = diplomacy.sharing.choices }
+    input = { query = diplomacy.sharing.theories name = selected_key data = sharing.selected_key }
+    projection = {
+      query = diplomacy.sharing.theories rows = results row_key = id
+      field = { name = sharing.next_id path = next/id }
+      field = { name = sharing.next_key path = next/key }
+      field = { name = sharing.next_chosen path = next/chosen }
+      field = { name = sharing.theory_key path = sharing.theory_key }
+      field = { name = sharing.order path = sharing.order }
+      field = { name = sharing.ours path = sharing.ours }
+      field = { name = sharing.theirs path = sharing.theirs }
+      field = { name = sharing.command path = sharing.command }
+      field = { name = sharing.can_send path = sharing.can_send }
+    }
+    input = { query = diplomacy.sharing.menu name = pair list = diplomacy.sharing.pair }
+    input = { query = diplomacy.sharing.menu name = choices list = diplomacy.sharing.choices }
+    projection = {
+      query = diplomacy.sharing.menu rows = results
+      field = { name = share_visible path = share_visible }
+      field = { name = stop_visible path = stop_visible }
+      field = { name = share_enabled path = share_enabled }
+      field = { name = stop_enabled path = stop_enabled }
+    }
+  }
+}
+

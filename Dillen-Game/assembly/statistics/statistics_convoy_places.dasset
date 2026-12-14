@@ -1,0 +1,34 @@
+presentation_asset = {
+    name = dillen.assembly.statistics.convoy_places
+    kind = gui_query_binding
+    properties = { subject_role = country }
+    queries = {
+        query = {
+            name = ledger.convoy_origins subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip
+            scopes = {
+                scope = { root = subject name = subject }
+                scope = { root = collection name = route collection = { field = { source = component component = dillen.country.convoys name = routes context = subject } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = route } key = "value" value_kind = object } } key = "id" value_kind = integer } } op = gt right = 0 } } }
+            }
+            expression = { object = { field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = route } key = "value" value_kind = object } } key = "id" value_kind = integer } } } field = { name = origin_province value = { field = { source = component component = dillen.map.geography name = source_id target = { object_get = { object = { object_get = { object = { scope_value = route } key = "value" value_kind = object } } key = "origin" value_kind = reference reference_kind = entity reference_type = dillen.map.region } } } } } } }
+        }
+        query = {
+            name = ledger.convoy_destinations subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip
+            scopes = {
+                scope = { root = subject name = subject }
+                scope = { root = collection name = route collection = { field = { source = component component = dillen.country.convoys name = routes context = subject } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = route } key = "value" value_kind = object } } key = "id" value_kind = integer } } op = gt right = 0 } } }
+            }
+            expression = { object = { field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = route } key = "value" value_kind = object } } key = "id" value_kind = integer } } } field = { name = destination_province value = { field = { source = component component = dillen.map.geography name = source_id target = { object_get = { object = { object_get = { object = { scope_value = route } key = "value" value_kind = object } } key = "destination" value_kind = reference reference_kind = entity reference_type = dillen.map.region } } } } } } }
+        }
+    }
+    content = {
+        projection = { query = ledger.convoy_origins rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = origin_province path = origin_province }
+        }
+        projection = { query = ledger.convoy_destinations rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = destination_province path = destination_province }
+        }
+
+    }
+}

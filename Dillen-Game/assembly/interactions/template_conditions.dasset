@@ -1,0 +1,7 @@
+presentation_asset = {
+    name = dillen.assembly.interactions.template_conditions kind = gui_condition_groups
+    properties = {
+        source = Dillen-Game/common/event_temp.txt
+        subject_source = session.player_tag
+    }
+}

@@ -1,0 +1,936 @@
+presentation_asset = {
+    name = dillen.assembly.government.parties
+    kind = gui_query_binding
+    properties = { subject_role = government_country }
+    queries = {
+        query = {
+            name = gov.political_legend
+            subject = entity
+            subject_type = dillen.country
+            result = expression
+            cardinality = many
+            missing = empty
+            scopes = {
+                scope = { root = subject name = subject required_entity_type = dillen.country } scope = { root = named name = country context = subject required_entity_type = dillen.country }
+                scope = {
+                    root = collection
+                    name = party_entry
+                    collection = {
+                        list = {
+                            item = {
+                                object = {
+                                    field = { name = id value = { constant = { reference = { type = dillen.ideology.definition name = dillen.ideology.national_socialist } } } }
+                                    field = { name = chart_id value = 11 }
+                                    field = { name = key value = national_socialist }
+                                    field = { name = order value = 1 }
+                                    field = { name = widget value = "national_socialist_org" }
+                                }
+                            }
+                            item = {
+                                object = {
+                                    field = { name = id value = { constant = { reference = { type = dillen.ideology.definition name = dillen.ideology.fascistic } } } }
+                                    field = { name = chart_id value = 12 }
+                                    field = { name = key value = fascistic }
+                                    field = { name = order value = 2 }
+                                    field = { name = widget value = "fascistic_org" }
+                                }
+                            }
+                            item = {
+                                object = {
+                                    field = { name = id value = { constant = { reference = { type = dillen.ideology.definition name = dillen.ideology.paternal_autocrat } } } }
+                                    field = { name = chart_id value = 13 }
+                                    field = { name = key value = paternal_autocrat }
+                                    field = { name = order value = 3 }
+                                    field = { name = widget value = "paternal_autocrat_org" }
+                                }
+                            }
+                            item = {
+                                object = {
+                                    field = { name = id value = { constant = { reference = { type = dillen.ideology.definition name = dillen.ideology.social_conservative } } } }
+                                    field = { name = chart_id value = 14 }
+                                    field = { name = key value = social_conservative }
+                                    field = { name = order value = 4 }
+                                    field = { name = widget value = "social_conservative_org" }
+                                }
+                            }
+                            item = {
+                                object = {
+                                    field = { name = id value = { constant = { reference = { type = dillen.ideology.definition name = dillen.ideology.market_liberal } } } }
+                                    field = { name = chart_id value = 15 }
+                                    field = { name = key value = market_liberal }
+                                    field = { name = order value = 5 }
+                                    field = { name = widget value = "market_liberal_org" }
+                                }
+                            }
+                            item = {
+                                object = {
+                                    field = { name = id value = { constant = { reference = { type = dillen.ideology.definition name = dillen.ideology.social_liberal } } } }
+                                    field = { name = chart_id value = 16 }
+                                    field = { name = key value = social_liberal }
+                                    field = { name = order value = 6 }
+                                    field = { name = widget value = "social_liberal_org" }
+                                }
+                            }
+                            item = {
+                                object = {
+                                    field = { name = id value = { constant = { reference = { type = dillen.ideology.definition name = dillen.ideology.social_democrat } } } }
+                                    field = { name = chart_id value = 17 }
+                                    field = { name = key value = social_democrat }
+                                    field = { name = order value = 7 }
+                                    field = { name = widget value = "social_democrat_org" }
+                                }
+                            }
+                            item = {
+                                object = {
+                                    field = { name = id value = { constant = { reference = { type = dillen.ideology.definition name = dillen.ideology.left_wing_radical } } } }
+                                    field = { name = chart_id value = 18 }
+                                    field = { name = key value = left_wing_radical }
+                                    field = { name = order value = 8 }
+                                    field = { name = widget value = "left_wing_radical_org" }
+                                }
+                            }
+                            item = {
+                                object = {
+                                    field = { name = id value = { constant = { reference = { type = dillen.ideology.definition name = dillen.ideology.leninist } } } }
+                                    field = { name = chart_id value = 19 }
+                                    field = { name = key value = leninist }
+                                    field = { name = order value = 9 }
+                                    field = { name = widget value = "leninist_org" }
+                                }
+                            }
+                            item = {
+                                object = {
+                                    field = { name = id value = { constant = { reference = { type = dillen.ideology.definition name = dillen.ideology.stalinist } } } }
+                                    field = { name = chart_id value = 20 }
+                                    field = { name = key value = stalinist }
+                                    field = { name = order value = 10 }
+                                    field = { name = widget value = "stalinist_org" }
+                                }
+                            }
+                        }
+                    }
+                }
+                scope = {
+                    root = collection
+                    name = party_values
+                    collection = {
+                        list = {
+                            item = {
+                                object = {
+                                    field = {
+                                        name = colors
+                                        value = {
+                                            object_get = {
+                                                object = {
+                                                    definition_fields = {
+                                                        target = {
+                                                            object_get = {
+                                                                object = { object_get = { object = { scope_value = party_entry } key = value value_kind = object } }
+                                                                key = id
+                                                                value_kind = reference
+                                                                reference_kind = static_definition
+                                                                reference_type = dillen.ideology.definition
+                                                            }
+                                                        }
+                                                        key = color
+                                                    }
+                                                }
+                                                key = color
+                                                value_kind = list
+                                            }
+                                        }
+                                    }
+                                    field = {
+                                        name = popularity
+                                        value = {
+                                            object_get = {
+                                                object = { field = { source = component component = dillen.country.political_values name = values context = country } }
+                                                key = popularity
+                                                value_kind = object
+                                                default = { field = { source = component component = dillen.country.political_values name = history_popularity context = country } }
+                                            }
+                                        }
+                                    }
+                                    field = {
+                                        name = organization
+                                        value = {
+                                            object_get = {
+                                                object = { field = { source = component component = dillen.country.political_values name = values context = country } }
+                                                key = organization
+                                                value_kind = object
+                                                default = { field = { source = component component = dillen.country.political_values name = history_organization context = country } }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                scope = {
+                    root = collection
+                    name = colour_state
+                    collection = {
+                        list = {
+                            item = {
+                                object = {
+                                    field = {
+                                        name = valid
+                                        value = {
+                                            aggregate = {
+                                                scope = {
+                                                    root = collection
+                                                    name = valid_colour
+                                                    collection = { list = { item = 0 } }
+                                                    where = {
+                                                        compare = {
+                                                            left = {
+                                                                aggregate = {
+                                                                    scope = {
+                                                                        root = collection
+                                                                        name = color_check
+                                                                        collection = { object_get = { object = { object_get = { object = { scope_value = party_values } key = value value_kind = object } } key = colors value_kind = list } }
+                                                                        where = {
+                                                                            and = {
+                                                                                predicate = { compare = { left = { object_get = { object = { scope_value = color_check } key = value value_kind = integer } } op = gte right = 0 } }
+                                                                                predicate = { compare = { left = { object_get = { object = { scope_value = color_check } key = value value_kind = integer } } op = lte right = 255 } }
+                                                                            }
+                                                                        }
+                                                                    }
+                                                                    reduce = count
+                                                                    missing = skip
+                                                                }
+                                                            }
+                                                            op = eq
+                                                            right = 3
+                                                        }
+                                                    }
+                                                }
+                                                reduce = count
+                                                missing = skip
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            expression = {
+                object = {
+                    field = {
+                        name = id
+                        value = {
+                            object_get = {
+                                object = { object_get = { object = { scope_value = party_entry } key = value value_kind = object } }
+                                key = id
+                                value_kind = reference
+                                reference_kind = static_definition
+                                reference_type = dillen.ideology.definition
+                            }
+                        }
+                    }
+                    field = { name = chart_id value = { object_get = { object = { object_get = { object = { scope_value = party_entry } key = value value_kind = object } } key = chart_id value_kind = integer } } }
+                    field = { name = gov.name_key value = { object_get = { object = { object_get = { object = { scope_value = party_entry } key = value value_kind = object } } key = key value_kind = string } } }
+                    field = { name = gov.tag value = { field = { source = component component = dillen.country.identity name = source_tag context = country } } }
+                    field = { name = order value = { object_get = { object = { object_get = { object = { scope_value = party_entry } key = value value_kind = object } } key = order value_kind = integer } } }
+                    field = { name = widget value = { object_get = { object = { object_get = { object = { scope_value = party_entry } key = value value_kind = object } } key = widget value_kind = string } } }
+                    field = {
+                        name = color
+                        value = {
+                            aggregate = {
+                                scope = {
+                                    root = named
+                                    name = valid_colour
+                                    context = country
+                                    where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = colour_state } key = value value_kind = object } } key = valid value_kind = integer } } op = eq right = 1 } }
+                                }
+                                reduce = sum
+                                missing = skip
+                                value = {
+                                    binary = {
+                                        left = 4278190080
+                                        op = add
+                                        right = {
+                                            binary = {
+                                                left = {
+                                                    aggregate = {
+                                                        scope = {
+                                                            root = collection
+                                                            name = color_channel
+                                                            collection = { object_get = { object = { object_get = { object = { scope_value = party_values } key = value value_kind = object } } key = colors value_kind = list } }
+                                                            where = { compare = { left = { object_get = { object = { scope_value = color_channel } key = key value_kind = integer } } op = eq right = 0 } }
+                                                        }
+                                                        reduce = require_one
+                                                        missing = skip
+                                                        value = { object_get = { object = { scope_value = color_channel } key = value value_kind = integer } }
+                                                    }
+                                                }
+                                                op = add
+                                                right = {
+                                                    binary = {
+                                                        left = {
+                                                            binary = {
+                                                                left = {
+                                                                    aggregate = {
+                                                                        scope = {
+                                                                            root = collection
+                                                                            name = color_channel
+                                                                            collection = { object_get = { object = { object_get = { object = { scope_value = party_values } key = value value_kind = object } } key = colors value_kind = list } }
+                                                                            where = { compare = { left = { object_get = { object = { scope_value = color_channel } key = key value_kind = integer } } op = eq right = 1 } }
+                                                                        }
+                                                                        reduce = require_one
+                                                                        missing = skip
+                                                                        value = { object_get = { object = { scope_value = color_channel } key = value value_kind = integer } }
+                                                                    }
+                                                                }
+                                                                op = mul
+                                                                right = 256
+                                                            }
+                                                        }
+                                                        op = add
+                                                        right = {
+                                                            binary = {
+                                                                left = {
+                                                                    aggregate = {
+                                                                        scope = {
+                                                                            root = collection
+                                                                            name = color_channel
+                                                                            collection = { object_get = { object = { object_get = { object = { scope_value = party_values } key = value value_kind = object } } key = colors value_kind = list } }
+                                                                            where = { compare = { left = { object_get = { object = { scope_value = color_channel } key = key value_kind = integer } } op = eq right = 2 } }
+                                                                        }
+                                                                        reduce = require_one
+                                                                        missing = skip
+                                                                        value = { object_get = { object = { scope_value = color_channel } key = value value_kind = integer } }
+                                                                    }
+                                                                }
+                                                                op = mul
+                                                                right = 65536
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    field = {
+                        name = popularity
+                        value = {
+                            aggregate = {
+                                scope = { root = named name = population_read context = country }
+                                reduce = sum
+                                missing = skip
+                                value = {
+                                    decimal_member = {
+                                        object = { object_get = { object = { object_get = { object = { scope_value = party_values } key = value value_kind = object } } key = popularity value_kind = object } }
+                                        key = { object_get = { object = { object_get = { object = { scope_value = party_entry } key = value value_kind = object } } key = key value_kind = string } }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    field = {
+                        name = organization
+                        value = {
+                            aggregate = {
+                                scope = { root = named name = organization_read context = country }
+                                reduce = sum
+                                missing = skip
+                                value = {
+                                    decimal_member = {
+                                        object = { object_get = { object = { object_get = { object = { scope_value = party_values } key = value value_kind = object } } key = organization value_kind = object } }
+                                        key = { object_get = { object = { object_get = { object = { scope_value = party_entry } key = value value_kind = object } } key = key value_kind = string } }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    field = {
+                        name = has_popularity
+                        value = {
+                            object_contains = {
+                                object = { object_get = { object = { object_get = { object = { scope_value = party_values } key = value value_kind = object } } key = popularity value_kind = object } }
+                                key = { object_get = { object = { object_get = { object = { scope_value = party_entry } key = value value_kind = object } } key = key value_kind = string } }
+                            }
+                        }
+                    }
+                    field = {
+                        name = has_organization
+                        value = {
+                            object_contains = {
+                                object = { object_get = { object = { object_get = { object = { scope_value = party_values } key = value value_kind = object } } key = organization value_kind = object } }
+                                key = { object_get = { object = { object_get = { object = { scope_value = party_entry } key = value value_kind = object } } key = key value_kind = string } }
+                            }
+                        }
+                    }
+                    field = { name = gov.has_colour value = { object_get = { object = { object_get = { object = { scope_value = colour_state } key = value value_kind = object } } key = valid value_kind = integer } } }
+                }
+            }
+        }
+        query = {
+            name = gov.popularity_chart
+            subject = world
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            context_input = { name = parties kind = list }
+            scopes = {
+                scope = {
+                    root = collection
+                    name = pie_data
+                    collection = {
+                        list = {
+                            item = {
+                                object = {
+                                    field = {
+                                        name = rows
+                                        value = {
+                                            aggregate = {
+                                                scope = {
+                                                    root = collection
+                                                    name = colored_party
+                                                    collection = { input = parties }
+                                                    where = {
+                                                        compare = {
+                                                            left = { object_get = { object = { object_get = { object = { scope_value = colored_party } key = value value_kind = object } } key = gov.has_colour value_kind = integer } }
+                                                            op = eq
+                                                            right = 1
+                                                        }
+                                                    }
+                                                }
+                                                reduce = collect
+                                                missing = skip
+                                                value = { object_get = { object = { scope_value = colored_party } key = value value_kind = object } }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                scope = {
+                    root = collection
+                    name = pie_sum
+                    collection = {
+                        list = {
+                            item = {
+                                object = {
+                                    field = {
+                                        name = total
+                                        value = {
+                                            aggregate = {
+                                                scope = {
+                                                    root = collection
+                                                    name = total_party
+                                                    collection = { object_get = { object = { object_get = { object = { scope_value = pie_data } key = value value_kind = object } } key = rows value_kind = list } }
+                                                }
+                                                reduce = sum
+                                                missing = fault
+                                                value = { object_get = { object = { object_get = { object = { scope_value = total_party } key = value value_kind = object } } key = popularity value_kind = decimal } }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                scope = {
+                    root = named
+                    name = complete_pie
+                    context = pie_data
+                    where = {
+                        and = {
+                            predicate = {
+                                compare = {
+                                    left = {
+                                        aggregate = {
+                                            scope = {
+                                                root = collection
+                                                name = valid_party
+                                                collection = { object_get = { object = { object_get = { object = { scope_value = pie_data } key = value value_kind = object } } key = rows value_kind = list } }
+                                                where = {
+                                                    and = {
+                                                        predicate = {
+                                                            compare = {
+                                                                left = { object_get = { object = { object_get = { object = { scope_value = valid_party } key = value value_kind = object } } key = has_popularity value_kind = boolean } }
+                                                                op = eq
+                                                                right = yes
+                                                            }
+                                                        }
+                                                        predicate = {
+                                                            compare = {
+                                                                left = { object_get = { object = { object_get = { object = { scope_value = valid_party } key = value value_kind = object } } key = popularity value_kind = decimal } }
+                                                                op = gte
+                                                                right = 0.0
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            reduce = count
+                                            missing = skip
+                                        }
+                                    }
+                                    op = eq
+                                    right = {
+                                        aggregate = {
+                                            scope = {
+                                                root = collection
+                                                name = all_parties
+                                                collection = { object_get = { object = { object_get = { object = { scope_value = pie_data } key = value value_kind = object } } key = rows value_kind = list } }
+                                            }
+                                            reduce = count
+                                            missing = skip
+                                        }
+                                    }
+                                }
+                            }
+                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = pie_sum } key = value value_kind = object } } key = total value_kind = decimal } } op = gt right = 1.0 } }
+                        }
+                    }
+                }
+                scope = {
+                    root = collection
+                    name = pie_shares
+                    collection = {
+                        list = {
+                            item = {
+                                object = {
+                                    field = {
+                                        name = rows
+                                        value = {
+                                            aggregate = {
+                                                scope = {
+                                                    root = collection
+                                                    name = pie_party
+                                                    collection = { object_get = { object = { object_get = { object = { scope_value = pie_data } key = value value_kind = object } } key = rows value_kind = list } }
+                                                }
+                                                reduce = collect
+                                                missing = fault
+                                                value = {
+                                                    aggregate = {
+                                                        scope = {
+                                                            root = collection
+                                                            name = rounding
+                                                            collection = {
+                                                                list = {
+                                                                    item = {
+                                                                        object = {
+                                                                            field = {
+                                                                                name = milli
+                                                                                value = {
+                                                                                    floor = {
+                                                                                        binary = {
+                                                                                            left = {
+                                                                                                binary = {
+                                                                                                    left = {
+                                                                                                        object_get = {
+                                                                                                            object = { object_get = { object = { scope_value = pie_party } key = value value_kind = object } }
+                                                                                                            key = popularity
+                                                                                                            value_kind = decimal
+                                                                                                        }
+                                                                                                    }
+                                                                                                    op = mul
+                                                                                                    right = 100000.0
+                                                                                                }
+                                                                                            }
+                                                                                            op = div
+                                                                                            right = {
+                                                                                                object_get = { object = { object_get = { object = { scope_value = pie_sum } key = value value_kind = object } } key = total value_kind = decimal }
+                                                                                            }
+                                                                                        }
+                                                                                    }
+                                                                                }
+                                                                            }
+                                                                        }
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                        reduce = require_one
+                                                        missing = skip
+                                                        value = {
+                                                            object = {
+                                                                field = {
+                                                                    name = id
+                                                                    value = { object_get = { object = { object_get = { object = { scope_value = pie_party } key = value value_kind = object } } key = chart_id value_kind = integer } }
+                                                                }
+                                                                field = {
+                                                                    name = order
+                                                                    value = { object_get = { object = { object_get = { object = { scope_value = pie_party } key = value value_kind = object } } key = order value_kind = integer } }
+                                                                }
+                                                                field = {
+                                                                    name = color
+                                                                    value = { object_get = { object = { object_get = { object = { scope_value = pie_party } key = value value_kind = object } } key = color value_kind = integer } }
+                                                                }
+                                                                field = {
+                                                                    name = value
+                                                                    value = {
+                                                                        binary = {
+                                                                            left = {
+                                                                                integer_quotient = {
+                                                                                    left = { object_get = { object = { object_get = { object = { scope_value = rounding } key = value value_kind = object } } key = milli value_kind = integer } }
+                                                                                    right = 1000
+                                                                                }
+                                                                            }
+                                                                            op = add
+                                                                            right = {
+                                                                                aggregate = {
+                                                                                    scope = {
+                                                                                        root = named
+                                                                                        name = round_up
+                                                                                        context = rounding
+                                                                                        where = {
+                                                                                            or = {
+                                                                                                predicate = {
+                                                                                                    compare = {
+                                                                                                        left = {
+                                                                                                            binary = {
+                                                                                                                left = {
+                                                                                                                    object_get = {
+                                                                                                                        object = { object_get = { object = { scope_value = rounding } key = value value_kind = object } }
+                                                                                                                        key = milli
+                                                                                                                        value_kind = integer
+                                                                                                                    }
+                                                                                                                }
+                                                                                                                op = sub
+                                                                                                                right = {
+                                                                                                                    binary = {
+                                                                                                                        left = {
+                                                                                                                            integer_quotient = {
+                                                                                                                                left = {
+                                                                                                                                    object_get = {
+                                                                                                                                        object = { object_get = { object = { scope_value = rounding } key = value value_kind = object } }
+                                                                                                                                        key = milli
+                                                                                                                                        value_kind = integer
+                                                                                                                                    }
+                                                                                                                                }
+                                                                                                                                right = 1000
+                                                                                                                            }
+                                                                                                                        }
+                                                                                                                        op = mul
+                                                                                                                        right = 1000
+                                                                                                                    }
+                                                                                                                }
+                                                                                                            }
+                                                                                                        }
+                                                                                                        op = gt
+                                                                                                        right = 500
+                                                                                                    }
+                                                                                                }
+                                                                                                predicate = {
+                                                                                                    and = {
+                                                                                                        predicate = {
+                                                                                                            compare = {
+                                                                                                                left = {
+                                                                                                                    binary = {
+                                                                                                                        left = {
+                                                                                                                            object_get = {
+                                                                                                                                object = { object_get = { object = { scope_value = rounding } key = value value_kind = object } }
+                                                                                                                                key = milli
+                                                                                                                                value_kind = integer
+                                                                                                                            }
+                                                                                                                        }
+                                                                                                                        op = sub
+                                                                                                                        right = {
+                                                                                                                            binary = {
+                                                                                                                                left = {
+                                                                                                                                    integer_quotient = {
+                                                                                                                                        left = {
+                                                                                                                                            object_get = {
+                                                                                                                                                object = { object_get = { object = { scope_value = rounding } key = value value_kind = object } }
+                                                                                                                                                key = milli
+                                                                                                                                                value_kind = integer
+                                                                                                                                            }
+                                                                                                                                        }
+                                                                                                                                        right = 1000
+                                                                                                                                    }
+                                                                                                                                }
+                                                                                                                                op = mul
+                                                                                                                                right = 1000
+                                                                                                                            }
+                                                                                                                        }
+                                                                                                                    }
+                                                                                                                }
+                                                                                                                op = eq
+                                                                                                                right = 500
+                                                                                                            }
+                                                                                                        }
+                                                                                                        predicate = {
+                                                                                                            compare = {
+                                                                                                                left = {
+                                                                                                                    binary = {
+                                                                                                                        left = {
+                                                                                                                            integer_quotient = {
+                                                                                                                                left = {
+                                                                                                                                    object_get = {
+                                                                                                                                        object = { object_get = { object = { scope_value = rounding } key = value value_kind = object } }
+                                                                                                                                        key = milli
+                                                                                                                                        value_kind = integer
+                                                                                                                                    }
+                                                                                                                                }
+                                                                                                                                right = 1000
+                                                                                                                            }
+                                                                                                                        }
+                                                                                                                        op = sub
+                                                                                                                        right = {
+                                                                                                                            binary = {
+                                                                                                                                left = {
+                                                                                                                                    integer_quotient = {
+                                                                                                                                        left = {
+                                                                                                                                            integer_quotient = {
+                                                                                                                                                left = {
+                                                                                                                                                    object_get = {
+                                                                                                                                                        object = { object_get = { object = { scope_value = rounding } key = value value_kind = object } }
+                                                                                                                                                        key = milli
+                                                                                                                                                        value_kind = integer
+                                                                                                                                                    }
+                                                                                                                                                }
+                                                                                                                                                right = 1000
+                                                                                                                                            }
+                                                                                                                                        }
+                                                                                                                                        right = 2
+                                                                                                                                    }
+                                                                                                                                }
+                                                                                                                                op = mul
+                                                                                                                                right = 2
+                                                                                                                            }
+                                                                                                                        }
+                                                                                                                    }
+                                                                                                                }
+                                                                                                                op = eq
+                                                                                                                right = 1
+                                                                                                            }
+                                                                                                        }
+                                                                                                    }
+                                                                                                }
+                                                                                            }
+                                                                                        }
+                                                                                    }
+                                                                                    reduce = count
+                                                                                    missing = skip
+                                                                                }
+                                                                            }
+                                                                        }
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                scope = {
+                    root = named
+                    name = visible_pie
+                    context = pie_shares
+                    where = {
+                        compare = {
+                            left = {
+                                aggregate = {
+                                    scope = { root = collection name = total_share collection = { object_get = { object = { object_get = { object = { scope_value = pie_shares } key = value value_kind = object } } key = rows value_kind = list } } }
+                                    reduce = sum
+                                    missing = fault
+                                    value = { object_get = { object = { object_get = { object = { scope_value = total_share } key = value value_kind = object } } key = value value_kind = integer } }
+                                }
+                            }
+                            op = gt
+                            right = 0
+                        }
+                    }
+                }
+            }
+            expression = {
+                list_append = {
+                    list = {
+                        aggregate = {
+                            scope = {
+                                root = collection
+                                name = slice
+                                collection = { object_get = { object = { object_get = { object = { scope_value = pie_shares } key = value value_kind = object } } key = rows value_kind = list } }
+                                where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = slice } key = value value_kind = object } } key = value value_kind = integer } } op = gt right = 0 } }
+                            }
+                            reduce = collect
+                            missing = fault
+                            value = {
+                                object = {
+                                    field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = slice } key = value value_kind = object } } key = id value_kind = integer } } }
+                                    field = {
+                                        name = value
+                                        value = {
+                                            binary = {
+                                                left = { object_get = { object = { object_get = { object = { scope_value = slice } key = value value_kind = object } } key = value value_kind = integer } }
+                                                op = min
+                                                right = {
+                                                    binary = {
+                                                        left = 0
+                                                        op = max
+                                                        right = {
+                                                            binary = {
+                                                                left = 100
+                                                                op = sub
+                                                                right = {
+                                                                    aggregate = {
+                                                                        scope = {
+                                                                            root = collection
+                                                                            name = earlier
+                                                                            collection = { object_get = { object = { object_get = { object = { scope_value = pie_shares } key = value value_kind = object } } key = rows value_kind = list } }
+                                                                            where = {
+                                                                                compare = {
+                                                                                    left = { object_get = { object = { object_get = { object = { scope_value = earlier } key = value value_kind = object } } key = order value_kind = integer } }
+                                                                                    op = lt
+                                                                                    right = { object_get = { object = { object_get = { object = { scope_value = slice } key = value value_kind = object } } key = order value_kind = integer } }
+                                                                                }
+                                                                            }
+                                                                        }
+                                                                        reduce = sum
+                                                                        missing = fault
+                                                                        value = { object_get = { object = { object_get = { object = { scope_value = earlier } key = value value_kind = object } } key = value value_kind = integer } }
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    field = { name = color value = { object_get = { object = { object_get = { object = { scope_value = slice } key = value value_kind = object } } key = color value_kind = integer } } }
+                                }
+                            }
+                        }
+                    }
+                    value = {
+                        object = {
+                            field = { name = id value = 1 }
+                            field = {
+                                name = value
+                                value = {
+                                    binary = {
+                                        left = 0
+                                        op = max
+                                        right = {
+                                            binary = {
+                                                left = 100
+                                                op = sub
+                                                right = {
+                                                    aggregate = {
+                                                        scope = {
+                                                            root = collection
+                                                            name = total_share
+                                                            collection = { object_get = { object = { object_get = { object = { scope_value = pie_shares } key = value value_kind = object } } key = rows value_kind = list } }
+                                                        }
+                                                        reduce = sum
+                                                        missing = fault
+                                                        value = { object_get = { object = { object_get = { object = { scope_value = total_share } key = value value_kind = object } } key = value value_kind = integer } }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            field = { name = color value = 0 }
+                        }
+                    }
+                }
+            }
+        }
+        query = {
+            name = gov.organization_chart
+            subject = world
+            result = expression
+            cardinality = many
+            missing = empty
+            context_input = { name = parties kind = list }
+            scopes = {
+                scope = {
+                    root = collection
+                    name = organization_party
+                    collection = { input = parties }
+                    where = {
+                        and = {
+                            predicate = {
+                                compare = { left = { object_get = { object = { object_get = { object = { scope_value = organization_party } key = value value_kind = object } } key = gov.has_colour value_kind = integer } } op = eq right = 1 }
+                            }
+                            predicate = {
+                                and = {
+                                    predicate = {
+                                        compare = {
+                                            left = { object_get = { object = { object_get = { object = { scope_value = organization_party } key = value value_kind = object } } key = has_organization value_kind = boolean } }
+                                            op = eq
+                                            right = yes
+                                        }
+                                    }
+                                    predicate = {
+                                        compare = { left = { object_get = { object = { object_get = { object = { scope_value = organization_party } key = value value_kind = object } } key = organization value_kind = decimal } } op = gte right = 0.0 }
+                                    }
+                                    predicate = {
+                                        compare = {
+                                            left = { object_get = { object = { object_get = { object = { scope_value = organization_party } key = value value_kind = object } } key = organization value_kind = decimal } }
+                                            op = lte
+                                            right = 100.0
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            expression = {
+                object = {
+                    field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = organization_party } key = value value_kind = object } } key = chart_id value_kind = integer } } }
+                    field = { name = widget value = { object_get = { object = { object_get = { object = { scope_value = organization_party } key = value value_kind = object } } key = widget value_kind = string } } }
+                    field = { name = color value = { object_get = { object = { object_get = { object = { scope_value = organization_party } key = value value_kind = object } } key = color value_kind = integer } } }
+                    field = { name = percent value = { floor = { object_get = { object = { object_get = { object = { scope_value = organization_party } key = value value_kind = object } } key = organization value_kind = decimal } } } }
+                    field = {
+                        name = value
+                        value = {
+                            binary = {
+                                left = { floor = { object_get = { object = { object_get = { object = { scope_value = organization_party } key = value value_kind = object } } key = organization value_kind = decimal } } }
+                                op = div
+                                right = 100.0
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    content = {
+        projection = {
+            query = gov.political_legend
+            rows = results
+            row_key = id
+            field = { name = chart_id path = chart_id }
+            field = { name = gov.name_key path = gov.name_key }
+            field = { name = gov.tag path = gov.tag }
+            field = { name = order path = order }
+            field = { name = widget path = widget }
+            field = { name = color path = color }
+            field = { name = popularity path = popularity }
+            field = { name = organization path = organization }
+            field = { name = has_popularity path = has_popularity }
+            field = { name = has_organization path = has_organization }
+            field = { name = gov.has_colour path = gov.has_colour }
+        }
+        input = { query = gov.popularity_chart name = parties list = gov.political_legend }
+        projection = { query = gov.popularity_chart rows = list row_key = id field = { name = value path = value } field = { name = color path = color } }
+        input = { query = gov.organization_chart name = parties list = gov.political_legend }
+        projection = { query = gov.organization_chart rows = results row_key = id field = { name = gov.widget path = widget } field = { name = value path = value } field = { name = color path = color } field = { name = gov.percent path = percent } }
+    }
+}

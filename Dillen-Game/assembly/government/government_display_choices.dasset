@@ -1,0 +1,69 @@
+presentation_asset = {
+    name = dillen.assembly.government.display_choices
+    kind = gui_query_binding
+    properties = { subject_role = player }
+    queries = {
+        query = {
+            name = gov.election_key
+            subject = world
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            context_input = { name = lifetime kind = integer }
+            expression = {
+                aggregate = {
+                    scope = {
+                        root = collection
+                        name = term
+                        collection = { list = { item = { object = { field = { name = id value = 0 } field = { name = key value = TERM_DURATION } } } item = { object = { field = { name = id value = 1 } field = { name = key value = TERM_FOR_LIFE } } } } }
+                        where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = term } key = value value_kind = object } } key = id value_kind = integer } } op = eq right = { input = lifetime } } }
+                    }
+                    reduce = require_one
+                    missing = skip
+                    value = { object_get = { object = { object_get = { object = { scope_value = term } key = value value_kind = object } } key = key value_kind = string } }
+                }
+            }
+        }
+        query = {
+            name = gov.has_threat
+            subject = entity
+            subject_type = dillen.country
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            scopes = { scope = { root = subject name = subject required_entity_type = dillen.country } scope = { root = named name = player context = subject required_entity_type = dillen.country } }
+            expression = {
+                aggregate = {
+                    scope = {
+                        root = entity_type
+                        name = foreign
+                        type = dillen.country
+                        where = {
+                            and = {
+                                predicate = { compare = { left = { scope_value = foreign } op = ne right = { scope_value = player } } }
+                                predicate = { exists = { scope = { root = named name = owned context = foreign steps = { relation = { type = dillen.country.owns_region direction = outgoing } } } predicate = { literal = yes } } }
+                                predicate = {
+                                    compare = {
+                                        left = {
+                                            object_get = {
+                                                object = { field = { source = component component = dillen.diplomacy.economic_threat name = felt_milli context = player } }
+                                                key = { field = { source = component component = dillen.country.identity name = source_tag context = foreign } }
+                                                value_kind = integer
+                                                default = -1
+                                            }
+                                        }
+                                        op = gte
+                                        right = 0
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    reduce = count
+                    missing = skip
+                }
+            }
+        }
+    }
+    content = { input = { query = gov.election_key name = lifetime data = gov.election_lifetime } }
+}

@@ -1,0 +1,38 @@
+guiBindings = {
+    windowBinding = {
+        name = country_production
+        repeatBinding = {
+            name = production_ic
+            template = domesticpanel_slider
+            startPosition = domestic_eco_slider_start
+            stepPosition = domestic_eco_slider_offset
+            dataSource = production.ic.sorted
+        }
+        widgetBinding = { name = title path = domesticpanel_slider/title textSource = item.economy.ic_title localized = no }
+        widgetBinding = { name = value path = domesticpanel_slider/value textSource = item.economy.ic_amount localized = no }
+        widgetBinding = { name = need path = domesticpanel_slider/need textSource = item.economy.ic_need localized = no }
+        widgetBinding = { name = ic_need_button path = domesticpanel_slider/ic_need_button enabledWhen = item.economy.ic_can_pin onClick = economy.ic_need }
+        widgetBinding = { name = limit path = domesticpanel_slider/limit visibleWhen = item.economy.ic_show_limit }
+        widgetBinding = {
+            name = ds_SliderButton path = domesticpanel_slider/actual_slider/ds_SliderButton
+            enabledWhen = item.economy.ic_can_move
+            dragValueSource = item.fraction
+            onClick = ""
+            onRightClick = economy.ic_lock
+            onDragStart = economy.ic_drag
+            onDrag = economy.ic_drag
+            onDragEnd = economy.ic_drag
+        }
+        widgetBinding = {
+            name = ds_TrackButton path = domesticpanel_slider/actual_slider/ds_TrackButton
+            enabledWhen = item.editable
+            onClick = ""
+            onRightClick = economy.ic_lock
+            onDragStart = economy.ic_drag
+            onDrag = economy.ic_drag
+            onDragEnd = economy.ic_drag
+        }
+        widgetBinding = { name = ds_upButton path = domesticpanel_slider/actual_slider/ds_upButton enabledWhen = item.economy.ic_can_move onClick = "" onPress = economy.ic_less onRelease = economy.ic_less onRightClick = economy.ic_lock }
+        widgetBinding = { name = ds_downButton path = domesticpanel_slider/actual_slider/ds_downButton enabledWhen = item.economy.ic_can_move onClick = "" onPress = economy.ic_more onRelease = economy.ic_more onRightClick = economy.ic_lock }
+    }
+}

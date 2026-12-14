@@ -1,0 +1,34 @@
+presentation_asset = {
+name = dillen.assembly.production.build_preview
+kind = gui_preview_queries
+properties = { subject_role = player }
+queries = {
+query = {
+name = production.build.preview subject = entity subject_type = dillen.country result = expression cardinality = exactly_one
+context_input = { name = request kind = object }
+scopes = {
+scope = { root = subject name = country required_entity_type = dillen.country }
+scope = { root = collection name = preview_line collection = { field = { source = component component = dillen.country.projects name = production context = country } }
+    where = { and = {
+        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = preview_line } key = value value_kind = object } } key = id value_kind = integer } } op = eq right = { binary = { left = { field = { source = component component = dillen.country.projects name = next_id context = country } } op = sub right = 1 } } } }
+        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = preview_line } key = value value_kind = object } } key = kind value_kind = string } } op = eq right = building } }
+        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = preview_line } key = value value_kind = object } } key = key value_kind = string } } op = eq right = { object_get = { object = { input = request } key = key value_kind = string } } } }
+        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = preview_line } key = value value_kind = object } } key = remaining value_kind = integer } } op = eq right = 1 } }
+    } }
+}
+}
+expression = { object = {
+field = { name = key value = { object_get = { object = { object_get = { object = { scope_value = preview_line } key = value value_kind = object } } key = key value_kind = string } } }
+field = { name = ic_milli value = { floor = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = preview_line } key = value value_kind = object } } key = cost value_kind = decimal } } op = mul right = 1000.0 } } } }
+field = { name = days value = { object_get = { object = { object_get = { object = { scope_value = preview_line } key = value value_kind = object } } key = duration value_kind = integer } } }
+} }
+}
+}
+content = {
+projection = { query = production.build.preview rows = results
+field = { name = key path = key }
+field = { name = ic_milli path = ic_milli }
+field = { name = days path = days }
+}
+}
+}

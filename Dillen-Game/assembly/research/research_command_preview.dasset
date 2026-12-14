@@ -1,0 +1,30 @@
+presentation_asset = { name = dillen.assembly.research.command_preview kind = gui_preview_queries properties = { subject_role = player } queries = { query = { name = research.command_preview_rows subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip context_input = { name = request kind = object } scopes = {
+        scope = { root = subject name = subject }
+        scope = { root = subject name = country }
+scope = { root = collection name = slot collection = { list = {
+        item = { object = {
+        field = { name = id value = 1 }
+        field = { name = key value = research }
+        field = { name = bit value = 1 } } }
+        item = { object = {
+        field = { name = id value = 2 }
+        field = { name = key value = espionage }
+        field = { name = bit value = 2 } } }
+        item = { object = {
+        field = { name = id value = 3 }
+        field = { name = key value = diplomacy }
+        field = { name = bit value = 4 } } }
+        item = { object = {
+        field = { name = id value = 4 }
+        field = { name = key value = officers }
+        field = { name = bit value = 8 } } } } } } } expression = { object = {
+        field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = slot } key = value value_kind = object } } key = id value_kind = integer } } }
+        field = { name = research.key value = { object_get = { object = { object_get = { object = { scope_value = slot } key = value value_kind = object } } key = key value_kind = string } } }
+        field = { name = research.share value = { object_get = { object = { object_get = { object = { object_get = { object = {
+        field = { source = component component = dillen.country.political_leadership name = allocation context = country } } key = slots value_kind = object } } key = { object_get = { object = { object_get = { object = { scope_value = slot } key = value value_kind = object } } key = key value_kind = string } } value_kind = object } } key = share_q15 value_kind = integer } } }
+        field = { name = research.expected_share value = { aggregate = {
+        scope = { root = collection name = expected collection = { object_get = { object = { input = request } key = shares value_kind = list } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = expected } key = value value_kind = object } } key = id value_kind = integer } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = slot } key = value value_kind = object } } key = id value_kind = integer } } } } } reduce = require_one missing = fault value = { object_get = { object = { object_get = { object = { scope_value = expected } key = value value_kind = object } } key = share value_kind = integer } } } } } } } } } content = {
+        projection = { query = research.command_preview_rows rows = results row_key = id
+        field = { name = research.key path = research.key }
+        field = { name = research.share path = research.share }
+        field = { name = research.expected_share path = research.expected_share } } } }

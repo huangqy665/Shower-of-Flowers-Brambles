@@ -1,0 +1,140 @@
+presentation_asset = {
+    name = dillen.assembly.military.leaders
+    kind = gui_query_binding
+    properties = { subject_role = military.unit }
+    queries = {
+        query = {
+            name = military.leaders subject = entity subject_type = dillen.force.node result = expression cardinality = many missing = skip
+            context_role = { name = player reference_kind = entity reference_type = dillen.country minimum_count = 1 maximum_count = 1 }
+            scopes = {
+                scope = { root = subject name = unit }
+                scope = { root = role role = player name = actor where = { and = {
+                    predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = actor } } op = eq right = yes } }
+                    predicate = { count = { scope = { root = named context = unit steps = { relation = { type = dillen.country.force_node direction = incoming } } } minimum = 1 maximum = 1 } }
+                    predicate = { exists = {
+                        scope = { root = named context = unit name = owner steps = { relation = { type = dillen.country.force_node direction = incoming } } }
+                        predicate = { compare = { left = { scope_value = owner } op = eq right = { scope_value = actor } } }
+                    } }
+                    predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.force.node name = values context = unit } } key = expeditionary_owner } } op = eq right = no } }
+                } } }
+                scope = { root = static_definition_type definition_type = dillen.commander.post.definition name = post
+                    where = { compare = { left = { field = { source = static_definition name = kind context = post } } op = eq right = { field = { source = component component = dillen.force.node name = kind context = unit } } } }
+                }
+                scope = { root = named context = actor name = commander steps = { relation = { type = dillen.commander.country direction = incoming } }
+                    where = { and = {
+                        predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.commander.state name = values context = commander } } key = rank value_kind = integer default = 0 } } op = gt right = 0 } }
+                        predicate = { count = { scope = { root = named context = commander steps = { relation = { type = dillen.commander.country direction = outgoing } } } minimum = 1 maximum = 1 } }
+                        predicate = { count = { scope = { root = named context = commander steps = { relation = { type = dillen.force.commander direction = incoming } } } maximum = 1 } }
+                        predicate = { all = {
+                            scope = { root = named context = commander name = commanded steps = { relation = { type = dillen.force.commander direction = incoming } } }
+                            predicate = { compare = { left = { scope_value = commanded } op = eq right = { scope_value = unit } } }
+                        } }
+                    } }
+                }
+                scope = { root = collection name = profile collection = { list = {
+                    item = { definition_fields = { target = { object_get = {
+                        object = { object = { field = { name = reference value = { field = { source = component component = dillen.source.static_profile name = definition context = commander } } } } }
+                        key = reference value_kind = reference reference_kind = static_definition reference_type = dillen.commander.definition
+                    } } } }
+                } }
+                    where = { compare = {
+                        left = { object_get = { object = { object_get = { object = { scope_value = profile } key = value value_kind = object } } key = type value_kind = string default = "" } }
+                        op = eq right = { field = { source = static_definition name = branch context = post } }
+                    } }
+                }
+            }
+            expression = { object = {
+                field = { name = id value = { scope_value = commander } }
+                field = { name = name value = { object_get = { object = { object_get = { object = { scope_value = profile } key = value value_kind = object } } key = name value_kind = string default = "" } } }
+                field = { name = picture value = { object_get = { object = { object_get = { object = { scope_value = profile } key = value value_kind = object } } key = picture value_kind = string default = "" } } }
+                field = { name = skill value = { object_get = { object = { field = { source = component component = dillen.commander.state name = values context = commander } } key = skill value_kind = integer default = 0 } } }
+                field = { name = rank value = { object_get = { object = { field = { source = component component = dillen.commander.state name = values context = commander } } key = rank value_kind = integer } } }
+                field = { name = experience value = { object_get = { object = { field = { source = component component = dillen.commander.state name = values context = commander } } key = experience value_kind = decimal default = 0.0 } } }
+                field = { name = can_assign value = { context_condition = {
+                    namespace = dillen.commander.assignment identity = assign predicate = trigger subject = { scope_value = unit }
+                    roles = { actor = { scope_value = actor } commander = { scope_value = commander } }
+                } } }
+                field = { name = can_promote value = { context_condition = {
+                    namespace = dillen.commander.rank identity = promote predicate = trigger subject = { scope_value = commander }
+                    roles = { actor = { scope_value = actor } }
+                } } }
+                field = { name = can_demote value = { context_condition = {
+                    namespace = dillen.commander.rank identity = demote predicate = trigger subject = { scope_value = commander }
+                    roles = { actor = { scope_value = actor } }
+                } } }
+                field = { name = assigned value = { context_condition = {
+                    namespace = dillen.commander.rank identity = promote predicate = assigned subject = { scope_value = commander }
+                    roles = { actor = { scope_value = actor } }
+                } } }
+                field = { name = current value = { context_condition = {
+                    namespace = dillen.commander.assignment identity = assign predicate = selected subject = { scope_value = unit }
+                    roles = { actor = { scope_value = actor } commander = { scope_value = commander } }
+                } } }
+                field = { name = traits value = { object_get = { object = { object_get = { object = { scope_value = profile } key = value value_kind = object } } key = traits value_kind = list default = { list = {} } } } }
+                field = { name = trait_count value = { aggregate = {
+                    scope = { root = collection name = trait collection = { object_get = { object = { object_get = { object = { scope_value = profile } key = value value_kind = object } } key = traits value_kind = list default = { list = {} } } } }
+                    reduce = count missing = fault
+                } } }
+            } }
+        }
+        query = {
+            name = military.leader_post subject = entity subject_type = dillen.force.node result = expression cardinality = zero_or_one missing = skip
+            context_role = { name = player reference_kind = entity reference_type = dillen.country minimum_count = 1 maximum_count = 1 }
+            scopes = {
+                scope = { root = subject name = unit }
+                scope = { root = role role = player name = actor }
+            }
+            expression = { object = {
+                field = { name = can_dismiss value = { context_condition = {
+                    namespace = dillen.commander.dismissal identity = dismiss predicate = trigger subject = { scope_value = unit }
+                    roles = { actor = { scope_value = actor } }
+                } } }
+            } }
+        }
+        query = {
+            name = military.leader_traits subject = world result = expression cardinality = many missing = fault
+            context_input = { name = leaders kind = list list_element_kind = object }
+            scopes = {
+                scope = { root = collection name = leader collection = { input = leaders } }
+                scope = { root = collection name = trait collection = { object_get = { object = { object_get = { object = { scope_value = leader } key = value value_kind = object } } key = traits value_kind = list } } }
+            }
+            expression = { object = {
+                field = { name = ordinal value = { binary = {
+                    left = { binary = { left = { object_get = { object = { scope_value = leader } key = key value_kind = integer } } op = add right = 1 } }
+                    op = add right = { binary = {
+                        left = { object_get = { object = { scope_value = trait } key = key value_kind = integer } }
+                        op = mul right = { aggregate = { scope = { root = collection name = row collection = { input = leaders } } reduce = count missing = fault } }
+                    } }
+                } } }
+                field = { name = commander value = { object_get = { object = { object_get = { object = { scope_value = leader } key = value value_kind = object } } key = id value_kind = reference reference_kind = entity reference_type = dillen.commander } } }
+                field = { name = trait value = { object_get = { object = { scope_value = trait } key = value value_kind = string } } }
+            } }
+        }
+    }
+    content = {
+        role = { name = player source = player }
+        projection = { query = military.leaders rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = name path = name }
+            field = { name = picture path = picture }
+            field = { name = skill path = skill }
+            field = { name = rank path = rank }
+            field = { name = experience path = experience }
+            field = { name = can_assign path = can_assign }
+            field = { name = can_promote path = can_promote }
+            field = { name = can_demote path = can_demote }
+            field = { name = assigned path = assigned }
+            field = { name = current path = current }
+            field = { name = traits path = traits }
+            field = { name = trait_count path = trait_count }
+        }
+        projection = { query = military.leader_post
+            field = { name = can_dismiss path = can_dismiss }
+        }
+        input = { query = military.leader_traits name = leaders list = military.leaders }
+        projection = { query = military.leader_traits rows = results row_key = ordinal
+            field = { name = commander path = commander }
+            field = { name = trait path = trait }
+        }
+    }
+}

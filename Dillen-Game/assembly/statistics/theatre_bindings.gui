@@ -1,0 +1,67 @@
+guiTypes = {
+    positionType = { name = theatre_need_origin position = { x = 69 y = 208 } }
+    positionType = { name = theatre_need_step position = { x = 66 y = 0 } }
+    positionType = { name = theatre_need_end position = { x = 531 y = 16 } }
+    positionType = { name = theatre_power_origin position = { x = 69 y = 306 } }
+    positionType = { name = theatre_power_step position = { x = 604 y = 0 } }
+    windowType = {
+        name = theatre_need_cell
+        position = { x = 0 y = 0 } size = { x = 66 y = 16 }
+        instantTextBoxType = {
+            name = theatre_need_count position = { x = 0 y = 0 }
+            font = "Arial12_black" format = right maxWidth = 30 maxHeight = 16
+            textSource = item.count_text localized = no tooltipSource = item.type_text
+        }
+        windowType = {
+            name = theatre_need_symbol position = { x = 32 y = 0 } size = { x = 30 y = 16 }
+            clipChildren = yes visibleWhen = item.theatre.counter.available
+            iconType = {
+                name = theatre_need_counter position = { x = -16 y = -12 } size = { x = 61 y = 50 }
+                spriteSource = item.theatre.counter tooltipSource = item.type_text
+            }
+        }
+    }
+    windowType = {
+        name = theatre_power_line
+        position = { x = 0 y = 0 } size = { x = 604 y = 18 }
+        iconType = {
+            name = theatre_plan_mark position = { x = 0 y = 0 }
+            spriteType = "GFX_theatres_plupp" frameSource = theatre.odds.frame
+            tooltipSource = theatre.odds_description
+        }
+        instantTextBoxType = {
+            name = theatre_power_comparison position = { x = 25 y = 1 }
+            font = "Arial12_black" maxWidth = 570 maxHeight = 17
+            textSource = theatre.power_text localized = no wrap = no truncateText = yes
+            tooltipSource = theatre.odds_description
+        }
+    }
+}
+guiBindings = {
+    windowBinding = {
+        name = country_theatres
+        widgetBinding = { name = land_stance path = selected_theatre/land_stance visibleWhen = theatre.land_stance.available textSource = theatre.land_stance localized = no }
+        widgetBinding = { name = air_stance path = selected_theatre/air_stance visibleWhen = theatre.air_stance.available textSource = theatre.air_stance localized = no }
+        widgetBinding = { name = naval_stance path = selected_theatre/naval_stance visibleWhen = theatre.naval_stance.available textSource = theatre.naval_stance localized = no }
+        widgetBinding = { name = immediate_needs_label path = selected_theatre/immediate_needs_label visibleWhen = theatre.need_count.available tooltipSource = theatre.needs_text }
+        widgetBinding = { name = immediate_needs path = selected_theatre/immediate_needs visibleWhen = "theatre.need_count.available && theatre.need_count == 0" textSource = theatre.no_needs localized = no wrap = no truncateText = yes }
+        repeatBinding = {
+            name = theatre.need_cells template = theatre_need_cell dataSource = theatre.need_summary
+            startPosition = theatre_need_origin stepPosition = theatre_need_step endPosition = theatre_need_end
+            visibleWhen = "theatre.need_count.available && theatre.need_count > 0"
+        }
+        widgetBinding = { name = build path = selected_theatre/build visibleWhen = "theatre.own_hq && theatre.build_request.available" enabledWhen = theatre.build_request.available onClick = theatre.build tooltipSource = theatre.needs_text }
+        widgetBinding = { name = build_text path = selected_theatre/build_text visibleWhen = "theatre.own_hq && theatre.build_request.available" }
+        widgetBinding = { name = objective_label path = selected_theatre/objective_label visibleWhen = theatre.objective_count.available }
+        widgetBinding = { name = objective path = selected_theatre/objective visibleWhen = theatre.objective_line.available textSource = theatre.objective_line localized = no wrap = no truncateText = yes tooltipSource = theatre.objective_line }
+        repeatBinding = {
+            name = theatre.power_readout template = theatre_power_line dataSource = theatre.selection
+            startPosition = theatre_power_origin stepPosition = theatre_power_step
+            visibleWhen = "theatre.odds.available && theatre.power_text.available"
+        }
+    }
+    windowBinding = {
+        name = theatre_entry
+        widgetBinding = { name = theatre_plupp visibleWhen = "item.theatre.frame > 0" frameSource = item.theatre.frame }
+    }
+}

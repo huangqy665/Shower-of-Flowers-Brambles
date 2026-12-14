@@ -1,0 +1,130 @@
+presentation_asset = {
+    name = dillen.assembly.government.sovereignty
+    kind = gui_query_binding
+    properties = { subject_role = player }
+    queries = {
+        query = {
+            name = gov.release_targets subject = entity subject_type = dillen.country result = expression cardinality = many missing = empty
+            scopes = {
+                scope = { root = subject name = actor }
+                scope = {
+                    root = entity_type type = dillen.country name = country
+                    where = { compare = {
+                        left = { context_condition = {
+                            namespace = dillen.assembly.sovereignty identity = release predicate = trigger
+                            subject = { scope_value = actor } roles = { recipient = { scope_value = country } }
+                        } }
+                        op = eq right = yes
+                    } }
+                }
+                scope = { root = collection name = held collection = { list = { item = { aggregate = {
+                    scope = {
+                        root = named context = country name = province steps = { relation = { type = dillen.country.core_on_region direction = outgoing } }
+                        where = { and = {
+                            predicate = { exists = {
+                                scope = { root = named context = province name = owner steps = { relation = { type = dillen.country.owns_region direction = incoming } } }
+                                predicate = { compare = { left = { scope_value = owner } op = eq right = { scope_value = actor } } }
+                            } }
+                            predicate = { exists = {
+                                scope = { root = named context = province name = controller steps = { relation = { type = dillen.country.controls_region direction = incoming } } }
+                                predicate = { compare = { left = { scope_value = controller } op = eq right = { scope_value = actor } } }
+                            } }
+                        } }
+                    }
+                    reduce = collect missing = fault value = { field = { source = component component = dillen.map.geography name = source_id context = province } }
+                } } } } }
+            }
+            expression = { object = {
+                field = { name = id value = { scope_value = country } }
+                field = { name = tag value = { field = { source = component component = dillen.country.identity name = source_tag context = country } } }
+                field = { name = count value = { aggregate = {
+                    scope = { root = collection name = region collection = { object_get = { object = { scope_value = held } key = value value_kind = list } } }
+                    reduce = count missing = fault
+                } } }
+                field = { name = first value = { aggregate = {
+                    scope = { root = collection name = region collection = { object_get = { object = { scope_value = held } key = value value_kind = list } }
+                        where = { compare = { left = { object_get = { object = { scope_value = region } key = key value_kind = integer } } op = eq right = 0 } }
+                    }
+                    reduce = sum missing = fault value = { object_get = { object = { scope_value = region } key = value value_kind = integer } }
+                } } }
+                field = { name = second value = { aggregate = {
+                    scope = { root = collection name = region collection = { object_get = { object = { scope_value = held } key = value value_kind = list } }
+                        where = { compare = { left = { object_get = { object = { scope_value = region } key = key value_kind = integer } } op = eq right = 1 } }
+                    }
+                    reduce = sum missing = fault value = { object_get = { object = { scope_value = region } key = value value_kind = integer } }
+                } } }
+                field = { name = third value = { aggregate = {
+                    scope = { root = collection name = region collection = { object_get = { object = { scope_value = held } key = value value_kind = list } }
+                        where = { compare = { left = { object_get = { object = { scope_value = region } key = key value_kind = integer } } op = eq right = 2 } }
+                    }
+                    reduce = sum missing = fault value = { object_get = { object = { scope_value = region } key = value value_kind = integer } }
+                } } }
+            } }
+        }
+        query = {
+            name = gov.release_count subject = entity subject_type = dillen.country result = expression cardinality = exactly_one
+            context_input = { name = targets kind = list }
+            expression = { aggregate = {
+                scope = { root = collection name = target collection = { input = targets } }
+                reduce = count missing = fault
+            } }
+        }
+        query = {
+            name = gov.exile_count subject = entity subject_type = dillen.country result = expression cardinality = exactly_one
+            scope = { root = subject name = actor }
+            expression = { aggregate = {
+                scope = { root = entity_type type = dillen.country name = country where = { compare = {
+                    left = { context_condition = {
+                        namespace = dillen.assembly.sovereignty identity = liberate predicate = exile
+                        subject = { scope_value = actor } roles = { recipient = { scope_value = country } }
+                    } }
+                    op = eq right = yes
+                } } }
+                reduce = count missing = fault
+            } }
+        }
+        query = {
+            name = gov.liberate_targets subject = entity subject_type = dillen.country result = expression cardinality = many missing = empty
+            scopes = {
+                scope = { root = subject name = actor }
+                scope = {
+                    root = entity_type type = dillen.country name = country
+                    where = { compare = {
+                        left = { context_condition = {
+                            namespace = dillen.assembly.sovereignty identity = liberate predicate = trigger
+                            subject = { scope_value = actor } roles = { recipient = { scope_value = country } }
+                        } }
+                        op = eq right = yes
+                    } }
+                }
+            }
+            expression = { object = {
+                field = { name = id value = { scope_value = country } }
+                field = { name = tag value = { field = { source = component component = dillen.country.identity name = source_tag context = country } } }
+            } }
+        }
+        query = {
+            name = gov.liberate_count subject = entity subject_type = dillen.country result = expression cardinality = exactly_one
+            context_input = { name = targets kind = list }
+            expression = { aggregate = {
+                scope = { root = collection name = target collection = { input = targets } }
+                reduce = count missing = fault
+            } }
+        }
+    }
+    content = {
+        projection = { query = gov.release_targets rows = results row_key = id
+            field = { name = gov.tag path = tag }
+            field = { name = gov.held_count path = count }
+            field = { name = gov.first_core path = first }
+            field = { name = gov.second_core path = second }
+            field = { name = gov.third_core path = third }
+        }
+        input = { query = gov.release_count name = targets list = gov.release_targets }
+        projection = { query = gov.release_count rows = results }
+        projection = { query = gov.exile_count rows = results }
+        projection = { query = gov.liberate_targets rows = results row_key = id field = { name = gov.tag path = tag } }
+        input = { query = gov.liberate_count name = targets list = gov.liberate_targets }
+        projection = { query = gov.liberate_count rows = results }
+    }
+}

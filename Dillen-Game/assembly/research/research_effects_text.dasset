@@ -1,0 +1,140 @@
+presentation_asset = { name = dillen.assembly.research.effects_text kind = gui_text_binding content = {
+text = { name = research.localized_unit list = research.effects_country key_source = research.unit_key }
+join = { name = research.unit_ending list = research.effects_country separator = "" part = { source = research.space } part = { source = research.localized_unit } part = { source = research.white } }
+text = { name = research.label list = research.effects_country key_source = research.label_key }
+format = { name = research.number_prefix list = research.effects_country source = research.amount
+    variant = { condition = "research.good && research.signed" text = "§G+" }
+    variant = { condition = "research.good" text = "§G" }
+    variant = { condition = "research.signed" text = "§R+" }
+    variant = { condition = "yes" text = "§R" }
+}
+format = { name = research.number_suffix list = research.effects_country source = research.amount suffix_source = research.unit_ending
+    variant = { condition = "research.unit_key == '%'" text = "" suffix = "%§W" }
+    variant = { condition = "research.unit_key == ''" text = "" suffix = "§W" }
+    variant = { condition = "yes" text = "" }
+}
+format = { name = research.number list = research.effects_country source = research.amount precision = 0 prefix_source = research.number_prefix suffix_source = research.number_suffix
+    variant = { condition = "research.places == 1" precision = 1 }
+    variant = { condition = "research.places == 2" precision = 2 }
+}
+join = { name = research.effect list = research.effects_country separator = ": " part = { source = research.label } part = { source = research.number } }
+text = { name = research.localized_unit list = research.effects_unit_parts_sorted key_source = research.unit_key }
+join = { name = research.unit_ending list = research.effects_unit_parts_sorted separator = "" part = { source = research.space } part = { source = research.localized_unit } part = { source = research.white } }
+text = { name = research.label list = research.effects_unit_parts_sorted key_source = research.label_key }
+format = { name = research.number_prefix list = research.effects_unit_parts_sorted source = research.amount
+    variant = { condition = "research.good && research.signed" text = "§G+" }
+    variant = { condition = "research.good" text = "§G" }
+    variant = { condition = "research.signed" text = "§R+" }
+    variant = { condition = "yes" text = "§R" }
+}
+format = { name = research.number_suffix list = research.effects_unit_parts_sorted source = research.amount suffix_source = research.unit_ending
+    variant = { condition = "research.unit_key == '%'" text = "" suffix = "%§W" }
+    variant = { condition = "research.unit_key == ''" text = "" suffix = "§W" }
+    variant = { condition = "yes" text = "" }
+}
+format = { name = research.number list = research.effects_unit_parts_sorted source = research.amount precision = 0 prefix_source = research.number_prefix suffix_source = research.number_suffix
+    variant = { condition = "research.places == 1" precision = 1 }
+    variant = { condition = "research.places == 2" precision = 2 }
+}
+text = { name = research.terrain list = research.effects_unit_parts_sorted key_source = research.terrain_key }
+join = { name = research.ordinary_part list = research.effects_unit_parts_sorted separator = " " part = { source = research.label } part = { source = research.number } }
+join = { name = research.terrain_part list = research.effects_unit_parts_sorted separator = ": " part = { source = research.terrain } part = { source = research.ordinary_part } }
+format = { name = research.part_plain list = research.effects_unit_parts_sorted source = research.amount precision = 0 prefix_source = research.ordinary_part variant = { condition = "research.part_kind != 0" prefix = "" text = "" } variant = { condition = "yes" text = "" } }
+format = { name = research.part_terrain list = research.effects_unit_parts_sorted source = research.amount precision = 0 prefix_source = research.terrain_part variant = { condition = "research.part_kind != 1" prefix = "" text = "" } variant = { condition = "yes" text = "" } }
+join = { name = research.effect list = research.effects_unit_parts_sorted separator = "" part = { source = research.part_plain } part = { source = research.part_terrain } }
+join = { name = research.unit_short_key list = research.effects_unit_groups_sorted separator = "" part = { source = research.unit_name_key } part = { source = research.short_suffix } }
+text = { name = research.unit_label list = research.effects_unit_groups_sorted key_source = research.unit_short_key }
+join = { name = research.figures list = research.effects_unit_groups_sorted source_list = research.effects_unit_parts_sorted field = research.effect match_field = research.group_id condition = "research.effect.available" separator = ", " }
+join = { name = research.group_line list = research.effects_unit_groups_sorted separator = ": " part = { source = research.unit_label } part = { source = research.figures } }
+format = { name = research.effect list = research.effects_unit_groups_sorted source = research.zero precision = 0 prefix_source = research.group_line variant = { condition = "!research.unit_label.available" prefix = "" text = "" } variant = { condition = "research.figures == ''" prefix = "" text = "" } variant = { condition = "yes" text = "" } }
+text = { name = research.localized_unit list = research.effects_tactics key_source = research.unit_key }
+join = { name = research.unit_ending list = research.effects_tactics separator = "" part = { source = research.space } part = { source = research.localized_unit } part = { source = research.white } }
+text = { name = research.label list = research.effects_tactics key_source = research.label_key }
+format = { name = research.number_prefix list = research.effects_tactics source = research.amount
+    variant = { condition = "research.good && research.signed" text = "§G+" }
+    variant = { condition = "research.good" text = "§G" }
+    variant = { condition = "research.signed" text = "§R+" }
+    variant = { condition = "yes" text = "§R" }
+}
+format = { name = research.number_suffix list = research.effects_tactics source = research.amount suffix_source = research.unit_ending
+    variant = { condition = "research.unit_key == '%'" text = "" suffix = "%§W" }
+    variant = { condition = "research.unit_key == ''" text = "" suffix = "§W" }
+    variant = { condition = "yes" text = "" }
+}
+format = { name = research.number list = research.effects_tactics source = research.amount precision = 0 prefix_source = research.number_prefix suffix_source = research.number_suffix
+    variant = { condition = "research.places == 1" precision = 1 }
+    variant = { condition = "research.places == 2" precision = 2 }
+}
+join = { name = research.effect list = research.effects_tactics separator = ": " part = { source = research.label } part = { source = research.number } }
+text = { name = research.localized_unit list = research.effects_missions key_source = research.unit_key }
+join = { name = research.unit_ending list = research.effects_missions separator = "" part = { source = research.space } part = { source = research.localized_unit } part = { source = research.white } }
+text = { name = research.label list = research.effects_missions key_source = research.label_key }
+text = { name = research.mission list = research.effects_missions key_source = research.mission_key }
+join = { name = research.full_label list = research.effects_missions separator = "" part = { source = research.mission } part = { source = research.label } }
+format = { name = research.number_prefix list = research.effects_missions source = research.amount
+    variant = { condition = "research.good && research.signed" text = "§G+" }
+    variant = { condition = "research.good" text = "§G" }
+    variant = { condition = "research.signed" text = "§R+" }
+    variant = { condition = "yes" text = "§R" }
+}
+format = { name = research.number_suffix list = research.effects_missions source = research.amount suffix_source = research.unit_ending
+    variant = { condition = "research.unit_key == '%'" text = "" suffix = "%§W" }
+    variant = { condition = "research.unit_key == ''" text = "" suffix = "§W" }
+    variant = { condition = "yes" text = "" }
+}
+format = { name = research.number list = research.effects_missions source = research.amount precision = 0 prefix_source = research.number_prefix suffix_source = research.number_suffix
+    variant = { condition = "research.places == 1" precision = 1 }
+    variant = { condition = "research.places == 2" precision = 2 }
+}
+join = { name = research.effect list = research.effects_missions separator = " " part = { source = research.full_label } part = { source = research.number } }
+text = { name = research.localized_unit list = research.effects_decay key_source = research.unit_key }
+join = { name = research.unit_ending list = research.effects_decay separator = "" part = { source = research.space } part = { source = research.localized_unit } part = { source = research.white } }
+text = { name = research.label list = research.effects_decay key_source = research.label_key }
+text = { name = research.category list = research.effects_decay key_source = research.category_key }
+join = { name = research.full_label list = research.effects_decay separator = " " part = { source = research.category } part = { source = research.label } }
+format = { name = research.number_prefix list = research.effects_decay source = research.amount
+    variant = { condition = "research.good && research.signed" text = "§G+" }
+    variant = { condition = "research.good" text = "§G" }
+    variant = { condition = "research.signed" text = "§R+" }
+    variant = { condition = "yes" text = "§R" }
+}
+format = { name = research.number_suffix list = research.effects_decay source = research.amount suffix_source = research.unit_ending
+    variant = { condition = "research.unit_key == '%'" text = "" suffix = "%§W" }
+    variant = { condition = "research.unit_key == ''" text = "" suffix = "§W" }
+    variant = { condition = "yes" text = "" }
+}
+format = { name = research.number list = research.effects_decay source = research.amount precision = 0 prefix_source = research.number_prefix suffix_source = research.number_suffix
+    variant = { condition = "research.places == 1" precision = 1 }
+    variant = { condition = "research.places == 2" precision = 2 }
+}
+join = { name = research.effect list = research.effects_decay separator = ": " part = { source = research.full_label } part = { source = research.number } }
+text = { name = research.name list = research.effects_unlock_units key_source = research.name_key }
+text = { name = research.label list = research.effects_unlock_units key_source = research.label_key }
+join = { name = research.effect list = research.effects_unlock_units separator = "" part = { source = research.label } part = { source = research.yellow } part = { source = research.name } part = { source = research.white } }
+text = { name = research.name list = research.effects_unlock_buildings key_source = research.name_key }
+text = { name = research.label list = research.effects_unlock_buildings key_source = research.label_key }
+join = { name = research.effect list = research.effects_unlock_buildings separator = "" part = { source = research.label } part = { source = research.yellow } part = { source = research.name } part = { source = research.white } }
+text = { name = research.effect list = research.effects_flags key_source = research.label_key }
+join = { name = research.effects_section.country source_list = research.effects_country field = research.effect condition = "research.effect.available" separator = "\n" }
+join = { name = research.effects_section.tactics source_list = research.effects_tactics field = research.effect condition = "research.effect.available" separator = "\n" }
+join = { name = research.effects_section.missions source_list = research.effects_missions field = research.effect condition = "research.effect.available" separator = "\n" }
+join = { name = research.effects_section.decay source_list = research.effects_decay field = research.effect condition = "research.effect.available" separator = "\n" }
+join = { name = research.effects_section.unlock_units source_list = research.effects_unlock_units field = research.effect condition = "research.effect.available" separator = "\n" }
+join = { name = research.effects_section.unlock_buildings source_list = research.effects_unlock_buildings field = research.effect condition = "research.effect.available" separator = "\n" }
+join = { name = research.effects_section.flags source_list = research.effects_flags field = research.effect condition = "research.effect.available" separator = "\n" }
+join = { name = research.effects_section.units source_list = research.effects_unit_groups_sorted field = research.effect condition = "research.effect.available && research.effect != ''" separator = "\n" }
+join = { name = research.effects separator = "\n"
+    part = { source = research.effects_section.unlock_units optional = yes }
+    part = { source = research.effects_section.unlock_buildings optional = yes }
+    part = { source = research.effects_section.units optional = yes }
+    part = { source = research.effects_section.country optional = yes }
+    part = { source = research.effects_section.flags optional = yes }
+    part = { source = research.effects_section.tactics optional = yes }
+    part = { source = research.effects_section.missions optional = yes }
+    part = { source = research.effects_section.decay optional = yes }
+}
+text = { name = research.effects_name key_source = research.detail_metadata.research.key }
+format = { name = research.effects_level_text source = research.detail_metadata.research.effects_level precision = 0 prefix = " (" suffix = ")" }
+join = { name = research.effects_heading separator = "" part = { source = research.effects_name } part = { source = research.effects_level_text } }
+join = { name = research.effects_tooltip separator = "\n\n" part = { source = research.effects_heading optional = yes } part = { source = research.effects optional = yes } }
+} }

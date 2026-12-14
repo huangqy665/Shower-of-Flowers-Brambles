@@ -1,0 +1,24 @@
+presentation_asset = {
+    name = dillen.assembly.diplomacy.z_sharing_panel_text
+    kind = gui_text_binding
+    content = {
+        text = { name = sharing.panel.theory list = diplomacy.dialog.sharing_choices key_source = sharing.theory_key }
+        format = { name = sharing.panel.ours list = diplomacy.dialog.sharing_choices source = sharing.ours precision = 0 rounding = truncate }
+        format = { name = sharing.panel.theirs list = diplomacy.dialog.sharing_choices source = sharing.theirs precision = 0 rounding = truncate }
+        format = { name = sharing.panel.frame list = diplomacy.dialog.sharing_choices source = sharing.order precision = 0
+            variant = { condition = "sharing.next_chosen" text = "1" }
+            variant = { condition = "!sharing.next_chosen" text = "2" }
+        }
+        text = { name = sharing.panel.empty key = TS_NO_SELECTED }
+        join = { name = sharing.panel.stop_description separator = "\n" part = { source = sharing.stop_description } part = { source = sharing.shared_names optional = yes } }
+        text = { name = sharing.panel.selected key_source = sharing.selected_key }
+        format = { name = sharing.panel.cost source = sharing.panel.choice.cost precision = 1 rounding = truncate }
+        format = { name = sharing.panel.leadership source = sharing.panel.choice.leadership_milli divisor = 1000 precision = 1 rounding = truncate }
+        text = { name = sharing.panel.description key_source = sharing.panel.choice.description fallback_source = sharing.panel.empty
+            token = { name = TECH source = sharing.panel.selected }
+            token = { name = COUNTRY source = dip.name }
+            token = { name = COST source = sharing.panel.cost }
+            token = { name = LEADERSHIP source = sharing.panel.leadership }
+        }
+    }
+}

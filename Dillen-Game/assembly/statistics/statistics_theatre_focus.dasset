@@ -1,0 +1,28 @@
+presentation_asset = {
+    name = dillen.assembly.statistics.theatre_focus
+    kind = gui_query_binding
+    properties = { subject_role = statistics.theatre }
+    queries = {
+        query = {
+            name = theatre.focus_province subject = entity subject_type = dillen.force.node result = expression cardinality = zero_or_one missing = skip
+            context_role = { name = player reference_kind = entity reference_type = dillen.country minimum_count = 1 maximum_count = 1 }
+            scopes = {
+                scope = { root = subject name = subject }
+                scope = { root = subject name = focus_region steps = { relation = { type = dillen.force.location direction = outgoing } } where = { and = { predicate = { compare = { left = { aggregate = { scope = { root = named name = focus_count context = subject steps = { relation = { type = dillen.force.location direction = outgoing } } } reduce = count missing = fault } } op = eq right = 1 } } predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = has_position context = focus_region } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = source_id context = focus_region } } op = gt right = 0 } } predicate = { compare = { left = { aggregate = { scope = { root = named name = force_owner context = subject steps = { relation = { type = dillen.country.force_node direction = incoming } } where = { compare = { left = { aggregate = { scope = { root = named name = owner_count context = subject steps = { relation = { type = dillen.country.force_node direction = incoming } } } reduce = count missing = fault } } op = eq right = 1 } } } reduce = require_one missing = fault value = { scope_value = force_owner } } } op = eq right = { aggregate = { scope = { root = role name = player_country role = player } reduce = require_one missing = fault value = { scope_value = player_country } } } } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = subject } } op = eq right = "theatre" } } } } }
+            }
+            expression = { scope_value = focus_region }
+        }
+        query = {
+            name = theatre.can_focus subject = entity subject_type = dillen.force.node result = expression cardinality = zero_or_one missing = skip
+            context_role = { name = player reference_kind = entity reference_type = dillen.country minimum_count = 1 maximum_count = 1 }
+            scopes = {
+                scope = { root = subject name = subject }
+            }
+            expression = { aggregate = { scope = { root = subject name = focus_region steps = { relation = { type = dillen.force.location direction = outgoing } } where = { and = { predicate = { compare = { left = { aggregate = { scope = { root = named name = focus_count context = subject steps = { relation = { type = dillen.force.location direction = outgoing } } } reduce = count missing = fault } } op = eq right = 1 } } predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = has_position context = focus_region } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.map.geography name = source_id context = focus_region } } op = gt right = 0 } } predicate = { compare = { left = { aggregate = { scope = { root = named name = force_owner context = subject steps = { relation = { type = dillen.country.force_node direction = incoming } } where = { compare = { left = { aggregate = { scope = { root = named name = owner_count context = subject steps = { relation = { type = dillen.country.force_node direction = incoming } } } reduce = count missing = fault } } op = eq right = 1 } } } reduce = require_one missing = fault value = { scope_value = force_owner } } } op = eq right = { aggregate = { scope = { root = role name = player_country role = player } reduce = require_one missing = fault value = { scope_value = player_country } } } } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = subject } } op = eq right = "theatre" } } } } } reduce = count missing = fault } }
+        }
+    }
+    content = {
+
+        role = { name = player source = country }
+    }
+}

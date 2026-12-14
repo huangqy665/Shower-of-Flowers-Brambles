@@ -1,0 +1,12 @@
+presentation_asset = {
+    name = dillen.assembly.government.law_price
+    kind = gui_text_binding
+    content = {
+        format = {
+            name = gov.law_price_text list = law_list source = gov.law_price precision = 1
+            variant = { condition = "!gov.law_priced" text = "" }
+            variant = { condition = "yes" prefix = " (" suffix = ")" }
+        }
+        join = { name = gov.law_caption list = law_list separator = "" part = { source = gov.name } part = { source = gov.law_price_text } }
+    }
+}

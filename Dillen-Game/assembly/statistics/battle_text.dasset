@@ -1,0 +1,37 @@
+presentation_asset = {
+    name = dillen.assembly.military.battle_text
+    kind = gui_text_binding
+    content = {
+        text = { name = military.battle.heading key = BATTLE_OF }
+        format = { name = military.battle.place_key source = military.battle.view.source_id precision = 0 prefix = PROV }
+        text = { name = military.battle.place key_source = military.battle.place_key }
+        join = { name = military.battle.title separator = " " part = { source = military.battle.heading } part = { source = military.battle.place } }
+        format = { name = military.battle.percent source = military.battle.view.score precision = 0 suffix = "%" }
+        format = { name = military.battle.front_width source = military.battle.view.width precision = 0 }
+        format = { name = military.battle.indicator source = military.battle.view.score
+            variant = { condition = military.battle.view.defender_countered text = "2" }
+            variant = { condition = military.battle.view.attacker_countered text = "3" }
+            variant = { condition = yes text = "1" }
+        }
+        format = { name = origin_key list = military.battle.members source = from_id precision = 0 prefix = PROV }
+        text = { name = origin list = military.battle.members key_source = origin_key }
+        text = { name = military.battle.attacker_order key_source = military.battle.view.attacker_tactic }
+        format = { name = military.battle.attacker_used source = military.battle.view.attacker_used precision = 0 }
+        text = { name = military.battle.attacker_committed key = COMMITED_LABEL
+            token = { name = COUNT source = military.battle.totals.attacker_committed }
+            token = { name = WIDTH source = military.battle.attacker_used }
+        }
+        text = { name = military.battle.attacker_reserves key = RESERVES_LABEL
+            token = { name = COUNT source = military.battle.totals.attacker_reserves }
+        }
+        text = { name = military.battle.defender_order key_source = military.battle.view.defender_tactic }
+        format = { name = military.battle.defender_used source = military.battle.view.defender_used precision = 0 }
+        text = { name = military.battle.defender_committed key = COMMITED_LABEL
+            token = { name = COUNT source = military.battle.totals.defender_committed }
+            token = { name = WIDTH source = military.battle.defender_used }
+        }
+        text = { name = military.battle.defender_reserves key = RESERVES_LABEL
+            token = { name = COUNT source = military.battle.totals.defender_reserves }
+        }
+    }
+}

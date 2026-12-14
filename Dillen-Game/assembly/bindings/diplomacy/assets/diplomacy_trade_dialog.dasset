@@ -1,0 +1,7 @@
+presentation_asset = {
+    name = dillen.presentation.diplomacy.trade.dialog
+    kind = gui_source
+    asset = diplomacy_trade_dialog.gui
+    asset_digest = "984f38c485dec08d3a16f7094ea90c551b678239a820abb6f86353d7b0510ce9"
+    properties = { format = clausewitz_gui_v1 load_order = 418 entry_window = TradeDiplomacyDialog }
+}

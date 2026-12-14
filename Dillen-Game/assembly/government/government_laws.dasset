@@ -1,0 +1,717 @@
+presentation_asset = {
+    name = dillen.assembly.government.laws_and_policies
+    kind = gui_query_binding
+    properties = { subject_role = player }
+    queries = {
+        query = {
+            name = gov.law_options
+            subject = entity
+            subject_type = dillen.country
+            result = expression
+            cardinality = many
+            missing = empty
+            scopes = { scope = { root = subject name = subject required_entity_type = dillen.country } scope = { root = named name = country context = subject required_entity_type = dillen.country } scope = { root = static_definition_type name = law definition_type = dillen.law.definition } }
+            expression = {
+                object = {
+                    field = { name = id value = { scope_value = law } }
+                    field = { name = gov.tag value = { field = { source = component component = dillen.country.identity name = source_tag context = country } } }
+                    field = { name = gov.zero value = 0 }
+                    field = { name = gov.name_key value = { field = { source = static_definition name = source_key context = law } } }
+                    field = { name = gov.group_key value = { field = { source = static_definition name = group context = law } } }
+                    field = { name = gov.order value = { field = { source = static_definition name = source_order context = law } } }
+                    field = {
+                        name = gov.current
+                        value = {
+                            aggregate = {
+                                scope = {
+                                    root = named
+                                    name = current_law
+                                    context = law
+                                    where = {
+                                        and = {
+                                            predicate = {
+                                                compare = {
+                                                    left = {
+                                                        object_contains = {
+                                                            object = { field = { source = component component = dillen.country.laws name = selected context = country } }
+                                                            key = { field = { source = static_definition name = group context = law } }
+                                                        }
+                                                    }
+                                                    op = eq
+                                                    right = yes
+                                                }
+                                            }
+                                            predicate = {
+                                                compare = {
+                                                    left = {
+                                                        object_get = {
+                                                            object = { field = { source = component component = dillen.country.laws name = selected context = country } }
+                                                            key = { field = { source = static_definition name = group context = law } }
+                                                            value_kind = reference
+                                                            reference_kind = static_definition
+                                                            reference_type = dillen.law.definition
+                                                        }
+                                                    }
+                                                    op = eq
+                                                    right = { scope_value = law }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                reduce = count
+                                missing = skip
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        query = {
+            name = laws_listbox
+            subject = entity
+            subject_type = dillen.country
+            result = expression
+            cardinality = many
+            missing = empty
+            scopes = {
+                scope = { root = subject name = subject required_entity_type = dillen.country } scope = { root = named name = country context = subject required_entity_type = dillen.country }
+                scope = {
+                    root = static_definition_type
+                    name = law
+                    definition_type = dillen.law.definition
+                    where = {
+                        compare = {
+                            left = { field = { source = static_definition name = source_order context = law } }
+                            op = eq
+                            right = {
+                                aggregate = {
+                                    scope = {
+                                        root = static_definition_type
+                                        name = same_group
+                                        definition_type = dillen.law.definition
+                                        where = { compare = { left = { field = { source = static_definition name = group context = same_group } } op = eq right = { field = { source = static_definition name = group context = law } } } }
+                                    }
+                                    reduce = min
+                                    missing = fault
+                                    value = { field = { source = static_definition name = source_order context = same_group } }
+                                }
+                            }
+                        }
+                    }
+                }
+                scope = {
+                    root = collection
+                    name = law_selection
+                    collection = {
+                        list = {
+                            item = {
+                                object = {
+                                    field = {
+                                        name = items
+                                        value = {
+                                            aggregate = {
+                                                scope = {
+                                                    root = static_definition_type
+                                                    name = selected_law
+                                                    definition_type = dillen.law.definition
+                                                    where = {
+                                                        and = {
+                                                            predicate = {
+                                                                compare = {
+                                                                    left = {
+                                                                        object_contains = {
+                                                                            object = { field = { source = component component = dillen.country.laws name = selected context = country } }
+                                                                            key = { field = { source = static_definition name = group context = law } }
+                                                                        }
+                                                                    }
+                                                                    op = eq
+                                                                    right = yes
+                                                                }
+                                                            }
+                                                            predicate = {
+                                                                compare = {
+                                                                    left = {
+                                                                        object_get = {
+                                                                            object = { field = { source = component component = dillen.country.laws name = selected context = country } }
+                                                                            key = { field = { source = static_definition name = group context = law } }
+                                                                            value_kind = reference
+                                                                            reference_kind = static_definition
+                                                                            reference_type = dillen.law.definition
+                                                                        }
+                                                                    }
+                                                                    op = eq
+                                                                    right = { scope_value = selected_law }
+                                                                }
+                                                            }
+                                                            predicate = {
+                                                                compare = { left = { field = { source = static_definition name = group context = selected_law } } op = eq right = { field = { source = static_definition name = group context = law } } }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                                reduce = collect
+                                                missing = skip
+                                                value = { definition_fields = { target = { scope_value = selected_law } } }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                scope = {
+                    root = collection
+                    name = law_branch
+                    collection = {
+                        list = {
+                            item = { object_get = { object = { object_get = { object = { scope_value = law_selection } key = value value_kind = object } } key = items value_kind = list } }
+                            item = {
+                                aggregate = {
+                                    scope = {
+                                        root = collection
+                                        name = missing_law
+                                        collection = { list = { item = 0 } }
+                                        where = {
+                                            compare = {
+                                                left = {
+                                                    aggregate = {
+                                                        scope = {
+                                                            root = collection
+                                                            name = selected_count
+                                                            collection = { object_get = { object = { object_get = { object = { scope_value = law_selection } key = value value_kind = object } } key = items value_kind = list } }
+                                                        }
+                                                        reduce = count
+                                                        missing = skip
+                                                    }
+                                                }
+                                                op = eq
+                                                right = 0
+                                            }
+                                        }
+                                    }
+                                    reduce = collect
+                                    missing = skip
+                                    value = { object = {  } }
+                                }
+                            }
+                        }
+                    }
+                }
+                scope = { root = collection name = current_law_data collection = { object_get = { object = { scope_value = law_branch } key = value value_kind = list } } }
+            }
+            expression = {
+                object = {
+                    field = { name = id value = { scope_value = law } }
+                    field = { name = gov.tag value = { field = { source = component component = dillen.country.identity name = source_tag context = country } } }
+                    field = { name = gov.zero value = 0 }
+                    field = { name = gov.title_key value = { field = { source = static_definition name = group context = law } } }
+                    field = { name = gov.name_key value = { object_get = { object = { object_get = { object = { scope_value = current_law_data } key = value value_kind = object } } key = source_key value_kind = string default = "" } } }
+                    field = { name = gov.has_current value = { object_contains = { object = { object_get = { object = { scope_value = current_law_data } key = value value_kind = object } } key = source_key } } }
+                    field = { name = gov.unknown value = "???" }
+                    field = {
+                        name = gov.modifier_reference
+                        value = {
+                            object_get = {
+                                object = { field = { source = component component = dillen.country.laws name = selected context = country } }
+                                key = { field = { source = static_definition name = group context = law } }
+                                value_kind = reference
+                                reference_kind = static_definition
+                                reference_type = dillen.law.definition
+                                default = { scope_value = law }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        query = {
+            name = law_list
+            subject = entity
+            subject_type = dillen.country
+            result = expression
+            cardinality = many
+            missing = empty
+            context_input = { name = law_group kind = string }
+            scopes = {
+                scope = { root = subject name = subject required_entity_type = dillen.country } scope = { root = named name = country context = subject required_entity_type = dillen.country where = { compare = { left = { input = law_group } op = ne right = "" } } }
+                scope = { root = static_definition definition_type = dillen.supply.rules definition = dillen.supply.native name = law_rules }
+                scope = {
+                    root = static_definition_type
+                    name = law
+                    definition_type = dillen.law.definition
+                    where = { compare = { left = { field = { source = static_definition name = group context = law } } op = eq right = { input = law_group } } }
+                }
+            }
+            expression = {
+                object = {
+                    field = { name = id value = { scope_value = law } }
+                    field = { name = request value = {
+                        object = {
+                            field = { name = owner value = { scope_value = country } }
+                            field = { name = candidate value = { scope_value = law } }
+                            field = { name = previous value = { object_get = { object = { field = { source = component component = dillen.country.laws name = selected context = country } } key = { field = { source = static_definition name = group context = law } } value_kind = reference reference_kind = static_definition reference_type = dillen.law.definition default = { scope_value = law } } } }
+                            field = { name = group value = { field = { source = static_definition name = group context = law } } }
+                            field = { name = price value = { aggregate = { scope = { root = named context = country where = { and = {
+                                predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = country } } op = eq right = yes } }
+                                predicate = { compare = { left = { field = { source = component component = dillen.country.daily name = base_ic_known context = country } } op = eq right = yes } }
+                                predicate = { compare = { left = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = law_money_modifier value_kind = object default = { object = {} } } } key = priced_laws value_kind = object default = { object = {} } } } op = eq right = { field = { source = component component = dillen.country.laws name = selected context = country } } } }
+                                predicate = { compare = { left = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = law_money_modifier value_kind = object default = { object = {} } } } key = complete value_kind = boolean default = no } } op = eq right = yes } }
+                                predicate = { compare = { left = { object_contains = { object = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = law_money_modifier value_kind = object default = { object = {} } } } key = total } } op = eq right = yes } }
+                                predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.stockpiles name = amounts context = country } } key = money } } op = eq right = yes } }
+                                predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.laws name = selected context = country } } key = { field = { source = static_definition name = group context = law } } } } op = eq right = yes } }
+                                predicate = { compare = { left = { field = { source = static_definition name = group target = { object_get = { object = { field = { source = component component = dillen.country.laws name = selected context = country } } key = { field = { source = static_definition name = group context = law } } value_kind = reference reference_kind = static_definition reference_type = dillen.law.definition default = { scope_value = law } } } } } op = eq right = { field = { source = static_definition name = group context = law } } } }
+                            } } } reduce = sum missing = fault value = { binary = { left = { integer_quotient = { left = { binary = { left = { integer_quotient = { left = { binary = { left = { binary = { left = { binary = { left = { floor = { field = { source = component component = dillen.country.daily name = base_ic context = country } } } op = mul right = 30 } } op = mul right = { floor = { binary = { left = { field = { source = static_definition name = ic_to_money context = law_rules } } op = mul right = 1000.0 } } } } } op = mul right = { floor = { binary = { left = { binary = { left = 1.0 op = add right = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = law_money_modifier value_kind = object default = { object = {} } } } key = total value_kind = decimal } } } } op = mul right = 1000.0 } } } } } right = 1000 } } op = mul right = { floor = { binary = { left = { field = { source = static_definition name = cost context = law } } op = mul right = 1000.0 } } } } } right = 1000 } } op = div right = 1000.0 } } } } }
+                        }
+                    } }
+                    field = { name = gov.may_adopt value = {
+                        aggregate = { scope = { root = named context = country where = { and = {
+                            predicate = { and = {
+                                predicate = { and = {
+                                    predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = country } } op = eq right = yes } }
+                                    predicate = { compare = { left = { field = { source = component component = dillen.country.daily name = base_ic_known context = country } } op = eq right = yes } }
+                                    predicate = { compare = { left = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = law_money_modifier value_kind = object default = { object = {} } } } key = priced_laws value_kind = object default = { object = {} } } } op = eq right = { field = { source = component component = dillen.country.laws name = selected context = country } } } }
+                                    predicate = { compare = { left = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = law_money_modifier value_kind = object default = { object = {} } } } key = complete value_kind = boolean default = no } } op = eq right = yes } }
+                                    predicate = { compare = { left = { object_contains = { object = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = law_money_modifier value_kind = object default = { object = {} } } } key = total } } op = eq right = yes } }
+                                    predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.stockpiles name = amounts context = country } } key = money } } op = eq right = yes } }
+                                    predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.laws name = selected context = country } } key = { field = { source = static_definition name = group context = law } } } } op = eq right = yes } }
+                                    predicate = { compare = { left = { field = { source = static_definition name = group target = { object_get = { object = { field = { source = component component = dillen.country.laws name = selected context = country } } key = { field = { source = static_definition name = group context = law } } value_kind = reference reference_kind = static_definition reference_type = dillen.law.definition default = { scope_value = law } } } } } op = eq right = { field = { source = static_definition name = group context = law } } } }
+                                } }
+                                predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.laws name = selected context = country } } key = { field = { source = static_definition name = group context = law } } value_kind = reference reference_kind = static_definition reference_type = dillen.law.definition default = { scope_value = law } } } op = ne right = { scope_value = law } } }
+                            } }
+                            predicate = { all = {
+                                scope = { root = collection name = allow_block collection = { field = { source = static_definition name = allow context = law } } }
+                                predicate = { and = {
+                                    predicate = { all = {
+                                        scope = { root = collection name = party_group collection = { object_get = { object = { object_get = { object = { scope_value = allow_block } key = value value_kind = object } } key = ideology_group value_kind = list default = { list = {} } } } }
+                                        predicate = { and = {
+                                            predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = ruling_ideology } } op = eq right = yes } }
+                                            predicate = { compare = { left = { field = { source = static_definition name = source_key target = { field = { source = static_definition name = group target = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = ruling_ideology value_kind = reference reference_kind = static_definition reference_type = dillen.ideology.definition } } } } } } op = eq right = { object_get = { object = { scope_value = party_group } key = value value_kind = string } } } }
+                                        } }
+                                    } }
+                                    predicate = { all = {
+                                        scope = { root = collection name = war_flag collection = { object_get = { object = { object_get = { object = { scope_value = allow_block } key = value value_kind = object } } key = war value_kind = list default = { list = {} } } } }
+                                        predicate = { and = {
+                                            predicate = { compare = { left = { object_get = { object = { scope_value = war_flag } key = value value_kind = string } } op = eq right = "yes" } }
+                                            predicate = { or = { predicate = { exists = { scope = { root = named context = country steps = { relation = { type = dillen.war.attacker direction = incoming } } } } } predicate = { exists = { scope = { root = named context = country steps = { relation = { type = dillen.war.defender direction = incoming } } } } } } }
+                                        } }
+                                    } }
+                                    predicate = { all = {
+                                        scope = { root = collection name = ic_limit collection = { object_get = { object = { object_get = { object = { scope_value = allow_block } key = value value_kind = object } } key = total_ic value_kind = list default = { list = {} } } } }
+                                        predicate = { and = {
+                                            predicate = { compare = { left = { field = { source = component component = dillen.country.daily name = capacity_known context = country } } op = eq right = yes } }
+                                            predicate = { and = {
+                                                predicate = { compare = { left = { object_contains = { object = { object = { field = { name = "30" value = 30.0 } field = { name = "50" value = 50.0 } field = { name = "60" value = 60.0 } field = { name = "100" value = 100.0 } } } key = { object_get = { object = { scope_value = ic_limit } key = value value_kind = string } } } } op = eq right = yes } }
+                                                predicate = { compare = { left = { field = { source = component component = dillen.country.daily name = ic context = country } } op = gte right = { object_get = { object = { object = { field = { name = "30" value = 30.0 } field = { name = "50" value = 50.0 } field = { name = "60" value = 60.0 } field = { name = "100" value = 100.0 } } } key = { object_get = { object = { scope_value = ic_limit } key = value value_kind = string } } value_kind = decimal } } } }
+                                            } }
+                                        } }
+                                    } }
+                                    predicate = { all = {
+                                        scope = { root = collection name = excluded collection = { object_get = { object = { object_get = { object = { scope_value = allow_block } key = value value_kind = object } } key = not value_kind = list default = { list = {} } } } }
+                                        predicate = { and = {
+                                            predicate = { all = {
+                                                scope = { root = collection name = party_group collection = { object_get = { object = { object_get = { object = { scope_value = excluded } key = value value_kind = object } } key = ideology_group value_kind = list default = { list = {} } } } }
+                                                predicate = { and = {
+                                                    predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = ruling_ideology } } op = eq right = yes } }
+                                                    predicate = { compare = { left = { field = { source = static_definition name = source_key target = { field = { source = static_definition name = group target = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = ruling_ideology value_kind = reference reference_kind = static_definition reference_type = dillen.ideology.definition } } } } } } op = ne right = { object_get = { object = { scope_value = party_group } key = value value_kind = string } } } }
+                                                } }
+                                            } }
+                                            predicate = { all = {
+                                                scope = { root = collection name = war_flag collection = { object_get = { object = { object_get = { object = { scope_value = excluded } key = value value_kind = object } } key = war value_kind = list default = { list = {} } } } }
+                                                predicate = { and = {
+                                                    predicate = { compare = { left = { object_get = { object = { scope_value = war_flag } key = value value_kind = string } } op = eq right = "yes" } }
+                                                    predicate = { not = { predicate = { or = { predicate = { exists = { scope = { root = named context = country steps = { relation = { type = dillen.war.attacker direction = incoming } } } } } predicate = { exists = { scope = { root = named context = country steps = { relation = { type = dillen.war.defender direction = incoming } } } } } } } } }
+                                                } }
+                                            } }
+                                        } }
+                                    } }
+                                    predicate = { all = {
+                                        scope = { root = collection name = alternatives collection = { object_get = { object = { object_get = { object = { scope_value = allow_block } key = value value_kind = object } } key = or value_kind = list default = { list = {} } } } }
+                                        predicate = { or = {
+                                            predicate = { exists = {
+                                                scope = { root = collection name = war_flag collection = { object_get = { object = { object_get = { object = { scope_value = alternatives } key = value value_kind = object } } key = war value_kind = list default = { list = {} } } } }
+                                                predicate = { and = {
+                                                    predicate = { compare = { left = { object_get = { object = { scope_value = war_flag } key = value value_kind = string } } op = eq right = "yes" } }
+                                                    predicate = { or = { predicate = { exists = { scope = { root = named context = country steps = { relation = { type = dillen.war.attacker direction = incoming } } } } } predicate = { exists = { scope = { root = named context = country steps = { relation = { type = dillen.war.defender direction = incoming } } } } } } }
+                                                } }
+                                            } }
+                                            predicate = { exists = {
+                                                scope = { root = collection name = required_government collection = { object_get = { object = { object_get = { object = { scope_value = alternatives } key = value value_kind = object } } key = government value_kind = list default = { list = {} } } } }
+                                                predicate = { exists = {
+                                                    scope = { root = static_definition_type definition_type = dillen.government.definition name = form }
+                                                    predicate = { and = {
+                                                        predicate = { compare = { left = { field = { source = static_definition name = source_key context = form } } op = eq right = { object_get = { object = { scope_value = required_government } key = value value_kind = string } } } }
+                                                        predicate = { compare = { left = { field = { source = component component = dillen.country.government name = identifier context = country } } op = eq right = { object_get = { object = { scope_value = required_government } key = value value_kind = string } } } }
+                                                    } }
+                                                } }
+                                            } }
+                                            predicate = { exists = {
+                                                scope = { root = collection name = required_ideology collection = { object_get = { object = { object_get = { object = { scope_value = alternatives } key = value value_kind = object } } key = ideology value_kind = list default = { list = {} } } } }
+                                                predicate = { and = {
+                                                    predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = ruling_ideology } } op = eq right = yes } }
+                                                    predicate = { compare = { left = { field = { source = static_definition name = source_key target = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = ruling_ideology value_kind = reference reference_kind = static_definition reference_type = dillen.ideology.definition } } } } op = eq right = { object_get = { object = { scope_value = required_ideology } key = value value_kind = string } } } }
+                                                } }
+                                            } }
+                                            predicate = { exists = {
+                                                scope = { root = collection name = alternative collection = { object_get = { object = { object_get = { object = { scope_value = alternatives } key = value value_kind = object } } key = and value_kind = list default = { list = {} } } } }
+                                                predicate = { and = {
+                                                    predicate = { all = {
+                                                        scope = { root = collection name = war_flag collection = { object_get = { object = { object_get = { object = { scope_value = alternative } key = value value_kind = object } } key = war value_kind = list default = { list = {} } } } }
+                                                        predicate = { and = {
+                                                            predicate = { compare = { left = { object_get = { object = { scope_value = war_flag } key = value value_kind = string } } op = eq right = "yes" } }
+                                                            predicate = { or = { predicate = { exists = { scope = { root = named context = country steps = { relation = { type = dillen.war.attacker direction = incoming } } } } } predicate = { exists = { scope = { root = named context = country steps = { relation = { type = dillen.war.defender direction = incoming } } } } } } }
+                                                        } }
+                                                    } }
+                                                    predicate = { all = {
+                                                        scope = { root = collection name = party_group collection = { object_get = { object = { object_get = { object = { scope_value = alternative } key = value value_kind = object } } key = ideology_group value_kind = list default = { list = {} } } } }
+                                                        predicate = { and = {
+                                                            predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = ruling_ideology } } op = eq right = yes } }
+                                                            predicate = { compare = { left = { field = { source = static_definition name = source_key target = { field = { source = static_definition name = group target = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = ruling_ideology value_kind = reference reference_kind = static_definition reference_type = dillen.ideology.definition } } } } } } op = eq right = { object_get = { object = { scope_value = party_group } key = value value_kind = string } } } }
+                                                        } }
+                                                    } }
+                                                    predicate = { all = {
+                                                        scope = { root = collection name = unity_limit collection = { object_get = { object = { object_get = { object = { scope_value = alternative } key = value value_kind = object } } key = national_unity value_kind = list default = { list = {} } } } }
+                                                        predicate = { and = {
+                                                            predicate = { compare = { left = { object_contains = { object = { object = { field = { name = "60" value = 60.0 } field = { name = "70" value = 70.0 } field = { name = "75" value = 75.0 } field = { name = "80" value = 80.0 } } } key = { object_get = { object = { scope_value = unity_limit } key = value value_kind = string } } } } op = eq right = yes } }
+                                                            predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = national_unity value_kind = decimal default = -1.0 } } op = gte right = { object_get = { object = { object = { field = { name = "60" value = 60.0 } field = { name = "70" value = 70.0 } field = { name = "75" value = 75.0 } field = { name = "80" value = 80.0 } } } key = { object_get = { object = { scope_value = unity_limit } key = value value_kind = string } } value_kind = decimal } } } }
+                                                        } }
+                                                    } }
+                                                    predicate = { all = {
+                                                        scope = { root = collection name = support_limit collection = { object_get = { object = { object_get = { object = { scope_value = alternative } key = value value_kind = object } } key = popularity value_kind = list default = { list = {} } } } }
+                                                        predicate = { and = {
+                                                            predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = ruling_ideology } } op = eq right = yes } }
+                                                            predicate = { and = {
+                                                                predicate = { compare = { left = { object_contains = { object = { object = { field = { name = "55" value = 55.0 } field = { name = "70" value = 70.0 } } } key = { object_get = { object = { scope_value = support_limit } key = value value_kind = string } } } } op = eq right = yes } }
+                                                                predicate = { compare = { left = { decimal_member = { object = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = popularity value_kind = object default = { field = { source = component component = dillen.country.political_values name = history_popularity context = country } } } } key = { field = { source = static_definition name = source_key target = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = ruling_ideology value_kind = reference reference_kind = static_definition reference_type = dillen.ideology.definition } } } } } } op = gte right = { object_get = { object = { object = { field = { name = "55" value = 55.0 } field = { name = "70" value = 70.0 } } } key = { object_get = { object = { scope_value = support_limit } key = value value_kind = string } } value_kind = decimal } } } }
+                                                            } }
+                                                        } }
+                                                    } }
+                                                    predicate = { all = {
+                                                        scope = { root = collection name = negative collection = { object_get = { object = { object_get = { object = { scope_value = alternative } key = value value_kind = object } } key = not value_kind = list default = { list = {} } } } }
+                                                        predicate = { and = {
+                                                            predicate = { all = {
+                                                                scope = { root = collection name = party_group collection = { object_get = { object = { object_get = { object = { scope_value = negative } key = value value_kind = object } } key = ideology_group value_kind = list default = { list = {} } } } }
+                                                                predicate = { and = {
+                                                                    predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = ruling_ideology } } op = eq right = yes } }
+                                                                    predicate = { compare = { left = { field = { source = static_definition name = source_key target = { field = { source = static_definition name = group target = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = ruling_ideology value_kind = reference reference_kind = static_definition reference_type = dillen.ideology.definition } } } } } } op = ne right = { object_get = { object = { scope_value = party_group } key = value value_kind = string } } } }
+                                                                } }
+                                                            } }
+                                                            predicate = { all = {
+                                                                scope = { root = collection name = neutrality_limit collection = { object_get = { object = { object_get = { object = { scope_value = negative } key = value value_kind = object } } key = neutrality value_kind = list default = { list = {} } } } }
+                                                                predicate = { and = {
+                                                                    predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = neutrality value_kind = decimal default = -1.0 } } op = gte right = 0.0 } }
+                                                                    predicate = { or = {
+                                                                        predicate = { and = {
+                                                                            predicate = { compare = { left = { object_contains = { object = { object = { field = { name = "55" value = 55.0 } field = { name = "60" value = 60.0 } field = { name = "65" value = 65.0 } field = { name = "70" value = 70.0 } field = { name = "75" value = 75.0 } field = { name = "80" value = 80.0 } } } key = { object_get = { object = { scope_value = neutrality_limit } key = value value_kind = string } } } } op = eq right = yes } }
+                                                                            predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = neutrality value_kind = decimal default = -1.0 } } op = lt right = { object_get = { object = { object = { field = { name = "55" value = 55.0 } field = { name = "60" value = 60.0 } field = { name = "65" value = 65.0 } field = { name = "70" value = 70.0 } field = { name = "75" value = 75.0 } field = { name = "80" value = 80.0 } } } key = { object_get = { object = { scope_value = neutrality_limit } key = value value_kind = string } } value_kind = decimal } } } }
+                                                                        } }
+                                                                        predicate = { and = {
+                                                                            predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.diplomacy.lend_lease_account name = work context = country } } key = fear_ready value_kind = boolean default = no } } op = eq right = yes } }
+                                                                            predicate = { exists = {
+                                                                                scope = { root = component_owners type = dillen.world.clock name = world }
+                                                                                predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.diplomacy.lend_lease_account name = work context = country } } key = fear_day value_kind = integer default = -1 } } op = eq right = { floor = { binary = { left = { binary = { left = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = world } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = world } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = world } } } } op = mul right = 1.0 } } op = div right = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = world } } } } } } } } }
+                                                                            } }
+                                                                            predicate = { exists = { scope = { root = collection name = feared collection = { object_get = { object = { field = { source = component component = dillen.diplomacy.lend_lease_account name = work context = country } } key = fear_candidates value_kind = list default = { list = {} } } } } } }
+                                                                            predicate = { all = {
+                                                                                scope = { root = collection name = feared collection = { object_get = { object = { field = { source = component component = dillen.diplomacy.lend_lease_account name = work context = country } } key = fear_candidates value_kind = list default = { list = {} } } } }
+                                                                                predicate = { and = {
+                                                                                    predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.diplomacy.economic_threat name = felt_milli context = country } } key = { object_get = { object = { scope_value = feared } key = value value_kind = string } } value_kind = integer default = -1 } } op = gte right = 0 } }
+                                                                                    predicate = { and = {
+                                                                                        predicate = { compare = { left = { object_contains = { object = { object = { field = { name = "55" value = 55.0 } field = { name = "60" value = 60.0 } field = { name = "65" value = 65.0 } field = { name = "70" value = 70.0 } field = { name = "75" value = 75.0 } field = { name = "80" value = 80.0 } } } key = { object_get = { object = { scope_value = neutrality_limit } key = value value_kind = string } } } } op = eq right = yes } }
+                                                                                        predicate = { compare = { left = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = neutrality value_kind = decimal default = -1.0 } } op = sub right = { binary = { left = { object_get = { object = { field = { source = component component = dillen.diplomacy.economic_threat name = felt_milli context = country } } key = { object_get = { object = { scope_value = feared } key = value value_kind = string } } value_kind = integer default = -1 } } op = div right = 1000.0 } } } } op = lt right = { object_get = { object = { object = { field = { name = "55" value = 55.0 } field = { name = "60" value = 60.0 } field = { name = "65" value = 65.0 } field = { name = "70" value = 70.0 } field = { name = "75" value = 75.0 } field = { name = "80" value = 80.0 } } } key = { object_get = { object = { scope_value = neutrality_limit } key = value value_kind = string } } value_kind = decimal } } } }
+                                                                                    } }
+                                                                                } }
+                                                                            } }
+                                                                        } }
+                                                                    } }
+                                                                } }
+                                                            } }
+                                                        } }
+                                                    } }
+                                                } }
+                                            } }
+                                        } }
+                                    } }
+                                } }
+                            } }
+                            predicate = { compare = { left = { binary = { left = { integer_quotient = { left = { binary = { left = { integer_quotient = { left = { binary = { left = { binary = { left = { binary = { left = { floor = { field = { source = component component = dillen.country.daily name = base_ic context = country } } } op = mul right = 30 } } op = mul right = { floor = { binary = { left = { field = { source = static_definition name = ic_to_money context = law_rules } } op = mul right = 1000.0 } } } } } op = mul right = { floor = { binary = { left = { binary = { left = 1.0 op = add right = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = law_money_modifier value_kind = object default = { object = {} } } } key = total value_kind = decimal } } } } op = mul right = 1000.0 } } } } } right = 1000 } } op = mul right = { floor = { binary = { left = { field = { source = static_definition name = cost context = law } } op = mul right = 1000.0 } } } } } right = 1000 } } op = div right = 1000.0 } } op = gte right = 0.0 } }
+                            predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.stockpiles name = amounts context = country } } key = money value_kind = decimal default = -1.0 } } op = gte right = { binary = { left = { integer_quotient = { left = { binary = { left = { integer_quotient = { left = { binary = { left = { binary = { left = { binary = { left = { floor = { field = { source = component component = dillen.country.daily name = base_ic context = country } } } op = mul right = 30 } } op = mul right = { floor = { binary = { left = { field = { source = static_definition name = ic_to_money context = law_rules } } op = mul right = 1000.0 } } } } } op = mul right = { floor = { binary = { left = { binary = { left = 1.0 op = add right = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = law_money_modifier value_kind = object default = { object = {} } } } key = total value_kind = decimal } } } } op = mul right = 1000.0 } } } } } right = 1000 } } op = mul right = { floor = { binary = { left = { field = { source = static_definition name = cost context = law } } op = mul right = 1000.0 } } } } } right = 1000 } } op = div right = 1000.0 } } } }
+                        } } } reduce = count missing = fault }
+                    } }
+                    field = { name = gov.law_priced value = {
+                        aggregate = { scope = { root = named context = country where = { and = {
+                            predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = country } } op = eq right = yes } }
+                            predicate = { compare = { left = { field = { source = component component = dillen.country.daily name = base_ic_known context = country } } op = eq right = yes } }
+                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = law_money_modifier value_kind = object default = { object = {} } } } key = priced_laws value_kind = object default = { object = {} } } } op = eq right = { field = { source = component component = dillen.country.laws name = selected context = country } } } }
+                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = law_money_modifier value_kind = object default = { object = {} } } } key = complete value_kind = boolean default = no } } op = eq right = yes } }
+                            predicate = { compare = { left = { object_contains = { object = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = law_money_modifier value_kind = object default = { object = {} } } } key = total } } op = eq right = yes } }
+                            predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.stockpiles name = amounts context = country } } key = money } } op = eq right = yes } }
+                            predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.laws name = selected context = country } } key = { field = { source = static_definition name = group context = law } } } } op = eq right = yes } }
+                            predicate = { compare = { left = { field = { source = static_definition name = group target = { object_get = { object = { field = { source = component component = dillen.country.laws name = selected context = country } } key = { field = { source = static_definition name = group context = law } } value_kind = reference reference_kind = static_definition reference_type = dillen.law.definition default = { scope_value = law } } } } } op = eq right = { field = { source = static_definition name = group context = law } } } }
+                        } } } reduce = count missing = fault }
+                    } }
+                    field = { name = gov.law_price value = {
+                        aggregate = { scope = { root = named context = country where = { and = {
+                            predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = country } } op = eq right = yes } }
+                            predicate = { compare = { left = { field = { source = component component = dillen.country.daily name = base_ic_known context = country } } op = eq right = yes } }
+                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = law_money_modifier value_kind = object default = { object = {} } } } key = priced_laws value_kind = object default = { object = {} } } } op = eq right = { field = { source = component component = dillen.country.laws name = selected context = country } } } }
+                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = law_money_modifier value_kind = object default = { object = {} } } } key = complete value_kind = boolean default = no } } op = eq right = yes } }
+                            predicate = { compare = { left = { object_contains = { object = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = law_money_modifier value_kind = object default = { object = {} } } } key = total } } op = eq right = yes } }
+                            predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.stockpiles name = amounts context = country } } key = money } } op = eq right = yes } }
+                            predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.laws name = selected context = country } } key = { field = { source = static_definition name = group context = law } } } } op = eq right = yes } }
+                            predicate = { compare = { left = { field = { source = static_definition name = group target = { object_get = { object = { field = { source = component component = dillen.country.laws name = selected context = country } } key = { field = { source = static_definition name = group context = law } } value_kind = reference reference_kind = static_definition reference_type = dillen.law.definition default = { scope_value = law } } } } } op = eq right = { field = { source = static_definition name = group context = law } } } }
+                        } } } reduce = sum missing = fault value = { binary = { left = { integer_quotient = { left = { binary = { left = { integer_quotient = { left = { binary = { left = { binary = { left = { binary = { left = { floor = { field = { source = component component = dillen.country.daily name = base_ic context = country } } } op = mul right = 30 } } op = mul right = { floor = { binary = { left = { field = { source = static_definition name = ic_to_money context = law_rules } } op = mul right = 1000.0 } } } } } op = mul right = { floor = { binary = { left = { binary = { left = 1.0 op = add right = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = law_money_modifier value_kind = object default = { object = {} } } } key = total value_kind = decimal } } } } op = mul right = 1000.0 } } } } } right = 1000 } } op = mul right = { floor = { binary = { left = { field = { source = static_definition name = cost context = law } } op = mul right = 1000.0 } } } } } right = 1000 } } op = div right = 1000.0 } } }
+                    } }
+                    field = { name = gov.law_affordable value = {
+                        aggregate = { scope = { root = named context = country where = { and = {
+                            predicate = { and = {
+                                predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = country } } op = eq right = yes } }
+                                predicate = { compare = { left = { field = { source = component component = dillen.country.daily name = base_ic_known context = country } } op = eq right = yes } }
+                                predicate = { compare = { left = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = law_money_modifier value_kind = object default = { object = {} } } } key = priced_laws value_kind = object default = { object = {} } } } op = eq right = { field = { source = component component = dillen.country.laws name = selected context = country } } } }
+                                predicate = { compare = { left = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = law_money_modifier value_kind = object default = { object = {} } } } key = complete value_kind = boolean default = no } } op = eq right = yes } }
+                                predicate = { compare = { left = { object_contains = { object = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = law_money_modifier value_kind = object default = { object = {} } } } key = total } } op = eq right = yes } }
+                                predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.stockpiles name = amounts context = country } } key = money } } op = eq right = yes } }
+                                predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.laws name = selected context = country } } key = { field = { source = static_definition name = group context = law } } } } op = eq right = yes } }
+                                predicate = { compare = { left = { field = { source = static_definition name = group target = { object_get = { object = { field = { source = component component = dillen.country.laws name = selected context = country } } key = { field = { source = static_definition name = group context = law } } value_kind = reference reference_kind = static_definition reference_type = dillen.law.definition default = { scope_value = law } } } } } op = eq right = { field = { source = static_definition name = group context = law } } } }
+                            } }
+                            predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.stockpiles name = amounts context = country } } key = money value_kind = decimal default = -1.0 } } op = gte right = { binary = { left = { integer_quotient = { left = { binary = { left = { integer_quotient = { left = { binary = { left = { binary = { left = { binary = { left = { floor = { field = { source = component component = dillen.country.daily name = base_ic context = country } } } op = mul right = 30 } } op = mul right = { floor = { binary = { left = { field = { source = static_definition name = ic_to_money context = law_rules } } op = mul right = 1000.0 } } } } } op = mul right = { floor = { binary = { left = { binary = { left = 1.0 op = add right = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = law_money_modifier value_kind = object default = { object = {} } } } key = total value_kind = decimal } } } } op = mul right = 1000.0 } } } } } right = 1000 } } op = mul right = { floor = { binary = { left = { field = { source = static_definition name = cost context = law } } op = mul right = 1000.0 } } } } } right = 1000 } } op = div right = 1000.0 } } } }
+                        } } } reduce = count missing = fault }
+                    } }
+                    field = { name = gov.tag value = { field = { source = component component = dillen.country.identity name = source_tag context = country } } }
+                    field = { name = gov.zero value = 0 }
+                    field = { name = gov.name_key value = { field = { source = static_definition name = source_key context = law } } }
+                    field = { name = gov.group_key value = { field = { source = static_definition name = group context = law } } }
+                    field = { name = gov.order value = { field = { source = static_definition name = source_order context = law } } }
+                    field = {
+                        name = gov.current
+                        value = {
+                            aggregate = {
+                                scope = {
+                                    root = named
+                                    name = current_law
+                                    context = law
+                                    where = {
+                                        and = {
+                                            predicate = {
+                                                compare = {
+                                                    left = {
+                                                        object_contains = {
+                                                            object = { field = { source = component component = dillen.country.laws name = selected context = country } }
+                                                            key = { field = { source = static_definition name = group context = law } }
+                                                        }
+                                                    }
+                                                    op = eq
+                                                    right = yes
+                                                }
+                                            }
+                                            predicate = {
+                                                compare = {
+                                                    left = {
+                                                        object_get = {
+                                                            object = { field = { source = component component = dillen.country.laws name = selected context = country } }
+                                                            key = { field = { source = static_definition name = group context = law } }
+                                                            value_kind = reference
+                                                            reference_kind = static_definition
+                                                            reference_type = dillen.law.definition
+                                                        }
+                                                    }
+                                                    op = eq
+                                                    right = { scope_value = law }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                reduce = count
+                                missing = skip
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        query = {
+            name = policies_listbox
+            subject = entity
+            subject_type = dillen.country
+            result = expression
+            cardinality = many
+            missing = empty
+            scopes = {
+                scope = { root = subject name = subject required_entity_type = dillen.country } scope = { root = named name = country context = subject required_entity_type = dillen.country }
+                scope = {
+                    root = entity_type
+                    name = occupied
+                    type = dillen.country
+                    where = {
+                        compare = {
+                            left = {
+                                object_contains = {
+                                    object = { field = { source = component component = dillen.country.occupation_policy name = selections context = country } }
+                                    key = { field = { source = component component = dillen.country.identity name = source_tag context = occupied } }
+                                }
+                            }
+                            op = eq
+                            right = yes
+                        }
+                    }
+                }
+            }
+            expression = {
+                object = {
+                    field = { name = id value = { scope_value = occupied } }
+                    field = { name = gov.tag value = { field = { source = component component = dillen.country.identity name = source_tag context = country } } }
+                    field = { name = gov.zero value = 0 }
+                    field = { name = gov.title_key value = { field = { source = component component = dillen.country.identity name = source_tag context = occupied } } }
+                    field = {
+                        name = gov.name_key
+                        value = {
+                            object_get = {
+                                object = {
+                                    definition_fields = {
+                                        target = {
+                                            object_get = {
+                                                object = { field = { source = component component = dillen.country.occupation_policy name = selections context = country } }
+                                                key = { field = { source = component component = dillen.country.identity name = source_tag context = occupied } }
+                                                value_kind = reference
+                                                reference_kind = static_definition
+                                                reference_type = dillen.occupation_policy.definition
+                                            }
+                                        }
+                                        key = source_key
+                                    }
+                                }
+                                key = source_key
+                                value_kind = string
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        query = {
+            name = policy_list
+            subject = entity
+            subject_type = dillen.country
+            result = expression
+            cardinality = many
+            missing = empty
+            context_input = { name = policy_country kind = string }
+            scopes = {
+                scope = { root = subject name = subject required_entity_type = dillen.country } scope = { root = named name = country context = subject required_entity_type = dillen.country where = { compare = { left = { input = policy_country } op = ne right = "" } } }
+                scope = { root = static_definition_type name = policy definition_type = dillen.occupation_policy.definition }
+            }
+            expression = {
+                object = {
+                    field = { name = id value = { scope_value = policy } }
+                    field = { name = gov.tag value = { field = { source = component component = dillen.country.identity name = source_tag context = country } } }
+                    field = { name = gov.zero value = 0 }
+                    field = { name = gov.name_key value = { field = { source = static_definition name = source_key context = policy } } }
+                    field = { name = gov.order value = { field = { source = static_definition name = source_order context = policy } } }
+                    field = {
+                        name = gov.current
+                        value = {
+                            aggregate = {
+                                scope = {
+                                    root = named
+                                    name = current_policy
+                                    context = policy
+                                    where = {
+                                        and = {
+                                            predicate = {
+                                                compare = {
+                                                    left = { object_contains = { object = { field = { source = component component = dillen.country.occupation_policy name = selections context = country } } key = { input = policy_country } } }
+                                                    op = eq
+                                                    right = yes
+                                                }
+                                            }
+                                            predicate = {
+                                                compare = {
+                                                    left = {
+                                                        object_get = {
+                                                            object = { field = { source = component component = dillen.country.occupation_policy name = selections context = country } }
+                                                            key = { input = policy_country }
+                                                            value_kind = reference
+                                                            reference_kind = static_definition
+                                                            reference_type = dillen.occupation_policy.definition
+                                                        }
+                                                    }
+                                                    op = eq
+                                                    right = { scope_value = policy }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                reduce = count
+                                missing = skip
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    content = {
+        projection = {
+            query = gov.law_options
+            rows = results
+            row_key = id
+            field = { name = gov.name_key path = gov.name_key }
+            field = { name = gov.tag path = gov.tag }
+            field = { name = gov.zero path = gov.zero }
+            field = { name = gov.group_key path = gov.group_key }
+            field = { name = gov.order path = gov.order }
+            field = { name = gov.current path = gov.current }
+        }
+        projection = {
+            query = laws_listbox
+            rows = results
+            row_key = id
+            field = { name = gov.title_key path = gov.title_key }
+            field = { name = gov.name_key path = gov.name_key }
+            field = { name = gov.tag path = gov.tag }
+            field = { name = gov.zero path = gov.zero }
+            field = { name = gov.has_current path = gov.has_current }
+            field = { name = gov.unknown path = gov.unknown }
+            field = { name = gov.modifier_reference path = gov.modifier_reference }
+        }
+        input = { query = law_list name = law_group data = gov.choice_group }
+        projection = {
+            query = law_list
+            rows = results
+            row_key = id
+            field = { name = gov.name_key path = gov.name_key }
+            field = { name = gov.tag path = gov.tag }
+            field = { name = gov.zero path = gov.zero }
+            field = { name = gov.group_key path = gov.group_key }
+            field = { name = gov.order path = gov.order }
+            field = { name = gov.current path = gov.current }
+            field = { name = gov.may_adopt path = gov.may_adopt }
+            field = { name = gov.law_priced path = gov.law_priced }
+            field = { name = gov.law_price path = gov.law_price }
+            field = { name = gov.law_affordable path = gov.law_affordable }
+        }
+        projection = {
+            query = policies_listbox
+            rows = results
+            row_key = id
+            field = { name = gov.title_key path = gov.title_key }
+            field = { name = gov.name_key path = gov.name_key }
+            field = { name = gov.tag path = gov.tag }
+            field = { name = gov.zero path = gov.zero }
+        }
+        input = { query = policy_list name = policy_country data = gov.policy_country }
+        projection = {
+            query = policy_list
+            rows = results
+            row_key = id
+            field = { name = gov.name_key path = gov.name_key }
+            field = { name = gov.tag path = gov.tag }
+            field = { name = gov.zero path = gov.zero }
+            field = { name = gov.order path = gov.order }
+            field = { name = gov.current path = gov.current }
+        }
+    }
+}

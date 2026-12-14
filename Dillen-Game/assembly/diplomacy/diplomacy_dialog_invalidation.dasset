@@ -1,0 +1,56 @@
+presentation_asset = {
+    name = dillen.assembly.diplomacy.dialog_invalidation
+    kind = gui_invalidation_binding
+    properties = { event = context_changed subject = diplomacy_dialog_target }
+    content = {
+        reset = { target = war_choice.can_agree type = bool value = no }
+        reset = { target = war_choice.reply_accept type = bool value = no }
+        reset = { target = war_choice.reply_reject type = bool value = no }
+        reset = { target = dip.licence.open type = bool value = no }
+        reset = { target = licence.selected_id type = string value = "0" }
+        reset = { target = licence.selected_key type = string value = "" }
+        reset = { target = licence.receipt_id type = string value = "0" }
+        reset = { target = licence.draft.serial type = integer value = 1 }
+        reset = { target = licence.draft.parallel type = integer value = 1 }
+        reset = { target = licence.draft.price_place type = integer value = 500 }
+        reset = { target = licence.scroll type = integer value = 0 }
+        reset = { target = sharing.open type = bool value = no }
+        reset = { target = sharing.selected_id type = integer value = 0 }
+        reset = { target = sharing.selected_key type = string value = "" }
+        reset = { target = sharing.chosen type = bool value = no }
+        reset = { target = sharing.scroll type = integer value = 0 }
+        reset = { target = exp.open type = bool value = no }
+        reset = { target = exp.tab type = string value = army }
+        reset = { target = exp.mode type = string value = send }
+        reset = { target = exp.selected_id type = integer value = 0 }
+        reset = { target = exp.selected_key type = string value = "" }
+        reset = { target = exp.fleet_cleared type = bool value = no }
+        reset = { target = exp.scroll type = integer value = 0 }
+        reset = { target = dip.war_choice.open type = bool value = no }
+        reset = { target = war_choice.selected_id type = string value = "0" }
+        reset = { target = war_choice.choice type = string value = "" }
+        reset = { target = war_choice.receipt_id type = string value = "0" }
+        reset = { target = war_choice.confirm_call type = bool value = no }
+        reset = { target = war_choice.scroll type = integer value = 0 }
+        reset = { target = trade.edit.place type = integer value = 500 }
+        reset = { target = war_choice.mode type = string value = "" }
+        reset = { target = war_choice.war_id type = string value = "0" }
+        reset = { target = war_choice.target_id type = string value = "0" }
+        reset = { target = dip.offer.open type = bool value = no }
+        reset = { target = dip.trade.open type = bool value = no }
+        reset = { target = dip.offer.mode type = string value = "" }
+        reset = { target = dip.offer.can_agree type = bool value = no }
+        reset = { target = dip.offer.can_decline type = bool value = no }
+        reset = { target = dip.offer.row_id type = string value = "0" }
+        reset = { target = dip.offer.kind type = string value = "" }
+        reset = { target = dip.offer.source type = string value = "" }
+        reset = { target = dip.offer.roles type = list }
+        reset = { target = sharing.options type = list }
+        reset = { target = sharing.stop_categories type = list }
+        reset = { target = licence.shown type = list }
+        reset = { target = dip.offer.shown type = list }
+        reset = { target = war_choice.shown type = list }
+        reset = { target = exp.opened type = list }
+        reset = { target = exp.collapsed type = list }
+    }
+}

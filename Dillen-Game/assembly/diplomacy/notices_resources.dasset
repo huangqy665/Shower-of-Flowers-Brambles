@@ -1,0 +1,8 @@
+presentation_asset = {
+    name = dillen.assembly.diplomacy.notices_resources
+    kind = gui_resource_binding
+    content = {
+        resource = { name = notice.flag list = notices.rows candidate = { kind = texture source = tag prefix = "gfx/flags/" suffix = ".tga" } }
+        resource = { name = notice.dialog.flag candidate = { kind = texture source = notice.dialog.tag prefix = "gfx/flags/" suffix = ".tga" } }
+    }
+}

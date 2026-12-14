@@ -1,0 +1,517 @@
+presentation_asset = {
+    name = dillen.assembly.government.country_values
+    kind = gui_query_binding
+    properties = { subject_role = government_country }
+    queries = {
+        query = {
+            name = gov.country_tag
+            subject = entity
+            subject_type = dillen.country
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            scopes = { scope = { root = subject name = subject required_entity_type = dillen.country } scope = { root = named name = country context = subject required_entity_type = dillen.country } }
+            expression = { field = { source = component component = dillen.country.identity name = source_tag context = country } }
+        }
+        query = {
+            name = gov.government_key
+            subject = entity
+            subject_type = dillen.country
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            scopes = { scope = { root = subject name = subject required_entity_type = dillen.country } scope = { root = named name = country context = subject required_entity_type = dillen.country } }
+            expression = { field = { source = component component = dillen.country.government name = identifier context = country } }
+        }
+        query = {
+            name = gov.vassal
+            subject = entity
+            subject_type = dillen.country
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            scopes = { scope = { root = subject name = subject required_entity_type = dillen.country } scope = { root = named name = country context = subject required_entity_type = dillen.country } }
+            expression = { aggregate = { scope = { root = named name = overlord context = country steps = { relation = { type = dillen.diplomacy.overlord direction = outgoing } } } reduce = count missing = skip } }
+        }
+        query = {
+            name = gov.election_lifetime
+            subject = entity
+            subject_type = dillen.country
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            scopes = {
+                scope = { root = subject name = subject required_entity_type = dillen.country } scope = { root = named name = country context = subject required_entity_type = dillen.country }
+                scope = {
+                    root = static_definition_type
+                    name = government
+                    definition_type = dillen.government.definition
+                    where = {
+                        compare = {
+                            left = { field = { source = static_definition name = source_key context = government } }
+                            op = eq
+                            right = { field = { source = component component = dillen.country.government name = identifier context = country } }
+                        }
+                    }
+                }
+            }
+            expression = {
+                aggregate = {
+                    scope = { root = named name = lifetime context = government where = { compare = {
+                        left = { object_get = { object = { definition_fields = { target = { scope_value = government } key = duration } } key = duration value_kind = integer default = 0 } }
+                        op = eq right = 0
+                    } } }
+                    reduce = count
+                    missing = skip
+                }
+            }
+        }
+        query = {
+            name = gov.election_term
+            subject = entity
+            subject_type = dillen.country
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            scopes = {
+                scope = { root = subject name = subject required_entity_type = dillen.country } scope = { root = named name = country context = subject required_entity_type = dillen.country }
+                scope = {
+                    root = static_definition_type
+                    name = government
+                    definition_type = dillen.government.definition
+                    where = {
+                        compare = {
+                            left = { field = { source = static_definition name = source_key context = government } }
+                            op = eq
+                            right = { field = { source = component component = dillen.country.government name = identifier context = country } }
+                        }
+                    }
+                }
+                scope = { root = named name = positive_duration context = government where = { compare = {
+                    left = { object_get = { object = { definition_fields = { target = { scope_value = government } key = duration } } key = duration value_kind = integer default = 0 } }
+                    op = gt right = 0
+                } } }
+                scope = {
+                    root = collection
+                    name = term_values
+                    collection = {
+                        list = {
+                            item = {
+                                object = {
+                                    field = {
+                                        name = override
+                                        value = {
+                                            object_get = {
+                                                object = {
+                                                    definition_fields = {
+                                                        target = {
+                                                            object_get = {
+                                                                object = { object = { field = { name = definition value = { field = { source = component component = dillen.source.static_profile name = definition context = country } } } } }
+                                                                key = definition
+                                                                value_kind = reference
+                                                                reference_kind = static_definition
+                                                                reference_type = dillen.country.definition
+                                                            }
+                                                        }
+                                                        key = duration
+                                                    }
+                                                }
+                                                key = duration
+                                                value_kind = integer
+                                                default = 0
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            expression = {
+                binary = {
+                    left = {
+                        binary = {
+                            left = { object_get = { object = { object_get = { object = { scope_value = term_values } key = value value_kind = object } } key = override value_kind = integer } }
+                            op = mul
+                            right = {
+                                aggregate = {
+                                    scope = {
+                                        root = named
+                                        name = override_term
+                                        context = term_values
+                                        where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = term_values } key = value value_kind = object } } key = override value_kind = integer } } op = gt right = 0 } }
+                                    }
+                                    reduce = count
+                                    missing = skip
+                                }
+                            }
+                        }
+                    }
+                    op = add
+                    right = {
+                        binary = {
+                            left = { field = { source = static_definition name = duration context = government } }
+                            op = mul
+                            right = {
+                                binary = {
+                                    left = 1
+                                    op = sub
+                                    right = {
+                                        aggregate = {
+                                            scope = {
+                                                root = named
+                                                name = override_term
+                                                context = term_values
+                                                where = {
+                                                    compare = { left = { object_get = { object = { object_get = { object = { scope_value = term_values } key = value value_kind = object } } key = override value_kind = integer } } op = gt right = 0 }
+                                                }
+                                            }
+                                            reduce = count
+                                            missing = skip
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        query = {
+            name = gov.party_key
+            subject = entity
+            subject_type = dillen.country
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            scopes = { scope = { root = subject name = subject required_entity_type = dillen.country } scope = { root = named name = country context = subject required_entity_type = dillen.country } }
+            expression = {
+                object_get = {
+                    object = {
+                        definition_fields = {
+                            target = {
+                                object_get = {
+                                    object = { field = { source = component component = dillen.country.political_values name = values context = country } }
+                                    key = ruling_ideology
+                                    value_kind = reference
+                                    reference_kind = static_definition
+                                    reference_type = dillen.ideology.definition
+                                }
+                            }
+                            key = source_key
+                        }
+                    }
+                    key = source_key
+                    value_kind = string
+                }
+            }
+        }
+        query = {
+            name = gov.ruling_ideology
+            subject = entity
+            subject_type = dillen.country
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            scopes = { scope = { root = subject name = subject required_entity_type = dillen.country } scope = { root = named name = country context = subject required_entity_type = dillen.country } }
+            expression = {
+                object_get = {
+                    object = { field = { source = component component = dillen.country.political_values name = values context = country } }
+                    key = ruling_ideology
+                    value_kind = reference
+                    reference_kind = static_definition
+                    reference_type = dillen.ideology.definition
+                }
+            }
+        }
+        query = {
+            name = gov.faction_key
+            subject = entity
+            subject_type = dillen.country
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            scopes = { scope = { root = subject name = subject required_entity_type = dillen.country } scope = { root = named name = country context = subject required_entity_type = dillen.country } scope = { root = named name = faction context = country steps = { relation = { type = dillen.country.in_faction direction = outgoing } } } }
+            expression = { field = { source = component component = dillen.faction.identity name = identifier context = faction } }
+        }
+        query = {
+            name = gov.faction_frame
+            subject = entity
+            subject_type = dillen.country
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            scopes = {
+                scope = { root = subject name = subject required_entity_type = dillen.country } scope = { root = named name = country context = subject required_entity_type = dillen.country }
+                scope = { root = named name = faction context = country steps = { relation = { type = dillen.country.in_faction direction = outgoing } } }
+                scope = {
+                    root = static_definition_type
+                    name = group
+                    definition_type = dillen.ideology_group.definition
+                    where = {
+                        compare = {
+                            left = { object_get = { object = { field = { source = static_definition name = faction context = group } } key = tag value_kind = string } }
+                            op = eq
+                            right = { field = { source = component component = dillen.faction.identity name = identifier context = faction } }
+                        }
+                    }
+                }
+                scope = {
+                    root = collection
+                    name = faction_icon
+                    collection = { list = { item = { object = { field = { name = value value = { decimal_member = { object = { field = { source = static_definition name = faction context = group } } key = icon } } } } } } }
+                }
+                scope = {
+                    root = named
+                    name = valid_icon
+                    context = faction_icon
+                    where = {
+                        and = {
+                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = faction_icon } key = value value_kind = object } } key = value value_kind = decimal } } op = gte right = 1.0 } }
+                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = faction_icon } key = value value_kind = object } } key = value value_kind = decimal } } op = lte right = 3.0 } }
+                            predicate = {
+                                compare = {
+                                    left = { floor = { object_get = { object = { object_get = { object = { scope_value = faction_icon } key = value value_kind = object } } key = value value_kind = decimal } } }
+                                    op = eq
+                                    right = { object_get = { object = { object_get = { object = { scope_value = faction_icon } key = value value_kind = object } } key = value value_kind = decimal } }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            expression = { floor = { object_get = { object = { object_get = { object = { scope_value = faction_icon } key = value value_kind = object } } key = value value_kind = decimal } } }
+        }
+        query = {
+            name = gov.revolt
+            subject = entity
+            subject_type = dillen.country
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            scopes = { scope = { root = subject name = subject required_entity_type = dillen.country } scope = { root = named name = country context = subject required_entity_type = dillen.country } }
+            expression = { field = { source = component component = dillen.country.lifecycle name = government_in_exile context = country } }
+        }
+        query = {
+            name = gov.mobilize
+            subject = entity
+            subject_type = dillen.country
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            scopes = { scope = { root = subject name = subject required_entity_type = dillen.country } scope = { root = named name = country context = subject required_entity_type = dillen.country } }
+            expression = {
+                aggregate = {
+                    scope = {
+                        root = named
+                        name = mobilization
+                        context = country
+                        where = {
+                            and = {
+                                predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = government_in_exile context = country } } op = eq right = no } }
+                                predicate = {
+                                    compare = {
+                                        left = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = mobilized value_kind = boolean default = no } }
+                                        op = eq
+                                        right = no
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    reduce = count
+                    missing = skip
+                }
+            }
+        }
+        query = {
+            name = gov.demobilize
+            subject = entity
+            subject_type = dillen.country
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            scopes = { scope = { root = subject name = subject required_entity_type = dillen.country } scope = { root = named name = country context = subject required_entity_type = dillen.country } }
+            expression = {
+                aggregate = {
+                    scope = {
+                        root = named
+                        name = mobilization
+                        context = country
+                        where = {
+                            and = {
+                                predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = government_in_exile context = country } } op = eq right = no } }
+                                predicate = {
+                                    compare = {
+                                        left = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = mobilized value_kind = boolean default = no } }
+                                        op = eq
+                                        right = yes
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    reduce = count
+                    missing = skip
+                }
+            }
+        }
+        query = {
+            name = gov.convoys_raw
+            subject = entity
+            subject_type = dillen.country
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            scopes = { scope = { root = subject name = subject required_entity_type = dillen.country } scope = { root = named name = country context = subject required_entity_type = dillen.country } }
+            expression = { decimal_member = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = strat_convoy_impact } }
+        }
+        query = {
+            name = gov.convoys_negative
+            subject = entity
+            subject_type = dillen.country
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            scopes = { scope = { root = subject name = subject required_entity_type = dillen.country } scope = { root = named name = country context = subject required_entity_type = dillen.country } }
+            expression = {
+                aggregate = {
+                    scope = {
+                        root = named
+                        name = impact
+                        context = country
+                        where = { compare = { left = { decimal_member = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = strat_convoy_impact } } op = lt right = 0.0 } }
+                    }
+                    reduce = count
+                    missing = skip
+                }
+            }
+        }
+        query = {
+            name = gov.convoys_positive
+            subject = entity
+            subject_type = dillen.country
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            scopes = { scope = { root = subject name = subject required_entity_type = dillen.country } scope = { root = named name = country context = subject required_entity_type = dillen.country } }
+            expression = {
+                aggregate = {
+                    scope = {
+                        root = named
+                        name = impact
+                        context = country
+                        where = { compare = { left = { decimal_member = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = strat_convoy_impact } } op = gt right = 0.0 } }
+                    }
+                    reduce = count
+                    missing = skip
+                }
+            }
+        }
+        query = {
+            name = gov.allies_raw
+            subject = entity
+            subject_type = dillen.country
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            scopes = { scope = { root = subject name = subject required_entity_type = dillen.country } scope = { root = named name = country context = subject required_entity_type = dillen.country } }
+            expression = { decimal_member = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = strat_allies_impact } }
+        }
+        query = {
+            name = gov.allies_negative
+            subject = entity
+            subject_type = dillen.country
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            scopes = { scope = { root = subject name = subject required_entity_type = dillen.country } scope = { root = named name = country context = subject required_entity_type = dillen.country } }
+            expression = {
+                aggregate = {
+                    scope = {
+                        root = named
+                        name = impact
+                        context = country
+                        where = { compare = { left = { decimal_member = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = strat_allies_impact } } op = lt right = 0.0 } }
+                    }
+                    reduce = count
+                    missing = skip
+                }
+            }
+        }
+        query = {
+            name = gov.allies_positive
+            subject = entity
+            subject_type = dillen.country
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            scopes = { scope = { root = subject name = subject required_entity_type = dillen.country } scope = { root = named name = country context = subject required_entity_type = dillen.country } }
+            expression = {
+                aggregate = {
+                    scope = {
+                        root = named
+                        name = impact
+                        context = country
+                        where = { compare = { left = { decimal_member = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = strat_allies_impact } } op = gt right = 0.0 } }
+                    }
+                    reduce = count
+                    missing = skip
+                }
+            }
+        }
+        query = {
+            name = gov.bombs_raw
+            subject = entity
+            subject_type = dillen.country
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            scopes = { scope = { root = subject name = subject required_entity_type = dillen.country } scope = { root = named name = country context = subject required_entity_type = dillen.country } }
+            expression = { decimal_member = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = strat_bomb_impact } }
+        }
+        query = {
+            name = gov.bombs_negative
+            subject = entity
+            subject_type = dillen.country
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            scopes = { scope = { root = subject name = subject required_entity_type = dillen.country } scope = { root = named name = country context = subject required_entity_type = dillen.country } }
+            expression = {
+                aggregate = {
+                    scope = {
+                        root = named
+                        name = impact
+                        context = country
+                        where = { compare = { left = { decimal_member = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = strat_bomb_impact } } op = lt right = 0.0 } }
+                    }
+                    reduce = count
+                    missing = skip
+                }
+            }
+        }
+        query = {
+            name = gov.bombs_positive
+            subject = entity
+            subject_type = dillen.country
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            scopes = { scope = { root = subject name = subject required_entity_type = dillen.country } scope = { root = named name = country context = subject required_entity_type = dillen.country } }
+            expression = {
+                aggregate = {
+                    scope = {
+                        root = named
+                        name = impact
+                        context = country
+                        where = { compare = { left = { decimal_member = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = strat_bomb_impact } } op = gt right = 0.0 } }
+                    }
+                    reduce = count
+                    missing = skip
+                }
+            }
+        }
+    }
+}

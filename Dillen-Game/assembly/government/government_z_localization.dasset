@@ -1,0 +1,432 @@
+presentation_asset = {
+    name = dillen.assembly.government.localized_rows
+    kind = gui_text_binding
+    content = {
+        text = { name = gov.name list = gov.release_targets key_source = gov.tag }
+        text = { name = gov.name list = gov.liberate_targets key_source = gov.tag }
+        format = { name = gov.mobilize_key source = gov.zero
+            variant = { condition = "gov.callup.at_war" text = POL_MOBILIZE_WAR_IRO }
+            variant = { condition = "yes" text = POL_MOBILIZE_IRO }
+        }
+        format = { name = gov.demobilize_key source = gov.zero
+            variant = { condition = "gov.callup.at_war" text = POL_DEMOBILIZE_WAR_IRO }
+            variant = { condition = "yes" text = POL_DEMOBILIZE_IRO }
+        }
+        format = { name = gov.release_key source = gov.release_count
+            variant = { condition = "gov.release_count > 0" text = POL_PUPPET_YES }
+            variant = { condition = "yes" text = POL_PUPPET_NO }
+        }
+        format = { name = gov.liberate_key source = gov.liberate_count
+            variant = { condition = "gov.liberate_count > 0" text = POL_LIB_COUNTRY_YES }
+            variant = { condition = "!gov.faction_key.available" text = POL_LIB_C_NO_FACTION }
+            variant = { condition = "gov.revolt" text = POL_LIB_C_WE_EXILE }
+            variant = { condition = "gov.exile_count > 0" text = POL_LIB_C_POSSIBLE }
+            variant = { condition = "yes" text = POL_LIB_C_NO_EXILES }
+        }
+        text = { name = gov.mobilize_tip key_source = gov.mobilize_key }
+        text = { name = gov.demobilize_tip key_source = gov.demobilize_key }
+        text = { name = gov.release_tip key_source = gov.release_key }
+        text = { name = gov.liberate_tip key_source = gov.liberate_key }
+        format = { name = gov.held_number list = gov.release_targets source = gov.held_count precision = 0 }
+        text = { name = gov.held_total list = gov.release_targets key = VASSALPROVNUM token = { name = NUMBER source = gov.held_number } }
+        text = { name = gov.held_label list = gov.release_targets key = VASSALPROV }
+        format = { name = gov.first_key list = gov.release_targets source = gov.first_core precision = 0 prefix = PROV
+            variant = { condition = "gov.held_count > 3" text = "" prefix = "" }
+        }
+        format = { name = gov.second_key list = gov.release_targets source = gov.second_core precision = 0 prefix = PROV
+            variant = { condition = "gov.held_count < 2 || gov.held_count > 3" text = "" prefix = "" }
+        }
+        format = { name = gov.third_key list = gov.release_targets source = gov.third_core precision = 0 prefix = PROV
+            variant = { condition = "gov.held_count != 3" text = "" prefix = "" }
+        }
+        text = { name = gov.first_name list = gov.release_targets key_source = gov.first_key }
+        text = { name = gov.second_name list = gov.release_targets key_source = gov.second_key }
+        text = { name = gov.third_name list = gov.release_targets key_source = gov.third_key }
+        join = { name = gov.held_names list = gov.release_targets separator = ", "
+            part = { source = gov.first_name optional = yes }
+            part = { source = gov.second_name optional = yes }
+            part = { source = gov.third_name optional = yes }
+        }
+        join = { name = gov.held_line list = gov.release_targets separator = " " part = { source = gov.held_label } part = { source = gov.held_names } }
+        format = { name = gov.held_short list = gov.release_targets source = gov.held_count prefix_source = gov.held_line
+            variant = { condition = "gov.held_count > 3 || gov.held_names == ''" text = "" prefix = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        format = { name = gov.held_long list = gov.release_targets source = gov.held_count prefix_source = gov.held_total
+            variant = { condition = "gov.held_count <= 3 && gov.held_names != ''" text = "" prefix = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        join = { name = gov.provinces list = gov.release_targets separator = "" part = { source = gov.held_short } part = { source = gov.held_long } }
+        join = { name = gov.target_tag.value separator = "" part = { source = gov.country_tag } }
+        format = { name = gov.target_tag source = gov.zero prefix_source = gov.target_tag.value variant = { condition = "!gov.country_tag.available" text = "" prefix = "" } variant = { condition = "yes" text = "" } }
+        format = { name = gov.election_display_years source = gov.election_term precision = 0 rounding = truncate }
+        text = { name = gov.own_name key_source = gov.own_tag }
+        text = { name = gov.target_name key_source = gov.country_tag }
+        join = { name = gov.government.specific_key separator = "_" part = { source = gov.government_key } part = { source = gov.vassal_suffix } }
+        text = { name = gov.government.specific_csv key_source = gov.government.specific_key key_echo_missing = yes }
+        text = { name = gov.government.base key_source = gov.government_key }
+        format = {
+            name = gov.government.first
+            source = gov.zero
+            prefix_source = gov.government.specific_csv
+            variant = { condition = "!((gov.vassal > 0) && gov.government.specific_csv.available)" text = "" prefix = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        format = {
+            name = gov.government.second
+            source = gov.zero
+            prefix_source = gov.government.base
+            variant = { condition = "(gov.vassal > 0) && gov.government.specific_csv.available" text = "" prefix = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        join = { name = gov.government.value separator = "" part = { source = gov.government.first } part = { source = gov.government.second } }
+        format = {
+            name = gov.government
+            source = gov.zero
+            prefix_source = gov.government.value
+            variant = { condition = "gov.government_key == ''" text = "" prefix = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        join = { name = gov.party.specific_key separator = "_" part = { source = gov.party_key } part = { source = gov.country_tag } }
+        text = { name = gov.party.specific_csv key_source = gov.party.specific_key key_echo_missing = yes }
+        text = { name = gov.party.base key_source = gov.party_key }
+        format = { name = gov.party.first source = gov.zero prefix_source = gov.party.specific_csv variant = { condition = "!((yes) && gov.party.specific_csv.available)" text = "" prefix = "" } variant = { condition = "yes" text = "" } }
+        format = { name = gov.party.second source = gov.zero prefix_source = gov.party.base variant = { condition = "(yes) && gov.party.specific_csv.available" text = "" prefix = "" } variant = { condition = "yes" text = "" } }
+        join = { name = gov.party.value separator = "" part = { source = gov.party.first } part = { source = gov.party.second } }
+        format = { name = gov.party source = gov.zero prefix_source = gov.party.value variant = { condition = "gov.party_key == ''" text = "???" prefix = "" } variant = { condition = "yes" text = "" } }
+        text = { name = gov.faction key_source = gov.faction_key }
+        text = { name = gov.production_label key = SPY_PRODUCTION_LABEL }
+        format = { name = gov.section_name.first source = gov.zero prefix_source = gov.government variant = { condition = "!(gov.ministers)" text = "" prefix = "" } variant = { condition = "yes" text = "" } }
+        format = { name = gov.section_name.second source = gov.zero prefix_source = gov.production_label variant = { condition = "gov.ministers" text = "" prefix = "" } variant = { condition = "yes" text = "" } }
+        join = { name = gov.section_name separator = "" part = { source = gov.section_name.first } part = { source = gov.section_name.second } }
+        format = { name = gov.title.first source = gov.zero prefix_source = gov.preview_title variant = { condition = "!(gov.preview_title != '')" text = "" prefix = "" } variant = { condition = "yes" text = "" } }
+        format = { name = gov.title.second source = gov.zero prefix_source = gov.choice_title variant = { condition = "gov.preview_title != ''" text = "" prefix = "" } variant = { condition = "yes" text = "" } }
+        join = { name = gov.title separator = "" part = { source = gov.title.first } part = { source = gov.title.second } }
+        text = { name = gov.election.value key_source = gov.election_key token = { name = YEARS source = gov.election_display_years } }
+        format = { name = gov.election source = gov.zero prefix_source = gov.election.value variant = { condition = "!gov.election.value.available" text = "???" prefix = "" } variant = { condition = "yes" text = "" } }
+        format = { name = gov.convoys.value source = gov.convoys_raw precision = 2 prefix = "§Y" suffix = "§W" variant = { condition = "gov.convoys_raw < 0" prefix = "§R" } variant = { condition = "gov.convoys_raw > 0" prefix = "§G+" } }
+        format = { name = gov.convoys source = gov.zero prefix_source = gov.convoys.value variant = { condition = "!gov.convoys_raw.available" text = "???" prefix = "" } variant = { condition = "yes" text = "" } }
+        format = { name = gov.allies.value source = gov.allies_raw precision = 2 prefix = "§Y" suffix = "§W" variant = { condition = "gov.allies_raw < 0" prefix = "§R" } variant = { condition = "gov.allies_raw > 0" prefix = "§G+" } }
+        format = { name = gov.allies source = gov.zero prefix_source = gov.allies.value variant = { condition = "!gov.allies_raw.available" text = "???" prefix = "" } variant = { condition = "yes" text = "" } }
+        format = { name = gov.bombs.value source = gov.bombs_raw precision = 2 prefix = "§Y" suffix = "§W" variant = { condition = "gov.bombs_raw < 0" prefix = "§R" } variant = { condition = "gov.bombs_raw > 0" prefix = "§G+" } }
+        format = { name = gov.bombs source = gov.zero prefix_source = gov.bombs.value variant = { condition = "!gov.bombs_raw.available" text = "???" prefix = "" } variant = { condition = "yes" text = "" } }
+        text = { name = gov.title list = gov.cabinet key_source = gov.title_key fallback_source = gov.title_key }
+        text = { name = gov.no_replacement list = gov.cabinet key = NO_REPLACE_MINISTER }
+        text = { name = gov.trait list = gov.cabinet key_source = gov.trait_key }
+        join = { name = gov.party_name.specific_key list = gov.cabinet separator = "_" part = { source = gov.party_name_key } part = { source = gov.tag } }
+        text = { name = gov.party_name.specific_csv list = gov.cabinet key_source = gov.party_name.specific_key key_echo_missing = yes }
+        text = { name = gov.party_name.base.csv list = gov.cabinet key_source = gov.party_name_key }
+        format = {
+            name = gov.party_name.base.first
+            source = gov.column
+            list = gov.cabinet
+            prefix_source = gov.party_name.base.csv
+            variant = { condition = "!(gov.party_name.base.csv.available)" text = "" prefix = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        format = {
+            name = gov.party_name.base.second
+            source = gov.column
+            list = gov.cabinet
+            prefix_source = gov.party_name_key
+            variant = { condition = "gov.party_name.base.csv.available" text = "" prefix = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        join = { name = gov.party_name.base list = gov.cabinet separator = "" part = { source = gov.party_name.base.first } part = { source = gov.party_name.base.second } }
+        format = {
+            name = gov.party_name.first
+            source = gov.column
+            list = gov.cabinet
+            prefix_source = gov.party_name.specific_csv
+            variant = { condition = "!((yes) && gov.party_name.specific_csv.available)" text = "" prefix = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        format = {
+            name = gov.party_name.second
+            source = gov.column
+            list = gov.cabinet
+            prefix_source = gov.party_name.base
+            variant = { condition = "(yes) && gov.party_name.specific_csv.available" text = "" prefix = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        join = { name = gov.party_name list = gov.cabinet separator = "" part = { source = gov.party_name.first } part = { source = gov.party_name.second } }
+        join = { name = gov.name.specific_key list = gov.law_options separator = "_" part = { source = gov.name_key } part = { source = gov.tag } }
+        text = { name = gov.name.specific_csv list = gov.law_options key_source = gov.name.specific_key key_echo_missing = yes }
+        text = { name = gov.name.base.csv list = gov.law_options key_source = gov.name_key }
+        format = { name = gov.name.base.first source = gov.zero list = gov.law_options prefix_source = gov.name.base.csv variant = { condition = "!(gov.name.base.csv.available)" text = "" prefix = "" } variant = { condition = "yes" text = "" } }
+        format = { name = gov.name.base.second source = gov.zero list = gov.law_options prefix_source = gov.name_key variant = { condition = "gov.name.base.csv.available" text = "" prefix = "" } variant = { condition = "yes" text = "" } }
+        join = { name = gov.name.base list = gov.law_options separator = "" part = { source = gov.name.base.first } part = { source = gov.name.base.second } }
+        format = {
+            name = gov.name.first
+            source = gov.zero
+            list = gov.law_options
+            prefix_source = gov.name.specific_csv
+            variant = { condition = "!((yes) && gov.name.specific_csv.available)" text = "" prefix = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        format = { name = gov.name.second source = gov.zero list = gov.law_options prefix_source = gov.name.base variant = { condition = "(yes) && gov.name.specific_csv.available" text = "" prefix = "" } variant = { condition = "yes" text = "" } }
+        join = { name = gov.name list = gov.law_options separator = "" part = { source = gov.name.first } part = { source = gov.name.second } }
+        join = { name = gov.name.specific_key list = laws_listbox separator = "_" part = { source = gov.name_key } part = { source = gov.tag } }
+        text = { name = gov.name.specific_csv list = laws_listbox key_source = gov.name.specific_key key_echo_missing = yes }
+        text = { name = gov.name.base list = laws_listbox key_source = gov.name_key }
+        format = {
+            name = gov.name.first
+            source = gov.zero
+            list = laws_listbox
+            prefix_source = gov.name.specific_csv
+            variant = { condition = "!((yes) && gov.name.specific_csv.available)" text = "" prefix = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        format = { name = gov.name.second source = gov.zero list = laws_listbox prefix_source = gov.name.base variant = { condition = "(yes) && gov.name.specific_csv.available" text = "" prefix = "" } variant = { condition = "yes" text = "" } }
+        join = { name = gov.name.value list = laws_listbox separator = "" part = { source = gov.name.first } part = { source = gov.name.second } }
+        format = { name = gov.name source = gov.zero list = laws_listbox prefix_source = gov.name.value variant = { condition = "!gov.has_current" text = "" prefix = "" } variant = { condition = "yes" text = "" } }
+        text = { name = gov.title list = laws_listbox key_source = gov.title_key fallback_source = gov.title_key }
+        join = { name = gov.name.specific_key list = law_list separator = "_" part = { source = gov.name_key } part = { source = gov.tag } }
+        text = { name = gov.name.specific_csv list = law_list key_source = gov.name.specific_key key_echo_missing = yes }
+        text = { name = gov.name.base list = law_list key_source = gov.name_key }
+        format = {
+            name = gov.name.first
+            source = gov.zero
+            list = law_list
+            prefix_source = gov.name.specific_csv
+            variant = { condition = "!((yes) && gov.name.specific_csv.available)" text = "" prefix = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        format = { name = gov.name.second source = gov.zero list = law_list prefix_source = gov.name.base variant = { condition = "(yes) && gov.name.specific_csv.available" text = "" prefix = "" } variant = { condition = "yes" text = "" } }
+        join = { name = gov.name list = law_list separator = "" part = { source = gov.name.first } part = { source = gov.name.second } }
+        text = { name = gov.name list = policies_listbox key_source = gov.name_key }
+        text = { name = gov.title list = policies_listbox key_source = gov.title_key }
+        text = { name = gov.name list = policy_list key_source = gov.name_key }
+        text = { name = gov.name list = country_listbox key_source = gov.name_key }
+        format = { name = gov.threat source = gov.threat_value list = country_listbox precision = 1 variant = { condition = "gov.has_threat == 0" text = "???" } }
+        text = { name = gov.name list = our_spy_missions key_source = gov.name_key }
+        text = { name = gov.detail list = our_spy_missions key_source = gov.detail_key }
+        text = { name = gov.name list = spy_missions key_source = gov.name_key }
+        text = { name = gov.detail list = spy_missions key_source = gov.detail_key }
+        join = { name = gov.name.specific_key list = gov.political_legend separator = "_" part = { source = gov.name_key } part = { source = gov.tag } }
+        text = { name = gov.name.specific_csv list = gov.political_legend key_source = gov.name.specific_key key_echo_missing = yes }
+        text = { name = gov.name.base list = gov.political_legend key_source = gov.name_key }
+        format = {
+            name = gov.name.first
+            source = order
+            list = gov.political_legend
+            prefix_source = gov.name.specific_csv
+            variant = { condition = "!((yes) && gov.name.specific_csv.available)" text = "" prefix = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        format = { name = gov.name.second source = order list = gov.political_legend prefix_source = gov.name.base variant = { condition = "(yes) && gov.name.specific_csv.available" text = "" prefix = "" } variant = { condition = "yes" text = "" } }
+        join = { name = gov.name list = gov.political_legend separator = "" part = { source = gov.name.first } part = { source = gov.name.second } }
+        text = { name = gov.popularity_label list = gov.political_legend key = POLITICAL_POPULARITY }
+        format = { name = gov.popularity_raw_text source = popularity list = gov.political_legend notation = general precision = 6 }
+        format = { name = gov.popularity_value source = popularity list = gov.political_legend prefix_source = gov.popularity_raw_text variant = { condition = "!has_popularity" text = "???" prefix = "" } variant = { condition = "yes" text = "" } }
+        format = { name = gov.popularity_line source = popularity list = gov.political_legend prefix_source = gov.popularity_label suffix_source = gov.popularity_value variant = { condition = "yes" text = "：" } }
+        text = { name = gov.organization_label list = gov.political_legend key = POLITICAL_ORGANIZATION }
+        format = { name = gov.organization_raw_text source = organization list = gov.political_legend notation = general precision = 6 }
+        format = {
+            name = gov.organization_value
+            source = organization
+            list = gov.political_legend
+            prefix_source = gov.organization_raw_text
+            variant = { condition = "!has_organization" text = "???" prefix = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        format = { name = gov.organization_line source = organization list = gov.political_legend prefix_source = gov.organization_label suffix_source = gov.organization_value variant = { condition = "yes" text = "：" } }
+        join = { name = gov.detail list = gov.political_legend separator = "\n" part = { source = gov.popularity_line } part = { source = gov.organization_line } }
+        format = { name = gov.ideology_suffix list = gov.political_legend source = order prefix_source = gov.name.base suffix = ")"
+            variant = { condition = "!gov.name.specific_csv.available" prefix = "" text = "" suffix = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        format = { name = gov.party_qualified list = gov.political_legend source = order prefix_source = gov.name suffix_source = gov.ideology_suffix
+            variant = { condition = "gov.name.specific_csv.available" text = " (" }
+            variant = { condition = "yes" text = "" }
+        }
+        format = { name = gov.organization_number list = gov.political_legend source = organization precision = 2 }
+        join = { name = gov.organization_tip list = gov.political_legend separator = ": " part = { source = gov.party_qualified } part = { source = gov.organization_number } }
+        join = { name = gov.organization_summary source_list = gov.political_legend field = gov.organization_tip condition = has_organization separator = "\n" }
+        join = { name = gov.tip.national_socialist_org source_list = gov.political_legend field = gov.organization_tip condition = "widget == 'national_socialist_org' && has_organization" separator = "" }
+        join = { name = gov.tip.fascistic_org source_list = gov.political_legend field = gov.organization_tip condition = "widget == 'fascistic_org' && has_organization" separator = "" }
+        join = { name = gov.tip.paternal_autocrat_org source_list = gov.political_legend field = gov.organization_tip condition = "widget == 'paternal_autocrat_org' && has_organization" separator = "" }
+        join = { name = gov.tip.social_conservative_org source_list = gov.political_legend field = gov.organization_tip condition = "widget == 'social_conservative_org' && has_organization" separator = "" }
+        join = { name = gov.tip.market_liberal_org source_list = gov.political_legend field = gov.organization_tip condition = "widget == 'market_liberal_org' && has_organization" separator = "" }
+        join = { name = gov.tip.social_liberal_org source_list = gov.political_legend field = gov.organization_tip condition = "widget == 'social_liberal_org' && has_organization" separator = "" }
+        join = { name = gov.tip.social_democrat_org source_list = gov.political_legend field = gov.organization_tip condition = "widget == 'social_democrat_org' && has_organization" separator = "" }
+        join = { name = gov.tip.left_wing_radical_org source_list = gov.political_legend field = gov.organization_tip condition = "widget == 'left_wing_radical_org' && has_organization" separator = "" }
+        join = { name = gov.tip.leninist_org source_list = gov.political_legend field = gov.organization_tip condition = "widget == 'leninist_org' && has_organization" separator = "" }
+        join = { name = gov.tip.stalinist_org source_list = gov.political_legend field = gov.organization_tip condition = "widget == 'stalinist_org' && has_organization" separator = "" }
+        text = { name = gov.modifier_primary list = gov.law_modifiers key_source = gov.localization_key }
+        text = { name = gov.modifier_fallback list = gov.law_modifiers key_source = gov.modifier_key }
+        format = {
+            name = gov.modifier_title.first
+            source = gov.amount
+            list = gov.law_modifiers
+            prefix_source = gov.modifier_primary
+            variant = { condition = "!(gov.modifier_primary.available)" text = "" prefix = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        format = {
+            name = gov.modifier_title.second
+            source = gov.amount
+            list = gov.law_modifiers
+            prefix_source = gov.modifier_fallback
+            variant = { condition = "gov.modifier_primary.available" text = "" prefix = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        join = { name = gov.modifier_title list = gov.law_modifiers separator = "" part = { source = gov.modifier_title.first } part = { source = gov.modifier_title.second } }
+        format = { name = gov.modifier_amount source = gov.amount list = gov.law_modifiers notation = general precision = 6 }
+        format = { name = gov.modifier_line source = gov.amount list = gov.law_modifiers prefix_source = gov.modifier_title suffix_source = gov.modifier_amount variant = { condition = "yes" text = "：" } }
+        text = { name = gov.modifier_primary list = gov.policy_modifiers key_source = gov.localization_key }
+        text = { name = gov.modifier_fallback list = gov.policy_modifiers key_source = gov.modifier_key }
+        format = {
+            name = gov.modifier_title.first
+            source = gov.amount
+            list = gov.policy_modifiers
+            prefix_source = gov.modifier_primary
+            variant = { condition = "!(gov.modifier_primary.available)" text = "" prefix = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        format = {
+            name = gov.modifier_title.second
+            source = gov.amount
+            list = gov.policy_modifiers
+            prefix_source = gov.modifier_fallback
+            variant = { condition = "gov.modifier_primary.available" text = "" prefix = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        join = { name = gov.modifier_title list = gov.policy_modifiers separator = "" part = { source = gov.modifier_title.first } part = { source = gov.modifier_title.second } }
+        format = { name = gov.modifier_amount source = gov.amount list = gov.policy_modifiers notation = general precision = 6 }
+        format = { name = gov.modifier_line source = gov.amount list = gov.policy_modifiers prefix_source = gov.modifier_title suffix_source = gov.modifier_amount variant = { condition = "yes" text = "：" } }
+        text = { name = gov.modifier_primary list = gov.minister_type_modifiers key_source = gov.localization_key }
+        text = { name = gov.modifier_fallback list = gov.minister_type_modifiers key_source = gov.modifier_key }
+        format = {
+            name = gov.modifier_title.first
+            source = gov.amount
+            list = gov.minister_type_modifiers
+            prefix_source = gov.modifier_primary
+            variant = { condition = "!(gov.modifier_primary.available)" text = "" prefix = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        format = {
+            name = gov.modifier_title.second
+            source = gov.amount
+            list = gov.minister_type_modifiers
+            prefix_source = gov.modifier_fallback
+            variant = { condition = "gov.modifier_primary.available" text = "" prefix = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        join = { name = gov.modifier_title list = gov.minister_type_modifiers separator = "" part = { source = gov.modifier_title.first } part = { source = gov.modifier_title.second } }
+        format = { name = gov.modifier_amount source = gov.amount list = gov.minister_type_modifiers notation = general precision = 6 }
+        format = { name = gov.modifier_line source = gov.amount list = gov.minister_type_modifiers prefix_source = gov.modifier_title suffix_source = gov.modifier_amount variant = { condition = "yes" text = "：" } }
+        text = { name = gov.name.csv list = government.factions key_source = gov.key }
+        format = { name = gov.name.first source = gov.zero list = government.factions prefix_source = gov.name.csv variant = { condition = "!(gov.name.csv.available)" text = "" prefix = "" } variant = { condition = "yes" text = "" } }
+        format = { name = gov.name.second source = gov.zero list = government.factions prefix_source = gov.key variant = { condition = "gov.name.csv.available" text = "" prefix = "" } variant = { condition = "yes" text = "" } }
+        join = { name = gov.name list = government.factions separator = "" part = { source = gov.name.first } part = { source = gov.name.second } }
+        text = { name = gov.name.csv list = government.continents key_source = gov.key }
+        format = { name = gov.name.first source = gov.zero list = government.continents prefix_source = gov.name.csv variant = { condition = "!(gov.name.csv.available)" text = "" prefix = "" } variant = { condition = "yes" text = "" } }
+        format = { name = gov.name.second source = gov.zero list = government.continents prefix_source = gov.key variant = { condition = "gov.name.csv.available" text = "" prefix = "" } variant = { condition = "yes" text = "" } }
+        join = { name = gov.name list = government.continents separator = "" part = { source = gov.name.first } part = { source = gov.name.second } }
+        text = { name = gov.modifier_primary list = gov.law_modifier_rows key_source = gov.localization_key }
+        text = { name = gov.modifier_fallback list = gov.law_modifier_rows key_source = gov.modifier_key }
+        format = {
+            name = gov.modifier_title.first
+            source = gov.amount
+            list = gov.law_modifier_rows
+            prefix_source = gov.modifier_primary
+            variant = { condition = "!(gov.modifier_primary.available)" text = "" prefix = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        format = {
+            name = gov.modifier_title.second
+            source = gov.amount
+            list = gov.law_modifier_rows
+            prefix_source = gov.modifier_fallback
+            variant = { condition = "gov.modifier_primary.available" text = "" prefix = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        join = { name = gov.modifier_title list = gov.law_modifier_rows separator = "" part = { source = gov.modifier_title.first } part = { source = gov.modifier_title.second } }
+        format = { name = gov.modifier_amount source = gov.amount list = gov.law_modifier_rows notation = general precision = 6 }
+        format = { name = gov.modifier_line source = gov.amount list = gov.law_modifier_rows prefix_source = gov.modifier_title suffix_source = gov.modifier_amount variant = { condition = "yes" text = "：" } }
+        text = { name = gov.modifier_primary list = gov.law_group_modifier_rows key_source = gov.localization_key }
+        text = { name = gov.modifier_fallback list = gov.law_group_modifier_rows key_source = gov.modifier_key }
+        format = {
+            name = gov.modifier_title.first
+            source = gov.amount
+            list = gov.law_group_modifier_rows
+            prefix_source = gov.modifier_primary
+            variant = { condition = "!(gov.modifier_primary.available)" text = "" prefix = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        format = {
+            name = gov.modifier_title.second
+            source = gov.amount
+            list = gov.law_group_modifier_rows
+            prefix_source = gov.modifier_fallback
+            variant = { condition = "gov.modifier_primary.available" text = "" prefix = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        join = { name = gov.modifier_title list = gov.law_group_modifier_rows separator = "" part = { source = gov.modifier_title.first } part = { source = gov.modifier_title.second } }
+        format = { name = gov.modifier_amount source = gov.amount list = gov.law_group_modifier_rows notation = general precision = 6 }
+        format = { name = gov.modifier_line source = gov.amount list = gov.law_group_modifier_rows prefix_source = gov.modifier_title suffix_source = gov.modifier_amount variant = { condition = "yes" text = "：" } }
+        text = { name = gov.modifier_primary list = gov.policy_modifier_rows key_source = gov.localization_key }
+        text = { name = gov.modifier_fallback list = gov.policy_modifier_rows key_source = gov.modifier_key }
+        format = {
+            name = gov.modifier_title.first
+            source = gov.amount
+            list = gov.policy_modifier_rows
+            prefix_source = gov.modifier_primary
+            variant = { condition = "!(gov.modifier_primary.available)" text = "" prefix = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        format = {
+            name = gov.modifier_title.second
+            source = gov.amount
+            list = gov.policy_modifier_rows
+            prefix_source = gov.modifier_fallback
+            variant = { condition = "gov.modifier_primary.available" text = "" prefix = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        join = { name = gov.modifier_title list = gov.policy_modifier_rows separator = "" part = { source = gov.modifier_title.first } part = { source = gov.modifier_title.second } }
+        format = { name = gov.modifier_amount source = gov.amount list = gov.policy_modifier_rows notation = general precision = 6 }
+        format = { name = gov.modifier_line source = gov.amount list = gov.policy_modifier_rows prefix_source = gov.modifier_title suffix_source = gov.modifier_amount variant = { condition = "yes" text = "：" } }
+        text = { name = gov.modifier_primary list = gov.cabinet_modifier_rows key_source = gov.localization_key }
+        text = { name = gov.modifier_fallback list = gov.cabinet_modifier_rows key_source = gov.modifier_key }
+        format = {
+            name = gov.modifier_title.first
+            source = gov.amount
+            list = gov.cabinet_modifier_rows
+            prefix_source = gov.modifier_primary
+            variant = { condition = "!(gov.modifier_primary.available)" text = "" prefix = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        format = {
+            name = gov.modifier_title.second
+            source = gov.amount
+            list = gov.cabinet_modifier_rows
+            prefix_source = gov.modifier_fallback
+            variant = { condition = "gov.modifier_primary.available" text = "" prefix = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        join = { name = gov.modifier_title list = gov.cabinet_modifier_rows separator = "" part = { source = gov.modifier_title.first } part = { source = gov.modifier_title.second } }
+        format = { name = gov.modifier_amount source = gov.amount list = gov.cabinet_modifier_rows notation = general precision = 6 }
+        format = { name = gov.modifier_line source = gov.amount list = gov.cabinet_modifier_rows prefix_source = gov.modifier_title suffix_source = gov.modifier_amount variant = { condition = "yes" text = "：" } }
+        join = { name = gov.detail list = gov.law_options source_list = gov.law_modifier_rows match_field = gov.parent field = gov.modifier_line separator = "\n" condition = "gov.modifier_line.available && gov.amount != 0" }
+        join = { name = gov.detail list = law_list source_list = gov.law_modifier_rows match_field = gov.parent field = gov.modifier_line separator = "\n" condition = "gov.modifier_line.available && gov.amount != 0" }
+        text = { name = gov.current_law_hint list = law_list key = POL_CURRENT_LAW fallback_source = gov.detail }
+        format = { name = gov.law_hint.current list = law_list source = gov.zero prefix_source = gov.current_law_hint variant = { condition = "!gov.current" prefix = "" text = "" } variant = { condition = "yes" text = "" } }
+        format = { name = gov.law_hint.other list = law_list source = gov.zero prefix_source = gov.detail variant = { condition = "gov.current" prefix = "" text = "" } variant = { condition = "yes" text = "" } }
+        join = { name = gov.law_hint list = law_list separator = "" part = { source = gov.law_hint.current } part = { source = gov.law_hint.other } }
+        join = { name = gov.current_detail list = laws_listbox source_list = gov.law_group_modifier_rows match_field = gov.parent field = gov.modifier_line separator = "\n" condition = "gov.modifier_line.available && gov.amount != 0" }
+        format = { name = gov.detail source = gov.zero list = laws_listbox prefix_source = gov.current_detail variant = { condition = "!gov.has_current" text = "" prefix = "" } variant = { condition = "yes" text = "" } }
+        join = { name = gov.detail list = policy_list source_list = gov.policy_modifier_rows match_field = gov.parent field = gov.modifier_line separator = "\n" condition = "gov.modifier_line.available" }
+        join = { name = gov.modifier_text list = gov.cabinet source_list = gov.cabinet_modifier_rows match_field = gov.parent field = gov.modifier_line separator = "\n" condition = "gov.modifier_line.available" }
+        join = { name = gov.ability list = gov.cabinet source_list = gov.cabinet_modifier_rows match_field = gov.parent field = gov.modifier_line separator = "\n" condition = "gov.modifier_line.available" limit = 1 }
+        format = {
+            name = gov.detail
+            source = gov.column
+            list = gov.cabinet
+            prefix_source = gov.title
+            suffix_source = gov.modifier_text
+            variant = { condition = "gov.modifier_text == ''" text = "" suffix = "" }
+            variant = { condition = "yes" text = "\n" }
+        }
+    }
+}

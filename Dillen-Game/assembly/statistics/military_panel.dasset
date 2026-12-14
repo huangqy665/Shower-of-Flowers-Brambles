@@ -1,0 +1,7 @@
+presentation_asset = {
+    name = dillen.assembly.military.panel
+    kind = gui_source
+    asset = military_panel.gui
+    asset_digest = "750e34b836018435c18f3b607abcf196f4d6f1744bd5e59f72feee7b6cf01f36"
+    properties = { format = clausewitz_gui_v1 load_order = 736 entry_window = single_unitpanel }
+}

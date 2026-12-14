@@ -1,0 +1,118 @@
+presentation_asset = {
+    name = dillen.assembly.diplomacy.notices_actions
+    kind = gui_action_binding
+    content = {
+        action = {
+            name = notices.open phase = click list = notices.bar requires_current = yes context_subject = player
+            condition = "app.command && !app.menu && !app.console && !event.open && !notices.current.available"
+            sequence = { step = notices.clear step = notices.capture }
+        }
+        action = {
+            name = notices.clear phase = click local = clear_list
+            parameter = { name = target value = notices.shown }
+            parameter = { name = set.notices.id value = "0" }
+        }
+        action = {
+            name = notices.capture phase = click list = notices.bar local = copy_list_item
+            parameter = { name = target value = notices.shown }
+            parameter = { name = set.notices.id value = "$list_item_id" }
+        }
+        action = {
+            name = notices.quick_reject phase = click list = notices.bar requires_current = yes context_subject = player
+            condition = "app.command && !app.menu && !app.console && !event.open && !notices.current.available"
+            dispatch = { case = { when = "item.can_reject" step = notices.dismiss } }
+        }
+        action = {
+            name = notices.dismiss phase = click list = notices.bar
+            sequence = { step = notices.clear step = notices.capture step = notices.reject_row }
+        }
+        action = {
+            name = notices.accept_dialog phase = click event_source = widget source_widget = AgreeButton
+            requires_current = yes context_subject = notices.accept
+            condition = "app.command && !app.menu && !app.console && !event.open && notices.current.available && notices.accept.available"
+            dispatch = { case = { when = "notices.id != '0'" step = notices.accept_row list = notices.bar row_source = notices.id } }
+        }
+        action = {
+            name = notices.accept_row phase = click list = notices.bar requires_current = yes context_subject = player
+            sequence = { step = notices.accept_live step = notices.clear }
+        }
+        action = {
+            name = notices.accept_live phase = click list = notices.bar
+            dispatch = {
+                case = { when = "item.kind == 'white_peace' && item.can_accept" step = dip.reply.white_peace.accept list = diplomacy.white_peace.inbox row_source = notices.id }
+                case = { when = "item.kind == 'alliance' && item.can_accept" step = dip.reply.alliance.accept list = diplomacy.receipts.alliance row_source = notices.id }
+                case = { when = "item.kind == 'trade' && item.can_accept" step = dip.reply.trade.accept list = diplomacy.receipts.trade row_source = notices.id }
+                case = { when = "item.kind == 'request_access' && item.can_accept" step = dip.reply.request_access.accept list = diplomacy.receipts.request_access row_source = notices.id }
+                case = { when = "item.kind == 'offer_access' && item.can_accept" step = dip.reply.offer_access.accept list = diplomacy.receipts.offer_access row_source = notices.id }
+                case = { when = "item.kind == 'call_ally' && item.can_accept" step = notices.call_ally.accept list = diplomacy.receipts.call_ally row_source = notices.id }
+                case = { when = "item.kind == 'non_aggression' && item.can_accept" step = dip.reply.non_aggression.accept list = diplomacy.receipts.non_aggression row_source = notices.id }
+                case = { when = "item.kind == 'invite_faction' && item.can_accept" step = dip.reply.invite_faction.accept list = diplomacy.receipts.invite_faction row_source = notices.id }
+                case = { when = "item.kind == 'join_faction' && item.can_accept" step = dip.reply.join_faction.accept list = diplomacy.receipts.join_faction row_source = notices.id }
+                case = { when = "item.kind == 'expedition' && item.can_accept" step = notices.expedition.accept list = diplomacy.receipts.expedition row_source = notices.id }
+                case = { when = "item.kind == 'licence' && item.can_accept" step = notices.licence.accept list = notices.licences row_source = notices.id }
+                case = { when = "item.kind == 'request_debt' && item.can_accept" step = dip.reply.request_debt.accept list = diplomacy.receipts.request_debt row_source = notices.id }
+                case = { when = "item.kind == 'request_lend_lease' && item.can_accept" step = dip.reply.request_lend_lease.accept list = diplomacy.receipts.request_lend_lease row_source = notices.id }
+                case = { when = "item.kind == 'offer_lend_lease' && item.can_accept" step = dip.reply.offer_lend_lease.accept list = diplomacy.receipts.offer_lend_lease row_source = notices.id }
+            }
+        }
+        action = {
+            name = notices.call_ally.accept phase = click list = diplomacy.receipts.call_ally
+            program = dillen.diplomacy.war_actions::respond_call entry = accept predicate = can_accept subject = player
+            role = { name = offer query = diplomacy.receipts.call_ally field = receipt row = item }
+        }
+        action = {
+            name = notices.expedition.accept phase = click list = diplomacy.receipts.expedition
+            program = dillen.diplomacy.expedition::respond entry = accept predicate = can_accept subject = player
+            role = { name = offer query = diplomacy.receipts.expedition field = receipt row = item }
+        }
+        action = {
+            name = notices.licence.accept phase = click list = notices.licences
+            program = dillen.assembly.diplomacy::licence_accept subject = player
+            role = { name = offer query = notices.licences field = receipt row = item }
+        }
+        action = {
+            name = notices.reject_dialog phase = click event_source = widget source_widget = DeclineButton
+            requires_current = yes context_subject = notices.decline
+            condition = "app.command && !app.menu && !app.console && !event.open && notices.current.available && notices.decline.available"
+            dispatch = { case = { when = "notices.id != '0'" step = notices.reject_row list = notices.bar row_source = notices.id } }
+        }
+        action = {
+            name = notices.reject_row phase = click list = notices.bar requires_current = yes context_subject = player
+            sequence = { step = notices.reject_live step = notices.clear }
+        }
+        action = {
+            name = notices.reject_live phase = click list = notices.bar
+            dispatch = {
+                case = { when = "item.kind == 'white_peace' && item.can_reject" step = dip.reply.white_peace.reject list = diplomacy.white_peace.inbox row_source = notices.id }
+                case = { when = "item.kind == 'alliance' && item.can_reject" step = dip.reply.alliance.reject list = diplomacy.receipts.alliance row_source = notices.id }
+                case = { when = "item.kind == 'trade' && item.can_reject" step = dip.reply.trade.reject list = diplomacy.receipts.trade row_source = notices.id }
+                case = { when = "item.kind == 'request_access' && item.can_reject" step = dip.reply.request_access.reject list = diplomacy.receipts.request_access row_source = notices.id }
+                case = { when = "item.kind == 'offer_access' && item.can_reject" step = dip.reply.offer_access.reject list = diplomacy.receipts.offer_access row_source = notices.id }
+                case = { when = "item.kind == 'call_ally' && item.can_reject" step = notices.call_ally.reject list = diplomacy.receipts.call_ally row_source = notices.id }
+                case = { when = "item.kind == 'non_aggression' && item.can_reject" step = dip.reply.non_aggression.reject list = diplomacy.receipts.non_aggression row_source = notices.id }
+                case = { when = "item.kind == 'invite_faction' && item.can_reject" step = dip.reply.invite_faction.reject list = diplomacy.receipts.invite_faction row_source = notices.id }
+                case = { when = "item.kind == 'join_faction' && item.can_reject" step = dip.reply.join_faction.reject list = diplomacy.receipts.join_faction row_source = notices.id }
+                case = { when = "item.kind == 'expedition' && item.can_reject" step = notices.expedition.reject list = diplomacy.receipts.expedition row_source = notices.id }
+                case = { when = "item.kind == 'licence' && item.can_reject" step = notices.licence.reject list = notices.licences row_source = notices.id }
+                case = { when = "item.kind == 'request_debt' && item.can_reject" step = dip.reply.request_debt.reject list = diplomacy.receipts.request_debt row_source = notices.id }
+                case = { when = "item.kind == 'request_lend_lease' && item.can_reject" step = dip.reply.request_lend_lease.reject list = diplomacy.receipts.request_lend_lease row_source = notices.id }
+                case = { when = "item.kind == 'offer_lend_lease' && item.can_reject" step = dip.reply.offer_lend_lease.reject list = diplomacy.receipts.offer_lend_lease row_source = notices.id }
+            }
+        }
+        action = {
+            name = notices.call_ally.reject phase = click list = diplomacy.receipts.call_ally
+            program = dillen.diplomacy.war_actions::respond_call entry = reject predicate = can_reject subject = player
+            role = { name = offer query = diplomacy.receipts.call_ally field = receipt row = item }
+        }
+        action = {
+            name = notices.expedition.reject phase = click list = diplomacy.receipts.expedition
+            program = dillen.diplomacy.expedition::respond entry = reject predicate = trigger subject = player
+            role = { name = offer query = diplomacy.receipts.expedition field = receipt row = item }
+        }
+        action = {
+            name = notices.licence.reject phase = click list = notices.licences
+            program = dillen.assembly.diplomacy::licence_reject subject = player
+            role = { name = offer query = notices.licences field = receipt row = item }
+        }
+    }
+}

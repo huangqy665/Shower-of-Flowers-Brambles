@@ -1,0 +1,74 @@
+guiData = {
+    value = { name = dip.empty type = string value = "" }
+    value = { name = dip.selected_id type = string value = "0" }
+    value = { name = dip.selected_tag type = string value = "" }
+    value = { name = dip.selection.initialized type = bool value = no }
+    value = { name = dip.selection.player_tag type = string value = "" }
+    value = { name = dip.filter.mode type = string value = all }
+    value = { name = dip.filter.faction type = string value = "" }
+    value = { name = dip.filter.continent type = string value = "" }
+    value = { name = dip.country.scroll type = integer value = 0 }
+    value = { name = dip.country.descending type = bool value = no }
+    value = { name = dip.relation.scroll type = integer value = 0 }
+    value = { name = dip.relation.choice type = string value = "0" }
+    value = { name = dip.relation.subject type = string value = "0" }
+    value = { name = dip.relation.by_name type = bool value = no }
+    value = { name = dip.relation.name_descending type = bool value = no }
+    value = { name = dip.relation.value_descending type = bool value = yes }
+    value = { name = dip.info_tab type = bool value = yes }
+    value = { name = dip.relations_tab type = bool value = no }
+    value = { name = dip.goals_tab type = bool value = no }
+    value = { name = dip.licence.open type = bool value = no }
+    value = { name = licence.selected_id type = string value = "0" }
+    value = { name = licence.selected_key type = string value = "" }
+    value = { name = licence.receipt_id type = string value = "0" }
+    value = { name = licence.draft.serial type = integer value = 1 }
+    value = { name = licence.draft.parallel type = integer value = 1 }
+    value = { name = licence.draft.price_place type = integer value = 500 }
+    value = { name = licence.scroll type = integer value = 0 }
+    value = { name = licence.can_accept type = bool value = no }
+    value = { name = licence.can_reject type = bool value = no }
+    value = { name = sharing.open type = bool value = no }
+    value = { name = sharing.selected_id type = integer value = 0 }
+    value = { name = sharing.selected_key type = string value = "" }
+    value = { name = sharing.chosen type = bool value = no }
+    value = { name = sharing.scroll type = integer value = 0 }
+    value = { name = exp.open type = bool value = no }
+    value = { name = exp.tab type = string value = army }
+    value = { name = exp.mode type = string value = send }
+    value = { name = exp.selected_id type = integer value = 0 }
+    value = { name = exp.selected_key type = string value = "" }
+    value = { name = exp.fleet_cleared type = bool value = no }
+    value = { name = exp.scroll type = integer value = 0 }
+    value = { name = dip.war_choice.open type = bool value = no }
+    value = { name = war_choice.selected_id type = string value = "0" }
+    value = { name = war_choice.choice type = string value = "" }
+    value = { name = war_choice.receipt_id type = string value = "0" }
+    value = { name = war_choice.confirm_call type = bool value = no }
+    value = { name = war_choice.scroll type = integer value = 0 }
+    value = { name = trade.edit.place type = integer value = 500 }
+    value = { name = dip.dialog.target_id type = string value = "0" }
+    value = { name = dip.preview.armed type = bool value = no }
+    value = { name = war_choice.mode type = string value = "" }
+    value = { name = war_choice.war_id type = string value = "0" }
+    value = { name = war_choice.target_id type = string value = "0" }
+    value = { name = dip.offer.open type = bool value = no }
+    value = { name = dip.trade.open type = bool value = no }
+    value = { name = dip.offer.mode type = string value = "" }
+    value = { name = dip.offer.can_agree type = bool value = no }
+    value = { name = dip.offer.can_decline type = bool value = no }
+    value = { name = dip.offer.row_id type = string value = "0" }
+    value = { name = war_choice.can_agree type = bool value = no }
+    value = { name = war_choice.reply_accept type = bool value = no }
+    value = { name = war_choice.reply_reject type = bool value = no }
+    value = { name = dip.offer.kind type = string value = "" }
+    value = { name = dip.offer.source type = string value = "" }
+    list = { name = dip.offer.roles }
+    list = { name = sharing.options }
+    list = { name = sharing.stop_categories }
+    list = { name = licence.shown }
+    list = { name = dip.offer.shown }
+    list = { name = war_choice.shown }
+    list = { name = exp.collapsed }
+    list = { name = exp.opened }
+}

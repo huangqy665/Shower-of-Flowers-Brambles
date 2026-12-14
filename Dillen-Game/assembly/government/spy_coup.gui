@@ -1,0 +1,10 @@
+guiBindings = {
+    windowBinding = {
+        name = country_espionage
+        widgetBinding = {
+            name = attempt_coup_button path = country_info/attempt_coup_button
+            enabledWhen = "app.command && gov.can_perform_coup.available && gov.can_perform_coup"
+            onClick = government.perform_coup
+        }
+    }
+}

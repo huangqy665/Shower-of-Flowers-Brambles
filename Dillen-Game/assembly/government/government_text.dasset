@@ -1,0 +1,18 @@
+presentation_asset = {
+    name = dillen.assembly.government.text
+    kind = gui_text_binding
+    content = {
+        format = { name = gov.free.number source = gov.free_raw precision = 0 rounding = truncate }
+        format = { name = gov.free source = gov.zero prefix_source = gov.free.number variant = { condition = "!gov.free_raw.available" text = "???" prefix = "" } variant = { condition = "yes" text = "" } }
+        format = { name = gov.home.number source = gov.home_raw precision = 0 rounding = truncate }
+        format = { name = gov.home source = gov.zero prefix_source = gov.home.number variant = { condition = "!gov.home_raw.available" text = "???" prefix = "" } variant = { condition = "yes" text = "" } }
+        format = { name = gov.neutrality.number source = gov.neutrality_raw precision = 0 rounding = truncate }
+        format = { name = gov.neutrality source = gov.zero prefix_source = gov.neutrality.number variant = { condition = "!gov.neutrality_raw.available" text = "???" prefix = "" } variant = { condition = "yes" text = "" } }
+        text = { name = gov.convoys_tip.csv key = POL_SW_CON_IRO }
+        format = { name = gov.convoys_tip source = gov.zero prefix_source = gov.convoys_tip.csv variant = { condition = "!gov.convoys_tip.csv.available" text = "POL_SW_CON_IRO" prefix = "" } variant = { condition = "yes" text = "" } }
+        text = { name = gov.allies_tip.csv key = POL_SW_ALL_IRO }
+        format = { name = gov.allies_tip source = gov.zero prefix_source = gov.allies_tip.csv variant = { condition = "!gov.allies_tip.csv.available" text = "POL_SW_ALL_IRO" prefix = "" } variant = { condition = "yes" text = "" } }
+        text = { name = gov.bombs_tip.csv key = POL_SW_BOM_IRO }
+        format = { name = gov.bombs_tip source = gov.zero prefix_source = gov.bombs_tip.csv variant = { condition = "!gov.bombs_tip.csv.available" text = "POL_SW_BOM_IRO" prefix = "" } variant = { condition = "yes" text = "" } }
+    }
+}

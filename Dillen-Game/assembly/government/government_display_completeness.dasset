@@ -1,0 +1,153 @@
+presentation_asset = {
+    name = dillen.assembly.government.display_completeness
+    kind = gui_query_binding
+    properties = { subject_role = player }
+    queries = {
+        query = {
+            name = gov.ministers
+            subject = world
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            context_input = { name = requested kind = boolean }
+            context_input = { name = valid kind = boolean }
+            expression = {
+                aggregate = {
+                    scope = {
+                        root = collection
+                        name = boolean_choice
+                        collection = { list = { item = no item = yes } }
+                        where = {
+                            compare = {
+                                left = { object_get = { object = { scope_value = boolean_choice } key = key value_kind = integer } }
+                                op = eq
+                                right = {
+                                    aggregate = {
+                                        scope = {
+                                            root = collection
+                                            name = test
+                                            collection = { list = { item = 0 } }
+                                            where = { and = { predicate = { compare = { left = { input = requested } op = eq right = yes } } predicate = { compare = { left = { input = valid } op = eq right = yes } } } }
+                                        }
+                                        reduce = count
+                                        missing = skip
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    reduce = require_one
+                    missing = skip
+                    value = { object_get = { object = { scope_value = boolean_choice } key = value value_kind = boolean } }
+                }
+            }
+        }
+        query = { name = gov.target subject = world result = expression cardinality = zero_or_one missing = empty context_input = { name = valid kind = boolean } expression = { input = valid } }
+        query = { name = gov.has_faction subject = world result = expression cardinality = zero_or_one missing = empty context_input = { name = valid kind = boolean } expression = { input = valid } }
+        query = {
+            name = gov.has_ruling_colour
+            subject = world
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            context_input = { name = parties kind = list }
+            context_input = { name = key kind = string }
+            expression = {
+                aggregate = {
+                    scope = {
+                        root = collection
+                        name = ruling
+                        collection = { input = parties }
+                        where = {
+                            and = {
+                                predicate = {
+                                    compare = { left = { object_get = { object = { object_get = { object = { scope_value = ruling } key = value value_kind = object } } key = gov.name_key value_kind = string } } op = eq right = { input = key } }
+                                }
+                                predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = ruling } key = value value_kind = object } } key = gov.has_colour value_kind = integer } } op = eq right = 1 } }
+                            }
+                        }
+                    }
+                    reduce = count
+                    missing = skip
+                }
+            }
+        }
+        query = {
+            name = gov.ruling_color
+            subject = world
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            context_input = { name = parties kind = list }
+            context_input = { name = key kind = string }
+            expression = {
+                aggregate = {
+                    scope = {
+                        root = collection
+                        name = ruling
+                        collection = { input = parties }
+                        where = {
+                            and = {
+                                predicate = {
+                                    compare = { left = { object_get = { object = { object_get = { object = { scope_value = ruling } key = value value_kind = object } } key = gov.name_key value_kind = string } } op = eq right = { input = key } }
+                                }
+                                predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = ruling } key = value value_kind = object } } key = gov.has_colour value_kind = integer } } op = eq right = 1 } }
+                            }
+                        }
+                    }
+                    reduce = require_one
+                    missing = skip
+                    value = { object_get = { object = { object_get = { object = { scope_value = ruling } key = value value_kind = object } } key = color value_kind = integer } }
+                }
+            }
+        }
+        query = {
+            name = gov.pie
+            subject = world
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            context_input = { name = slices kind = list }
+            expression = {
+                aggregate = {
+                    scope = {
+                        root = collection
+                        name = slice
+                        collection = { input = slices }
+                        where = {
+                            and = {
+                                predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = slice } key = value value_kind = object } } key = color value_kind = integer } } op = ne right = 0 } }
+                                predicate = { compare = { left = { decimal_member = { object = { object_get = { object = { scope_value = slice } key = value value_kind = object } } key = value } } op = gt right = 0.0 } }
+                            }
+                        }
+                    }
+                    reduce = count
+                    missing = skip
+                }
+            }
+        }
+        query = {
+            name = gov.organization
+            subject = world
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            context_input = { name = bars kind = list }
+            context_input = { name = page kind = string }
+            expression = { aggregate = { scope = { root = collection name = bar collection = { input = bars } where = { compare = { left = { input = page } op = eq right = politics } } } reduce = count missing = skip } }
+        }
+    }
+    content = {
+        input = { query = gov.ministers name = requested data = gov.ministers_requested }
+        input = { query = gov.ministers name = valid data = gov.effective_target.available }
+        input = { query = gov.target name = valid data = gov.effective_target.available }
+        input = { query = gov.has_faction name = valid data = gov.faction_frame.available }
+        input = { query = gov.has_ruling_colour name = parties list = gov.political_legend }
+        input = { query = gov.has_ruling_colour name = key data = gov.party_key }
+        input = { query = gov.ruling_color name = parties list = gov.political_legend }
+        input = { query = gov.ruling_color name = key data = gov.party_key }
+        input = { query = gov.pie name = slices list = gov.popularity_chart }
+        input = { query = gov.organization name = bars list = gov.organization_chart }
+        input = { query = gov.organization name = page data = gov.page }
+    }
+}

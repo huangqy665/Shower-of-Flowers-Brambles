@@ -1,0 +1,292 @@
+presentation_asset = {
+name = dillen.assembly.production.text
+kind = gui_text_binding
+content = {
+text = { name = placement.label list = production.placement.entries key_source = key key_echo_missing = yes }
+text = { name = production.placement.tooltip key = DEPLOY_UNITS }
+text = { name = production.placement.unit_name key_source = production.placement.key key_echo_missing = yes }
+text = { name = placement.recipient list = production.placement.ranked key_source = label key_echo_missing = yes }
+format = { name = placement.location_key list = production.placement.ranked source = province precision = 0 rounding = truncate prefix = "PROV" }
+text = { name = placement.location list = production.placement.ranked key_source = placement.location_key key_echo_missing = yes }
+format = { name = placement.location_key list = production.placement.sites source = province precision = 0 rounding = truncate prefix = "PROV" }
+text = { name = placement.location list = production.placement.sites key_source = placement.location_key key_echo_missing = yes }
+text = { name = production.build.label key_source = production.build.quote.key }
+format = { name = production.build.ic source = production.build.quote.ic precision = 2 rounding = truncate }
+format = { name = production.build.impact source = production.build.quote.impact prefix = "+" precision = 1 rounding = truncate }
+format = { name = production.build.period source = production.build.quote.duration precision = 0 rounding = truncate }
+text = { name = production.build.unit key_source = production.build.quote.duration_key }
+join = { name = production.build.time separator = " " part = { source = production.build.period } part = { source = production.build.unit } }
+format = { name = production.ic.actual_text list = production.ic.sorted source = amount_display precision = 2 rounding = truncate }
+format = { name = production.ic.zero_text list = production.ic.sorted source = zero_amount_display precision = 2 rounding = truncate }
+format = { name = production.ic.percent_text list = production.ic.sorted source = share_percent precision = 2 rounding = truncate suffix = "%" }
+format = { name = production.ic.need_text list = production.ic.sorted source = need_display precision = 2 rounding = truncate }
+format = { name = economy.ic_amount.candidate_0 list = production.ic.sorted source = zero prefix_source = production.ic.actual_text variant = { condition = "production.ic.actual_text.available" text = "" } variant = { condition = yes prefix = "" text = "" } }
+format = { name = economy.ic_amount.candidate_1 list = production.ic.sorted source = zero prefix_source = production.ic.zero_text variant = { condition = "production.ic.zero_text.available" text = "" } variant = { condition = yes prefix = "" text = "" } }
+format = { name = economy.ic_amount.candidate_2 list = production.ic.sorted source = zero prefix_source = production.ic.percent_text variant = { condition = "production.ic.percent_text.available" text = "" } variant = { condition = yes prefix = "" text = "" } }
+format = { name = economy.ic_amount.pick_0 list = production.ic.sorted source = zero prefix_source = economy.ic_amount.candidate_0 variant = { condition = "economy.ic_amount.candidate_0 != ''" text = "" } variant = { condition = yes prefix = "" text = "" } }
+format = { name = economy.ic_amount.pick_1 list = production.ic.sorted source = zero prefix_source = economy.ic_amount.candidate_1 variant = { condition = "economy.ic_amount.candidate_0 == '' && economy.ic_amount.candidate_1 != ''" text = "" } variant = { condition = yes prefix = "" text = "" } }
+format = { name = economy.ic_amount.pick_2 list = production.ic.sorted source = zero prefix_source = economy.ic_amount.candidate_2 variant = { condition = "economy.ic_amount.candidate_0 == '' && economy.ic_amount.candidate_1 == '' && economy.ic_amount.candidate_2 != ''" text = "" } variant = { condition = yes prefix = "" text = "" } }
+format = { name = economy.ic_amount.fallback list = production.ic.sorted source = zero variant = { condition = "economy.ic_amount.candidate_0 == '' && economy.ic_amount.candidate_1 == '' && economy.ic_amount.candidate_2 == ''" text = "—" } variant = { condition = yes text = "" } }
+join = { name = economy.ic_amount list = production.ic.sorted separator = "" part = { source = economy.ic_amount.pick_0 } part = { source = economy.ic_amount.pick_1 } part = { source = economy.ic_amount.pick_2 } part = { source = economy.ic_amount.fallback } }
+format = { name = economy.ic_need_number list = production.ic.sorted source = zero prefix_source = production.ic.need_text variant = { condition = aid_row prefix = "" text = "" } variant = { condition = "production.ic.need_text.available" text = "" } variant = { condition = yes prefix = "" text = "—" } }
+format = { name = economy.ic_can_pin list = production.ic.sorted source = zero variant = { condition = "!production.ic.actual_text.available" text = "no" } variant = { condition = "!production.ic.need_text.available" text = "no" } variant = { condition = "aid_row || !editable || !capacity_positive" text = "no" } variant = { condition = yes text = "yes" } }
+format = { name = economy.ic_need_red list = production.ic.sorted source = zero variant = { condition = "!production.ic.actual_text.available" text = "no" } variant = { condition = "!production.ic.need_text.available" text = "no" } variant = { condition = "amount < need" text = "yes" } variant = { condition = yes text = "no" } }
+format = { name = economy.ic_known_shares list = production.ic.sorted source = zero variant = { condition = "production.ic.percent_text.available" text = "yes" } variant = { condition = yes text = "no" } }
+format = { name = production.ic.capacity_text source = production.ic.capacity.value precision = 2 rounding = truncate }
+format = { name = economy.ic.candidate_0 source = production.reset.zero prefix_source = production.ic.capacity_text variant = { condition = "production.ic.capacity_text.available" text = "" } variant = { condition = yes prefix = "" text = "" } }
+format = { name = economy.ic.pick_0 source = production.reset.zero prefix_source = economy.ic.candidate_0 variant = { condition = "economy.ic.candidate_0 != ''" text = "" } variant = { condition = yes prefix = "" text = "" } }
+format = { name = economy.ic.fallback source = production.reset.zero variant = { condition = "economy.ic.candidate_0 == ''" text = "—" } variant = { condition = yes text = "" } }
+join = { name = economy.ic separator = "" part = { source = economy.ic.pick_0 } part = { source = economy.ic.fallback } }
+
+format = { name = frame list = division.templates source = id precision = 0 variant = { condition = "!division.template_button.available" text = "1" } variant = { condition = "selected && division.template_button.frames >= 2" text = "2" } variant = { condition = "yes" text = "1" } }
+
+format = { name = builder.ic source = builder.quote.ic precision = 2 rounding = truncate  }
+format = { name = builder.cost_ic source = builder.selected_price.ic precision = 2 rounding = truncate }
+format = { name = builder.cost_mp source = builder.selected_price.total_mp precision = 2 rounding = truncate }
+format = { name = builder.cost_period source = builder.selected_price.duration precision = 0 rounding = truncate }
+text = { name = builder.cost_unit key_source = builder.selected_price.duration_key }
+join = { name = builder.cost_time separator = " " part = { source = builder.cost_period } part = { source = builder.cost_unit } }
+format = { name = division.cost_ic source = division.cost.ic precision = 2 rounding = truncate }
+format = { name = division.cost_mp source = division.cost.total_mp precision = 2 rounding = truncate }
+format = { name = division.cost_period source = division.cost.duration precision = 0 rounding = truncate }
+text = { name = division.cost_unit key_source = division.cost.duration_key }
+join = { name = division.cost_time separator = " " part = { source = division.cost_period } part = { source = division.cost_unit } }
+format = { name = builder.total_mp source = builder.quote.total_mp precision = 2 rounding = truncate  }
+format = { name = builder.duration_number source = builder.quote.duration precision = 0 rounding = truncate  }
+text = { name = builder.duration_period key_source = builder.quote.duration_key }
+join = { name = builder.duration separator = " " part = { source = builder.duration_number } part = { source = builder.duration_period } }
+format = { name = division.manpower source = division.paid precision = 2 rounding = truncate  }
+format = { name = builder.col.prio source = display_prio precision = 0 rounding = truncate list = queue variant = { condition = "!known_prio" text = "" prefix = "" suffix = "" } }
+format = { name = builder.col.str source = display_str precision = 0 rounding = truncate list = queue suffix_source = str_suffix variant = { condition = "!known_str" text = "" prefix = "" suffix = "" } }
+format = { name = builder.col.org source = display_org precision = 0 rounding = truncate list = queue variant = { condition = "!known_org" text = "" prefix = "" suffix = "" } }
+format = { name = builder.col.cw source = display_cw precision = 0 rounding = truncate list = queue variant = { condition = "!known_cw" text = "" prefix = "" suffix = "" } }
+format = { name = builder.col.sa source = display_sa precision = 0 rounding = truncate list = queue variant = { condition = "!known_sa" text = "" prefix = "" suffix = "" } }
+format = { name = builder.col.soft_a source = display_soft_a precision = 0 rounding = truncate list = queue variant = { condition = "!known_soft_a" text = "" prefix = "" suffix = "" } }
+format = { name = builder.col.ha source = display_ha precision = 0 rounding = truncate list = queue variant = { condition = "!known_ha" text = "" prefix = "" suffix = "" } }
+format = { name = builder.col.hard_a source = display_hard_a precision = 0 rounding = truncate list = queue variant = { condition = "!known_hard_a" text = "" prefix = "" suffix = "" } }
+format = { name = builder.col.piercing source = display_piercing precision = 0 rounding = truncate list = queue variant = { condition = "!known_piercing" text = "" prefix = "" suffix = "" } }
+format = { name = builder.col.armored source = display_armored precision = 0 rounding = truncate list = queue variant = { condition = "!known_armored" text = "" prefix = "" suffix = "" } }
+format = { name = builder.col.aa source = display_aa precision = 0 rounding = truncate list = queue variant = { condition = "!known_aa" text = "" prefix = "" suffix = "" } }
+format = { name = builder.col.air_a source = display_air_a precision = 0 rounding = truncate list = queue variant = { condition = "!known_air_a" text = "" prefix = "" suffix = "" } }
+format = { name = builder.col.def source = display_def precision = 0 rounding = truncate list = queue variant = { condition = "!known_def" text = "" prefix = "" suffix = "" } }
+format = { name = builder.col.tou source = display_tou precision = 0 rounding = truncate list = queue variant = { condition = "!known_tou" text = "" prefix = "" suffix = "" } }
+format = { name = builder.col.ad source = display_ad precision = 0 rounding = truncate list = queue variant = { condition = "!known_ad" text = "" prefix = "" suffix = "" } }
+format = { name = builder.col.air_d source = display_air_d precision = 0 rounding = truncate list = queue variant = { condition = "!known_air_d" text = "" prefix = "" suffix = "" } }
+format = { name = builder.col.sof source = display_sof precision = 0 rounding = truncate list = queue suffix = "%" variant = { condition = "!known_sof" text = "" prefix = "" suffix = "" } }
+format = { name = builder.col.speed source = display_speed precision = 0 rounding = truncate list = queue variant = { condition = "!known_speed" text = "" prefix = "" suffix = "" } variant = { condition = "speed_fractional_precision" precision = 2 } }
+format = { name = builder.col.sup source = display_sup precision = 0 rounding = truncate list = queue variant = { condition = "!known_sup" text = "" prefix = "" suffix = "" } }
+format = { name = builder.col.sc source = display_sc precision = 2 rounding = truncate list = queue variant = { condition = "!known_sc" text = "" prefix = "" suffix = "" } }
+format = { name = builder.col.fc source = display_fc precision = 2 rounding = truncate list = queue variant = { condition = "!known_fc" text = "" prefix = "" suffix = "" } }
+format = { name = builder.col.off source = display_off precision = 0 rounding = truncate list = queue variant = { condition = "!known_off" text = "" prefix = "" suffix = "" } }
+format = { name = builder.col.ic source = display_ic precision = 2 rounding = truncate list = queue variant = { condition = "!known_ic" text = "" prefix = "" suffix = "" } }
+format = { name = builder.col.mp source = display_mp precision = 2 rounding = truncate list = queue variant = { condition = "!known_mp" text = "" prefix = "" suffix = "" } }
+format = { name = builder.col.time source = display_time precision = 0 rounding = truncate list = queue variant = { condition = "!known_time" text = "" prefix = "" suffix = "" } }
+format = { name = builder.col.con_a source = display_con_a precision = 0 rounding = truncate list = queue variant = { condition = "!known_con_a" text = "" prefix = "" suffix = "" } }
+format = { name = builder.col.sea_a source = display_sea_a precision = 0 rounding = truncate list = queue variant = { condition = "!known_sea_a" text = "" prefix = "" suffix = "" } }
+format = { name = builder.col.sub_a source = display_sub_a precision = 0 rounding = truncate list = queue variant = { condition = "!known_sub_a" text = "" prefix = "" suffix = "" } }
+format = { name = builder.col.shore source = display_shore precision = 0 rounding = truncate list = queue variant = { condition = "!known_shore" text = "" prefix = "" suffix = "" } }
+format = { name = builder.col.sea_d source = display_sea_d precision = 0 rounding = truncate list = queue variant = { condition = "!known_sea_d" text = "" prefix = "" suffix = "" } }
+format = { name = builder.col.sur_det source = display_sur_det precision = 0 rounding = truncate list = queue variant = { condition = "!known_sur_det" text = "" prefix = "" suffix = "" } }
+format = { name = builder.col.air_det source = display_air_det precision = 0 rounding = truncate list = queue variant = { condition = "!known_air_det" text = "" prefix = "" suffix = "" } }
+format = { name = builder.col.sub_det source = display_sub_det precision = 0 rounding = truncate list = queue variant = { condition = "!known_sub_det" text = "" prefix = "" suffix = "" } }
+format = { name = builder.col.visibi source = display_visibi precision = 0 rounding = truncate list = queue variant = { condition = "!known_visibi" text = "" prefix = "" suffix = "" } }
+format = { name = builder.col.trans source = display_trans precision = 0 rounding = truncate list = queue variant = { condition = "!known_trans" text = "" prefix = "" suffix = "" } }
+format = { name = builder.col.range source = display_range precision = 0 rounding = truncate list = queue variant = { condition = "!known_range" text = "" prefix = "" suffix = "" } }
+format = { name = builder.col.distance source = display_distance precision = 0 rounding = truncate list = queue variant = { condition = "!known_distance" text = "" prefix = "" suffix = "" } }
+format = { name = builder.col.hull source = display_hull precision = 2 rounding = truncate list = queue variant = { condition = "!known_hull" text = "" prefix = "" suffix = "" } }
+format = { name = builder.col.pos source = display_pos precision = 1 rounding = truncate list = queue suffix = "%" variant = { condition = "!known_pos" text = "" prefix = "" suffix = "" } }
+format = { name = builder.col.strat_a source = display_strat_a precision = 0 rounding = truncate list = queue variant = { condition = "!known_strat_a" text = "" prefix = "" suffix = "" } }
+format = { name = builder.col.surf_d source = display_surf_d precision = 0 rounding = truncate list = queue variant = { condition = "!known_surf_d" text = "" prefix = "" suffix = "" } }
+format = { name = production.impact.whole list = queue source = impact_whole precision = 0 rounding = truncate prefix_source = impact_sign suffix_source = impact_dot variant = { condition = "!known_impact" text = "" prefix = "" suffix = "" } }
+format = { name = production.impact.fraction list = queue source = impact_digits precision = 0 rounding = truncate prefix_source = impact_zeros variant = { condition = "!known_impact || impact_integral" text = "" prefix = "" } }
+join = { name = builder.col.impact list = queue separator = "" part = { source = production.impact.whole } part = { source = production.impact.fraction } }
+text = { name = economy.name key_source = key list = queue }
+format = { name = production.list_button source = group_index precision = 0 rounding = truncate list = queue prefix = "GFX_brigade_listbutton" }
+format = { name = division.stat.prio source = display_prio precision = 0 rounding = truncate list = division.choices variant = { condition = "!known_prio" text = "" prefix = "" suffix = "" } }
+format = { name = division.stat.str source = display_str precision = 0 rounding = truncate list = division.choices suffix_source = str_suffix variant = { condition = "!known_str" text = "" prefix = "" suffix = "" } }
+format = { name = division.stat.org source = display_org precision = 0 rounding = truncate list = division.choices variant = { condition = "!known_org" text = "" prefix = "" suffix = "" } }
+format = { name = division.stat.cw source = display_cw precision = 0 rounding = truncate list = division.choices variant = { condition = "!known_cw" text = "" prefix = "" suffix = "" } }
+format = { name = division.stat.sa source = display_sa precision = 0 rounding = truncate list = division.choices variant = { condition = "!known_sa" text = "" prefix = "" suffix = "" } }
+format = { name = division.stat.ha source = display_ha precision = 0 rounding = truncate list = division.choices variant = { condition = "!known_ha" text = "" prefix = "" suffix = "" } }
+format = { name = division.stat.piercing source = display_piercing precision = 0 rounding = truncate list = division.choices variant = { condition = "!known_piercing" text = "" prefix = "" suffix = "" } }
+format = { name = division.stat.armored source = display_armored precision = 0 rounding = truncate list = division.choices variant = { condition = "!known_armored" text = "" prefix = "" suffix = "" } }
+format = { name = division.stat.aa source = display_aa precision = 0 rounding = truncate list = division.choices variant = { condition = "!known_aa" text = "" prefix = "" suffix = "" } }
+format = { name = division.stat.def source = display_def precision = 0 rounding = truncate list = division.choices variant = { condition = "!known_def" text = "" prefix = "" suffix = "" } }
+format = { name = division.stat.tou source = display_tou precision = 0 rounding = truncate list = division.choices variant = { condition = "!known_tou" text = "" prefix = "" suffix = "" } }
+format = { name = division.stat.ad source = display_ad precision = 0 rounding = truncate list = division.choices variant = { condition = "!known_ad" text = "" prefix = "" suffix = "" } }
+format = { name = division.stat.sof source = display_sof precision = 0 rounding = truncate list = division.choices suffix = "%" variant = { condition = "!known_sof" text = "" prefix = "" suffix = "" } }
+format = { name = division.stat.speed source = display_speed precision = 0 rounding = truncate list = division.choices variant = { condition = "!known_speed" text = "" prefix = "" suffix = "" } variant = { condition = "speed_fractional_precision" precision = 2 } }
+format = { name = division.stat.sup source = display_sup precision = 0 rounding = truncate list = division.choices variant = { condition = "!known_sup" text = "" prefix = "" suffix = "" } }
+format = { name = division.stat.sc source = display_sc precision = 2 rounding = truncate list = division.choices variant = { condition = "!known_sc" text = "" prefix = "" suffix = "" } }
+format = { name = division.stat.fc source = display_fc precision = 2 rounding = truncate list = division.choices variant = { condition = "!known_fc" text = "" prefix = "" suffix = "" } }
+format = { name = production.impact.whole list = division.choices source = impact_whole precision = 0 rounding = truncate prefix_source = impact_sign suffix_source = impact_dot variant = { condition = "!known_impact" text = "" prefix = "" suffix = "" } }
+format = { name = production.impact.fraction list = division.choices source = impact_digits precision = 0 rounding = truncate prefix_source = impact_zeros variant = { condition = "!known_impact || impact_integral" text = "" prefix = "" } }
+join = { name = division.stat.impact list = division.choices separator = "" part = { source = production.impact.whole } part = { source = production.impact.fraction } }
+format = { name = division.stat.off source = off precision = 0 rounding = truncate list = division.choices variant = { condition = "!known_off" text = "" prefix = "" suffix = "" } }
+format = { name = division.stat.ic source = ic precision = 2 rounding = truncate list = division.choices }
+format = { name = division.stat.mp source = mp precision = 2 rounding = truncate list = division.choices }
+format = { name = division.stat.time source = time precision = 0 rounding = truncate list = division.choices }
+text = { name = division.unit_name key_source = key list = division.choices }
+format = { name = production.list_button source = group_index precision = 0 rounding = truncate list = division.choices prefix = "GFX_divdesigner_listbutton" }
+format = { name = division.stat.prio source = display_prio precision = 0 rounding = truncate list = division.parts variant = { condition = "!known_prio" text = "" prefix = "" suffix = "" } }
+format = { name = division.stat.str source = display_str precision = 0 rounding = truncate list = division.parts suffix_source = str_suffix variant = { condition = "!known_str" text = "" prefix = "" suffix = "" } }
+format = { name = division.stat.org source = display_org precision = 0 rounding = truncate list = division.parts variant = { condition = "!known_org" text = "" prefix = "" suffix = "" } }
+format = { name = division.stat.cw source = display_cw precision = 0 rounding = truncate list = division.parts variant = { condition = "!known_cw" text = "" prefix = "" suffix = "" } }
+format = { name = division.stat.sa source = display_sa precision = 0 rounding = truncate list = division.parts variant = { condition = "!known_sa" text = "" prefix = "" suffix = "" } }
+format = { name = division.stat.ha source = display_ha precision = 0 rounding = truncate list = division.parts variant = { condition = "!known_ha" text = "" prefix = "" suffix = "" } }
+format = { name = division.stat.piercing source = display_piercing precision = 0 rounding = truncate list = division.parts variant = { condition = "!known_piercing" text = "" prefix = "" suffix = "" } }
+format = { name = division.stat.armored source = display_armored precision = 0 rounding = truncate list = division.parts variant = { condition = "!known_armored" text = "" prefix = "" suffix = "" } }
+format = { name = division.stat.aa source = display_aa precision = 0 rounding = truncate list = division.parts variant = { condition = "!known_aa" text = "" prefix = "" suffix = "" } }
+format = { name = division.stat.def source = display_def precision = 0 rounding = truncate list = division.parts variant = { condition = "!known_def" text = "" prefix = "" suffix = "" } }
+format = { name = division.stat.tou source = display_tou precision = 0 rounding = truncate list = division.parts variant = { condition = "!known_tou" text = "" prefix = "" suffix = "" } }
+format = { name = division.stat.ad source = display_ad precision = 0 rounding = truncate list = division.parts variant = { condition = "!known_ad" text = "" prefix = "" suffix = "" } }
+format = { name = division.stat.sof source = display_sof precision = 0 rounding = truncate list = division.parts suffix = "%" variant = { condition = "!known_sof" text = "" prefix = "" suffix = "" } }
+format = { name = division.stat.speed source = display_speed precision = 0 rounding = truncate list = division.parts variant = { condition = "!known_speed" text = "" prefix = "" suffix = "" } variant = { condition = "speed_fractional_precision" precision = 2 } }
+format = { name = division.stat.sup source = display_sup precision = 0 rounding = truncate list = division.parts variant = { condition = "!known_sup" text = "" prefix = "" suffix = "" } }
+format = { name = division.stat.sc source = display_sc precision = 2 rounding = truncate list = division.parts variant = { condition = "!known_sc" text = "" prefix = "" suffix = "" } }
+format = { name = division.stat.fc source = display_fc precision = 2 rounding = truncate list = division.parts variant = { condition = "!known_fc" text = "" prefix = "" suffix = "" } }
+format = { name = production.impact.whole list = division.parts source = impact_whole precision = 0 rounding = truncate prefix_source = impact_sign suffix_source = impact_dot variant = { condition = "!known_impact" text = "" prefix = "" suffix = "" } }
+format = { name = production.impact.fraction list = division.parts source = impact_digits precision = 0 rounding = truncate prefix_source = impact_zeros variant = { condition = "!known_impact || impact_integral" text = "" prefix = "" } }
+join = { name = division.stat.impact list = division.parts separator = "" part = { source = production.impact.whole } part = { source = production.impact.fraction } }
+text = { name = division.unit_name key_source = key list = division.parts }
+format = { name = production.list_button source = group_index precision = 0 rounding = truncate list = division.parts prefix = "GFX_divdesigner_listbutton" }
+format = { name = production.queue.label_key list = build_queue source = economy.remaining precision = 0 prefix_source = economy.name_key variant = { condition = "economy.kind == 'convoy'" prefix = "" text = CC_CONVOY } variant = { condition = "economy.kind == 'escort'" prefix = "" text = CC_ESCORT } variant = { condition = yes text = "" } }
+text = { name = production.project.localized key_source = production.queue.label_key list = build_queue }
+text = { name = production.project.localized key_source = economy.name_key list = deployment_queue }
+text = { name = production.project.localized key_source = key list = production.buildings }
+text = { name = division.template.name key_source = name_key list = division.templates }
+format = { name = economy.location_key source = province precision = 0 rounding = truncate list = production.deploy.targets prefix = "PROV" }
+text = { name = economy.name key_source = economy.location_key list = production.deploy.targets }
+text = { name = economy.ic_title key_source = title list = production.ic.sorted }
+
+
+join = { name = production.model.generic_prefix separator = "_" part = { source = builder.model.key } part = { source = production.reset.empty } }
+join = { name = production.model.country_prefix separator = "_" part = { source = builder.model.tag } part = { source = builder.model.key } part = { source = production.reset.empty } }
+format = { name = production.model.generic_key source = builder.model.nearest precision = 0 rounding = truncate prefix_source = production.model.generic_prefix }
+format = { name = production.model.country_key source = builder.model.nearest precision = 0 rounding = truncate prefix_source = production.model.country_prefix }
+text = { name = production.model.country_name key_source = production.model.country_key }
+text = { name = production.model.generic_name key_source = production.model.generic_key }
+text = { name = production.model.unit_name key_source = production.selection.key }
+format = { name = production.model.roman source = builder.model.roman precision = 0 rounding = truncate notation = roman prefix = " (" suffix = ")" }
+join = { name = production.model.default_name separator = "" part = { source = production.model.unit_name } part = { source = production.model.roman } }
+text = { name = builder.component key_source = builder.component_key list = production.components.sorted }
+join = { name = production.equipment.generic_prefix list = production.components.sorted separator = "_" part = { source = builder.component_key } part = { source = production.reset.empty } }
+join = { name = production.equipment.country_prefix list = production.components.sorted separator = "_" part = { source = tag } part = { source = builder.component_key } part = { source = production.reset.empty } }
+text = { name = production.equipment.boolean_name list = production.components.sorted key_source = boolean_key }
+format = { name = production.equipment.country_key list = production.components.sorted source = builder.level_number precision = 0 rounding = truncate prefix_source = production.equipment.country_prefix variant = { condition = "!country_allowed || boolean_level" text = "" prefix = "" } }
+text = { name = production.equipment.country_name list = production.components.sorted key_source = production.equipment.country_key }
+format = { name = production.equipment.generic_key source = builder.level_number precision = 0 rounding = truncate list = production.components.sorted prefix_source = production.equipment.generic_prefix variant = { condition = "boolean_level" text = "" prefix = "" } }text = { name = production.equipment.generic_name list = production.components.sorted key_source = production.equipment.generic_key }
+text = { name = production.equipment.model_tag list = production.components.sorted key = MODEL_TAG }
+join = { name = production.equipment.year_prefix list = production.components.sorted separator = " " part = { source = production.equipment.model_tag } part = { source = production.reset.empty } }
+format = { name = production.equipment.year_name list = production.components.sorted source = builder.level_year precision = 0 rounding = truncate prefix_source = production.equipment.year_prefix variant = { condition = "!year_known || boolean_level" text = "" prefix = "" } }
+format = { name = production.model.selected_name.source0 source = production.reset.zero precision = 0 rounding = truncate prefix_source = production.model.country_name variant = { condition = "production.model.country_name.available" text = "" } variant = { condition = yes text = "" prefix = "" } }
+format = { name = production.model.selected_name.source1 source = production.reset.zero precision = 0 rounding = truncate prefix_source = production.model.generic_name variant = { condition = "production.model.generic_name.available" text = "" } variant = { condition = yes text = "" prefix = "" } }
+format = { name = production.model.selected_name.source2 source = production.reset.zero precision = 0 rounding = truncate prefix_source = production.model.default_name variant = { condition = "production.model.default_name.available" text = "" } variant = { condition = yes text = "" prefix = "" } }
+format = { name = production.model.selected_name.part0 source = production.reset.zero precision = 0 rounding = truncate prefix_source = production.model.selected_name.source0 variant = { condition = "production.model.selected_name.source0 != ''" text = "" } variant = { condition = yes text = "" prefix = "" } }
+format = { name = production.model.selected_name.part1 source = production.reset.zero precision = 0 rounding = truncate prefix_source = production.model.selected_name.source1 variant = { condition = "production.model.selected_name.source0 == '' && production.model.selected_name.source1 != ''" text = "" } variant = { condition = yes text = "" prefix = "" } }
+format = { name = production.model.selected_name.part2 source = production.reset.zero precision = 0 rounding = truncate prefix_source = production.model.selected_name.source2 variant = { condition = "production.model.selected_name.source0 == '' && production.model.selected_name.source1 == '' && production.model.selected_name.source2 != ''" text = "" } variant = { condition = yes text = "" prefix = "" } }
+join = { name = production.model.selected_name separator = "" part = { source = production.model.selected_name.part0 } part = { source = production.model.selected_name.part1 } part = { source = production.model.selected_name.part2 } }
+join = { name = production.model.wrapped separator = "" part = { source = production.reset.open } part = { source = production.model.selected_name } part = { source = builder.model.suffix } }
+format = { name = production.model.wrapped_value source = production.reset.zero precision = 0 rounding = truncate prefix_source = production.model.wrapped variant = { condition = "production.model.wrapped.available" text = "" } variant = { condition = yes text = "" prefix = "" } }
+format = { name = production.model.decorated source = production.reset.zero precision = 0 rounding = truncate prefix_source = production.model.wrapped_value variant = { condition = "production.model.selected_name != ''" text = "" } variant = { condition = yes text = "" prefix = "" } }
+format = { name = economy.unit_name.source0 source = production.reset.zero precision = 0 rounding = truncate prefix_source = production.model.decorated variant = { condition = "production.model.decorated.available" text = "" } variant = { condition = yes text = "" prefix = "" } }
+format = { name = economy.unit_name.source1 source = production.reset.zero precision = 0 rounding = truncate prefix_source = production.model.unit_name variant = { condition = "production.model.unit_name.available" text = "" } variant = { condition = yes text = "" prefix = "" } }
+format = { name = economy.unit_name.part0 source = production.reset.zero precision = 0 rounding = truncate prefix_source = economy.unit_name.source0 variant = { condition = "economy.unit_name.source0 != ''" text = "" } variant = { condition = yes text = "" prefix = "" } }
+format = { name = economy.unit_name.part1 source = production.reset.zero precision = 0 rounding = truncate prefix_source = economy.unit_name.source1 variant = { condition = "economy.unit_name.source0 == '' && economy.unit_name.source1 != ''" text = "" } variant = { condition = yes text = "" prefix = "" } }
+join = { name = economy.unit_name separator = "" part = { source = economy.unit_name.part0 } part = { source = economy.unit_name.part1 } }
+format = { name = production.equipment.level.source0 list = production.components.sorted source = production.reset.zero precision = 0 rounding = truncate prefix_source = production.equipment.boolean_name variant = { condition = "production.equipment.boolean_name.available" text = "" } variant = { condition = yes text = "" prefix = "" } }
+format = { name = production.equipment.level.source1 list = production.components.sorted source = production.reset.zero precision = 0 rounding = truncate prefix_source = production.equipment.country_name variant = { condition = "production.equipment.country_name.available" text = "" } variant = { condition = yes text = "" prefix = "" } }
+format = { name = production.equipment.level.source2 list = production.components.sorted source = production.reset.zero precision = 0 rounding = truncate prefix_source = production.equipment.generic_name variant = { condition = "production.equipment.generic_name.available" text = "" } variant = { condition = yes text = "" prefix = "" } }
+format = { name = production.equipment.level.source3 list = production.components.sorted source = production.reset.zero precision = 0 rounding = truncate prefix_source = production.equipment.year_name variant = { condition = "production.equipment.year_name.available" text = "" } variant = { condition = yes text = "" prefix = "" } }
+format = { name = production.equipment.level.part0 list = production.components.sorted source = production.reset.zero precision = 0 rounding = truncate prefix_source = production.equipment.level.source0 variant = { condition = "production.equipment.level.source0 != ''" text = "" } variant = { condition = yes text = "" prefix = "" } }
+format = { name = production.equipment.level.part1 list = production.components.sorted source = production.reset.zero precision = 0 rounding = truncate prefix_source = production.equipment.level.source1 variant = { condition = "production.equipment.level.source0 == '' && production.equipment.level.source1 != ''" text = "" } variant = { condition = yes text = "" prefix = "" } }
+format = { name = production.equipment.level.part2 list = production.components.sorted source = production.reset.zero precision = 0 rounding = truncate prefix_source = production.equipment.level.source2 variant = { condition = "production.equipment.level.source0 == '' && production.equipment.level.source1 == '' && production.equipment.level.source2 != ''" text = "" } variant = { condition = yes text = "" prefix = "" } }
+format = { name = production.equipment.level.part3 list = production.components.sorted source = production.reset.zero precision = 0 rounding = truncate prefix_source = production.equipment.level.source3 variant = { condition = "production.equipment.level.source0 == '' && production.equipment.level.source1 == '' && production.equipment.level.source2 == '' && production.equipment.level.source3 != ''" text = "" } variant = { condition = yes text = "" prefix = "" } }
+join = { name = production.equipment.level list = production.components.sorted separator = "" part = { source = production.equipment.level.part0 } part = { source = production.equipment.level.part1 } part = { source = production.equipment.level.part2 } part = { source = production.equipment.level.part3 } }
+format = { name = production.equipment.title list = production.components.sorted source = production.reset.zero precision = 0 rounding = truncate prefix_source = builder.component variant = { condition = "builder.component.available" text = "" } variant = { condition = yes text = "" prefix = "" } }
+join = { name = production.equipment.line list = production.components.sorted separator = "" part = { source = production.equipment.title } part = { source = production.reset.colon } part = { source = production.equipment.level } }
+format = { name = builder.equipment list = production.components.sorted source = production.reset.zero precision = 0 rounding = truncate prefix_source = production.equipment.line variant = { condition = "production.equipment.title != '' && production.equipment.level != ''" text = "" } variant = { condition = yes text = "" prefix = "" } }
+join = { name = economy.unit_desc source_list = production.components.sorted field = builder.equipment separator = "\n" condition = "branch == land && builder.equipment != ''" }
+format = { name = economy.energy source = production.inventory.energy precision = 0 rounding = truncate variant = { condition = "!production.inventory.known_energy" text = "—" } }
+format = { name = economy.metal source = production.inventory.metal precision = 0 rounding = truncate variant = { condition = "!production.inventory.known_metal" text = "—" } }
+format = { name = economy.rare_materials source = production.inventory.rare_materials precision = 0 rounding = truncate variant = { condition = "!production.inventory.known_rare_materials" text = "—" } }
+format = { name = economy.crude_oil source = production.inventory.crude_oil precision = 0 rounding = truncate variant = { condition = "!production.inventory.known_crude_oil" text = "—" } }
+format = { name = economy.supplies source = production.inventory.supplies precision = 0 rounding = truncate variant = { condition = "!production.inventory.known_supplies" text = "—" } }
+format = { name = economy.money source = production.inventory.money precision = 0 rounding = truncate variant = { condition = "!production.inventory.known_money" text = "—" } }
+format = { name = economy.fuel source = production.inventory.fuel precision = 0 rounding = truncate variant = { condition = "!production.inventory.known_fuel" text = "—" } }
+format = { name = economy.nukes source = production.inventory.nukes precision = 2 rounding = truncate }
+format = { name = production.convoys.held source = production.inventory.convoys precision = 0 rounding = truncate  }
+format = { name = production.convoys.queued source = production.inventory.convoys_building precision = 0 rounding = truncate prefix = " (+" suffix = ")" variant = { condition = "production.inventory.convoys_empty" text = "" prefix = "" suffix = "" } }
+join = { name = economy.convoys separator = "" part = { source = production.convoys.held } part = { source = production.convoys.queued } }
+format = { name = production.escorts.held source = production.inventory.escorts precision = 0 rounding = truncate  }
+format = { name = production.escorts.queued source = production.inventory.escorts_building precision = 0 rounding = truncate prefix = " (+" suffix = ")" variant = { condition = "production.inventory.escorts_empty" text = "" prefix = "" suffix = "" } }
+join = { name = economy.escorts separator = "" part = { source = production.escorts.held } part = { source = production.escorts.queued } }
+format = { name = production.division.str_prefix source = division.total.str_thousands precision = 0 rounding = truncate suffix_source = division.total.str_comma variant = { condition = "!division.total.str_grouped" text = "" suffix = "" } }
+format = { name = division.total.str source = division.total.display_str precision = 0 rounding = truncate prefix_source = production.division.str_prefix suffix_source = division.total.str_suffix variant = { condition = "!division.total.known_str" text = "" prefix = "" suffix = "" } }
+format = { name = division.total.org source = division.total.display_org precision = 0 rounding = truncate  variant = { condition = "!division.total.known_org" text = "" prefix = "" suffix = "" } }
+format = { name = division.total.cw source = division.total.display_cw precision = 0 rounding = truncate  variant = { condition = "!division.total.known_cw" text = "" prefix = "" suffix = "" } }
+format = { name = division.total.sa source = division.total.display_sa precision = 0 rounding = truncate  variant = { condition = "!division.total.known_sa" text = "" prefix = "" suffix = "" } }
+format = { name = division.total.ha source = division.total.display_ha precision = 0 rounding = truncate  variant = { condition = "!division.total.known_ha" text = "" prefix = "" suffix = "" } }
+format = { name = division.total.piercing source = division.total.display_piercing precision = 0 rounding = truncate  variant = { condition = "!division.total.known_piercing" text = "" prefix = "" suffix = "" } }
+format = { name = division.total.armored source = division.total.display_armored precision = 0 rounding = truncate  variant = { condition = "!division.total.known_armored" text = "" prefix = "" suffix = "" } }
+format = { name = division.total.aa source = division.total.display_aa precision = 0 rounding = truncate  variant = { condition = "!division.total.known_aa" text = "" prefix = "" suffix = "" } }
+format = { name = division.total.def source = division.total.display_def precision = 0 rounding = truncate  variant = { condition = "!division.total.known_def" text = "" prefix = "" suffix = "" } }
+format = { name = division.total.tou source = division.total.display_tou precision = 0 rounding = truncate  variant = { condition = "!division.total.known_tou" text = "" prefix = "" suffix = "" } }
+format = { name = division.total.ad source = division.total.display_ad precision = 0 rounding = truncate  variant = { condition = "!division.total.known_ad" text = "" prefix = "" suffix = "" } }
+format = { name = division.total.sof source = division.total.display_sof precision = 0 rounding = truncate suffix = "%" variant = { condition = "!division.total.known_sof" text = "" prefix = "" suffix = "" } }
+format = { name = division.total.speed source = division.total.display_speed precision = 0 rounding = truncate  variant = { condition = "!division.total.known_speed" text = "" prefix = "" suffix = "" } variant = { condition = "division.total.speed_fractional" precision = 2 } }
+format = { name = division.total.sup source = division.total.display_sup precision = 0 rounding = truncate  variant = { condition = "!division.total.known_sup" text = "" prefix = "" suffix = "" } }
+format = { name = division.total.sc source = division.total.display_sc precision = 2 rounding = truncate  variant = { condition = "!division.total.known_sc" text = "" prefix = "" suffix = "" } }
+format = { name = division.total.fc source = division.total.display_fc precision = 2 rounding = truncate  variant = { condition = "!division.total.known_fc" text = "" prefix = "" suffix = "" } }
+format = { name = production.builder.impact_whole source = builder.presentation.impact_whole precision = 0 rounding = truncate prefix_source = builder.presentation.impact_sign suffix_source = builder.presentation.impact_dot variant = { condition = "!builder.presentation.known_impact" text = "" prefix = "" suffix = "" } }
+format = { name = production.builder.impact_fraction source = builder.presentation.impact_digits precision = 0 rounding = truncate prefix_source = builder.presentation.impact_zeros variant = { condition = "!builder.presentation.known_impact || builder.presentation.impact_integral" text = "" prefix = "" } }
+join = { name = builder.impact separator = "" part = { source = production.builder.impact_whole } part = { source = production.builder.impact_fraction } }
+text = { name = production.ic.need_label list = production.ic.sorted key_source = need_label_key }
+join = { name = economy.ic_need list = production.ic.sorted separator = "" part = { source = production.ic.need_label } part = { source = economy.ic_need_number } }
+format = { name = production.queue.target_key list = build_queue source = province_target precision = 0 rounding = truncate prefix = "PROV" variant = { condition = "!has_target" text = "" prefix = "" } }
+text = { name = economy.target list = build_queue key_source = production.queue.target_key }
+format = { name = production.queue.location list = build_queue source = province_target precision = 0 suffix_source = economy.target variant = { condition = "economy.kind == 'building' && has_target && economy.target.available" text = " (" } variant = { condition = yes text = "" suffix = "" } }
+format = { name = production.queue.province list = build_queue source = province_target precision = 0 prefix_source = production.queue.location variant = { condition = "production.queue.location != ''" text = ")" } variant = { condition = yes text = "" } }
+join = { name = economy.name list = build_queue separator = "" part = { source = production.project.localized } part = { source = production.queue.province optional = yes } }
+format = { name = production.queue.year list = build_queue source = economy.year precision = 0 }
+text = { name = production.queue.month list = build_queue key_source = economy.month_key }
+format = { name = production.queue.day list = build_queue source = economy.day precision = 0 }
+join = { name = production.queue.finish list = build_queue separator = " " part = { source = production.queue.year } part = { source = production.queue.month } part = { source = production.queue.day } }
+format = { name = production.queue.eta list = build_queue source = economy.progress precision = 0 prefix_source = production.queue.finish variant = { condition = "economy.progress > 0 && economy.speed == 0" prefix = "" text = "---" } variant = { condition = yes text = "" } }
+format = { name = production.queue.target list = build_queue source = province_target precision = 0 suffix_source = economy.target variant = { condition = yes text = "=> " } }
+format = { name = production.queue.speed list = build_queue source = economy.speed precision = 0 rounding = truncate suffix = "%" }
+format = { name = production.queue.series list = build_queue source = economy.series precision = 0 rounding = truncate prefix = "+" }
+text = { name = production.queue.ic list = build_queue key = IC }
+format = { name = production.queue.cost list = build_queue source = economy.cost precision = 2 rounding = truncate suffix_source = production.queue.ic }
+text = { name = production.project.convoy_label list = deployment_queue key = BUILD_CONVOY }
+text = { name = production.project.escort_label list = deployment_queue key = BUILD_ESCORT }
+format = { name = production.project.convoy_value list = deployment_queue source = production.reset.zero precision = 0 rounding = truncate prefix_source = production.project.convoy_label variant = { condition = "production.project.convoy_label.available" text = "" } variant = { condition = yes text = "" prefix = "" } }
+format = { name = production.project.escort_value list = deployment_queue source = production.reset.zero precision = 0 rounding = truncate prefix_source = production.project.escort_label variant = { condition = "production.project.escort_label.available" text = "" } variant = { condition = yes text = "" prefix = "" } }
+format = { name = production.project.convoy list = deployment_queue source = production.reset.zero precision = 0 rounding = truncate prefix_source = production.project.convoy_value variant = { condition = "economy.name_key == convoy" text = "" } variant = { condition = yes text = "" prefix = "" } }
+format = { name = production.project.escort list = deployment_queue source = production.reset.zero precision = 0 rounding = truncate prefix_source = production.project.escort_value variant = { condition = "economy.name_key == escort" text = "" } variant = { condition = yes text = "" prefix = "" } }
+format = { name = economy.name.source0 list = deployment_queue source = production.reset.zero precision = 0 rounding = truncate prefix_source = production.project.localized variant = { condition = "production.project.localized.available" text = "" } variant = { condition = yes text = "" prefix = "" } }
+format = { name = economy.name.source1 list = deployment_queue source = production.reset.zero precision = 0 rounding = truncate prefix_source = production.project.convoy variant = { condition = "production.project.convoy.available" text = "" } variant = { condition = yes text = "" prefix = "" } }
+format = { name = economy.name.source2 list = deployment_queue source = production.reset.zero precision = 0 rounding = truncate prefix_source = production.project.escort variant = { condition = "production.project.escort.available" text = "" } variant = { condition = yes text = "" prefix = "" } }
+format = { name = economy.name.source3 list = deployment_queue source = production.reset.zero precision = 0 rounding = truncate prefix_source = economy.name_key variant = { condition = yes text = "" } }
+format = { name = economy.name.part0 list = deployment_queue source = production.reset.zero precision = 0 rounding = truncate prefix_source = economy.name.source0 variant = { condition = "economy.name.source0 != ''" text = "" } variant = { condition = yes text = "" prefix = "" } }
+format = { name = economy.name.part1 list = deployment_queue source = production.reset.zero precision = 0 rounding = truncate prefix_source = economy.name.source1 variant = { condition = "economy.name.source0 == '' && economy.name.source1 != ''" text = "" } variant = { condition = yes text = "" prefix = "" } }
+format = { name = economy.name.part2 list = deployment_queue source = production.reset.zero precision = 0 rounding = truncate prefix_source = economy.name.source2 variant = { condition = "economy.name.source0 == '' && economy.name.source1 == '' && economy.name.source2 != ''" text = "" } variant = { condition = yes text = "" prefix = "" } }
+format = { name = economy.name.part3 list = deployment_queue source = production.reset.zero precision = 0 rounding = truncate prefix_source = economy.name.source3 variant = { condition = "economy.name.source0 == '' && economy.name.source1 == '' && economy.name.source2 == '' && economy.name.source3 != ''" text = "" } variant = { condition = yes text = "" prefix = "" } }
+join = { name = economy.name list = deployment_queue separator = "" part = { source = economy.name.part0 } part = { source = economy.name.part1 } part = { source = economy.name.part2 } part = { source = economy.name.part3 } }
+text = { name = production.project.convoy_label list = production.buildings key = BUILD_CONVOY }
+text = { name = production.project.escort_label list = production.buildings key = BUILD_ESCORT }
+format = { name = production.project.convoy_value list = production.buildings source = production.reset.zero precision = 0 rounding = truncate prefix_source = production.project.convoy_label variant = { condition = "production.project.convoy_label.available" text = "" } variant = { condition = yes text = "" prefix = "" } }
+format = { name = production.project.escort_value list = production.buildings source = production.reset.zero precision = 0 rounding = truncate prefix_source = production.project.escort_label variant = { condition = "production.project.escort_label.available" text = "" } variant = { condition = yes text = "" prefix = "" } }
+format = { name = production.project.convoy list = production.buildings source = production.reset.zero precision = 0 rounding = truncate prefix_source = production.project.convoy_value variant = { condition = "key == convoy" text = "" } variant = { condition = yes text = "" prefix = "" } }
+format = { name = production.project.escort list = production.buildings source = production.reset.zero precision = 0 rounding = truncate prefix_source = production.project.escort_value variant = { condition = "key == escort" text = "" } variant = { condition = yes text = "" prefix = "" } }
+format = { name = economy.name.source0 list = production.buildings source = production.reset.zero precision = 0 rounding = truncate prefix_source = production.project.localized variant = { condition = "production.project.localized.available" text = "" } variant = { condition = yes text = "" prefix = "" } }
+format = { name = economy.name.source1 list = production.buildings source = production.reset.zero precision = 0 rounding = truncate prefix_source = production.project.convoy variant = { condition = "production.project.convoy.available" text = "" } variant = { condition = yes text = "" prefix = "" } }
+format = { name = economy.name.source2 list = production.buildings source = production.reset.zero precision = 0 rounding = truncate prefix_source = production.project.escort variant = { condition = "production.project.escort.available" text = "" } variant = { condition = yes text = "" prefix = "" } }
+format = { name = economy.name.source3 list = production.buildings source = production.reset.zero precision = 0 rounding = truncate prefix_source = key variant = { condition = yes text = "" } }
+format = { name = economy.name.part0 list = production.buildings source = production.reset.zero precision = 0 rounding = truncate prefix_source = economy.name.source0 variant = { condition = "economy.name.source0 != ''" text = "" } variant = { condition = yes text = "" prefix = "" } }
+format = { name = economy.name.part1 list = production.buildings source = production.reset.zero precision = 0 rounding = truncate prefix_source = economy.name.source1 variant = { condition = "economy.name.source0 == '' && economy.name.source1 != ''" text = "" } variant = { condition = yes text = "" prefix = "" } }
+format = { name = economy.name.part2 list = production.buildings source = production.reset.zero precision = 0 rounding = truncate prefix_source = economy.name.source2 variant = { condition = "economy.name.source0 == '' && economy.name.source1 == '' && economy.name.source2 != ''" text = "" } variant = { condition = yes text = "" prefix = "" } }
+format = { name = economy.name.part3 list = production.buildings source = production.reset.zero precision = 0 rounding = truncate prefix_source = economy.name.source3 variant = { condition = "economy.name.source0 == '' && economy.name.source1 == '' && economy.name.source2 == '' && economy.name.source3 != ''" text = "" } variant = { condition = yes text = "" prefix = "" } }
+join = { name = economy.name list = production.buildings separator = "" part = { source = economy.name.part0 } part = { source = economy.name.part1 } part = { source = economy.name.part2 } part = { source = economy.name.part3 } }
+}
+}

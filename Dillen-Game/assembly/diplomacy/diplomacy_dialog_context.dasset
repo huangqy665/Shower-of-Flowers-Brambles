@@ -1,0 +1,164 @@
+presentation_asset = {
+    name = dillen.assembly.diplomacy.dialog_context
+    kind = gui_query_binding
+    properties = { subject_role = player }
+    queries = {
+        query = {
+            name = diplomacy.assembly.viewer subject = entity subject_type = dillen.country result = expression cardinality = exactly_one missing = empty
+            scope = { root = subject name = actor }
+            expression = { scope_value = actor }
+        }
+        query = {
+            name = diplomacy.assembly.selection subject = entity subject_type = dillen.country result = expression cardinality = exactly_one missing = empty
+            context_role = { name = selected_country reference_kind = entity reference_type = dillen.country minimum_count = 1 maximum_count = 1 }
+            context_input = { name = relation_choice kind = string }
+            scopes = {
+                scope = { root = subject name = actor }
+                scope = { root = role role = selected_country name = peer }
+            }
+            expression = { object = {
+                field = { name = id value = { scope_value = peer } }
+                field = { name = tag value = { field = { source = component component = dillen.country.identity name = source_tag context = peer } } }
+                field = { name = player_tag value = { field = { source = component component = dillen.country.identity name = source_tag context = actor } } }
+                field = { name = relation_choice value = { input = relation_choice } }
+            } }
+        }
+        query = {
+            name = diplomacy.dialog.panel_player subject = entity subject_type = dillen.country result = expression cardinality = zero_or_one missing = empty
+            context_input = { name = panel kind = string }
+            scopes = {
+                scope = { root = subject name = actor }
+                scope = { root = current where = { compare = { left = { input = panel } op = eq right = diplomacy } } }
+            }
+            expression = { scope_value = actor }
+        }
+        query = {
+            name = diplomacy.dialog.targets subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            context_input = { name = panel kind = string }
+            context_input = { name = countries kind = list }
+            scopes = {
+                scope = { root = subject name = actor }
+                scope = { root = current where = { compare = { left = { input = panel } op = eq right = diplomacy } } }
+                scope = { root = collection name = row collection = { input = countries } }
+            }
+            expression = { object = {
+                    field = { name = country value = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = country value_kind = reference reference_kind = entity reference_type = dillen.country } } }
+                } }
+        }
+        query = {
+            name = diplomacy.dialog.offer_roles subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            context_input = { name = mode kind = string }
+            context_input = { name = kind kind = string }
+            context_input = { name = source kind = string }
+            context_role = { name = peer reference_kind = entity reference_type = dillen.country minimum_count = 0 maximum_count = 1 }
+            scopes = {
+                scope = { root = subject name = actor }
+                scope = { root = current where = { or = {
+                    predicate = { compare = { left = { input = source } op = eq right = diplomacy.menu.choices } }
+                    predicate = { compare = { left = { input = source } op = eq right = diplomacy.white_peace.proposals } }
+                    predicate = { compare = { left = { input = source } op = eq right = diplomacy.trade.cancellable } }
+                    predicate = { compare = { left = { input = mode } op = eq right = reply } }
+                } } }
+                scope = { root = role role = peer name = peer }
+                scope = { root = collection name = pack collection = { list = {
+                item = { list = {
+                    item = { object = {
+                        field = { name = key value = sender }
+                        field = { name = slot value = sender }
+                        field = { name = entity value = { scope_value = actor } }
+                        field = { name = tag value = { field = { source = component component = dillen.country.identity name = source_tag context = actor } } }
+                    } }
+                    item = { object = {
+                        field = { name = key value = recipient }
+                        field = { name = slot value = recipient }
+                        field = { name = entity value = { scope_value = peer } }
+                        field = { name = tag value = { field = { source = component component = dillen.country.identity name = source_tag context = peer } } }
+                    } }
+                } }
+                item = { aggregate = { scope = { root = current where = { and = { predicate = { or = { predicate = { compare = { left = { input = kind } op = eq right = guarantee } } predicate = { compare = { left = { input = kind } op = eq right = cancel_nap } } predicate = { compare = { left = { input = kind } op = eq right = dissolve_alliance } } predicate = { compare = { left = { input = kind } op = eq right = renounce_access } } predicate = { compare = { left = { input = kind } op = eq right = embargo_on } } } } predicate = { count = { scope = { root = entity_type type = dillen.world.state name = realm } minimum = 1 maximum = 1 } } } } } reduce = collect missing = fault value = { object = {
+                    field = { name = key value = world }
+                    field = { name = slot value = world }
+                    field = { name = entity value = { aggregate = { scope = { root = entity_type type = dillen.world.state name = realm } reduce = require_one missing = fault value = { scope_value = realm } } } }
+                    field = { name = tag value = "" }
+                } } } }
+                item = { aggregate = { scope = { root = current where = { and = { predicate = { or = { predicate = { compare = { left = { input = kind } op = eq right = guarantee } } predicate = { compare = { left = { input = kind } op = eq right = cancel_nap } } predicate = { compare = { left = { input = kind } op = eq right = dissolve_alliance } } predicate = { compare = { left = { input = kind } op = eq right = renounce_access } } predicate = { compare = { left = { input = kind } op = eq right = embargo_on } } predicate = { compare = { left = { input = kind } op = eq right = white_peace } } } } predicate = { count = { scope = { root = entity_type type = dillen.diplomacy.dispatch_pair name = channel where = { and = { predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.dispatch_window name = sender context = channel } } op = eq right = { scope_value = actor } } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.dispatch_window name = receiver context = channel } } op = eq right = { scope_value = peer } } } } } } minimum = 1 maximum = 1 } } } } } reduce = collect missing = fault value = { object = {
+                    field = { name = key value = outward }
+                    field = { name = slot value = outward }
+                    field = { name = entity value = { aggregate = { scope = { root = entity_type type = dillen.diplomacy.dispatch_pair name = channel where = { and = { predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.dispatch_window name = sender context = channel } } op = eq right = { scope_value = actor } } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.dispatch_window name = receiver context = channel } } op = eq right = { scope_value = peer } } } } } } reduce = require_one missing = fault value = { scope_value = channel } } } }
+                    field = { name = tag value = "" }
+                } } } }
+                item = { aggregate = { scope = { root = current where = { and = { predicate = { or = { predicate = { compare = { left = { input = kind } op = eq right = cancel_nap } } predicate = { compare = { left = { input = kind } op = eq right = dissolve_alliance } } predicate = { compare = { left = { input = kind } op = eq right = renounce_access } } predicate = { compare = { left = { input = kind } op = eq right = embargo_on } } } } predicate = { count = { scope = { root = entity_type type = dillen.diplomacy.dispatch_pair name = channel where = { and = { predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.dispatch_window name = sender context = channel } } op = eq right = { scope_value = peer } } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.dispatch_window name = receiver context = channel } } op = eq right = { scope_value = actor } } } } } } minimum = 1 maximum = 1 } } } } } reduce = collect missing = fault value = { object = {
+                    field = { name = key value = inward }
+                    field = { name = slot value = inward }
+                    field = { name = entity value = { aggregate = { scope = { root = entity_type type = dillen.diplomacy.dispatch_pair name = channel where = { and = { predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.dispatch_window name = sender context = channel } } op = eq right = { scope_value = peer } } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.dispatch_window name = receiver context = channel } } op = eq right = { scope_value = actor } } } } } } reduce = require_one missing = fault value = { scope_value = channel } } } }
+                    field = { name = tag value = "" }
+                } } } }
+                item = { aggregate = { scope = { root = current where = { and = { predicate = { or = { predicate = { compare = { left = { input = kind } op = eq right = invite_faction } } predicate = { compare = { left = { input = kind } op = eq right = start_influence } } predicate = { compare = { left = { input = kind } op = eq right = stop_influence } } } } predicate = { count = { scope = { root = named context = actor steps = { relation = { type = dillen.country.in_faction direction = outgoing } } name = faction } minimum = 1 maximum = 1 } } } } } reduce = collect missing = fault value = { object = {
+                    field = { name = key value = faction }
+                    field = { name = slot value = faction }
+                    field = { name = entity value = { aggregate = { scope = { root = named context = actor steps = { relation = { type = dillen.country.in_faction direction = outgoing } } name = faction } reduce = require_one missing = fault value = { scope_value = faction } } } }
+                    field = { name = tag value = "" }
+                } } } }
+                item = { aggregate = { scope = { root = current where = { and = { predicate = { or = { predicate = { compare = { left = { input = kind } op = eq right = join_faction } } predicate = { compare = { left = { input = kind } op = eq right = start_align } } predicate = { compare = { left = { input = kind } op = eq right = stop_align } } } } predicate = { count = { scope = { root = named context = peer steps = { relation = { type = dillen.country.in_faction direction = outgoing } } name = faction } minimum = 1 maximum = 1 } } } } } reduce = collect missing = fault value = { object = {
+                    field = { name = key value = faction }
+                    field = { name = slot value = faction }
+                    field = { name = entity value = { aggregate = { scope = { root = named context = peer steps = { relation = { type = dillen.country.in_faction direction = outgoing } } name = faction } reduce = require_one missing = fault value = { scope_value = faction } } } }
+                    field = { name = tag value = "" }
+                } } } }
+                item = { aggregate = { scope = { root = current where = { and = { predicate = { compare = { left = { input = kind } op = eq right = stop_align } } predicate = { count = { scope = { root = named context = actor steps = { relation = { type = dillen.diplomacy.faction_pact_actor direction = incoming } } name = pact where = { and = { predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.faction_pact_state name = kind context = pact } } op = eq right = align } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.faction_pact_state name = ended_units context = pact } } op = eq right = -1 } } predicate = { exists = { scope = { root = named context = pact steps = { relation = { type = dillen.diplomacy.faction_pact_recipient direction = outgoing } } name = signatory } predicate = { compare = { left = { scope_value = signatory } op = eq right = { scope_value = peer } } } } } } } } minimum = 1 maximum = 1 } } } } } reduce = collect missing = fault value = { object = {
+                    field = { name = key value = pact }
+                    field = { name = slot value = pact }
+                    field = { name = entity value = { aggregate = { scope = { root = named context = actor steps = { relation = { type = dillen.diplomacy.faction_pact_actor direction = incoming } } name = pact where = { and = { predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.faction_pact_state name = kind context = pact } } op = eq right = align } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.faction_pact_state name = ended_units context = pact } } op = eq right = -1 } } predicate = { exists = { scope = { root = named context = pact steps = { relation = { type = dillen.diplomacy.faction_pact_recipient direction = outgoing } } name = signatory } predicate = { compare = { left = { scope_value = signatory } op = eq right = { scope_value = peer } } } } } } } } reduce = require_one missing = fault value = { scope_value = pact } } } }
+                    field = { name = tag value = "" }
+                } } } }
+                item = { aggregate = { scope = { root = current where = { and = { predicate = { compare = { left = { input = kind } op = eq right = stop_influence } } predicate = { count = { scope = { root = named context = actor steps = { relation = { type = dillen.diplomacy.faction_pact_actor direction = incoming } } name = pact where = { and = { predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.faction_pact_state name = kind context = pact } } op = eq right = influence } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.faction_pact_state name = ended_units context = pact } } op = eq right = -1 } } predicate = { exists = { scope = { root = named context = pact steps = { relation = { type = dillen.diplomacy.faction_pact_recipient direction = outgoing } } name = signatory } predicate = { compare = { left = { scope_value = signatory } op = eq right = { scope_value = peer } } } } } } } } minimum = 1 maximum = 1 } } } } } reduce = collect missing = fault value = { object = {
+                    field = { name = key value = pact }
+                    field = { name = slot value = pact }
+                    field = { name = entity value = { aggregate = { scope = { root = named context = actor steps = { relation = { type = dillen.diplomacy.faction_pact_actor direction = incoming } } name = pact where = { and = { predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.faction_pact_state name = kind context = pact } } op = eq right = influence } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.faction_pact_state name = ended_units context = pact } } op = eq right = -1 } } predicate = { exists = { scope = { root = named context = pact steps = { relation = { type = dillen.diplomacy.faction_pact_recipient direction = outgoing } } name = signatory } predicate = { compare = { left = { scope_value = signatory } op = eq right = { scope_value = peer } } } } } } } } reduce = require_one missing = fault value = { scope_value = pact } } } }
+                    field = { name = tag value = "" }
+                } } } }
+                item = { aggregate = { scope = { root = current where = { compare = { left = { input = kind } op = eq right = guarantee } } } reduce = collect missing = fault value = { object = {
+                    field = { name = key value = guarantee_key }
+                    field = { name = slot value = guarantee_key }
+                    field = { name = entity value = { scope_value = peer } }
+                    field = { name = tag value = { field = { source = component component = dillen.country.identity name = source_tag context = peer } } }
+                } } } }
+                item = { aggregate = { scope = { root = named context = actor steps = { relation = { type = dillen.country.in_faction direction = outgoing } } name = faction where = { and = { predicate = { compare = { left = { input = kind } op = eq right = guarantee } } predicate = { count = { scope = { root = entity_type type = dillen.world.state name = realm } minimum = 1 maximum = 1 } } predicate = { count = { scope = { root = entity_type type = dillen.diplomacy.dispatch_pair name = channel where = { and = { predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.dispatch_window name = sender context = channel } } op = eq right = { scope_value = actor } } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.dispatch_window name = receiver context = channel } } op = eq right = { scope_value = peer } } } } } } minimum = 1 maximum = 1 } } predicate = { count = { scope = { root = named context = actor steps = { relation = { type = dillen.country.in_faction direction = outgoing } } name = own_faction } minimum = 1 maximum = 1 } } predicate = { compare = { left = { context_condition = { namespace = dillen.diplomacy.pact identity = guarantee predicate = faction_wide subject = { scope_value = actor } roles = { recipient = { scope_value = peer } world = { aggregate = { scope = { root = entity_type type = dillen.world.state name = realm } reduce = require_one missing = fault value = { scope_value = realm } } } outward = { aggregate = { scope = { root = entity_type type = dillen.diplomacy.dispatch_pair name = channel where = { and = { predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.dispatch_window name = sender context = channel } } op = eq right = { scope_value = actor } } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.dispatch_window name = receiver context = channel } } op = eq right = { scope_value = peer } } } } } } reduce = require_one missing = fault value = { scope_value = channel } } } } } } op = eq right = yes } } } } } reduce = collect missing = fault value = { object = {
+                    field = { name = key value = guarantee_faction }
+                    field = { name = slot value = guarantee_faction }
+                    field = { name = entity value = { scope_value = faction } }
+                    field = { name = tag value = "" }
+                } } } }
+                item = { aggregate = { scope = { root = named context = actor steps = { relation = { type = dillen.country.in_faction direction = outgoing } relation = { type = dillen.country.in_faction direction = incoming } } name = ally where = { and = { predicate = { compare = { left = { scope_value = ally } op = ne right = { scope_value = actor } } } predicate = { compare = { left = { input = kind } op = eq right = guarantee } } predicate = { exists = { scope = { root = named context = actor steps = { relation = { type = dillen.country.in_faction direction = outgoing } } name = faction where = { and = { predicate = { compare = { left = { input = kind } op = eq right = guarantee } } predicate = { count = { scope = { root = entity_type type = dillen.world.state name = realm } minimum = 1 maximum = 1 } } predicate = { count = { scope = { root = entity_type type = dillen.diplomacy.dispatch_pair name = channel where = { and = { predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.dispatch_window name = sender context = channel } } op = eq right = { scope_value = actor } } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.dispatch_window name = receiver context = channel } } op = eq right = { scope_value = peer } } } } } } minimum = 1 maximum = 1 } } predicate = { count = { scope = { root = named context = actor steps = { relation = { type = dillen.country.in_faction direction = outgoing } } name = own_faction } minimum = 1 maximum = 1 } } predicate = { compare = { left = { context_condition = { namespace = dillen.diplomacy.pact identity = guarantee predicate = faction_wide subject = { scope_value = actor } roles = { recipient = { scope_value = peer } world = { aggregate = { scope = { root = entity_type type = dillen.world.state name = realm } reduce = require_one missing = fault value = { scope_value = realm } } } outward = { aggregate = { scope = { root = entity_type type = dillen.diplomacy.dispatch_pair name = channel where = { and = { predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.dispatch_window name = sender context = channel } } op = eq right = { scope_value = actor } } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.dispatch_window name = receiver context = channel } } op = eq right = { scope_value = peer } } } } } } reduce = require_one missing = fault value = { scope_value = channel } } } } } } op = eq right = yes } } } } } } } } } } reduce = collect missing = fault value = { object = {
+                    field = { name = key value = { scope_value = ally } }
+                    field = { name = slot value = co_guarantor }
+                    field = { name = entity value = { scope_value = ally } }
+                    field = { name = tag value = "" }
+                } } } }
+            } } }
+                scope = { root = collection name = entry collection = { object_get = { object = { scope_value = pack } key = value value_kind = list } } }
+            }
+            expression = { object_get = { object = { scope_value = entry } key = value value_kind = object } }
+        }
+    }
+    content = {
+        role = { query = diplomacy.assembly.selection name = selected_country source = selected }
+        input = { query = diplomacy.assembly.selection name = relation_choice data = dip.relation.choice }
+        projection = { query = diplomacy.assembly.selection rows = results
+            field = { name = id path = id }
+            field = { name = tag path = tag }
+            field = { name = relation_choice path = relation_choice }
+            field = { name = player_tag path = player_tag }
+        }
+        input = { query = diplomacy.dialog.panel_player name = panel data = app.panel }
+        projection = { query = diplomacy.dialog.panel_player rows = results }
+        input = { query = diplomacy.dialog.targets name = panel data = app.panel }
+        input = { query = diplomacy.dialog.targets name = countries list = diplomacy.countries.all }
+        projection = { query = diplomacy.dialog.targets rows = results row_key = country }
+        input = { query = diplomacy.dialog.offer_roles name = kind data = dip.offer.kind }
+        input = { query = diplomacy.dialog.offer_roles name = mode data = dip.offer.mode }
+        input = { query = diplomacy.dialog.offer_roles name = source data = dip.offer.source }
+        role = { query = diplomacy.dialog.offer_roles name = peer source = selected }
+        projection = { query = diplomacy.dialog.offer_roles rows = results row_key = key }
+    }
+}

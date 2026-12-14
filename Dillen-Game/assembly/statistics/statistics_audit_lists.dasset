@@ -1,0 +1,14 @@
+presentation_asset = {
+    name = dillen.assembly.statistics.audit_lists
+    kind = gui_list_binding
+    content = {
+        view = { name = statistics.audit.country_index source = statistics.audit.country_raw
+            group = { field = identity_name ordinal = identity_ordinal include = identity_valid normalized = normalized_name case = upper }
+            group = { field = category ordinal = audit_order }
+        }
+        view = { name = statistics.audit.province_index source = statistics.audit.province_raw
+            group = { field = identity_name ordinal = identity_ordinal include = identity_valid normalized = normalized_name  }
+            group = { field = category ordinal = audit_order }
+        }
+    }
+}

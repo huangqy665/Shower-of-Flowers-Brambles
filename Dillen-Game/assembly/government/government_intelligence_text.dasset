@@ -1,0 +1,141 @@
+presentation_asset = {
+    name = dillen.assembly.government.intelligence_text
+    kind = gui_text_binding
+    content = {
+        format = { name = gov.missing_weight source = gov.zero list = our_spy_missions variant = { condition = yes text = "—" } }
+        format = { name = gov.missing_weight source = gov.zero list = spy_missions variant = { condition = yes text = "—" } }
+        format = { name = gov.intel_row_level source = gov.level_milli list = country_listbox divisor = 1000 notation = general precision = 5 variant = { condition = "gov.level_milli < 0" text = "—" } }
+        format = { name = gov.intel_row_covert source = gov.covert_ops_milli list = country_listbox divisor = 1000 precision = 0 rounding = truncate variant = { condition = "gov.covert_ops_milli < 0" text = "—" } }
+        format = { name = gov.intel_row_threat source = gov.threat_value list = country_listbox precision = 1 variant = { condition = "gov.has_threat == 0" text = "—" } }
+        format = { name = gov.intel_free_value source = gov.free_raw precision = 0 rounding = truncate }
+        format = { name = gov.intel_free source = gov.zero prefix_source = gov.intel_free_value variant = { condition = "!gov.intel_free_value.available" text = "—" prefix = "" } variant = { condition = yes text = "" } }
+        format = { name = gov.intel_home_value source = gov.home_raw precision = 0 rounding = truncate }
+        format = { name = gov.intel_home source = gov.zero prefix_source = gov.intel_home_value variant = { condition = "!gov.intel_home_value.available" text = "—" prefix = "" } variant = { condition = yes text = "" } }
+        format = { name = gov.intel_foreign_value source = gov.intel_abroad precision = 0 }
+        format = { name = gov.intel_foreign source = gov.zero prefix_source = gov.intel_foreign_value variant = { condition = "!gov.intel_foreign_value.available" text = "—" prefix = "" } variant = { condition = yes text = "" } }
+        format = { name = gov.intel_caught_value source = gov.intel_spies_caught precision = 0 }
+        format = { name = gov.intel_caught source = gov.zero prefix_source = gov.intel_caught_value variant = { condition = "!gov.intel_caught_value.available" text = "—" prefix = "" } variant = { condition = yes text = "" } }
+        format = { name = gov.intel_partisan_value source = gov.intel_partisan_efficiency_milli divisor = 1000 notation = general precision = 6 variant = { condition = "gov.intel_partisan_efficiency_milli > 50000" prefix = "§R" suffix = "§W" } variant = { condition = "gov.intel_partisan_efficiency_milli > 0" prefix = "§Y" suffix = "§W" } }
+        format = { name = gov.intel_partisan source = gov.zero prefix_source = gov.intel_partisan_value variant = { condition = "!gov.intel_partisan_value.available" text = "—" prefix = "" } variant = { condition = yes text = "" } }
+        format = { name = gov.intel_neutrality_value source = gov.intel_neutrality precision = 0 rounding = nearest }
+        format = {
+            name = gov.intel_neutrality_text source = gov.zero prefix_source = gov.intel_neutrality_value suffix_source = gov.neutrality_raw
+            variant = { condition = "gov.intel_neutrality.available" text = "" suffix = "" }
+            variant = { condition = "gov.neutrality_raw.available" text = "" prefix = "" }
+            variant = { condition = yes text = "—" prefix = "" suffix = "" }
+        }
+        format = { name = gov.intel_chosen_value source = gov.intel.level_milli divisor = 1000 precision = 0 rounding = truncate variant = { condition = "gov.intel.level_milli < 0" text = "—" } }
+        format = { name = gov.intel_chosen source = gov.zero prefix_source = gov.intel_chosen_value variant = { condition = "!gov.intel_chosen_value.available" text = "—" prefix = "" } variant = { condition = yes text = "" } }
+        format = { name = gov.intel_covert_value source = gov.intel.covert_ops_milli divisor = 1000 precision = 0 rounding = truncate variant = { condition = "gov.intel.covert_ops_milli < 0" text = "—" } }
+        format = { name = gov.intel_covert source = gov.zero prefix_source = gov.intel_covert_value variant = { condition = "!gov.intel_covert_value.available" text = "—" prefix = "" } variant = { condition = yes text = "" } }
+        format = {
+            name = gov.intel_mask source = gov.zero
+            variant = { condition = "!gov.intel.available" text = "—" }
+            variant = { condition = "gov.intel.level_milli < 0" text = "—" }
+            variant = { condition = "gov.intel.level_milli < 1000" text = "?" }
+            variant = { condition = yes text = "—" }
+        }
+        format = {
+            name = gov.intel_ic_mask source = gov.zero
+            variant = { condition = "!gov.intel.available" text = "—" }
+            variant = { condition = "gov.intel.level_milli < 0" text = "—" }
+            variant = { condition = "gov.intel.level_milli < 1000" text = "?/?/?" }
+            variant = { condition = yes text = "—" }
+        }
+        format = { name = gov.intel_ic_wasted source = gov.intel_ic.wasted precision = 0 rounding = truncate }
+        format = { name = gov.intel_ic_base source = gov.intel_ic.base precision = 0 rounding = truncate }
+        format = { name = gov.intel_ic_total source = gov.intel_ic.total precision = 0 rounding = truncate }
+        join = { name = gov.intel_ic_value separator = "/" part = { source = gov.intel_ic_wasted } part = { source = gov.intel_ic_base } part = { source = gov.intel_ic_total } }
+        format = { name = gov.intel_ic_text source = gov.zero prefix_source = gov.intel_ic_value suffix_source = gov.intel_ic_mask variant = { condition = "!gov.intel_ic_value.available" text = "" prefix = "" } variant = { condition = yes text = "" suffix = "" } }
+        format = { name = gov.intel_counter_intel_value source = gov.intel_estimate.counter_intel divisor = 1000 precision = 0 variant = { condition = "gov.intel_estimate.counter_intel < 0" text = "—" } }
+        format = { name = gov.intel_counter_intel source = gov.zero prefix_source = gov.intel_counter_intel_value suffix_source = gov.intel_mask variant = { condition = "!gov.intel_counter_intel_value.available" text = "" prefix = "" } variant = { condition = yes text = "" suffix = "" } }
+        format = { name = gov.intel_dissent_value source = gov.intel_estimate.dissent divisor = 1000 precision = 2 variant = { condition = "gov.intel_estimate.dissent < 0" text = "—" } }
+        format = { name = gov.intel_dissent source = gov.zero prefix_source = gov.intel_dissent_value suffix_source = gov.intel_mask variant = { condition = "!gov.intel_dissent_value.available" text = "" prefix = "" } variant = { condition = yes text = "" suffix = "" } }
+        format = { name = gov.intel_national_unity_value source = gov.intel_estimate.national_unity divisor = 1000 precision = 1 variant = { condition = "gov.intel_estimate.national_unity < 0" text = "—" } }
+        format = { name = gov.intel_national_unity source = gov.zero prefix_source = gov.intel_national_unity_value suffix_source = gov.intel_mask variant = { condition = "!gov.intel_national_unity_value.available" text = "" prefix = "" } variant = { condition = yes text = "" suffix = "" } }
+        format = { name = gov.intel_energy_value source = gov.intel_estimate.energy divisor = 1000 precision = 0 variant = { condition = "gov.intel_estimate.energy < 0" text = "—" } variant = { condition = "gov.intel_estimate.energy > 99999000" text = "" } }
+        format = { name = gov.intel_energy_large source = gov.intel_estimate.energy divisor = 1000000 precision = 0 suffix = "K" variant = { condition = "gov.intel_estimate.energy <= 99999000" text = "" suffix = "" } }
+        join = { name = gov.intel_energy_stock separator = "" part = { source = gov.intel_energy_value } part = { source = gov.intel_energy_large } }
+        format = { name = gov.intel_energy source = gov.zero prefix_source = gov.intel_energy_stock suffix_source = gov.intel_mask variant = { condition = "!gov.intel_energy_stock.available" text = "" prefix = "" } variant = { condition = yes text = "" suffix = "" } }
+        format = { name = gov.intel_metal_value source = gov.intel_estimate.metal divisor = 1000 precision = 0 variant = { condition = "gov.intel_estimate.metal < 0" text = "—" } variant = { condition = "gov.intel_estimate.metal > 99999000" text = "" } }
+        format = { name = gov.intel_metal_large source = gov.intel_estimate.metal divisor = 1000000 precision = 0 suffix = "K" variant = { condition = "gov.intel_estimate.metal <= 99999000" text = "" suffix = "" } }
+        join = { name = gov.intel_metal_stock separator = "" part = { source = gov.intel_metal_value } part = { source = gov.intel_metal_large } }
+        format = { name = gov.intel_metal source = gov.zero prefix_source = gov.intel_metal_stock suffix_source = gov.intel_mask variant = { condition = "!gov.intel_metal_stock.available" text = "" prefix = "" } variant = { condition = yes text = "" suffix = "" } }
+        format = { name = gov.intel_raremat_value source = gov.intel_estimate.raremat divisor = 1000 precision = 0 variant = { condition = "gov.intel_estimate.raremat < 0" text = "—" } variant = { condition = "gov.intel_estimate.raremat > 99999000" text = "" } }
+        format = { name = gov.intel_raremat_large source = gov.intel_estimate.raremat divisor = 1000000 precision = 0 suffix = "K" variant = { condition = "gov.intel_estimate.raremat <= 99999000" text = "" suffix = "" } }
+        join = { name = gov.intel_raremat_stock separator = "" part = { source = gov.intel_raremat_value } part = { source = gov.intel_raremat_large } }
+        format = { name = gov.intel_raremat source = gov.zero prefix_source = gov.intel_raremat_stock suffix_source = gov.intel_mask variant = { condition = "!gov.intel_raremat_stock.available" text = "" prefix = "" } variant = { condition = yes text = "" suffix = "" } }
+        format = { name = gov.intel_oil_value source = gov.intel_estimate.oil divisor = 1000 precision = 0 variant = { condition = "gov.intel_estimate.oil < 0" text = "—" } variant = { condition = "gov.intel_estimate.oil > 99999000" text = "" } }
+        format = { name = gov.intel_oil_large source = gov.intel_estimate.oil divisor = 1000000 precision = 0 suffix = "K" variant = { condition = "gov.intel_estimate.oil <= 99999000" text = "" suffix = "" } }
+        join = { name = gov.intel_oil_stock separator = "" part = { source = gov.intel_oil_value } part = { source = gov.intel_oil_large } }
+        format = { name = gov.intel_oil source = gov.zero prefix_source = gov.intel_oil_stock suffix_source = gov.intel_mask variant = { condition = "!gov.intel_oil_stock.available" text = "" prefix = "" } variant = { condition = yes text = "" suffix = "" } }
+        format = { name = gov.intel_supplies_value source = gov.intel_estimate.supplies divisor = 1000 precision = 0 variant = { condition = "gov.intel_estimate.supplies < 0" text = "—" } variant = { condition = "gov.intel_estimate.supplies > 99999000" text = "" } }
+        format = { name = gov.intel_supplies_large source = gov.intel_estimate.supplies divisor = 1000000 precision = 0 suffix = "K" variant = { condition = "gov.intel_estimate.supplies <= 99999000" text = "" suffix = "" } }
+        join = { name = gov.intel_supplies_stock separator = "" part = { source = gov.intel_supplies_value } part = { source = gov.intel_supplies_large } }
+        format = { name = gov.intel_supplies source = gov.zero prefix_source = gov.intel_supplies_stock suffix_source = gov.intel_mask variant = { condition = "!gov.intel_supplies_stock.available" text = "" prefix = "" } variant = { condition = yes text = "" suffix = "" } }
+        format = { name = gov.intel_fuel_value source = gov.intel_estimate.fuel divisor = 1000 precision = 0 variant = { condition = "gov.intel_estimate.fuel < 0" text = "—" } variant = { condition = "gov.intel_estimate.fuel > 99999000" text = "" } }
+        format = { name = gov.intel_fuel_large source = gov.intel_estimate.fuel divisor = 1000000 precision = 0 suffix = "K" variant = { condition = "gov.intel_estimate.fuel <= 99999000" text = "" suffix = "" } }
+        join = { name = gov.intel_fuel_stock separator = "" part = { source = gov.intel_fuel_value } part = { source = gov.intel_fuel_large } }
+        format = { name = gov.intel_fuel source = gov.zero prefix_source = gov.intel_fuel_stock suffix_source = gov.intel_mask variant = { condition = "!gov.intel_fuel_stock.available" text = "" prefix = "" } variant = { condition = yes text = "" suffix = "" } }
+        format = { name = gov.intel_money_value source = gov.intel_estimate.money divisor = 1000 precision = 0 variant = { condition = "gov.intel_estimate.money < 0" text = "—" } variant = { condition = "gov.intel_estimate.money > 99999000" text = "" } }
+        format = { name = gov.intel_money_large source = gov.intel_estimate.money divisor = 1000000 precision = 0 suffix = "K" variant = { condition = "gov.intel_estimate.money <= 99999000" text = "" suffix = "" } }
+        join = { name = gov.intel_money_stock separator = "" part = { source = gov.intel_money_value } part = { source = gov.intel_money_large } }
+        format = { name = gov.intel_money source = gov.zero prefix_source = gov.intel_money_stock suffix_source = gov.intel_mask variant = { condition = "!gov.intel_money_stock.available" text = "" prefix = "" } variant = { condition = yes text = "" suffix = "" } }
+        format = { name = gov.intel_manpower_value source = gov.intel_estimate.manpower divisor = 1000 precision = 0 variant = { condition = "gov.intel_estimate.manpower < 0" text = "—" } }
+        format = { name = gov.intel_manpower source = gov.zero prefix_source = gov.intel_manpower_value suffix_source = gov.intel_mask variant = { condition = "!gov.intel_manpower_value.available" text = "" prefix = "" } variant = { condition = yes text = "" suffix = "" } }
+        format = { name = gov.intel_diplomacy_value source = gov.intel_estimate.diplomacy divisor = 1000 precision = 0 variant = { condition = "gov.intel_estimate.diplomacy < 0" text = "—" } }
+        format = { name = gov.intel_diplomacy source = gov.zero prefix_source = gov.intel_diplomacy_value suffix_source = gov.intel_mask variant = { condition = "!gov.intel_diplomacy_value.available" text = "" prefix = "" } variant = { condition = yes text = "" suffix = "" } }
+        format = { name = gov.intel_espionage_value source = gov.intel_estimate.espionage divisor = 1000 precision = 0 rounding = truncate variant = { condition = "gov.intel_estimate.espionage < 0" text = "—" } }
+        format = { name = gov.intel_espionage source = gov.zero prefix_source = gov.intel_espionage_value suffix_source = gov.intel_mask variant = { condition = "!gov.intel_espionage_value.available" text = "" prefix = "" } variant = { condition = yes text = "" suffix = "" } }
+        format = { name = gov.intel_leadership_value source = gov.intel_estimate.leadership divisor = 1000 notation = general precision = 6 variant = { condition = "gov.intel_estimate.leadership < 0" text = "—" } }
+        format = { name = gov.intel_leadership source = gov.zero prefix_source = gov.intel_leadership_value suffix_source = gov.intel_mask variant = { condition = "!gov.intel_leadership_value.available" text = "" prefix = "" } variant = { condition = yes text = "" suffix = "" } }
+        text = { name = gov.intel_research_name list = gov.intel_research key_source = gov.name_key key_echo_missing = yes }
+        format = { name = gov.intel_research_amount list = gov.intel_research source = gov.reading_milli divisor = 1000 notation = general precision = 6 prefix = " (" suffix = ")" variant = { condition = "gov.section == 0" suffix = "%)" } }
+        join = { name = gov.intel_research_line list = gov.intel_research separator = "" part = { source = gov.intel_research_name } part = { source = gov.intel_research_amount } }
+        text = { name = gov.intel_estimate_delay key = ESP_ESTIMATE_RES_DELAY }
+        text = { name = gov.intel_ic_item key = MODIFIER_IC }
+        text = { name = gov.intel_ic_explanation key = ESP_ESTIMATE_RES token = { name = NUM source = gov.intel_ic_text } token = { name = ITEM source = gov.intel_ic_item } }
+        join = { name = gov.intel_ic_tooltip separator = "\n" part = { source = gov.intel_ic_explanation } part = { source = gov.intel_estimate_delay } }
+        text = { name = gov.intel_dissent_item key = DISSENT_IRO }
+        text = { name = gov.intel_dissent_explanation key = ESP_ESTIMATE_RES token = { name = NUM source = gov.intel_dissent } token = { name = ITEM source = gov.intel_dissent_item } }
+        join = { name = gov.intel_dissent_tooltip separator = "\n" part = { source = gov.intel_dissent_explanation } part = { source = gov.intel_estimate_delay } }
+        text = { name = gov.intel_national_unity_item key = ESP_NATIONAL_UNITY }
+        text = { name = gov.intel_national_unity_explanation key = ESP_ESTIMATE_RES token = { name = NUM source = gov.intel_national_unity } token = { name = ITEM source = gov.intel_national_unity_item } }
+        join = { name = gov.intel_national_unity_tooltip separator = "\n" part = { source = gov.intel_national_unity_explanation } part = { source = gov.intel_estimate_delay } }
+        text = { name = gov.intel_energy_item key = ENERGY_IRO }
+        text = { name = gov.intel_energy_explanation key = ESP_ESTIMATE_RES token = { name = NUM source = gov.intel_energy } token = { name = ITEM source = gov.intel_energy_item } }
+        join = { name = gov.intel_energy_tooltip separator = "\n" part = { source = gov.intel_energy_explanation } part = { source = gov.intel_estimate_delay } }
+        text = { name = gov.intel_metal_item key = METAL_IRO }
+        text = { name = gov.intel_metal_explanation key = ESP_ESTIMATE_RES token = { name = NUM source = gov.intel_metal } token = { name = ITEM source = gov.intel_metal_item } }
+        join = { name = gov.intel_metal_tooltip separator = "\n" part = { source = gov.intel_metal_explanation } part = { source = gov.intel_estimate_delay } }
+        text = { name = gov.intel_raremat_item key = RAREMAT_IRO }
+        text = { name = gov.intel_raremat_explanation key = ESP_ESTIMATE_RES token = { name = NUM source = gov.intel_raremat } token = { name = ITEM source = gov.intel_raremat_item } }
+        join = { name = gov.intel_raremat_tooltip separator = "\n" part = { source = gov.intel_raremat_explanation } part = { source = gov.intel_estimate_delay } }
+        text = { name = gov.intel_oil_item key = CRUDE_OIL_IRO }
+        text = { name = gov.intel_oil_explanation key = ESP_ESTIMATE_RES token = { name = NUM source = gov.intel_oil } token = { name = ITEM source = gov.intel_oil_item } }
+        join = { name = gov.intel_oil_tooltip separator = "\n" part = { source = gov.intel_oil_explanation } part = { source = gov.intel_estimate_delay } }
+        text = { name = gov.intel_supplies_item key = SUPPLIES_IRO }
+        text = { name = gov.intel_supplies_explanation key = ESP_ESTIMATE_RES token = { name = NUM source = gov.intel_supplies } token = { name = ITEM source = gov.intel_supplies_item } }
+        join = { name = gov.intel_supplies_tooltip separator = "\n" part = { source = gov.intel_supplies_explanation } part = { source = gov.intel_estimate_delay } }
+        text = { name = gov.intel_fuel_item key = FUEL_IRO }
+        text = { name = gov.intel_fuel_explanation key = ESP_ESTIMATE_RES token = { name = NUM source = gov.intel_fuel } token = { name = ITEM source = gov.intel_fuel_item } }
+        join = { name = gov.intel_fuel_tooltip separator = "\n" part = { source = gov.intel_fuel_explanation } part = { source = gov.intel_estimate_delay } }
+        text = { name = gov.intel_money_item key = MONEY_IRO }
+        text = { name = gov.intel_money_explanation key = ESP_ESTIMATE_RES token = { name = NUM source = gov.intel_money } token = { name = ITEM source = gov.intel_money_item } }
+        join = { name = gov.intel_money_tooltip separator = "\n" part = { source = gov.intel_money_explanation } part = { source = gov.intel_estimate_delay } }
+        text = { name = gov.intel_manpower_item key = MANPOWER_IRO }
+        text = { name = gov.intel_manpower_explanation key = ESP_ESTIMATE_RES token = { name = NUM source = gov.intel_manpower } token = { name = ITEM source = gov.intel_manpower_item } }
+        join = { name = gov.intel_manpower_tooltip separator = "\n" part = { source = gov.intel_manpower_explanation } part = { source = gov.intel_estimate_delay } }
+        text = { name = gov.intel_diplomacy_item key = DISTRIBUTE_DIPLOMACY }
+        text = { name = gov.intel_diplomacy_explanation key = ESP_ESTIMATE_RES token = { name = NUM source = gov.intel_diplomacy } token = { name = ITEM source = gov.intel_diplomacy_item } }
+        join = { name = gov.intel_diplomacy_tooltip separator = "\n" part = { source = gov.intel_diplomacy_explanation } part = { source = gov.intel_estimate_delay } }
+        text = { name = gov.intel_espionage_item key = DISTRIBUTE_ESPIONAGE }
+        text = { name = gov.intel_espionage_explanation key = ESP_ESTIMATE_RES token = { name = NUM source = gov.intel_espionage } token = { name = ITEM source = gov.intel_espionage_item } }
+        join = { name = gov.intel_espionage_tooltip separator = "\n" part = { source = gov.intel_espionage_explanation } part = { source = gov.intel_estimate_delay } }
+        text = { name = gov.intel_leadership_item key = PV_LEADERSHIP }
+        text = { name = gov.intel_leadership_explanation key = ESP_ESTIMATE_RES token = { name = NUM source = gov.intel_leadership } token = { name = ITEM source = gov.intel_leadership_item } }
+        join = { name = gov.intel_leadership_tooltip separator = "\n" part = { source = gov.intel_leadership_explanation } part = { source = gov.intel_estimate_delay } }
+        text = { name = gov.intel_counter_title key = SPYMISSION_COUNTER_ESPIONAGE_TITLE }
+        join = { name = gov.intel_counter_text separator = ": " part = { source = gov.intel_counter_title } part = { source = gov.intel_counter_intel } }
+    }
+}

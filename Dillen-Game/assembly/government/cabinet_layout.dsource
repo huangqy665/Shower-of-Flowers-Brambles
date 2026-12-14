@@ -1,0 +1,562 @@
+source_layout = {
+    binding = {
+        name = game.assembly.cabinet
+        pattern = cabinet_commands.txt
+        content_type = game.assembly.cabinet mode = document text_encoding = UTF-8
+        interaction = {
+            namespace = dillen.assembly.cabinet item_path = cabinet_phase identity = field:id subject_type = dillen.country
+            predicate = trigger commit_predicate = trigger unguarded_invocation_field = invoke unguarded_invocation_value = explicit effect = effect
+        }
+        operator = {
+            name = allot_seats role = effect argument_type = boolean
+            body = {
+                scope = { root = current name = country required_entity_type = dillen.country }
+                trigger = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = popularity } } op = eq right = yes } }
+                sequence = {
+                    effect_block = {
+                        scope = { root = collection name = previous_pool collection = { list = { item = { field = { source = component component = dillen.country.political_pools name = work context = country } } } } }
+                        sequence = {
+                            set_component_field = { target = country component = dillen.country.political_pools field = work value = { object = { field = { name = count value = { aggregate = { scope = { root = static_definition_type definition_type = dillen.government_position.definition } reduce = count missing = skip } } } } } }
+                            set_component_field = { target = country component = dillen.country.political_pools field = work value = { object_set = { object = { field = { source = component component = dillen.country.political_pools name = work context = country } } key = support value = { aggregate = { scope = { root = collection name = seat_party collection = { list = {
+                                item = { constant = { reference = { type = dillen.ideology.definition name = dillen.ideology.national_socialist } } }
+                                item = { constant = { reference = { type = dillen.ideology.definition name = dillen.ideology.fascistic } } }
+                                item = { constant = { reference = { type = dillen.ideology.definition name = dillen.ideology.paternal_autocrat } } }
+                                item = { constant = { reference = { type = dillen.ideology.definition name = dillen.ideology.social_conservative } } }
+                                item = { constant = { reference = { type = dillen.ideology.definition name = dillen.ideology.market_liberal } } }
+                                item = { constant = { reference = { type = dillen.ideology.definition name = dillen.ideology.social_liberal } } }
+                                item = { constant = { reference = { type = dillen.ideology.definition name = dillen.ideology.social_democrat } } }
+                                item = { constant = { reference = { type = dillen.ideology.definition name = dillen.ideology.left_wing_radical } } }
+                                item = { constant = { reference = { type = dillen.ideology.definition name = dillen.ideology.leninist } } }
+                                item = { constant = { reference = { type = dillen.ideology.definition name = dillen.ideology.stalinist } } }
+                            } } } reduce = collect missing = fault value = { object = { field = { name = key value = { field = { source = static_definition name = source_key target = { object_get = { object = { scope_value = seat_party } key = value value_kind = reference reference_kind = static_definition reference_type = dillen.ideology.definition } } } } } field = { name = support value = { floor = { binary = { left = { binary = { left = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = popularity value_kind = object default = { object = {} } } } key = { field = { source = static_definition name = source_key target = { object_get = { object = { scope_value = seat_party } key = value value_kind = reference reference_kind = static_definition reference_type = dillen.ideology.definition } } } } value_kind = decimal default = 0.0 } } op = max right = 0.0 } } op = mul right = 1000.0 } } } } } } } } } } }
+                            set_component_field = { target = country component = dillen.country.political_pools field = work value = { object_set = { object = { field = { source = component component = dillen.country.political_pools name = work context = country } } key = total value = { aggregate = { scope = { root = collection name = ballots collection = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = work context = country } } key = support value_kind = list } } } reduce = sum missing = skip value = { object_get = { object = { object_get = { object = { scope_value = ballots } key = value value_kind = object } } key = support value_kind = integer } } } } } } }
+                            set_component_field = { target = country component = dillen.country.political_pools field = work value = { object_set = { object = { field = { source = component component = dillen.country.political_pools name = work context = country } } key = eligible value = { aggregate = { scope = { root = collection name = ballots collection = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = work context = country } } key = support value_kind = list } } where = { compare = { left = { integer_quotient = { left = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = ballots } key = value value_kind = object } } key = support value_kind = integer } } op = mul right = 1000 } } right = { binary = { left = 1 op = max right = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = work context = country } } key = total value_kind = integer } } } } } } op = gte right = 100 } } } reduce = collect missing = fault value = { object = { field = { name = key value = { object_get = { object = { object_get = { object = { scope_value = ballots } key = value value_kind = object } } key = key value_kind = string } } } field = { name = weight value = { integer_quotient = { left = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = ballots } key = value value_kind = object } } key = support value_kind = integer } } op = mul right = 1000 } } right = { binary = { left = 1 op = max right = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = work context = country } } key = total value_kind = integer } } } } } } } } } } } } } }
+                            set_component_field = { target = country component = dillen.country.political_pools field = work value = { object_set = { object = { field = { source = component component = dillen.country.political_pools name = work context = country } } key = admitted value = { aggregate = { scope = { root = collection name = nomination collection = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = work context = country } } key = eligible value_kind = list } } } reduce = sum missing = skip value = { object_get = { object = { object_get = { object = { scope_value = nomination } key = value value_kind = object } } key = weight value_kind = integer } } } } } } }
+                            set_component_field = { target = country component = dillen.country.political_values field = values value = { object_set = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = cabinet_seats value = { object = {} } } } }
+                            effect_block = {
+                                scope = { root = named context = country }
+                                trigger = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = work context = country } } key = admitted value_kind = integer } } op = gt right = 0 } }
+                                sequence = {
+                                    set_component_field = { target = country component = dillen.country.political_pools field = work value = { object_set = { object = { field = { source = component component = dillen.country.political_pools name = work context = country } } key = quotas value = { aggregate = { scope = { root = collection name = nomination collection = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = work context = country } } key = eligible value_kind = list } } } reduce = collect missing = fault value = { object = { field = { name = key value = { object_get = { object = { object_get = { object = { scope_value = nomination } key = value value_kind = object } } key = key value_kind = string } } } field = { name = quota value = { binary = { left = { integer_quotient = { left = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = nomination } key = value value_kind = object } } key = weight value_kind = integer } } op = mul right = 1000 } } right = { binary = { left = 1 op = max right = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = work context = country } } key = admitted value_kind = integer } } } } } } op = mul right = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = work context = country } } key = count value_kind = integer } } } } } } } } } } } }
+                                    set_component_field = { target = country component = dillen.country.political_pools field = work value = { object_set = { object = { field = { source = component component = dillen.country.political_pools name = work context = country } } key = requests value = { aggregate = { scope = { root = collection name = want collection = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = work context = country } } key = quotas value_kind = list } } } reduce = collect missing = fault value = { object = { field = { name = key value = { object_get = { object = { object_get = { object = { scope_value = want } key = value value_kind = object } } key = key value_kind = string } } } field = { name = order value = { object_get = { object = { scope_value = want } key = key value_kind = integer } } } field = { name = wanted value = { integer_quotient = { left = { binary = { left = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = want } key = value value_kind = object } } key = quota value_kind = integer } } op = add right = 499 } } op = add right = { binary = { left = { integer_quotient = { left = { object_get = { object = { object_get = { object = { scope_value = want } key = value value_kind = object } } key = quota value_kind = integer } } right = 1000 } } op = sub right = { binary = { left = 2 op = mul right = { integer_quotient = { left = { integer_quotient = { left = { object_get = { object = { object_get = { object = { scope_value = want } key = value value_kind = object } } key = quota value_kind = integer } } right = 1000 } } right = 2 } } } } } } } } right = 1000 } } } } } } } } } }
+                                    effect_block = {
+                                        scope = { root = collection name = allocated collection = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = work context = country } } key = requests value_kind = list } } }
+                                        sequence = {
+                                            set_component_field = { target = country component = dillen.country.political_values field = values value = { object_set = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = cabinet_seats value = { object_set = { object = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = cabinet_seats value_kind = object } } key = { object_get = { object = { object_get = { object = { scope_value = allocated } key = value value_kind = object } } key = key value_kind = string } } value = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = allocated } key = value value_kind = object } } key = wanted value_kind = integer } } op = min right = { binary = { left = 0 op = max right = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = work context = country } } key = count value_kind = integer } } op = sub right = { aggregate = { scope = { root = collection name = earlier collection = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = work context = country } } key = requests value_kind = list } } where = { or = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = earlier } key = value value_kind = object } } key = wanted value_kind = integer } } op = gt right = { object_get = { object = { object_get = { object = { scope_value = allocated } key = value value_kind = object } } key = wanted value_kind = integer } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = earlier } key = value value_kind = object } } key = wanted value_kind = integer } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = allocated } key = value value_kind = object } } key = wanted value_kind = integer } } } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = earlier } key = value value_kind = object } } key = order value_kind = integer } } op = lt right = { object_get = { object = { object_get = { object = { scope_value = allocated } key = value value_kind = object } } key = order value_kind = integer } } } } } } } } } reduce = sum missing = skip value = { object_get = { object = { object_get = { object = { scope_value = earlier } key = value value_kind = object } } key = wanted value_kind = integer } } } } } } } } } } } } } } }
+                                        }
+                                    }
+                                }
+                            }
+                            set_component_field = { target = country component = dillen.country.political_values field = values value = { object_set = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = cabinet_popularity value = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = popularity value_kind = object default = { object = {} } } } } } }
+                            set_component_field = { target = country component = dillen.country.political_pools field = work value = { object_get = { object = { scope_value = previous_pool } key = value value_kind = object } } }
+                        }
+                    }
+                }
+            }
+        }
+        operator = {
+            name = fill_ministries role = effect argument_type = boolean
+            body = {
+                scope = { root = current name = country required_entity_type = dillen.country }
+                sequence = {
+                    effect_block = {
+                        scope = { root = collection name = saved_pool collection = { list = { item = { field = { source = component component = dillen.country.political_pools name = work context = country } } } } }
+                        sequence = {
+                            set_component_field = { target = country component = dillen.country.political_pools field = work value = { object = { field = { name = picks value = { object = {} } } } } }
+                            effect_block = {
+                                scope = { root = static_definition_type definition_type = dillen.cabinet.roster name = roster filters = { compare = { left = { field = { source = static_definition name = source_file context = roster } } op = eq right = { field = { source = static_definition name = source_file target = { object_get = { object = { object = { field = { name = definition value = { field = { source = component component = dillen.source.static_profile name = definition context = country } } } } } key = definition value_kind = reference reference_kind = static_definition reference_type = dillen.country.definition } } } } } } }
+                                sequence = {
+                                    effect_block = {
+                                        scope = { root = collection name = minister_id collection = { field = { source = static_definition name = ministers context = roster } } }
+                                        trigger = { not = { predicate = { exists = {
+                                            scope = { root = collection name = removed_id collection = { field = { source = component component = dillen.country.political_pools name = removed_ministers context = country } } }
+                                            predicate = { compare = { left = { object_get = { object = { scope_value = removed_id } key = value value_kind = integer } } op = eq right = { object_get = { object = { scope_value = minister_id } key = value value_kind = integer } } } }
+                                        } } } }
+                                        sequence = {
+                                            effect_block = {
+                                                scope = { root = entity_type type = dillen.person name = nominee filters = { compare = { left = { field = { source = component component = dillen.person.identity name = source_id context = nominee } } op = eq right = { object_get = { object = { scope_value = minister_id } key = value value_kind = integer } } } } }
+                                                trigger = { compare = { left = { calendar_date = { units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } value = { field = { source = static_definition name = start_date target = { object_get = { object = { object = { field = { name = definition value = { field = { source = component component = dillen.source.static_profile name = definition context = nominee } } } } } key = definition value_kind = reference reference_kind = static_definition reference_type = dillen.person.minister_definition } } } } } } op = lte right = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = cabinet_clock } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = cabinet_clock } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = cabinet_clock } } } } } }
+                                                sequence = {
+                                                    set_component_field = { target = country component = dillen.country.political_pools field = work value = { object_set = { object = { field = { source = component component = dillen.country.political_pools name = work context = country } } key = rank value = 1 } } }
+                                                    effect_block = {
+                                                        scope = { root = named context = country }
+                                                        trigger = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = ruling_ideology } } op = eq right = yes } }
+                                                        sequence = {
+                                                            effect_block = {
+                                                                scope = { root = named context = country }
+                                                                trigger = { compare = { left = { field = { source = static_definition name = group target = { field = { source = static_definition name = ideology target = { object_get = { object = { object = { field = { name = definition value = { field = { source = component component = dillen.source.static_profile name = definition context = nominee } } } } } key = definition value_kind = reference reference_kind = static_definition reference_type = dillen.person.minister_definition } } } } } } op = eq right = { field = { source = static_definition name = group target = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = ruling_ideology value_kind = reference reference_kind = static_definition reference_type = dillen.ideology.definition default = { field = { source = static_definition name = ideology target = { object_get = { object = { object = { field = { name = definition value = { field = { source = component component = dillen.source.static_profile name = definition context = nominee } } } } } key = definition value_kind = reference reference_kind = static_definition reference_type = dillen.person.minister_definition } } } } } } } } } }
+                                                                sequence = {
+                                                                    set_component_field = { target = country component = dillen.country.political_pools field = work value = { object_set = { object = { field = { source = component component = dillen.country.political_pools name = work context = country } } key = rank value = 2 } } }
+                                                                }
+                                                            }
+                                                            effect_block = {
+                                                                scope = { root = named context = country }
+                                                                trigger = { compare = { left = { field = { source = static_definition name = ideology target = { object_get = { object = { object = { field = { name = definition value = { field = { source = component component = dillen.source.static_profile name = definition context = nominee } } } } } key = definition value_kind = reference reference_kind = static_definition reference_type = dillen.person.minister_definition } } } } op = eq right = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = ruling_ideology value_kind = reference reference_kind = static_definition reference_type = dillen.ideology.definition default = { field = { source = static_definition name = ideology target = { object_get = { object = { object = { field = { name = definition value = { field = { source = component component = dillen.source.static_profile name = definition context = nominee } } } } } key = definition value_kind = reference reference_kind = static_definition reference_type = dillen.person.minister_definition } } } } } } } }
+                                                                sequence = {
+                                                                    set_component_field = { target = country component = dillen.country.political_pools field = work value = { object_set = { object = { field = { source = component component = dillen.country.political_pools name = work context = country } } key = rank value = 3 } } }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                    effect_block = {
+                                                        scope = { root = static_definition_type definition_type = dillen.government_position.definition name = post }
+                                                        trigger = { and = { predicate = { compare = { left = { object_contains = { object = { definition_fields = { target = { object_get = { object = { object = { field = { name = definition value = { field = { source = component component = dillen.source.static_profile name = definition context = nominee } } } } } key = definition value_kind = reference reference_kind = static_definition reference_type = dillen.person.minister_definition } } key = { field = { source = static_definition name = source_key context = post } } numeric = preserve } } key = { field = { source = static_definition name = source_key context = post } } } } op = eq right = yes } } predicate = { or = { predicate = { compare = { left = "$argument" op = eq right = no } } predicate = { compare = { left = { object_get = { object = { definition_fields = { target = { scope_value = regime } key = { field = { source = static_definition name = source_key context = post } } numeric = preserve } } key = { field = { source = static_definition name = source_key context = post } } value_kind = boolean default = no } } op = eq right = yes } } } } predicate = { or = { predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = work context = country } } key = rank value_kind = integer } } op = gt right = { object_get = { object = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = work context = country } } key = picks value_kind = object } } key = { field = { source = static_definition name = source_key context = post } } value_kind = object default = { object = {} } } } key = rank value_kind = integer default = 0 } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = work context = country } } key = rank value_kind = integer } } op = eq right = 2 } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = work context = country } } key = picks value_kind = object } } key = { field = { source = static_definition name = source_key context = post } } value_kind = object default = { object = {} } } } key = rank value_kind = integer default = 0 } } op = eq right = 2 } } } } } } } }
+                                                        sequence = {
+                                                            set_component_field = { target = country component = dillen.country.political_pools field = work value = { object_set = { object = { field = { source = component component = dillen.country.political_pools name = work context = country } } key = picks value = { object_set = { object = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = work context = country } } key = picks value_kind = object } } key = { field = { source = static_definition name = source_key context = post } } value = { object = { field = { name = person value = { scope_value = nominee } } field = { name = rank value = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = work context = country } } key = rank value_kind = integer } } } } } } } } } }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            apply_effect = { library = game.assembly.cabinet operator = install_ministers target = country argument = yes }
+                            set_component_field = { target = country component = dillen.country.political_pools field = work value = { object_get = { object = { scope_value = saved_pool } key = value value_kind = object } } }
+                        }
+                    }
+                }
+            }
+        }
+        operator = {
+            name = install_ministers role = effect argument_type = boolean
+            body = {
+                scope = { root = current name = country required_entity_type = dillen.country }
+                sequence = {
+                    effect_block = {
+                        scope = { root = named context = country }
+                        trigger = { compare = { left = { object_contains = { object = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = work context = country } } key = picks value_kind = object } } key = head_of_state } } op = eq right = yes } }
+                        sequence = {
+                            effect_block = {
+                                scope = { root = graph name = appointed graph = { start = { object_get = { object = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = work context = country } } key = picks value_kind = object } } key = head_of_state value_kind = object default = { object = {} } } } key = person value_kind = reference reference_kind = entity reference_type = dillen.person } } from = previous_holder node_limit = 1 include_start = yes neighbors = { root = current where = { literal = no } } } }
+                                sequence = {
+                                    effect_block = {
+                                        scope = { root = named context = country name = holder steps = { relation = { type = dillen.country.head_of_state direction = outgoing } } }
+                                        trigger = { compare = { left = { scope_value = holder } op = ne right = { scope_value = appointed } } }
+                                        sequence = {
+                                            remove_relation = { relation = dillen.country.head_of_state source = country target = holder }
+                                        }
+                                    }
+                                    effect_block = {
+                                        scope = { root = named context = country }
+                                        trigger = { not = { predicate = { exists = { scope = { root = named context = country steps = { relation = { type = dillen.country.head_of_state direction = outgoing } } } } } } }
+                                        sequence = {
+                                            add_relation = { relation = dillen.country.head_of_state source = country target = appointed }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    effect_block = {
+                        scope = { root = named context = country }
+                        trigger = { compare = { left = { object_contains = { object = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = work context = country } } key = picks value_kind = object } } key = head_of_government } } op = eq right = yes } }
+                        sequence = {
+                            effect_block = {
+                                scope = { root = graph name = appointed graph = { start = { object_get = { object = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = work context = country } } key = picks value_kind = object } } key = head_of_government value_kind = object default = { object = {} } } } key = person value_kind = reference reference_kind = entity reference_type = dillen.person } } from = previous_holder node_limit = 1 include_start = yes neighbors = { root = current where = { literal = no } } } }
+                                sequence = {
+                                    effect_block = {
+                                        scope = { root = named context = country name = holder steps = { relation = { type = dillen.country.head_of_government direction = outgoing } } }
+                                        trigger = { compare = { left = { scope_value = holder } op = ne right = { scope_value = appointed } } }
+                                        sequence = {
+                                            remove_relation = { relation = dillen.country.head_of_government source = country target = holder }
+                                        }
+                                    }
+                                    effect_block = {
+                                        scope = { root = named context = country }
+                                        trigger = { not = { predicate = { exists = { scope = { root = named context = country steps = { relation = { type = dillen.country.head_of_government direction = outgoing } } } } } } }
+                                        sequence = {
+                                            add_relation = { relation = dillen.country.head_of_government source = country target = appointed }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    effect_block = {
+                        scope = { root = named context = country }
+                        trigger = { compare = { left = { object_contains = { object = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = work context = country } } key = picks value_kind = object } } key = foreign_minister } } op = eq right = yes } }
+                        sequence = {
+                            effect_block = {
+                                scope = { root = graph name = appointed graph = { start = { object_get = { object = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = work context = country } } key = picks value_kind = object } } key = foreign_minister value_kind = object default = { object = {} } } } key = person value_kind = reference reference_kind = entity reference_type = dillen.person } } from = previous_holder node_limit = 1 include_start = yes neighbors = { root = current where = { literal = no } } } }
+                                sequence = {
+                                    effect_block = {
+                                        scope = { root = named context = country name = holder steps = { relation = { type = dillen.country.foreign_minister direction = outgoing } } }
+                                        trigger = { compare = { left = { scope_value = holder } op = ne right = { scope_value = appointed } } }
+                                        sequence = {
+                                            remove_relation = { relation = dillen.country.foreign_minister source = country target = holder }
+                                        }
+                                    }
+                                    effect_block = {
+                                        scope = { root = named context = country }
+                                        trigger = { not = { predicate = { exists = { scope = { root = named context = country steps = { relation = { type = dillen.country.foreign_minister direction = outgoing } } } } } } }
+                                        sequence = {
+                                            add_relation = { relation = dillen.country.foreign_minister source = country target = appointed }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    effect_block = {
+                        scope = { root = named context = country }
+                        trigger = { compare = { left = { object_contains = { object = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = work context = country } } key = picks value_kind = object } } key = armament_minister } } op = eq right = yes } }
+                        sequence = {
+                            effect_block = {
+                                scope = { root = graph name = appointed graph = { start = { object_get = { object = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = work context = country } } key = picks value_kind = object } } key = armament_minister value_kind = object default = { object = {} } } } key = person value_kind = reference reference_kind = entity reference_type = dillen.person } } from = previous_holder node_limit = 1 include_start = yes neighbors = { root = current where = { literal = no } } } }
+                                sequence = {
+                                    effect_block = {
+                                        scope = { root = named context = country name = holder steps = { relation = { type = dillen.country.armament_minister direction = outgoing } } }
+                                        trigger = { compare = { left = { scope_value = holder } op = ne right = { scope_value = appointed } } }
+                                        sequence = {
+                                            remove_relation = { relation = dillen.country.armament_minister source = country target = holder }
+                                        }
+                                    }
+                                    effect_block = {
+                                        scope = { root = named context = country }
+                                        trigger = { not = { predicate = { exists = { scope = { root = named context = country steps = { relation = { type = dillen.country.armament_minister direction = outgoing } } } } } } }
+                                        sequence = {
+                                            add_relation = { relation = dillen.country.armament_minister source = country target = appointed }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    effect_block = {
+                        scope = { root = named context = country }
+                        trigger = { compare = { left = { object_contains = { object = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = work context = country } } key = picks value_kind = object } } key = minister_of_security } } op = eq right = yes } }
+                        sequence = {
+                            effect_block = {
+                                scope = { root = graph name = appointed graph = { start = { object_get = { object = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = work context = country } } key = picks value_kind = object } } key = minister_of_security value_kind = object default = { object = {} } } } key = person value_kind = reference reference_kind = entity reference_type = dillen.person } } from = previous_holder node_limit = 1 include_start = yes neighbors = { root = current where = { literal = no } } } }
+                                sequence = {
+                                    effect_block = {
+                                        scope = { root = named context = country name = holder steps = { relation = { type = dillen.country.minister_of_security direction = outgoing } } }
+                                        trigger = { compare = { left = { scope_value = holder } op = ne right = { scope_value = appointed } } }
+                                        sequence = {
+                                            remove_relation = { relation = dillen.country.minister_of_security source = country target = holder }
+                                        }
+                                    }
+                                    effect_block = {
+                                        scope = { root = named context = country }
+                                        trigger = { not = { predicate = { exists = { scope = { root = named context = country steps = { relation = { type = dillen.country.minister_of_security direction = outgoing } } } } } } }
+                                        sequence = {
+                                            add_relation = { relation = dillen.country.minister_of_security source = country target = appointed }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    effect_block = {
+                        scope = { root = named context = country }
+                        trigger = { compare = { left = { object_contains = { object = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = work context = country } } key = picks value_kind = object } } key = minister_of_intelligence } } op = eq right = yes } }
+                        sequence = {
+                            effect_block = {
+                                scope = { root = graph name = appointed graph = { start = { object_get = { object = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = work context = country } } key = picks value_kind = object } } key = minister_of_intelligence value_kind = object default = { object = {} } } } key = person value_kind = reference reference_kind = entity reference_type = dillen.person } } from = previous_holder node_limit = 1 include_start = yes neighbors = { root = current where = { literal = no } } } }
+                                sequence = {
+                                    effect_block = {
+                                        scope = { root = named context = country name = holder steps = { relation = { type = dillen.country.minister_of_intelligence direction = outgoing } } }
+                                        trigger = { compare = { left = { scope_value = holder } op = ne right = { scope_value = appointed } } }
+                                        sequence = {
+                                            remove_relation = { relation = dillen.country.minister_of_intelligence source = country target = holder }
+                                        }
+                                    }
+                                    effect_block = {
+                                        scope = { root = named context = country }
+                                        trigger = { not = { predicate = { exists = { scope = { root = named context = country steps = { relation = { type = dillen.country.minister_of_intelligence direction = outgoing } } } } } } }
+                                        sequence = {
+                                            add_relation = { relation = dillen.country.minister_of_intelligence source = country target = appointed }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    effect_block = {
+                        scope = { root = named context = country }
+                        trigger = { compare = { left = { object_contains = { object = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = work context = country } } key = picks value_kind = object } } key = chief_of_staff } } op = eq right = yes } }
+                        sequence = {
+                            effect_block = {
+                                scope = { root = graph name = appointed graph = { start = { object_get = { object = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = work context = country } } key = picks value_kind = object } } key = chief_of_staff value_kind = object default = { object = {} } } } key = person value_kind = reference reference_kind = entity reference_type = dillen.person } } from = previous_holder node_limit = 1 include_start = yes neighbors = { root = current where = { literal = no } } } }
+                                sequence = {
+                                    effect_block = {
+                                        scope = { root = named context = country name = holder steps = { relation = { type = dillen.country.chief_of_staff direction = outgoing } } }
+                                        trigger = { compare = { left = { scope_value = holder } op = ne right = { scope_value = appointed } } }
+                                        sequence = {
+                                            remove_relation = { relation = dillen.country.chief_of_staff source = country target = holder }
+                                        }
+                                    }
+                                    effect_block = {
+                                        scope = { root = named context = country }
+                                        trigger = { not = { predicate = { exists = { scope = { root = named context = country steps = { relation = { type = dillen.country.chief_of_staff direction = outgoing } } } } } } }
+                                        sequence = {
+                                            add_relation = { relation = dillen.country.chief_of_staff source = country target = appointed }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    effect_block = {
+                        scope = { root = named context = country }
+                        trigger = { compare = { left = { object_contains = { object = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = work context = country } } key = picks value_kind = object } } key = chief_of_army } } op = eq right = yes } }
+                        sequence = {
+                            effect_block = {
+                                scope = { root = graph name = appointed graph = { start = { object_get = { object = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = work context = country } } key = picks value_kind = object } } key = chief_of_army value_kind = object default = { object = {} } } } key = person value_kind = reference reference_kind = entity reference_type = dillen.person } } from = previous_holder node_limit = 1 include_start = yes neighbors = { root = current where = { literal = no } } } }
+                                sequence = {
+                                    effect_block = {
+                                        scope = { root = named context = country name = holder steps = { relation = { type = dillen.country.chief_of_army direction = outgoing } } }
+                                        trigger = { compare = { left = { scope_value = holder } op = ne right = { scope_value = appointed } } }
+                                        sequence = {
+                                            remove_relation = { relation = dillen.country.chief_of_army source = country target = holder }
+                                        }
+                                    }
+                                    effect_block = {
+                                        scope = { root = named context = country }
+                                        trigger = { not = { predicate = { exists = { scope = { root = named context = country steps = { relation = { type = dillen.country.chief_of_army direction = outgoing } } } } } } }
+                                        sequence = {
+                                            add_relation = { relation = dillen.country.chief_of_army source = country target = appointed }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    effect_block = {
+                        scope = { root = named context = country }
+                        trigger = { compare = { left = { object_contains = { object = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = work context = country } } key = picks value_kind = object } } key = chief_of_navy } } op = eq right = yes } }
+                        sequence = {
+                            effect_block = {
+                                scope = { root = graph name = appointed graph = { start = { object_get = { object = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = work context = country } } key = picks value_kind = object } } key = chief_of_navy value_kind = object default = { object = {} } } } key = person value_kind = reference reference_kind = entity reference_type = dillen.person } } from = previous_holder node_limit = 1 include_start = yes neighbors = { root = current where = { literal = no } } } }
+                                sequence = {
+                                    effect_block = {
+                                        scope = { root = named context = country name = holder steps = { relation = { type = dillen.country.chief_of_navy direction = outgoing } } }
+                                        trigger = { compare = { left = { scope_value = holder } op = ne right = { scope_value = appointed } } }
+                                        sequence = {
+                                            remove_relation = { relation = dillen.country.chief_of_navy source = country target = holder }
+                                        }
+                                    }
+                                    effect_block = {
+                                        scope = { root = named context = country }
+                                        trigger = { not = { predicate = { exists = { scope = { root = named context = country steps = { relation = { type = dillen.country.chief_of_navy direction = outgoing } } } } } } }
+                                        sequence = {
+                                            add_relation = { relation = dillen.country.chief_of_navy source = country target = appointed }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    effect_block = {
+                        scope = { root = named context = country }
+                        trigger = { compare = { left = { object_contains = { object = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = work context = country } } key = picks value_kind = object } } key = chief_of_air } } op = eq right = yes } }
+                        sequence = {
+                            effect_block = {
+                                scope = { root = graph name = appointed graph = { start = { object_get = { object = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = work context = country } } key = picks value_kind = object } } key = chief_of_air value_kind = object default = { object = {} } } } key = person value_kind = reference reference_kind = entity reference_type = dillen.person } } from = previous_holder node_limit = 1 include_start = yes neighbors = { root = current where = { literal = no } } } }
+                                sequence = {
+                                    effect_block = {
+                                        scope = { root = named context = country name = holder steps = { relation = { type = dillen.country.chief_of_air direction = outgoing } } }
+                                        trigger = { compare = { left = { scope_value = holder } op = ne right = { scope_value = appointed } } }
+                                        sequence = {
+                                            remove_relation = { relation = dillen.country.chief_of_air source = country target = holder }
+                                        }
+                                    }
+                                    effect_block = {
+                                        scope = { root = named context = country }
+                                        trigger = { not = { predicate = { exists = { scope = { root = named context = country steps = { relation = { type = dillen.country.chief_of_air direction = outgoing } } } } } } }
+                                        sequence = {
+                                            add_relation = { relation = dillen.country.chief_of_air source = country target = appointed }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    effect_block = {
+                        scope = { root = named context = country name = head steps = { relation = { type = dillen.country.head_of_state direction = outgoing } } }
+                        trigger = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = ruling_ideology } } op = eq right = no } }
+                        sequence = {
+                            set_component_field = { target = country component = dillen.country.political_values field = values value = { object_set = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = ruling_ideology value = { field = { source = static_definition name = ideology target = { object_get = { object = { object = { field = { name = definition value = { field = { source = component component = dillen.source.static_profile name = definition context = head } } } } } key = definition value_kind = reference reference_kind = static_definition reference_type = dillen.person.minister_definition } } } } } } }
+                        }
+                    }
+                }
+            }
+        }
+        operator = {
+            name = appoint_cabinet role = effect argument_type = boolean
+            body = {
+                scope = { root = current name = country required_entity_type = dillen.country }
+                sequence = {
+                    effect_block = {
+                        scope = { root = component_owners type = dillen.world.clock name = cabinet_clock }
+                        sequence = {
+                            effect_block = {
+                                scope = { root = static_definition_type definition_type = dillen.government.definition name = regime filters = { compare = { left = { field = { source = static_definition name = source_key context = regime } } op = eq right = { field = { source = component component = dillen.country.government name = identifier context = country } } } } }
+                                sequence = {
+                                    apply_effect = { library = game.assembly.cabinet operator = fill_ministries target = country argument = no }
+                                    apply_effect = { library = game.assembly.cabinet operator = allot_seats target = country argument = yes }
+                                    apply_effect = { library = game.assembly.law operator = refresh_law_effects target = country argument = yes }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        operator = {
+            name = anchor_election role = effect argument_type = boolean
+            body = {
+                scope = { root = current name = country required_entity_type = dillen.country }
+                sequence = {
+                    set_component_field = { target = country component = dillen.country.political_values field = values value = { object_set = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = last_election value = { list = { item = { calendar_decode = { part = year units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } value = { field = { source = component component = dillen.world.clock name = origin_units context = cabinet_clock } } } } item = { calendar_decode = { part = month units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } value = { field = { source = component component = dillen.world.clock name = origin_units context = cabinet_clock } } } } item = { calendar_decode = { part = day units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } value = { field = { source = component component = dillen.world.clock name = origin_units context = cabinet_clock } } } } } } } } }
+                    effect_block = {
+                        scope = { root = named context = country }
+                        trigger = { compare = { left = { object_contains = { object = { definition_fields = { target = { object_get = { object = { object = { field = { name = definition value = { field = { source = component component = dillen.source.static_profile name = definition context = country } } } } } key = definition value_kind = reference reference_kind = static_definition reference_type = dillen.country.definition } } key = last_election numeric = preserve } } key = last_election } } op = eq right = yes } }
+                        sequence = {
+                            effect_block = {
+                                scope = { root = collection name = historical collection = { list = { item = { object = { field = { name = year value = { calendar_decode = { part = year units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } value = { calendar_date = { units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } value = { field = { source = static_definition name = last_election target = { object_get = { object = { object = { field = { name = definition value = { field = { source = component component = dillen.source.static_profile name = definition context = country } } } } } key = definition value_kind = reference reference_kind = static_definition reference_type = dillen.country.definition } } } } } } } } } field = { name = month value = { calendar_decode = { part = month units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } value = { calendar_date = { units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } value = { field = { source = static_definition name = last_election target = { object_get = { object = { object = { field = { name = definition value = { field = { source = component component = dillen.source.static_profile name = definition context = country } } } } } key = definition value_kind = reference reference_kind = static_definition reference_type = dillen.country.definition } } } } } } } } } field = { name = day value = { calendar_decode = { part = day units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } value = { calendar_date = { units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } value = { field = { source = static_definition name = last_election target = { object_get = { object = { object = { field = { name = definition value = { field = { source = component component = dillen.source.static_profile name = definition context = country } } } } } key = definition value_kind = reference reference_kind = static_definition reference_type = dillen.country.definition } } } } } } } } } } } } } }
+                                sequence = {
+                                    effect_block = {
+                                        scope = { root = collection name = opening collection = { list = { item = { object = { field = { name = year value = { calendar_decode = { part = year units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } value = { field = { source = component component = dillen.world.clock name = origin_units context = cabinet_clock } } } } } field = { name = month value = { calendar_decode = { part = month units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } value = { field = { source = component component = dillen.world.clock name = origin_units context = cabinet_clock } } } } } field = { name = day value = { calendar_decode = { part = day units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } value = { field = { source = component component = dillen.world.clock name = origin_units context = cabinet_clock } } } } } } } } } }
+                                        sequence = {
+                                            effect_block = {
+                                                scope = { root = collection name = prior_month collection = { list = { item = { binary = { left = { binary = { left = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = historical } key = value value_kind = object } } key = year value_kind = integer } } op = mul right = 12 } } op = add right = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = historical } key = value value_kind = object } } key = month value_kind = integer } } op = sub right = 1 } } } } op = add right = { binary = { left = { integer_quotient = { left = { binary = { left = 0 op = max right = { binary = { left = { binary = { left = { binary = { left = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = opening } key = value value_kind = object } } key = year value_kind = integer } } op = mul right = 12 } } op = add right = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = opening } key = value value_kind = object } } key = month value_kind = integer } } op = sub right = 1 } } } } op = sub right = { binary = { left = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = historical } key = value value_kind = object } } key = year value_kind = integer } } op = mul right = 12 } } op = add right = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = historical } key = value value_kind = object } } key = month value_kind = integer } } op = sub right = 1 } } } } } } op = sub right = { aggregate = { scope = { root = named context = country where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = opening } key = value value_kind = object } } key = day value_kind = integer } } op = lt right = { object_get = { object = { object_get = { object = { scope_value = historical } key = value value_kind = object } } key = day value_kind = integer } } } } } reduce = count missing = skip } } } } } } right = { object_get = { object = { scope_value = term } key = value value_kind = integer } } } } op = mul right = { object_get = { object = { scope_value = term } key = value value_kind = integer } } } } } } } } }
+                                                sequence = {
+                                                    set_component_field = { target = country component = dillen.country.political_values field = values value = { object_set = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = last_election value = { list = { item = { integer_quotient = { left = { object_get = { object = { scope_value = prior_month } key = value value_kind = integer } } right = 12 } } item = { binary = { left = { binary = { left = { object_get = { object = { scope_value = prior_month } key = value value_kind = integer } } op = sub right = { binary = { left = { integer_quotient = { left = { object_get = { object = { scope_value = prior_month } key = value value_kind = integer } } right = 12 } } op = mul right = 12 } } } } op = add right = 1 } } item = { object_get = { object = { object_get = { object = { scope_value = historical } key = value value_kind = object } } key = day value_kind = integer } } } } } } }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        operator = {
+            name = check_term role = effect argument_type = boolean
+            body = {
+                scope = { root = current name = country required_entity_type = dillen.country }
+                sequence = {
+                    effect_block = {
+                        scope = { root = named context = country }
+                        trigger = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = last_election } } op = eq right = no } }
+                        sequence = {
+                            apply_effect = { library = game.assembly.cabinet operator = anchor_election target = country argument = yes }
+                        }
+                    }
+                    effect_block = {
+                        scope = { root = collection name = due collection = { list = { item = { binary = { left = { binary = { left = { binary = { left = { aggregate = { scope = { root = collection name = date_part collection = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = last_election value_kind = list } } where = { compare = { left = { object_get = { object = { scope_value = date_part } key = key value_kind = integer } } op = eq right = 0 } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = date_part } key = value value_kind = integer } } } } op = mul right = 12 } } op = add right = { binary = { left = { aggregate = { scope = { root = collection name = date_part collection = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = last_election value_kind = list } } where = { compare = { left = { object_get = { object = { scope_value = date_part } key = key value_kind = integer } } op = eq right = 1 } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = date_part } key = value value_kind = integer } } } } op = sub right = 1 } } } } op = add right = { object_get = { object = { scope_value = term } key = value value_kind = integer } } } } } } }
+                        sequence = {
+                            effect_block = {
+                                scope = { root = collection name = now_month collection = { list = { item = { binary = { left = { binary = { left = { calendar = { part = year units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = cabinet_clock } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = cabinet_clock } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = cabinet_clock } } } } op = mul right = 12 } } op = add right = { binary = { left = { calendar = { part = month units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = cabinet_clock } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = cabinet_clock } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = cabinet_clock } } } } op = sub right = 1 } } } } } } }
+                                sequence = {
+                                    effect_block = {
+                                        scope = { root = named context = country }
+                                        trigger = { or = { predicate = { compare = { left = { object_get = { object = { scope_value = now_month } key = value value_kind = integer } } op = gt right = { object_get = { object = { scope_value = due } key = value value_kind = integer } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = now_month } key = value value_kind = integer } } op = eq right = { object_get = { object = { scope_value = due } key = value value_kind = integer } } } } predicate = { compare = { left = { calendar = { part = day units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = cabinet_clock } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = cabinet_clock } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = cabinet_clock } } } } op = gte right = { aggregate = { scope = { root = collection name = date_part collection = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = last_election value_kind = list } } where = { compare = { left = { object_get = { object = { scope_value = date_part } key = key value_kind = integer } } op = eq right = 2 } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = date_part } key = value value_kind = integer } } } } } } } } } }
+                                        sequence = {
+                                            apply_effect = { library = game.assembly.cabinet operator = hold_election target = country argument = yes }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        operator = {
+            name = hold_election role = effect argument_type = boolean
+            body = {
+                scope = { root = current name = country required_entity_type = dillen.country }
+                sequence = {
+                    effect_block = {
+                        scope = { root = collection name = before_vote collection = { list = { item = { field = { source = component component = dillen.country.political_pools name = work context = country } } } } }
+                        sequence = {
+                            set_component_field = { target = country component = dillen.country.political_pools field = work value = { object = { field = { name = score value = -1 } } } }
+                            sample_integer = { stream = dillen.events.effects upper = 15 bind = unused_party_draw }
+                            effect_block = {
+                                scope = { root = collection name = party collection = { list = {
+                                item = { constant = { reference = { type = dillen.ideology.definition name = dillen.ideology.national_socialist } } }
+                                item = { constant = { reference = { type = dillen.ideology.definition name = dillen.ideology.fascistic } } }
+                                item = { constant = { reference = { type = dillen.ideology.definition name = dillen.ideology.paternal_autocrat } } }
+                                item = { constant = { reference = { type = dillen.ideology.definition name = dillen.ideology.social_conservative } } }
+                                item = { constant = { reference = { type = dillen.ideology.definition name = dillen.ideology.market_liberal } } }
+                                item = { constant = { reference = { type = dillen.ideology.definition name = dillen.ideology.social_liberal } } }
+                                item = { constant = { reference = { type = dillen.ideology.definition name = dillen.ideology.social_democrat } } }
+                                item = { constant = { reference = { type = dillen.ideology.definition name = dillen.ideology.left_wing_radical } } }
+                                item = { constant = { reference = { type = dillen.ideology.definition name = dillen.ideology.leninist } } }
+                                item = { constant = { reference = { type = dillen.ideology.definition name = dillen.ideology.stalinist } } }
+                            } } }
+                                sequence = {
+                                    sample_integer = { stream = dillen.events.effects upper = 15 bind = party_draw }
+                                    effect_block = {
+                                        scope = { root = collection name = vote collection = { list = { item = { binary = { left = { floor = { binary = { left = { binary = { left = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = popularity value_kind = object default = { object = {} } } } key = { field = { source = static_definition name = source_key target = { object_get = { object = { scope_value = party } key = value value_kind = reference reference_kind = static_definition reference_type = dillen.ideology.definition } } } } value_kind = decimal default = 0.0 } } op = max right = 0.0 } } op = mul right = 1000.0 } } } op = mul right = { binary = { left = 1 op = add right = { integer_quotient = { left = { scope_value = party_draw } right = 100 } } } } } } } } }
+                                        sequence = {
+                                            effect_block = {
+                                                scope = { root = named context = country }
+                                                trigger = { compare = { left = { object_get = { object = { scope_value = vote } key = value value_kind = integer } } op = gt right = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = work context = country } } key = score value_kind = integer } } } }
+                                                sequence = {
+                                                    set_component_field = { target = country component = dillen.country.political_pools field = work value = { object_set = { object = { field = { source = component component = dillen.country.political_pools name = work context = country } } key = score value = { object_get = { object = { scope_value = vote } key = value value_kind = integer } } } } }
+                                                    set_component_field = { target = country component = dillen.country.political_pools field = work value = { object_set = { object = { field = { source = component component = dillen.country.political_pools name = work context = country } } key = winner value = { object_get = { object = { scope_value = party } key = value value_kind = reference reference_kind = static_definition reference_type = dillen.ideology.definition } } } } }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            set_component_field = { target = country component = dillen.country.political_values field = values value = { object_set = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = ruling_ideology value = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = work context = country } } key = winner value_kind = reference reference_kind = static_definition reference_type = dillen.ideology.definition } } } } }
+                            set_component_field = { target = country component = dillen.country.political_values field = values value = { object_set = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = last_election value = { list = { item = { calendar = { part = year units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = cabinet_clock } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = cabinet_clock } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = cabinet_clock } } } } item = { calendar = { part = month units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = cabinet_clock } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = cabinet_clock } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = cabinet_clock } } } } item = { calendar = { part = day units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = cabinet_clock } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = cabinet_clock } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = cabinet_clock } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = cabinet_clock } } } } } } } } }
+                            set_component_field = { target = country component = dillen.country.political_pools field = work value = { object_get = { object = { scope_value = before_vote } key = value value_kind = object } } }
+                            apply_effect = { library = game.assembly.cabinet operator = fill_ministries target = country argument = yes }
+                            apply_effect = { library = game.assembly.cabinet operator = allot_seats target = country argument = yes }
+                            apply_effect = { library = game.assembly.law operator = refresh_law_effects target = country argument = yes }
+                        }
+                    }
+                }
+            }
+        }
+        operator = {
+            name = daily_cabinet role = effect argument_type = boolean
+            body = {
+                scope = { root = current name = country required_entity_type = dillen.country }
+                trigger = { and = { predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = country } } op = eq right = yes } } predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = popularity } } op = eq right = yes } } } }
+                sequence = {
+                    effect_block = {
+                        scope = { root = named context = country }
+                        trigger = { compare = { left = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = cabinet_popularity value_kind = object default = { object = {} } } } op = ne right = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = popularity value_kind = object default = { object = {} } } } } }
+                        sequence = {
+                            effect_block = {
+                                scope = { root = named context = country }
+                                trigger = { or = { predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = cabinet_seats } } op = eq right = no } } predicate = { and = { predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = ruling_ideology } } op = eq right = yes } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = cabinet_seats value_kind = object default = { object = {} } } } key = { field = { source = static_definition name = source_key target = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = country } } key = ruling_ideology value_kind = reference reference_kind = static_definition reference_type = dillen.ideology.definition } } } } value_kind = integer default = 0 } } op = eq right = 0 } } } } } }
+                                sequence = {
+                                    apply_effect = { library = game.assembly.cabinet operator = allot_seats target = country argument = yes }
+                                }
+                            }
+                        }
+                    }
+                    effect_block = {
+                        scope = { root = component_owners type = dillen.world.clock name = cabinet_clock }
+                        sequence = {
+                            effect_block = {
+                                scope = { root = static_definition_type definition_type = dillen.government.definition name = regime filters = { compare = { left = { field = { source = static_definition name = source_key context = regime } } op = eq right = { field = { source = component component = dillen.country.government name = identifier context = country } } } } }
+                                trigger = { compare = { left = { object_get = { object = { definition_fields = { target = { scope_value = regime } key = election numeric = preserve } } key = election value_kind = boolean default = no } } op = eq right = yes } }
+                                sequence = {
+                                    effect_block = {
+                                        scope = { root = collection name = term collection = { list = { item = { binary = { left = { object_get = { object = { definition_fields = { target = { object_get = { object = { object = { field = { name = definition value = { field = { source = component component = dillen.source.static_profile name = definition context = country } } } } } key = definition value_kind = reference reference_kind = static_definition reference_type = dillen.country.definition } } key = duration numeric = preserve } } key = duration value_kind = integer default = 0 } } op = add right = { aggregate = { scope = { root = named context = regime where = { compare = { left = { object_get = { object = { definition_fields = { target = { object_get = { object = { object = { field = { name = definition value = { field = { source = component component = dillen.source.static_profile name = definition context = country } } } } } key = definition value_kind = reference reference_kind = static_definition reference_type = dillen.country.definition } } key = duration numeric = preserve } } key = duration value_kind = integer default = 0 } } op = eq right = 0 } } } reduce = sum missing = skip value = { field = { source = static_definition name = duration context = regime } } } } } } } } }
+                                        trigger = { compare = { left = { object_get = { object = { scope_value = term } key = value value_kind = integer } } op = gt right = 0 } }
+                                        sequence = {
+                                            apply_effect = { library = game.assembly.cabinet operator = check_term target = country argument = yes }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

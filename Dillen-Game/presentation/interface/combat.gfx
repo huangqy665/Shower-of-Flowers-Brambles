@@ -3,7 +3,7 @@ spriteTypes = {
 	spriteType = {
 		norefcount = yes
 		name = "GFX_may_retreat"	
-		texturefile = "gfx\\interface\\icon_noretreat.tga"
+		texturefile = "gfx\\interface\\icon_noretreat.dds"
 	}
 	
 	spriteType = {
@@ -111,14 +111,14 @@ spriteTypes = {
 	spriteType = {
 		norefcount = yes
 		name = "GFX_combat_terrain_frame"	
-		texturefile = "gfx\\interface\\combat_terrain_frame.tga"
+		texturefile = "gfx\\interface\\combat_terrain_frame.dds"
 		transparencecheck = yes
 	}
 	
 	spriteType = {
 		norefcount = yes
 		name = "GFX_combat_close"
-		texturefile = "gfx\\interface\\combat_close.tga"
+		texturefile = "gfx\\interface\\combat_close.dds"
 		noOfFrames = 1
 		effectFile = "gfx\\FX\\buttonstate.fx"
 		loadType = "INGAME"
@@ -128,7 +128,7 @@ spriteTypes = {
 	spriteType = {
 		norefcount = yes
 		name = "GFX_combat_retreat"
-		texturefile = "gfx\\interface\\retreat.tga"
+		texturefile = "gfx\\interface\\retreat.dds"
 		noOfFrames = 1
 		effectFile = "gfx\\FX\\buttonstate.fx"
 		loadType = "INGAME"

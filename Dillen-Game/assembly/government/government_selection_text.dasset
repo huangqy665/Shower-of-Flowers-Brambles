@@ -1,0 +1,20 @@
+presentation_asset = {
+    name = dillen.assembly.government.selection_text
+    kind = gui_text_binding
+    content = {
+        format = {
+            name = gov.default_selection_id
+            source = gov.zero
+            prefix_source = gov.default_target.country
+            variant = { condition = "!gov.default_target.available" text = "" prefix = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        format = {
+            name = gov.default_selection_tag
+            source = gov.zero
+            prefix_source = gov.default_target.tag
+            variant = { condition = "!gov.default_target.available" text = "" prefix = "" }
+            variant = { condition = "yes" text = "" }
+        }
+    }
+}

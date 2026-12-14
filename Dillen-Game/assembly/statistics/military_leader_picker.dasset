@@ -1,0 +1,7 @@
+presentation_asset = {
+    name = dillen.assembly.military.leader_picker
+    kind = gui_source
+    asset = military_leader_picker.gui
+    asset_digest = "606be729152e5420ee967a8a41e68ae9ce11334a79513bfab9c4bcfd7ea8efb4"
+    properties = { format = clausewitz_gui_v1 load_order = 738 entry_window = leader_selection_panel }
+}

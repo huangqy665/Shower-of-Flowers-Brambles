@@ -1,0 +1,22 @@
+presentation_asset = {
+    name = dillen.assembly.topbar.calculations kind = gui_query_binding
+    queries = {
+        query = { name = assembly.topbar.officers_percent subject = world result = expression cardinality = exactly_one missing = empty
+            context_input = { name = raw kind = decimal }
+            expression = { binary = { left = { input = raw } op = mul right = 100.0 } }
+        }
+        query = { name = assembly.topbar.manpower_base_divisor subject = world result = expression cardinality = exactly_one missing = empty
+            context_input = { name = modifier kind = integer }
+            context_input = { name = technology kind = integer }
+            expression = { binary = { left = 2 op = mul right = { binary = {
+                left = { binary = { left = 1000 op = add right = { input = modifier } } }
+                op = add right = { input = technology }
+            } } } }
+        }
+    }
+    content = {
+        input = { query = assembly.topbar.officers_percent name = raw data = player.officers_ratio }
+        input = { query = assembly.topbar.manpower_base_divisor name = modifier data = player.manpower_modifier_raw }
+        input = { query = assembly.topbar.manpower_base_divisor name = technology data = player.manpower_tech_raw }
+    }
+}

@@ -1,0 +1,55 @@
+presentation_asset = {
+name = dillen.assembly.production.controls
+kind = gui_query_binding
+properties = { subject_role = player }
+queries = {
+query = {
+name = production.controls subject = entity subject_type = dillen.country result = expression cardinality = exactly_one
+context_input = { name = serial kind = integer minimum_number = 1 maximum_number = 99 }
+context_input = { name = division_serial kind = integer minimum_number = 1 maximum_number = 99 }
+scopes = {
+scope = { root = subject name = subject required_entity_type = dillen.country }
+scope = { root = subject name = country required_entity_type = dillen.country }
+}
+expression = { object = {
+field = { name = "serial_more" value = { binary = { left = { binary = { left = { binary = { left = { input = serial } op = add right = 1 } } op = max right = 1 } } op = min right = 99 } } }
+field = { name = "serial_less" value = { binary = { left = { binary = { left = { binary = { left = { input = serial } op = sub right = 1 } } op = max right = 1 } } op = min right = 99 } } }
+field = { name = "division_more" value = { binary = { left = { binary = { left = { binary = { left = { input = division_serial } op = add right = 1 } } op = max right = 1 } } op = min right = 99 } } }
+field = { name = "division_less" value = { binary = { left = { binary = { left = { binary = { left = { input = division_serial } op = sub right = 1 } } op = max right = 1 } } op = min right = 99 } } }
+} }
+}
+
+query = {
+name = production.reset subject = entity subject_type = dillen.country result = expression cardinality = exactly_one
+
+scopes = {
+scope = { root = subject name = subject required_entity_type = dillen.country }
+scope = { root = subject name = country required_entity_type = dillen.country }
+}
+expression = { object = {
+field = { name = "empty" value = "" }
+field = { name = "zero" value = 0 }
+field = { name = "open" value = "(" }
+field = { name = "space" value = " " }
+field = { name = "colon" value = " : " }
+} }
+}
+}
+content = {
+projection = { query = production.reset rows = results
+field = { name = "empty" path = "empty" }
+field = { name = "zero" path = "zero" }
+field = { name = "open" path = "open" }
+field = { name = "space" path = "space" }
+field = { name = "colon" path = "colon" }
+}
+input = { query = production.controls name = serial data = economy.serial }
+input = { query = production.controls name = division_serial data = division.serial }
+projection = { query = production.controls rows = results
+field = { name = "serial_more" path = "serial_more" }
+field = { name = "serial_less" path = "serial_less" }
+field = { name = "division_more" path = "division_more" }
+field = { name = "division_less" path = "division_less" }
+}
+}
+}

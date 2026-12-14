@@ -244,63 +244,63 @@ guiTypes = {
     }
 }
 bg_event_temp = {
-	name = temp_generic
+	name = temp_normal
 	default = yes
 	guiTypes = {
 		windowType = {
 			name = "EventWindow"
 			backGround = "Background"
 			position = { x = 112 y = 84 }
-			size = { x = 464 y = 556 }
+			size = { x = 464 y = 368 }
 			moveable = 1
 			fullScreen = no
 			guiButtonType = {
 				name = "Background"
-				quadTextureSprite = "GFX_bg_event_generic"
+				quadTextureSprite = "GFX_bg_event_normal"
 			}
 			textBoxType = {
 				name = "Title"
-				position = { x = 40 y = 24 }
+				position = { x = 42 y = 17 }
 				font = "Arial16_black"
-				maxWidth = 392
-				maxHeight = 36
+				maxWidth = 398
+				maxHeight = 25
 				alignment = center
 			}
 			textBoxType = {
 				name = "Subtitle"
-				position = { x = 40 y = 62 }
+				position = { x = 42 y = 44 }
 				font = "Arial14_black"
-				maxWidth = 392
+				maxWidth = 398
 				maxHeight = 16
 				alignment = center
 			}
 			iconType = {
 				name = "event_images"
 				spriteType = "GFX_event_no_image"
-				position = { x = 40 y = 86 }
-				size = { x = 392 y = 156 }
+				position = { x = 42 y = 68 }
+				size = { x = 148 y = 202 }
 				scaleMode = contain
 				Orientation = "UPPER_LEFT"
 			}
 			instantTextBoxType = {
 				name = "Description"
-				position = { x = 40 y = 252 }
+				position = { x = 200 y = 68 }
 				font = "Arial14_black"
-				maxWidth = 392
-				maxHeight = 220
+				maxWidth = 240
+				maxHeight = 202
 				format = left
 			}
 		}
 		guiButtonType = {
 			name = "EventOptionButton"
-			position = { x = 107 y = 482 }
+			position = { x = 116 y = 286 }
 			quadTextureSprite = "GFX_button_standard_511"
 			buttonFont = "Arial12_black"
 			alignment = center
 		}
 		positionType = {
 			name = "event_option_offset"
-			position = { x = 107 y = 30 }
+			position = { x = 116 y = 30 }
 		}
 	}
 }

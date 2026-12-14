@@ -1,0 +1,23 @@
+presentation_asset = { name = dillen.assembly.research.preview_captions kind = gui_query_binding properties = { subject_role = player } queries = { query = { name = research.preview_captions subject = entity subject_type = dillen.country result = expression cardinality = zero_or_one missing = skip context_input = { name = request kind = object } scopes = {
+        scope = { root = subject name = subject }
+        scope = { root = subject name = country }
+scope = { root = collection name = preview_caption collection = { list = {
+        item = { object = {
+        field = { name = gross value = { object_get = { object = { input = request } key = gross value_kind = integer } } }
+        field = { name = share value = { object_get = { object = { input = request } key = share_research value_kind = integer } } }
+        field = { name = count value = { aggregate = {
+        scope = { root = collection name = project collection = {
+        field = { source = component component = dillen.country.projects name = research context = country } } } reduce = count missing = fault } } }
+        field = { name = allocated value = { integer_quotient = { left = { binary = { left = { object_get = { object = { input = request } key = gross value_kind = integer } } op = mul right = { object_get = { object = { input = request } key = share_research value_kind = integer } } } } right = 32768 } } } } } } } } } expression = { object = {
+        field = { name = count value = { object_get = { object = { object_get = { object = { scope_value = preview_caption } key = value value_kind = object } } key = count value_kind = integer } } }
+        field = { name = maximum value = { binary = { left = { integer_quotient = { left = { binary = { left = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = preview_caption } key = value value_kind = object } } key = gross value_kind = integer } } op = mul right = { object_get = { object = { object_get = { object = { scope_value = preview_caption } key = value value_kind = object } } key = share value_kind = integer } } } } op = add right = 163840 } } right = 327680 } } op = div right = 100.0 } } }
+        field = { name = over value = { aggregate = {
+        scope = { root = collection name = boolean_1 collection = { list = {
+        item = no
+        item = yes } } where = { compare = { left = { object_get = { object = { scope_value = boolean_1 } key = key value_kind = integer } } op = eq right = { aggregate = {
+        scope = { root = named context = country where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = preview_caption } key = value value_kind = object } } key = count value_kind = integer } } op = gt right = { integer_quotient = { left = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = preview_caption } key = value value_kind = object } } key = allocated value_kind = integer } } op = add right = 999 } } right = 1000 } } } } } reduce = count missing = fault } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = boolean_1 } key = value value_kind = boolean } } } } } } } } } content = {
+projection = { query = research.preview_captions
+    field = { name = count path = count }
+    field = { name = maximum path = maximum }
+    field = { name = over path = over }
+} input = { query = research.preview_captions name = request data = research.leadership_preview } } }

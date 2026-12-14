@@ -1,0 +1,80 @@
+presentation_asset = { name = dillen.assembly.research.effect_groups kind = gui_query_binding properties = { subject_role = player } queries = {
+query = { name = research.effects_unit_groups subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip context_input = { name = selected_key kind = string } context_input = { name = unit_catalog kind = object } scopes = { scope = { root = subject name = subject }
+       
+        scope = { root = subject name = country }
+scope = { root = named context = country where = { compare = { left = {
+       
+        field = { source = component component = dillen.country.projects name = technology_initialized context = country } } op = eq right = yes } } }
+scope = { root = static_definition_type definition_type = dillen.technology.definition name = technology where = { compare = { left = {
+       
+        field = { source = static_definition name = source_key context = technology } } op = eq right = { input = selected_key } } } }
+scope = { root = collection name = effect_data collection = { list = {
+       
+        item = { object = {
+       
+        field = { name = fields value = { definition_fields = { target = { scope_value = technology } numeric = decimal } } }
+       
+        field = { name = level value = { object_get = { object = {
+       
+        field = { source = component component = dillen.country.projects name = levels context = country } } key = { input = selected_key } value_kind = integer default = 0 } } } } } } } }
+scope = { root = collection name = effect_level collection = { list = {
+       
+        item = { object = {
+       
+        field = { name = levels value = { aggregate = {
+       
+        scope = { root = collection name = choice_1 collection = { list = {
+       
+        item = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = effect_data } key = value value_kind = object } } key = level value_kind = integer } } op = add right = 1 } }
+       
+        item = 1 } } where = { compare = { left = { object_get = { object = { scope_value = choice_1 } key = key value_kind = integer } } op = eq right = { aggregate = {
+       
+        scope = { root = named context = country where = { or = {
+       
+        predicate = { compare = { left = { object_get = { object = { object_get = { object = { object_get = { object = { scope_value = effect_data } key = value value_kind = object } } key = fields value_kind = object } } key = max_level value_kind = decimal } } op = lte right = 1.0 } }
+       
+        predicate = { compare = { left = { object_get = { object = { object_get = { object = { object_get = { object = { scope_value = effect_data } key = value value_kind = object } } key = fields value_kind = object } } key = additional_offset value_kind = decimal } } op = eq right = 0.0 } } } } } reduce = count missing = fault } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = choice_1 } key = value value_kind = integer } } } } } } } } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = effect_data } key = value value_kind = object } } key = level value_kind = integer } } op = gte right = 0 } } }
+scope = { root = collection name = indexed_unit collection = { object_get = { object = { input = unit_catalog } key = units value_kind = list } } where = { compare = { left = { object_contains = { object = { object_get = { object = { object_get = { object = { scope_value = effect_data } key = value value_kind = object } } key = fields value_kind = object } } key = { object_get = { object = { object_get = { object = { scope_value = indexed_unit } key = value value_kind = object } } key = key value_kind = string } } } } op = eq right = yes } } }
+scope = { root = named context = country where = { or = {
+        predicate = { compare = { left = { aggregate = {
+        scope = { root = collection name = tag collection = { object_get = { object = { object_get = { object = { object_get = { object = { scope_value = indexed_unit } key = value value_kind = object } } key = fields value_kind = object } } key = usable_by value_kind = list default = { list = {  } } } } } reduce = count missing = fault } } op = eq right = 0 } }
+        predicate = { exists = {
+        scope = { root = collection name = tag collection = { object_get = { object = { object_get = { object = { object_get = { object = { scope_value = indexed_unit } key = value value_kind = object } } key = fields value_kind = object } } key = usable_by value_kind = list default = { list = {  } } } } }
+        predicate = { compare = { left = { object_get = { object = { scope_value = tag } key = value value_kind = string } } op = eq right = {
+        field = { source = component component = dillen.country.identity name = source_tag context = country } } } } } } } } }
+} expression = { object = { field = { name = identity value = { binary = { left = { object_get = { object = { scope_value = indexed_unit } key = key value_kind = integer } } op = add right = 1 } } } field = { name = research.group value = { object_get = { object = { object_get = { object = { scope_value = indexed_unit } key = value value_kind = object } } key = key value_kind = string } } } field = { name = research.unit_name_key value = { object_get = { object = { object_get = { object = { scope_value = indexed_unit } key = value value_kind = object } } key = key value_kind = string } } } field = { name = research.short_suffix value = "_short" } field = { name = research.zero value = 0 } } } }
+query = { name = research.effects_unit_parts subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip context_input = { name = unit_rows kind = list } context_input = { name = terrain_rows kind = list } scopes = {
+        scope = { root = subject name = subject }
+scope = { root = collection name = family collection = { list = {
+        item = { object = {
+        field = { name = kind value = 0 }
+        field = { name = rows value = { input = unit_rows } } } }
+        item = { object = {
+        field = { name = kind value = 1 }
+        field = { name = rows value = { input = terrain_rows } } } } } } }
+scope = { root = collection name = part collection = { object_get = { object = { object_get = { object = { scope_value = family } key = value value_kind = object } } key = rows value_kind = list } } } } expression = { object = {
+        field = { name = identity value = { binary = { left = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = part } key = value value_kind = object } } key = identity value_kind = integer } } op = mul right = 2 } } op = add right = { object_get = { object = { object_get = { object = { scope_value = family } key = value value_kind = object } } key = kind value_kind = integer } } } } }
+        field = { name = research.group value = { object_get = { object = { object_get = { object = { scope_value = part } key = value value_kind = object } } key = research.group value_kind = string } } }
+        field = { name = research.group_id value = { object_get = { object = { object_get = { object = { scope_value = part } key = value value_kind = object } } key = research.group_id value_kind = integer } } }
+        field = { name = research.label_key value = { object_get = { object = { object_get = { object = { scope_value = part } key = value value_kind = object } } key = research.label_key value_kind = string } } }
+        field = { name = research.amount value = { object_get = { object = { object_get = { object = { scope_value = part } key = value value_kind = object } } key = research.amount value_kind = decimal } } }
+        field = { name = research.places value = { object_get = { object = { object_get = { object = { scope_value = part } key = value value_kind = object } } key = research.places value_kind = integer } } }
+        field = { name = research.unit_key value = { object_get = { object = { object_get = { object = { scope_value = part } key = value value_kind = object } } key = research.unit_key value_kind = string } } }
+        field = { name = research.space value = { object_get = { object = { object_get = { object = { scope_value = part } key = value value_kind = object } } key = research.space value_kind = string } } }
+        field = { name = research.white value = { object_get = { object = { object_get = { object = { scope_value = part } key = value value_kind = object } } key = research.white value_kind = string } } }
+        field = { name = research.good value = { object_get = { object = { object_get = { object = { scope_value = part } key = value value_kind = object } } key = research.good value_kind = boolean } } }
+        field = { name = research.signed value = { object_get = { object = { object_get = { object = { scope_value = part } key = value value_kind = object } } key = research.signed value_kind = boolean } } }
+        field = { name = research.unit_name_key value = { object_get = { object = { object_get = { object = { scope_value = part } key = value value_kind = object } } key = research.unit_name_key value_kind = string } } }
+        field = { name = research.short_suffix value = { object_get = { object = { object_get = { object = { scope_value = part } key = value value_kind = object } } key = research.short_suffix value_kind = string } } }
+        field = { name = research.block value = { object_get = { object = { object_get = { object = { scope_value = part } key = value value_kind = object } } key = research.block value_kind = integer } } }
+        field = { name = research.order value = { object_get = { object = { object_get = { object = { scope_value = part } key = value value_kind = object } } key = research.order value_kind = integer } } }
+        field = { name = research.part_kind value = { object_get = { object = { object_get = { object = { scope_value = family } key = value value_kind = object } } key = kind value_kind = integer } } }
+        field = { name = research.terrain_key value = { object_get = { object = { object_get = { object = { scope_value = part } key = value value_kind = object } } key = research.terrain_key value_kind = string default = "" } } } } } }
+} content = {
+input = { query = research.effects_unit_groups name = selected_key data = research.selected_key }
+input = { query = research.effects_unit_groups name = unit_catalog data = research.effects_catalog }
+input = { query = research.effects_unit_parts name = unit_rows list = research.effects_units }
+input = { query = research.effects_unit_parts name = terrain_rows list = research.effects_terrain }
+projection = { query = research.effects_unit_groups rows = results row_key = identity field = { name = research.group path = research.group } field = { name = research.unit_name_key path = research.unit_name_key } field = { name = research.short_suffix path = research.short_suffix } field = { name = research.zero path = research.zero } }
+projection = { query = research.effects_unit_parts rows = results row_key = identity field = { name = research.group path = research.group } field = { name = research.group_id path = research.group_id } field = { name = research.label_key path = research.label_key } field = { name = research.amount path = research.amount } field = { name = research.places path = research.places } field = { name = research.unit_key path = research.unit_key } field = { name = research.space path = research.space } field = { name = research.white path = research.white } field = { name = research.good path = research.good } field = { name = research.signed path = research.signed } field = { name = research.unit_name_key path = research.unit_name_key } field = { name = research.short_suffix path = research.short_suffix } field = { name = research.block path = research.block } field = { name = research.order path = research.order } field = { name = research.part_kind path = research.part_kind } field = { name = research.terrain_key path = research.terrain_key } }
+} }

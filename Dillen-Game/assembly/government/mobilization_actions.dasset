@@ -1,0 +1,18 @@
+presentation_asset = {
+    name = dillen.assembly.government.mobilization_actions
+    kind = gui_action_binding
+    content = {
+        action = {
+            name = government.mobilize phase = click event_source = widget source_widget = mobilize
+            requires_current = yes context_subject = player
+            condition = "app.command && app.panel == 'politics' && gov.page == 'politics' && gov.popup == 'none' && gov.mobilize > 0 && gov.callup.mobilize"
+            program = dillen.assembly.mobilization::mobilize subject = player
+        }
+        action = {
+            name = government.demobilize phase = click event_source = widget source_widget = demobilize
+            requires_current = yes context_subject = player
+            condition = "app.command && app.panel == 'politics' && gov.page == 'politics' && gov.popup == 'none' && gov.demobilize > 0 && gov.callup.demobilize"
+            program = dillen.assembly.mobilization::demobilize subject = player
+        }
+    }
+}

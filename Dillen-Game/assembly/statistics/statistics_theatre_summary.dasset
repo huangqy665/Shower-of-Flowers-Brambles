@@ -1,0 +1,79 @@
+presentation_asset = {
+    name = dillen.assembly.statistics.theatre_summary
+    kind = gui_query_binding
+    properties = { subject_role = statistics.theatre }
+    queries = {
+        query = {
+            name = theatre.forces subject = entity subject_type = dillen.force.node result = expression cardinality = many missing = skip
+            context_input = { name = formations kind = list }
+            scopes = {
+                scope = { root = subject name = subject }
+                scope = {
+                    root = collection name = leaves
+                    collection = { list = { item = { aggregate = {
+                        scope = { root = collection name = row collection = { input = formations }
+                            where = { or = {
+                                predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = theatre.kind value_kind = string } } op = eq right = "regiment" } }
+                                predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = theatre.kind value_kind = string } } op = eq right = "wing" } }
+                                predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = theatre.kind value_kind = string } } op = eq right = "ship" } }
+                            } }
+                        }
+                        reduce = collect missing = fault
+                        value = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = id value_kind = reference reference_kind = entity reference_type = dillen.force.node } }
+                    } } } }
+                    where = { all = {
+                        scope = { root = collection name = leaf collection = { object_get = { object = { scope_value = leaves } key = value value_kind = list } } }
+                        predicate = { compare = {
+                            left = { field = { source = static_definition name = source_key target = { object_get = {
+                                object = { field = { source = component component = dillen.force.node name = values target = { object_get = { object = { scope_value = leaf } key = value value_kind = reference reference_kind = entity reference_type = dillen.force.node } } } }
+                                key = "type" value_kind = reference reference_kind = static_definition reference_type = dillen.unit.definition
+                            } } } }
+                            op = ne right = ""
+                        } }
+                    } }
+                }
+                scope = {
+                    root = collection name = types
+                    collection = { list = { item = { aggregate = {
+                        scope = { root = collection name = unit collection = { object_get = { object = { scope_value = leaves } key = value value_kind = list } } }
+                        reduce = collect missing = fault
+                        value = { object_get = {
+                            object = { field = { source = component component = dillen.force.node name = values target = { object_get = { object = { scope_value = unit } key = value value_kind = reference reference_kind = entity reference_type = dillen.force.node } } } }
+                            key = "type" value_kind = reference reference_kind = static_definition reference_type = dillen.unit.definition
+                        } }
+                    } } } }
+                }
+                scope = { root = static_definition_type name = definition definition_type = dillen.unit.definition }
+                scope = {
+                    root = collection name = tally
+                    collection = { list = { item = { aggregate = {
+                        scope = { root = collection name = entry collection = { object_get = { object = { scope_value = types } key = value value_kind = list } }
+                            where = { compare = {
+                                left = { object_get = { object = { scope_value = entry } key = value value_kind = reference reference_kind = static_definition reference_type = dillen.unit.definition } }
+                                op = eq right = { scope_value = definition }
+                            } }
+                        }
+                        reduce = count missing = fault
+                    } } } }
+                    where = { compare = { left = { object_get = { object = { scope_value = tally } key = value value_kind = integer } } op = gt right = 0 } }
+                }
+            }
+            expression = { object = {
+                field = { name = id value = { scope_value = definition } }
+                field = { name = type value = { field = { source = static_definition name = source_key target = { scope_value = definition } } } }
+                field = { name = count value = { object_get = { object = { scope_value = tally } key = value value_kind = integer } } }
+                field = { name = text_selector value = 0 }
+            } }
+        }
+    }
+    content = {
+        input = { query = theatre.forces name = formations list = theatre.oob }
+        projection = { query = theatre.forces rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = type path = type }
+            field = { name = count path = count }
+            field = { name = text_selector path = text_selector }
+        }
+
+    }
+}

@@ -1,0 +1,33 @@
+presentation_asset = {
+    name = dillen.assembly.province.flag_text kind = gui_text_binding
+    content = {
+        text = { name = province.view.owner_label key_source = province.view.owner.tag fallback_source = province.view.owner.tag }
+        text = { name = province.view.rebel_name key_source = province.view.rebel_controller.tag fallback_source = province.view.rebel_controller.tag }
+        text = { name = province.view.country_name key_source = province.view.country_controller.tag fallback_source = province.view.country_controller.tag }
+        join = { name = province.view.controller_label separator = ""
+            part = { source = province.view.country_name optional = yes } part = { source = province.view.rebel_name optional = yes }
+        }
+        join = { name = province.view.controller_tag separator = ""
+            part = { source = province.view.country_controller.tag optional = yes } part = { source = province.view.rebel_controller.tag optional = yes }
+        }
+        format = { name = province.view.owner_name source = province.source_id prefix_source = province.view.owner_label
+            variant = { condition = "!province.view.owner_label.available" prefix = "" text = "—" }
+            variant = { condition = "province.view.owner_label == ''" prefix = "" text = "—" }
+            variant = { condition = yes text = "" }
+        }
+        format = { name = province.view.controller_name source = province.source_id prefix_source = province.view.controller_label
+            variant = { condition = "!province.view.controller_label.available" prefix = "" text = "—" }
+            variant = { condition = "province.view.controller_label == ''" prefix = "" text = "—" }
+            variant = { condition = yes text = "" }
+        }
+        text = { name = province.view.owner_csv key_source = province.view.owner.tag key_echo_missing = yes }
+        text = { name = province.view.controller_csv key_source = province.view.controller_tag key_echo_missing = yes }
+        text = { name = province.view.owner_sentence key = PV_OWNER key_echo_missing = yes token = { name = NAME source = province.view.owner_csv } }
+        text = { name = province.view.controller_sentence key = PV_OCC key_echo_missing = yes token = { name = NAME source = province.view.controller_csv } }
+        join = { name = province.view.owner_tooltip separator = "" part = { source = province.view.owner_sentence } }
+        join = { name = province.view.controller_tooltip separator = "" part = { source = province.view.controller_sentence } }
+        text = { name = name list = assembly.province.cores key_source = tag key_echo_missing = yes }
+        text = { name = claim list = assembly.province.cores key = PV_HAS_CLAIM key_echo_missing = yes token = { name = NAME source = name } }
+        join = { name = tooltip list = assembly.province.cores separator = "" part = { source = claim } }
+    }
+}

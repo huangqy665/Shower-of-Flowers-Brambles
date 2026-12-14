@@ -1,0 +1,46 @@
+source_layout = {
+    binding = {
+        name = game.assembly.decisions
+        pattern = decisions/**/*.txt
+        content_type = game.decision_text priority = 10
+        mode = document_or_tokens unavailable_interaction = report
+        text_encoding = UTF-8_or_GBK operators_from = game.events
+        operator = {
+            name = vassal_of role = predicate argument_type = string
+            predicate_body = { exists = {
+                scope = { root = current required_entity_type = dillen.country steps = {
+                    relation = { type = dillen.diplomacy.overlord direction = outgoing }
+                } }
+                predicate = { and = {
+                    predicate = { compare = { left = { field = { source = component component = dillen.country.identity name = source_tag } } op = eq right = "$argument" } }
+                    predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active } } op = eq right = yes } }
+                } }
+            } }
+        }
+        interaction = {
+            namespace = dillen.decisions
+            item_path = diplomatic_decisions/*
+            identity = key subject_type = dillen.country
+            subject_guard_component = dillen.country.lifecycle subject_guard_field = active
+            context_role = { name = world entity_type = dillen.world.state cardinality = exactly_one missing = fault }
+            predicate = potential predicate = allow
+            commit_predicate = potential commit_predicate = allow
+            empty_predicate_true = potential empty_predicate_true = allow
+            effect = effect
+            logical_all = and logical_any = or logical_none = not case_insensitive = yes
+        }
+        interaction = {
+            namespace = dillen.decisions
+            item_path = * require_role = yes
+            identity = key subject_type = dillen.country
+            subject_guard_component = dillen.country.lifecycle subject_guard_field = active
+            context_role = { name = world entity_type = dillen.world.state cardinality = exactly_one missing = fault }
+            predicate = potential predicate = allow
+            commit_predicate = potential commit_predicate = allow
+            empty_predicate_true = potential empty_predicate_true = allow
+            effect = effect
+            logical_all = and logical_any = or logical_none = not case_insensitive = yes
+        }
+    }
+}
+

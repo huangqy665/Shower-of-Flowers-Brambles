@@ -1,0 +1,9 @@
+presentation_asset = {
+    name = dillen.assembly.topbar.resources
+    kind = gui_resource_binding
+    content = {
+        resource = { name = player.topbar_flag_texture
+            candidate = { kind = texture source = player.topbar_flag_tag prefix = gfx/flags/ suffix = .tga }
+        }
+    }
+}

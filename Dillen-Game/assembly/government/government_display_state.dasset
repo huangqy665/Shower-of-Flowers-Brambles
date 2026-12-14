@@ -1,0 +1,111 @@
+presentation_asset = {
+    name = dillen.assembly.government.display_state
+    kind = gui_query_binding
+    queries = {
+        query = { name = gov.zero subject = world result = expression cardinality = zero_or_one missing = empty expression = 0 }
+        query = { name = gov.empty subject = world result = expression cardinality = zero_or_one missing = empty expression = "" }
+        query = { name = gov.unknown subject = world result = expression cardinality = zero_or_one missing = empty expression = "???" }
+        query = { name = gov.vassal_suffix subject = world result = expression cardinality = zero_or_one missing = empty expression = "vassal" }
+        query = {
+            name = gov.main
+            subject = world
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            context_input = { name = popup kind = string }
+            expression = { aggregate = { scope = { root = collection name = state collection = { list = { item = 0 } } where = { compare = { left = { input = popup } op = eq right = none } } } reduce = count missing = skip } }
+        }
+        query = {
+            name = gov.law_popup
+            subject = world
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            context_input = { name = popup kind = string }
+            expression = { aggregate = { scope = { root = collection name = state collection = { list = { item = 0 } } where = { compare = { left = { input = popup } op = eq right = law } } } reduce = count missing = skip } }
+        }
+        query = {
+            name = gov.policy_popup
+            subject = world
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            context_input = { name = popup kind = string }
+            expression = { aggregate = { scope = { root = collection name = state collection = { list = { item = 0 } } where = { compare = { left = { input = popup } op = eq right = policy } } } reduce = count missing = skip } }
+        }
+        query = {
+            name = gov.cabinet_popup
+            subject = world
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            context_input = { name = popup kind = string }
+            expression = { aggregate = { scope = { root = collection name = state collection = { list = { item = 0 } } where = { compare = { left = { input = popup } op = eq right = cabinet } } } reduce = count missing = skip } }
+        }
+        query = {
+            name = gov.production
+            subject = world
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            context_input = { name = ministers kind = boolean }
+            expression = { aggregate = { scope = { root = collection name = state collection = { list = { item = 0 } } where = { compare = { left = { input = ministers } op = eq right = no } } } reduce = count missing = skip } }
+        }
+        query = {
+            name = gov.production_frame
+            subject = world
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            context_input = { name = ministers kind = boolean }
+            expression = {
+                binary = {
+                    left = 1
+                    op = add
+                    right = { aggregate = { scope = { root = collection name = state collection = { list = { item = 0 } } where = { compare = { left = { input = ministers } op = eq right = no } } } reduce = count missing = skip } }
+                }
+            }
+        }
+        query = {
+            name = gov.ministers_frame
+            subject = world
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            context_input = { name = ministers kind = boolean }
+            expression = {
+                binary = {
+                    left = 1
+                    op = add
+                    right = { aggregate = { scope = { root = collection name = state collection = { list = { item = 0 } } where = { compare = { left = { input = ministers } op = eq right = yes } } } reduce = count missing = skip } }
+                }
+            }
+        }
+        query = {
+            name = gov.next_reverse
+            subject = world
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            context_input = { name = reverse kind = boolean }
+            expression = { aggregate = {
+                scope = {
+                    root = collection name = state
+                    collection = { list = { item = 0 } }
+                    where = { compare = { left = { input = reverse } op = eq right = no } }
+                }
+                reduce = count missing = skip
+            } }
+        }
+    }
+    content = {
+        input = { query = gov.main name = popup data = gov.popup }
+        input = { query = gov.law_popup name = popup data = gov.popup }
+        input = { query = gov.policy_popup name = popup data = gov.popup }
+        input = { query = gov.cabinet_popup name = popup data = gov.popup }
+        input = { query = gov.production name = ministers data = gov.ministers }
+        input = { query = gov.production_frame name = ministers data = gov.ministers }
+        input = { query = gov.ministers_frame name = ministers data = gov.ministers }
+        input = { query = gov.next_reverse name = reverse data = gov.reverse }
+    }
+}

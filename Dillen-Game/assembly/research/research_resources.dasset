@@ -1,0 +1,17 @@
+presentation_asset = { name = dillen.assembly.research.resources kind = gui_resource_binding content = {
+resource = { name = research.leadership_origin candidate = { kind = position value = leadership_slider_start } }
+resource = { name = research.leadership_offset candidate = { kind = position value = leadership_slider_offset } }
+resource = { name = research.icon list = research.knowledge candidate = { kind = sprite source = research.key prefix = "icon_" exact_frames = 1 } }
+resource = { name = research.icon_small list = research.knowledge candidate = { kind = sprite source = research.key prefix = "icon_" suffix = "_small" exact_frames = 1 } }
+resource = { name = research.indicator list = research.knowledge candidate = { kind = sprite value = GFX_tech_skill_indicator exact_frames = 21 } }
+resource = { name = research.position list = research.knowledge candidate = { kind = position source = research.key suffix = "_position" } }
+resource = { name = research.icon list = research.card_inputs candidate = { kind = sprite source = research.key prefix = "icon_" suffix = "_small" exact_frames = 1 } }
+resource = { name = research.icon list = research.inputs candidate = { kind = sprite source = research.key prefix = "icon_" exact_frames = 1 } }
+resource = { name = research.icon_small list = research.inputs candidate = { kind = sprite source = research.key prefix = "icon_" suffix = "_small" exact_frames = 1 } }
+resource = { name = research.indicator list = research.inputs candidate = { kind = sprite value = GFX_tech_skill_indicator exact_frames = 21 } }
+resource = { name = research.finish list = research.card_metadata candidate = { kind = sprite source = research.completion_key prefix = "icon_" suffix = "_small" exact_frames = 1 } }
+resource = { name = research.position list = research.card_metadata candidate = { kind = position source = research.key suffix = "_position" } }
+resource = { name = research.finish list = research.queue_metadata candidate = { kind = sprite source = research.completion_key prefix = "icon_" suffix = "_small" exact_frames = 1 } }
+resource = { name = research.finish candidate = { kind = sprite source = research.detail_metadata.research.completion_key prefix = "icon_" exact_frames = 1 } }
+resource = { name = research.photo candidate = { kind = texture source = research.detail_metadata.research.key source_leaf = yes prefix = "gfx/pictures/tech/" suffix = ".tga" } }
+} }

@@ -1,0 +1,398 @@
+presentation_asset = {
+    name = dillen.assembly.statistics.war_readouts
+    kind = gui_query_binding
+    queries = {
+        query = {
+            name = swm.raw.max_top subject = world result = expression cardinality = zero_or_one missing = skip
+            context_input = { name = columns kind = list list_element_kind = object }
+            context_input = { name = tab kind = integer minimum_number = 0 maximum_number = 2 }
+            context_input = { name = duration kind = integer minimum_number = 0 maximum_number = 2 }
+            scopes = {
+                scope = { root = collection name = active_tab collection = { list = { item = 1 } } where = { or = { predicate = { compare = { left = { input = tab } op = eq right = 0 } } predicate = { compare = { left = { input = tab } op = eq right = 1 } } predicate = { compare = { left = { input = tab } op = eq right = 2 } } } } }
+                scope = { root = collection name = readout_axis collection = { list = { item = { object = { field = { name = tab value = 0 } field = { name = first value = 1 } field = { name = second value = 3 } } } item = { object = { field = { name = tab value = 1 } field = { name = first value = 2 } field = { name = second value = 1 } } } item = { object = { field = { name = tab value = 2 } field = { name = first value = 1 } field = { name = second value = 2 } } } } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = readout_axis } key = "value" value_kind = object } } key = "tab" value_kind = integer } } op = eq right = { input = tab } } } }
+            }
+            expression = { binary = { left = { binary = { left = 328.0 op = div right = 32768.0 } } op = max right = { binary = { left = { aggregate = { scope = { root = collection name = column collection = { input = columns } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "id" value_kind = integer } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = readout_axis } key = "value" value_kind = object } } key = "first" value_kind = integer } } } } } reduce = require_one missing = fault value = { decimal_member = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "peak" } } } } op = max right = { aggregate = { scope = { root = collection name = column collection = { input = columns } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "id" value_kind = integer } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = readout_axis } key = "value" value_kind = object } } key = "second" value_kind = integer } } } } } reduce = require_one missing = fault value = { decimal_member = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "peak" } } } } } } } }
+        }
+        query = {
+            name = swm.key.max_top subject = world result = expression cardinality = zero_or_one missing = skip
+            context_input = { name = columns kind = list list_element_kind = object }
+            context_input = { name = tab kind = integer minimum_number = 0 maximum_number = 2 }
+            context_input = { name = duration kind = integer minimum_number = 0 maximum_number = 2 }
+            scope = { root = collection name = active_tab collection = { list = { item = 1 } } where = { or = { predicate = { compare = { left = { input = tab } op = eq right = 0 } } predicate = { compare = { left = { input = tab } op = eq right = 1 } } predicate = { compare = { left = { input = tab } op = eq right = 2 } } } } }
+            expression = "SWM_GRAPH_MAX_IC_VAL"
+        }
+        query = {
+            name = swm.raw.max_bottom subject = world result = expression cardinality = zero_or_one missing = skip
+            context_input = { name = columns kind = list list_element_kind = object }
+            context_input = { name = tab kind = integer minimum_number = 0 maximum_number = 2 }
+            context_input = { name = duration kind = integer minimum_number = 0 maximum_number = 2 }
+            scopes = {
+                scope = { root = collection name = active_tab collection = { list = { item = 1 } } where = { or = { predicate = { compare = { left = { input = tab } op = eq right = 0 } } predicate = { compare = { left = { input = tab } op = eq right = 1 } } predicate = { compare = { left = { input = tab } op = eq right = 2 } } } } }
+                scope = { root = collection name = readout_axis collection = { list = { item = { object = { field = { name = tab value = 0 } field = { name = first value = 4 } field = { name = second value = 6 } } } item = { object = { field = { name = tab value = 1 } field = { name = first value = 5 } field = { name = second value = 6 } } } item = { object = { field = { name = tab value = 2 } field = { name = first value = 3 } field = { name = second value = 4 } } } } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = readout_axis } key = "value" value_kind = object } } key = "tab" value_kind = integer } } op = eq right = { input = tab } } } }
+            }
+            expression = { binary = { left = { binary = { left = 328.0 op = div right = 32768.0 } } op = max right = { binary = { left = { aggregate = { scope = { root = collection name = column collection = { input = columns } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "id" value_kind = integer } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = readout_axis } key = "value" value_kind = object } } key = "first" value_kind = integer } } } } } reduce = require_one missing = fault value = { decimal_member = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "peak" } } } } op = max right = { aggregate = { scope = { root = collection name = column collection = { input = columns } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "id" value_kind = integer } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = readout_axis } key = "value" value_kind = object } } key = "second" value_kind = integer } } } } } reduce = require_one missing = fault value = { decimal_member = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "peak" } } } } } } } }
+        }
+        query = {
+            name = swm.key.max_bottom subject = world result = expression cardinality = zero_or_one missing = skip
+            context_input = { name = columns kind = list list_element_kind = object }
+            context_input = { name = tab kind = integer minimum_number = 0 maximum_number = 2 }
+            context_input = { name = duration kind = integer minimum_number = 0 maximum_number = 2 }
+            scope = { root = collection name = active_tab collection = { list = { item = 1 } } where = { or = { predicate = { compare = { left = { input = tab } op = eq right = 0 } } predicate = { compare = { left = { input = tab } op = eq right = 1 } } predicate = { compare = { left = { input = tab } op = eq right = 2 } } } } }
+            expression = { aggregate = { scope = { root = collection name = choice collection = { list = { item = "SWM_GRAPH_MAX_IC_VAL" item = "SWM_GRAPH_MAX_IC_VAL" item = "SWM_GRAPH_MAX_MAN_VAL" } } where = { compare = { left = { object_get = { object = { scope_value = choice } key = "key" value_kind = integer } } op = eq right = { input = tab } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = choice } key = "value" value_kind = string } } } }
+        }
+        query = {
+            name = swm.raw.our_defender subject = world result = expression cardinality = zero_or_one missing = skip
+            context_input = { name = columns kind = list list_element_kind = object }
+            context_input = { name = tab kind = integer minimum_number = 0 maximum_number = 2 }
+            context_input = { name = duration kind = integer minimum_number = 0 maximum_number = 2 }
+            scopes = {
+                scope = { root = collection name = active_tab collection = { list = { item = 1 } } where = { or = { predicate = { compare = { left = { input = tab } op = eq right = 0 } } predicate = { compare = { left = { input = tab } op = eq right = 2 } } } } }
+                scope = { root = collection name = readout_axis collection = { list = { item = { object = { field = { name = tab value = 0 } field = { name = first value = 1 } field = { name = second value = 1 } } } item = { object = { field = { name = tab value = 1 } field = { name = first value = 1 } field = { name = second value = 1 } } } item = { object = { field = { name = tab value = 2 } field = { name = first value = 1 } field = { name = second value = 1 } } } } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = readout_axis } key = "value" value_kind = object } } key = "tab" value_kind = integer } } op = eq right = { input = tab } } } }
+            }
+            expression = { aggregate = { scope = { root = collection name = column collection = { input = columns } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "id" value_kind = integer } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = readout_axis } key = "value" value_kind = object } } key = "first" value_kind = integer } } } } } reduce = require_one missing = fault value = { decimal_member = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "total" } } } }
+        }
+        query = {
+            name = swm.key.our_defender subject = world result = expression cardinality = zero_or_one missing = skip
+            context_input = { name = columns kind = list list_element_kind = object }
+            context_input = { name = tab kind = integer minimum_number = 0 maximum_number = 2 }
+            context_input = { name = duration kind = integer minimum_number = 0 maximum_number = 2 }
+            scope = { root = collection name = active_tab collection = { list = { item = 1 } } where = { or = { predicate = { compare = { left = { input = tab } op = eq right = 0 } } predicate = { compare = { left = { input = tab } op = eq right = 2 } } } } }
+            expression = "SWM_GRAPH_TOTAL_VAL"
+        }
+        query = {
+            name = swm.raw.our_attacker subject = world result = expression cardinality = zero_or_one missing = skip
+            context_input = { name = columns kind = list list_element_kind = object }
+            context_input = { name = tab kind = integer minimum_number = 0 maximum_number = 2 }
+            context_input = { name = duration kind = integer minimum_number = 0 maximum_number = 2 }
+            scopes = {
+                scope = { root = collection name = active_tab collection = { list = { item = 1 } } where = { or = { predicate = { compare = { left = { input = tab } op = eq right = 0 } } predicate = { compare = { left = { input = tab } op = eq right = 2 } } } } }
+                scope = { root = collection name = readout_axis collection = { list = { item = { object = { field = { name = tab value = 0 } field = { name = first value = 3 } field = { name = second value = 3 } } } item = { object = { field = { name = tab value = 1 } field = { name = first value = 1 } field = { name = second value = 1 } } } item = { object = { field = { name = tab value = 2 } field = { name = first value = 3 } field = { name = second value = 3 } } } } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = readout_axis } key = "value" value_kind = object } } key = "tab" value_kind = integer } } op = eq right = { input = tab } } } }
+            }
+            expression = { aggregate = { scope = { root = collection name = column collection = { input = columns } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "id" value_kind = integer } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = readout_axis } key = "value" value_kind = object } } key = "first" value_kind = integer } } } } } reduce = require_one missing = fault value = { decimal_member = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "total" } } } }
+        }
+        query = {
+            name = swm.key.our_attacker subject = world result = expression cardinality = zero_or_one missing = skip
+            context_input = { name = columns kind = list list_element_kind = object }
+            context_input = { name = tab kind = integer minimum_number = 0 maximum_number = 2 }
+            context_input = { name = duration kind = integer minimum_number = 0 maximum_number = 2 }
+            scope = { root = collection name = active_tab collection = { list = { item = 1 } } where = { or = { predicate = { compare = { left = { input = tab } op = eq right = 0 } } predicate = { compare = { left = { input = tab } op = eq right = 2 } } } } }
+            expression = "SWM_GRAPH_TOTAL_VAL"
+        }
+        query = {
+            name = swm.raw.their_defender subject = world result = expression cardinality = zero_or_one missing = skip
+            context_input = { name = columns kind = list list_element_kind = object }
+            context_input = { name = tab kind = integer minimum_number = 0 maximum_number = 2 }
+            context_input = { name = duration kind = integer minimum_number = 0 maximum_number = 2 }
+            scopes = {
+                scope = { root = collection name = active_tab collection = { list = { item = 1 } } where = { or = { predicate = { compare = { left = { input = tab } op = eq right = 0 } } predicate = { compare = { left = { input = tab } op = eq right = 2 } } } } }
+                scope = { root = collection name = readout_axis collection = { list = { item = { object = { field = { name = tab value = 0 } field = { name = first value = 4 } field = { name = second value = 4 } } } item = { object = { field = { name = tab value = 1 } field = { name = first value = 1 } field = { name = second value = 1 } } } item = { object = { field = { name = tab value = 2 } field = { name = first value = 2 } field = { name = second value = 2 } } } } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = readout_axis } key = "value" value_kind = object } } key = "tab" value_kind = integer } } op = eq right = { input = tab } } } }
+            }
+            expression = { aggregate = { scope = { root = collection name = column collection = { input = columns } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "id" value_kind = integer } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = readout_axis } key = "value" value_kind = object } } key = "first" value_kind = integer } } } } } reduce = require_one missing = fault value = { decimal_member = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "total" } } } }
+        }
+        query = {
+            name = swm.key.their_defender subject = world result = expression cardinality = zero_or_one missing = skip
+            context_input = { name = columns kind = list list_element_kind = object }
+            context_input = { name = tab kind = integer minimum_number = 0 maximum_number = 2 }
+            context_input = { name = duration kind = integer minimum_number = 0 maximum_number = 2 }
+            scope = { root = collection name = active_tab collection = { list = { item = 1 } } where = { or = { predicate = { compare = { left = { input = tab } op = eq right = 0 } } predicate = { compare = { left = { input = tab } op = eq right = 2 } } } } }
+            expression = "SWM_GRAPH_TOTAL_VAL"
+        }
+        query = {
+            name = swm.raw.their_attacker subject = world result = expression cardinality = zero_or_one missing = skip
+            context_input = { name = columns kind = list list_element_kind = object }
+            context_input = { name = tab kind = integer minimum_number = 0 maximum_number = 2 }
+            context_input = { name = duration kind = integer minimum_number = 0 maximum_number = 2 }
+            scopes = {
+                scope = { root = collection name = active_tab collection = { list = { item = 1 } } where = { or = { predicate = { compare = { left = { input = tab } op = eq right = 0 } } predicate = { compare = { left = { input = tab } op = eq right = 2 } } } } }
+                scope = { root = collection name = readout_axis collection = { list = { item = { object = { field = { name = tab value = 0 } field = { name = first value = 6 } field = { name = second value = 6 } } } item = { object = { field = { name = tab value = 1 } field = { name = first value = 1 } field = { name = second value = 1 } } } item = { object = { field = { name = tab value = 2 } field = { name = first value = 4 } field = { name = second value = 4 } } } } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = readout_axis } key = "value" value_kind = object } } key = "tab" value_kind = integer } } op = eq right = { input = tab } } } }
+            }
+            expression = { aggregate = { scope = { root = collection name = column collection = { input = columns } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "id" value_kind = integer } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = readout_axis } key = "value" value_kind = object } } key = "first" value_kind = integer } } } } } reduce = require_one missing = fault value = { decimal_member = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "total" } } } }
+        }
+        query = {
+            name = swm.key.their_attacker subject = world result = expression cardinality = zero_or_one missing = skip
+            context_input = { name = columns kind = list list_element_kind = object }
+            context_input = { name = tab kind = integer minimum_number = 0 maximum_number = 2 }
+            context_input = { name = duration kind = integer minimum_number = 0 maximum_number = 2 }
+            scope = { root = collection name = active_tab collection = { list = { item = 1 } } where = { or = { predicate = { compare = { left = { input = tab } op = eq right = 0 } } predicate = { compare = { left = { input = tab } op = eq right = 2 } } } } }
+            expression = "SWM_GRAPH_TOTAL_VAL"
+        }
+        query = {
+            name = swm.raw.max_our_cargo subject = world result = expression cardinality = zero_or_one missing = skip
+            context_input = { name = columns kind = list list_element_kind = object }
+            context_input = { name = tab kind = integer minimum_number = 0 maximum_number = 2 }
+            context_input = { name = duration kind = integer minimum_number = 0 maximum_number = 2 }
+            scopes = {
+                scope = { root = collection name = active_tab collection = { list = { item = 1 } } where = { or = { predicate = { compare = { left = { input = tab } op = eq right = 0 } } } } }
+                scope = { root = collection name = readout_axis collection = { list = { item = { object = { field = { name = tab value = 0 } field = { name = first value = 2 } field = { name = second value = 2 } } } item = { object = { field = { name = tab value = 1 } field = { name = first value = 2 } field = { name = second value = 2 } } } item = { object = { field = { name = tab value = 2 } field = { name = first value = 2 } field = { name = second value = 2 } } } } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = readout_axis } key = "value" value_kind = object } } key = "tab" value_kind = integer } } op = eq right = { input = tab } } } }
+            }
+            expression = { binary = { left = { binary = { left = 328.0 op = div right = 32768.0 } } op = max right = { binary = { left = { aggregate = { scope = { root = collection name = column collection = { input = columns } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "id" value_kind = integer } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = readout_axis } key = "value" value_kind = object } } key = "first" value_kind = integer } } } } } reduce = require_one missing = fault value = { decimal_member = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "peak" } } } } op = max right = { aggregate = { scope = { root = collection name = column collection = { input = columns } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "id" value_kind = integer } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = readout_axis } key = "value" value_kind = object } } key = "second" value_kind = integer } } } } } reduce = require_one missing = fault value = { decimal_member = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "peak" } } } } } } } }
+        }
+        query = {
+            name = swm.key.max_our_cargo subject = world result = expression cardinality = zero_or_one missing = skip
+            context_input = { name = columns kind = list list_element_kind = object }
+            context_input = { name = tab kind = integer minimum_number = 0 maximum_number = 2 }
+            context_input = { name = duration kind = integer minimum_number = 0 maximum_number = 2 }
+            scope = { root = collection name = active_tab collection = { list = { item = 1 } } where = { or = { predicate = { compare = { left = { input = tab } op = eq right = 0 } } } } }
+            expression = "SWM_GRAPH_MAX_TONS_VAL"
+        }
+        query = {
+            name = swm.raw.max_their_cargo subject = world result = expression cardinality = zero_or_one missing = skip
+            context_input = { name = columns kind = list list_element_kind = object }
+            context_input = { name = tab kind = integer minimum_number = 0 maximum_number = 2 }
+            context_input = { name = duration kind = integer minimum_number = 0 maximum_number = 2 }
+            scopes = {
+                scope = { root = collection name = active_tab collection = { list = { item = 1 } } where = { or = { predicate = { compare = { left = { input = tab } op = eq right = 0 } } } } }
+                scope = { root = collection name = readout_axis collection = { list = { item = { object = { field = { name = tab value = 0 } field = { name = first value = 5 } field = { name = second value = 5 } } } item = { object = { field = { name = tab value = 1 } field = { name = first value = 5 } field = { name = second value = 5 } } } item = { object = { field = { name = tab value = 2 } field = { name = first value = 5 } field = { name = second value = 5 } } } } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = readout_axis } key = "value" value_kind = object } } key = "tab" value_kind = integer } } op = eq right = { input = tab } } } }
+            }
+            expression = { binary = { left = { binary = { left = 328.0 op = div right = 32768.0 } } op = max right = { binary = { left = { aggregate = { scope = { root = collection name = column collection = { input = columns } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "id" value_kind = integer } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = readout_axis } key = "value" value_kind = object } } key = "first" value_kind = integer } } } } } reduce = require_one missing = fault value = { decimal_member = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "peak" } } } } op = max right = { aggregate = { scope = { root = collection name = column collection = { input = columns } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "id" value_kind = integer } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = readout_axis } key = "value" value_kind = object } } key = "second" value_kind = integer } } } } } reduce = require_one missing = fault value = { decimal_member = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "peak" } } } } } } } }
+        }
+        query = {
+            name = swm.key.max_their_cargo subject = world result = expression cardinality = zero_or_one missing = skip
+            context_input = { name = columns kind = list list_element_kind = object }
+            context_input = { name = tab kind = integer minimum_number = 0 maximum_number = 2 }
+            context_input = { name = duration kind = integer minimum_number = 0 maximum_number = 2 }
+            scope = { root = collection name = active_tab collection = { list = { item = 1 } } where = { or = { predicate = { compare = { left = { input = tab } op = eq right = 0 } } } } }
+            expression = "SWM_GRAPH_MAX_TONS_VAL"
+        }
+        query = {
+            name = swm.raw.cargo_lost subject = world result = expression cardinality = zero_or_one missing = skip
+            context_input = { name = columns kind = list list_element_kind = object }
+            context_input = { name = tab kind = integer minimum_number = 0 maximum_number = 2 }
+            context_input = { name = duration kind = integer minimum_number = 0 maximum_number = 2 }
+            scopes = {
+                scope = { root = collection name = active_tab collection = { list = { item = 1 } } where = { or = { predicate = { compare = { left = { input = tab } op = eq right = 0 } } } } }
+                scope = { root = collection name = readout_axis collection = { list = { item = { object = { field = { name = tab value = 0 } field = { name = first value = 2 } field = { name = second value = 2 } } } item = { object = { field = { name = tab value = 1 } field = { name = first value = 2 } field = { name = second value = 2 } } } item = { object = { field = { name = tab value = 2 } field = { name = first value = 2 } field = { name = second value = 2 } } } } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = readout_axis } key = "value" value_kind = object } } key = "tab" value_kind = integer } } op = eq right = { input = tab } } } }
+            }
+            expression = { aggregate = { scope = { root = collection name = column collection = { input = columns } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "id" value_kind = integer } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = readout_axis } key = "value" value_kind = object } } key = "first" value_kind = integer } } } } } reduce = require_one missing = fault value = { decimal_member = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "total" } } } }
+        }
+        query = {
+            name = swm.key.cargo_lost subject = world result = expression cardinality = zero_or_one missing = skip
+            context_input = { name = columns kind = list list_element_kind = object }
+            context_input = { name = tab kind = integer minimum_number = 0 maximum_number = 2 }
+            context_input = { name = duration kind = integer minimum_number = 0 maximum_number = 2 }
+            scope = { root = collection name = active_tab collection = { list = { item = 1 } } where = { or = { predicate = { compare = { left = { input = tab } op = eq right = 0 } } } } }
+            expression = { aggregate = { scope = { root = collection name = duration_key collection = { list = { item = "SWM_CARGO_LOST_DESC_1" item = "SWM_CARGO_LOST_DESC_2" item = "SWM_CARGO_LOST_DESC_3" } } where = { compare = { left = { object_get = { object = { scope_value = duration_key } key = "key" value_kind = integer } } op = eq right = { input = duration } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = duration_key } key = "value" value_kind = string } } } }
+        }
+        query = {
+            name = swm.raw.cargo_sunk subject = world result = expression cardinality = zero_or_one missing = skip
+            context_input = { name = columns kind = list list_element_kind = object }
+            context_input = { name = tab kind = integer minimum_number = 0 maximum_number = 2 }
+            context_input = { name = duration kind = integer minimum_number = 0 maximum_number = 2 }
+            scopes = {
+                scope = { root = collection name = active_tab collection = { list = { item = 1 } } where = { or = { predicate = { compare = { left = { input = tab } op = eq right = 0 } } } } }
+                scope = { root = collection name = readout_axis collection = { list = { item = { object = { field = { name = tab value = 0 } field = { name = first value = 5 } field = { name = second value = 5 } } } item = { object = { field = { name = tab value = 1 } field = { name = first value = 5 } field = { name = second value = 5 } } } item = { object = { field = { name = tab value = 2 } field = { name = first value = 5 } field = { name = second value = 5 } } } } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = readout_axis } key = "value" value_kind = object } } key = "tab" value_kind = integer } } op = eq right = { input = tab } } } }
+            }
+            expression = { aggregate = { scope = { root = collection name = column collection = { input = columns } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "id" value_kind = integer } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = readout_axis } key = "value" value_kind = object } } key = "first" value_kind = integer } } } } } reduce = require_one missing = fault value = { decimal_member = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "total" } } } }
+        }
+        query = {
+            name = swm.key.cargo_sunk subject = world result = expression cardinality = zero_or_one missing = skip
+            context_input = { name = columns kind = list list_element_kind = object }
+            context_input = { name = tab kind = integer minimum_number = 0 maximum_number = 2 }
+            context_input = { name = duration kind = integer minimum_number = 0 maximum_number = 2 }
+            scope = { root = collection name = active_tab collection = { list = { item = 1 } } where = { or = { predicate = { compare = { left = { input = tab } op = eq right = 0 } } } } }
+            expression = { aggregate = { scope = { root = collection name = duration_key collection = { list = { item = "SWM_CARGO_SUNK_DESC_1" item = "SWM_CARGO_SUNK_DESC_2" item = "SWM_CARGO_SUNK_DESC_3" } } where = { compare = { left = { object_get = { object = { scope_value = duration_key } key = "key" value_kind = integer } } op = eq right = { input = duration } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = duration_key } key = "value" value_kind = string } } } }
+        }
+        query = {
+            name = swm.raw.our_province_damage subject = world result = expression cardinality = zero_or_one missing = skip
+            context_input = { name = columns kind = list list_element_kind = object }
+            context_input = { name = tab kind = integer minimum_number = 0 maximum_number = 2 }
+            context_input = { name = duration kind = integer minimum_number = 0 maximum_number = 2 }
+            scopes = {
+                scope = { root = collection name = active_tab collection = { list = { item = 1 } } where = { or = { predicate = { compare = { left = { input = tab } op = eq right = 1 } } } } }
+                scope = { root = collection name = readout_axis collection = { list = { item = { object = { field = { name = tab value = 0 } field = { name = first value = 4 } field = { name = second value = 4 } } } item = { object = { field = { name = tab value = 1 } field = { name = first value = 4 } field = { name = second value = 4 } } } item = { object = { field = { name = tab value = 2 } field = { name = first value = 4 } field = { name = second value = 4 } } } } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = readout_axis } key = "value" value_kind = object } } key = "tab" value_kind = integer } } op = eq right = { input = tab } } } }
+            }
+            expression = { aggregate = { scope = { root = collection name = column collection = { input = columns } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "id" value_kind = integer } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = readout_axis } key = "value" value_kind = object } } key = "first" value_kind = integer } } } } } reduce = require_one missing = fault value = { decimal_member = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "total" } } } }
+        }
+        query = {
+            name = swm.key.our_province_damage subject = world result = expression cardinality = zero_or_one missing = skip
+            context_input = { name = columns kind = list list_element_kind = object }
+            context_input = { name = tab kind = integer minimum_number = 0 maximum_number = 2 }
+            context_input = { name = duration kind = integer minimum_number = 0 maximum_number = 2 }
+            scope = { root = collection name = active_tab collection = { list = { item = 1 } } where = { or = { predicate = { compare = { left = { input = tab } op = eq right = 1 } } } } }
+            expression = "SWM_GRAPH_TOTAL_DAMAGE_VAL"
+        }
+        query = {
+            name = swm.raw.our_bombers_damage subject = world result = expression cardinality = zero_or_one missing = skip
+            context_input = { name = columns kind = list list_element_kind = object }
+            context_input = { name = tab kind = integer minimum_number = 0 maximum_number = 2 }
+            context_input = { name = duration kind = integer minimum_number = 0 maximum_number = 2 }
+            scopes = {
+                scope = { root = collection name = active_tab collection = { list = { item = 1 } } where = { or = { predicate = { compare = { left = { input = tab } op = eq right = 1 } } } } }
+                scope = { root = collection name = readout_axis collection = { list = { item = { object = { field = { name = tab value = 0 } field = { name = first value = 3 } field = { name = second value = 3 } } } item = { object = { field = { name = tab value = 1 } field = { name = first value = 3 } field = { name = second value = 3 } } } item = { object = { field = { name = tab value = 2 } field = { name = first value = 3 } field = { name = second value = 3 } } } } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = readout_axis } key = "value" value_kind = object } } key = "tab" value_kind = integer } } op = eq right = { input = tab } } } }
+            }
+            expression = { aggregate = { scope = { root = collection name = column collection = { input = columns } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "id" value_kind = integer } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = readout_axis } key = "value" value_kind = object } } key = "first" value_kind = integer } } } } } reduce = require_one missing = fault value = { decimal_member = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "total" } } } }
+        }
+        query = {
+            name = swm.key.our_bombers_damage subject = world result = expression cardinality = zero_or_one missing = skip
+            context_input = { name = columns kind = list list_element_kind = object }
+            context_input = { name = tab kind = integer minimum_number = 0 maximum_number = 2 }
+            context_input = { name = duration kind = integer minimum_number = 0 maximum_number = 2 }
+            scope = { root = collection name = active_tab collection = { list = { item = 1 } } where = { or = { predicate = { compare = { left = { input = tab } op = eq right = 1 } } } } }
+            expression = "SWM_GRAPH_TOTAL_DAMAGE_VAL"
+        }
+        query = {
+            name = swm.raw.their_province_damage subject = world result = expression cardinality = zero_or_one missing = skip
+            context_input = { name = columns kind = list list_element_kind = object }
+            context_input = { name = tab kind = integer minimum_number = 0 maximum_number = 2 }
+            context_input = { name = duration kind = integer minimum_number = 0 maximum_number = 2 }
+            scopes = {
+                scope = { root = collection name = active_tab collection = { list = { item = 1 } } where = { or = { predicate = { compare = { left = { input = tab } op = eq right = 1 } } } } }
+                scope = { root = collection name = readout_axis collection = { list = { item = { object = { field = { name = tab value = 0 } field = { name = first value = 8 } field = { name = second value = 8 } } } item = { object = { field = { name = tab value = 1 } field = { name = first value = 8 } field = { name = second value = 8 } } } item = { object = { field = { name = tab value = 2 } field = { name = first value = 8 } field = { name = second value = 8 } } } } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = readout_axis } key = "value" value_kind = object } } key = "tab" value_kind = integer } } op = eq right = { input = tab } } } }
+            }
+            expression = { aggregate = { scope = { root = collection name = column collection = { input = columns } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "id" value_kind = integer } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = readout_axis } key = "value" value_kind = object } } key = "first" value_kind = integer } } } } } reduce = require_one missing = fault value = { decimal_member = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "total" } } } }
+        }
+        query = {
+            name = swm.key.their_province_damage subject = world result = expression cardinality = zero_or_one missing = skip
+            context_input = { name = columns kind = list list_element_kind = object }
+            context_input = { name = tab kind = integer minimum_number = 0 maximum_number = 2 }
+            context_input = { name = duration kind = integer minimum_number = 0 maximum_number = 2 }
+            scope = { root = collection name = active_tab collection = { list = { item = 1 } } where = { or = { predicate = { compare = { left = { input = tab } op = eq right = 1 } } } } }
+            expression = "SWM_GRAPH_TOTAL_DAMAGE_VAL"
+        }
+        query = {
+            name = swm.raw.their_bombers_damage subject = world result = expression cardinality = zero_or_one missing = skip
+            context_input = { name = columns kind = list list_element_kind = object }
+            context_input = { name = tab kind = integer minimum_number = 0 maximum_number = 2 }
+            context_input = { name = duration kind = integer minimum_number = 0 maximum_number = 2 }
+            scopes = {
+                scope = { root = collection name = active_tab collection = { list = { item = 1 } } where = { or = { predicate = { compare = { left = { input = tab } op = eq right = 1 } } } } }
+                scope = { root = collection name = readout_axis collection = { list = { item = { object = { field = { name = tab value = 0 } field = { name = first value = 7 } field = { name = second value = 7 } } } item = { object = { field = { name = tab value = 1 } field = { name = first value = 7 } field = { name = second value = 7 } } } item = { object = { field = { name = tab value = 2 } field = { name = first value = 7 } field = { name = second value = 7 } } } } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = readout_axis } key = "value" value_kind = object } } key = "tab" value_kind = integer } } op = eq right = { input = tab } } } }
+            }
+            expression = { aggregate = { scope = { root = collection name = column collection = { input = columns } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "id" value_kind = integer } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = readout_axis } key = "value" value_kind = object } } key = "first" value_kind = integer } } } } } reduce = require_one missing = fault value = { decimal_member = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "total" } } } }
+        }
+        query = {
+            name = swm.key.their_bombers_damage subject = world result = expression cardinality = zero_or_one missing = skip
+            context_input = { name = columns kind = list list_element_kind = object }
+            context_input = { name = tab kind = integer minimum_number = 0 maximum_number = 2 }
+            context_input = { name = duration kind = integer minimum_number = 0 maximum_number = 2 }
+            scope = { root = collection name = active_tab collection = { list = { item = 1 } } where = { or = { predicate = { compare = { left = { input = tab } op = eq right = 1 } } } } }
+            expression = "SWM_GRAPH_TOTAL_DAMAGE_VAL"
+        }
+        query = {
+            name = swm.raw.our_province subject = world result = expression cardinality = zero_or_one missing = skip
+            context_input = { name = columns kind = list list_element_kind = object }
+            context_input = { name = tab kind = integer minimum_number = 0 maximum_number = 2 }
+            context_input = { name = duration kind = integer minimum_number = 0 maximum_number = 2 }
+            scopes = {
+                scope = { root = collection name = active_tab collection = { list = { item = 1 } } where = { or = { predicate = { compare = { left = { input = tab } op = eq right = 1 } } } } }
+                scope = { root = collection name = readout_axis collection = { list = { item = { object = { field = { name = tab value = 0 } field = { name = first value = 2 } field = { name = second value = 2 } } } item = { object = { field = { name = tab value = 1 } field = { name = first value = 2 } field = { name = second value = 2 } } } item = { object = { field = { name = tab value = 2 } field = { name = first value = 2 } field = { name = second value = 2 } } } } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = readout_axis } key = "value" value_kind = object } } key = "tab" value_kind = integer } } op = eq right = { input = tab } } } }
+            }
+            expression = { aggregate = { scope = { root = collection name = column collection = { input = columns } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "id" value_kind = integer } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = readout_axis } key = "value" value_kind = object } } key = "first" value_kind = integer } } } } } reduce = require_one missing = fault value = { decimal_member = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "total" } } } }
+        }
+        query = {
+            name = swm.key.our_province subject = world result = expression cardinality = zero_or_one missing = skip
+            context_input = { name = columns kind = list list_element_kind = object }
+            context_input = { name = tab kind = integer minimum_number = 0 maximum_number = 2 }
+            context_input = { name = duration kind = integer minimum_number = 0 maximum_number = 2 }
+            scope = { root = collection name = active_tab collection = { list = { item = 1 } } where = { or = { predicate = { compare = { left = { input = tab } op = eq right = 1 } } } } }
+            expression = { aggregate = { scope = { root = collection name = duration_key collection = { list = { item = "SWM_OUR_PROV_IC_LOSS_DESC_1" item = "SWM_OUR_PROV_IC_LOSS_DESC_2" item = "SWM_OUR_PROV_IC_LOSS_DESC_3" } } where = { compare = { left = { object_get = { object = { scope_value = duration_key } key = "key" value_kind = integer } } op = eq right = { input = duration } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = duration_key } key = "value" value_kind = string } } } }
+        }
+        query = {
+            name = swm.raw.their_province subject = world result = expression cardinality = zero_or_one missing = skip
+            context_input = { name = columns kind = list list_element_kind = object }
+            context_input = { name = tab kind = integer minimum_number = 0 maximum_number = 2 }
+            context_input = { name = duration kind = integer minimum_number = 0 maximum_number = 2 }
+            scopes = {
+                scope = { root = collection name = active_tab collection = { list = { item = 1 } } where = { or = { predicate = { compare = { left = { input = tab } op = eq right = 1 } } } } }
+                scope = { root = collection name = readout_axis collection = { list = { item = { object = { field = { name = tab value = 0 } field = { name = first value = 6 } field = { name = second value = 6 } } } item = { object = { field = { name = tab value = 1 } field = { name = first value = 6 } field = { name = second value = 6 } } } item = { object = { field = { name = tab value = 2 } field = { name = first value = 6 } field = { name = second value = 6 } } } } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = readout_axis } key = "value" value_kind = object } } key = "tab" value_kind = integer } } op = eq right = { input = tab } } } }
+            }
+            expression = { aggregate = { scope = { root = collection name = column collection = { input = columns } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "id" value_kind = integer } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = readout_axis } key = "value" value_kind = object } } key = "first" value_kind = integer } } } } } reduce = require_one missing = fault value = { decimal_member = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "total" } } } }
+        }
+        query = {
+            name = swm.key.their_province subject = world result = expression cardinality = zero_or_one missing = skip
+            context_input = { name = columns kind = list list_element_kind = object }
+            context_input = { name = tab kind = integer minimum_number = 0 maximum_number = 2 }
+            context_input = { name = duration kind = integer minimum_number = 0 maximum_number = 2 }
+            scope = { root = collection name = active_tab collection = { list = { item = 1 } } where = { or = { predicate = { compare = { left = { input = tab } op = eq right = 1 } } } } }
+            expression = { aggregate = { scope = { root = collection name = duration_key collection = { list = { item = "SWM_THEIR_PROV_IC_LOSS_DESC_1" item = "SWM_THEIR_PROV_IC_LOSS_DESC_2" item = "SWM_THEIR_PROV_IC_LOSS_DESC_3" } } where = { compare = { left = { object_get = { object = { scope_value = duration_key } key = "key" value_kind = integer } } op = eq right = { input = duration } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = duration_key } key = "value" value_kind = string } } } }
+        }
+        query = {
+            name = swm.raw.our_bombers subject = world result = expression cardinality = zero_or_one missing = skip
+            context_input = { name = columns kind = list list_element_kind = object }
+            context_input = { name = tab kind = integer minimum_number = 0 maximum_number = 2 }
+            context_input = { name = duration kind = integer minimum_number = 0 maximum_number = 2 }
+            scopes = {
+                scope = { root = collection name = active_tab collection = { list = { item = 1 } } where = { or = { predicate = { compare = { left = { input = tab } op = eq right = 1 } } } } }
+                scope = { root = collection name = readout_axis collection = { list = { item = { object = { field = { name = tab value = 0 } field = { name = first value = 5 } field = { name = second value = 5 } } } item = { object = { field = { name = tab value = 1 } field = { name = first value = 5 } field = { name = second value = 5 } } } item = { object = { field = { name = tab value = 2 } field = { name = first value = 5 } field = { name = second value = 5 } } } } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = readout_axis } key = "value" value_kind = object } } key = "tab" value_kind = integer } } op = eq right = { input = tab } } } }
+            }
+            expression = { aggregate = { scope = { root = collection name = column collection = { input = columns } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "id" value_kind = integer } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = readout_axis } key = "value" value_kind = object } } key = "first" value_kind = integer } } } } } reduce = require_one missing = fault value = { decimal_member = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "total" } } } }
+        }
+        query = {
+            name = swm.key.our_bombers subject = world result = expression cardinality = zero_or_one missing = skip
+            context_input = { name = columns kind = list list_element_kind = object }
+            context_input = { name = tab kind = integer minimum_number = 0 maximum_number = 2 }
+            context_input = { name = duration kind = integer minimum_number = 0 maximum_number = 2 }
+            scope = { root = collection name = active_tab collection = { list = { item = 1 } } where = { or = { predicate = { compare = { left = { input = tab } op = eq right = 1 } } } } }
+            expression = { aggregate = { scope = { root = collection name = duration_key collection = { list = { item = "SWM_OUR_BOMBERS_IC_LOSS_DESC_1" item = "SWM_OUR_BOMBERS_IC_LOSS_DESC_2" item = "SWM_OUR_BOMBERS_IC_LOSS_DESC_3" } } where = { compare = { left = { object_get = { object = { scope_value = duration_key } key = "key" value_kind = integer } } op = eq right = { input = duration } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = duration_key } key = "value" value_kind = string } } } }
+        }
+        query = {
+            name = swm.raw.their_bombers subject = world result = expression cardinality = zero_or_one missing = skip
+            context_input = { name = columns kind = list list_element_kind = object }
+            context_input = { name = tab kind = integer minimum_number = 0 maximum_number = 2 }
+            context_input = { name = duration kind = integer minimum_number = 0 maximum_number = 2 }
+            scopes = {
+                scope = { root = collection name = active_tab collection = { list = { item = 1 } } where = { or = { predicate = { compare = { left = { input = tab } op = eq right = 1 } } } } }
+                scope = { root = collection name = readout_axis collection = { list = { item = { object = { field = { name = tab value = 0 } field = { name = first value = 1 } field = { name = second value = 1 } } } item = { object = { field = { name = tab value = 1 } field = { name = first value = 1 } field = { name = second value = 1 } } } item = { object = { field = { name = tab value = 2 } field = { name = first value = 1 } field = { name = second value = 1 } } } } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = readout_axis } key = "value" value_kind = object } } key = "tab" value_kind = integer } } op = eq right = { input = tab } } } }
+            }
+            expression = { aggregate = { scope = { root = collection name = column collection = { input = columns } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "id" value_kind = integer } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = readout_axis } key = "value" value_kind = object } } key = "first" value_kind = integer } } } } } reduce = require_one missing = fault value = { decimal_member = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "total" } } } }
+        }
+        query = {
+            name = swm.key.their_bombers subject = world result = expression cardinality = zero_or_one missing = skip
+            context_input = { name = columns kind = list list_element_kind = object }
+            context_input = { name = tab kind = integer minimum_number = 0 maximum_number = 2 }
+            context_input = { name = duration kind = integer minimum_number = 0 maximum_number = 2 }
+            scope = { root = collection name = active_tab collection = { list = { item = 1 } } where = { or = { predicate = { compare = { left = { input = tab } op = eq right = 1 } } } } }
+            expression = { aggregate = { scope = { root = collection name = duration_key collection = { list = { item = "SWM_THEIR_BOMBERS_IC_LOSS_DESC_1" item = "SWM_THEIR_BOMBERS_IC_LOSS_DESC_2" item = "SWM_THEIR_BOMBERS_IC_LOSS_DESC_3" } } where = { compare = { left = { object_get = { object = { scope_value = duration_key } key = "key" value_kind = integer } } op = eq right = { input = duration } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = duration_key } key = "value" value_kind = string } } } }
+        }
+        query = {
+            name = swm.cmp_top_known subject = world result = expression cardinality = zero_or_one missing = skip
+            context_input = { name = columns kind = list list_element_kind = object }
+            context_input = { name = tab kind = integer minimum_number = 0 maximum_number = 2 }
+            context_input = { name = duration kind = integer minimum_number = 0 maximum_number = 2 }
+            scopes = {
+                scope = { root = collection name = comparison_axis collection = { list = { item = { object = { field = { name = tab value = 0 } field = { name = first value = 1 } field = { name = second value = 3 } field = { name = tolerance value = 8 } } } item = { object = { field = { name = tab value = 2 } field = { name = first value = 1 } field = { name = second value = 2 } field = { name = tolerance value = 8 } } } } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = comparison_axis } key = "value" value_kind = object } } key = "tab" value_kind = integer } } op = eq right = { input = tab } } } }
+            }
+            expression = { aggregate = { scope = { root = collection name = known collection = { list = { item = 1 } } where = { and = { predicate = { compare = { left = { aggregate = { scope = { root = collection name = column collection = { input = columns } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "id" value_kind = integer } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = comparison_axis } key = "value" value_kind = object } } key = "first" value_kind = integer } } } } } reduce = count missing = fault } } op = eq right = 1 } } predicate = { compare = { left = { aggregate = { scope = { root = collection name = column collection = { input = columns } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "id" value_kind = integer } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = comparison_axis } key = "value" value_kind = object } } key = "second" value_kind = integer } } } } } reduce = count missing = fault } } op = eq right = 1 } } } } } reduce = count missing = fault } }
+        }
+        query = {
+            name = swm.cmp_top subject = world result = expression cardinality = zero_or_one missing = skip
+            context_input = { name = columns kind = list list_element_kind = object }
+            context_input = { name = tab kind = integer minimum_number = 0 maximum_number = 2 }
+            context_input = { name = duration kind = integer minimum_number = 0 maximum_number = 2 }
+            scopes = {
+                scope = { root = collection name = comparison_axis collection = { list = { item = { object = { field = { name = tab value = 0 } field = { name = first value = 1 } field = { name = second value = 3 } field = { name = tolerance value = 8 } } } item = { object = { field = { name = tab value = 2 } field = { name = first value = 1 } field = { name = second value = 2 } field = { name = tolerance value = 8 } } } } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = comparison_axis } key = "value" value_kind = object } } key = "tab" value_kind = integer } } op = eq right = { input = tab } } } }
+                scope = { root = named context = comparison_axis  where = { and = { predicate = { compare = { left = { aggregate = { scope = { root = collection name = column collection = { input = columns } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "id" value_kind = integer } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = comparison_axis } key = "value" value_kind = object } } key = "first" value_kind = integer } } } } } reduce = count missing = fault } } op = eq right = 1 } } predicate = { compare = { left = { aggregate = { scope = { root = collection name = column collection = { input = columns } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "id" value_kind = integer } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = comparison_axis } key = "value" value_kind = object } } key = "second" value_kind = integer } } } } } reduce = count missing = fault } } op = eq right = 1 } } } } }
+                scope = { root = collection name = comparison collection = { list = { item = { object = { field = { name = difference value = { binary = { left = { aggregate = { scope = { root = collection name = column collection = { input = columns } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "id" value_kind = integer } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = comparison_axis } key = "value" value_kind = object } } key = "first" value_kind = integer } } } } } reduce = require_one missing = fault value = { decimal_member = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "total" } } } } op = sub right = { aggregate = { scope = { root = collection name = column collection = { input = columns } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "id" value_kind = integer } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = comparison_axis } key = "value" value_kind = object } } key = "second" value_kind = integer } } } } } reduce = require_one missing = fault value = { decimal_member = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "total" } } } } } } } } } } } }
+            }
+            expression = { binary = { left = 1 op = add right = { binary = { left = { aggregate = { scope = { root = collection name = good collection = { list = { item = 1 } } where = { or = { predicate = { and = { predicate = { compare = { left = { input = tab } op = eq right = 0 } } predicate = { compare = { left = { decimal_member = { object = { object_get = { object = { scope_value = comparison } key = "value" value_kind = object } } key = "difference" } } op = lt right = { binary = { left = 0 op = sub right = { object_get = { object = { object_get = { object = { scope_value = comparison_axis } key = "value" value_kind = object } } key = "tolerance" value_kind = integer } } } } } } } } predicate = { and = { predicate = { compare = { left = { input = tab } op = eq right = 2 } } predicate = { compare = { left = { decimal_member = { object = { object_get = { object = { scope_value = comparison } key = "value" value_kind = object } } key = "difference" } } op = gt right = { object_get = { object = { object_get = { object = { scope_value = comparison_axis } key = "value" value_kind = object } } key = "tolerance" value_kind = integer } } } } } } } } } reduce = count missing = fault } } op = add right = { binary = { left = 2 op = mul right = { aggregate = { scope = { root = collection name = tie collection = { list = { item = 1 } } where = { and = { predicate = { compare = { left = { decimal_member = { object = { object_get = { object = { scope_value = comparison } key = "value" value_kind = object } } key = "difference" } } op = gte right = { binary = { left = 0 op = sub right = { object_get = { object = { object_get = { object = { scope_value = comparison_axis } key = "value" value_kind = object } } key = "tolerance" value_kind = integer } } } } } } predicate = { compare = { left = { decimal_member = { object = { object_get = { object = { scope_value = comparison } key = "value" value_kind = object } } key = "difference" } } op = lte right = { object_get = { object = { object_get = { object = { scope_value = comparison_axis } key = "value" value_kind = object } } key = "tolerance" value_kind = integer } } } } } } } reduce = count missing = fault } } } } } } } }
+        }
+        query = {
+            name = swm.cmp_bottom_known subject = world result = expression cardinality = zero_or_one missing = skip
+            context_input = { name = columns kind = list list_element_kind = object }
+            context_input = { name = tab kind = integer minimum_number = 0 maximum_number = 2 }
+            context_input = { name = duration kind = integer minimum_number = 0 maximum_number = 2 }
+            scopes = {
+                scope = { root = collection name = comparison_axis collection = { list = { item = { object = { field = { name = tab value = 0 } field = { name = first value = 4 } field = { name = second value = 6 } field = { name = tolerance value = 8 } } } item = { object = { field = { name = tab value = 2 } field = { name = first value = 3 } field = { name = second value = 4 } field = { name = tolerance value = 2 } } } } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = comparison_axis } key = "value" value_kind = object } } key = "tab" value_kind = integer } } op = eq right = { input = tab } } } }
+            }
+            expression = { aggregate = { scope = { root = collection name = known collection = { list = { item = 1 } } where = { and = { predicate = { compare = { left = { aggregate = { scope = { root = collection name = column collection = { input = columns } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "id" value_kind = integer } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = comparison_axis } key = "value" value_kind = object } } key = "first" value_kind = integer } } } } } reduce = count missing = fault } } op = eq right = 1 } } predicate = { compare = { left = { aggregate = { scope = { root = collection name = column collection = { input = columns } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "id" value_kind = integer } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = comparison_axis } key = "value" value_kind = object } } key = "second" value_kind = integer } } } } } reduce = count missing = fault } } op = eq right = 1 } } } } } reduce = count missing = fault } }
+        }
+        query = {
+            name = swm.cmp_bottom subject = world result = expression cardinality = zero_or_one missing = skip
+            context_input = { name = columns kind = list list_element_kind = object }
+            context_input = { name = tab kind = integer minimum_number = 0 maximum_number = 2 }
+            context_input = { name = duration kind = integer minimum_number = 0 maximum_number = 2 }
+            scopes = {
+                scope = { root = collection name = comparison_axis collection = { list = { item = { object = { field = { name = tab value = 0 } field = { name = first value = 4 } field = { name = second value = 6 } field = { name = tolerance value = 8 } } } item = { object = { field = { name = tab value = 2 } field = { name = first value = 3 } field = { name = second value = 4 } field = { name = tolerance value = 2 } } } } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = comparison_axis } key = "value" value_kind = object } } key = "tab" value_kind = integer } } op = eq right = { input = tab } } } }
+                scope = { root = named context = comparison_axis  where = { and = { predicate = { compare = { left = { aggregate = { scope = { root = collection name = column collection = { input = columns } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "id" value_kind = integer } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = comparison_axis } key = "value" value_kind = object } } key = "first" value_kind = integer } } } } } reduce = count missing = fault } } op = eq right = 1 } } predicate = { compare = { left = { aggregate = { scope = { root = collection name = column collection = { input = columns } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "id" value_kind = integer } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = comparison_axis } key = "value" value_kind = object } } key = "second" value_kind = integer } } } } } reduce = count missing = fault } } op = eq right = 1 } } } } }
+                scope = { root = collection name = comparison collection = { list = { item = { object = { field = { name = difference value = { binary = { left = { aggregate = { scope = { root = collection name = column collection = { input = columns } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "id" value_kind = integer } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = comparison_axis } key = "value" value_kind = object } } key = "first" value_kind = integer } } } } } reduce = require_one missing = fault value = { decimal_member = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "total" } } } } op = sub right = { aggregate = { scope = { root = collection name = column collection = { input = columns } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "id" value_kind = integer } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = comparison_axis } key = "value" value_kind = object } } key = "second" value_kind = integer } } } } } reduce = require_one missing = fault value = { decimal_member = { object = { object_get = { object = { scope_value = column } key = "value" value_kind = object } } key = "total" } } } } } } } } } } } }
+            }
+            expression = { binary = { left = 1 op = add right = { binary = { left = { aggregate = { scope = { root = collection name = good collection = { list = { item = 1 } } where = { or = { predicate = { and = { predicate = { compare = { left = { input = tab } op = eq right = 0 } } predicate = { compare = { left = { decimal_member = { object = { object_get = { object = { scope_value = comparison } key = "value" value_kind = object } } key = "difference" } } op = lt right = { binary = { left = 0 op = sub right = { object_get = { object = { object_get = { object = { scope_value = comparison_axis } key = "value" value_kind = object } } key = "tolerance" value_kind = integer } } } } } } } } predicate = { and = { predicate = { compare = { left = { input = tab } op = eq right = 2 } } predicate = { compare = { left = { decimal_member = { object = { object_get = { object = { scope_value = comparison } key = "value" value_kind = object } } key = "difference" } } op = gt right = { object_get = { object = { object_get = { object = { scope_value = comparison_axis } key = "value" value_kind = object } } key = "tolerance" value_kind = integer } } } } } } } } } reduce = count missing = fault } } op = add right = { binary = { left = 2 op = mul right = { aggregate = { scope = { root = collection name = tie collection = { list = { item = 1 } } where = { and = { predicate = { compare = { left = { decimal_member = { object = { object_get = { object = { scope_value = comparison } key = "value" value_kind = object } } key = "difference" } } op = gte right = { binary = { left = 0 op = sub right = { object_get = { object = { object_get = { object = { scope_value = comparison_axis } key = "value" value_kind = object } } key = "tolerance" value_kind = integer } } } } } } predicate = { compare = { left = { decimal_member = { object = { object_get = { object = { scope_value = comparison } key = "value" value_kind = object } } key = "difference" } } op = lte right = { object_get = { object = { object_get = { object = { scope_value = comparison_axis } key = "value" value_kind = object } } key = "tolerance" value_kind = integer } } } } } } } reduce = count missing = fault } } } } } } } }
+        }
+    }
+    content = {
+
+        input = { name = columns list = swm.series_columns }
+        input = { name = tab data = swm.tab_index }
+        input = { name = duration data = swm.duration_index }
+    }
+}

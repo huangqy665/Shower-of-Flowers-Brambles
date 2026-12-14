@@ -1,0 +1,220 @@
+presentation_asset = {
+    name = dillen.assembly.diplomacy.text
+    kind = gui_text_binding
+    content = {
+        text = { name = dip.name key_source = diplomacy.assembly.selection.tag }
+        format = { name = dip.threat_us_text source = dip.threat_us precision = 2 rounding = truncate }
+        format = { name = dip.threat_them_text source = dip.threat_them precision = 2 rounding = truncate }
+        format = { name = dip.highest_text source = dip.highest.amount precision = 1 rounding = truncate }
+        join = { name = dip.offer.title source_list = dip.offer.shown field = dip.action separator = "" }
+        join = { name = dip.offer.description source_list = dip.offer.shown field = dip.description separator = "" }
+        text = { name = dip.offer.agree_title key = ACCEPT }
+        text = { name = dip.offer.decline_title key = CLOSE }
+        text = { name = dip.action list = diplomacy.actions key_source = dip.action_key }
+        text = { name = dip.description_csv list = diplomacy.actions key_source = dip.description_key }
+        join = { name = dip.description list = diplomacy.actions separator = "" part = { source = dip.description_csv } }
+        text = { name = dip.country_name list = diplomacy.countries.all key_source = dip.country_tag }
+        text = { name = dip.country_name list = diplomacy.members key_source = dip.country_tag }
+        text = { name = dip.country_name list = diplomacy.assembly.alignment key_source = dip.country_tag }
+        text = { name = dip.country_name list = diplomacy.countries.self key_source = dip.country_tag }
+        text = { name = dip.country_name list = diplomacy.countries.unaligned key_source = dip.country_tag }
+        text = { name = dip.country_name list = diplomacy.countries.neighbours key_source = dip.country_tag }
+        text = { name = dip.country_name list = diplomacy.countries.major key_source = dip.country_tag }
+        text = { name = dip.country_name list = diplomacy.countries.faction key_source = dip.country_tag }
+        text = { name = dip.country_name list = diplomacy.countries.continent key_source = dip.country_tag }
+        text = { name = dip.relation_name list = diplomacy.relations.countries key_source = dip.relation_key }
+        text = { name = dip.country_name list = diplomacy.status.allies key_source = dip.country_tag }
+        text = { name = dip.country_name list = diplomacy.status.overlords key_source = dip.country_tag }
+        text = { name = dip.country_name list = diplomacy.status.subjects key_source = dip.country_tag }
+        text = { name = dip.country_name list = diplomacy.status.access_from key_source = dip.country_tag }
+        text = { name = dip.country_name list = diplomacy.status.access_to key_source = dip.country_tag }
+        text = { name = dip.government key_source = dip.government_key }
+        join = { name = dip.ruling_party_key separator = "_" part = { source = dip.ruling_ideology_key } part = { source = dip.country_tag } }
+        text = { name = dip.ruling_party key_source = dip.ruling_party_key }
+        text = { name = sharing.theory list = diplomacy.sharing.theories key_source = sharing.theory_key }
+        format = { name = sharing.ours_text source = sharing.ours list = diplomacy.sharing.theories precision = 0 rounding = truncate }
+        format = { name = sharing.theirs_text source = sharing.theirs list = diplomacy.sharing.theories precision = 0 rounding = truncate }
+        text = { name = war_choice.title list = diplomacy.choices.declare_war.aquire_all_cores key_source = war_choice.title_key }
+        text = { name = war_choice.title list = diplomacy.choices.declare_war.barbarossa_war_goal key_source = war_choice.title_key }
+        text = { name = war_choice.title list = diplomacy.choices.declare_war.china_war_goal key_source = war_choice.title_key }
+        text = { name = war_choice.title list = diplomacy.choices.declare_war.restore_france key_source = war_choice.title_key }
+        text = { name = war_choice.title list = diplomacy.choices.declare_war.conquer key_source = war_choice.title_key }
+        text = { name = war_choice.title list = diplomacy.choices.declare_limited_war.aquire_all_cores key_source = war_choice.title_key }
+        text = { name = war_choice.title list = diplomacy.choices.declare_limited_war.barbarossa_war_goal key_source = war_choice.title_key }
+        text = { name = war_choice.title list = diplomacy.choices.declare_limited_war.china_war_goal key_source = war_choice.title_key }
+        text = { name = war_choice.title list = diplomacy.choices.declare_limited_war.restore_france key_source = war_choice.title_key }
+        text = { name = war_choice.title list = diplomacy.choices.declare_limited_war.conquer key_source = war_choice.title_key }
+        text = { name = war_choice.title list = diplomacy.choices.add_selected_goal.aquire_all_cores key_source = war_choice.title_key }
+        text = { name = war_choice.title list = diplomacy.choices.add_selected_goal.barbarossa_war_goal key_source = war_choice.title_key }
+        text = { name = war_choice.title list = diplomacy.choices.add_selected_goal.china_war_goal key_source = war_choice.title_key }
+        text = { name = war_choice.title list = diplomacy.choices.add_selected_goal.restore_france key_source = war_choice.title_key }
+        text = { name = war_choice.title list = diplomacy.choices.add_selected_goal.conquer key_source = war_choice.title_key }
+        text = { name = dip.faction_name list = diplomacy.factions key_source = dip.faction_key }
+        text = { name = dip.continent_name list = diplomacy.continents key_source = dip.continent_key }
+        text = { name = dip.faction_name list = diplomacy.faction_victory key_source = dip.faction_key }
+        format = { name = dip.faction_percent_text source = dip.faction_vp_percent list = diplomacy.faction_victory precision = 2 rounding = nearest }
+        format = { name = dip.faction_points_text source = dip.faction_vp list = diplomacy.faction_victory precision = 2 rounding = nearest variant = { condition = "dip.faction_vp_whole" precision = 0 } }
+        format = { name = dip.world_points_text source = dip.world_vp list = diplomacy.faction_victory precision = 2 rounding = nearest variant = { condition = "dip.world_vp_whole" precision = 0 } }
+        text = { name = dip.faction_tip list = diplomacy.faction_victory key = FACTION_PROGRESS_DESC token = { name = WHO source = dip.faction_name } token = { name = PERCENT source = dip.faction_percent_text } token = { name = OUR source = dip.faction_points_text } token = { name = TOTAL source = dip.world_points_text } }
+        text = { name = dip.receipt.sender_name list = diplomacy.receipts.alliance key_source = dip.receipt.sender_tag }
+        text = { name = dip.receipt.receiver_name list = diplomacy.receipts.alliance key_source = dip.receipt.receiver_tag }
+        text = { name = dip.receipt.sender_name list = diplomacy.receipts.non_aggression key_source = dip.receipt.sender_tag }
+        text = { name = dip.receipt.receiver_name list = diplomacy.receipts.non_aggression key_source = dip.receipt.receiver_tag }
+        text = { name = dip.receipt.sender_name list = diplomacy.receipts.request_access key_source = dip.receipt.sender_tag }
+        text = { name = dip.receipt.receiver_name list = diplomacy.receipts.request_access key_source = dip.receipt.receiver_tag }
+        text = { name = dip.receipt.sender_name list = diplomacy.receipts.offer_access key_source = dip.receipt.sender_tag }
+        text = { name = dip.receipt.receiver_name list = diplomacy.receipts.offer_access key_source = dip.receipt.receiver_tag }
+        text = { name = dip.receipt.sender_name list = diplomacy.receipts.request_debt key_source = dip.receipt.sender_tag }
+        text = { name = dip.receipt.receiver_name list = diplomacy.receipts.request_debt key_source = dip.receipt.receiver_tag }
+        text = { name = dip.receipt.sender_name list = diplomacy.receipts.invite_faction key_source = dip.receipt.sender_tag }
+        text = { name = dip.receipt.receiver_name list = diplomacy.receipts.invite_faction key_source = dip.receipt.receiver_tag }
+        text = { name = dip.receipt.sender_name list = diplomacy.receipts.join_faction key_source = dip.receipt.sender_tag }
+        text = { name = dip.receipt.receiver_name list = diplomacy.receipts.join_faction key_source = dip.receipt.receiver_tag }
+        text = { name = dip.receipt.sender_name list = diplomacy.receipts.trade key_source = dip.receipt.sender_tag }
+        text = { name = dip.receipt.receiver_name list = diplomacy.receipts.trade key_source = dip.receipt.receiver_tag }
+        text = { name = dip.receipt.sender_name list = diplomacy.receipts.request_lend_lease key_source = dip.receipt.sender_tag }
+        text = { name = dip.receipt.receiver_name list = diplomacy.receipts.request_lend_lease key_source = dip.receipt.receiver_tag }
+        text = { name = dip.receipt.sender_name list = diplomacy.receipts.offer_lend_lease key_source = dip.receipt.sender_tag }
+        text = { name = dip.receipt.receiver_name list = diplomacy.receipts.offer_lend_lease key_source = dip.receipt.receiver_tag }
+        text = { name = dip.receipt.sender_name list = diplomacy.receipts.call_ally key_source = dip.receipt.sender_tag }
+        text = { name = dip.receipt.receiver_name list = diplomacy.receipts.call_ally key_source = dip.receipt.receiver_tag }
+        text = { name = dip.receipt.sender_name list = diplomacy.white_peace.inbox key_source = dip.receipt.sender_tag }
+        text = { name = dip.receipt.receiver_name list = diplomacy.white_peace.inbox key_source = dip.receipt.receiver_tag }
+        text = { name = dip.receipt.sender_name list = diplomacy.white_peace.outbox key_source = dip.receipt.sender_tag }
+        text = { name = dip.receipt.receiver_name list = diplomacy.white_peace.outbox key_source = dip.receipt.receiver_tag }
+        text = { name = dip.receipt.sender_name list = diplomacy.receipts.expedition key_source = dip.receipt.sender_tag }
+        text = { name = dip.receipt.receiver_name list = diplomacy.receipts.expedition key_source = dip.receipt.receiver_tag }
+        text = { name = licence.title key = BUYLICENCETITLE }
+        text = { name = licence.agree key = ACCEPT }
+        text = { name = licence.decline key = DECLINE }
+        text = { name = exp.return_date.month_name key_source = exp.return_date.month  }
+        format = { name = exp.return_date.hour_text source = exp.return_date.unit precision = 0 prefix = " " suffix = ":00, " }
+        format = { name = exp.return_date.day_text source = exp.return_date.day precision = 0 suffix = " " }
+        format = { name = exp.return_date.year_text source = exp.return_date.year precision = 0 prefix = ", " }
+        join = { name = exp.return_forecast separator = "" part = { source = exp.return_date.hour_text } part = { source = exp.return_date.day_text } part = { source = exp.return_date.month_name } part = { source = exp.return_date.year_text } }
+        text = { name = exp.reclaim_date.month_name key_source = exp.reclaim_date.month  }
+        format = { name = exp.reclaim_date.hour_text source = exp.reclaim_date.unit precision = 0 prefix = " " suffix = ":00, " }
+        format = { name = exp.reclaim_date.day_text source = exp.reclaim_date.day precision = 0 suffix = " " }
+        format = { name = exp.reclaim_date.year_text source = exp.reclaim_date.year precision = 0 prefix = ", " }
+        join = { name = exp.reclaim_forecast separator = "" part = { source = exp.reclaim_date.hour_text } part = { source = exp.reclaim_date.day_text } part = { source = exp.reclaim_date.month_name } part = { source = exp.reclaim_date.year_text } }
+        text = { name = dip.receipt.sender_name list = diplomacy.receipts.licence key_source = dip.receipt.sender_tag  }
+        text = { name = dip.receipt.receiver_name list = diplomacy.receipts.licence key_source = dip.receipt.receiver_tag  }
+        text = { name = licence.unit_name list = diplomacy.receipts.licence key_source = licence.key  }
+        format = { name = licence.cash_text list = diplomacy.receipts.licence source = licence.fee precision = 1 rounding = truncate variant = { condition = "licence.incoming" precision = 2 } }
+        format = { name = licence.num_text list = diplomacy.receipts.licence source = licence.description_num precision = 0 rounding = truncate }
+        format = { name = licence.runs_text list = diplomacy.receipts.licence source = licence.parallel precision = 0 rounding = truncate }
+        text = { name = dip.receipt.body list = diplomacy.receipts.licence key_source = licence.description_key token = { name = ACTOR source = dip.receipt.sender_name } token = { name = TYPE source = licence.unit_name } token = { name = NUM source = licence.num_text } token = { name = RUNS source = licence.runs_text } token = { name = CASH source = licence.cash_text } token = { name = PAY source = licence.cash_text } }
+        text = { name = dip.receipt.label list = diplomacy.receipts.licence key = ICON_LICENCE  }
+        text = { name = dip.receipt.title list = diplomacy.receipts.licence key = BUYLICENCETITLE  }
+        text = { name = dip.receipt.target_name list = diplomacy.receipts.call_ally key_source = dip.receipt.target_tag  }
+        text = { name = dip.receipt.body list = diplomacy.receipts.call_ally key = CALLREQDESC token = { name = COUNTRY source = dip.receipt.sender_name } token = { name = LIST source = dip.receipt.target_name } }
+        text = { name = dip.receipt.title list = diplomacy.receipts.call_ally key = CALLTITLE  }
+        text = { name = sharing.stop_theory key_source = sharing.stop_request.sharing.stop_theory_key  }
+        text = { name = sharing.stop_recipient key_source = sharing.stop_request.sharing.recipient_tag  }
+        text = { name = sharing.stop_title key = CANCEL_SHARE_TECHTITLE  }
+        text = { name = sharing.stop_description key = CANCEL_SHARE_TECH_INFO token = { name = TECH source = sharing.stop_theory } token = { name = COUNTRY source = sharing.stop_recipient } }
+        text = { name = dip.goal.actor list = diplomacy.goals.by_us key_source = dip.goal.actor_tag  }
+        text = { name = dip.goal.receiver list = diplomacy.goals.by_us key_source = dip.goal.receiver_tag  }
+        text = { name = dip.goal.title list = diplomacy.goals.by_us key_source = dip.goal.key  }
+        text = { name = dip.goal.actor list = diplomacy.goals.at_us key_source = dip.goal.actor_tag  }
+        text = { name = dip.goal.receiver list = diplomacy.goals.at_us key_source = dip.goal.receiver_tag  }
+        text = { name = dip.goal.title list = diplomacy.goals.at_us key_source = dip.goal.key  }
+        text = { name = sharing.shared_theory list = diplomacy.sharing.shared key_source = sharing.theory_key  }
+        join = { name = sharing.shared_names separator = ", " source_list = diplomacy.sharing.shared field = sharing.shared_theory }
+        join = { name = licence.model.generic_prefix list = diplomacy.licence.models separator = "_" part = { source = licence.model.key } part = { source = licence.model.empty } }
+        join = { name = licence.model.country_prefix list = diplomacy.licence.models separator = "_" part = { source = licence.model.tag } part = { source = licence.model.key } part = { source = licence.model.empty } }
+        format = { name = licence.model.country_key list = diplomacy.licence.models source = licence.model.nearest precision = 0 prefix_source = licence.model.country_prefix }
+        text = { name = licence.model.country_name list = diplomacy.licence.models key_source = licence.model.country_key }
+        format = { name = licence.model.generic_key list = diplomacy.licence.models source = licence.model.nearest precision = 0 prefix_source = licence.model.generic_prefix }
+        text = { name = licence.model.generic_name list = diplomacy.licence.models key_source = licence.model.generic_key }
+        text = { name = licence.model.unit_name list = diplomacy.licence.models key_source = licence.model.key }
+        format = { name = licence.model.roman_text list = diplomacy.licence.models source = licence.model.roman notation = roman precision = 0 prefix = " " variant = { condition = "licence.model.roman >= 3999" text = "" prefix = "" } }
+        join = { name = licence.model.default_name list = diplomacy.licence.models separator = "" part = { source = licence.model.unit_name } part = { source = licence.model.roman_text } }
+        format = { name = licence.model.country_choice list = diplomacy.licence.models source = licence.model.nearest precision = 0 prefix_source = licence.model.country_name variant = { condition = "!licence.model.country_name.available" text = "" prefix = "" } variant = { condition = "yes" text = "" } }
+        format = { name = licence.model.generic_choice list = diplomacy.licence.models source = licence.model.nearest precision = 0 prefix_source = licence.model.generic_name variant = { condition = "licence.model.country_name.available || !licence.model.generic_name.available" text = "" prefix = "" } variant = { condition = "yes" text = "" } }
+        format = { name = licence.model.default_choice list = diplomacy.licence.models source = licence.model.nearest precision = 0 prefix_source = licence.model.default_name variant = { condition = "licence.model.country_name.available || licence.model.generic_name.available || !licence.model.default_name.available" text = "" prefix = "" } variant = { condition = "yes" text = "" } }
+        join = { name = licence.model.label list = diplomacy.licence.models separator = "" part = { source = licence.model.country_choice } part = { source = licence.model.generic_choice } part = { source = licence.model.default_choice } }
+        join = { name = licence.model.opening_label list = diplomacy.licence.models separator = "" part = { source = licence.model.opening } part = { source = licence.model.label } }
+        format = { name = licence.model list = diplomacy.licence.models source = licence.model.nearest precision = 0 prefix_source = licence.model.opening_label suffix_source = licence.model.suffix variant = { condition = "licence.model.label == ''" text = "" prefix = "" suffix = "" } variant = { condition = "yes" text = "" } }
+        format = { name = exp.province_key list = diplomacy.receipts.expedition source = exp.province_id precision = 0 prefix = PROV variant = { condition = "exp.province_id == 0" text = "" prefix = "" } }
+        text = { name = exp.province_name list = diplomacy.receipts.expedition key_source = exp.province_key  }
+        text = { name = exp.type_name list = diplomacy.receipts.expedition key_source = exp.type_key  }
+        format = { name = exp.formation_text list = diplomacy.receipts.expedition source = exp.formation_count precision = 0 }
+        text = { name = exp.receipt_detail list = diplomacy.receipts.expedition key_source = exp.description_key token = { name = ACTOR source = dip.receipt.sender_name } token = { name = RECIPIENT source = dip.receipt.receiver_name } token = { name = RECPIENT source = dip.receipt.receiver_name } token = { name = UNIT source = exp.name } token = { name = NUM source = exp.formation_text } token = { name = TYPE source = exp.type_name } token = { name = PROV source = exp.province_name } }
+        text = { name = exp.receipt_header list = diplomacy.receipts.expedition key = SENDEXPEDNEWDESC token = { name = RECIPIENT source = dip.receipt.receiver_name } }
+        format = { name = exp.receipt_prefix list = diplomacy.receipts.expedition source = exp.formation_count prefix_source = exp.receipt_header suffix = " " variant = { condition = "exp.incoming || exp.status != 'pending' || !exp.receipt_header.available" text = "" prefix = "" suffix = "" } variant = { condition = "yes" text = "" } }
+        format = { name = exp.receipt_content list = diplomacy.receipts.expedition source = exp.formation_count prefix_source = exp.receipt_detail variant = { condition = "!exp.receipt_detail.available" text = "" prefix = "" } variant = { condition = "yes" text = "" } }
+        join = { name = dip.receipt.body list = diplomacy.receipts.expedition separator = "" part = { source = exp.receipt_prefix } part = { source = exp.receipt_content } }
+        text = { name = dip.receipt.label list = diplomacy.receipts.expedition key = ICON_EXPEDITION  }
+        text = { name = dip.receipt.title list = diplomacy.receipts.expedition key = SENDEXPEDTITLE  }
+        text = { name = dip.fact_country_name list = diplomacy.relation_facts key_source = dip.country_tag }
+        text = { name = dip.status.faction_name key_source = dip.status.faction }
+        text = { name = dip.status.2.text key = FACTION_MEMBER_OF token = { name = NAME source = dip.name } token = { name = FACTION source = dip.status.faction_name } }
+        text = { name = status.name list = diplomacy.status.influence key_source = status.tag }
+        join = { name = dip.status.influencers source_list = diplomacy.status.influence field = status.name separator = ", " }
+        text = { name = dip.status.3.text key = INFLUENCEFROM token = { name = LIST source = dip.status.influencers } }
+        text = { name = status.name list = diplomacy.status.align key_source = status.tag }
+        join = { name = dip.status.destinations source_list = diplomacy.status.align field = status.name separator = ", " }
+        text = { name = dip.status.4.text key = ALIGNINGTOWARDS token = { name = LIST source = dip.status.destinations } }
+        join = { name = dip.status.war.names source_list = diplomacy.relation_facts.sorted field = dip.fact_country_name condition = "dip.fact.war > 0" separator = ", " }
+        text = { name = dip.status.1.text key = ATWARWITH token = { name = LIST source = dip.status.war.names } }
+        join = { name = dip.status.pacts.names source_list = diplomacy.relation_facts.sorted field = dip.fact_country_name condition = "dip.fact.pacts > 0" separator = ", " }
+        text = { name = dip.status.5.text key = NAPWITH token = { name = LIST source = dip.status.pacts.names } }
+        join = { name = dip.status.allies.names source_list = diplomacy.relation_facts.sorted field = dip.fact_country_name condition = "dip.fact.allies > 0" separator = ", " }
+        text = { name = dip.status.6.text key = ALLIEDWITH token = { name = LIST source = dip.status.allies.names } }
+        join = { name = dip.status.subjects.names source_list = diplomacy.relation_facts.sorted field = dip.fact_country_name condition = "dip.fact.subjects > 0" separator = ", " }
+        text = { name = dip.status.7.text key = LEADVASSAL token = { name = LIST source = dip.status.subjects.names } }
+        join = { name = dip.status.overlords.names source_list = diplomacy.relation_facts.sorted field = dip.fact_country_name condition = "dip.fact.overlords > 0" separator = ", " }
+        text = { name = dip.status.8.text key = AMVASSAL token = { name = LIST source = dip.status.overlords.names } }
+        join = { name = dip.status.guaranteed.names source_list = diplomacy.relation_facts.sorted field = dip.fact_country_name condition = "dip.fact.guaranteed > 0" separator = ", " }
+        text = { name = dip.status.9.text key = GUARANTEED token = { name = LIST source = dip.status.guaranteed.names } }
+        join = { name = dip.status.guarantor.names source_list = diplomacy.relation_facts.sorted field = dip.fact_country_name condition = "dip.fact.guarantor > 0" separator = ", " }
+        text = { name = dip.status.10.text key = GUARANTING token = { name = LIST source = dip.status.guarantor.names } }
+        join = { name = dip.status.embargoed.names source_list = diplomacy.relation_facts.sorted field = dip.fact_country_name condition = "dip.fact.embargoed > 0" separator = ", " }
+        text = { name = dip.status.11.text key = CD_ISEMBARGOED token = { name = LIST source = dip.status.embargoed.names } }
+        join = { name = dip.status.embargo.names source_list = diplomacy.relation_facts.sorted field = dip.fact_country_name condition = "dip.fact.embargo > 0" separator = ", " }
+        text = { name = dip.status.12.text key = CD_ISEMBARGOING token = { name = LIST source = dip.status.embargo.names } }
+        join = { name = dip.status.access_to.names source_list = diplomacy.relation_facts.sorted field = dip.fact_country_name condition = "dip.fact.access_to > 0" separator = ", " }
+        text = { name = dip.status.13.text key = CD_GIVESACCESS token = { name = LIST source = dip.status.access_to.names } }
+        join = { name = dip.status.access_from.names source_list = diplomacy.relation_facts.sorted field = dip.fact_country_name condition = "dip.fact.access_from > 0" separator = ", " }
+        text = { name = dip.status.14.text key = CD_HASACCESS token = { name = LIST source = dip.status.access_from.names } }
+        text = { name = call.country_localized list = diplomacy.assembly.call.opponents key_source = call.country_tag }
+        format = { name = call.country_fallback list = diplomacy.assembly.call.opponents source = call.zero prefix_source = call.country_tag variant = { condition = "call.country_localized.available" text = "" prefix = "" } variant = { condition = "yes" text = "" } }
+        format = { name = call.country_name list = diplomacy.assembly.call.opponents source = call.zero prefix_source = call.country_localized suffix_source = call.country_fallback variant = { condition = "!call.country_localized.available" text = "" prefix = "" } variant = { condition = "yes" text = "" } }
+        join = { name = war_choice.reply.opponents source_list = diplomacy.assembly.call.opponents field = call.country_name separator = ", " }
+        text = { name = call.country_localized list = diplomacy.assembly.call.allies key_source = call.country_tag }
+        format = { name = call.country_fallback list = diplomacy.assembly.call.allies source = call.zero prefix_source = call.country_tag variant = { condition = "call.country_localized.available" text = "" prefix = "" } variant = { condition = "yes" text = "" } }
+        format = { name = call.country_name list = diplomacy.assembly.call.allies source = call.zero prefix_source = call.country_localized suffix_source = call.country_fallback variant = { condition = "!call.country_localized.available" text = "" prefix = "" } variant = { condition = "yes" text = "" } }
+        join = { name = war_choice.reply.allies source_list = diplomacy.assembly.call.allies field = call.country_name separator = ", " }
+        text = { name = call.country_localized list = diplomacy.assembly.call.guarantees key_source = call.country_tag }
+        format = { name = call.country_fallback list = diplomacy.assembly.call.guarantees source = call.zero prefix_source = call.country_tag variant = { condition = "call.country_localized.available" text = "" prefix = "" } variant = { condition = "yes" text = "" } }
+        format = { name = call.country_name list = diplomacy.assembly.call.guarantees source = call.zero prefix_source = call.country_localized suffix_source = call.country_fallback variant = { condition = "!call.country_localized.available" text = "" prefix = "" } variant = { condition = "yes" text = "" } }
+        join = { name = war_choice.reply.guarantees source_list = diplomacy.assembly.call.guarantees field = call.country_name separator = ", " }
+        text = { name = call.country_localized list = diplomacy.assembly.call.overlords key_source = call.country_tag }
+        format = { name = call.country_fallback list = diplomacy.assembly.call.overlords source = call.zero prefix_source = call.country_tag variant = { condition = "call.country_localized.available" text = "" prefix = "" } variant = { condition = "yes" text = "" } }
+        format = { name = call.country_name list = diplomacy.assembly.call.overlords source = call.zero prefix_source = call.country_localized suffix_source = call.country_fallback variant = { condition = "!call.country_localized.available" text = "" prefix = "" } variant = { condition = "yes" text = "" } }
+        join = { name = war_choice.reply.overlords source_list = diplomacy.assembly.call.overlords field = call.country_name separator = ", " }
+        text = { name = war_choice.reply.sender_localized key_source = war_choice.reply.sender_tag }
+        format = { name = war_choice.reply.sender_fallback source = war_choice.reply.zero prefix_source = war_choice.reply.sender_tag variant = { condition = "war_choice.reply.sender_localized.available" text = "" prefix = "" } variant = { condition = "yes" text = "" } }
+        format = { name = war_choice.reply.sender_name source = war_choice.reply.zero prefix_source = war_choice.reply.sender_localized suffix_source = war_choice.reply.sender_fallback variant = { condition = "!war_choice.reply.sender_localized.available" text = "" prefix = "" } variant = { condition = "yes" text = "" } }
+        text = { name = war_choice.reply.target_localized key_source = war_choice.reply.target_tag }
+        format = { name = war_choice.reply.target_fallback source = war_choice.reply.zero prefix_source = war_choice.reply.target_tag variant = { condition = "war_choice.reply.target_localized.available" text = "" prefix = "" } variant = { condition = "yes" text = "" } }
+        format = { name = war_choice.reply.target_name source = war_choice.reply.zero prefix_source = war_choice.reply.target_localized suffix_source = war_choice.reply.target_fallback variant = { condition = "!war_choice.reply.target_localized.available" text = "" prefix = "" } variant = { condition = "yes" text = "" } }
+        text = { name = war_choice.reply.introduction key = CALLREQDESC token = { name = COUNTRY source = war_choice.reply.sender_name } token = { name = LIST source = war_choice.reply.opponents } }
+        text = { name = war_choice.reply.reason key_source = war_choice.reply.suffix_key token = { name = WHO source = war_choice.reply.target_name } }
+        text = { name = war_choice.reply.allies_text key = CW_WARNALLIES2 token = { name = ENEMY source = war_choice.reply.target_name } token = { name = COUNTRY source = war_choice.reply.allies } }
+        format = { name = war_choice.reply.allies_warning source = war_choice.reply.zero prefix_source = war_choice.reply.allies_text variant = { condition = "war_choice.reply.allies == '' || !war_choice.reply.allies_text.available" text = "" prefix = "" } variant = { condition = "yes" text = "" } }
+        text = { name = war_choice.reply.guarantees_text key = CW_WARNGUARANTEED2 token = { name = ENEMY source = war_choice.reply.target_name } token = { name = COUNTRY source = war_choice.reply.guarantees } }
+        format = { name = war_choice.reply.guarantees_warning source = war_choice.reply.zero prefix_source = war_choice.reply.guarantees_text variant = { condition = "war_choice.reply.guarantees == '' || !war_choice.reply.guarantees_text.available" text = "" prefix = "" } variant = { condition = "yes" text = "" } }
+        text = { name = war_choice.reply.overlords_text key = CW_WARNOVERLORD2 token = { name = ENEMY source = war_choice.reply.target_name } token = { name = COUNTRY source = war_choice.reply.overlords } }
+        format = { name = war_choice.reply.overlords_warning source = war_choice.reply.zero prefix_source = war_choice.reply.overlords_text variant = { condition = "war_choice.reply.overlords == '' || !war_choice.reply.overlords_text.available" text = "" prefix = "" } variant = { condition = "yes" text = "" } }
+        join = { name = war_choice.reply.description separator = "" part = { source = war_choice.reply.introduction } part = { source = war_choice.reply.reason } part = { source = war_choice.reply.allies_warning } part = { source = war_choice.reply.guarantees_warning } part = { source = war_choice.reply.overlords_warning } }
+        text = { name = licence.unit_name list = diplomacy.licence.catalogue key_source = licence.key }
+        format = { name = licence.manpower_text list = diplomacy.licence.catalogue source = licence.manpower_each precision = 1 rounding = truncate }
+        text = { name = licence.manpower_warning list = diplomacy.licence.catalogue key = BUYLICENCE_MPCOST token = { name = COST source = licence.manpower_text } }
+        format = { name = licence.tip_unit list = diplomacy.licence.catalogue source = licence.manpower_each prefix_source = licence.unit_name variant = { condition = "!licence.can_select || !licence.unit_name.available" text = "" prefix = "" } variant = { condition = "yes" text = "" } }
+        format = { name = licence.tip_cost list = diplomacy.licence.catalogue source = licence.manpower_each prefix_source = licence.manpower_warning variant = { condition = "licence.can_select || !licence.manpower_warning.available" text = "" prefix = "" } variant = { condition = "yes" text = "" } }
+        join = { name = licence.tip list = diplomacy.licence.catalogue separator = "" part = { source = licence.tip_unit } part = { source = licence.tip_cost } }
+    }
+}
+

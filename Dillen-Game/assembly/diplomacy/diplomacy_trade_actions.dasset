@@ -1,0 +1,247 @@
+presentation_asset = {
+    name = dillen.assembly.diplomacy.trade_actions
+    kind = gui_action_binding
+    content = {
+        action = {
+            name = diplomacy.trade.open phase = click list = diploaction_list event_source = list source_widget = button_diploaction
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && selected.available && !dip.offer.open && !dip.trade.open && !dip.licence.open && !dip.war_choice.open && !exp.open && !sharing.open"
+            dispatch = {
+                case = { when = "item.dip.kind == 'trade' && item.dip.source_list == 'diplomacy.menu.choices' && item.dip.enabled && diplomacy.trade.draft.available && diplomacy.trade.draft.trade.can_edit" step = diplomacy.trade.resume }
+                case = { when = "item.dip.kind == 'trade' && item.dip.source_list == 'diplomacy.menu.choices' && item.dip.enabled && !diplomacy.trade.draft.available" step = diplomacy.trade.begin }
+            }
+        }
+        action = {
+            name = diplomacy.trade.begin phase = click list = diploaction_list requires_current = yes context_subject = player
+            sequence = {
+                step = dip.send.trade
+                step = diplomacy.offer.trade.forget
+                step = diplomacy.offer.trade.capture
+                step = diplomacy.dialog.publish
+                step = diplomacy.offer.freeze_roles
+                step = diplomacy.dialog.publish
+            }
+        }
+        action = {
+            name = diplomacy.trade.resume phase = click list = diploaction_list requires_current = yes context_subject = player
+            sequence = {
+                step = diplomacy.offer.trade
+                step = diplomacy.dialog.publish
+            }
+        }
+        action = {
+            name = diplomacy.trade.send phase = click event_source = widget source_widget = AgreeButton
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && dip.trade.open && dip.offer.mode == 'trade' && dip.offer.kind == 'trade' && selected.available && diplomacy.trade.draft.available && diplomacy.trade.draft.trade.can_edit && diplomacy.dialog.offer_next.trade && diplomacy.trade.draft.trade.can_send"
+            sequence = { step = trade.send step = diplomacy.dialog.publish }
+        }
+        action = {
+            name = diplomacy.trade.cancel phase = click event_source = widget source_widget = DeclineButton
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && dip.trade.open && dip.offer.mode == 'trade' && dip.offer.kind == 'trade' && selected.available && diplomacy.trade.draft.available && diplomacy.trade.draft.trade.can_edit"
+            sequence = { step = trade.discard step = diplomacy.dialog.publish }
+        }
+        action = {
+            name = diplomacy.trade.read_place phase = drag_end local = set_values
+            parameter = { name = set.trade.edit.place value = "$drag_value" }
+        }
+        action = {
+            name = diplomacy.trade.position.crude_oil phase = drag_end event_source = widget source_widget = landslider_SliderButton
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && dip.trade.open && dip.offer.mode == 'trade' && dip.offer.kind == 'trade' && selected.available && diplomacy.trade.draft.available && diplomacy.trade.draft.trade.can_edit && diplomacy.dialog.offer_next.trade"
+            sequence = { step = diplomacy.trade.read_place step = diplomacy.trade.apply.crude_oil }
+        }
+        action = {
+            name = diplomacy.trade.apply.crude_oil phase = drag_end requires_current = yes context_subject = selected
+            dispatch = {
+                case = { when = "trade.edit.place >= 0 && trade.edit.place <= 1000 && trade.edit.place != diplomacy.trade.draft.trade.crude_oil.place" step = trade.place.crude_oil }
+            }
+        }
+        action = {
+            name = diplomacy.trade.position.fuel phase = drag_end event_source = widget source_widget = landslider_SliderButton
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && dip.trade.open && dip.offer.mode == 'trade' && dip.offer.kind == 'trade' && selected.available && diplomacy.trade.draft.available && diplomacy.trade.draft.trade.can_edit && diplomacy.dialog.offer_next.trade"
+            sequence = { step = diplomacy.trade.read_place step = diplomacy.trade.apply.fuel }
+        }
+        action = {
+            name = diplomacy.trade.apply.fuel phase = drag_end requires_current = yes context_subject = selected
+            dispatch = {
+                case = { when = "trade.edit.place >= 0 && trade.edit.place <= 1000 && trade.edit.place != diplomacy.trade.draft.trade.fuel.place" step = trade.place.fuel }
+            }
+        }
+        action = {
+            name = diplomacy.trade.position.supplies phase = drag_end event_source = widget source_widget = landslider_SliderButton
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && dip.trade.open && dip.offer.mode == 'trade' && dip.offer.kind == 'trade' && selected.available && diplomacy.trade.draft.available && diplomacy.trade.draft.trade.can_edit && diplomacy.dialog.offer_next.trade"
+            sequence = { step = diplomacy.trade.read_place step = diplomacy.trade.apply.supplies }
+        }
+        action = {
+            name = diplomacy.trade.apply.supplies phase = drag_end requires_current = yes context_subject = selected
+            dispatch = {
+                case = { when = "trade.edit.place >= 0 && trade.edit.place <= 1000 && trade.edit.place != diplomacy.trade.draft.trade.supplies.place" step = trade.place.supplies }
+            }
+        }
+        action = {
+            name = diplomacy.trade.position.metal phase = drag_end event_source = widget source_widget = landslider_SliderButton
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && dip.trade.open && dip.offer.mode == 'trade' && dip.offer.kind == 'trade' && selected.available && diplomacy.trade.draft.available && diplomacy.trade.draft.trade.can_edit && diplomacy.dialog.offer_next.trade"
+            sequence = { step = diplomacy.trade.read_place step = diplomacy.trade.apply.metal }
+        }
+        action = {
+            name = diplomacy.trade.apply.metal phase = drag_end requires_current = yes context_subject = selected
+            dispatch = {
+                case = { when = "trade.edit.place >= 0 && trade.edit.place <= 1000 && trade.edit.place != diplomacy.trade.draft.trade.metal.place" step = trade.place.metal }
+            }
+        }
+        action = {
+            name = diplomacy.trade.position.rare_materials phase = drag_end event_source = widget source_widget = landslider_SliderButton
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && dip.trade.open && dip.offer.mode == 'trade' && dip.offer.kind == 'trade' && selected.available && diplomacy.trade.draft.available && diplomacy.trade.draft.trade.can_edit && diplomacy.dialog.offer_next.trade"
+            sequence = { step = diplomacy.trade.read_place step = diplomacy.trade.apply.rare_materials }
+        }
+        action = {
+            name = diplomacy.trade.apply.rare_materials phase = drag_end requires_current = yes context_subject = selected
+            dispatch = {
+                case = { when = "trade.edit.place >= 0 && trade.edit.place <= 1000 && trade.edit.place != diplomacy.trade.draft.trade.rare_materials.place" step = trade.place.rare_materials }
+            }
+        }
+        action = {
+            name = diplomacy.trade.position.energy phase = drag_end event_source = widget source_widget = landslider_SliderButton
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && dip.trade.open && dip.offer.mode == 'trade' && dip.offer.kind == 'trade' && selected.available && diplomacy.trade.draft.available && diplomacy.trade.draft.trade.can_edit && diplomacy.dialog.offer_next.trade"
+            sequence = { step = diplomacy.trade.read_place step = diplomacy.trade.apply.energy }
+        }
+        action = {
+            name = diplomacy.trade.apply.energy phase = drag_end requires_current = yes context_subject = selected
+            dispatch = {
+                case = { when = "trade.edit.place >= 0 && trade.edit.place <= 1000 && trade.edit.place != diplomacy.trade.draft.trade.energy.place" step = trade.place.energy }
+            }
+        }
+        action = {
+            name = diplomacy.trade.sell.crude_oil phase = click event_source = widget source_widget = landslider_upButton
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && dip.trade.open && dip.offer.mode == 'trade' && dip.offer.kind == 'trade' && selected.available && diplomacy.trade.draft.available && diplomacy.trade.draft.trade.can_edit && diplomacy.dialog.offer_next.trade"
+            program = dillen.diplomacy.economic::edit_trade entry = crude_oil_sell subject = player
+            role = { name = offer query = diplomacy.trade.draft field = offer }
+        }
+        action = {
+            name = diplomacy.trade.buy.crude_oil phase = click event_source = widget source_widget = landslider_downButton
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && dip.trade.open && dip.offer.mode == 'trade' && dip.offer.kind == 'trade' && selected.available && diplomacy.trade.draft.available && diplomacy.trade.draft.trade.can_edit && diplomacy.dialog.offer_next.trade"
+            program = dillen.diplomacy.economic::edit_trade entry = crude_oil_buy subject = player
+            role = { name = offer query = diplomacy.trade.draft field = offer }
+        }
+        action = {
+            name = diplomacy.trade.reset.crude_oil phase = click event_source = widget source_widget = reset_crude_oil
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && dip.trade.open && dip.offer.mode == 'trade' && dip.offer.kind == 'trade' && selected.available && diplomacy.trade.draft.available && diplomacy.trade.draft.trade.can_edit && diplomacy.dialog.offer_next.trade"
+            program = dillen.diplomacy.economic::edit_trade entry = crude_oil_reset subject = player
+            role = { name = offer query = diplomacy.trade.draft field = offer }
+        }
+        action = {
+            name = diplomacy.trade.sell.fuel phase = click event_source = widget source_widget = landslider_upButton
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && dip.trade.open && dip.offer.mode == 'trade' && dip.offer.kind == 'trade' && selected.available && diplomacy.trade.draft.available && diplomacy.trade.draft.trade.can_edit && diplomacy.dialog.offer_next.trade"
+            program = dillen.diplomacy.economic::edit_trade entry = fuel_sell subject = player
+            role = { name = offer query = diplomacy.trade.draft field = offer }
+        }
+        action = {
+            name = diplomacy.trade.buy.fuel phase = click event_source = widget source_widget = landslider_downButton
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && dip.trade.open && dip.offer.mode == 'trade' && dip.offer.kind == 'trade' && selected.available && diplomacy.trade.draft.available && diplomacy.trade.draft.trade.can_edit && diplomacy.dialog.offer_next.trade"
+            program = dillen.diplomacy.economic::edit_trade entry = fuel_buy subject = player
+            role = { name = offer query = diplomacy.trade.draft field = offer }
+        }
+        action = {
+            name = diplomacy.trade.reset.fuel phase = click event_source = widget source_widget = reset_fuel
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && dip.trade.open && dip.offer.mode == 'trade' && dip.offer.kind == 'trade' && selected.available && diplomacy.trade.draft.available && diplomacy.trade.draft.trade.can_edit && diplomacy.dialog.offer_next.trade"
+            program = dillen.diplomacy.economic::edit_trade entry = fuel_reset subject = player
+            role = { name = offer query = diplomacy.trade.draft field = offer }
+        }
+        action = {
+            name = diplomacy.trade.sell.supplies phase = click event_source = widget source_widget = landslider_upButton
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && dip.trade.open && dip.offer.mode == 'trade' && dip.offer.kind == 'trade' && selected.available && diplomacy.trade.draft.available && diplomacy.trade.draft.trade.can_edit && diplomacy.dialog.offer_next.trade"
+            program = dillen.diplomacy.economic::edit_trade entry = supplies_sell subject = player
+            role = { name = offer query = diplomacy.trade.draft field = offer }
+        }
+        action = {
+            name = diplomacy.trade.buy.supplies phase = click event_source = widget source_widget = landslider_downButton
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && dip.trade.open && dip.offer.mode == 'trade' && dip.offer.kind == 'trade' && selected.available && diplomacy.trade.draft.available && diplomacy.trade.draft.trade.can_edit && diplomacy.dialog.offer_next.trade"
+            program = dillen.diplomacy.economic::edit_trade entry = supplies_buy subject = player
+            role = { name = offer query = diplomacy.trade.draft field = offer }
+        }
+        action = {
+            name = diplomacy.trade.reset.supplies phase = click event_source = widget source_widget = reset_supplies
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && dip.trade.open && dip.offer.mode == 'trade' && dip.offer.kind == 'trade' && selected.available && diplomacy.trade.draft.available && diplomacy.trade.draft.trade.can_edit && diplomacy.dialog.offer_next.trade"
+            program = dillen.diplomacy.economic::edit_trade entry = supplies_reset subject = player
+            role = { name = offer query = diplomacy.trade.draft field = offer }
+        }
+        action = {
+            name = diplomacy.trade.sell.metal phase = click event_source = widget source_widget = landslider_upButton
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && dip.trade.open && dip.offer.mode == 'trade' && dip.offer.kind == 'trade' && selected.available && diplomacy.trade.draft.available && diplomacy.trade.draft.trade.can_edit && diplomacy.dialog.offer_next.trade"
+            program = dillen.diplomacy.economic::edit_trade entry = metal_sell subject = player
+            role = { name = offer query = diplomacy.trade.draft field = offer }
+        }
+        action = {
+            name = diplomacy.trade.buy.metal phase = click event_source = widget source_widget = landslider_downButton
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && dip.trade.open && dip.offer.mode == 'trade' && dip.offer.kind == 'trade' && selected.available && diplomacy.trade.draft.available && diplomacy.trade.draft.trade.can_edit && diplomacy.dialog.offer_next.trade"
+            program = dillen.diplomacy.economic::edit_trade entry = metal_buy subject = player
+            role = { name = offer query = diplomacy.trade.draft field = offer }
+        }
+        action = {
+            name = diplomacy.trade.reset.metal phase = click event_source = widget source_widget = reset_metal
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && dip.trade.open && dip.offer.mode == 'trade' && dip.offer.kind == 'trade' && selected.available && diplomacy.trade.draft.available && diplomacy.trade.draft.trade.can_edit && diplomacy.dialog.offer_next.trade"
+            program = dillen.diplomacy.economic::edit_trade entry = metal_reset subject = player
+            role = { name = offer query = diplomacy.trade.draft field = offer }
+        }
+        action = {
+            name = diplomacy.trade.sell.rare_materials phase = click event_source = widget source_widget = landslider_upButton
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && dip.trade.open && dip.offer.mode == 'trade' && dip.offer.kind == 'trade' && selected.available && diplomacy.trade.draft.available && diplomacy.trade.draft.trade.can_edit && diplomacy.dialog.offer_next.trade"
+            program = dillen.diplomacy.economic::edit_trade entry = rare_materials_sell subject = player
+            role = { name = offer query = diplomacy.trade.draft field = offer }
+        }
+        action = {
+            name = diplomacy.trade.buy.rare_materials phase = click event_source = widget source_widget = landslider_downButton
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && dip.trade.open && dip.offer.mode == 'trade' && dip.offer.kind == 'trade' && selected.available && diplomacy.trade.draft.available && diplomacy.trade.draft.trade.can_edit && diplomacy.dialog.offer_next.trade"
+            program = dillen.diplomacy.economic::edit_trade entry = rare_materials_buy subject = player
+            role = { name = offer query = diplomacy.trade.draft field = offer }
+        }
+        action = {
+            name = diplomacy.trade.reset.rare_materials phase = click event_source = widget source_widget = reset_rare_met
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && dip.trade.open && dip.offer.mode == 'trade' && dip.offer.kind == 'trade' && selected.available && diplomacy.trade.draft.available && diplomacy.trade.draft.trade.can_edit && diplomacy.dialog.offer_next.trade"
+            program = dillen.diplomacy.economic::edit_trade entry = rare_materials_reset subject = player
+            role = { name = offer query = diplomacy.trade.draft field = offer }
+        }
+        action = {
+            name = diplomacy.trade.sell.energy phase = click event_source = widget source_widget = landslider_upButton
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && dip.trade.open && dip.offer.mode == 'trade' && dip.offer.kind == 'trade' && selected.available && diplomacy.trade.draft.available && diplomacy.trade.draft.trade.can_edit && diplomacy.dialog.offer_next.trade"
+            program = dillen.diplomacy.economic::edit_trade entry = energy_sell subject = player
+            role = { name = offer query = diplomacy.trade.draft field = offer }
+        }
+        action = {
+            name = diplomacy.trade.buy.energy phase = click event_source = widget source_widget = landslider_downButton
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && dip.trade.open && dip.offer.mode == 'trade' && dip.offer.kind == 'trade' && selected.available && diplomacy.trade.draft.available && diplomacy.trade.draft.trade.can_edit && diplomacy.dialog.offer_next.trade"
+            program = dillen.diplomacy.economic::edit_trade entry = energy_buy subject = player
+            role = { name = offer query = diplomacy.trade.draft field = offer }
+        }
+        action = {
+            name = diplomacy.trade.reset.energy phase = click event_source = widget source_widget = reset_energy
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && dip.trade.open && dip.offer.mode == 'trade' && dip.offer.kind == 'trade' && selected.available && diplomacy.trade.draft.available && diplomacy.trade.draft.trade.can_edit && diplomacy.dialog.offer_next.trade"
+            program = dillen.diplomacy.economic::edit_trade entry = energy_reset subject = player
+            role = { name = offer query = diplomacy.trade.draft field = offer }
+        }
+    }
+}

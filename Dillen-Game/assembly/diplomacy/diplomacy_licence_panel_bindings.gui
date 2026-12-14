@@ -1,0 +1,39 @@
+guiBindings = {
+    windowBinding = {
+        name = LicenceDialog
+        widgetBinding = { name = LeftShield visibleWhen = player.topbar_flag_texture.available spriteSource = player.topbar_flag_texture }
+        widgetBinding = { name = RightShield visibleWhen = dip.flag.available spriteSource = dip.flag }
+        widgetBinding = { name = tech_list dataSource = diplomacy.licence.display itemTemplate = prod_share_entry }
+        widgetBinding = { name = Description textSource = licence.panel.description localized = no }
+        widgetBinding = { name = serial_value textSource = licence.draft.serial localized = no }
+        widgetBinding = { name = paralell_value textSource = licence.draft.parallel localized = no }
+        widgetBinding = { name = AgreeButton onClick = diplomacy.licence_panel.agree enabledWhen = "app.panel == 'diplomacy' && dip.licence.open && licence.receipt_id == '0' && selected.available && diplomacy_dialog_target.available && diplomacy.licence.catalogue.available && diplomacy_licence_design.available && licence.panel.chosen.available && licence.panel.chosen.can_select && licence.money_milli.available" }
+        widgetBinding = { name = DeclineButton onClick = diplomacy.licence_panel.cancel enabledWhen = "licence.receipt_id == '0'" }
+        widgetBinding = { name = serial_plus onClick = diplomacy.licence_panel.serial_plus enabledWhen = "app.panel == 'diplomacy' && dip.licence.open && licence.receipt_id == '0' && selected.available && diplomacy_dialog_target.available && licence.serial_plus_value.available && licence.draft.serial < 99" }
+        widgetBinding = { name = serial_minus onClick = diplomacy.licence_panel.serial_minus enabledWhen = "app.panel == 'diplomacy' && dip.licence.open && licence.receipt_id == '0' && selected.available && diplomacy_dialog_target.available && licence.serial_minus_value.available && licence.draft.serial > 1" }
+        widgetBinding = { name = paralell_plus onClick = diplomacy.licence_panel.paralell_plus enabledWhen = "app.panel == 'diplomacy' && dip.licence.open && licence.receipt_id == '0' && selected.available && diplomacy_dialog_target.available && licence.paralell_plus_value.available && licence.draft.parallel < 99" }
+        widgetBinding = { name = paralell_minus onClick = diplomacy.licence_panel.paralell_minus enabledWhen = "app.panel == 'diplomacy' && dip.licence.open && licence.receipt_id == '0' && selected.available && diplomacy_dialog_target.available && licence.paralell_minus_value.available && licence.draft.parallel > 1" }
+        widgetBinding = { name = landslider_upButton onClick = diplomacy.licence_panel.price_less enabledWhen = "app.panel == 'diplomacy' && dip.licence.open && licence.receipt_id == '0' && selected.available && diplomacy_dialog_target.available && licence.price_less_value.available && licence.draft.price_place > 0" }
+        widgetBinding = { name = landslider_downButton onClick = diplomacy.licence_panel.price_more enabledWhen = "app.panel == 'diplomacy' && dip.licence.open && licence.receipt_id == '0' && selected.available && diplomacy_dialog_target.available && licence.price_more_value.available && licence.draft.price_place < 1000" }
+        widgetBinding = {
+            name = landslider_SliderButton path = money_slider/landslider_SliderButton
+            enabledWhen = "app.panel == 'diplomacy' && dip.licence.open && licence.receipt_id == '0' && selected.available && diplomacy_dialog_target.available"
+            dragMinimum = 0 dragMaximum = 1000 dragValueSource = licence.panel.slider
+            onPress = "" onDragStart = "" onDrag = diplomacy.licence_panel.price
+            onDragEnd = diplomacy.licence_panel.price onRelease = diplomacy.licence_panel.price
+        }
+        widgetBinding = {
+            name = landslider_TrackButton path = money_slider/landslider_TrackButton
+            enabledWhen = "app.panel == 'diplomacy' && dip.licence.open && licence.receipt_id == '0' && selected.available && diplomacy_dialog_target.available"
+            dragMinimum = 0 dragMaximum = 1000 dragValueSource = licence.panel.slider
+            onPress = "" onDragStart = "" onDrag = diplomacy.licence_panel.price
+            onDragEnd = diplomacy.licence_panel.price onRelease = diplomacy.licence_panel.price
+        }
+    }
+    windowBinding = {
+        name = prod_share_entry
+        widgetBinding = { name = name textSource = item.licence.model localized = no tooltipSource = item.licence.tip }
+        widgetBinding = { name = counter_type spriteSource = item.licence.counter visibleWhen = item.licence.counter.available }
+        widgetBinding = { name = select_frame onClick = diplomacy.licence_panel.select enabledWhen = "diplomacy.licence.catalogue.available && item.licence.can_select" tooltipSource = item.licence.tip }
+    }
+}

@@ -1,0 +1,38 @@
+presentation_asset = {
+    name = dillen.assembly.province.neighbor_identity kind = gui_query_binding
+    queries = {
+        query = { name = assembly.province.neighbor_identity_errors subject = world result = expression cardinality = exactly_one missing = fault
+            context_input = { name = borders kind = list }
+            context_input = { name = connections kind = list }
+            expression = { aggregate = { reduce = sum missing = fault
+                scope = { root = collection name = group collection = { list = { item = { input = borders } item = { input = connections } } } }
+                value = { aggregate = { reduce = count missing = fault
+                    scope = { root = collection name = row collection = { object_get = { object = { scope_value = group } key = value value_kind = list } }
+                        where = { or = {
+                            predicate = { compare = {
+                                left = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = source_id value_kind = integer } }
+                                op = lte right = 0
+                            } }
+                            predicate = { exists = { scope = { root = collection name = border collection = { input = borders }
+                                filters = {
+                                    compare = {
+                                        left = { object_get = { object = { object_get = { object = { scope_value = border } key = value value_kind = object } } key = reference value_kind = reference reference_kind = entity reference_type = dillen.map.region } }
+                                        op = eq right = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = reference value_kind = reference reference_kind = entity reference_type = dillen.map.region } }
+                                    }
+                                    compare = {
+                                        left = { object_get = { object = { object_get = { object = { scope_value = border } key = value value_kind = object } } key = source_id value_kind = integer } }
+                                        op = ne right = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = source_id value_kind = integer } }
+                                    }
+                                }
+                            } } }
+                        } }
+                    }
+                } }
+            } }
+        }
+    }
+    content = {
+        input = { name = borders list = assembly.province.borders }
+        input = { name = connections list = assembly.province.connection }
+    }
+}

@@ -1,0 +1,62 @@
+guiBindings = {
+    windowBinding = {
+        name = province_view visibleWhen = "province.open && province.view.source_id.available"
+        widgetBinding = { name = text_title path = text_title textSource = province.view.name localized = no }
+        widgetBinding = { name = close_button path = close_button onClick = province.close }
+        widgetBinding = { name = terrain visibleWhen = province.view.picture.available }
+        widgetBinding = { name = owner_flag visibleWhen = province.view.owner_flag.available tooltipSource = province.view.owner_tooltip }
+        widgetBinding = { name = occupier_flag visibleWhen = "province.view.controller_visible > 0 && province.view.controller_flag.available" tooltipSource = province.view.controller_tooltip }
+        widgetBinding = { name = adj dataSource = province.view.adjacent }
+        widgetBinding = { name = claims dataSource = assembly.province.cores }
+        widgetBinding = { name = text_oil textSource = province.crude_oil.display tooltipSource = province.crude_oil.tooltip localized = no }
+        widgetBinding = { name = text_metal textSource = province.metal.display tooltipSource = province.metal.tooltip localized = no }
+        widgetBinding = { name = text_energy textSource = province.energy.display tooltipSource = province.energy.tooltip localized = no }
+        widgetBinding = { name = text_raremat textSource = province.rare_materials.display tooltipSource = province.rare_materials.tooltip localized = no }
+        widgetBinding = { name = text_manpower textSource = province.manpower.display tooltipSource = province.manpower.tooltip localized = no }
+        widgetBinding = { name = text_leadership textSource = province.leadership.display tooltipSource = province.leadership.tooltip localized = no }
+        widgetBinding = { name = underground visibleWhen = no }
+        widgetBinding = { name = cov_ops visibleWhen = no }
+        widgetBinding = { name = open_cov_ops visibleWhen = no }
+        widgetBinding = { name = covert_ops_icon visibleWhen = no }
+        widgetBinding = { name = cov_ops_points visibleWhen = no }
+        widgetBinding = { name = allied_cooperation visibleWhen = no }
+        widgetBinding = { name = set_cooperation visibleWhen = no }
+        widgetBinding = { name = cooperation_bg visibleWhen = no }
+        widgetBinding = { name = coop_label visibleWhen = no }
+        widgetBinding = { name = cooperation_list visibleWhen = no }
+        widgetBinding = { name = espionage visibleWhen = no }
+        widgetBinding = { name = text_espionage visibleWhen = no }
+        widgetBinding = { name = partisans_icon visibleWhen = no }
+        widgetBinding = { name = text_partisans visibleWhen = no }
+        widgetBinding = { name = strategic_resource visibleWhen = no }
+        widgetBinding = { name = day_night visibleWhen = no }
+        widgetBinding = { name = weather_icon visibleWhen = no }
+        widgetBinding = { name = temperature_txt visibleWhen = no }
+        widgetBinding = { name = wind_icon visibleWhen = no }
+        widgetBinding = { name = wind_status visibleWhen = no }
+        widgetBinding = { name = ground_status_icon visibleWhen = no }
+    }
+    windowBinding = {
+        name = building_member
+        widgetBinding = { name = building_icon spriteSource = item.sprite spriteSizing = selected tooltipSource = item.tooltip enabledWhen = item.enabled onClick = province.construct }
+        widgetBinding = { name = plupp_0 visibleWhen = "(item.available || item.queued > 0) && item.plupp_0 > 0" frameSource = item.frame_0 tooltipSource = item.tooltip enabledWhen = no }
+        widgetBinding = { name = plupp_1 visibleWhen = "(item.available || item.queued > 0) && item.plupp_1 > 0" frameSource = item.frame_1 tooltipSource = item.tooltip enabledWhen = no }
+        widgetBinding = { name = plupp_2 visibleWhen = "(item.available || item.queued > 0) && item.plupp_2 > 0" frameSource = item.frame_2 tooltipSource = item.tooltip enabledWhen = no }
+        widgetBinding = { name = plupp_3 visibleWhen = "(item.available || item.queued > 0) && item.plupp_3 > 0" frameSource = item.frame_3 tooltipSource = item.tooltip enabledWhen = no }
+        widgetBinding = { name = plupp_4 visibleWhen = "(item.available || item.queued > 0) && item.plupp_4 > 0" frameSource = item.frame_4 tooltipSource = item.tooltip enabledWhen = no }
+        widgetBinding = { name = plupp_5 visibleWhen = "(item.available || item.queued > 0) && item.plupp_5 > 0" frameSource = item.frame_5 tooltipSource = item.tooltip enabledWhen = no }
+        widgetBinding = { name = plupp_6 visibleWhen = "(item.available || item.queued > 0) && item.plupp_6 > 0" frameSource = item.frame_6 tooltipSource = item.tooltip enabledWhen = no }
+        widgetBinding = { name = plupp_7 visibleWhen = "(item.available || item.queued > 0) && item.plupp_7 > 0" frameSource = item.frame_7 tooltipSource = item.tooltip enabledWhen = no }
+        widgetBinding = { name = plupp_8 visibleWhen = "(item.available || item.queued > 0) && item.plupp_8 > 0" frameSource = item.frame_8 tooltipSource = item.tooltip enabledWhen = no }
+        widgetBinding = { name = plupp_9 visibleWhen = "(item.available || item.queued > 0) && item.plupp_9 > 0" frameSource = item.frame_9 tooltipSource = item.tooltip enabledWhen = no }
+    }
+    windowBinding = {
+        name = adj_member
+        widgetBinding = { name = adj_icon spriteSource = item.adjacent_sprite visibleWhen = "item.type_available > 0 && item.adjacent_sprite.available" tooltipSource = item.type_text }
+        widgetBinding = { name = adj_text textSource = item.name localized = no truncateText = yes tooltipSource = item.type_text onClick = province.select }
+    }
+    windowBinding = {
+        name = prov_claims_entry
+        widgetBinding = { name = flag visibleWhen = item.texture.available tooltipSource = item.tooltip }
+    }
+}

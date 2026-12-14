@@ -1,0 +1,430 @@
+presentation_asset = { name = dillen.assembly.research.leadership_inputs kind = gui_query_binding properties = { subject_role = player } queries = {
+query = { name = research.leadership_snapshot subject = entity subject_type = dillen.country result = expression cardinality = zero_or_one missing = skip context_input = { name = pins kind = integer minimum_number = 0 maximum_number = 15 } scopes = {
+        scope = { root = subject name = subject }
+        scope = { root = subject name = country }
+scope = { root = collection name = snapshot collection = { list = {
+        item = { object = {
+        field = { name = gross value = { object_get = { object = {
+        field = { source = component component = dillen.country.political_leadership name = leadership context = country } } key = gross_milli value_kind = integer } } }
+        field = { name = revision value = { object_get = { object = {
+        field = { source = component component = dillen.country.political_leadership name = allocation context = country } } key = revision value_kind = integer } } }
+        field = { name = mirror value = { object_get = { object = {
+        field = { source = component component = dillen.country.supply name = allocation context = country } } key = ic_slider_locks value_kind = integer default = 0 } } }
+        field = { name = pins value = { input = pins } }
+        field = { name = original value = { aggregate = {
+        scope = { root = collection name = slot collection = { list = {
+        item = { object = {
+        field = { name = id value = 1 }
+        field = { name = key value = research }
+        field = { name = bit value = 1 } } }
+        item = { object = {
+        field = { name = id value = 2 }
+        field = { name = key value = espionage }
+        field = { name = bit value = 2 } } }
+        item = { object = {
+        field = { name = id value = 3 }
+        field = { name = key value = diplomacy }
+        field = { name = bit value = 4 } } }
+        item = { object = {
+        field = { name = id value = 4 }
+        field = { name = key value = officers }
+        field = { name = bit value = 8 } } } } } } reduce = collect missing = fault value = { object = {
+        field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = slot } key = value value_kind = object } } key = id value_kind = integer } } }
+        field = { name = key value = { object_get = { object = { object_get = { object = { scope_value = slot } key = value value_kind = object } } key = key value_kind = string } } }
+        field = { name = bit value = { object_get = { object = { object_get = { object = { scope_value = slot } key = value value_kind = object } } key = bit value_kind = integer } } }
+        field = { name = share value = { object_get = { object = { object_get = { object = { object_get = { object = {
+        field = { source = component component = dillen.country.political_leadership name = allocation context = country } } key = slots value_kind = object } } key = { object_get = { object = { object_get = { object = { scope_value = slot } key = value value_kind = object } } key = key value_kind = string } } value_kind = object } } key = share_q15 value_kind = integer } } }
+        field = { name = locked value = { binary = { left = { binary = { left = { integer_quotient = { left = { object_get = { object = {
+        field = { source = component component = dillen.country.supply name = allocation context = country } } key = ic_slider_locks value_kind = integer default = 0 } } right = { object_get = { object = { object_get = { object = { scope_value = slot } key = value value_kind = object } } key = bit value_kind = integer } } } } op = sub right = { binary = { left = { integer_quotient = { left = { object_get = { object = {
+        field = { source = component component = dillen.country.supply name = allocation context = country } } key = ic_slider_locks value_kind = integer default = 0 } } right = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = slot } key = value value_kind = object } } key = bit value_kind = integer } } op = mul right = 2 } } } } op = mul right = 2 } } } } op = max right = { binary = { left = { integer_quotient = { left = { input = pins } right = { object_get = { object = { object_get = { object = { scope_value = slot } key = value value_kind = object } } key = bit value_kind = integer } } } } op = sub right = { binary = { left = { integer_quotient = { left = { input = pins } right = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = slot } key = value value_kind = object } } key = bit value_kind = integer } } op = mul right = 2 } } } } op = mul right = 2 } } } } } } }
+        field = { name = efficiency value = { object_get = { object = { object_get = { object = { object_get = { object = {
+        field = { source = component component = dillen.country.political_leadership name = allocation context = country } } key = slots value_kind = object } } key = { object_get = { object = { object_get = { object = { scope_value = slot } key = value value_kind = object } } key = key value_kind = string } } value_kind = object } } key = efficiency_q15 value_kind = integer } } } } } } } } } } } } }
+scope = { root = named context = country where = { and = {
+        predicate = { compare = { left = {
+        field = { source = component component = dillen.country.lifecycle name = active context = country } } op = eq right = yes } }
+        predicate = { and = {
+        predicate = { compare = { left = { object_get = { object = {
+        field = { source = component component = dillen.country.political_leadership name = leadership context = country } } key = day value_kind = integer } } op = eq right = { integer_quotient = { left = { aggregate = {
+        scope = { root = component_owners type = dillen.world.clock name = clock } reduce = require_one missing = fault value = { calendar = { part = units units_per_day = {
+        field = { source = static_definition name = units_per_day target = {
+        field = { source = component component = dillen.world.clock name = calendar context = clock } } } } units_per_tick = {
+        field = { source = static_definition name = units_per_tick target = {
+        field = { source = component component = dillen.world.clock name = calendar context = clock } } } } month_lengths = {
+        field = { source = static_definition name = month_lengths target = {
+        field = { source = component component = dillen.world.clock name = calendar context = clock } } } } initialized = {
+        field = { source = component component = dillen.world.clock name = initialized context = clock } } origin_units = {
+        field = { source = component component = dillen.world.clock name = origin_units context = clock } } origin_tick = {
+        field = { source = component component = dillen.world.clock name = origin_tick context = clock } } } } } } right = { aggregate = {
+        scope = { root = component_owners type = dillen.world.clock name = clock } reduce = require_one missing = fault value = {
+        field = { source = static_definition name = units_per_day target = {
+        field = { source = component component = dillen.world.clock name = calendar context = clock } } } } } } } } } }
+        predicate = { compare = { left = { object_get = { object = {
+        field = { source = component component = dillen.country.political_leadership name = leadership context = country } } key = gross_status value_kind = string } } op = eq right = complete } }
+        predicate = { compare = { left = { object_get = { object = {
+        field = { source = component component = dillen.country.political_leadership name = leadership context = country } } key = gross_milli value_kind = integer } } op = gte right = 0 } }
+        predicate = { compare = { left = { object_get = { object = {
+        field = { source = component component = dillen.country.political_leadership name = leadership context = country } } key = gross_milli value_kind = integer } } op = lte right = 140737488355327 } } } }
+        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = snapshot } key = value value_kind = object } } key = gross value_kind = integer } } op = gt right = 0 } }
+        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = snapshot } key = value value_kind = object } } key = revision value_kind = integer } } op = gte right = 0 } }
+        predicate = { compare = { left = { integer_quotient = { left = { object_get = { object = { object_get = { object = { scope_value = snapshot } key = value value_kind = object } } key = revision value_kind = integer } } right = 9223372036854775807 } } op = eq right = 0 } }
+        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = snapshot } key = value value_kind = object } } key = mirror value_kind = integer } } op = gte right = 0 } }
+        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = snapshot } key = value value_kind = object } } key = mirror value_kind = integer } } op = lt right = 64 } }
+        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = snapshot } key = value value_kind = object } } key = pins value_kind = integer } } op = gte right = 0 } }
+        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = snapshot } key = value value_kind = object } } key = pins value_kind = integer } } op = lte right = 15 } }
+        predicate = { or = {
+        predicate = { compare = { left = {
+        field = { source = component component = dillen.country.political_leadership name = allocation_status context = country } } op = eq right = applied_initial_shares } }
+        predicate = { compare = { left = {
+        field = { source = component component = dillen.country.political_leadership name = allocation_status context = country } } op = eq right = applied_native_reset } }
+        predicate = { compare = { left = {
+        field = { source = component component = dillen.country.political_leadership name = allocation_status context = country } } op = eq right = applied_command } } } }
+        predicate = { all = {
+        scope = { root = collection name = validated_slot collection = { object_get = { object = { object_get = { object = { scope_value = snapshot } key = value value_kind = object } } key = original value_kind = list } } }
+        predicate = { and = {
+        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = validated_slot } key = value value_kind = object } } key = share value_kind = integer } } op = gte right = 0 } }
+        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = validated_slot } key = value value_kind = object } } key = share value_kind = integer } } op = lte right = 32768 } }
+        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = validated_slot } key = value value_kind = object } } key = efficiency value_kind = integer } } op = gte right = 0 } }
+        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = validated_slot } key = value value_kind = object } } key = efficiency value_kind = integer } } op = lte right = 2147483647 } } } } } }
+        predicate = { compare = { left = { aggregate = {
+        scope = { root = collection name = sum_slot collection = { object_get = { object = { object_get = { object = { scope_value = snapshot } key = value value_kind = object } } key = original value_kind = list } } } reduce = sum missing = fault value = { object_get = { object = { object_get = { object = { scope_value = sum_slot } key = value value_kind = object } } key = share value_kind = integer } } } } op = lte right = 32768 } } } } } } expression = { object = {
+        field = { name = gross value = { object_get = { object = { object_get = { object = { scope_value = snapshot } key = value value_kind = object } } key = gross value_kind = integer } } }
+        field = { name = revision value = { object_get = { object = { object_get = { object = { scope_value = snapshot } key = value value_kind = object } } key = revision value_kind = integer } } }
+        field = { name = mirror value = { object_get = { object = { object_get = { object = { scope_value = snapshot } key = value value_kind = object } } key = mirror value_kind = integer } } }
+        field = { name = pins value = { object_get = { object = { object_get = { object = { scope_value = snapshot } key = value value_kind = object } } key = pins value_kind = integer } } }
+        field = { name = original value = { object_get = { object = { object_get = { object = { scope_value = snapshot } key = value value_kind = object } } key = original value_kind = list } } }
+        field = { name = share_research value = { object_get = { object = { object_get = { object = { object_get = { object = {
+        field = { source = component component = dillen.country.political_leadership name = allocation context = country } } key = slots value_kind = object } } key = research value_kind = object } } key = share_q15 value_kind = integer } } }
+        field = { name = share_espionage value = { object_get = { object = { object_get = { object = { object_get = { object = {
+        field = { source = component component = dillen.country.political_leadership name = allocation context = country } } key = slots value_kind = object } } key = espionage value_kind = object } } key = share_q15 value_kind = integer } } }
+        field = { name = share_diplomacy value = { object_get = { object = { object_get = { object = { object_get = { object = {
+        field = { source = component component = dillen.country.political_leadership name = allocation context = country } } key = slots value_kind = object } } key = diplomacy value_kind = object } } key = share_q15 value_kind = integer } } }
+        field = { name = share_officers value = { object_get = { object = { object_get = { object = { object_get = { object = {
+        field = { source = component component = dillen.country.political_leadership name = allocation context = country } } key = slots value_kind = object } } key = officers value_kind = object } } key = share_q15 value_kind = integer } } } } } }
+query = { name = research.leadership_intent subject = entity subject_type = dillen.country result = expression cardinality = zero_or_one missing = skip context_input = { name = snapshot kind = object  } context_input = { name = row kind = integer  } context_input = { name = mode kind = string  } context_input = { name = step kind = integer  } context_input = { name = target_cents kind = integer  } context_input = { name = need_cents kind = integer  } context_input = { name = normalized kind = decimal  } context_input = { name = pointer kind = integer  } context_input = { name = track_left kind = integer  } context_input = { name = track_width kind = integer  } context_input = { name = thumb_width kind = integer  } context_input = { name = initial kind = decimal  } context_input = { name = dragging kind = boolean  } context_input = { name = drag_row kind = integer  } context_input = { name = drag_gross kind = integer  } context_input = { name = drag_revision kind = integer  } context_input = { name = drag_mirror kind = integer  } context_input = { name = drag_pins kind = integer  } context_input = { name = drag_share_research kind = integer  } context_input = { name = drag_share_espionage kind = integer  } context_input = { name = drag_share_diplomacy kind = integer  } context_input = { name = drag_share_officers kind = integer  } context_input = { name = finalizing kind = boolean } context_input = { name = from_track kind = boolean } scopes = {
+        scope = { root = subject name = subject }
+        scope = { root = subject name = country }
+scope = { root = named context = country where = { and = {
+        predicate = { or = {
+        predicate = { compare = { left = { input = mode } op = eq right = "direct" } }
+        predicate = { compare = { left = { input = mode } op = eq right = "step" } }
+        predicate = { compare = { left = { input = mode } op = eq right = "need" } }
+        predicate = { compare = { left = { input = mode } op = eq right = "track" } }
+        predicate = { compare = { left = { input = mode } op = eq right = "normalized" } } } }
+        predicate = { or = {
+        predicate = { not = {
+        predicate = { compare = { left = { input = mode } op = eq right = need } } } }
+        predicate = { or = {
+        predicate = { compare = { left = { input = row } op = eq right = 1 } }
+        predicate = { compare = { left = { input = row } op = eq right = 3 } } } } } }
+        predicate = { or = {
+        predicate = { not = {
+        predicate = { compare = { left = { input = mode } op = eq right = track } } } }
+        predicate = { compare = { left = { input = track_width } op = gt right = { input = thumb_width } } } } }
+        predicate = { or = {
+        predicate = { and = { predicate = { compare = { left = { input = dragging } op = eq right = no } } predicate = { compare = { left = { input = finalizing } op = eq right = no } } } }
+        predicate = { and = {
+        predicate = { or = { predicate = { and = { predicate = { compare = { left = { input = from_track } op = eq right = yes } } predicate = { compare = { left = { input = mode } op = eq right = track } } } } predicate = { and = { predicate = { compare = { left = { input = from_track } op = eq right = no } } predicate = { compare = { left = { input = mode } op = eq right = normalized } } } } } }
+        predicate = { compare = { left = { input = row } op = eq right = { input = drag_row } } }
+        predicate = { compare = { left = { object_get = { object = { input = snapshot } key = gross value_kind = integer } } op = eq right = { input = drag_gross } } }
+        predicate = { compare = { left = { object_get = { object = { input = snapshot } key = revision value_kind = integer } } op = eq right = { input = drag_revision } } }
+        predicate = { compare = { left = { object_get = { object = { input = snapshot } key = mirror value_kind = integer } } op = eq right = { input = drag_mirror } } }
+        predicate = { compare = { left = { object_get = { object = { input = snapshot } key = pins value_kind = integer } } op = eq right = { input = drag_pins } } }
+        predicate = { compare = { left = { object_get = { object = { input = snapshot } key = share_research value_kind = integer } } op = eq right = { input = drag_share_research } } }
+        predicate = { compare = { left = { object_get = { object = { input = snapshot } key = share_espionage value_kind = integer } } op = eq right = { input = drag_share_espionage } } }
+        predicate = { compare = { left = { object_get = { object = { input = snapshot } key = share_diplomacy value_kind = integer } } op = eq right = { input = drag_share_diplomacy } } }
+        predicate = { compare = { left = { object_get = { object = { input = snapshot } key = share_officers value_kind = integer } } op = eq right = { input = drag_share_officers } } } } } } } } } }
+scope = { root = collection name = chosen collection = { object_get = { object = { input = snapshot } key = original value_kind = list } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = chosen } key = value value_kind = object } } key = id value_kind = integer } } op = eq right = { input = row } } } }
+scope = { root = collection name = pointer collection = { list = {
+        item = { object = {
+        field = { name = normalized value = { aggregate = {
+        scope = { root = collection name = choice_1 collection = { list = {
+        item = { binary = { left = { binary = { left = { input = normalized } op = max right = 0.0 } } op = min right = 1.0 } }
+        item = { binary = { left = { binary = { left = { binary = { left = { binary = { left = { binary = { left = { input = pointer } op = sub right = { input = track_left } } } op = sub right = { binary = { left = { input = thumb_width } op = div right = 2.0 } } } } op = div right = { binary = { left = { binary = { left = { input = track_width } op = sub right = { input = thumb_width } } } op = max right = 1.0 } } } } op = max right = 0.0 } } op = min right = 1.0 } } } } where = { compare = { left = { object_get = { object = { scope_value = choice_1 } key = key value_kind = integer } } op = eq right = { aggregate = {
+        scope = { root = named context = country where = { compare = { left = { input = mode } op = eq right = track } } } reduce = count missing = fault } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = choice_1 } key = value value_kind = decimal } } } } } } } } } }
+scope = { root = collection name = track_extent collection = { list = {
+        item = { object = {
+        field = { name = denominator value = { binary = { left = { binary = { left = { binary = { left = { input = track_width } op = sub right = { input = thumb_width } } } op = max right = 1 } } op = mul right = 2 } } } } } } } }
+scope = { root = collection name = track_fraction collection = { list = {
+        item = { object = {
+        field = { name = denominator value = { object_get = { object = { object_get = { object = { scope_value = track_extent } key = value value_kind = object } } key = denominator value_kind = integer } } }
+        field = { name = numerator value = { binary = { left = { binary = { left = { binary = { left = { binary = { left = { input = pointer } op = sub right = { input = track_left } } } op = mul right = 2 } } op = sub right = { input = thumb_width } } } op = max right = 0 } } } } } } } }
+scope = { root = collection name = track_ratio collection = { list = {
+        item = { object = {
+        field = { name = divisor value = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = track_fraction } key = value value_kind = object } } key = denominator value_kind = integer } } op = mul right = 10 } } }
+        field = { name = numerator value = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = track_fraction } key = value value_kind = object } } key = numerator value_kind = integer } } op = min right = { object_get = { object = { object_get = { object = { scope_value = track_fraction } key = value value_kind = object } } key = denominator value_kind = integer } } } } } } } } } }
+scope = { root = collection name = track_division collection = { list = {
+        item = { object = {
+        field = { name = whole value = { integer_quotient = { left = { object_get = { object = { input = snapshot } key = gross value_kind = integer } } right = { object_get = { object = { object_get = { object = { scope_value = track_ratio } key = value value_kind = object } } key = divisor value_kind = integer } } } } }
+        field = { name = remainder value = { binary = { left = { object_get = { object = { input = snapshot } key = gross value_kind = integer } } op = sub right = { binary = { left = { integer_quotient = { left = { object_get = { object = { input = snapshot } key = gross value_kind = integer } } right = { object_get = { object = { object_get = { object = { scope_value = track_ratio } key = value value_kind = object } } key = divisor value_kind = integer } } } } op = mul right = { object_get = { object = { object_get = { object = { scope_value = track_ratio } key = value value_kind = object } } key = divisor value_kind = integer } } } } } } } } } } } }
+scope = { root = collection name = track_target collection = { list = {
+        item = { object = {
+        field = { name = cents value = { binary = { left = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = track_ratio } key = value value_kind = object } } key = numerator value_kind = integer } } op = mul right = { object_get = { object = { object_get = { object = { scope_value = track_division } key = value value_kind = object } } key = whole value_kind = integer } } } } op = add right = { integer_quotient = { left = { binary = { left = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = track_ratio } key = value value_kind = object } } key = numerator value_kind = integer } } op = mul right = { object_get = { object = { object_get = { object = { scope_value = track_division } key = value value_kind = object } } key = remainder value_kind = integer } } } } op = add right = { integer_quotient = { left = { object_get = { object = { object_get = { object = { scope_value = track_ratio } key = value value_kind = object } } key = divisor value_kind = integer } } right = 2 } } } } right = { object_get = { object = { object_get = { object = { scope_value = track_ratio } key = value value_kind = object } } key = divisor value_kind = integer } } } } } } } } } } } }
+scope = { root = collection name = intent collection = { list = {
+        item = { object = {
+        field = { name = current_cents value = { integer_quotient = { left = { binary = { left = { binary = { left = { object_get = { object = { input = snapshot } key = gross value_kind = integer } } op = mul right = { object_get = { object = { object_get = { object = { scope_value = chosen } key = value value_kind = object } } key = share value_kind = integer } } } } op = add right = 163840 } } right = 327680 } } }
+        field = { name = effective_pins value = { aggregate = {
+        scope = { root = collection name = choice_2 collection = { list = {
+        item = { object_get = { object = { input = snapshot } key = pins value_kind = integer } }
+        item = { binary = { left = { object_get = { object = { input = snapshot } key = pins value_kind = integer } } op = sub right = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = chosen } key = value value_kind = object } } key = bit value_kind = integer } } op = mul right = { binary = { left = { integer_quotient = { left = { object_get = { object = { input = snapshot } key = pins value_kind = integer } } right = { object_get = { object = { object_get = { object = { scope_value = chosen } key = value value_kind = object } } key = bit value_kind = integer } } } } op = sub right = { binary = { left = { integer_quotient = { left = { object_get = { object = { input = snapshot } key = pins value_kind = integer } } right = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = chosen } key = value value_kind = object } } key = bit value_kind = integer } } op = mul right = 2 } } } } op = mul right = 2 } } } } } } } } } } where = { compare = { left = { object_get = { object = { scope_value = choice_2 } key = key value_kind = integer } } op = eq right = { aggregate = {
+        scope = { root = named context = country where = { compare = { left = { input = mode } op = eq right = need } } } reduce = count missing = fault } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = choice_2 } key = value value_kind = integer } } } } }
+        field = { name = pin_after value = { binary = { left = { object_get = { object = { input = snapshot } key = pins value_kind = integer } } op = add right = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = chosen } key = value value_kind = object } } key = bit value_kind = integer } } op = mul right = { binary = { left = 1 op = sub right = { binary = { left = { integer_quotient = { left = { object_get = { object = { input = snapshot } key = pins value_kind = integer } } right = { object_get = { object = { object_get = { object = { scope_value = chosen } key = value value_kind = object } } key = bit value_kind = integer } } } } op = sub right = { binary = { left = { integer_quotient = { left = { object_get = { object = { input = snapshot } key = pins value_kind = integer } } right = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = chosen } key = value value_kind = object } } key = bit value_kind = integer } } op = mul right = 2 } } } } op = mul right = 2 } } } } } } } } } } } } } } } } } expression = { object = {
+        field = { name = row value = { input = row } }
+        field = { name = pins value = { object_get = { object = { object_get = { object = { scope_value = intent } key = value value_kind = object } } key = effective_pins value_kind = integer } } }
+        field = { name = step value = { aggregate = {
+        scope = { root = collection name = choice_6 collection = { list = {
+        item = 0
+        item = { input = step } } } where = { compare = { left = { object_get = { object = { scope_value = choice_6 } key = key value_kind = integer } } op = eq right = { aggregate = {
+        scope = { root = named context = country where = { compare = { left = { input = mode } op = eq right = step } } } reduce = count missing = fault } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = choice_6 } key = value value_kind = integer } } } } }
+        field = { name = target_cents value = { aggregate = {
+        scope = { root = collection name = choice_5 collection = { list = {
+        item = { aggregate = {
+        scope = { root = collection name = choice_4 collection = { list = {
+        item = { input = target_cents }
+        item = { aggregate = {
+        scope = { root = collection name = choice_3 collection = { list = {
+        item = { aggregate = { scope = { root = collection name = choice_1 collection = { list = { item = { floor = { binary = { left = { binary = { left = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = pointer } key = value value_kind = object } } key = normalized value_kind = decimal } } op = mul right = { object_get = { object = { input = snapshot } key = gross value_kind = integer } } } } op = div right = 10.0 } } op = add right = 0.5 } } } item = { object_get = { object = { object_get = { object = { scope_value = track_target } key = value value_kind = object } } key = cents value_kind = integer } } } } where = { compare = { left = { object_get = { object = { scope_value = choice_1 } key = key value_kind = integer } } op = eq right = { aggregate = { scope = { root = named context = country where = { compare = { left = { input = mode } op = eq right = track } } } reduce = count missing = fault } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = choice_1 } key = value value_kind = integer } } } }
+        item = { object_get = { object = { object_get = { object = { scope_value = intent } key = value value_kind = object } } key = current_cents value_kind = integer } } } } where = { compare = { left = { object_get = { object = { scope_value = choice_3 } key = key value_kind = integer } } op = eq right = { aggregate = {
+        scope = { root = named context = country where = { and = {
+        predicate = { or = { predicate = { compare = { left = { input = dragging } op = eq right = yes } } predicate = { compare = { left = { input = finalizing } op = eq right = yes } } } }
+        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = pointer } key = value value_kind = object } } key = normalized value_kind = decimal } } op = eq right = { input = initial } } } } } } reduce = count missing = fault } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = choice_3 } key = value value_kind = integer } } } } } } where = { compare = { left = { object_get = { object = { scope_value = choice_4 } key = key value_kind = integer } } op = eq right = { aggregate = {
+        scope = { root = named context = country where = { or = {
+        predicate = { compare = { left = { input = mode } op = eq right = track } }
+        predicate = { compare = { left = { input = mode } op = eq right = normalized } } } } } reduce = count missing = fault } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = choice_4 } key = value value_kind = integer } } } }
+        item = { input = need_cents } } } where = { compare = { left = { object_get = { object = { scope_value = choice_5 } key = key value_kind = integer } } op = eq right = { aggregate = {
+        scope = { root = named context = country where = { compare = { left = { input = mode } op = eq right = need } } } reduce = count missing = fault } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = choice_5 } key = value value_kind = integer } } } } }
+        field = { name = normalized value = { object_get = { object = { object_get = { object = { scope_value = pointer } key = value value_kind = object } } key = normalized value_kind = decimal } } }
+        field = { name = preserve value = { aggregate = { scope = { root = collection name = boolean_2 collection = { list = { item = no item = yes } } where = { compare = { left = { object_get = { object = { scope_value = boolean_2 } key = key value_kind = integer } } op = eq right = { aggregate = { scope = { root = named context = country where = { and = { predicate = { or = { predicate = { compare = { left = { input = dragging } op = eq right = yes } } predicate = { compare = { left = { input = finalizing } op = eq right = yes } } } } predicate = { compare = { left = { input = from_track } op = eq right = no } } predicate = { compare = { left = { input = mode } op = eq right = normalized } } predicate = { compare = { left = { input = normalized } op = eq right = { input = initial } } } } } } reduce = count missing = fault } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = boolean_2 } key = value value_kind = boolean } } } } }
+        field = { name = pin_after value = { object_get = { object = { object_get = { object = { scope_value = intent } key = value value_kind = object } } key = pin_after value_kind = integer } } } } } }
+query = { name = research.leadership_live_rows subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip context_input = { name = request kind = object  } scopes = {
+        scope = { root = subject name = subject }
+        scope = { root = subject name = country }
+scope = { root = collection name = slider collection = { object_get = { object = { input = request } key = original value_kind = list } } } } expression = { object = {
+        field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = slider } key = value value_kind = object } } key = id value_kind = integer } } }
+        field = { name = research.row value = { object_get = { object = { object_get = { object = { scope_value = slider } key = value value_kind = object } } key = id value_kind = integer } } }
+        field = { name = research.pin_next value = { aggregate = { scope = { root = collection name = choice_1 collection = { list = { item = { binary = { left = { object_get = { object = { input = request } key = pins value_kind = integer } } op = add right = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = slider } key = value value_kind = object } } key = bit value_kind = integer } } op = mul right = { binary = { left = 1 op = sub right = { binary = { left = 2 op = mul right = { binary = { left = { integer_quotient = { left = { object_get = { object = { input = request } key = pins value_kind = integer } } right = { object_get = { object = { object_get = { object = { scope_value = slider } key = value value_kind = object } } key = bit value_kind = integer } } } } op = sub right = { binary = { left = { integer_quotient = { left = { object_get = { object = { input = request } key = pins value_kind = integer } } right = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = slider } key = value value_kind = object } } key = bit value_kind = integer } } op = mul right = 2 } } } } op = mul right = 2 } } } } } } } } } } } } item = { object_get = { object = { input = request } key = pins value_kind = integer } } } } where = { compare = { left = { object_get = { object = { scope_value = choice_1 } key = key value_kind = integer } } op = eq right = { aggregate = { scope = { root = named context = country where = { compare = { left = { binary = { left = { integer_quotient = { left = { object_get = { object = { input = request } key = mirror value_kind = integer } } right = { object_get = { object = { object_get = { object = { scope_value = slider } key = value value_kind = object } } key = bit value_kind = integer } } } } op = sub right = { binary = { left = { integer_quotient = { left = { object_get = { object = { input = request } key = mirror value_kind = integer } } right = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = slider } key = value value_kind = object } } key = bit value_kind = integer } } op = mul right = 2 } } } } op = mul right = 2 } } } } op = gt right = 0 } } } reduce = count missing = fault } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = choice_1 } key = value value_kind = integer } } } } }
+        field = { name = research.key value = { object_get = { object = { object_get = { object = { scope_value = slider } key = value value_kind = object } } key = key value_kind = string } } }
+        field = { name = research.points value = { binary = { left = { integer_quotient = { left = { binary = { left = { binary = { left = { object_get = { object = { input = request } key = gross value_kind = integer } } op = mul right = { object_get = { object = { object_get = { object = { scope_value = slider } key = value value_kind = object } } key = share value_kind = integer } } } } op = add right = 163840 } } right = 327680 } } op = div right = 100.0 } } }
+        field = { name = research.display_cents value = { integer_quotient = { left = { binary = { left = { binary = { left = { object_get = { object = { input = request } key = gross value_kind = integer } } op = mul right = { object_get = { object = { object_get = { object = { scope_value = slider } key = value value_kind = object } } key = share value_kind = integer } } } } op = add right = 163840 } } right = 327680 } } }
+        field = { name = research.share value = { object_get = { object = { object_get = { object = { scope_value = slider } key = value value_kind = object } } key = share value_kind = integer } } }
+        field = { name = research.normalized value = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = slider } key = value value_kind = object } } key = share value_kind = integer } } op = div right = 32768.0 } } }
+        field = { name = research.locked value = { aggregate = {
+        scope = { root = collection name = boolean_7 collection = { list = {
+        item = no
+        item = yes } } where = { compare = { left = { object_get = { object = { scope_value = boolean_7 } key = key value_kind = integer } } op = eq right = { aggregate = {
+        scope = { root = named context = country where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = slider } key = value value_kind = object } } key = locked value_kind = integer } } op = gt right = 0 } } } reduce = count missing = fault } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = boolean_7 } key = value value_kind = boolean } } } } }
+        field = { name = research.inherited_lock value = { aggregate = {
+        scope = { root = collection name = boolean_8 collection = { list = {
+        item = no
+        item = yes } } where = { compare = { left = { object_get = { object = { scope_value = boolean_8 } key = key value_kind = integer } } op = eq right = { aggregate = {
+        scope = { root = named context = country where = { compare = { left = { binary = { left = { integer_quotient = { left = { object_get = { object = { input = request } key = mirror value_kind = integer } } right = { object_get = { object = { object_get = { object = { scope_value = slider } key = value value_kind = object } } key = bit value_kind = integer } } } } op = sub right = { binary = { left = { integer_quotient = { left = { object_get = { object = { input = request } key = mirror value_kind = integer } } right = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = slider } key = value value_kind = object } } key = bit value_kind = integer } } op = mul right = 2 } } } } op = mul right = 2 } } } } op = gt right = 0 } } } reduce = count missing = fault } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = boolean_8 } key = value value_kind = boolean } } } } }
+        field = { name = research.title_key value = { aggregate = {
+        scope = { root = collection name = title collection = { list = {
+        item = "DISTRIBUTE_RESEARCH"
+        item = "DISTRIBUTE_ESPIONAGE"
+        item = "DISTRIBUTE_DIPLOMACY"
+        item = "DISTRIBUTE_NCO" } } where = { compare = { left = { object_get = { object = { scope_value = title } key = key value_kind = integer } } op = eq right = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = slider } key = value value_kind = object } } key = id value_kind = integer } } op = sub right = 1 } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = title } key = value value_kind = string } } } } } } } }
+query = { name = research.leadership_preview_rows subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip context_input = { name = request kind = object  } scopes = {
+        scope = { root = subject name = subject }
+        scope = { root = subject name = country }
+scope = { root = collection name = slider collection = { object_get = { object = { input = request } key = shares value_kind = list } } } } expression = { object = {
+        field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = slider } key = value value_kind = object } } key = id value_kind = integer } } }
+        field = { name = research.row value = { object_get = { object = { object_get = { object = { scope_value = slider } key = value value_kind = object } } key = id value_kind = integer } } }
+        field = { name = research.pin_next value = { aggregate = { scope = { root = collection name = choice_2 collection = { list = { item = { binary = { left = { object_get = { object = { input = request } key = pins value_kind = integer } } op = add right = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = slider } key = value value_kind = object } } key = bit value_kind = integer } } op = mul right = { binary = { left = 1 op = sub right = { binary = { left = 2 op = mul right = { binary = { left = { integer_quotient = { left = { object_get = { object = { input = request } key = pins value_kind = integer } } right = { object_get = { object = { object_get = { object = { scope_value = slider } key = value value_kind = object } } key = bit value_kind = integer } } } } op = sub right = { binary = { left = { integer_quotient = { left = { object_get = { object = { input = request } key = pins value_kind = integer } } right = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = slider } key = value value_kind = object } } key = bit value_kind = integer } } op = mul right = 2 } } } } op = mul right = 2 } } } } } } } } } } } } item = { object_get = { object = { input = request } key = pins value_kind = integer } } } } where = { compare = { left = { object_get = { object = { scope_value = choice_2 } key = key value_kind = integer } } op = eq right = { aggregate = { scope = { root = named context = country where = { compare = { left = { binary = { left = { integer_quotient = { left = { object_get = { object = { input = request } key = mirror value_kind = integer } } right = { object_get = { object = { object_get = { object = { scope_value = slider } key = value value_kind = object } } key = bit value_kind = integer } } } } op = sub right = { binary = { left = { integer_quotient = { left = { object_get = { object = { input = request } key = mirror value_kind = integer } } right = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = slider } key = value value_kind = object } } key = bit value_kind = integer } } op = mul right = 2 } } } } op = mul right = 2 } } } } op = gt right = 0 } } } reduce = count missing = fault } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = choice_2 } key = value value_kind = integer } } } } }
+        field = { name = research.key value = { object_get = { object = { object_get = { object = { scope_value = slider } key = value value_kind = object } } key = key value_kind = string } } }
+        field = { name = research.points value = { binary = { left = { integer_quotient = { left = { binary = { left = { binary = { left = { object_get = { object = { input = request } key = gross value_kind = integer } } op = mul right = { object_get = { object = { object_get = { object = { scope_value = slider } key = value value_kind = object } } key = share value_kind = integer } } } } op = add right = 163840 } } right = 327680 } } op = div right = 100.0 } } }
+        field = { name = research.display_cents value = { integer_quotient = { left = { binary = { left = { binary = { left = { object_get = { object = { input = request } key = gross value_kind = integer } } op = mul right = { object_get = { object = { object_get = { object = { scope_value = slider } key = value value_kind = object } } key = share value_kind = integer } } } } op = add right = 163840 } } right = 327680 } } }
+        field = { name = research.share value = { object_get = { object = { object_get = { object = { scope_value = slider } key = value value_kind = object } } key = share value_kind = integer } } }
+        field = { name = research.normalized value = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = slider } key = value value_kind = object } } key = share value_kind = integer } } op = div right = 32768.0 } } }
+        field = { name = research.locked value = { aggregate = {
+        scope = { root = collection name = boolean_9 collection = { list = {
+        item = no
+        item = yes } } where = { compare = { left = { object_get = { object = { scope_value = boolean_9 } key = key value_kind = integer } } op = eq right = { aggregate = {
+        scope = { root = named context = country where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = slider } key = value value_kind = object } } key = locked value_kind = integer } } op = gt right = 0 } } } reduce = count missing = fault } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = boolean_9 } key = value value_kind = boolean } } } } }
+        field = { name = research.inherited_lock value = { aggregate = {
+        scope = { root = collection name = boolean_10 collection = { list = {
+        item = no
+        item = yes } } where = { compare = { left = { object_get = { object = { scope_value = boolean_10 } key = key value_kind = integer } } op = eq right = { aggregate = {
+        scope = { root = named context = country where = { compare = { left = { binary = { left = { integer_quotient = { left = { object_get = { object = { input = request } key = mirror value_kind = integer } } right = { object_get = { object = { object_get = { object = { scope_value = slider } key = value value_kind = object } } key = bit value_kind = integer } } } } op = sub right = { binary = { left = { integer_quotient = { left = { object_get = { object = { input = request } key = mirror value_kind = integer } } right = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = slider } key = value value_kind = object } } key = bit value_kind = integer } } op = mul right = 2 } } } } op = mul right = 2 } } } } op = gt right = 0 } } } reduce = count missing = fault } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = boolean_10 } key = value value_kind = boolean } } } } }
+        field = { name = research.title_key value = { aggregate = {
+        scope = { root = collection name = title collection = { list = {
+        item = "DISTRIBUTE_RESEARCH"
+        item = "DISTRIBUTE_ESPIONAGE"
+        item = "DISTRIBUTE_DIPLOMACY"
+        item = "DISTRIBUTE_NCO" } } where = { compare = { left = { object_get = { object = { scope_value = title } key = key value_kind = integer } } op = eq right = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = slider } key = value value_kind = object } } key = id value_kind = integer } } op = sub right = 1 } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = title } key = value value_kind = string } } } } } } } }
+query = { name = research.leadership_need_research subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip context_input = { name = cents kind = integer  } scopes = {
+        scope = { root = subject name = subject }
+        scope = { root = subject name = country } } expression = { object = {
+        field = { name = id value = 1 }
+        field = { name = research.need_cents value = { input = cents } }
+        field = { name = research.need_points value = { binary = { left = { input = cents } op = div right = 100.0 } } } } } }
+query = { name = research.leadership_need_diplomacy subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip context_input = { name = cents kind = integer  } scopes = {
+        scope = { root = subject name = subject }
+        scope = { root = subject name = country } } expression = { object = {
+        field = { name = id value = 3 }
+        field = { name = research.need_cents value = { input = cents } }
+        field = { name = research.need_points value = { binary = { left = { input = cents } op = div right = 100.0 } } } } } }
+query = { name = research.leadership_controls subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip context_input = { name = request kind = object } scopes = {
+        scope = { root = subject name = subject }
+scope = { root = subject name = country }
+scope = { root = collection name = slider collection = { object_get = { object = { input = request } key = original value_kind = list } } }
+scope = { root = collection name = step_budget collection = { list = {
+        item = { object = {
+        field = { name = gross value = { object_get = { object = { input = request } key = gross value_kind = integer } } }
+        field = { name = current value = { integer_quotient = { left = { binary = { left = { binary = { left = { object_get = { object = { input = request } key = gross value_kind = integer } } op = mul right = { object_get = { object = { object_get = { object = { scope_value = slider } key = value value_kind = object } } key = share value_kind = integer } } } } op = add right = 163840 } } right = 327680 } } }
+        field = { name = maximum value = { integer_quotient = { left = { binary = { left = { binary = { left = { object_get = { object = { input = request } key = gross value_kind = integer } } op = mul right = 32768 } } op = add right = 163840 } } right = 327680 } } }
+        field = { name = limit value = { binary = { left = 32768 op = sub right = { aggregate = {
+        scope = { root = collection name = locked_slot collection = { object_get = { object = { input = request } key = original value_kind = list } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = locked_slot } key = value value_kind = object } } key = locked value_kind = integer } } op = gt right = 0 } } } reduce = sum missing = fault value = { object_get = { object = { object_get = { object = { scope_value = locked_slot } key = value value_kind = object } } key = share value_kind = integer } } } } } } }
+        field = { name = editable value = { aggregate = {
+        scope = { root = collection name = boolean_1 collection = { list = {
+        item = no
+        item = yes } } where = { compare = { left = { object_get = { object = { scope_value = boolean_1 } key = key value_kind = integer } } op = eq right = { aggregate = {
+        scope = { root = named context = country where = { and = {
+        predicate = { compare = { left = { object_get = { object = { input = request } key = gross value_kind = integer } } op = gt right = 0 } }
+        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = slider } key = value value_kind = object } } key = locked value_kind = integer } } op = eq right = 0 } }
+        predicate = { compare = { left = { aggregate = {
+        scope = { root = collection name = peer collection = { object_get = { object = { input = request } key = original value_kind = list } } where = { and = {
+        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = peer } key = value value_kind = object } } key = id value_kind = integer } } op = ne right = { object_get = { object = { object_get = { object = { scope_value = slider } key = value value_kind = object } } key = id value_kind = integer } } } }
+        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = peer } key = value value_kind = object } } key = locked value_kind = integer } } op = eq right = 0 } } } } } reduce = count missing = fault } } op = gt right = 0 } } } } } reduce = count missing = fault } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = boolean_1 } key = value value_kind = boolean } } } } } } } } } }
+scope = { root = named context = country where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = step_budget } key = value value_kind = object } } key = limit value_kind = integer } } op = gte right = 0 } } }
+scope = { root = collection name = step_results collection = { list = {
+        item = { object = {
+        field = { name = values value = { aggregate = {
+        scope = { root = collection name = direction collection = { list = {
+        item = -1
+        item = 1 } } } reduce = collect missing = fault value = { aggregate = {
+        scope = { root = collection name = step_target collection = { list = {
+        item = { object = {
+        field = { name = requested value = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = step_budget } key = value value_kind = object } } key = current value_kind = integer } } op = add right = { object_get = { object = { scope_value = direction } key = value value_kind = integer } } } } }
+        field = { name = clamped value = { binary = { left = { binary = { left = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = step_budget } key = value value_kind = object } } key = current value_kind = integer } } op = add right = { object_get = { object = { scope_value = direction } key = value value_kind = integer } } } } op = max right = 0 } } op = min right = { object_get = { object = { object_get = { object = { scope_value = step_budget } key = value value_kind = object } } key = maximum value_kind = integer } } } } } } } } } } reduce = require_one missing = fault value = { aggregate = {
+        scope = { root = collection name = step_requested collection = { list = {
+        item = { object = {
+        field = { name = share value = { aggregate = {
+        scope = { root = collection name = choice_3 collection = { list = {
+        item = { aggregate = {
+        scope = { root = collection name = choice_2 collection = { list = {
+        item = { integer_quotient = { left = { binary = { left = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = step_target } key = value value_kind = object } } key = clamped value_kind = integer } } op = mul right = 327680 } } op = add right = { integer_quotient = { left = { object_get = { object = { input = request } key = gross value_kind = integer } } right = 2 } } } } right = { binary = { left = { object_get = { object = { input = request } key = gross value_kind = integer } } op = max right = 1 } } } }
+        item = 32768 } } where = { compare = { left = { object_get = { object = { scope_value = choice_2 } key = key value_kind = integer } } op = eq right = { aggregate = {
+        scope = { root = named context = country where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = step_target } key = value value_kind = object } } key = clamped value_kind = integer } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = step_budget } key = value value_kind = object } } key = maximum value_kind = integer } } } } } reduce = count missing = fault } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = choice_2 } key = value value_kind = integer } } } }
+        item = 0 } } where = { compare = { left = { object_get = { object = { scope_value = choice_3 } key = key value_kind = integer } } op = eq right = { aggregate = {
+        scope = { root = named context = country where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = step_target } key = value value_kind = object } } key = clamped value_kind = integer } } op = eq right = 0 } } } reduce = count missing = fault } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = choice_3 } key = value value_kind = integer } } } } } } } } } } reduce = require_one missing = fault value = { aggregate = {
+        scope = { root = collection name = step_adjusted collection = { list = {
+        item = { object = {
+        field = { name = share value = { aggregate = {
+        scope = { root = collection name = choice_5 collection = { list = {
+        item = { aggregate = {
+        scope = { root = collection name = choice_4 collection = { list = {
+        item = { object_get = { object = { object_get = { object = { scope_value = step_requested } key = value value_kind = object } } key = share value_kind = integer } }
+        item = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = step_requested } key = value value_kind = object } } key = share value_kind = integer } } op = min right = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = slider } key = value value_kind = object } } key = share value_kind = integer } } op = sub right = 1 } } } } } } where = { compare = { left = { object_get = { object = { scope_value = choice_4 } key = key value_kind = integer } } op = eq right = { aggregate = {
+        scope = { root = named context = country where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = step_target } key = value value_kind = object } } key = clamped value_kind = integer } } op = lt right = { object_get = { object = { object_get = { object = { scope_value = step_budget } key = value value_kind = object } } key = current value_kind = integer } } } } } reduce = count missing = fault } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = choice_4 } key = value value_kind = integer } } } }
+        item = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = step_requested } key = value value_kind = object } } key = share value_kind = integer } } op = max right = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = slider } key = value value_kind = object } } key = share value_kind = integer } } op = add right = 1 } } } } } } where = { compare = { left = { object_get = { object = { scope_value = choice_5 } key = key value_kind = integer } } op = eq right = { aggregate = {
+        scope = { root = named context = country where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = step_target } key = value value_kind = object } } key = clamped value_kind = integer } } op = gt right = { object_get = { object = { object_get = { object = { scope_value = step_budget } key = value value_kind = object } } key = current value_kind = integer } } } } } reduce = count missing = fault } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = choice_5 } key = value value_kind = integer } } } } } } } } } } reduce = require_one missing = fault value = { aggregate = {
+        scope = { root = collection name = step_final collection = { list = {
+        item = { object = {
+        field = { name = share value = { binary = { left = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = step_adjusted } key = value value_kind = object } } key = share value_kind = integer } } op = max right = 0 } } op = min right = { object_get = { object = { object_get = { object = { scope_value = step_budget } key = value value_kind = object } } key = limit value_kind = integer } } } } } } } } } } reduce = require_one missing = fault value = { object = {
+        field = { name = direction value = { object_get = { object = { scope_value = direction } key = value value_kind = integer } } }
+        field = { name = enabled value = { aggregate = {
+        scope = { root = collection name = boolean_6 collection = { list = {
+        item = no
+        item = yes } } where = { compare = { left = { object_get = { object = { scope_value = boolean_6 } key = key value_kind = integer } } op = eq right = { aggregate = {
+        scope = { root = named context = country where = { and = {
+        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = step_budget } key = value value_kind = object } } key = editable value_kind = boolean } } op = eq right = yes } }
+        predicate = { compare = { left = { integer_quotient = { left = { binary = { left = { binary = { left = { object_get = { object = { input = request } key = gross value_kind = integer } } op = mul right = { object_get = { object = { object_get = { object = { scope_value = step_final } key = value value_kind = object } } key = share value_kind = integer } } } } op = add right = 163840 } } right = 327680 } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = step_target } key = value value_kind = object } } key = requested value_kind = integer } } } } } } } reduce = count missing = fault } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = boolean_6 } key = value value_kind = boolean } } } } } } } } } } } } } } } } } } } } } } } } expression = { object = {
+        field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = slider } key = value value_kind = object } } key = id value_kind = integer } } }
+        field = { name = research.editable value = { object_get = { object = { object_get = { object = { scope_value = step_budget } key = value value_kind = object } } key = editable value_kind = boolean } } }
+        field = { name = research.can_more value = { aggregate = {
+        scope = { root = collection name = boolean_7 collection = { list = {
+        item = no
+        item = yes } } where = { compare = { left = { object_get = { object = { scope_value = boolean_7 } key = key value_kind = integer } } op = eq right = { aggregate = {
+        scope = { root = named context = country where = { compare = { left = { aggregate = {
+        scope = { root = collection name = step_result collection = { object_get = { object = { object_get = { object = { scope_value = step_results } key = value value_kind = object } } key = values value_kind = list } } where = { and = {
+        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = step_result } key = value value_kind = object } } key = direction value_kind = integer } } op = eq right = 1 } }
+        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = step_result } key = value value_kind = object } } key = enabled value_kind = boolean } } op = eq right = yes } } } } } reduce = count missing = fault } } op = gt right = 0 } } } reduce = count missing = fault } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = boolean_7 } key = value value_kind = boolean } } } } }
+        field = { name = research.can_less value = { aggregate = {
+        scope = { root = collection name = boolean_8 collection = { list = {
+        item = no
+        item = yes } } where = { compare = { left = { object_get = { object = { scope_value = boolean_8 } key = key value_kind = integer } } op = eq right = { aggregate = {
+        scope = { root = named context = country where = { compare = { left = { aggregate = {
+        scope = { root = collection name = step_result collection = { object_get = { object = { object_get = { object = { scope_value = step_results } key = value value_kind = object } } key = values value_kind = list } } where = { and = {
+        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = step_result } key = value value_kind = object } } key = direction value_kind = integer } } op = eq right = -1 } }
+        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = step_result } key = value value_kind = object } } key = enabled value_kind = boolean } } op = eq right = yes } } } } } reduce = count missing = fault } } op = gt right = 0 } } } reduce = count missing = fault } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = boolean_8 } key = value value_kind = boolean } } } } } } } }
+} content = {
+input = { query = research.leadership_controls name = request data = research.leadership_snapshot }
+projection = { query = research.leadership_controls rows = results row_key = id field = { name = research.editable path = research.editable } field = { name = research.can_more path = research.can_more } field = { name = research.can_less path = research.can_less } }
+projection = { query = research.leadership_snapshot
+    field = { name = gross path = gross }
+    field = { name = revision path = revision }
+    field = { name = mirror path = mirror }
+    field = { name = pins path = pins }
+    field = { name = original path = original }
+    field = { name = share_research path = share_research }
+    field = { name = share_espionage path = share_espionage }
+    field = { name = share_diplomacy path = share_diplomacy }
+    field = { name = share_officers path = share_officers }
+}
+projection = { query = research.leadership_intent
+    field = { name = preserve path = preserve }
+    field = { name = row path = row }
+    field = { name = pins path = pins }
+    field = { name = step path = step }
+    field = { name = target_cents path = target_cents }
+    field = { name = normalized path = normalized }
+    field = { name = pin_after path = pin_after }
+}
+input = { query = research.leadership_snapshot name = pins data = research.pins }
+input = { query = research.leadership_intent name = snapshot data = research.leadership_snapshot }
+input = { query = research.leadership_intent name = row data = research.slider_row }
+input = { query = research.leadership_intent name = mode data = research.leadership_mode }
+input = { query = research.leadership_intent name = step data = research.slider_step }
+input = { query = research.leadership_intent name = target_cents data = research.target_cents }
+input = { query = research.leadership_intent name = need_cents data = research.intent_need_cents }
+input = { query = research.leadership_intent name = normalized data = research.drag_normalized }
+input = { query = research.leadership_intent name = pointer data = research.pointer_x }
+input = { query = research.leadership_intent name = track_left data = research.track_left }
+input = { query = research.leadership_intent name = track_width data = research.track_width }
+input = { query = research.leadership_intent name = thumb_width data = research.thumb_width }
+input = { query = research.leadership_intent name = initial data = research.drag_initial }
+input = { query = research.leadership_intent name = dragging data = research.dragging }
+input = { query = research.leadership_intent name = finalizing data = research.drag_finalizing }
+input = { query = research.leadership_intent name = from_track data = research.drag_from_track }
+input = { query = research.leadership_intent name = drag_row data = research.drag_row }
+input = { query = research.leadership_intent name = drag_gross data = research.drag_gross }
+input = { query = research.leadership_intent name = drag_revision data = research.drag_revision }
+input = { query = research.leadership_intent name = drag_mirror data = research.drag_mirror }
+input = { query = research.leadership_intent name = drag_pins data = research.drag_pins }
+input = { query = research.leadership_intent name = drag_share_research data = research.drag_share_research }
+input = { query = research.leadership_intent name = drag_share_espionage data = research.drag_share_espionage }
+input = { query = research.leadership_intent name = drag_share_diplomacy data = research.drag_share_diplomacy }
+input = { query = research.leadership_intent name = drag_share_officers data = research.drag_share_officers }
+input = { query = research.leadership_live_rows name = request data = research.leadership_snapshot }
+input = { query = research.leadership_preview_rows name = request data = research.leadership_preview }
+input = { query = research.leadership_need_research name = cents data = research.research_need }
+input = { query = research.leadership_need_diplomacy name = cents data = research.diplomacy_need }
+projection = { query = research.leadership_live_rows rows = results row_key = id
+        field = { name = research.pin_next path = research.pin_next }
+        field = { name = research.row path = research.row }
+        field = { name = research.key path = research.key }
+        field = { name = research.points path = research.points }
+        field = { name = research.display_cents path = research.display_cents }
+        field = { name = research.share path = research.share }
+        field = { name = research.normalized path = research.normalized }
+        field = { name = research.locked path = research.locked }
+        field = { name = research.inherited_lock path = research.inherited_lock }
+        field = { name = research.title_key path = research.title_key } }
+projection = { query = research.leadership_preview_rows rows = results row_key = id
+        field = { name = research.pin_next path = research.pin_next }
+        field = { name = research.row path = research.row }
+        field = { name = research.key path = research.key }
+        field = { name = research.points path = research.points }
+        field = { name = research.display_cents path = research.display_cents }
+        field = { name = research.share path = research.share }
+        field = { name = research.normalized path = research.normalized }
+        field = { name = research.locked path = research.locked }
+        field = { name = research.inherited_lock path = research.inherited_lock }
+        field = { name = research.title_key path = research.title_key } }
+projection = { query = research.leadership_need_research rows = results row_key = id
+        field = { name = research.need_cents path = research.need_cents }
+        field = { name = research.need_points path = research.need_points } }
+projection = { query = research.leadership_need_diplomacy rows = results row_key = id
+        field = { name = research.need_cents path = research.need_cents }
+        field = { name = research.need_points path = research.need_points } }
+} }

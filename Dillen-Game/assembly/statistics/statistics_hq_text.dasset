@@ -1,0 +1,40 @@
+presentation_asset = {
+    name = dillen.assembly.statistics.hq_text
+    kind = gui_text_binding
+    content = {
+        format = { name = "theatre.selected_id" source = "theatre.selected" prefix_source = "statistics.theatre"
+            variant = { condition = "yes" text = "" }
+        }
+        join = { name = "theatre.row_name" list = "theatre.my_rows" separator = "" part = { source = "theatre.name" } }
+        join = { name = "theatre.row_name" list = "theatre.allied_rows" separator = "" part = { source = "theatre.name" } }
+        format = { name = "tree_indent" list = "theatre.tree" source = "depth"
+            variant = { condition = "depth == 0" text = "" }
+            variant = { condition = "depth == 1" text = "  " }
+            variant = { condition = "depth == 2" text = "    " }
+            variant = { condition = "depth == 3" text = "      " }
+            variant = { condition = "depth == 4" text = "        " }
+            variant = { condition = "depth == 5" text = "          " }
+            variant = { condition = "depth == 6" text = "            " }
+            variant = { condition = "depth == 7" text = "              " }
+            variant = { condition = "depth == 8" text = "                " }
+            variant = { condition = "depth == 9" text = "                  " }
+            variant = { condition = "depth == 10" text = "                    " }
+            variant = { condition = "depth == 11" text = "                      " }
+            variant = { condition = "yes" text = "                        " }
+        }
+        format = { name = "branch_marker" list = "theatre.tree" source = "theatre.branch"
+            variant = { condition = "theatre.branch == 0" text = "" }
+            variant = { condition = "collapsed == 1" text = "+ " }
+            variant = { condition = "yes" text = "- " }
+        }
+        format = { name = "next_collapsed" list = "theatre.tree" source = "collapsed"
+            variant = { condition = "collapsed == 0" text = "1" }
+            variant = { condition = "yes" text = "0" }
+        }
+        join = { name = "theatre.row_text" list = "theatre.tree" separator = ""
+            part = { source = "tree_indent" }
+            part = { source = "branch_marker" }
+            part = { source = "theatre.formation" }
+        }
+    }
+}

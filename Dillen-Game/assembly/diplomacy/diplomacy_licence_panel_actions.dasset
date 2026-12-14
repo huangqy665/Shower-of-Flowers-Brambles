@@ -1,0 +1,144 @@
+presentation_asset = {
+    name = dillen.assembly.diplomacy.licence_panel_actions
+    kind = gui_action_binding
+    content = {
+        action = {
+            name = licence.preview_catalogue.choose phase = click
+            dispatch = {
+                case = { when = "licence.panel.count.available && licence.panel.count == 0" step = licence.preview_catalogue.empty }
+                case = { when = "licence.panel.count.available && licence.panel.count > 0" step = licence.preview_catalogue.read }
+            }
+        }
+        action = { name = licence.preview_catalogue.empty phase = click local = clear_list parameter = { name = target value = diplomacy.licence.catalogue } parameter = { name = set.diplomacy.licence.catalogue.available value = no } }
+        action = {
+            name = licence.preview_catalogue.choose phase = release
+            dispatch = {
+                case = { when = "licence.panel.count.available && licence.panel.count == 0" step = licence.preview_catalogue.empty }
+                case = { when = "licence.panel.count.available && licence.panel.count > 0" step = diplomacy.licence_panel.quote }
+            }
+        }
+        action = { name = licence.preview_catalogue.empty phase = release local = clear_list parameter = { name = target value = diplomacy.licence.catalogue } parameter = { name = set.diplomacy.licence.catalogue.available value = no } }
+        action = {
+            name = diplomacy.licence_panel.open phase = click list = diploaction_list source_widget = button_diploaction event_source = list
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && selected.available && diplomacy_dialog_target.available && !dip.offer.open && !dip.trade.open && !dip.licence.open && !dip.war_choice.open && !exp.open && !sharing.open"
+            dispatch = {
+                case = { when = "item.dip.kind == 'buy_licence' && item.dip.source_list == 'diplomacy.menu.choices' && item.dip.enabled" step = diplomacy.licence_panel.begin }
+            }
+        }
+        action = {
+            name = diplomacy.licence_panel.begin phase = click list = diploaction_list
+            sequence = {
+                step = diplomacy.licence.open
+                step = diplomacy.licence_panel.sync
+                step = licence.preview_catalogue
+                step = diplomacy.dialog.publish
+            }
+        }
+        action = {
+            name = diplomacy.licence_panel.select phase = click list = tech_list event_source = list source_widget = select_frame
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && dip.licence.open && licence.receipt_id == '0' && selected.available && diplomacy_dialog_target.available && diplomacy.licence.catalogue.available"
+            dispatch = { case = { when = "item.licence.can_select" step = diplomacy.licence.select } }
+        }
+        action = {
+            name = diplomacy.licence_panel.agree phase = click event_source = widget source_widget = AgreeButton
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && dip.licence.open && licence.receipt_id == '0' && selected.available && diplomacy_dialog_target.available && diplomacy.licence.catalogue.available && diplomacy_licence_design.available && licence.panel.chosen.available && licence.panel.chosen.can_select"
+            dispatch = {
+                case = { when = "licence.money_milli.available" step = diplomacy.licence_panel.confirm list = diplomacy.licence.display row_source = licence.selected_id }
+            }
+        }
+        action = {
+            name = diplomacy.licence_panel.confirm phase = click list = diplomacy.licence.display requires_current = yes context_subject = player
+            condition = "app.panel == 'diplomacy' && dip.licence.open && licence.receipt_id == '0' && selected.available && diplomacy_dialog_target.available && diplomacy.licence.catalogue.available && diplomacy_licence_design.available && licence.panel.chosen.available && licence.panel.chosen.can_select"
+            dispatch = { case = { when = "item.licence.can_select" step = licence.order } }
+        }
+        action = {
+            name = diplomacy.licence_panel.cancel phase = click event_source = widget source_widget = DeclineButton
+            condition = "dip.licence.open && licence.receipt_id == '0'"
+            sequence = { step = diplomacy.licence.close }
+        }
+        action = {
+            name = diplomacy.licence_panel.serial_plus phase = click event_source = widget source_widget = serial_plus
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && dip.licence.open && licence.receipt_id == '0' && selected.available && diplomacy_dialog_target.available && licence.serial_plus_value.available && licence.draft.serial < 99"
+            sequence = { step = diplomacy.licence.serial_plus step = licence.preview_catalogue step = diplomacy.dialog.publish }
+        }
+        action = {
+            name = diplomacy.licence_panel.serial_minus phase = click event_source = widget source_widget = serial_minus
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && dip.licence.open && licence.receipt_id == '0' && selected.available && diplomacy_dialog_target.available && licence.serial_minus_value.available && licence.draft.serial > 1"
+            sequence = { step = diplomacy.licence.serial_minus step = licence.preview_catalogue step = diplomacy.dialog.publish }
+        }
+        action = {
+            name = diplomacy.licence_panel.paralell_plus phase = click event_source = widget source_widget = paralell_plus
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && dip.licence.open && licence.receipt_id == '0' && selected.available && diplomacy_dialog_target.available && licence.paralell_plus_value.available && licence.draft.parallel < 99"
+            sequence = { step = diplomacy.licence.paralell_plus step = licence.preview_catalogue step = diplomacy.dialog.publish }
+        }
+        action = {
+            name = diplomacy.licence_panel.paralell_minus phase = click event_source = widget source_widget = paralell_minus
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && dip.licence.open && licence.receipt_id == '0' && selected.available && diplomacy_dialog_target.available && licence.paralell_minus_value.available && licence.draft.parallel > 1"
+            sequence = { step = diplomacy.licence.paralell_minus step = licence.preview_catalogue step = diplomacy.dialog.publish }
+        }
+        action = {
+            name = diplomacy.licence_panel.price_less phase = click event_source = widget source_widget = landslider_upButton
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && dip.licence.open && licence.receipt_id == '0' && selected.available && diplomacy_dialog_target.available && licence.price_less_value.available && licence.draft.price_place > 0"
+            sequence = { step = diplomacy.licence.price_less step = diplomacy.licence_panel.sync step = licence.preview_catalogue step = diplomacy.dialog.publish }
+        }
+        action = {
+            name = diplomacy.licence_panel.price_more phase = click event_source = widget source_widget = landslider_downButton
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && dip.licence.open && licence.receipt_id == '0' && selected.available && diplomacy_dialog_target.available && licence.price_more_value.available && licence.draft.price_place < 1000"
+            sequence = { step = diplomacy.licence.price_more step = diplomacy.licence_panel.sync step = licence.preview_catalogue step = diplomacy.dialog.publish }
+        }
+        action = {
+            name = diplomacy.licence_panel.sync phase = click local = set_value
+            parameter = { name = target value = licence.panel.slider }
+            parameter = { name = value value = "$data:licence.draft.price_place" }
+            parameter = { name = type value = number }
+        }
+        action = {
+            name = diplomacy.licence_panel.price phase = drag event_source = widget local = set_value
+            condition = "app.panel == 'diplomacy' && dip.licence.open && licence.receipt_id == '0' && selected.available && diplomacy_dialog_target.available"
+            parameter = { name = target value = licence.panel.slider }
+            parameter = { name = value value = "$drag_value" }
+            parameter = { name = type value = number }
+            parameter = { name = set.diplomacy.licence.catalogue.available value = no }
+        }
+        action = {
+            name = diplomacy.licence_panel.price phase = drag_end event_source = widget local = set_value
+            condition = "app.panel == 'diplomacy' && dip.licence.open && licence.receipt_id == '0' && selected.available && diplomacy_dialog_target.available"
+            parameter = { name = target value = licence.panel.slider }
+            parameter = { name = value value = "$drag_value" }
+            parameter = { name = type value = number }
+            parameter = { name = set.diplomacy.licence.catalogue.available value = no }
+        }
+        action = {
+            name = diplomacy.licence_panel.price phase = release event_source = widget requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && dip.licence.open && licence.receipt_id == '0' && selected.available && diplomacy_dialog_target.available"
+            sequence = {
+                step = diplomacy.licence_panel.arm
+                step = diplomacy.licence_panel.refresh
+                step = diplomacy.licence_panel.set_price
+                step = diplomacy.licence_panel.refresh
+                step = licence.preview_catalogue.choose
+                step = diplomacy.licence_panel.refresh
+            }
+        }
+        action = { name = diplomacy.licence_panel.refresh phase = release host = refresh }
+        action = { name = diplomacy.licence_panel.arm phase = release requires_current = yes context_subject = diplomacy_dialog_target local = set_values
+            parameter = { name = set.dip.preview.armed value = yes }
+        }
+        action = { name = diplomacy.licence_panel.set_price phase = release local = set_value condition = licence.panel.place.available
+            parameter = { name = target value = licence.draft.price_place }
+            parameter = { name = value value = "$data:licence.panel.place" }
+            parameter = { name = type value = integer }
+            parameter = { name = set.licence.panel.slider value = "$data:licence.panel.place" }
+        }
+        action = { name = diplomacy.licence_panel.quote phase = release program = dillen.assembly.diplomacy::preview_licence_catalogue preview_asset = dillen.assembly.diplomacy.licence_quote subject = player role = { name = recipient source = selected } input = { name = candidates query = diplomacy.licence.candidates } input = { name = serial data = licence.draft.serial } input = { name = parallel data = licence.draft.parallel } input = { name = price_place data = licence.draft.price_place } }
+    }
+}

@@ -1,0 +1,5 @@
+spy_coup_command = {
+    id = perform_coup
+    trigger = { native_home_priority = yes may_perform_coup = yes }
+    effect = { attempt_coup = yes }
+}

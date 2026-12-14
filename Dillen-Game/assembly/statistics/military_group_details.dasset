@@ -1,0 +1,90 @@
+presentation_asset = {
+    name = dillen.assembly.military.group_details
+    kind = gui_query_binding
+    properties = { subject_role = player }
+    queries = {
+        query = {
+            name = military.group_strength subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip
+            scopes = {
+                scope = { root = subject name = country }
+                scope = { root = named context = country steps = { relation = { type = dillen.country.force_node direction = outgoing } } name = formation
+                    where = { and = {
+                        predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = formation } } op = ne right = "manifest" } }
+                        predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = formation } } op = ne right = "regiment" } }
+                        predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = formation } } op = ne right = "wing" } }
+                        predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = formation } } op = ne right = "ship" } }
+                        predicate = { compare = { left = { aggregate = { scope = { root = named context = formation steps = { relation = { type = dillen.country.force_node direction = incoming } } name = owner } reduce = count missing = fault } } op = eq right = 1 } }
+                    } }
+                }
+                scope = { root = collection name = ready_parts collection = { list = {
+                    item = { aggregate = {
+                        scope = { root = named context = formation name = part steps = { relation = { type = dillen.force.parent direction = incoming } }
+                            where = { and = {
+                                predicate = { compare = { left = { field = { source = component component = dillen.force.military name = initialized context = part } } op = eq right = yes } }
+                                predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.force.node name = values context = part } } key = type } } op = eq right = yes } }
+                                predicate = { exists = {
+                                    scope = { root = named context = part steps = { relation = { type = dillen.country.force_node direction = incoming } } name = owner }
+                                    predicate = { compare = { left = { scope_value = owner } op = eq right = { scope_value = country } } }
+                                } }
+                            } }
+                        }
+                        reduce = collect missing = skip
+                        value = { field = { source = component component = dillen.force.military name = strength context = part } }
+                    } }
+                } } }
+            }
+            expression = { object = {
+                field = { name = id value = { scope_value = formation } }
+                field = { name = ready value = { aggregate = {
+                    scope = { root = collection name = member collection = { object_get = { object = { scope_value = ready_parts } key = value value_kind = list } } }
+                    reduce = count missing = fault
+                } } }
+                field = { name = men value = { floor = { binary = {
+                    left = { aggregate = {
+                        scope = { root = collection name = member collection = { object_get = { object = { scope_value = ready_parts } key = value value_kind = list } } }
+                        reduce = sum missing = fault
+                        value = { object_get = { object = { scope_value = member } key = value value_kind = decimal } }
+                    } }
+                    op = mul right = 100.0
+                } } } }
+            } }
+        }
+        query = {
+            name = military.group_leaders subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip
+            scopes = {
+                scope = { root = subject name = country }
+                scope = { root = named context = country steps = { relation = { type = dillen.country.force_node direction = outgoing } } name = formation }
+                scope = { root = named context = formation steps = { relation = { type = dillen.force.commander direction = outgoing } } name = leader }
+            }
+            expression = { object = {
+                field = { name = id value = { scope_value = formation } }
+                field = { name = assigned value = 1 }
+                field = { name = commander value = { object_get = {
+                    object = { definition_fields = { target = { object_get = {
+                        object = { object = { field = { name = reference value = { field = { source = component component = dillen.source.static_profile name = definition context = leader } } } } }
+                        key = reference value_kind = reference reference_kind = static_definition reference_type = dillen.commander.definition
+                    } } key = name } }
+                    key = name value_kind = string default = ""
+                } } }
+                field = { name = picture value = { object_get = {
+                    object = { definition_fields = { target = { object_get = {
+                        object = { object = { field = { name = reference value = { field = { source = component component = dillen.source.static_profile name = definition context = leader } } } } }
+                        key = reference value_kind = reference reference_kind = static_definition reference_type = dillen.commander.definition
+                    } } key = picture } }
+                    key = picture value_kind = string default = ""
+                } } }
+            } }
+        }
+    }
+    content = {
+        projection = { query = military.group_strength rows = results row_key = id
+            field = { name = ready path = ready }
+            field = { name = men path = men }
+        }
+        projection = { query = military.group_leaders rows = results row_key = id
+            field = { name = assigned path = assigned }
+            field = { name = commander path = commander }
+            field = { name = picture path = picture }
+        }
+    }
+}

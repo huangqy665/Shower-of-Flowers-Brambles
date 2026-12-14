@@ -1,0 +1,547 @@
+presentation_asset = {
+    name = dillen.assembly.diplomacy.receipts
+    kind = gui_query_binding
+    properties = { subject_role = player }
+    queries = {
+        query = {
+            name = diplomacy.receipts.alliance subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            scopes = { scope = { root = subject name = subject } scope = { root = entity_type type = dillen.diplomacy.offer name = receipt where = { and = { predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = kind context = receipt } } op = eq right = alliance } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = status context = receipt } } op = eq right = pending } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = answered_units context = receipt } } op = eq right = -1 } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = created_units context = receipt } } op = gte right = 0 } } predicate = { or = { predicate = { compare = { left = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_sender direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } op = eq right = { scope_value = subject } } } predicate = { compare = { left = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_recipient direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } op = eq right = { scope_value = subject } } } } } } } } }
+            expression = { object = {
+    field = { name = receipt value = { scope_value = receipt } }
+    field = { name = sender value = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_sender direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } }
+    field = { name = recipient value = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_recipient direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } }
+    field = { name = dip.receipt.kind value = { field = { source = component component = dillen.diplomacy.offer_state name = kind context = receipt } } }
+    field = { name = dip.receipt.status value = { field = { source = component component = dillen.diplomacy.offer_state name = status context = receipt } } }
+    field = { name = dip.receipt.created_units value = { field = { source = component component = dillen.diplomacy.offer_state name = created_units context = receipt } } }
+    field = { name = dip.receipt.answered_units value = { field = { source = component component = dillen.diplomacy.offer_state name = answered_units context = receipt } } }
+    field = { name = dip.receipt.sender_tag value = { field = { source = component component = dillen.country.identity name = source_tag target = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_sender direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } } } }
+    field = { name = dip.receipt.receiver_tag value = { field = { source = component component = dillen.country.identity name = source_tag target = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_recipient direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } } } }
+    field = { name = dip.can_respond value = { context_condition = { namespace = dillen.diplomacy.offer identity = respond predicate = trigger subject = { scope_value = subject } roles = { offer = { scope_value = receipt } } } } }
+    field = { name = dip.can_accept value = { context_condition = { namespace = dillen.diplomacy.offer identity = respond predicate = can_accept subject = { scope_value = subject } roles = { offer = { scope_value = receipt } } } } }
+    field = { name = dip.can_reject value = { context_condition = { namespace = dillen.diplomacy.offer identity = respond predicate = trigger subject = { scope_value = subject } roles = { offer = { scope_value = receipt } } } } }
+} }
+        }
+        query = {
+            name = diplomacy.receipts.non_aggression subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            scopes = { scope = { root = subject name = subject } scope = { root = entity_type type = dillen.diplomacy.offer name = receipt where = { and = { predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = kind context = receipt } } op = eq right = non_aggression } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = status context = receipt } } op = eq right = pending } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = answered_units context = receipt } } op = eq right = -1 } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = created_units context = receipt } } op = gte right = 0 } } predicate = { or = { predicate = { compare = { left = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_sender direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } op = eq right = { scope_value = subject } } } predicate = { compare = { left = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_recipient direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } op = eq right = { scope_value = subject } } } } } } } } }
+            expression = { object = {
+    field = { name = receipt value = { scope_value = receipt } }
+    field = { name = sender value = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_sender direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } }
+    field = { name = recipient value = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_recipient direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } }
+    field = { name = dip.receipt.kind value = { field = { source = component component = dillen.diplomacy.offer_state name = kind context = receipt } } }
+    field = { name = dip.receipt.status value = { field = { source = component component = dillen.diplomacy.offer_state name = status context = receipt } } }
+    field = { name = dip.receipt.created_units value = { field = { source = component component = dillen.diplomacy.offer_state name = created_units context = receipt } } }
+    field = { name = dip.receipt.answered_units value = { field = { source = component component = dillen.diplomacy.offer_state name = answered_units context = receipt } } }
+    field = { name = dip.receipt.sender_tag value = { field = { source = component component = dillen.country.identity name = source_tag target = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_sender direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } } } }
+    field = { name = dip.receipt.receiver_tag value = { field = { source = component component = dillen.country.identity name = source_tag target = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_recipient direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } } } }
+    field = { name = dip.can_respond value = { context_condition = { namespace = dillen.diplomacy.offer identity = respond predicate = trigger subject = { scope_value = subject } roles = { offer = { scope_value = receipt } } } } }
+    field = { name = dip.can_accept value = { context_condition = { namespace = dillen.diplomacy.offer identity = respond predicate = can_accept subject = { scope_value = subject } roles = { offer = { scope_value = receipt } } } } }
+    field = { name = dip.can_reject value = { context_condition = { namespace = dillen.diplomacy.offer identity = respond predicate = trigger subject = { scope_value = subject } roles = { offer = { scope_value = receipt } } } } }
+} }
+        }
+        query = {
+            name = diplomacy.receipts.request_access subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            scopes = { scope = { root = subject name = subject } scope = { root = entity_type type = dillen.diplomacy.offer name = receipt where = { and = { predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = kind context = receipt } } op = eq right = request_access } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = status context = receipt } } op = eq right = pending } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = answered_units context = receipt } } op = eq right = -1 } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = created_units context = receipt } } op = gte right = 0 } } predicate = { or = { predicate = { compare = { left = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_sender direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } op = eq right = { scope_value = subject } } } predicate = { compare = { left = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_recipient direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } op = eq right = { scope_value = subject } } } } } } } } }
+            expression = { object = {
+    field = { name = receipt value = { scope_value = receipt } }
+    field = { name = sender value = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_sender direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } }
+    field = { name = recipient value = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_recipient direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } }
+    field = { name = dip.receipt.kind value = { field = { source = component component = dillen.diplomacy.offer_state name = kind context = receipt } } }
+    field = { name = dip.receipt.status value = { field = { source = component component = dillen.diplomacy.offer_state name = status context = receipt } } }
+    field = { name = dip.receipt.created_units value = { field = { source = component component = dillen.diplomacy.offer_state name = created_units context = receipt } } }
+    field = { name = dip.receipt.answered_units value = { field = { source = component component = dillen.diplomacy.offer_state name = answered_units context = receipt } } }
+    field = { name = dip.receipt.sender_tag value = { field = { source = component component = dillen.country.identity name = source_tag target = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_sender direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } } } }
+    field = { name = dip.receipt.receiver_tag value = { field = { source = component component = dillen.country.identity name = source_tag target = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_recipient direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } } } }
+    field = { name = dip.can_respond value = { context_condition = { namespace = dillen.diplomacy.offer identity = respond predicate = trigger subject = { scope_value = subject } roles = { offer = { scope_value = receipt } } } } }
+    field = { name = dip.can_accept value = { context_condition = { namespace = dillen.diplomacy.offer identity = respond predicate = can_accept subject = { scope_value = subject } roles = { offer = { scope_value = receipt } } } } }
+    field = { name = dip.can_reject value = { context_condition = { namespace = dillen.diplomacy.offer identity = respond predicate = trigger subject = { scope_value = subject } roles = { offer = { scope_value = receipt } } } } }
+} }
+        }
+        query = {
+            name = diplomacy.receipts.offer_access subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            scopes = { scope = { root = subject name = subject } scope = { root = entity_type type = dillen.diplomacy.offer name = receipt where = { and = { predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = kind context = receipt } } op = eq right = offer_access } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = status context = receipt } } op = eq right = pending } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = answered_units context = receipt } } op = eq right = -1 } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = created_units context = receipt } } op = gte right = 0 } } predicate = { or = { predicate = { compare = { left = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_sender direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } op = eq right = { scope_value = subject } } } predicate = { compare = { left = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_recipient direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } op = eq right = { scope_value = subject } } } } } } } } }
+            expression = { object = {
+    field = { name = receipt value = { scope_value = receipt } }
+    field = { name = sender value = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_sender direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } }
+    field = { name = recipient value = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_recipient direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } }
+    field = { name = dip.receipt.kind value = { field = { source = component component = dillen.diplomacy.offer_state name = kind context = receipt } } }
+    field = { name = dip.receipt.status value = { field = { source = component component = dillen.diplomacy.offer_state name = status context = receipt } } }
+    field = { name = dip.receipt.created_units value = { field = { source = component component = dillen.diplomacy.offer_state name = created_units context = receipt } } }
+    field = { name = dip.receipt.answered_units value = { field = { source = component component = dillen.diplomacy.offer_state name = answered_units context = receipt } } }
+    field = { name = dip.receipt.sender_tag value = { field = { source = component component = dillen.country.identity name = source_tag target = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_sender direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } } } }
+    field = { name = dip.receipt.receiver_tag value = { field = { source = component component = dillen.country.identity name = source_tag target = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_recipient direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } } } }
+    field = { name = dip.can_respond value = { context_condition = { namespace = dillen.diplomacy.offer identity = respond predicate = trigger subject = { scope_value = subject } roles = { offer = { scope_value = receipt } } } } }
+    field = { name = dip.can_accept value = { context_condition = { namespace = dillen.diplomacy.offer identity = respond predicate = can_accept subject = { scope_value = subject } roles = { offer = { scope_value = receipt } } } } }
+    field = { name = dip.can_reject value = { context_condition = { namespace = dillen.diplomacy.offer identity = respond predicate = trigger subject = { scope_value = subject } roles = { offer = { scope_value = receipt } } } } }
+} }
+        }
+        query = {
+            name = diplomacy.receipts.request_debt subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            scopes = { scope = { root = subject name = subject } scope = { root = entity_type type = dillen.diplomacy.offer name = receipt where = { and = { predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = kind context = receipt } } op = eq right = request_debt } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = status context = receipt } } op = eq right = pending } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = answered_units context = receipt } } op = eq right = -1 } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = created_units context = receipt } } op = gte right = 0 } } predicate = { or = { predicate = { compare = { left = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_sender direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } op = eq right = { scope_value = subject } } } predicate = { compare = { left = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_recipient direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } op = eq right = { scope_value = subject } } } } } } } } }
+            expression = { object = {
+    field = { name = receipt value = { scope_value = receipt } }
+    field = { name = sender value = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_sender direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } }
+    field = { name = recipient value = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_recipient direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } }
+    field = { name = dip.receipt.kind value = { field = { source = component component = dillen.diplomacy.offer_state name = kind context = receipt } } }
+    field = { name = dip.receipt.status value = { field = { source = component component = dillen.diplomacy.offer_state name = status context = receipt } } }
+    field = { name = dip.receipt.created_units value = { field = { source = component component = dillen.diplomacy.offer_state name = created_units context = receipt } } }
+    field = { name = dip.receipt.answered_units value = { field = { source = component component = dillen.diplomacy.offer_state name = answered_units context = receipt } } }
+    field = { name = dip.receipt.sender_tag value = { field = { source = component component = dillen.country.identity name = source_tag target = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_sender direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } } } }
+    field = { name = dip.receipt.receiver_tag value = { field = { source = component component = dillen.country.identity name = source_tag target = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_recipient direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } } } }
+    field = { name = dip.can_respond value = { context_condition = { namespace = dillen.diplomacy.economic identity = respond_debt predicate = trigger subject = { scope_value = subject } roles = { offer = { scope_value = receipt } } } } }
+    field = { name = dip.can_accept value = { context_condition = { namespace = dillen.diplomacy.economic identity = respond_debt predicate = can_accept subject = { scope_value = subject } roles = { offer = { scope_value = receipt } } } } }
+    field = { name = dip.can_reject value = { context_condition = { namespace = dillen.diplomacy.economic identity = respond_debt predicate = trigger subject = { scope_value = subject } roles = { offer = { scope_value = receipt } } } } }
+} }
+        }
+        query = {
+            name = diplomacy.receipts.invite_faction subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            scopes = { scope = { root = subject name = subject } scope = { root = entity_type type = dillen.diplomacy.offer name = receipt where = { and = { predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = kind context = receipt } } op = eq right = invite_faction } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = status context = receipt } } op = eq right = pending } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = answered_units context = receipt } } op = eq right = -1 } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = created_units context = receipt } } op = gte right = 0 } } predicate = { or = { predicate = { compare = { left = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_sender direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } op = eq right = { scope_value = subject } } } predicate = { compare = { left = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_recipient direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } op = eq right = { scope_value = subject } } } } } } } } }
+            expression = { object = {
+    field = { name = receipt value = { scope_value = receipt } }
+    field = { name = sender value = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_sender direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } }
+    field = { name = recipient value = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_recipient direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } }
+    field = { name = dip.receipt.kind value = { field = { source = component component = dillen.diplomacy.offer_state name = kind context = receipt } } }
+    field = { name = dip.receipt.status value = { field = { source = component component = dillen.diplomacy.offer_state name = status context = receipt } } }
+    field = { name = dip.receipt.created_units value = { field = { source = component component = dillen.diplomacy.offer_state name = created_units context = receipt } } }
+    field = { name = dip.receipt.answered_units value = { field = { source = component component = dillen.diplomacy.offer_state name = answered_units context = receipt } } }
+    field = { name = dip.receipt.sender_tag value = { field = { source = component component = dillen.country.identity name = source_tag target = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_sender direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } } } }
+    field = { name = dip.receipt.receiver_tag value = { field = { source = component component = dillen.country.identity name = source_tag target = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_recipient direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } } } }
+    field = { name = dip.can_respond value = { context_condition = { namespace = dillen.diplomacy.faction identity = respond predicate = trigger subject = { scope_value = subject } roles = { offer = { scope_value = receipt } } } } }
+    field = { name = dip.can_accept value = { context_condition = { namespace = dillen.diplomacy.faction identity = respond predicate = can_accept subject = { scope_value = subject } roles = { offer = { scope_value = receipt } } } } }
+    field = { name = dip.can_reject value = { context_condition = { namespace = dillen.diplomacy.faction identity = respond predicate = trigger subject = { scope_value = subject } roles = { offer = { scope_value = receipt } } } } }
+} }
+        }
+        query = {
+            name = diplomacy.receipts.join_faction subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            scopes = { scope = { root = subject name = subject } scope = { root = entity_type type = dillen.diplomacy.offer name = receipt where = { and = { predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = kind context = receipt } } op = eq right = join_faction } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = status context = receipt } } op = eq right = pending } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = answered_units context = receipt } } op = eq right = -1 } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = created_units context = receipt } } op = gte right = 0 } } predicate = { or = { predicate = { compare = { left = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_sender direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } op = eq right = { scope_value = subject } } } predicate = { compare = { left = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_recipient direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } op = eq right = { scope_value = subject } } } } } } } } }
+            expression = { object = {
+    field = { name = receipt value = { scope_value = receipt } }
+    field = { name = sender value = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_sender direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } }
+    field = { name = recipient value = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_recipient direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } }
+    field = { name = dip.receipt.kind value = { field = { source = component component = dillen.diplomacy.offer_state name = kind context = receipt } } }
+    field = { name = dip.receipt.status value = { field = { source = component component = dillen.diplomacy.offer_state name = status context = receipt } } }
+    field = { name = dip.receipt.created_units value = { field = { source = component component = dillen.diplomacy.offer_state name = created_units context = receipt } } }
+    field = { name = dip.receipt.answered_units value = { field = { source = component component = dillen.diplomacy.offer_state name = answered_units context = receipt } } }
+    field = { name = dip.receipt.sender_tag value = { field = { source = component component = dillen.country.identity name = source_tag target = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_sender direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } } } }
+    field = { name = dip.receipt.receiver_tag value = { field = { source = component component = dillen.country.identity name = source_tag target = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_recipient direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } } } }
+    field = { name = dip.can_respond value = { context_condition = { namespace = dillen.diplomacy.faction identity = respond predicate = trigger subject = { scope_value = subject } roles = { offer = { scope_value = receipt } } } } }
+    field = { name = dip.can_accept value = { context_condition = { namespace = dillen.diplomacy.faction identity = respond predicate = can_accept subject = { scope_value = subject } roles = { offer = { scope_value = receipt } } } } }
+    field = { name = dip.can_reject value = { context_condition = { namespace = dillen.diplomacy.faction identity = respond predicate = trigger subject = { scope_value = subject } roles = { offer = { scope_value = receipt } } } } }
+} }
+        }
+        query = {
+            name = diplomacy.receipts.trade subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            scopes = { scope = { root = subject name = subject } scope = { root = entity_type type = dillen.diplomacy.offer name = receipt where = { and = { predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = kind context = receipt } } op = eq right = trade } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = status context = receipt } } op = eq right = pending } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = answered_units context = receipt } } op = eq right = -1 } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = created_units context = receipt } } op = gte right = 0 } } predicate = { or = { predicate = { compare = { left = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_sender direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } op = eq right = { scope_value = subject } } } predicate = { compare = { left = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_recipient direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } op = eq right = { scope_value = subject } } } } } } } } }
+            expression = { object = {
+    field = { name = receipt value = { scope_value = receipt } }
+    field = { name = sender value = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_sender direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } }
+    field = { name = recipient value = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_recipient direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } }
+    field = { name = dip.receipt.kind value = { field = { source = component component = dillen.diplomacy.offer_state name = kind context = receipt } } }
+    field = { name = dip.receipt.status value = { field = { source = component component = dillen.diplomacy.offer_state name = status context = receipt } } }
+    field = { name = dip.receipt.created_units value = { field = { source = component component = dillen.diplomacy.offer_state name = created_units context = receipt } } }
+    field = { name = dip.receipt.answered_units value = { field = { source = component component = dillen.diplomacy.offer_state name = answered_units context = receipt } } }
+    field = { name = dip.receipt.sender_tag value = { field = { source = component component = dillen.country.identity name = source_tag target = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_sender direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } } } }
+    field = { name = dip.receipt.receiver_tag value = { field = { source = component component = dillen.country.identity name = source_tag target = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_recipient direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } } } }
+    field = { name = dip.can_respond value = { context_condition = { namespace = dillen.diplomacy.economic identity = respond_trade predicate = trigger subject = { scope_value = subject } roles = { offer = { scope_value = receipt } } } } }
+    field = { name = dip.can_accept value = { context_condition = { namespace = dillen.diplomacy.economic identity = respond_trade predicate = can_accept subject = { scope_value = subject } roles = { offer = { scope_value = receipt } } } } }
+    field = { name = dip.can_reject value = { context_condition = { namespace = dillen.diplomacy.economic identity = respond_trade predicate = trigger subject = { scope_value = subject } roles = { offer = { scope_value = receipt } } } } }
+    field = { name = trade_from value = { field = { source = component component = dillen.diplomacy.trade_payload name = trade_from context = receipt } } }
+    field = { name = trade_to value = { field = { source = component component = dillen.diplomacy.trade_payload name = trade_to context = receipt } } }
+    field = { name = slider_places value = { field = { source = component component = dillen.diplomacy.trade_payload name = slider_places context = receipt } } }
+} }
+        }
+        query = {
+            name = diplomacy.receipts.request_lend_lease subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            scopes = { scope = { root = subject name = subject } scope = { root = entity_type type = dillen.diplomacy.offer name = receipt where = { and = { predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = kind context = receipt } } op = eq right = request_lend_lease } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = status context = receipt } } op = eq right = pending } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = answered_units context = receipt } } op = eq right = -1 } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = created_units context = receipt } } op = gte right = 0 } } predicate = { or = { predicate = { compare = { left = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_sender direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } op = eq right = { scope_value = subject } } } predicate = { compare = { left = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_recipient direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } op = eq right = { scope_value = subject } } } } } } } } }
+            expression = { object = {
+    field = { name = receipt value = { scope_value = receipt } }
+    field = { name = sender value = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_sender direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } }
+    field = { name = recipient value = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_recipient direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } }
+    field = { name = dip.receipt.kind value = { field = { source = component component = dillen.diplomacy.offer_state name = kind context = receipt } } }
+    field = { name = dip.receipt.status value = { field = { source = component component = dillen.diplomacy.offer_state name = status context = receipt } } }
+    field = { name = dip.receipt.created_units value = { field = { source = component component = dillen.diplomacy.offer_state name = created_units context = receipt } } }
+    field = { name = dip.receipt.answered_units value = { field = { source = component component = dillen.diplomacy.offer_state name = answered_units context = receipt } } }
+    field = { name = dip.receipt.sender_tag value = { field = { source = component component = dillen.country.identity name = source_tag target = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_sender direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } } } }
+    field = { name = dip.receipt.receiver_tag value = { field = { source = component component = dillen.country.identity name = source_tag target = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_recipient direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } } } }
+    field = { name = dip.can_respond value = { context_condition = { namespace = dillen.diplomacy.lend_lease identity = respond predicate = trigger subject = { scope_value = subject } roles = { offer = { scope_value = receipt } } } } }
+    field = { name = dip.can_accept value = { context_condition = { namespace = dillen.diplomacy.lend_lease identity = respond predicate = can_accept subject = { scope_value = subject } roles = { offer = { scope_value = receipt } } } } }
+    field = { name = dip.can_reject value = { context_condition = { namespace = dillen.diplomacy.lend_lease identity = respond predicate = trigger subject = { scope_value = subject } roles = { offer = { scope_value = receipt } } } } }
+} }
+        }
+        query = {
+            name = diplomacy.receipts.offer_lend_lease subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            scopes = { scope = { root = subject name = subject } scope = { root = entity_type type = dillen.diplomacy.offer name = receipt where = { and = { predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = kind context = receipt } } op = eq right = offer_lend_lease } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = status context = receipt } } op = eq right = pending } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = answered_units context = receipt } } op = eq right = -1 } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = created_units context = receipt } } op = gte right = 0 } } predicate = { or = { predicate = { compare = { left = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_sender direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } op = eq right = { scope_value = subject } } } predicate = { compare = { left = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_recipient direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } op = eq right = { scope_value = subject } } } } } } } } }
+            expression = { object = {
+    field = { name = receipt value = { scope_value = receipt } }
+    field = { name = sender value = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_sender direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } }
+    field = { name = recipient value = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_recipient direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } }
+    field = { name = dip.receipt.kind value = { field = { source = component component = dillen.diplomacy.offer_state name = kind context = receipt } } }
+    field = { name = dip.receipt.status value = { field = { source = component component = dillen.diplomacy.offer_state name = status context = receipt } } }
+    field = { name = dip.receipt.created_units value = { field = { source = component component = dillen.diplomacy.offer_state name = created_units context = receipt } } }
+    field = { name = dip.receipt.answered_units value = { field = { source = component component = dillen.diplomacy.offer_state name = answered_units context = receipt } } }
+    field = { name = dip.receipt.sender_tag value = { field = { source = component component = dillen.country.identity name = source_tag target = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_sender direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } } } }
+    field = { name = dip.receipt.receiver_tag value = { field = { source = component component = dillen.country.identity name = source_tag target = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_recipient direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } } } }
+    field = { name = dip.can_respond value = { context_condition = { namespace = dillen.diplomacy.lend_lease identity = respond predicate = trigger subject = { scope_value = subject } roles = { offer = { scope_value = receipt } } } } }
+    field = { name = dip.can_accept value = { context_condition = { namespace = dillen.diplomacy.lend_lease identity = respond predicate = can_accept subject = { scope_value = subject } roles = { offer = { scope_value = receipt } } } } }
+    field = { name = dip.can_reject value = { context_condition = { namespace = dillen.diplomacy.lend_lease identity = respond predicate = trigger subject = { scope_value = subject } roles = { offer = { scope_value = receipt } } } } }
+} }
+        }
+        query = {
+            name = diplomacy.receipts.call_ally subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            scopes = { scope = { root = subject name = subject } scope = { root = entity_type type = dillen.diplomacy.offer name = receipt where = { and = { predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = kind context = receipt } } op = eq right = call_ally } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = status context = receipt } } op = eq right = pending } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = answered_units context = receipt } } op = eq right = -1 } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = created_units context = receipt } } op = gte right = 0 } } predicate = { or = { predicate = { compare = { left = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_sender direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } op = eq right = { scope_value = subject } } } predicate = { compare = { left = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_recipient direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } op = eq right = { scope_value = subject } } } } } } } } }
+            expression = { object = {
+    field = { name = receipt value = { scope_value = receipt } }
+    field = { name = sender value = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_sender direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } }
+    field = { name = recipient value = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_recipient direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } }
+    field = { name = dip.receipt.kind value = { field = { source = component component = dillen.diplomacy.offer_state name = kind context = receipt } } }
+    field = { name = dip.receipt.status value = { field = { source = component component = dillen.diplomacy.offer_state name = status context = receipt } } }
+    field = { name = dip.receipt.created_units value = { field = { source = component component = dillen.diplomacy.offer_state name = created_units context = receipt } } }
+    field = { name = dip.receipt.answered_units value = { field = { source = component component = dillen.diplomacy.offer_state name = answered_units context = receipt } } }
+    field = { name = dip.receipt.sender_tag value = { field = { source = component component = dillen.country.identity name = source_tag target = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_sender direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } } } }
+    field = { name = dip.receipt.receiver_tag value = { field = { source = component component = dillen.country.identity name = source_tag target = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.offer_recipient direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } } } }
+    field = { name = dip.can_respond value = { context_condition = { namespace = dillen.diplomacy.war_actions identity = respond_call predicate = trigger subject = { scope_value = subject } roles = { offer = { scope_value = receipt } } } } }
+    field = { name = dip.can_accept value = { context_condition = { namespace = dillen.diplomacy.war_actions identity = respond_call predicate = can_accept subject = { scope_value = subject } roles = { offer = { scope_value = receipt } } } } }
+    field = { name = dip.can_reject value = { context_condition = { namespace = dillen.diplomacy.war_actions identity = respond_call predicate = can_reject subject = { scope_value = subject } roles = { offer = { scope_value = receipt } } } } }
+    field = { name = war value = { field = { source = component component = dillen.diplomacy.war_call name = conflict context = receipt } } }
+    field = { name = target value = { field = { source = component component = dillen.diplomacy.war_call name = versus context = receipt } } }
+    field = { name = dip.receipt.target_tag value = { field = { source = component component = dillen.country.identity name = source_tag target = { field = { source = component component = dillen.diplomacy.war_call name = versus context = receipt } } } } }
+    field = { name = dialog_until value = { field = { source = component component = dillen.diplomacy.war_call name = dialog_until context = receipt } } }
+    field = { name = automatic value = { field = { source = component component = dillen.diplomacy.war_call name = automatic context = receipt } } }
+    field = { name = value value = { field = { source = component component = dillen.diplomacy.war_call name = value context = receipt } } }
+} }
+        }
+        query = {
+            name = diplomacy.white_peace.inbox subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            scopes = { scope = { root = subject name = subject } scope = { root = entity_type type = dillen.diplomacy.white_peace name = receipt where = { and = { predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.white_peace_state name = status context = receipt } } op = eq right = pending } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.white_peace_state name = receiver context = receipt } } op = eq right = { scope_value = subject } } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.white_peace_state name = created_units context = receipt } } op = gte right = 0 } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.white_peace_state name = answered_units context = receipt } } op = eq right = -1 } } } } } }
+            expression = { object = {
+    field = { name = receipt value = { scope_value = receipt } }
+    field = { name = sender value = { field = { source = component component = dillen.diplomacy.white_peace_state name = sender context = receipt } } }
+    field = { name = recipient value = { field = { source = component component = dillen.diplomacy.white_peace_state name = receiver context = receipt } } }
+    field = { name = war value = { field = { source = component component = dillen.diplomacy.white_peace_state name = war context = receipt } } }
+    field = { name = dip.receipt.kind value = white_peace }
+    field = { name = dip.receipt.status value = { field = { source = component component = dillen.diplomacy.white_peace_state name = status context = receipt } } }
+    field = { name = dip.receipt.created_units value = { field = { source = component component = dillen.diplomacy.white_peace_state name = created_units context = receipt } } }
+    field = { name = dip.receipt.answered_units value = { field = { source = component component = dillen.diplomacy.white_peace_state name = answered_units context = receipt } } }
+    field = { name = dip.receipt.sender_tag value = { field = { source = component component = dillen.country.identity name = source_tag target = { field = { source = component component = dillen.diplomacy.white_peace_state name = sender context = receipt } } } } }
+    field = { name = dip.receipt.receiver_tag value = { field = { source = component component = dillen.country.identity name = source_tag target = { field = { source = component component = dillen.diplomacy.white_peace_state name = receiver context = receipt } } } } }
+    field = { name = dip.can_respond value = { context_condition = { namespace = dillen.diplomacy.white_peace identity = respond predicate = trigger subject = { scope_value = subject } roles = { sender = { field = { source = component component = dillen.diplomacy.white_peace_state name = sender context = receipt } } war = { field = { source = component component = dillen.diplomacy.white_peace_state name = war context = receipt } } offer = { scope_value = receipt } } } } }
+    field = { name = dip.can_accept value = { context_condition = { namespace = dillen.diplomacy.white_peace identity = respond predicate = can_accept subject = { scope_value = subject } roles = { sender = { field = { source = component component = dillen.diplomacy.white_peace_state name = sender context = receipt } } war = { field = { source = component component = dillen.diplomacy.white_peace_state name = war context = receipt } } offer = { scope_value = receipt } } } } }
+} }
+        }
+        query = {
+            name = diplomacy.white_peace.outbox subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            scopes = { scope = { root = subject name = subject } scope = { root = entity_type type = dillen.diplomacy.white_peace name = receipt where = { and = { predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.white_peace_state name = status context = receipt } } op = eq right = pending } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.white_peace_state name = sender context = receipt } } op = eq right = { scope_value = subject } } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.white_peace_state name = created_units context = receipt } } op = gte right = 0 } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.white_peace_state name = answered_units context = receipt } } op = eq right = -1 } } } } } }
+            expression = { object = {
+    field = { name = receipt value = { scope_value = receipt } }
+    field = { name = sender value = { field = { source = component component = dillen.diplomacy.white_peace_state name = sender context = receipt } } }
+    field = { name = recipient value = { field = { source = component component = dillen.diplomacy.white_peace_state name = receiver context = receipt } } }
+    field = { name = war value = { field = { source = component component = dillen.diplomacy.white_peace_state name = war context = receipt } } }
+    field = { name = dip.receipt.kind value = white_peace }
+    field = { name = dip.receipt.status value = { field = { source = component component = dillen.diplomacy.white_peace_state name = status context = receipt } } }
+    field = { name = dip.receipt.created_units value = { field = { source = component component = dillen.diplomacy.white_peace_state name = created_units context = receipt } } }
+    field = { name = dip.receipt.answered_units value = { field = { source = component component = dillen.diplomacy.white_peace_state name = answered_units context = receipt } } }
+    field = { name = dip.receipt.sender_tag value = { field = { source = component component = dillen.country.identity name = source_tag target = { field = { source = component component = dillen.diplomacy.white_peace_state name = sender context = receipt } } } } }
+    field = { name = dip.receipt.receiver_tag value = { field = { source = component component = dillen.country.identity name = source_tag target = { field = { source = component component = dillen.diplomacy.white_peace_state name = receiver context = receipt } } } } }
+    field = { name = dip.can_respond value = { context_condition = { namespace = dillen.diplomacy.white_peace identity = respond predicate = trigger subject = { scope_value = subject } roles = { sender = { field = { source = component component = dillen.diplomacy.white_peace_state name = sender context = receipt } } war = { field = { source = component component = dillen.diplomacy.white_peace_state name = war context = receipt } } offer = { scope_value = receipt } } } } }
+    field = { name = dip.can_accept value = { context_condition = { namespace = dillen.diplomacy.white_peace identity = respond predicate = can_accept subject = { scope_value = subject } roles = { sender = { field = { source = component component = dillen.diplomacy.white_peace_state name = sender context = receipt } } war = { field = { source = component component = dillen.diplomacy.white_peace_state name = war context = receipt } } offer = { scope_value = receipt } } } } }
+} }
+        }
+        query = {
+            name = diplomacy.receipts.expedition subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            scopes = { scope = { root = subject name = subject } scope = { root = entity_type type = dillen.diplomacy.expedition_offer name = receipt where = { and = { predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.expedition_state name = kind context = receipt } } op = eq right = send } } predicate = { or = { predicate = { compare = { left = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.expedition_lender direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } op = eq right = { scope_value = subject } } } predicate = { compare = { left = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.expedition_host direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } op = eq right = { scope_value = subject } } } } } } } } }
+            expression = { object = {
+    field = { name = receipt value = { scope_value = receipt } }
+    field = { name = sender value = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.expedition_lender direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } }
+    field = { name = recipient value = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.expedition_host direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } }
+    field = { name = unit value = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.expedition_unit direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } }
+    field = { name = dip.receipt.kind value = send_expedition }
+    field = { name = dip.receipt.status value = { field = { source = component component = dillen.diplomacy.expedition_state name = status context = receipt } } }
+    field = { name = dip.receipt.created_units value = { field = { source = component component = dillen.diplomacy.expedition_state name = created_units context = receipt } } }
+    field = { name = dip.receipt.answered_units value = { field = { source = component component = dillen.diplomacy.expedition_state name = resolved_units context = receipt } } }
+    field = { name = dip.receipt.sender_tag value = { field = { source = component component = dillen.country.identity name = source_tag target = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.expedition_lender direction = outgoing } } name = party } reduce = require_one missing = fault value = { scope_value = party } } } } } }
+    field = { name = dip.receipt.receiver_tag value = { field = { source = component component = dillen.country.identity name = source_tag target = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.expedition_host direction = outgoing } } name = party } reduce = require_one missing = fault value = { scope_value = party } } } } } }
+    field = { name = exp.name value = { object_get = { object = { field = { source = component component = dillen.force.node name = values target = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.expedition_unit direction = outgoing } } name = endpoint } reduce = require_one missing = fault value = { scope_value = endpoint } } } } } key = name value_kind = string } } }
+    field = { name = exp.incoming value = { aggregate = { scope = { root = collection collection = { list = { item = { object = {
+    field = { name = take value = yes }
+    field = { name = value value = yes }
+} } item = { object = {
+    field = { name = take value = no }
+    field = { name = value value = no }
+} } } } name = incoming_receipt where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = incoming_receipt } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = yes } } predicate = { compare = { left = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.expedition_host direction = outgoing } } name = parameter_receiver } reduce = require_one missing = fault value = { scope_value = parameter_receiver } } } op = eq right = { scope_value = subject } } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = incoming_receipt } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { compare = { left = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.expedition_host direction = outgoing } } name = parameter_receiver } reduce = require_one missing = fault value = { scope_value = parameter_receiver } } } op = eq right = { scope_value = subject } } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { object_get = { object = { scope_value = incoming_receipt } key = value value_kind = object } } key = value value_kind = boolean } } } } }
+    field = { name = exp.status value = { field = { source = component component = dillen.diplomacy.expedition_state name = status context = receipt } } }
+    field = { name = exp.type_key value = { aggregate = { scope = { root = collection collection = { list = { item = { object = {
+    field = { name = take value = yes }
+    field = { name = value value = EXP_SHIP }
+} } item = { object = {
+    field = { name = take value = no }
+    field = { name = value value = { aggregate = { scope = { root = collection collection = { list = { item = { object = {
+    field = { name = take value = yes }
+    field = { name = value value = EXP_SQUADRON }
+} } item = { object = {
+    field = { name = take value = no }
+    field = { name = value value = EXP_DIVISION }
+} } } } name = receipt_air where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = receipt_air } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind target = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.expedition_unit direction = outgoing } } name = parameter_unit } reduce = require_one missing = fault value = { scope_value = parameter_unit } } } } } op = eq right = air } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = receipt_air } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind target = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.expedition_unit direction = outgoing } } name = parameter_unit } reduce = require_one missing = fault value = { scope_value = parameter_unit } } } } } op = eq right = air } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { object_get = { object = { scope_value = receipt_air } key = value value_kind = object } } key = value value_kind = string } } } } }
+} } } } name = receipt_navy where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = receipt_navy } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind target = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.expedition_unit direction = outgoing } } name = parameter_unit } reduce = require_one missing = fault value = { scope_value = parameter_unit } } } } } op = eq right = navy } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = receipt_navy } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind target = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.expedition_unit direction = outgoing } } name = parameter_unit } reduce = require_one missing = fault value = { scope_value = parameter_unit } } } } } op = eq right = navy } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { object_get = { object = { scope_value = receipt_navy } key = value value_kind = object } } key = value value_kind = string } } } } }
+    field = { name = exp.description_key value = { aggregate = { scope = { root = collection collection = { list = { item = { object = {
+    field = { name = take value = yes }
+    field = { name = value value = { aggregate = { scope = { root = collection collection = { list = { item = { object = {
+    field = { name = take value = yes }
+    field = { name = value value = EXPOTHER_LOG }
+} } item = { object = {
+    field = { name = take value = no }
+    field = { name = value value = OUREXPACC_LOG }
+} } } } name = exp_log_receiver where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = exp_log_receiver } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = yes } } predicate = { compare = { left = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.expedition_host direction = outgoing } } name = parameter_receiver } reduce = require_one missing = fault value = { scope_value = parameter_receiver } } } op = eq right = { scope_value = subject } } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = exp_log_receiver } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { compare = { left = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.expedition_host direction = outgoing } } name = parameter_receiver } reduce = require_one missing = fault value = { scope_value = parameter_receiver } } } op = eq right = { scope_value = subject } } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { object_get = { object = { scope_value = exp_log_receiver } key = value value_kind = object } } key = value value_kind = string } } } } }
+} } item = { object = {
+    field = { name = take value = no }
+    field = { name = value value = { aggregate = { scope = { root = collection collection = { list = { item = { object = {
+    field = { name = take value = yes }
+    field = { name = value value = OUREXPDEC_LOG }
+} } item = { object = {
+    field = { name = take value = no }
+    field = { name = value value = { aggregate = { scope = { root = collection collection = { list = { item = { object = {
+    field = { name = take value = yes }
+    field = { name = value value = { aggregate = { scope = { root = collection collection = { list = { item = { object = {
+    field = { name = take value = yes }
+    field = { name = value value = ASKEXPEDITIONREQDESC }
+} } item = { object = {
+    field = { name = take value = no }
+    field = { name = value value = { aggregate = { scope = { root = collection collection = { list = { item = { object = {
+    field = { name = take value = yes }
+    field = { name = value value = EXPEDNEWDESC_NAVY }
+} } item = { object = {
+    field = { name = take value = no }
+    field = { name = value value = { aggregate = { scope = { root = collection collection = { list = { item = { object = {
+    field = { name = take value = yes }
+    field = { name = value value = EXPEDNEWDESC_AIR }
+} } item = { object = {
+    field = { name = take value = no }
+    field = { name = value value = EXPEDNEWDESC_ARMY }
+} } } } name = exp_air_body where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = exp_air_body } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind target = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.expedition_unit direction = outgoing } } name = parameter_unit } reduce = require_one missing = fault value = { scope_value = parameter_unit } } } } } op = eq right = air } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = exp_air_body } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind target = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.expedition_unit direction = outgoing } } name = parameter_unit } reduce = require_one missing = fault value = { scope_value = parameter_unit } } } } } op = eq right = air } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { object_get = { object = { scope_value = exp_air_body } key = value value_kind = object } } key = value value_kind = string } } } } }
+} } } } name = exp_navy_body where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = exp_navy_body } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind target = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.expedition_unit direction = outgoing } } name = parameter_unit } reduce = require_one missing = fault value = { scope_value = parameter_unit } } } } } op = eq right = navy } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = exp_navy_body } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind target = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.expedition_unit direction = outgoing } } name = parameter_unit } reduce = require_one missing = fault value = { scope_value = parameter_unit } } } } } op = eq right = navy } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { object_get = { object = { scope_value = exp_navy_body } key = value value_kind = object } } key = value value_kind = string } } } } }
+} } } } name = exp_incoming_body where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = exp_incoming_body } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = yes } } predicate = { compare = { left = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.expedition_host direction = outgoing } } name = parameter_receiver } reduce = require_one missing = fault value = { scope_value = parameter_receiver } } } op = eq right = { scope_value = subject } } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = exp_incoming_body } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { compare = { left = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.expedition_host direction = outgoing } } name = parameter_receiver } reduce = require_one missing = fault value = { scope_value = parameter_receiver } } } op = eq right = { scope_value = subject } } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { object_get = { object = { scope_value = exp_incoming_body } key = value value_kind = object } } key = value value_kind = string } } } } }
+} } item = { object = {
+    field = { name = take value = no }
+    field = { name = value value = SENDEXPEDDESC }
+} } } } name = exp_pending where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = exp_pending } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.expedition_state name = status context = receipt } } op = eq right = pending } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = exp_pending } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.expedition_state name = status context = receipt } } op = eq right = pending } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { object_get = { object = { scope_value = exp_pending } key = value value_kind = object } } key = value value_kind = string } } } } }
+} } } } name = exp_rejected where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = exp_rejected } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.expedition_state name = status context = receipt } } op = eq right = rejected } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = exp_rejected } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.expedition_state name = status context = receipt } } op = eq right = rejected } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { object_get = { object = { scope_value = exp_rejected } key = value value_kind = object } } key = value value_kind = string } } } } }
+} } } } name = exp_accepted where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = exp_accepted } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.expedition_state name = status context = receipt } } op = eq right = accepted } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = exp_accepted } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.expedition_state name = status context = receipt } } op = eq right = accepted } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { object_get = { object = { scope_value = exp_accepted } key = value value_kind = object } } key = value value_kind = string } } } } }
+    field = { name = exp.formation_count value = { aggregate = { scope = { root = graph graph = { start = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.expedition_unit direction = outgoing } } name = parameter_unit } reduce = require_one missing = fault value = { scope_value = parameter_unit } } } from = parent_step node_limit = 16384 include_start = yes neighbors = { root = current steps = { relation = { type = dillen.force.parent direction = incoming } } } } name = descendant where = { or = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = descendant } } op = eq right = theatre } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = descendant } } op = eq right = armygroup } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = descendant } } op = eq right = army } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = descendant } } op = eq right = corps } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = descendant } } op = eq right = division } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = descendant } } op = eq right = air } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = descendant } } op = eq right = navy } } } } } reduce = count missing = fault } } }
+    field = { name = exp.province_id value = { aggregate = { scope = { root = entity_type type = dillen.force.node name = located where = { compare = { left = { scope_value = located } op = eq right = { aggregate = { scope = { root = named context = receipt steps = { relation = { type = dillen.diplomacy.expedition_unit direction = outgoing } } name = parameter_unit } reduce = require_one missing = fault value = { scope_value = parameter_unit } } } } } } reduce = require_one missing = fault value = { aggregate = { scope = { root = named context = located steps = { relation = { type = dillen.force.location direction = outgoing } } name = province where = { compare = { left = { aggregate = { scope = { root = named context = located steps = { relation = { type = dillen.force.location direction = outgoing } } name = location_count } reduce = count missing = fault } } op = eq right = 1 } } } reduce = sum missing = fault value = { field = { source = component component = dillen.map.geography name = source_id context = province } } } } } } }
+    field = { name = dip.can_respond value = { context_condition = { namespace = dillen.diplomacy.expedition identity = respond predicate = trigger subject = { scope_value = subject } roles = { offer = { scope_value = receipt } } } } }
+    field = { name = dip.can_accept value = { context_condition = { namespace = dillen.diplomacy.expedition identity = respond predicate = can_accept subject = { scope_value = subject } roles = { offer = { scope_value = receipt } } } } }
+} }
+        }
+    }
+    content = {
+        projection = { query = diplomacy.receipts.alliance rows = results
+            field = { name = dip.receipt.id path = receipt }
+            field = { name = dip.receipt.sender path = sender }
+            field = { name = dip.receipt.receiver path = recipient }
+            field = { name = dip.receipt.kind path = dip.receipt.kind }
+            field = { name = dip.receipt.status path = dip.receipt.status }
+            field = { name = dip.receipt.created_units path = dip.receipt.created_units }
+            field = { name = dip.receipt.answered_units path = dip.receipt.answered_units }
+            field = { name = dip.receipt.sender_tag path = dip.receipt.sender_tag }
+            field = { name = dip.receipt.receiver_tag path = dip.receipt.receiver_tag }
+            field = { name = dip.can_respond path = dip.can_respond }
+            field = { name = dip.can_accept path = dip.can_accept }
+            field = { name = dip.can_reject path = dip.can_reject }
+        }
+        projection = { query = diplomacy.receipts.non_aggression rows = results
+            field = { name = dip.receipt.id path = receipt }
+            field = { name = dip.receipt.sender path = sender }
+            field = { name = dip.receipt.receiver path = recipient }
+            field = { name = dip.receipt.kind path = dip.receipt.kind }
+            field = { name = dip.receipt.status path = dip.receipt.status }
+            field = { name = dip.receipt.created_units path = dip.receipt.created_units }
+            field = { name = dip.receipt.answered_units path = dip.receipt.answered_units }
+            field = { name = dip.receipt.sender_tag path = dip.receipt.sender_tag }
+            field = { name = dip.receipt.receiver_tag path = dip.receipt.receiver_tag }
+            field = { name = dip.can_respond path = dip.can_respond }
+            field = { name = dip.can_accept path = dip.can_accept }
+            field = { name = dip.can_reject path = dip.can_reject }
+        }
+        projection = { query = diplomacy.receipts.request_access rows = results
+            field = { name = dip.receipt.id path = receipt }
+            field = { name = dip.receipt.sender path = sender }
+            field = { name = dip.receipt.receiver path = recipient }
+            field = { name = dip.receipt.kind path = dip.receipt.kind }
+            field = { name = dip.receipt.status path = dip.receipt.status }
+            field = { name = dip.receipt.created_units path = dip.receipt.created_units }
+            field = { name = dip.receipt.answered_units path = dip.receipt.answered_units }
+            field = { name = dip.receipt.sender_tag path = dip.receipt.sender_tag }
+            field = { name = dip.receipt.receiver_tag path = dip.receipt.receiver_tag }
+            field = { name = dip.can_respond path = dip.can_respond }
+            field = { name = dip.can_accept path = dip.can_accept }
+            field = { name = dip.can_reject path = dip.can_reject }
+        }
+        projection = { query = diplomacy.receipts.offer_access rows = results
+            field = { name = dip.receipt.id path = receipt }
+            field = { name = dip.receipt.sender path = sender }
+            field = { name = dip.receipt.receiver path = recipient }
+            field = { name = dip.receipt.kind path = dip.receipt.kind }
+            field = { name = dip.receipt.status path = dip.receipt.status }
+            field = { name = dip.receipt.created_units path = dip.receipt.created_units }
+            field = { name = dip.receipt.answered_units path = dip.receipt.answered_units }
+            field = { name = dip.receipt.sender_tag path = dip.receipt.sender_tag }
+            field = { name = dip.receipt.receiver_tag path = dip.receipt.receiver_tag }
+            field = { name = dip.can_respond path = dip.can_respond }
+            field = { name = dip.can_accept path = dip.can_accept }
+            field = { name = dip.can_reject path = dip.can_reject }
+        }
+        projection = { query = diplomacy.receipts.request_debt rows = results
+            field = { name = dip.receipt.id path = receipt }
+            field = { name = dip.receipt.sender path = sender }
+            field = { name = dip.receipt.receiver path = recipient }
+            field = { name = dip.receipt.kind path = dip.receipt.kind }
+            field = { name = dip.receipt.status path = dip.receipt.status }
+            field = { name = dip.receipt.created_units path = dip.receipt.created_units }
+            field = { name = dip.receipt.answered_units path = dip.receipt.answered_units }
+            field = { name = dip.receipt.sender_tag path = dip.receipt.sender_tag }
+            field = { name = dip.receipt.receiver_tag path = dip.receipt.receiver_tag }
+            field = { name = dip.can_respond path = dip.can_respond }
+            field = { name = dip.can_accept path = dip.can_accept }
+            field = { name = dip.can_reject path = dip.can_reject }
+        }
+        projection = { query = diplomacy.receipts.invite_faction rows = results
+            field = { name = dip.receipt.id path = receipt }
+            field = { name = dip.receipt.sender path = sender }
+            field = { name = dip.receipt.receiver path = recipient }
+            field = { name = dip.receipt.kind path = dip.receipt.kind }
+            field = { name = dip.receipt.status path = dip.receipt.status }
+            field = { name = dip.receipt.created_units path = dip.receipt.created_units }
+            field = { name = dip.receipt.answered_units path = dip.receipt.answered_units }
+            field = { name = dip.receipt.sender_tag path = dip.receipt.sender_tag }
+            field = { name = dip.receipt.receiver_tag path = dip.receipt.receiver_tag }
+            field = { name = dip.can_respond path = dip.can_respond }
+            field = { name = dip.can_accept path = dip.can_accept }
+            field = { name = dip.can_reject path = dip.can_reject }
+        }
+        projection = { query = diplomacy.receipts.join_faction rows = results
+            field = { name = dip.receipt.id path = receipt }
+            field = { name = dip.receipt.sender path = sender }
+            field = { name = dip.receipt.receiver path = recipient }
+            field = { name = dip.receipt.kind path = dip.receipt.kind }
+            field = { name = dip.receipt.status path = dip.receipt.status }
+            field = { name = dip.receipt.created_units path = dip.receipt.created_units }
+            field = { name = dip.receipt.answered_units path = dip.receipt.answered_units }
+            field = { name = dip.receipt.sender_tag path = dip.receipt.sender_tag }
+            field = { name = dip.receipt.receiver_tag path = dip.receipt.receiver_tag }
+            field = { name = dip.can_respond path = dip.can_respond }
+            field = { name = dip.can_accept path = dip.can_accept }
+            field = { name = dip.can_reject path = dip.can_reject }
+        }
+        projection = { query = diplomacy.receipts.trade rows = results
+            field = { name = dip.receipt.id path = receipt }
+            field = { name = dip.receipt.sender path = sender }
+            field = { name = dip.receipt.receiver path = recipient }
+            field = { name = dip.receipt.kind path = dip.receipt.kind }
+            field = { name = dip.receipt.status path = dip.receipt.status }
+            field = { name = dip.receipt.created_units path = dip.receipt.created_units }
+            field = { name = dip.receipt.answered_units path = dip.receipt.answered_units }
+            field = { name = dip.receipt.sender_tag path = dip.receipt.sender_tag }
+            field = { name = dip.receipt.receiver_tag path = dip.receipt.receiver_tag }
+            field = { name = dip.can_respond path = dip.can_respond }
+            field = { name = dip.can_accept path = dip.can_accept }
+            field = { name = dip.can_reject path = dip.can_reject }
+        }
+        projection = { query = diplomacy.receipts.request_lend_lease rows = results
+            field = { name = dip.receipt.id path = receipt }
+            field = { name = dip.receipt.sender path = sender }
+            field = { name = dip.receipt.receiver path = recipient }
+            field = { name = dip.receipt.kind path = dip.receipt.kind }
+            field = { name = dip.receipt.status path = dip.receipt.status }
+            field = { name = dip.receipt.created_units path = dip.receipt.created_units }
+            field = { name = dip.receipt.answered_units path = dip.receipt.answered_units }
+            field = { name = dip.receipt.sender_tag path = dip.receipt.sender_tag }
+            field = { name = dip.receipt.receiver_tag path = dip.receipt.receiver_tag }
+            field = { name = dip.can_respond path = dip.can_respond }
+            field = { name = dip.can_accept path = dip.can_accept }
+            field = { name = dip.can_reject path = dip.can_reject }
+        }
+        projection = { query = diplomacy.receipts.offer_lend_lease rows = results
+            field = { name = dip.receipt.id path = receipt }
+            field = { name = dip.receipt.sender path = sender }
+            field = { name = dip.receipt.receiver path = recipient }
+            field = { name = dip.receipt.kind path = dip.receipt.kind }
+            field = { name = dip.receipt.status path = dip.receipt.status }
+            field = { name = dip.receipt.created_units path = dip.receipt.created_units }
+            field = { name = dip.receipt.answered_units path = dip.receipt.answered_units }
+            field = { name = dip.receipt.sender_tag path = dip.receipt.sender_tag }
+            field = { name = dip.receipt.receiver_tag path = dip.receipt.receiver_tag }
+            field = { name = dip.can_respond path = dip.can_respond }
+            field = { name = dip.can_accept path = dip.can_accept }
+            field = { name = dip.can_reject path = dip.can_reject }
+        }
+        projection = { query = diplomacy.receipts.call_ally rows = results
+            field = { name = dip.receipt.target_tag path = dip.receipt.target_tag }
+            field = { name = dip.receipt.id path = receipt }
+            field = { name = dip.receipt.sender path = sender }
+            field = { name = dip.receipt.receiver path = recipient }
+            field = { name = dip.receipt.kind path = dip.receipt.kind }
+            field = { name = dip.receipt.status path = dip.receipt.status }
+            field = { name = dip.receipt.created_units path = dip.receipt.created_units }
+            field = { name = dip.receipt.answered_units path = dip.receipt.answered_units }
+            field = { name = dip.receipt.sender_tag path = dip.receipt.sender_tag }
+            field = { name = dip.receipt.receiver_tag path = dip.receipt.receiver_tag }
+            field = { name = dip.can_respond path = dip.can_respond }
+            field = { name = dip.can_accept path = dip.can_accept }
+            field = { name = dip.can_reject path = dip.can_reject }
+            field = { name = war path = war }
+            field = { name = target path = target }
+            field = { name = dialog_until path = dialog_until }
+            field = { name = automatic path = automatic }
+            field = { name = value path = value }
+        }
+        projection = { query = diplomacy.white_peace.inbox rows = results
+            field = { name = dip.receipt.id path = receipt }
+            field = { name = dip.receipt.sender path = sender }
+            field = { name = dip.receipt.receiver path = recipient }
+            field = { name = dip.receipt.war path = war }
+            field = { name = dip.receipt.kind path = dip.receipt.kind }
+            field = { name = dip.receipt.status path = dip.receipt.status }
+            field = { name = dip.receipt.created_units path = dip.receipt.created_units }
+            field = { name = dip.receipt.answered_units path = dip.receipt.answered_units }
+            field = { name = dip.receipt.sender_tag path = dip.receipt.sender_tag }
+            field = { name = dip.receipt.receiver_tag path = dip.receipt.receiver_tag }
+            field = { name = dip.can_respond path = dip.can_respond }
+            field = { name = dip.can_accept path = dip.can_accept }
+        }
+        projection = { query = diplomacy.white_peace.outbox rows = results
+            field = { name = dip.receipt.id path = receipt }
+            field = { name = dip.receipt.sender path = sender }
+            field = { name = dip.receipt.receiver path = recipient }
+            field = { name = dip.receipt.war path = war }
+            field = { name = dip.receipt.kind path = dip.receipt.kind }
+            field = { name = dip.receipt.status path = dip.receipt.status }
+            field = { name = dip.receipt.created_units path = dip.receipt.created_units }
+            field = { name = dip.receipt.answered_units path = dip.receipt.answered_units }
+            field = { name = dip.receipt.sender_tag path = dip.receipt.sender_tag }
+            field = { name = dip.receipt.receiver_tag path = dip.receipt.receiver_tag }
+            field = { name = dip.can_respond path = dip.can_respond }
+            field = { name = dip.can_accept path = dip.can_accept }
+        }
+        projection = { query = diplomacy.receipts.expedition rows = results
+            field = { name = exp.incoming path = exp.incoming }
+            field = { name = exp.status path = exp.status }
+            field = { name = exp.type_key path = exp.type_key }
+            field = { name = exp.description_key path = exp.description_key }
+            field = { name = exp.formation_count path = exp.formation_count }
+            field = { name = exp.province_id path = exp.province_id }
+            field = { name = dip.receipt.receiver_tag path = dip.receipt.receiver_tag }
+            field = { name = dip.receipt.sender_tag path = dip.receipt.sender_tag }
+            field = { name = dip.receipt.id path = receipt }
+            field = { name = sender path = sender }
+            field = { name = recipient path = recipient }
+            field = { name = unit path = unit }
+            field = { name = dip.receipt.kind path = dip.receipt.kind }
+            field = { name = dip.receipt.status path = dip.receipt.status }
+            field = { name = dip.receipt.created_units path = dip.receipt.created_units }
+            field = { name = dip.receipt.answered_units path = dip.receipt.answered_units }
+            field = { name = exp.name path = exp.name }
+            field = { name = dip.can_respond path = dip.can_respond }
+            field = { name = dip.can_accept path = dip.can_accept }
+        }
+    }
+}
+

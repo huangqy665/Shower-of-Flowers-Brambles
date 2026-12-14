@@ -1,0 +1,161 @@
+presentation_asset = {
+    name = dillen.assembly.government.cabinet_views
+    kind = gui_query_binding
+    queries = {
+        query = {
+            name = minister_list1
+            subject = world
+            result = expression
+            cardinality = many
+            missing = empty
+            context_input = { name = cabinet kind = list }
+            scopes = {
+                scope = {
+                    root = collection
+                    name = cabinet_row
+                    collection = { input = cabinet }
+                    where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = cabinet_row } key = value value_kind = object } } key = gov.column value_kind = integer } } op = eq right = 1 } }
+                }
+                scope = {
+                    root = static_definition_type
+                    name = position
+                    definition_type = dillen.government_position.definition
+                    where = {
+                        compare = {
+                            left = { field = { source = static_definition name = source_key context = position } }
+                            op = eq
+                            right = { object_get = { object = { object_get = { object = { scope_value = cabinet_row } key = value value_kind = object } } key = gov.title_key value_kind = string } }
+                        }
+                    }
+                }
+            }
+            expression = { object_set = { object = { object_get = { object = { scope_value = cabinet_row } key = value value_kind = object } } key = id value = { scope_value = position } } }
+        }
+        query = {
+            name = minister_list2
+            subject = world
+            result = expression
+            cardinality = many
+            missing = empty
+            context_input = { name = cabinet kind = list }
+            scopes = {
+                scope = {
+                    root = collection
+                    name = cabinet_row
+                    collection = { input = cabinet }
+                    where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = cabinet_row } key = value value_kind = object } } key = gov.column value_kind = integer } } op = eq right = 2 } }
+                }
+                scope = {
+                    root = static_definition_type
+                    name = position
+                    definition_type = dillen.government_position.definition
+                    where = {
+                        compare = {
+                            left = { field = { source = static_definition name = source_key context = position } }
+                            op = eq
+                            right = { object_get = { object = { object_get = { object = { scope_value = cabinet_row } key = value value_kind = object } } key = gov.title_key value_kind = string } }
+                        }
+                    }
+                }
+            }
+            expression = { object_set = { object = { object_get = { object = { scope_value = cabinet_row } key = value value_kind = object } } key = id value = { scope_value = position } } }
+        }
+        query = {
+            name = minister_list_select_new
+            subject = world
+            result = expression
+            cardinality = many
+            missing = empty
+            context_input = { name = cabinet kind = list }
+            context_input = { name = post kind = string }
+            scopes = {
+                scope = {
+                    root = collection
+                    name = cabinet_row
+                    collection = { input = cabinet }
+                    where = {
+                        and = {
+                            predicate = {
+                                compare = { left = { object_get = { object = { object_get = { object = { scope_value = cabinet_row } key = value value_kind = object } } key = gov.title_key value_kind = string } } op = eq right = { input = post } }
+                            }
+                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = cabinet_row } key = value value_kind = object } } key = gov.has_holder value_kind = boolean } } op = eq right = yes } }
+                        }
+                    }
+                }
+                scope = {
+                    root = static_definition_type
+                    name = position
+                    definition_type = dillen.government_position.definition
+                    where = {
+                        compare = {
+                            left = { field = { source = static_definition name = source_key context = position } }
+                            op = eq
+                            right = { object_get = { object = { object_get = { object = { scope_value = cabinet_row } key = value value_kind = object } } key = gov.title_key value_kind = string } }
+                        }
+                    }
+                }
+            }
+            expression = { object_set = { object = { object_get = { object = { scope_value = cabinet_row } key = value value_kind = object } } key = id value = { scope_value = position } } }
+        }
+    }
+    content = {
+        input = { query = minister_list1 name = cabinet list = gov.cabinet }
+        projection = {
+            query = minister_list1
+            rows = results
+            row_key = id
+            field = { name = gov.title_key path = gov.title_key }
+            field = { name = gov.column path = gov.column }
+            field = { name = gov.tag path = gov.tag }
+            field = { name = gov.name path = gov.name }
+            field = { name = gov.trait_key path = gov.trait_key }
+            field = { name = gov.portrait_key path = gov.portrait_key }
+            field = { name = gov.portrait_key.available path = gov.portrait_key.available }
+            field = { name = gov.has_holder path = gov.has_holder }
+            field = { name = gov.has_colour path = gov.has_colour }
+            field = { name = gov.color path = gov.color }
+            field = { name = gov.party_name_key path = gov.party_name_key }
+            field = { name = gov.unknown path = gov.unknown }
+            field = { name = gov.order path = gov.order }
+        }
+        input = { query = minister_list2 name = cabinet list = gov.cabinet }
+        projection = {
+            query = minister_list2
+            rows = results
+            row_key = id
+            field = { name = gov.title_key path = gov.title_key }
+            field = { name = gov.column path = gov.column }
+            field = { name = gov.tag path = gov.tag }
+            field = { name = gov.name path = gov.name }
+            field = { name = gov.trait_key path = gov.trait_key }
+            field = { name = gov.portrait_key path = gov.portrait_key }
+            field = { name = gov.portrait_key.available path = gov.portrait_key.available }
+            field = { name = gov.has_holder path = gov.has_holder }
+            field = { name = gov.has_colour path = gov.has_colour }
+            field = { name = gov.color path = gov.color }
+            field = { name = gov.party_name_key path = gov.party_name_key }
+            field = { name = gov.unknown path = gov.unknown }
+            field = { name = gov.order path = gov.order }
+        }
+        input = { query = minister_list_select_new name = cabinet list = gov.cabinet }
+        projection = {
+            query = minister_list_select_new
+            rows = results
+            row_key = id
+            field = { name = gov.title_key path = gov.title_key }
+            field = { name = gov.column path = gov.column }
+            field = { name = gov.tag path = gov.tag }
+            field = { name = gov.name path = gov.name }
+            field = { name = gov.trait_key path = gov.trait_key }
+            field = { name = gov.portrait_key path = gov.portrait_key }
+            field = { name = gov.portrait_key.available path = gov.portrait_key.available }
+            field = { name = gov.has_holder path = gov.has_holder }
+            field = { name = gov.has_colour path = gov.has_colour }
+            field = { name = gov.color path = gov.color }
+            field = { name = gov.party_name_key path = gov.party_name_key }
+            field = { name = gov.unknown path = gov.unknown }
+            field = { name = gov.order path = gov.order }
+        }
+        input = { query = minister_list_select_new name = post data = gov.choice_post }
+    }
+}

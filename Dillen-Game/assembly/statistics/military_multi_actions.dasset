@@ -1,0 +1,19 @@
+presentation_asset = {
+    name = dillen.assembly.military.multi_actions
+    kind = gui_action_binding
+    content = {
+        action = { name = military.multi_only phase = click list = military.selection event_source = list
+            source_widget = only_unit_from_selection_button condition = military.multi local = set_values
+            parameter = { name = set.military.selected value = "$list_item_id" }
+            parameter = { name = set.military.tactical.open value = no }
+            parameter = { name = set.military.attach_open value = no }
+            parameter = { name = set.military.leader_open value = no }
+            parameter = { name = set.military.multi value = no }
+        }
+        action = { name = military.multi_remove phase = click list = military.selection event_source = list
+            source_widget = multi_remove_unit_from_selection_button condition = military.multi local = set_values
+            parameter = { name = set.military.remove_id value = "$list_item_id" }
+            parameter = { name = set.military.tactical.open value = no }
+        }
+    }
+}

@@ -1,0 +1,100 @@
+presentation_asset = {
+    name = dillen.assembly.government.list_choices
+    kind = gui_query_binding
+    queries = {
+        query = {
+            name = government.factions
+            subject = world
+            result = expression
+            cardinality = many
+            missing = empty
+            context_input = { name = filters kind = list }
+            scopes = {
+                scope = {
+                    root = collection
+                    name = filter
+                    collection = { input = filters }
+                    where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = filter } key = value value_kind = object } } key = gov.type value_kind = string } } op = eq right = faction } }
+                }
+            }
+            expression = {
+                object = {
+                    field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = filter } key = value value_kind = object } } key = id value_kind = integer } } }
+                    field = { name = gov.zero value = 0 }
+                    field = { name = gov.key value = { object_get = { object = { object_get = { object = { scope_value = filter } key = value value_kind = object } } key = gov.key value_kind = string } } }
+                    field = { name = gov.filter_sprite value = { object_get = { object = { object_get = { object = { scope_value = filter } key = value value_kind = object } } key = gov.filter_sprite value_kind = string } } }
+                }
+            }
+        }
+        query = {
+            name = government.continents
+            subject = world
+            result = expression
+            cardinality = many
+            missing = empty
+            context_input = { name = filters kind = list }
+            scopes = {
+                scope = {
+                    root = collection
+                    name = filter
+                    collection = { input = filters }
+                    where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = filter } key = value value_kind = object } } key = gov.type value_kind = string } } op = eq right = continent } }
+                }
+            }
+            expression = {
+                object = {
+                    field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = filter } key = value value_kind = object } } key = id value_kind = integer } } }
+                    field = { name = gov.zero value = 0 }
+                    field = { name = gov.key value = { object_get = { object = { object_get = { object = { scope_value = filter } key = value value_kind = object } } key = gov.key value_kind = string } } }
+                    field = { name = gov.filter_sprite value = { object_get = { object = { object_get = { object = { scope_value = filter } key = value value_kind = object } } key = gov.filter_sprite value_kind = string } } }
+                }
+            }
+        }
+        query = {
+            name = gov.country_view
+            subject = world
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            context_input = { name = sort_key kind = string }
+            context_input = { name = reverse kind = boolean }
+            scopes = {
+                scope = {
+                    root = collection
+                    name = sort
+                    collection = {
+                        list = {
+                            item = { object = { field = { name = sort_key value = "name" } field = { name = reverse value = no } field = { name = source value = "gov.countries.name_ascending" } } }
+                            item = { object = { field = { name = sort_key value = "name" } field = { name = reverse value = yes } field = { name = source value = "gov.countries.name_descending" } } }
+                            item = { object = { field = { name = sort_key value = "threat" } field = { name = reverse value = no } field = { name = source value = "gov.countries.threat_ascending" } } }
+                            item = { object = { field = { name = sort_key value = "threat" } field = { name = reverse value = yes } field = { name = source value = "gov.countries.threat_descending" } } }
+                            item = { object = { field = { name = sort_key value = "level" } field = { name = reverse value = no } field = { name = source value = "gov.countries.level_ascending" } } }
+                            item = { object = { field = { name = sort_key value = "level" } field = { name = reverse value = yes } field = { name = source value = "gov.countries.level_descending" } } }
+                            item = { object = { field = { name = sort_key value = "covert" } field = { name = reverse value = no } field = { name = source value = "gov.countries.covert_ascending" } } }
+                            item = { object = { field = { name = sort_key value = "covert" } field = { name = reverse value = yes } field = { name = source value = "gov.countries.covert_descending" } } }
+                            item = { object = { field = { name = sort_key value = "priority" } field = { name = reverse value = no } field = { name = source value = "gov.countries.priority_descending" } } }
+                            item = { object = { field = { name = sort_key value = "priority" } field = { name = reverse value = yes } field = { name = source value = "gov.countries.priority_descending" } } }
+                        }
+                    }
+                    where = {
+                        and = {
+                            predicate = {
+                                compare = { left = { object_get = { object = { object_get = { object = { scope_value = sort } key = value value_kind = object } } key = sort_key value_kind = string } } op = eq right = { input = sort_key } }
+                            }
+                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = sort } key = value value_kind = object } } key = reverse value_kind = boolean } } op = eq right = { input = reverse } } }
+                        }
+                    }
+                }
+            }
+            expression = { object_get = { object = { object_get = { object = { scope_value = sort } key = value value_kind = object } } key = source value_kind = string } }
+        }
+    }
+    content = {
+        input = { query = government.factions name = filters list = gov.filters }
+        projection = { query = government.factions rows = results row_key = id field = { name = gov.zero path = gov.zero } field = { name = gov.key path = gov.key } field = { name = gov.filter_sprite path = gov.filter_sprite } }
+        input = { query = government.continents name = filters list = gov.filters }
+        projection = { query = government.continents rows = results row_key = id field = { name = gov.zero path = gov.zero } field = { name = gov.key path = gov.key } field = { name = gov.filter_sprite path = gov.filter_sprite } }
+        input = { query = gov.country_view name = sort_key data = gov.sort_key }
+        input = { query = gov.country_view name = reverse data = gov.reverse }
+    }
+}

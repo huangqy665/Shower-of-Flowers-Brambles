@@ -1,0 +1,7 @@
+presentation_asset = {
+    name = dillen.assembly.diplomacy.war_panel
+    kind = gui_source
+    asset = diplomacy_war_panel.gui
+    asset_digest = "5512e8339c970f75323aae8055bd5b377f2cbfaf43ca0296e567b6ad9951fa97"
+    properties = { format = clausewitz_gui_v1 load_order = 720 }
+}

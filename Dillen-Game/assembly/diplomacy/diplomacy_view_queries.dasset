@@ -1,0 +1,110 @@
+presentation_asset = {
+    name = dillen.assembly.diplomacy.view_queries
+    kind = gui_query_binding
+    properties = { subject_role = player }
+    queries = {
+        query = {
+            name = diplomacy.members subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            scope = { root = entity_type type = dillen.country name = country where = { and = {
+                predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = country } } op = eq right = yes } }
+                predicate = { compare = { left = { aggregate = { scope = { root = named context = country steps = { relation = { type = dillen.country.in_faction direction = outgoing } } } reduce = count missing = fault } } op = eq right = 1 } }
+            } } }
+            expression = { object = {
+                field = { name = country value = { scope_value = country } }
+                field = { name = dip.country_tag value = { field = { source = component component = dillen.country.identity name = source_tag context = country } } }
+                field = { name = dip.faction_key value = { aggregate = {
+                    scope = { root = named context = country steps = { relation = { type = dillen.country.in_faction direction = outgoing } } name = faction }
+                    reduce = require_one missing = fault
+                    value = { field = { source = component component = dillen.faction.identity name = identifier context = faction } }
+                } } }
+            } }
+        }
+        query = {
+            name = diplomacy.assembly.alignment subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            scopes = { scope = { root = subject name = subject } scope = { root = entity_type type = dillen.country name = country where = { and = { predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = country } } op = eq right = yes } } predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.political_values name = alignment context = country } } key = x } } op = eq right = yes } } predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.country.political_values name = alignment context = country } } key = y } } op = eq right = yes } } predicate = { compare = { left = { decimal_member = { object = { field = { source = component component = dillen.country.political_values name = alignment context = country } } key = x } } op = gte right = -32768.0 } } predicate = { compare = { left = { decimal_member = { object = { field = { source = component component = dillen.country.political_values name = alignment context = country } } key = x } } op = lte right = 32767.0 } } predicate = { compare = { left = { decimal_member = { object = { field = { source = component component = dillen.country.political_values name = alignment context = country } } key = y } } op = gte right = -32768.0 } } predicate = { compare = { left = { decimal_member = { object = { field = { source = component component = dillen.country.political_values name = alignment context = country } } key = y } } op = lte right = 32767.0 } } } } } }
+            expression = { object = {
+    field = { name = country value = { scope_value = country } }
+    field = { name = dip.country_tag value = { field = { source = component component = dillen.country.identity name = source_tag context = country } } }
+    field = { name = dip.alignment_x value = { aggregate = { scope = { root = collection collection = { list = { item = { decimal_member = { object = { field = { source = component component = dillen.country.political_values name = alignment context = country } } key = x } } } } name = rounding } reduce = require_one missing = fault value = { aggregate = { scope = { root = collection collection = { list = { item = { object = {
+    field = { name = take value = yes }
+    field = { name = value value = { floor = { object_get = { object = { scope_value = rounding } key = value value_kind = decimal } } } }
+} } item = { object = {
+    field = { name = take value = no }
+    field = { name = value value = { binary = { left = 0 op = sub right = { floor = { binary = { left = 0.0 op = sub right = { object_get = { object = { scope_value = rounding } key = value value_kind = decimal } } } } } } } }
+} } } } name = rounding_sign where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = rounding_sign } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = yes } } predicate = { compare = { left = { object_get = { object = { scope_value = rounding } key = value value_kind = decimal } } op = gte right = 0.0 } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = rounding_sign } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { compare = { left = { object_get = { object = { scope_value = rounding } key = value value_kind = decimal } } op = gte right = 0.0 } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { object_get = { object = { scope_value = rounding_sign } key = value value_kind = object } } key = value value_kind = integer } } } } } } }
+    field = { name = dip.alignment_y value = { aggregate = { scope = { root = collection collection = { list = { item = { decimal_member = { object = { field = { source = component component = dillen.country.political_values name = alignment context = country } } key = y } } } } name = rounding } reduce = require_one missing = fault value = { aggregate = { scope = { root = collection collection = { list = { item = { object = {
+    field = { name = take value = yes }
+    field = { name = value value = { floor = { object_get = { object = { scope_value = rounding } key = value value_kind = decimal } } } }
+} } item = { object = {
+    field = { name = take value = no }
+    field = { name = value value = { binary = { left = 0 op = sub right = { floor = { binary = { left = 0.0 op = sub right = { object_get = { object = { scope_value = rounding } key = value value_kind = decimal } } } } } } } }
+} } } } name = rounding_sign where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = rounding_sign } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = yes } } predicate = { compare = { left = { object_get = { object = { scope_value = rounding } key = value value_kind = decimal } } op = gte right = 0.0 } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = rounding_sign } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { compare = { left = { object_get = { object = { scope_value = rounding } key = value value_kind = decimal } } op = gte right = 0.0 } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { object_get = { object = { scope_value = rounding_sign } key = value value_kind = object } } key = value value_kind = integer } } } } } } }
+} }
+        }
+        query = {
+            name = diplomacy.expedition.parents subject = world result = expression cardinality = many missing = fault
+            scope = { root = entity_type type = dillen.force.node name = unit where = { and = { predicate = { or = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = theatre } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = armygroup } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = army } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = corps } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = division } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = air } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = navy } } } } predicate = { count = { scope = { root = named context = unit steps = { relation = { type = dillen.force.parent direction = outgoing } } name = parent where = { or = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = parent } } op = eq right = theatre } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = parent } } op = eq right = armygroup } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = parent } } op = eq right = army } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = parent } } op = eq right = corps } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = parent } } op = eq right = division } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = parent } } op = eq right = air } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = parent } } op = eq right = navy } } } } } minimum = 1 maximum = 1 } } } } }
+            expression = { object = {
+    field = { name = exp.parent value = { aggregate = { scope = { root = named context = unit steps = { relation = { type = dillen.force.parent direction = outgoing } } name = parent where = { or = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = parent } } op = eq right = theatre } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = parent } } op = eq right = armygroup } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = parent } } op = eq right = army } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = parent } } op = eq right = corps } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = parent } } op = eq right = division } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = parent } } op = eq right = air } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = parent } } op = eq right = navy } } } } } reduce = require_one missing = fault value = { scope_value = parent } } } }
+} }
+        }
+        query = {
+            name = diplomacy.factions subject = world result = expression cardinality = exactly_one missing = fault
+            expression = { list = { item = { object = {
+    field = { name = id value = 1 }
+    field = { name = dip.faction_key value = axis }
+} } item = { object = {
+    field = { name = id value = 2 }
+    field = { name = dip.faction_key value = allies }
+} } item = { object = {
+    field = { name = id value = 3 }
+    field = { name = dip.faction_key value = comintern }
+} } } }
+        }
+        query = {
+            name = diplomacy.continents subject = world result = expression cardinality = exactly_one missing = fault
+            expression = { list = { item = { object = {
+    field = { name = id value = 1 }
+    field = { name = dip.continent_key value = europe }
+} } item = { object = {
+    field = { name = id value = 2 }
+    field = { name = dip.continent_key value = asia }
+} } item = { object = {
+    field = { name = id value = 3 }
+    field = { name = dip.continent_key value = africa }
+} } item = { object = {
+    field = { name = id value = 4 }
+    field = { name = dip.continent_key value = north_america }
+} } item = { object = {
+    field = { name = id value = 5 }
+    field = { name = dip.continent_key value = south_america }
+} } item = { object = {
+    field = { name = id value = 6 }
+    field = { name = dip.continent_key value = oceania }
+} } } }
+        }
+    }
+    content = {
+        projection = { query = diplomacy.members rows = results
+            field = { name = country path = country }
+            field = { name = dip.country_tag path = dip.country_tag }
+            field = { name = dip.faction_key path = dip.faction_key }
+        }
+        projection = { query = diplomacy.assembly.alignment rows = results
+            field = { name = country path = country }
+            field = { name = dip.country_tag path = dip.country_tag }
+            field = { name = dip.alignment_x path = dip.alignment_x }
+            field = { name = dip.alignment_y path = dip.alignment_y }
+        }
+        projection = { query = diplomacy.expedition.parents rows = results
+            field = { name = exp.parent path = exp.parent }
+        }
+        projection = { query = diplomacy.factions rows = list row_key = id
+            field = { name = dip.faction_key path = dip.faction_key }
+        }
+        projection = { query = diplomacy.continents rows = list row_key = id
+            field = { name = dip.continent_key path = dip.continent_key }
+        }
+    }
+}
+

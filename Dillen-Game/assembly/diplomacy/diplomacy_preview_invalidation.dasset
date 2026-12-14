@@ -1,0 +1,19 @@
+presentation_asset = {
+    name = dillen.assembly.diplomacy.preview_invalidation
+    kind = gui_invalidation_binding
+    properties = { event = context_changed subject = diplomacy_preview_target }
+    content = {
+        reset = { target = diplomacy.licence.catalogue type = list }
+        reset = { target = diplomacy.licence.catalogue.available type = bool value = no }
+        erase = { target = diplomacy.licence.catalogue.status }
+        erase = { target = diplomacy.licence.catalogue.message }
+        reset = { target = licence.can_accept type = bool value = no }
+        reset = { target = licence.can_accept.available type = bool value = no }
+        erase = { target = licence.can_accept.status }
+        erase = { target = licence.can_accept.message }
+        reset = { target = licence.can_reject type = bool value = no }
+        reset = { target = licence.can_reject.available type = bool value = no }
+        erase = { target = licence.can_reject.status }
+        erase = { target = licence.can_reject.message }
+    }
+}

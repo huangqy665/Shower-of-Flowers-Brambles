@@ -1,0 +1,11 @@
+impact_profile = { id = impact ready = { sample_ready = 2500 } }
+mobilization_command = {
+    id = mobilize
+    trigger = { can_toggle = yes }
+    effect = { set_mobilization = yes grant_mobilization_days = 30 mobilization_impact = 2500 refresh_reserves = yes }
+}
+mobilization_command = {
+    id = demobilize
+    trigger = { can_toggle = no }
+    effect = { set_mobilization = no remove_mobilization_bonus = yes mobilization_impact = -2500 refresh_reserves = yes return_excess = 500 }
+}

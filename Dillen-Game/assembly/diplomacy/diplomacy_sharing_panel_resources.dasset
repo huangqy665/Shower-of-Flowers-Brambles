@@ -1,0 +1,8 @@
+presentation_asset = {
+    name = dillen.assembly.diplomacy.sharing_panel_resources
+    kind = gui_resource_binding
+    content = {
+        resource = { name = sharing.panel.icon list = diplomacy.dialog.sharing_choices candidate = { kind = sprite source = sharing.theory_key prefix = "icon_" } }
+        resource = { name = sharing.panel.left candidate = { kind = texture source = diplomacy.assembly.selection.player_tag prefix = "gfx/flags/" suffix = ".tga" } }
+    }
+}

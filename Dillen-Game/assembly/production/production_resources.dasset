@@ -1,0 +1,86 @@
+presentation_asset = {
+name = dillen.assembly.production.resources
+kind = gui_resource_binding
+content = {
+resource = { name = placement.counter list = production.placement.entries
+candidate = { kind = sprite source = key prefix = "GFX_counter_" source_leaf = yes }
+candidate = { kind = sprite source = key prefix = "icon_build_" source_leaf = yes }
+}
+resource = { name = production.placement.counter
+candidate = { kind = sprite source = production.placement.key prefix = "GFX_counter_" source_leaf = yes }
+}
+resource = { name = production.build.photo
+candidate = { kind = sprite source = production.build.quote.key prefix = "picture_" source_leaf = yes }
+}
+resource = { name = production.build.icon
+candidate = { kind = sprite source = production.build.quote.practical prefix = "icon_" source_leaf = yes }
+}
+resource = { name = builder.photo
+candidate = { kind = texture source = production.model.country_key prefix = "gfx/models/" suffix = ".tga" source_leaf = yes }
+candidate = { kind = texture source = production.model.generic_key prefix = "gfx/models/" suffix = ".tga" source_leaf = yes }
+candidate = { kind = texture source = production.selection.key prefix = "gfx/models/" suffix = "_0.tga" source_leaf = yes }
+}
+resource = { name = builder.practical
+candidate = { kind = sprite exact_frames = 1 source = builder.model.practical prefix = "icon_" source_leaf = yes }
+}
+resource = { name = division.photo_path
+candidate = { kind = texture source = division.photo.key prefix = "gfx/models/" suffix = "_0.tga" source_leaf = yes }
+}
+resource = { name = division.template_button list = division.templates
+candidate = { kind = sprite min_frames = 1 value = "GFX_divdesign_button" }
+}
+resource = { name = production.queue.counter list = build_queue
+candidate = { kind = sprite source = economy.name_key prefix = "GFX_counter_" source_leaf = yes }
+candidate = { kind = sprite source = economy.name_key prefix = "icon_build_" source_leaf = yes }
+candidate = { kind = sprite value = "GFX_temp_unit_icon" }
+}
+resource = { name = builder.counter list = queue
+candidate = { kind = sprite exact_frames = 1 source = key prefix = "GFX_counter_" source_leaf = yes }
+}
+resource = { name = builder.practical list = queue
+candidate = { kind = sprite exact_frames = 1 source = practical prefix = "icon_" source_leaf = yes }
+}
+resource = { name = builder.photo list = queue
+candidate = { kind = texture source = key prefix = "gfx/models/" suffix = "_0.tga" source_leaf = yes }
+}
+resource = { name = builder.list_button list = queue
+candidate = { kind = sprite exact_frames = 1 source = production.list_button source_leaf = yes }
+candidate = { kind = sprite exact_frames = 1 value = "GFX_brigade_listbutton" }
+}
+resource = { name = builder.size list = queue
+candidate = { kind = sprite exact_frames = 6 value = "GFX_counter_size" }
+}
+resource = { name = division.counter list = division.choices
+candidate = { kind = sprite exact_frames = 1 source = key prefix = "GFX_counter_" source_leaf = yes }
+}
+resource = { name = division.practical list = division.choices
+candidate = { kind = sprite exact_frames = 1 source = practical prefix = "icon_" source_leaf = yes }
+}
+resource = { name = division.photo list = division.choices
+candidate = { kind = texture source = key prefix = "gfx/models/" suffix = "_0.tga" source_leaf = yes }
+}
+resource = { name = division.list_button list = division.choices
+candidate = { kind = sprite source = production.list_button source_leaf = yes }
+candidate = { kind = sprite value = "GFX_divdesigner_listbutton" }
+}
+resource = { name = division.size list = division.choices
+candidate = { kind = sprite min_frames = 1 value = "GFX_counter_size" }
+}
+resource = { name = division.counter list = division.parts
+candidate = { kind = sprite exact_frames = 1 source = key prefix = "GFX_counter_" source_leaf = yes }
+}
+resource = { name = division.practical list = division.parts
+candidate = { kind = sprite exact_frames = 1 source = practical prefix = "icon_" source_leaf = yes }
+}
+resource = { name = division.photo list = division.parts
+candidate = { kind = texture source = key prefix = "gfx/models/" suffix = "_0.tga" source_leaf = yes }
+}
+resource = { name = division.list_button list = division.parts
+candidate = { kind = sprite source = production.list_button source_leaf = yes }
+candidate = { kind = sprite value = "GFX_divdesigner_listbutton" }
+}
+resource = { name = division.size list = division.parts
+candidate = { kind = sprite min_frames = 1 value = "GFX_counter_size" }
+}
+}
+}

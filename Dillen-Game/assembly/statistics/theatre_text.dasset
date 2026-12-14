@@ -1,0 +1,74 @@
+presentation_asset = {
+    name = dillen.assembly.statistics.theatre_text
+    kind = gui_text_binding
+    content = {
+        format = { name = theatre.land_stance_key source = theatre.plan.stance
+            variant = { condition = "theatre.plan.stance == 0" text = "STANCE_WITHDRAW" }
+            variant = { condition = "theatre.plan.stance == 1" text = "STANCE_PREPARE" }
+            variant = { condition = "theatre.plan.stance == 2" text = "STANCE_DEFEND" }
+            variant = { condition = "theatre.plan.stance == 3" text = "STANCE_ATTACK" }
+            variant = { condition = "theatre.plan.stance == 4" text = "STANCE_BLITZ" }
+        }
+        text = { name = theatre.land_stance key_source = theatre.land_stance_key }
+        format = { name = theatre.air_stance_key source = theatre.plan.air_stance
+            variant = { condition = "theatre.plan.air_stance == 0" text = "STANCE_AIR_PREPARE" }
+            variant = { condition = "theatre.plan.air_stance == 1" text = "STANCE_AIR_DEFEND" }
+            variant = { condition = "theatre.plan.air_stance == 2" text = "STANCE_AIR_ATTACK" }
+        }
+        text = { name = theatre.air_stance key_source = theatre.air_stance_key }
+        format = { name = theatre.naval_stance_key source = theatre.plan.naval_stance
+            variant = { condition = "theatre.plan.naval_stance == 0" text = "STANCE_NAVAL_PREPARE" }
+            variant = { condition = "theatre.plan.naval_stance == 1" text = "STANCE_NAVAL_DEFEND" }
+            variant = { condition = "theatre.plan.naval_stance == 2" text = "STANCE_NAVAL_ATTACK" }
+        }
+        text = { name = theatre.naval_stance key_source = theatre.naval_stance_key }
+        format = { name = theatre.odds_key source = theatre.odds.frame
+            variant = { condition = "theatre.plan.stance <= 2 && theatre.odds.frame == 1" text = "ODDS_DEFEND_GOOD" }
+            variant = { condition = "theatre.plan.stance <= 2 && theatre.odds.frame == 2" text = "ODDS_DEFEND_AVERAGE" }
+            variant = { condition = "theatre.plan.stance <= 2 && theatre.odds.frame == 3" text = "ODDS_DEFEND_BAD" }
+            variant = { condition = "theatre.plan.stance > 2 && theatre.odds.frame == 1" text = "ODDS_ATTACK_GOOD" }
+            variant = { condition = "theatre.plan.stance > 2 && theatre.odds.frame == 2" text = "ODDS_ATTACK_AVERAGE" }
+            variant = { condition = "theatre.plan.stance > 2 && theatre.odds.frame == 3" text = "ODDS_ATTACK_BAD" }
+        }
+        text = { name = theatre.odds_description key_source = theatre.odds_key }
+        text = { name = theatre.our_label key = OUR_POWER }
+        text = { name = theatre.their_label key = THEIR_POWER }
+        format = { name = theatre.our_number source = theatre.odds.ours precision = 3 }
+        format = { name = theatre.their_number source = theatre.odds.theirs precision = 3 }
+        join = { name = theatre.power_text separator = "  "
+            part = { source = theatre.our_label }
+            part = { source = theatre.our_number }
+            part = { source = theatre.their_label }
+            part = { source = theatre.their_number }
+        }
+        text = { name = theatre.no_needs key = NO_NEEDS_FOR_BUILDS }
+        text = { name = theatre.no_objectives key = NO_OBJECTIVES }
+        format = { name = province_key list = theatre.objective_names source = province precision = 0 prefix = "PROV" }
+        text = { name = province_localized list = theatre.objective_names key_source = province_key key_echo_missing = yes }
+        format = { name = province_text list = theatre.objective_names source = province precision = 0 prefix_source = province_localized
+            variant = { condition = "!province_localized.available" prefix = "" }
+            variant = { condition = "province_localized == ''" prefix = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        text = { name = more list = theatre.objective_names key = OBJ_AND_MORE token_mode = first
+            token = { name = NAME source = province_text }
+        }
+        format = { name = caption list = theatre.objective_names source = total suffix_source = province_text prefix_source = more
+            variant = { condition = "total > 3" text = "" suffix = "" }
+            variant = { condition = "id == 1" text = "" prefix = "" }
+            variant = { condition = "id == total" text = " & " prefix = "" }
+            variant = { condition = "yes" text = ", " prefix = "" }
+        }
+        join = { name = theatre.objective_text source_list = theatre.objective_names field = caption separator = "" }
+        format = { name = theatre.objective_line source = theatre.objective_count prefix_source = theatre.no_objectives suffix_source = theatre.objective_text
+            variant = { condition = "theatre.objective_count == 0" text = "" suffix = "" }
+            variant = { condition = "yes" text = "" prefix = "" }
+        }
+        text = { name = type_text list = theatre.needs key_source = type fallback_source = type }
+        format = { name = count_text list = theatre.needs source = count precision = 0 }
+        join = { name = text list = theatre.needs separator = " "
+            part = { source = count_text }
+            part = { source = type_text }
+        }
+    }
+}

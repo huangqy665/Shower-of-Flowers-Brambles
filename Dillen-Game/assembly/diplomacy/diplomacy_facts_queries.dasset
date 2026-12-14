@@ -1,0 +1,264 @@
+presentation_asset = {
+    name = dillen.assembly.diplomacy.facts_queries
+    kind = gui_query_binding
+    properties = { subject_role = selected }
+    queries = {
+        query = {
+            name = dip.status.faction subject = entity subject_type = dillen.country result = expression cardinality = zero_or_one missing = empty
+            scope = { root = subject name = faction steps = { relation = { type = dillen.country.in_faction direction = outgoing } } }
+            expression = { field = { source = component component = dillen.faction.identity name = identifier context = faction } }
+        }
+        query = {
+            name = diplomacy.status.influence subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            scopes = {
+                scope = { root = subject name = pact steps = { relation = { type = dillen.diplomacy.faction_pact_recipient direction = incoming } }
+                    where = { and = {
+                        predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.faction_pact_state name = kind context = pact } } op = eq right = influence } }
+                        predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.faction_pact_state name = ended_units context = pact } } op = eq right = -1 } }
+                    } }
+                }
+                scope = { root = named context = pact name = partner steps = { relation = { type = dillen.diplomacy.faction_pact_actor direction = outgoing } } }
+            }
+            expression = { object = {
+                field = { name = pact value = { scope_value = pact } }
+                field = { name = status.tag value = { field = { source = component component = dillen.country.identity name = source_tag context = partner } } }
+            } }
+        }
+        query = {
+            name = diplomacy.status.align subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            scopes = {
+                scope = { root = subject name = pact steps = { relation = { type = dillen.diplomacy.faction_pact_actor direction = incoming } }
+                    where = { and = {
+                        predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.faction_pact_state name = kind context = pact } } op = eq right = align } }
+                        predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.faction_pact_state name = ended_units context = pact } } op = eq right = -1 } }
+                    } }
+                }
+                scope = { root = named context = pact name = partner steps = { relation = { type = dillen.diplomacy.faction_pact_faction direction = outgoing } } }
+            }
+            expression = { object = {
+                field = { name = pact value = { scope_value = pact } }
+                field = { name = status.tag value = { field = { source = component component = dillen.faction.identity name = identifier context = partner } } }
+            } }
+        }
+        query = {
+            name = diplomacy.status.lines subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            context_input = { name = facts kind = list }
+            context_input = { name = member kind = boolean }
+            context_input = { name = influenced kind = boolean }
+            context_input = { name = aligning kind = boolean }
+            scope = { root = collection name = line collection = { list = {
+                item = { object = { field = { name = slot value = 1 } field = { name = kind value = dip.fact.war } } }
+                item = { object = { field = { name = slot value = 2 } field = { name = kind value = member } } }
+                item = { object = { field = { name = slot value = 3 } field = { name = kind value = influenced } } }
+                item = { object = { field = { name = slot value = 4 } field = { name = kind value = aligning } } }
+                item = { object = { field = { name = slot value = 5 } field = { name = kind value = dip.fact.pacts } } }
+                item = { object = { field = { name = slot value = 6 } field = { name = kind value = dip.fact.allies } } }
+                item = { object = { field = { name = slot value = 7 } field = { name = kind value = dip.fact.subjects } } }
+                item = { object = { field = { name = slot value = 8 } field = { name = kind value = dip.fact.overlords } } }
+                item = { object = { field = { name = slot value = 9 } field = { name = kind value = dip.fact.guaranteed } } }
+                item = { object = { field = { name = slot value = 10 } field = { name = kind value = dip.fact.guarantor } } }
+                item = { object = { field = { name = slot value = 11 } field = { name = kind value = dip.fact.embargoed } } }
+                item = { object = { field = { name = slot value = 12 } field = { name = kind value = dip.fact.embargo } } }
+                item = { object = { field = { name = slot value = 13 } field = { name = kind value = dip.fact.access_to } } }
+                item = { object = { field = { name = slot value = 14 } field = { name = kind value = dip.fact.access_from } } }
+            } } where = { or = {
+                predicate = { and = {
+                    predicate = { compare = { left = { input = member } op = eq right = yes } }
+                    predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = line } key = value value_kind = object } } key = kind value_kind = string } } op = eq right = member } }
+                } }
+                predicate = { and = {
+                    predicate = { compare = { left = { input = influenced } op = eq right = yes } }
+                    predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = line } key = value value_kind = object } } key = kind value_kind = string } } op = eq right = influenced } }
+                } }
+                predicate = { and = {
+                    predicate = { compare = { left = { input = aligning } op = eq right = yes } }
+                    predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = line } key = value value_kind = object } } key = kind value_kind = string } } op = eq right = aligning } }
+                } }
+                predicate = { exists = {
+                    scope = { root = collection name = partner collection = { input = facts } }
+                    predicate = { compare = { left = { object_get = {
+                        object = { object_get = { object = { scope_value = partner } key = value value_kind = object } }
+                        key = { object_get = { object = { object_get = { object = { scope_value = line } key = value value_kind = object } } key = kind value_kind = string } }
+                        value_kind = integer default = 0
+                    } } op = gt right = 0 } }
+                } }
+            } } }
+            expression = { object_get = { object = { scope_value = line } key = value value_kind = object } }
+        }
+        query = {
+            name = diplomacy.relation_facts subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            context_input = { name = allies kind = list }
+            context_input = { name = overlords kind = list }
+            context_input = { name = subjects kind = list }
+            context_input = { name = access_from kind = list }
+            context_input = { name = access_to kind = list }
+            context_input = { name = wars kind = list }
+            scopes = { scope = { root = subject name = subject }  scope = { root = entity_type type = dillen.country name = country where = { compare = { left = { scope_value = country } op = ne right = { scope_value = subject } } } } scope = { root = collection collection = { list = { item = { object = {
+    field = { name = allies value = { aggregate = { scope = { root = current where = { exists = { scope = { root = collection collection = { input = allies } name = fact_member where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = fact_member } key = value value_kind = object } } key = country value_kind = reference reference_kind = entity reference_type = dillen.country } } op = eq right = { scope_value = country } } } } } } } reduce = count missing = fault } } }
+    field = { name = overlords value = { aggregate = { scope = { root = current where = { exists = { scope = { root = collection collection = { input = overlords } name = fact_member where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = fact_member } key = value value_kind = object } } key = country value_kind = reference reference_kind = entity reference_type = dillen.country } } op = eq right = { scope_value = country } } } } } } } reduce = count missing = fault } } }
+    field = { name = subjects value = { aggregate = { scope = { root = current where = { exists = { scope = { root = collection collection = { input = subjects } name = fact_member where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = fact_member } key = value value_kind = object } } key = country value_kind = reference reference_kind = entity reference_type = dillen.country } } op = eq right = { scope_value = country } } } } } } } reduce = count missing = fault } } }
+    field = { name = access_from value = { aggregate = { scope = { root = current where = { exists = { scope = { root = collection collection = { input = access_from } name = fact_member where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = fact_member } key = value value_kind = object } } key = country value_kind = reference reference_kind = entity reference_type = dillen.country } } op = eq right = { scope_value = country } } } } } } } reduce = count missing = fault } } }
+    field = { name = access_to value = { aggregate = { scope = { root = current where = { exists = { scope = { root = collection collection = { input = access_to } name = fact_member where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = fact_member } key = value value_kind = object } } key = country value_kind = reference reference_kind = entity reference_type = dillen.country } } op = eq right = { scope_value = country } } } } } } } reduce = count missing = fault } } }
+    field = { name = war value = { aggregate = { scope = { root = current where = { exists = { scope = { root = collection collection = { input = wars } name = record } predicate = { or = { predicate = { and = { predicate = { exists = { scope = { root = collection collection = { object_get = { object = { object_get = { object = { scope_value = record } key = value value_kind = object } } key = attackers value_kind = list } } name = fact_member where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = fact_member } key = value value_kind = object } } key = country value_kind = reference reference_kind = entity reference_type = dillen.country } } op = eq right = { scope_value = subject } } } } } } predicate = { exists = { scope = { root = collection collection = { object_get = { object = { object_get = { object = { scope_value = record } key = value value_kind = object } } key = defenders value_kind = list } } name = fact_member where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = fact_member } key = value value_kind = object } } key = country value_kind = reference reference_kind = entity reference_type = dillen.country } } op = eq right = { scope_value = country } } } } } } } } predicate = { and = { predicate = { exists = { scope = { root = collection collection = { object_get = { object = { object_get = { object = { scope_value = record } key = value value_kind = object } } key = defenders value_kind = list } } name = fact_member where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = fact_member } key = value value_kind = object } } key = country value_kind = reference reference_kind = entity reference_type = dillen.country } } op = eq right = { scope_value = subject } } } } } } predicate = { exists = { scope = { root = collection collection = { object_get = { object = { object_get = { object = { scope_value = record } key = value value_kind = object } } key = attackers value_kind = list } } name = fact_member where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = fact_member } key = value value_kind = object } } key = country value_kind = reference reference_kind = entity reference_type = dillen.country } } op = eq right = { scope_value = country } } } } } } } } } } } } } reduce = count missing = fault } } }
+    field = { name = pacts value = { aggregate = {
+        scope = { root = named context = subject name = partner steps = { relation = { type = dillen.diplomacy.non_aggression direction = outgoing } }
+            where = { compare = { left = { scope_value = partner } op = eq right = { scope_value = country } } }
+        }
+        reduce = count missing = fault
+    } } }
+    field = { name = guaranteed value = { aggregate = {
+        scope = { root = named context = subject name = partner steps = { relation = { type = dillen.diplomacy.guarantee direction = incoming } }
+            where = { compare = { left = { scope_value = partner } op = eq right = { scope_value = country } } }
+        }
+        reduce = count missing = fault
+    } } }
+    field = { name = guarantor value = { aggregate = {
+        scope = { root = named context = subject name = partner steps = { relation = { type = dillen.diplomacy.guarantee direction = outgoing } }
+            where = { compare = { left = { scope_value = partner } op = eq right = { scope_value = country } } }
+        }
+        reduce = count missing = fault
+    } } }
+    field = { name = embargoed value = { aggregate = {
+        scope = { root = named context = subject name = partner steps = { relation = { type = dillen.diplomacy.embargo direction = incoming } }
+            where = { compare = { left = { scope_value = partner } op = eq right = { scope_value = country } } }
+        }
+        reduce = count missing = fault
+    } } }
+    field = { name = embargo value = { aggregate = {
+        scope = { root = named context = subject name = partner steps = { relation = { type = dillen.diplomacy.embargo direction = outgoing } }
+            where = { compare = { left = { scope_value = partner } op = eq right = { scope_value = country } } }
+        }
+        reduce = count missing = fault
+    } } }
+} } } } name = fact_flags where = { or = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = fact_flags } key = value value_kind = object } } key = allies value_kind = integer } } op = gt right = 0 } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = fact_flags } key = value value_kind = object } } key = overlords value_kind = integer } } op = gt right = 0 } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = fact_flags } key = value value_kind = object } } key = subjects value_kind = integer } } op = gt right = 0 } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = fact_flags } key = value value_kind = object } } key = access_from value_kind = integer } } op = gt right = 0 } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = fact_flags } key = value value_kind = object } } key = access_to value_kind = integer } } op = gt right = 0 } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = fact_flags } key = value value_kind = object } } key = war value_kind = integer } } op = gt right = 0 } }
+        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = fact_flags } key = value value_kind = object } } key = pacts value_kind = integer } } op = gt right = 0 } }
+        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = fact_flags } key = value value_kind = object } } key = guaranteed value_kind = integer } } op = gt right = 0 } }
+        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = fact_flags } key = value value_kind = object } } key = guarantor value_kind = integer } } op = gt right = 0 } }
+        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = fact_flags } key = value value_kind = object } } key = embargoed value_kind = integer } } op = gt right = 0 } }
+        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = fact_flags } key = value value_kind = object } } key = embargo value_kind = integer } } op = gt right = 0 } }
+} } } }
+            expression = { object = {
+    field = { name = country value = { scope_value = country } }
+    field = { name = dip.country_tag value = { field = { source = component component = dillen.country.identity name = source_tag context = country } } }
+    field = { name = dip.fact_keys value = { aggregate = { scope = { root = collection collection = { list = { item = { object = {
+    field = { name = name value = allies }
+    field = { name = key value = ALLIEDWITH }
+} } item = { object = {
+    field = { name = name value = overlords }
+    field = { name = key value = AMVASSAL }
+} } item = { object = {
+    field = { name = name value = subjects }
+    field = { name = key value = LEADVASSAL }
+} } item = { object = {
+    field = { name = name value = access_from }
+    field = { name = key value = CD_HASACCESS }
+} } item = { object = {
+    field = { name = name value = access_to }
+    field = { name = key value = CD_GIVESACCESS }
+} } item = { object = {
+    field = { name = name value = war }
+    field = { name = key value = ATWARWITH }
+} } item = { object = {
+    field = { name = name value = pacts }
+    field = { name = key value = NAPWITH }
+} } item = { object = {
+    field = { name = name value = guaranteed }
+    field = { name = key value = GUARANTEED }
+} } item = { object = {
+    field = { name = name value = guarantor }
+    field = { name = key value = GUARANTING }
+} } item = { object = {
+    field = { name = name value = embargoed }
+    field = { name = key value = CD_ISEMBARGOED }
+} } item = { object = {
+    field = { name = name value = embargo }
+    field = { name = key value = CD_ISEMBARGOING }
+} } } } name = fact where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = fact_flags } key = value value_kind = object } } key = { object_get = { object = { object_get = { object = { scope_value = fact } key = value value_kind = object } } key = name value_kind = string } } value_kind = integer } } op = gt right = 0 } } } reduce = collect missing = fault value = { object_get = { object = { object_get = { object = { scope_value = fact } key = value value_kind = object } } key = key value_kind = string } } } } }
+    field = { name = dip.fact.allies value = { object_get = { object = { object_get = { object = { scope_value = fact_flags } key = value value_kind = object } } key = allies value_kind = integer } } }
+    field = { name = dip.fact.overlords value = { object_get = { object = { object_get = { object = { scope_value = fact_flags } key = value value_kind = object } } key = overlords value_kind = integer } } }
+    field = { name = dip.fact.subjects value = { object_get = { object = { object_get = { object = { scope_value = fact_flags } key = value value_kind = object } } key = subjects value_kind = integer } } }
+    field = { name = dip.fact.access_from value = { object_get = { object = { object_get = { object = { scope_value = fact_flags } key = value value_kind = object } } key = access_from value_kind = integer } } }
+    field = { name = dip.fact.access_to value = { object_get = { object = { object_get = { object = { scope_value = fact_flags } key = value value_kind = object } } key = access_to value_kind = integer } } }
+    field = { name = dip.fact.war value = { object_get = { object = { object_get = { object = { scope_value = fact_flags } key = value value_kind = object } } key = war value_kind = integer } } }
+    field = { name = dip.fact.pacts value = { object_get = { object = { object_get = { object = { scope_value = fact_flags } key = value value_kind = object } } key = pacts value_kind = integer } } }
+    field = { name = dip.fact.guaranteed value = { object_get = { object = { object_get = { object = { scope_value = fact_flags } key = value value_kind = object } } key = guaranteed value_kind = integer } } }
+    field = { name = dip.fact.guarantor value = { object_get = { object = { object_get = { object = { scope_value = fact_flags } key = value value_kind = object } } key = guarantor value_kind = integer } } }
+    field = { name = dip.fact.embargoed value = { object_get = { object = { object_get = { object = { scope_value = fact_flags } key = value value_kind = object } } key = embargoed value_kind = integer } } }
+    field = { name = dip.fact.embargo value = { object_get = { object = { object_get = { object = { scope_value = fact_flags } key = value value_kind = object } } key = embargo value_kind = integer } } }
+} }
+        }
+        query = {
+            name = diplomacy.goals.by_us subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            context_input = { name = wars kind = list }
+            scopes = { scope = { root = subject name = subject } scope = { root = collection collection = { input = wars } name = record where = { and = { predicate = { and = { predicate = { and = { predicate = { compare = { left = { object_contains = { object = { object_get = { object = { object_get = { object = { scope_value = record } key = value value_kind = object } } key = values value_kind = object } } key = attacker } } op = eq right = yes } } predicate = { compare = { left = { object_contains = { object = { object_get = { object = { object_get = { object = { scope_value = record } key = value value_kind = object } } key = values value_kind = object } } key = defender } } op = eq right = yes } } predicate = { compare = { left = { object_contains = { object = { object_get = { object = { object_get = { object = { scope_value = record } key = value value_kind = object } } key = values value_kind = object } } key = goal } } op = eq right = yes } } } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { object_get = { object = { scope_value = record } key = value value_kind = object } } key = values value_kind = object } } key = goal value_kind = string } } op = ne right = "" } } predicate = { exists = { scope = { root = collection collection = { object_get = { object = { object_get = { object = { scope_value = record } key = value value_kind = object } } key = attackers value_kind = list } } name = fact_member where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = fact_member } key = value value_kind = object } } key = country value_kind = reference reference_kind = entity reference_type = dillen.country } } op = eq right = { object_get = { object = { object_get = { object = { object_get = { object = { scope_value = record } key = value value_kind = object } } key = values value_kind = object } } key = attacker value_kind = reference reference_kind = entity reference_type = dillen.country } } } } } } } predicate = { exists = { scope = { root = collection collection = { object_get = { object = { object_get = { object = { scope_value = record } key = value value_kind = object } } key = defenders value_kind = list } } name = fact_member where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = fact_member } key = value value_kind = object } } key = country value_kind = reference reference_kind = entity reference_type = dillen.country } } op = eq right = { object_get = { object = { object_get = { object = { object_get = { object = { scope_value = record } key = value value_kind = object } } key = values value_kind = object } } key = defender value_kind = reference reference_kind = entity reference_type = dillen.country } } } } } } } } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { object_get = { object = { scope_value = record } key = value value_kind = object } } key = values value_kind = object } } key = attacker value_kind = reference reference_kind = entity reference_type = dillen.country } } op = eq right = { scope_value = subject } } } } } } }
+            expression = { object = {
+    field = { name = war value = { object_get = { object = { object_get = { object = { scope_value = record } key = value value_kind = object } } key = war value_kind = reference reference_kind = entity reference_type = dillen.war } } }
+    field = { name = actor value = { object_get = { object = { object_get = { object = { object_get = { object = { scope_value = record } key = value value_kind = object } } key = values value_kind = object } } key = attacker value_kind = reference reference_kind = entity reference_type = dillen.country } } }
+    field = { name = recipient value = { object_get = { object = { object_get = { object = { object_get = { object = { scope_value = record } key = value value_kind = object } } key = values value_kind = object } } key = defender value_kind = reference reference_kind = entity reference_type = dillen.country } } }
+    field = { name = dip.goal.actor_tag value = { field = { source = component component = dillen.country.identity name = source_tag target = { object_get = { object = { object_get = { object = { object_get = { object = { scope_value = record } key = value value_kind = object } } key = values value_kind = object } } key = attacker value_kind = reference reference_kind = entity reference_type = dillen.country } } } } }
+    field = { name = dip.goal.receiver_tag value = { field = { source = component component = dillen.country.identity name = source_tag target = { object_get = { object = { object_get = { object = { object_get = { object = { scope_value = record } key = value value_kind = object } } key = values value_kind = object } } key = defender value_kind = reference reference_kind = entity reference_type = dillen.country } } } } }
+    field = { name = dip.goal.key value = { object_get = { object = { object_get = { object = { object_get = { object = { scope_value = record } key = value value_kind = object } } key = values value_kind = object } } key = goal value_kind = string } } }
+} }
+        }
+        query = {
+            name = diplomacy.goals.at_us subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            context_input = { name = wars kind = list }
+            scopes = { scope = { root = subject name = subject } scope = { root = collection collection = { input = wars } name = record where = { and = { predicate = { and = { predicate = { and = { predicate = { compare = { left = { object_contains = { object = { object_get = { object = { object_get = { object = { scope_value = record } key = value value_kind = object } } key = values value_kind = object } } key = attacker } } op = eq right = yes } } predicate = { compare = { left = { object_contains = { object = { object_get = { object = { object_get = { object = { scope_value = record } key = value value_kind = object } } key = values value_kind = object } } key = defender } } op = eq right = yes } } predicate = { compare = { left = { object_contains = { object = { object_get = { object = { object_get = { object = { scope_value = record } key = value value_kind = object } } key = values value_kind = object } } key = goal } } op = eq right = yes } } } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { object_get = { object = { scope_value = record } key = value value_kind = object } } key = values value_kind = object } } key = goal value_kind = string } } op = ne right = "" } } predicate = { exists = { scope = { root = collection collection = { object_get = { object = { object_get = { object = { scope_value = record } key = value value_kind = object } } key = attackers value_kind = list } } name = fact_member where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = fact_member } key = value value_kind = object } } key = country value_kind = reference reference_kind = entity reference_type = dillen.country } } op = eq right = { object_get = { object = { object_get = { object = { object_get = { object = { scope_value = record } key = value value_kind = object } } key = values value_kind = object } } key = attacker value_kind = reference reference_kind = entity reference_type = dillen.country } } } } } } } predicate = { exists = { scope = { root = collection collection = { object_get = { object = { object_get = { object = { scope_value = record } key = value value_kind = object } } key = defenders value_kind = list } } name = fact_member where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = fact_member } key = value value_kind = object } } key = country value_kind = reference reference_kind = entity reference_type = dillen.country } } op = eq right = { object_get = { object = { object_get = { object = { object_get = { object = { scope_value = record } key = value value_kind = object } } key = values value_kind = object } } key = defender value_kind = reference reference_kind = entity reference_type = dillen.country } } } } } } } } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { object_get = { object = { scope_value = record } key = value value_kind = object } } key = values value_kind = object } } key = defender value_kind = reference reference_kind = entity reference_type = dillen.country } } op = eq right = { scope_value = subject } } } } } } }
+            expression = { object = {
+    field = { name = war value = { object_get = { object = { object_get = { object = { scope_value = record } key = value value_kind = object } } key = war value_kind = reference reference_kind = entity reference_type = dillen.war } } }
+    field = { name = actor value = { object_get = { object = { object_get = { object = { object_get = { object = { scope_value = record } key = value value_kind = object } } key = values value_kind = object } } key = attacker value_kind = reference reference_kind = entity reference_type = dillen.country } } }
+    field = { name = recipient value = { object_get = { object = { object_get = { object = { object_get = { object = { scope_value = record } key = value value_kind = object } } key = values value_kind = object } } key = defender value_kind = reference reference_kind = entity reference_type = dillen.country } } }
+    field = { name = dip.goal.actor_tag value = { field = { source = component component = dillen.country.identity name = source_tag target = { object_get = { object = { object_get = { object = { object_get = { object = { scope_value = record } key = value value_kind = object } } key = values value_kind = object } } key = attacker value_kind = reference reference_kind = entity reference_type = dillen.country } } } } }
+    field = { name = dip.goal.receiver_tag value = { field = { source = component component = dillen.country.identity name = source_tag target = { object_get = { object = { object_get = { object = { object_get = { object = { scope_value = record } key = value value_kind = object } } key = values value_kind = object } } key = defender value_kind = reference reference_kind = entity reference_type = dillen.country } } } } }
+    field = { name = dip.goal.key value = { object_get = { object = { object_get = { object = { object_get = { object = { scope_value = record } key = value value_kind = object } } key = values value_kind = object } } key = goal value_kind = string } } }
+} }
+        }
+        query = {
+            name = diplomacy.wars_without_goal_record subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            context_input = { name = wars kind = list }
+            scopes = { scope = { root = subject name = subject } scope = { root = collection collection = { input = wars } name = record where = { or = { predicate = { not = { predicate = { and = { predicate = { compare = { left = { object_contains = { object = { object_get = { object = { object_get = { object = { scope_value = record } key = value value_kind = object } } key = values value_kind = object } } key = attacker } } op = eq right = yes } } predicate = { compare = { left = { object_contains = { object = { object_get = { object = { object_get = { object = { scope_value = record } key = value value_kind = object } } key = values value_kind = object } } key = defender } } op = eq right = yes } } predicate = { compare = { left = { object_contains = { object = { object_get = { object = { object_get = { object = { scope_value = record } key = value value_kind = object } } key = values value_kind = object } } key = goal } } op = eq right = yes } } } } } } predicate = { and = { predicate = { and = { predicate = { compare = { left = { object_contains = { object = { object_get = { object = { object_get = { object = { scope_value = record } key = value value_kind = object } } key = values value_kind = object } } key = attacker } } op = eq right = yes } } predicate = { compare = { left = { object_contains = { object = { object_get = { object = { object_get = { object = { scope_value = record } key = value value_kind = object } } key = values value_kind = object } } key = defender } } op = eq right = yes } } predicate = { compare = { left = { object_contains = { object = { object_get = { object = { object_get = { object = { scope_value = record } key = value value_kind = object } } key = values value_kind = object } } key = goal } } op = eq right = yes } } } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { object_get = { object = { scope_value = record } key = value value_kind = object } } key = values value_kind = object } } key = goal value_kind = string } } op = eq right = "" } } } } } } } }
+            expression = { object = {
+    field = { name = war value = { object_get = { object = { object_get = { object = { scope_value = record } key = value value_kind = object } } key = war value_kind = reference reference_kind = entity reference_type = dillen.war } } }
+} }
+        }
+    }
+    content = {
+        projection = { query = diplomacy.status.influence rows = results row_key = pact }
+        projection = { query = diplomacy.status.align rows = results row_key = pact }
+        input = { query = diplomacy.status.lines name = facts list = diplomacy.relation_facts }
+        input = { query = diplomacy.status.lines name = member data = dip.status.faction.available }
+        input = { query = diplomacy.status.lines name = influenced data = diplomacy.status.influence.available }
+        input = { query = diplomacy.status.lines name = aligning data = diplomacy.status.align.available }
+        projection = { query = diplomacy.status.lines rows = results row_key = slot }
+        projection = { query = diplomacy.relation_facts rows = results row_key = country }
+        input = { query = diplomacy.relation_facts name = allies list = diplomacy.status.allies }
+        input = { query = diplomacy.relation_facts name = overlords list = diplomacy.status.overlords }
+        input = { query = diplomacy.relation_facts name = subjects list = diplomacy.status.subjects }
+        input = { query = diplomacy.relation_facts name = access_from list = diplomacy.status.access_from }
+        input = { query = diplomacy.relation_facts name = access_to list = diplomacy.status.access_to }
+        input = { query = diplomacy.relation_facts name = wars list = diplomacy.war_records }
+        input = { query = diplomacy.goals.by_us name = wars list = diplomacy.war_records }
+        projection = { query = diplomacy.goals.by_us rows = results row_key = war
+            field = { name = war path = war }
+            field = { name = actor path = actor }
+            field = { name = recipient path = recipient }
+            field = { name = dip.goal.actor_tag path = dip.goal.actor_tag }
+            field = { name = dip.goal.receiver_tag path = dip.goal.receiver_tag }
+            field = { name = dip.goal.key path = dip.goal.key }
+        }
+        input = { query = diplomacy.goals.at_us name = wars list = diplomacy.war_records }
+        projection = { query = diplomacy.goals.at_us rows = results row_key = war
+            field = { name = war path = war }
+            field = { name = actor path = actor }
+            field = { name = recipient path = recipient }
+            field = { name = dip.goal.actor_tag path = dip.goal.actor_tag }
+            field = { name = dip.goal.receiver_tag path = dip.goal.receiver_tag }
+            field = { name = dip.goal.key path = dip.goal.key }
+        }
+        input = { query = diplomacy.wars_without_goal_record name = wars list = diplomacy.war_records }
+        projection = { query = diplomacy.wars_without_goal_record rows = results row_key = war
+            field = { name = war path = war }
+        }
+    }
+}
+

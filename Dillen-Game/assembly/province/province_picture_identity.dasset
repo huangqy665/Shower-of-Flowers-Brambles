@@ -1,0 +1,30 @@
+presentation_asset = {
+    name = dillen.assembly.province.picture_identity kind = gui_query_binding
+    properties = { subject_role = province }
+    queries = {
+        query = { name = province.view.source_id subject = entity subject_type = dillen.map.region result = expression cardinality = zero_or_one missing = empty
+            context_input = { name = source_id kind = integer }
+            context_input = { name = selected kind = integer }
+            scope = { root = subject name = province filters = {
+                compare = { left = { input = source_id } op = gt right = 0 }
+                compare = { left = { input = source_id } op = eq right = { input = selected } }
+            } }
+            expression = { input = source_id }
+        }
+        query = { name = province.view.picture_terrain subject = entity subject_type = dillen.map.region result = expression cardinality = zero_or_one missing = empty
+            context_input = { name = source_id kind = integer }
+            context_input = { name = terrain kind = string }
+            scope = { root = subject name = province filters = {
+                compare = { left = { input = source_id } op = gt right = 0 }
+                compare = { left = { input = terrain } op = ne right = "" }
+            } }
+            expression = { input = terrain }
+        }
+    }
+    content = {
+        input = { query = province.view.source_id name = source_id data = province.source_id }
+        input = { query = province.view.source_id name = selected data = province.selected_source_id }
+        input = { query = province.view.picture_terrain name = source_id data = province.view.source_id }
+        input = { query = province.view.picture_terrain name = terrain data = province.terrain }
+    }
+}

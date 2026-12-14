@@ -1,0 +1,75 @@
+presentation_asset = {
+    name = dillen.assembly.diplomacy.trade_text
+    kind = gui_text_binding
+    content = {
+        text = { name = dip.trade.decline key = DECLINE }
+        text = { name = dip.trade.partner key_source = diplomacy.trade.draft.trade.country_tag fallback_source = diplomacy.trade.draft.trade.country_tag }
+        text = { name = dip.trade.type key_source = diplomacy.trade.draft.trade.type_key }
+        text = { name = dip.trade.money key = PW_MONEY }
+        format = { name = dip.trade.price source = diplomacy.trade.draft.trade.price_milli divisor = 1000 precision = 3 rounding = truncate suffix_source = dip.trade.money }
+        text = { name = dip.trade.crude_oil.label key = PW_CRUDE_OIL }
+        format = { name = dip.trade.crude_oil.size source = diplomacy.trade.draft.trade.crude_oil.size precision = 2 rounding = truncate suffix_source = dip.trade.crude_oil.label variant = { condition = "diplomacy.trade.draft.trade.crude_oil.size == 0" text = "" suffix = "" } }
+        text = { name = dip.trade.fuel.label key = PW_FUEL }
+        format = { name = dip.trade.fuel.size source = diplomacy.trade.draft.trade.fuel.size precision = 2 rounding = truncate suffix_source = dip.trade.fuel.label variant = { condition = "diplomacy.trade.draft.trade.fuel.size == 0" text = "" suffix = "" } }
+        text = { name = dip.trade.supplies.label key = PW_SUPPLIES }
+        format = { name = dip.trade.supplies.size source = diplomacy.trade.draft.trade.supplies.size precision = 2 rounding = truncate suffix_source = dip.trade.supplies.label variant = { condition = "diplomacy.trade.draft.trade.supplies.size == 0" text = "" suffix = "" } }
+        text = { name = dip.trade.metal.label key = PW_METAL }
+        format = { name = dip.trade.metal.size source = diplomacy.trade.draft.trade.metal.size precision = 2 rounding = truncate suffix_source = dip.trade.metal.label variant = { condition = "diplomacy.trade.draft.trade.metal.size == 0" text = "" suffix = "" } }
+        text = { name = dip.trade.rare_materials.label key = PW_RM }
+        format = { name = dip.trade.rare_materials.size source = diplomacy.trade.draft.trade.rare_materials.size precision = 2 rounding = truncate suffix_source = dip.trade.rare_materials.label variant = { condition = "diplomacy.trade.draft.trade.rare_materials.size == 0" text = "" suffix = "" } }
+        text = { name = dip.trade.energy.label key = PW_ENERGY }
+        format = { name = dip.trade.energy.size source = diplomacy.trade.draft.trade.energy.size precision = 2 rounding = truncate suffix_source = dip.trade.energy.label variant = { condition = "diplomacy.trade.draft.trade.energy.size == 0" text = "" suffix = "" } }
+        text = { name = dip.trade.nothing key = TRADE_NOTHING }
+        format = { name = dip.trade.crude_oil.offered source = diplomacy.trade.draft.trade.price_milli prefix_source = dip.trade.crude_oil.size variant = { condition = "!diplomacy.trade.draft.trade.free_gifts || diplomacy.trade.draft.trade.crude_oil.place < 500" text = "" } variant = { condition = yes prefix = "" text = "" } }
+        format = { name = dip.trade.crude_oil.received source = diplomacy.trade.draft.trade.price_milli prefix_source = dip.trade.crude_oil.size variant = { condition = "diplomacy.trade.draft.trade.free_gifts && diplomacy.trade.draft.trade.crude_oil.place > 500" text = "" } variant = { condition = yes prefix = "" text = "" } }
+        format = { name = dip.trade.fuel.offered source = diplomacy.trade.draft.trade.price_milli prefix_source = dip.trade.fuel.size variant = { condition = "!diplomacy.trade.draft.trade.free_gifts || diplomacy.trade.draft.trade.fuel.place < 500" text = "" } variant = { condition = yes prefix = "" text = "" } }
+        format = { name = dip.trade.fuel.received source = diplomacy.trade.draft.trade.price_milli prefix_source = dip.trade.fuel.size variant = { condition = "diplomacy.trade.draft.trade.free_gifts && diplomacy.trade.draft.trade.fuel.place > 500" text = "" } variant = { condition = yes prefix = "" text = "" } }
+        format = { name = dip.trade.supplies.offered source = diplomacy.trade.draft.trade.price_milli prefix_source = dip.trade.supplies.size variant = { condition = "!diplomacy.trade.draft.trade.free_gifts || diplomacy.trade.draft.trade.supplies.place < 500" text = "" } variant = { condition = yes prefix = "" text = "" } }
+        format = { name = dip.trade.supplies.received source = diplomacy.trade.draft.trade.price_milli prefix_source = dip.trade.supplies.size variant = { condition = "diplomacy.trade.draft.trade.free_gifts && diplomacy.trade.draft.trade.supplies.place > 500" text = "" } variant = { condition = yes prefix = "" text = "" } }
+        format = { name = dip.trade.metal.offered source = diplomacy.trade.draft.trade.price_milli prefix_source = dip.trade.metal.size variant = { condition = "!diplomacy.trade.draft.trade.free_gifts || diplomacy.trade.draft.trade.metal.place < 500" text = "" } variant = { condition = yes prefix = "" text = "" } }
+        format = { name = dip.trade.metal.received source = diplomacy.trade.draft.trade.price_milli prefix_source = dip.trade.metal.size variant = { condition = "diplomacy.trade.draft.trade.free_gifts && diplomacy.trade.draft.trade.metal.place > 500" text = "" } variant = { condition = yes prefix = "" text = "" } }
+        format = { name = dip.trade.rare_materials.offered source = diplomacy.trade.draft.trade.price_milli prefix_source = dip.trade.rare_materials.size variant = { condition = "!diplomacy.trade.draft.trade.free_gifts || diplomacy.trade.draft.trade.rare_materials.place < 500" text = "" } variant = { condition = yes prefix = "" text = "" } }
+        format = { name = dip.trade.rare_materials.received source = diplomacy.trade.draft.trade.price_milli prefix_source = dip.trade.rare_materials.size variant = { condition = "diplomacy.trade.draft.trade.free_gifts && diplomacy.trade.draft.trade.rare_materials.place > 500" text = "" } variant = { condition = yes prefix = "" text = "" } }
+        format = { name = dip.trade.energy.offered source = diplomacy.trade.draft.trade.price_milli prefix_source = dip.trade.energy.size variant = { condition = "!diplomacy.trade.draft.trade.free_gifts || diplomacy.trade.draft.trade.energy.place < 500" text = "" } variant = { condition = yes prefix = "" text = "" } }
+        format = { name = dip.trade.energy.received source = diplomacy.trade.draft.trade.price_milli prefix_source = dip.trade.energy.size variant = { condition = "diplomacy.trade.draft.trade.free_gifts && diplomacy.trade.draft.trade.energy.place > 500" text = "" } variant = { condition = yes prefix = "" text = "" } }
+        join = { name = dip.trade.offered separator = ", "
+            part = { source = dip.trade.crude_oil.offered optional = yes }
+            part = { source = dip.trade.fuel.offered optional = yes }
+            part = { source = dip.trade.supplies.offered optional = yes }
+            part = { source = dip.trade.metal.offered optional = yes }
+            part = { source = dip.trade.rare_materials.offered optional = yes }
+            part = { source = dip.trade.energy.offered optional = yes }
+        }
+        join = { name = dip.trade.received separator = ", "
+            part = { source = dip.trade.crude_oil.received optional = yes }
+            part = { source = dip.trade.fuel.received optional = yes }
+            part = { source = dip.trade.supplies.received optional = yes }
+            part = { source = dip.trade.metal.received optional = yes }
+            part = { source = dip.trade.rare_materials.received optional = yes }
+            part = { source = dip.trade.energy.received optional = yes }
+        }
+        format = { name = dip.trade.no_offer source = diplomacy.trade.draft.trade.price_milli prefix_source = dip.trade.nothing variant = { condition = "diplomacy.trade.draft.trade.free_gifts && dip.trade.offered == ''" text = "" } variant = { condition = yes prefix = "" text = "" } }
+        format = { name = dip.trade.no_receipt source = diplomacy.trade.draft.trade.price_milli prefix_source = dip.trade.nothing variant = { condition = "diplomacy.trade.draft.trade.free_gifts && dip.trade.received == ''" text = "" } variant = { condition = yes prefix = "" text = "" } }
+        format = { name = dip.trade.paid source = diplomacy.trade.draft.trade.price_milli prefix_source = dip.trade.price variant = { condition = "!diplomacy.trade.draft.trade.free_gifts" text = "" } variant = { condition = yes prefix = "" text = "" } }
+        join = { name = dip.trade.goods separator = "" part = { source = dip.trade.offered optional = yes } part = { source = dip.trade.no_offer optional = yes } }
+        join = { name = dip.trade.consideration separator = "" part = { source = dip.trade.paid optional = yes } part = { source = dip.trade.received optional = yes } part = { source = dip.trade.no_receipt optional = yes } }
+        text = { name = dip.trade.description key_source = diplomacy.trade.draft.trade.description_key
+            token = { name = COUNTRY source = dip.trade.partner }
+            token = { name = TYPE source = dip.trade.type }
+            token = { name = SELL source = dip.trade.goods }
+            token = { name = BUY source = dip.trade.consideration }
+        }
+        format = { name = dip.trade.crude_oil.amount source = diplomacy.trade.draft.trade.crude_oil.amount precision = 2 rounding = truncate }
+        text = { name = dip.trade.crude_oil.text key = TRADE_DAY token = { name = VAL source = dip.trade.crude_oil.amount } }
+        format = { name = dip.trade.fuel.amount source = diplomacy.trade.draft.trade.fuel.amount precision = 2 rounding = truncate }
+        text = { name = dip.trade.fuel.text key = TRADE_DAY token = { name = VAL source = dip.trade.fuel.amount } }
+        format = { name = dip.trade.supplies.amount source = diplomacy.trade.draft.trade.supplies.amount precision = 2 rounding = truncate }
+        text = { name = dip.trade.supplies.text key = TRADE_DAY token = { name = VAL source = dip.trade.supplies.amount } }
+        format = { name = dip.trade.metal.amount source = diplomacy.trade.draft.trade.metal.amount precision = 2 rounding = truncate }
+        text = { name = dip.trade.metal.text key = TRADE_DAY token = { name = VAL source = dip.trade.metal.amount } }
+        format = { name = dip.trade.rare_materials.amount source = diplomacy.trade.draft.trade.rare_materials.amount precision = 2 rounding = truncate }
+        text = { name = dip.trade.rare_materials.text key = TRADE_DAY token = { name = VAL source = dip.trade.rare_materials.amount } }
+        format = { name = dip.trade.energy.amount source = diplomacy.trade.draft.trade.energy.amount precision = 2 rounding = truncate }
+        text = { name = dip.trade.energy.text key = TRADE_DAY token = { name = VAL source = dip.trade.energy.amount } }
+    }
+}

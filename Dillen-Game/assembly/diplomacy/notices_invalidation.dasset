@@ -1,0 +1,9 @@
+presentation_asset = {
+    name = dillen.assembly.diplomacy.notices_invalidation
+    kind = gui_invalidation_binding
+    properties = { event = context_changed subject = player }
+    content = {
+        reset = { target = notices.id type = string value = "0" }
+        reset = { target = notices.shown type = list }
+    }
+}

@@ -1,0 +1,30 @@
+presentation_asset = {
+    name = dillen.assembly.diplomacy.player_invalidation
+    kind = gui_invalidation_binding
+    properties = { event = context_changed subject = diplomacy_panel_player }
+    content = {
+        reset = { target = decisions.preview.open type = bool value = no }
+        reset = { target = decisions.preview.controls type = list }
+        erase = { target = decisions.preview.title }
+        erase = { target = decisions.preview.description }
+        reset = { target = dip.selected_id type = string value = "0" }
+        reset = { target = dip.selected_tag type = string value = "" }
+        reset = { target = dip.selection.initialized type = bool value = no }
+        reset = { target = dip.selection.player_tag type = string value = "" }
+        reset = { target = dip.filter.mode type = string value = all }
+        reset = { target = dip.filter.faction type = string value = "" }
+        reset = { target = dip.filter.continent type = string value = "" }
+        reset = { target = dip.country.scroll type = integer value = 0 }
+        reset = { target = dip.country.descending type = bool value = no }
+        reset = { target = dip.relation.scroll type = integer value = 0 }
+        reset = { target = dip.relation.choice type = string value = "0" }
+        reset = { target = dip.relation.subject type = string value = "0" }
+        reset = { target = dip.relation.by_name type = bool value = no }
+        reset = { target = dip.relation.name_descending type = bool value = no }
+        reset = { target = dip.relation.value_descending type = bool value = yes }
+        reset = { target = dip.info_tab type = bool value = yes }
+        reset = { target = dip.relations_tab type = bool value = no }
+        reset = { target = dip.goals_tab type = bool value = no }
+        reset = { target = dip.dialog.target_id type = string value = "0" }
+    }
+}

@@ -1,0 +1,81 @@
+presentation_asset = {
+    name = dillen.assembly.statistics.receipt_text
+    kind = gui_text_binding
+    content = {
+        format = { name = "swm.latest_convoy.year_text" source = "swm.latest_convoy.year" precision = 0 }
+        format = { name = "swm.latest_convoy.month_text" source = "swm.latest_convoy.month" precision = 0 }
+        format = { name = "swm.latest_convoy.day_text" source = "swm.latest_convoy.day" precision = 0 }
+        join = { name = "swm.latest_convoy.date" separator = "."
+            part = { source = "swm.latest_convoy.year_text" }
+            part = { source = "swm.latest_convoy.month_text" }
+            part = { source = "swm.latest_convoy.day_text" }
+        }
+        format = { name = "swm.latest_land.year_text" source = "swm.latest_land.year" precision = 0 }
+        format = { name = "swm.latest_land.month_text" source = "swm.latest_land.month" precision = 0 }
+        format = { name = "swm.latest_land.day_text" source = "swm.latest_land.day" precision = 0 }
+        join = { name = "swm.latest_land.date" separator = "."
+            part = { source = "swm.latest_land.year_text" }
+            part = { source = "swm.latest_land.month_text" }
+            part = { source = "swm.latest_land.day_text" }
+        }
+        text = { name = "swm.latest_convoy.victim_text" key_source = "swm.latest_convoy.victim" fallback_source = "swm.latest_convoy.victim" token_mode = first }
+        format = { name = "swm.latest_convoy.date_lead" source = "swm.latest_convoy.sequence" prefix_source = "swm.latest_convoy.date" suffix = " 单次结算：" variant = { condition = "yes" text = "" } }
+        format = { name = "swm.latest_convoy.ships_text" source = "swm.latest_convoy.ships" precision = 0 prefix = " 损失运输船 " suffix = " 艘、护航舰 " }
+        format = { name = "swm.latest_convoy.escorts_text" source = "swm.latest_convoy.escorts" precision = 0 suffix = " 艘。按袭击部队现属筛选。" }
+        format = { name = "swm.latest_convoy.zero_note" source = "swm.latest_convoy_zero_transport" notation = general integer_mode = precision precision = 8 prefix = "该次运输船 IC、货吨增量均为 " suffix = "。" }
+        format = { name = "swm.latest_convoy.impact_note" source = "swm.latest_convoy_impact" notation = general integer_mode = precision precision = 8 prefix = "该次团结度影响：" suffix = "。" }
+        join = { name = "swm.latest_convoy.base_text" separator = ""
+            part = { source = "swm.latest_convoy.date_lead" }
+            part = { source = "swm.latest_convoy.victim_text" }
+            part = { source = "swm.latest_convoy.ships_text" }
+            part = { source = "swm.latest_convoy.escorts_text" }
+            part = { source = "swm.latest_convoy.zero_note" optional = yes }
+            part = { source = "swm.latest_convoy.impact_note" optional = yes }
+        }
+        format = { name = "swm.latest_land.date_lead" source = "swm.latest_land.sequence" prefix = "最近结案 " suffix_source = "swm.latest_land.date" variant = { condition = "yes" text = "" } }
+        format = { name = "swm.latest_land.attacker_loss_text" source = "swm.latest_land.attacker_loss" notation = general integer_mode = precision precision = 8 prefix = "：全场攻方实损兵力 " suffix = "、守方 " }
+        format = { name = "swm.latest_land.defender_loss_text" source = "swm.latest_land.defender_loss" notation = general integer_mode = precision precision = 8 suffix = "。按参战部队现属筛选；非 IC 或人力。" }
+        join = { name = "swm.latest_land.base_text" separator = ""
+            part = { source = "swm.latest_land.date_lead" }
+            part = { source = "swm.latest_land.attacker_loss_text" }
+            part = { source = "swm.latest_land.defender_loss_text" }
+        }
+        format = { name = "swm.receipt_note" source = "swm.tab_index" prefix_source = "swm.latest_convoy.base_text" suffix_source = "swm.latest_land.base_text"
+            variant = { condition = "swm.tab_index == 0 && !swm.latest_convoy.available" prefix = "" suffix = "" text = "" }
+            variant = { condition = "swm.tab_index == 0" suffix = "" text = "" }
+            variant = { condition = "swm.tab_index == 2 && !swm.latest_land.available" prefix = "" suffix = "" text = "" }
+            variant = { condition = "swm.tab_index == 2" prefix = "" text = "" }
+            variant = { condition = "yes" prefix = "" suffix = "" text = "" }
+        }
+        format = { name = "swm.chart_note" source = "swm.tab_index"
+            variant = { condition = "!swm.text_ready.available" text = "世界数据不可用" }
+            variant = { condition = "swm.text_counts.opponents == 0" text = "暂无已确认对手" }
+            variant = { condition = "swm.text_counts.selected == 0" text = "未选择对手" }
+            variant = { condition = "yes" text = "缺少完整战损序列" }
+        }
+        format = { name = "swm.latest_convoy.ic_sample" source = "swm.latest_convoy_zero_transport" notation = general integer_mode = precision precision = 8 prefix = "单次：" suffix = " IC（非合计）" }
+        format = { name = "swm.latest_convoy.tons_sample" source = "swm.latest_convoy_zero_transport" notation = general integer_mode = precision precision = 8 prefix = "单次：" suffix = " 吨（非合计）" }
+        format = { name = "swm.chart_note.linechart_our_convoy_ic" source = "swm.tab_index" prefix_source = "swm.chart_note" suffix_source = "swm.latest_convoy.ic_sample"
+            variant = { condition = "!swm.text_latest_owned.available" suffix = "" text = "" }
+            variant = { condition = "!swm.latest_convoy.ic_sample.available" suffix = "" text = "" }
+            variant = { condition = "yes" prefix = "" text = "" }
+        }
+        join = { name = "swm.chart_note.linechart_our_enemy_ic" separator = "" part = { source = "swm.chart_note" } }
+        format = { name = "swm.chart_note.linechart_our_convoy_cargo" source = "swm.tab_index" prefix_source = "swm.chart_note" suffix_source = "swm.latest_convoy.tons_sample"
+            variant = { condition = "!swm.text_latest_owned.available" suffix = "" text = "" }
+            variant = { condition = "!swm.latest_convoy.tons_sample.available" suffix = "" text = "" }
+            variant = { condition = "yes" prefix = "" text = "" }
+        }
+        join = { name = "swm.chart_note.linechart_their_convoy_ic" separator = "" part = { source = "swm.chart_note" } }
+        join = { name = "swm.chart_note.linechart_their_enemy_ic" separator = "" part = { source = "swm.chart_note" } }
+        join = { name = "swm.chart_note.linechart_their_convoy_cargo" separator = "" part = { source = "swm.chart_note" } }
+        join = { name = "swm.chart_note.linechart_our_province" separator = "" part = { source = "swm.chart_note" } }
+        join = { name = "swm.chart_note.linechart_our_bombers" separator = "" part = { source = "swm.chart_note" } }
+        join = { name = "swm.chart_note.linechart_their_province" separator = "" part = { source = "swm.chart_note" } }
+        join = { name = "swm.chart_note.linechart_their_bombers" separator = "" part = { source = "swm.chart_note" } }
+        join = { name = "swm.chart_note.linechart_ic_loss_to_us" separator = "" part = { source = "swm.chart_note" } }
+        join = { name = "swm.chart_note.linechart_ic_loss_to_them" separator = "" part = { source = "swm.chart_note" } }
+        join = { name = "swm.chart_note.linechart_man_loss_to_us" separator = "" part = { source = "swm.chart_note" } }
+        join = { name = "swm.chart_note.linechart_man_loss_to_them" separator = "" part = { source = "swm.chart_note" } }
+    }
+}

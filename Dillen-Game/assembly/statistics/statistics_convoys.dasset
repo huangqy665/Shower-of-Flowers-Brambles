@@ -1,0 +1,25 @@
+presentation_asset = {
+    name = dillen.assembly.statistics.convoys
+    kind = gui_query_binding
+    properties = { subject_role = country }
+    queries = {
+        query = {
+            name = ledger.convoys subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip
+            scopes = {
+                scope = { root = subject name = subject }
+                scope = { root = collection name = route collection = { field = { source = component component = dillen.country.convoys name = routes context = subject } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = route } key = "value" value_kind = object } } key = "id" value_kind = integer } } op = gt right = 0 } } }
+            }
+            expression = { object = { field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = route } key = "value" value_kind = object } } key = "id" value_kind = integer } } } field = { name = origin value = { object_get = { object = { object_get = { object = { scope_value = route } key = "value" value_kind = object } } key = "origin" value_kind = reference reference_kind = entity reference_type = dillen.map.region } } } field = { name = destination value = { object_get = { object = { object_get = { object = { scope_value = route } key = "value" value_kind = object } } key = "destination" value_kind = reference reference_kind = entity reference_type = dillen.map.region } } } field = { name = ships value = { object_get = { object = { object_get = { object = { scope_value = route } key = "value" value_kind = object } } key = "ships" value_kind = integer } } } field = { name = escorts value = { object_get = { object = { object_get = { object = { scope_value = route } key = "value" value_kind = object } } key = "escorts" value_kind = integer } } } } }
+        }
+    }
+    content = {
+        projection = { query = ledger.convoys rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = origin path = origin }
+            field = { name = destination path = destination }
+            field = { name = ships path = ships }
+            field = { name = escorts path = escorts }
+        }
+
+    }
+}

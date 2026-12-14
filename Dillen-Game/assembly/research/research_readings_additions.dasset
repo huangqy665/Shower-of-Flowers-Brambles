@@ -1,0 +1,599 @@
+presentation_asset = { name = dillen.assembly.research.readings kind = gui_query_binding properties = { subject_role = player } queries = {
+query = { name = research.knowledge subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip  scopes = {
+        scope = { root = subject name = subject }
+        scope = { root = subject name = country }
+scope = { root = static_definition_type definition_type = dillen.technology.category_group name = category_group where = { or = {
+        predicate = { compare = { left = {
+        field = { source = static_definition name = source_key context = category_group } } op = eq right = "theoretical" } }
+        predicate = { compare = { left = {
+        field = { source = static_definition name = source_key context = category_group } } op = eq right = "practical" } } } } }
+scope = { root = collection name = category collection = {
+        field = { source = static_definition name = members context = category_group } } }
+scope = { root = collection name = knowledge_samples collection = { list = {
+        item = { object = {
+        field = { name = values value = { aggregate = {
+        scope = { root = named context = country } reduce = collect missing = skip value = { aggregate = {
+        scope = { root = named context = country where = { or = {
+        predicate = { compare = { left = { object_contains = { object = {
+        field = { source = component component = dillen.country.projects name = knowledge context = country } } key = { object_get = { object = { scope_value = category } key = value value_kind = string } } } } op = eq right = yes } }
+        predicate = { compare = { left = { object_contains = { object = { object_get = { object = {
+        field = { source = component component = dillen.country.political_leadership name = sharing context = country } } key = providers value_kind = object default = { object = {  } } } } key = { object_get = { object = { scope_value = category } key = value value_kind = string } } } } op = eq right = yes } } } } } reduce = require_one missing = fault value = { binary = { left = { aggregate = {
+        scope = { root = named context = country where = { not = {
+        predicate = { compare = { left = { object_contains = { object = { object_get = { object = {
+        field = { source = component component = dillen.country.political_leadership name = sharing context = country } } key = providers value_kind = object default = { object = {  } } } } key = { object_get = { object = { scope_value = category } key = value value_kind = string } } } } op = eq right = yes } } } } } reduce = sum missing = fault value = { object_get = { object = {
+        field = { source = component component = dillen.country.projects name = knowledge context = country } } key = { object_get = { object = { scope_value = category } key = value value_kind = string } } value_kind = decimal } } } } op = add right = { aggregate = {
+        scope = { root = collection name = provider_entry collection = { object_get = { object = {
+        field = { source = component component = dillen.country.political_leadership name = sharing context = country } } key = providers value_kind = object default = { object = {  } } } } where = { compare = { left = { object_get = { object = { scope_value = provider_entry } key = key value_kind = string } } op = eq right = { object_get = { object = { scope_value = category } key = value value_kind = string } } } } } reduce = sum missing = fault value = { aggregate = {
+        scope = { root = named context = country where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = provider_entry } key = value value_kind = object } } key = sender value_kind = reference reference_kind = entity reference_type = dillen.country } } op = ne right = { scope_value = country } } } } reduce = require_one missing = fault value = { binary = { left = { object_get = { object = {
+        field = { source = component component = dillen.country.projects name = knowledge context = country } } key = { object_get = { object = { scope_value = category } key = value value_kind = string } } value_kind = decimal default = 0.0 } } op = max right = { object_get = { object = {
+        field = { source = component component = dillen.country.projects name = knowledge target = { object_get = { object = { object_get = { object = { scope_value = provider_entry } key = value value_kind = object } } key = sender value_kind = reference reference_kind = entity reference_type = dillen.country } } } } key = { object_get = { object = { scope_value = category } key = value value_kind = string } } value_kind = decimal default = 0.0 } } } } } } } } } } } } } } } } } } } }
+scope = { root = collection name = knowledge_valid collection = { list = {
+        item = { object = {
+        field = { name = values value = { aggregate = {
+        scope = { root = collection name = known_sample collection = { object_get = { object = { object_get = { object = { scope_value = knowledge_samples } key = value value_kind = object } } key = values value_kind = list } } where = { compare = { left = { object_get = { object = { scope_value = known_sample } key = value value_kind = decimal } } op = gte right = 0.0 } } } reduce = collect missing = fault value = { object_get = { object = { scope_value = known_sample } key = value value_kind = decimal } } } } } } } } } }
+scope = { root = collection name = effective collection = { list = {
+        item = { object = {
+        field = { name = knowledge value = { aggregate = {
+        scope = { root = collection name = known_value collection = { object_get = { object = { object_get = { object = { scope_value = knowledge_valid } key = value value_kind = object } } key = values value_kind = list } } } reduce = sum missing = fault value = { object_get = { object = { scope_value = known_value } key = value value_kind = decimal } } } } }
+        field = { name = has_value value = { aggregate = {
+        scope = { root = collection name = boolean_1 collection = { list = {
+        item = no
+        item = yes } } where = { compare = { left = { object_get = { object = { scope_value = boolean_1 } key = key value_kind = integer } } op = eq right = { aggregate = {
+        scope = { root = named context = country where = { compare = { left = { aggregate = {
+        scope = { root = collection name = known_value collection = { object_get = { object = { object_get = { object = { scope_value = knowledge_valid } key = value value_kind = object } } key = values value_kind = list } } } reduce = count missing = fault } } op = gt right = 0 } } } reduce = count missing = fault } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = boolean_1 } key = value value_kind = boolean } } } } } } } } }
+where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = effective } key = value value_kind = object } } key = knowledge value_kind = decimal } } op = gte right = 0.0 } } } } expression = { object = {
+        field = { name = identity value = { object_get = { object = { scope_value = category } key = value value_kind = string } } }
+        field = { name = research.own_knowledge value = { object_get = {
+            object = { field = { source = component component = dillen.country.projects name = knowledge context = country } }
+            key = { object_get = { object = { scope_value = category } key = value value_kind = string } }
+            value_kind = decimal default = 0.0
+        } } }
+        field = { name = research.key value = { object_get = { object = { scope_value = category } key = value value_kind = string } } }
+        field = { name = research.group value = {
+        field = { source = static_definition name = source_key context = category_group } } }
+        field = { name = research.knowledge value = { object_get = { object = { object_get = { object = { scope_value = effective } key = value value_kind = object } } key = knowledge value_kind = decimal } } }
+        field = { name = research.skill_frame value = { binary = { left = 1 op = add right = { aggregate = {
+        scope = { root = collection name = choice_1 collection = { list = {
+        item = 0
+        item = { floor = { binary = { left = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = effective } key = value value_kind = object } } key = knowledge value_kind = decimal } } op = max right = 1.0 } } op = min right = 20.0 } } } } } where = { compare = { left = { object_get = { object = { scope_value = choice_1 } key = key value_kind = integer } } op = eq right = { aggregate = {
+        scope = { root = named context = country where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = effective } key = value value_kind = object } } key = knowledge value_kind = decimal } } op = gt right = 0.0 } } } reduce = count missing = fault } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = choice_1 } key = value value_kind = integer } } } } } } }
+        field = { name = research.has_value value = { object_get = { object = { object_get = { object = { scope_value = effective } key = value value_kind = object } } key = has_value value_kind = boolean } } }
+        field = { name = research.icon_prefix value = "icon_" }
+        field = { name = research.small_suffix value = "_small" }
+        field = { name = research.position_suffix value = "_position" } } } }
+query = {
+    name = research.card_inputs subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip
+    context_input = { name = open kind = boolean }
+    context_input = { name = folder kind = string }
+    context_input = { name = categories kind = list }
+    scopes = {
+        scope = { root = subject name = subject }
+        scope = { root = named context = subject where = { compare = { left = { input = open } op = eq right = yes } } }
+        scope = { root = collection name = stride collection = { list = {
+            item = { aggregate = { scope = { root = collection name = member collection = { input = categories } } reduce = count missing = fault } }
+        } } }
+        scope = { root = collection name = card collection = { aggregate = {
+            scope = { root = static_definition_type definition_type = dillen.technology.definition name = technology where = {
+                compare = { left = { field = { source = static_definition name = folder context = technology } } op = eq right = { input = folder } }
+            } }
+            reduce = collect missing = skip value = { object = {
+                field = { name = technology_key value = { field = { source = static_definition name = source_key context = technology } } }
+                field = { name = bonuses value = { field = { source = static_definition name = research_bonus_from context = technology } } }
+            } }
+        } } }
+        scope = { root = collection name = category collection = { input = categories } where = { exists = {
+            scope = { root = collection name = bonus_block collection = { object_get = {
+                object = { object_get = { object = { scope_value = card } key = value value_kind = object } }
+                key = bonuses value_kind = list
+            } } }
+            predicate = { compare = { left = { object_contains = {
+                object = { object_get = { object = { scope_value = bonus_block } key = value value_kind = object } }
+                key = { object_get = { object = { object_get = { object = { scope_value = category } key = value value_kind = object } } key = research.key value_kind = string } }
+            } } op = eq right = yes } }
+        } } }
+    }
+    expression = { object = {
+        field = { name = identity value = { binary = {
+            left = { binary = {
+                left = { object_get = { object = { scope_value = card } key = key value_kind = integer } }
+                op = mul right = { object_get = { object = { scope_value = stride } key = value value_kind = integer } }
+            } }
+            op = add right = { binary = { left = { object_get = { object = { scope_value = category } key = key value_kind = integer } } op = add right = 1 } }
+        } } }
+        field = { name = research.technology_key value = { object_get = { object = { object_get = { object = { scope_value = card } key = value value_kind = object } } key = technology_key value_kind = string } } }
+        field = { name = research.key value = { object_get = { object = { object_get = { object = { scope_value = category } key = value value_kind = object } } key = research.key value_kind = string } } }
+    } }
+}
+query = { name = research.inputs subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip context_input = { name = selected_key kind = string } scopes = {
+        scope = { root = subject name = subject }
+       
+        scope = { root = subject name = country }
+scope = { root = named context = country where = { compare = { left = {
+       
+        field = { source = component component = dillen.country.projects name = technology_initialized context = country } } op = eq right = yes } } }
+scope = { root = static_definition_type definition_type = dillen.technology.definition name = technology where = { compare = { left = {
+       
+        field = { source = static_definition name = source_key context = technology } } op = eq right = { input = selected_key } } } }
+scope = { root = collection name = bonus_block collection = {
+       
+        field = { source = static_definition name = research_bonus_from context = technology } } }
+scope = { root = collection name = category_bonus collection = { aggregate = {
+        scope = { root = collection name = bonus_field collection = { object_get = { object = { scope_value = bonus_block } key = value value_kind = object } } } reduce = collect missing = fault value = { object = {
+        field = { name = key value = { object_get = { object = { scope_value = bonus_field } key = key value_kind = string } } }
+        field = { name = weight value = { object_get = { object = { scope_value = bonus_field } key = value value_kind = decimal } } } } } } } }
+scope = { root = named context = country where = { compare = { left = { aggregate = { scope = { root = static_definition_type definition_type = dillen.technology.category_group name = input_group where = { and = { predicate = { or = { predicate = { compare = { left = { field = { source = static_definition name = source_key context = input_group } } op = eq right = "theoretical" } } predicate = { compare = { left = { field = { source = static_definition name = source_key context = input_group } } op = eq right = "practical" } } } } predicate = { compare = { left = { aggregate = { scope = { root = collection name = group_member collection = { field = { source = static_definition name = members context = input_group } } where = { compare = { left = { object_get = { object = { scope_value = group_member } key = value value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = category_bonus } key = value value_kind = object } } key = key value_kind = string } } } } } reduce = count missing = fault } } op = gt right = 0 } } } } } reduce = count missing = fault } } op = gt right = 0 } } }
+scope = { root = collection name = knowledge_samples collection = { list = {
+        item = { object = {
+        field = { name = values value = { aggregate = {
+        scope = { root = named context = country } reduce = collect missing = skip value = { aggregate = {
+        scope = { root = named context = country where = { or = {
+        predicate = { compare = { left = { object_contains = { object = {
+        field = { source = component component = dillen.country.projects name = knowledge context = country } } key = { object_get = { object = { object_get = { object = { scope_value = category_bonus } key = value value_kind = object } } key = key value_kind = string } } } } op = eq right = yes } }
+        predicate = { compare = { left = { object_contains = { object = { object_get = { object = {
+        field = { source = component component = dillen.country.political_leadership name = sharing context = country } } key = providers value_kind = object default = { object = {  } } } } key = { object_get = { object = { object_get = { object = { scope_value = category_bonus } key = value value_kind = object } } key = key value_kind = string } } } } op = eq right = yes } } } } } reduce = require_one missing = fault value = { binary = { left = { aggregate = {
+        scope = { root = named context = country where = { not = {
+        predicate = { compare = { left = { object_contains = { object = { object_get = { object = {
+        field = { source = component component = dillen.country.political_leadership name = sharing context = country } } key = providers value_kind = object default = { object = {  } } } } key = { object_get = { object = { object_get = { object = { scope_value = category_bonus } key = value value_kind = object } } key = key value_kind = string } } } } op = eq right = yes } } } } } reduce = sum missing = fault value = { object_get = { object = {
+        field = { source = component component = dillen.country.projects name = knowledge context = country } } key = { object_get = { object = { object_get = { object = { scope_value = category_bonus } key = value value_kind = object } } key = key value_kind = string } } value_kind = decimal } } } } op = add right = { aggregate = {
+        scope = { root = collection name = provider_entry collection = { object_get = { object = {
+        field = { source = component component = dillen.country.political_leadership name = sharing context = country } } key = providers value_kind = object default = { object = {  } } } } where = { compare = { left = { object_get = { object = { scope_value = provider_entry } key = key value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = category_bonus } key = value value_kind = object } } key = key value_kind = string } } } } } reduce = sum missing = fault value = { aggregate = {
+        scope = { root = named context = country where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = provider_entry } key = value value_kind = object } } key = sender value_kind = reference reference_kind = entity reference_type = dillen.country } } op = ne right = { scope_value = country } } } } reduce = require_one missing = fault value = { binary = { left = { object_get = { object = {
+        field = { source = component component = dillen.country.projects name = knowledge context = country } } key = { object_get = { object = { object_get = { object = { scope_value = category_bonus } key = value value_kind = object } } key = key value_kind = string } } value_kind = decimal default = 0.0 } } op = max right = { object_get = { object = {
+        field = { source = component component = dillen.country.projects name = knowledge target = { object_get = { object = { object_get = { object = { scope_value = provider_entry } key = value value_kind = object } } key = sender value_kind = reference reference_kind = entity reference_type = dillen.country } } } } key = { object_get = { object = { object_get = { object = { scope_value = category_bonus } key = value value_kind = object } } key = key value_kind = string } } value_kind = decimal default = 0.0 } } } } } } } } } } } } } } } } } } } }
+scope = { root = collection name = knowledge_valid collection = { list = {
+        item = { object = {
+        field = { name = values value = { aggregate = {
+        scope = { root = collection name = known_sample collection = { object_get = { object = { object_get = { object = { scope_value = knowledge_samples } key = value value_kind = object } } key = values value_kind = list } } where = { compare = { left = { object_get = { object = { scope_value = known_sample } key = value value_kind = decimal } } op = gte right = 0.0 } } } reduce = collect missing = fault value = { object_get = { object = { scope_value = known_sample } key = value value_kind = decimal } } } } } } } } } }
+scope = { root = collection name = effective collection = { list = {
+        item = { object = {
+        field = { name = knowledge value = { aggregate = {
+        scope = { root = collection name = known_value collection = { object_get = { object = { object_get = { object = { scope_value = knowledge_valid } key = value value_kind = object } } key = values value_kind = list } } } reduce = sum missing = fault value = { object_get = { object = { scope_value = known_value } key = value value_kind = decimal } } } } }
+        field = { name = has_value value = { aggregate = {
+        scope = { root = collection name = boolean_2 collection = { list = {
+        item = no
+        item = yes } } where = { compare = { left = { object_get = { object = { scope_value = boolean_2 } key = key value_kind = integer } } op = eq right = { aggregate = {
+        scope = { root = named context = country where = { compare = { left = { aggregate = {
+        scope = { root = collection name = known_value collection = { object_get = { object = { object_get = { object = { scope_value = knowledge_valid } key = value value_kind = object } } key = values value_kind = list } } } reduce = count missing = fault } } op = gt right = 0 } } } reduce = count missing = fault } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = boolean_2 } key = value value_kind = boolean } } } } }
+        field = { name = weight value = { object_get = { object = { object_get = { object = { scope_value = category_bonus } key = value value_kind = object } } key = weight value_kind = decimal } } } } } } } }
+scope = { root = named context = country where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = effective } key = value value_kind = object } } key = knowledge value_kind = decimal } } op = gte right = 0.0 } } }
+        scope = { root = collection name = input_identity_sum collection = { list = {
+        item = { object = {
+        field = { name = sum value = { binary = { left = { object_get = { object = { scope_value = bonus_block } key = key value_kind = integer } } op = add right = { object_get = { object = { scope_value = category_bonus } key = key value_kind = integer } } } } } } } } } }
+scope = { root = collection name = input_identity collection = { list = {
+        item = { object = {
+        field = { name = id value = { binary = { left = { binary = { left = { integer_quotient = { left = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = input_identity_sum } key = value value_kind = object } } key = sum value_kind = integer } } op = mul right = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = input_identity_sum } key = value value_kind = object } } key = sum value_kind = integer } } op = add right = 1 } } } } right = 2 } } op = add right = { object_get = { object = { scope_value = category_bonus } key = key value_kind = integer } } } } op = add right = 1 } } } } } } } } } expression = { object = {
+       
+        field = { name = identity value = { object_get = { object = { object_get = { object = { scope_value = input_identity } key = value value_kind = object } } key = id value_kind = integer } } }
+       
+        field = { name = research.key value = { object_get = { object = { object_get = { object = { scope_value = category_bonus } key = value value_kind = object } } key = key value_kind = string } } }
+       
+        field = { name = research.knowledge value = { object_get = { object = { object_get = { object = { scope_value = effective } key = value value_kind = object } } key = knowledge value_kind = decimal } } }
+       
+        field = { name = research.skill_frame value = { binary = { left = 1 op = add right = { aggregate = {
+       
+        scope = { root = collection name = choice_1 collection = { list = {
+       
+        item = 0
+       
+        item = { floor = { binary = { left = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = effective } key = value value_kind = object } } key = knowledge value_kind = decimal } } op = max right = 1.0 } } op = min right = 20.0 } } } } } where = { compare = { left = { object_get = { object = { scope_value = choice_1 } key = key value_kind = integer } } op = eq right = { aggregate = {
+       
+        scope = { root = named context = country where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = effective } key = value value_kind = object } } key = knowledge value_kind = decimal } } op = gt right = 0.0 } } } reduce = count missing = fault } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = choice_1 } key = value value_kind = integer } } } } } } }
+       
+        field = { name = research.weight value = { object_get = { object = { object_get = { object = { scope_value = effective } key = value value_kind = object } } key = weight value_kind = decimal } } }
+       
+        field = { name = research.has_value value = { object_get = { object = { object_get = { object = { scope_value = effective } key = value value_kind = object } } key = has_value value_kind = boolean } } }
+       
+        field = { name = research.icon_prefix value = "icon_" }
+       
+        field = { name = research.small_suffix value = "_small" } } } }
+query = { name = research.diplomacy_need subject = entity subject_type = dillen.country result = expression cardinality = zero_or_one missing = skip  scopes = {
+        scope = { root = subject name = subject }
+        scope = { root = subject name = country }
+scope = { root = static_definition definition_type = dillen.country.political_pools.rules definition = dillen.country.political_pools.native name = pools }
+scope = { root = collection name = need collection = { list = {
+        item = { object = {
+        field = { name = count value = { aggregate = {
+        scope = { root = named context = country name = pact steps = { relation = { type = dillen.diplomacy.faction_pact_actor direction = incoming } } where = { and = {
+        predicate = { compare = { left = {
+        field = { source = component component = dillen.diplomacy.faction_pact_state name = kind context = pact } } op = eq right = influence } }
+        predicate = { compare = { left = {
+        field = { source = component component = dillen.diplomacy.faction_pact_state name = ended_units context = pact } } op = eq right = -1 } } } } } reduce = count missing = fault } } }
+        field = { name = rate value = {
+        field = { source = static_definition name = diplomacy_rate_milli context = pools } } } } } } } }
+scope = { root = named context = country where = { and = {
+        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = need } key = value value_kind = object } } key = rate value_kind = integer } } op = gt right = 0 } }
+        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = need } key = value value_kind = object } } key = count value_kind = integer } } op = lte right = 9223372036854 } }
+        predicate = { or = {
+        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = need } key = value value_kind = object } } key = count value_kind = integer } } op = eq right = 0 } }
+        predicate = { compare = { left = {
+        field = { source = component component = dillen.diplomacy.faction_seat name = upkeep_due context = country } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = need } key = value value_kind = object } } key = count value_kind = integer } } } } } } } } } } expression = { integer_quotient = { left = { integer_quotient = { left = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = need } key = value value_kind = object } } key = count value_kind = integer } } op = mul right = 1000000 } } right = { object_get = { object = { object_get = { object = { scope_value = need } key = value value_kind = object } } key = rate value_kind = integer } } } } right = 10 } } }
+query = { name = research.research_need subject = entity subject_type = dillen.country result = expression cardinality = zero_or_one missing = skip  scopes = {
+        scope = { root = subject name = subject }
+        scope = { root = subject name = country } } expression = { binary = { left = { aggregate = {
+        scope = { root = collection name = project collection = {
+        field = { source = component component = dillen.country.projects name = research context = country } } } reduce = count missing = fault } } op = mul right = 100 } } }
+query = { name = research.captions subject = entity subject_type = dillen.country result = expression cardinality = zero_or_one missing = skip  scopes = {
+        scope = { root = subject name = subject }
+        scope = { root = subject name = country }
+scope = { root = named context = country where = { and = {
+        predicate = { compare = { left = { object_get = { object = {
+        field = { source = component component = dillen.country.political_leadership name = leadership context = country } } key = day value_kind = integer } } op = eq right = { integer_quotient = { left = { aggregate = {
+        scope = { root = component_owners type = dillen.world.clock name = clock } reduce = require_one missing = fault value = { calendar = { part = units units_per_day = {
+        field = { source = static_definition name = units_per_day target = {
+        field = { source = component component = dillen.world.clock name = calendar context = clock } } } } units_per_tick = {
+        field = { source = static_definition name = units_per_tick target = {
+        field = { source = component component = dillen.world.clock name = calendar context = clock } } } } month_lengths = {
+        field = { source = static_definition name = month_lengths target = {
+        field = { source = component component = dillen.world.clock name = calendar context = clock } } } } initialized = {
+        field = { source = component component = dillen.world.clock name = initialized context = clock } } origin_units = {
+        field = { source = component component = dillen.world.clock name = origin_units context = clock } } origin_tick = {
+        field = { source = component component = dillen.world.clock name = origin_tick context = clock } } } } } } right = { aggregate = {
+        scope = { root = component_owners type = dillen.world.clock name = clock } reduce = require_one missing = fault value = {
+        field = { source = static_definition name = units_per_day target = {
+        field = { source = component component = dillen.world.clock name = calendar context = clock } } } } } } } } } }
+        predicate = { compare = { left = { object_get = { object = {
+        field = { source = component component = dillen.country.political_leadership name = leadership context = country } } key = gross_status value_kind = string } } op = eq right = complete } }
+        predicate = { compare = { left = { object_get = { object = {
+        field = { source = component component = dillen.country.political_leadership name = leadership context = country } } key = gross_milli value_kind = integer } } op = gte right = 0 } }
+        predicate = { compare = { left = { object_get = { object = {
+        field = { source = component component = dillen.country.political_leadership name = leadership context = country } } key = gross_milli value_kind = integer } } op = lte right = 140737488355327 } } } } }
+scope = { root = collection name = caption collection = { list = {
+        item = { object = {
+        field = { name = gross value = { object_get = { object = {
+        field = { source = component component = dillen.country.political_leadership name = leadership context = country } } key = gross_milli value_kind = integer } } }
+        field = { name = count value = { aggregate = {
+        scope = { root = collection name = queue collection = {
+        field = { source = component component = dillen.country.projects name = research context = country } } } reduce = count missing = fault } } }
+        field = { name = share value = { object_get = { object = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.political_leadership name = allocation context = country } } key = slots value_kind = object } } key = research value_kind = object } } key = share_q15 value_kind = integer } } } } } } } }
+scope = { root = collection name = caption_amount collection = { list = {
+        item = { object = {
+        field = { name = allocated value = { integer_quotient = { left = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = caption } key = value value_kind = object } } key = gross value_kind = integer } } op = mul right = { object_get = { object = { object_get = { object = { scope_value = caption } key = value value_kind = object } } key = share value_kind = integer } } } } right = 32768 } } } } } } } } } expression = { object = {
+        field = { name = total value = { binary = { left = { integer_quotient = { left = { binary = { left = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = caption } key = value value_kind = object } } key = gross value_kind = integer } } op = mul right = 32768 } } op = add right = 163840 } } right = 327680 } } op = div right = 100.0 } } }
+        field = { name = maximum value = { binary = { left = { integer_quotient = { left = { binary = { left = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = caption } key = value value_kind = object } } key = gross value_kind = integer } } op = mul right = { object_get = { object = { object_get = { object = { scope_value = caption } key = value value_kind = object } } key = share value_kind = integer } } } } op = add right = 163840 } } right = 327680 } } op = div right = 100.0 } } }
+        field = { name = count value = { object_get = { object = { object_get = { object = { scope_value = caption } key = value value_kind = object } } key = count value_kind = integer } } }
+        field = { name = over value = { aggregate = {
+        scope = { root = collection name = boolean_3 collection = { list = {
+        item = no
+        item = yes } } where = { compare = { left = { object_get = { object = { scope_value = boolean_3 } key = key value_kind = integer } } op = eq right = { aggregate = {
+        scope = { root = named context = country where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = caption } key = value value_kind = object } } key = count value_kind = integer } } op = gt right = { integer_quotient = { left = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = caption_amount } key = value value_kind = object } } key = allocated value_kind = integer } } op = add right = 999 } } right = 1000 } } } } } reduce = count missing = fault } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = boolean_3 } key = value value_kind = boolean } } } } } } } }
+query = { name = research.card_metadata subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip context_input = { name = selected_key kind = string } context_input = { name = folder kind = string } context_input = { name = effects_scroll kind = integer minimum_number = 0 } context_input = { name = tree_scroll kind = integer minimum_number = 0 } scopes = {
+        scope = { root = subject name = subject }
+        scope = { root = subject name = country }
+scope = { root = named context = country where = { compare = { left = {
+        field = { source = component component = dillen.country.projects name = technology_initialized context = country } } op = eq right = yes } } }
+scope = { root = static_definition_type definition_type = dillen.technology.definition name = technology where = { compare = { left = { field = { source = static_definition name = folder context = technology } } op = eq right = { input = folder } } } }
+scope = { root = collection name = meta collection = { list = {
+        item = { object = {
+        field = { name = fields value = { definition_fields = { target = { scope_value = technology } numeric = preserve } } }
+        field = { name = level value = { object_get = { object = {
+        field = { source = component component = dillen.country.projects name = levels context = country } } key = {
+        field = { source = static_definition name = source_key context = technology } } value_kind = integer default = 0 } } } } } } } }
+scope = { root = collection name = meta_state collection = { list = {
+        item = { object = {
+        field = { name = single value = { aggregate = {
+        scope = { root = collection name = boolean_4 collection = { list = {
+        item = no
+        item = yes } } where = { compare = { left = { object_get = { object = { scope_value = boolean_4 } key = key value_kind = integer } } op = eq right = { aggregate = {
+        scope = { root = named context = country where = { or = {
+        predicate = { compare = { left = {
+        field = { source = static_definition name = max_level context = technology } } op = lte right = 1 } }
+        predicate = { compare = { left = {
+        field = { source = static_definition name = additional_offset context = technology } } op = eq right = 0 } } } } } reduce = count missing = fault } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = boolean_4 } key = value value_kind = boolean } } } } } } } } } }
+scope = { root = collection name = meta_levels collection = { list = {
+        item = { object = {
+        field = { name = display_level value = { aggregate = {
+        scope = { root = collection name = choice_5 collection = { list = {
+        item = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = meta } key = value value_kind = object } } key = level value_kind = integer } } op = add right = 1 } }
+        item = { object_get = { object = { object_get = { object = { scope_value = meta } key = value value_kind = object } } key = level value_kind = integer } } } } where = { compare = { left = { object_get = { object = { scope_value = choice_5 } key = key value_kind = integer } } op = eq right = { aggregate = {
+        scope = { root = named context = country where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = meta_state } key = value value_kind = object } } key = single value_kind = boolean } } op = eq right = yes } } } reduce = count missing = fault } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = choice_5 } key = value value_kind = integer } } } } }
+        field = { name = effects_level value = { aggregate = {
+        scope = { root = collection name = choice_6 collection = { list = {
+        item = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = meta } key = value value_kind = object } } key = level value_kind = integer } } op = add right = 1 } }
+        item = 1 } } where = { compare = { left = { object_get = { object = { scope_value = choice_6 } key = key value_kind = integer } } op = eq right = { aggregate = {
+        scope = { root = named context = country where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = meta_state } key = value value_kind = object } } key = single value_kind = boolean } } op = eq right = yes } } } reduce = count missing = fault } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = choice_6 } key = value value_kind = integer } } } } }
+        field = { name = next_level value = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = meta } key = value value_kind = object } } key = level value_kind = integer } } op = add right = 1 } } } } } } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = meta } key = value value_kind = object } } key = level value_kind = integer } } op = gte right = 0 } } } } expression = { object = {
+        field = { name = identity value = { scope_value = technology } }
+        field = { name = research.key value = {
+        field = { source = static_definition name = source_key context = technology } } }
+        field = { name = research.folder value = {
+        field = { source = static_definition name = folder context = technology } } }
+        field = { name = research.tag value = {
+        field = { source = component component = dillen.country.identity name = source_tag context = country } } }
+        field = { name = research.model_level value = { object_get = { object = { object_get = { object = { scope_value = meta_levels } key = value value_kind = object } } key = display_level value_kind = integer } } }
+        field = { name = research.effects_level value = { object_get = { object = { object_get = { object = { scope_value = meta_levels } key = value value_kind = object } } key = effects_level value_kind = integer } } }
+        field = { name = research.next_level value = { object_get = { object = { object_get = { object = { scope_value = meta_levels } key = value value_kind = object } } key = next_level value_kind = integer } } }
+        field = { name = research.single value = { object_get = { object = { object_get = { object = { scope_value = meta_state } key = value value_kind = object } } key = single value_kind = boolean } } }
+        field = { name = research.maximum_level value = {
+        field = { source = static_definition name = max_level context = technology } } }
+        field = { name = research.current_level value = { object_get = { object = { object_get = { object = { scope_value = meta } key = value value_kind = object } } key = level value_kind = integer } } }
+        field = { name = research.model_separator value = "_" }
+        field = { name = research.description_suffix value = "_desc" }
+        field = { name = research.short_suffix value = "_short" }
+        field = { name = research.position_suffix value = "_position" }
+        field = { name = research.photo_prefix value = "Dillen-Game/presentation/gfx/pictures/tech/" }
+        field = { name = research.photo_suffix value = ".tga" }
+        field = { name = research.icon_prefix value = "icon_" }
+        field = { name = research.small_suffix value = "_small" }
+        field = { name = research.completion_key value = { object_get = { object = { object_get = { object = { object_get = { object = { scope_value = meta } key = value value_kind = object } } key = fields value_kind = object } } key = on_completion value_kind = string default = "" } } }
+        field = { name = research.effects_scroll_next value = { aggregate = {
+        scope = { root = collection name = choice_7 collection = { list = {
+        item = 0
+        item = { input = effects_scroll } } } where = { compare = { left = { object_get = { object = { scope_value = choice_7 } key = key value_kind = integer } } op = eq right = { aggregate = {
+        scope = { root = named context = country where = { compare = { left = {
+        field = { source = static_definition name = source_key context = technology } } op = eq right = { input = selected_key } } } } reduce = count missing = fault } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = choice_7 } key = value value_kind = integer } } } } }
+        field = { name = research.tree_scroll_next value = { aggregate = {
+        scope = { root = collection name = choice_8 collection = { list = {
+        item = 0
+        item = { input = tree_scroll } } } where = { compare = { left = { object_get = { object = { scope_value = choice_8 } key = key value_kind = integer } } op = eq right = { aggregate = {
+        scope = { root = named context = country where = { compare = { left = {
+        field = { source = static_definition name = folder context = technology } } op = eq right = { input = folder } } } } reduce = count missing = fault } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = choice_8 } key = value value_kind = integer } } } } } } } }
+query = { name = research.detail_metadata subject = entity subject_type = dillen.country result = expression cardinality = zero_or_one missing = skip context_input = { name = selected_key kind = string } context_input = { name = folder kind = string } context_input = { name = effects_scroll kind = integer minimum_number = 0 } context_input = { name = tree_scroll kind = integer minimum_number = 0 } scopes = {
+        scope = { root = subject name = subject }
+        scope = { root = subject name = country }
+scope = { root = named context = country where = { compare = { left = {
+        field = { source = component component = dillen.country.projects name = technology_initialized context = country } } op = eq right = yes } } }
+scope = { root = static_definition_type definition_type = dillen.technology.definition name = technology }
+scope = { root = collection name = meta collection = { list = {
+        item = { object = {
+        field = { name = fields value = { definition_fields = { target = { scope_value = technology } numeric = preserve } } }
+        field = { name = level value = { object_get = { object = {
+        field = { source = component component = dillen.country.projects name = levels context = country } } key = {
+        field = { source = static_definition name = source_key context = technology } } value_kind = integer default = 0 } } } } } } } }
+scope = { root = collection name = meta_state collection = { list = {
+        item = { object = {
+        field = { name = single value = { aggregate = {
+        scope = { root = collection name = boolean_4 collection = { list = {
+        item = no
+        item = yes } } where = { compare = { left = { object_get = { object = { scope_value = boolean_4 } key = key value_kind = integer } } op = eq right = { aggregate = {
+        scope = { root = named context = country where = { or = {
+        predicate = { compare = { left = {
+        field = { source = static_definition name = max_level context = technology } } op = lte right = 1 } }
+        predicate = { compare = { left = {
+        field = { source = static_definition name = additional_offset context = technology } } op = eq right = 0 } } } } } reduce = count missing = fault } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = boolean_4 } key = value value_kind = boolean } } } } } } } } } }
+scope = { root = collection name = meta_levels collection = { list = {
+        item = { object = {
+        field = { name = display_level value = { aggregate = {
+        scope = { root = collection name = choice_5 collection = { list = {
+        item = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = meta } key = value value_kind = object } } key = level value_kind = integer } } op = add right = 1 } }
+        item = { object_get = { object = { object_get = { object = { scope_value = meta } key = value value_kind = object } } key = level value_kind = integer } } } } where = { compare = { left = { object_get = { object = { scope_value = choice_5 } key = key value_kind = integer } } op = eq right = { aggregate = {
+        scope = { root = named context = country where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = meta_state } key = value value_kind = object } } key = single value_kind = boolean } } op = eq right = yes } } } reduce = count missing = fault } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = choice_5 } key = value value_kind = integer } } } } }
+        field = { name = effects_level value = { aggregate = {
+        scope = { root = collection name = choice_6 collection = { list = {
+        item = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = meta } key = value value_kind = object } } key = level value_kind = integer } } op = add right = 1 } }
+        item = 1 } } where = { compare = { left = { object_get = { object = { scope_value = choice_6 } key = key value_kind = integer } } op = eq right = { aggregate = {
+        scope = { root = named context = country where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = meta_state } key = value value_kind = object } } key = single value_kind = boolean } } op = eq right = yes } } } reduce = count missing = fault } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = choice_6 } key = value value_kind = integer } } } } }
+        field = { name = next_level value = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = meta } key = value value_kind = object } } key = level value_kind = integer } } op = add right = 1 } } } } } } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = meta } key = value value_kind = object } } key = level value_kind = integer } } op = gte right = 0 } } }
+scope = { root = named context = country where = { compare = { left = {
+        field = { source = static_definition name = source_key context = technology } } op = eq right = { input = selected_key } } } } } expression = { object = {
+        field = { name = identity value = { scope_value = technology } }
+        field = { name = research.key value = {
+        field = { source = static_definition name = source_key context = technology } } }
+        field = { name = research.folder value = {
+        field = { source = static_definition name = folder context = technology } } }
+        field = { name = research.tag value = {
+        field = { source = component component = dillen.country.identity name = source_tag context = country } } }
+        field = { name = research.model_level value = { object_get = { object = { object_get = { object = { scope_value = meta_levels } key = value value_kind = object } } key = display_level value_kind = integer } } }
+        field = { name = research.effects_level value = { object_get = { object = { object_get = { object = { scope_value = meta_levels } key = value value_kind = object } } key = effects_level value_kind = integer } } }
+        field = { name = research.next_level value = { object_get = { object = { object_get = { object = { scope_value = meta_levels } key = value value_kind = object } } key = next_level value_kind = integer } } }
+        field = { name = research.single value = { object_get = { object = { object_get = { object = { scope_value = meta_state } key = value value_kind = object } } key = single value_kind = boolean } } }
+        field = { name = research.maximum_level value = {
+        field = { source = static_definition name = max_level context = technology } } }
+        field = { name = research.current_level value = { object_get = { object = { object_get = { object = { scope_value = meta } key = value value_kind = object } } key = level value_kind = integer } } }
+        field = { name = research.model_separator value = "_" }
+        field = { name = research.description_suffix value = "_desc" }
+        field = { name = research.short_suffix value = "_short" }
+        field = { name = research.position_suffix value = "_position" }
+        field = { name = research.photo_prefix value = "Dillen-Game/presentation/gfx/pictures/tech/" }
+        field = { name = research.photo_suffix value = ".tga" }
+        field = { name = research.icon_prefix value = "icon_" }
+        field = { name = research.small_suffix value = "_small" }
+        field = { name = research.completion_key value = { object_get = { object = { object_get = { object = { object_get = { object = { scope_value = meta } key = value value_kind = object } } key = fields value_kind = object } } key = on_completion value_kind = string default = "" } } }
+        field = { name = research.effects_scroll_next value = { aggregate = {
+        scope = { root = collection name = choice_9 collection = { list = {
+        item = 0
+        item = { input = effects_scroll } } } where = { compare = { left = { object_get = { object = { scope_value = choice_9 } key = key value_kind = integer } } op = eq right = { aggregate = {
+        scope = { root = named context = country where = { compare = { left = {
+        field = { source = static_definition name = source_key context = technology } } op = eq right = { input = selected_key } } } } reduce = count missing = fault } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = choice_9 } key = value value_kind = integer } } } } }
+        field = { name = research.tree_scroll_next value = { aggregate = {
+        scope = { root = collection name = choice_10 collection = { list = {
+        item = 0
+        item = { input = tree_scroll } } } where = { compare = { left = { object_get = { object = { scope_value = choice_10 } key = key value_kind = integer } } op = eq right = { aggregate = {
+        scope = { root = named context = country where = { compare = { left = {
+        field = { source = static_definition name = folder context = technology } } op = eq right = { input = folder } } } } reduce = count missing = fault } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = choice_10 } key = value value_kind = integer } } } } } } } }
+query = { name = research.queue_metadata subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip context_input = { name = selected_key kind = string } context_input = { name = folder kind = string } context_input = { name = effects_scroll kind = integer minimum_number = 0 } context_input = { name = tree_scroll kind = integer minimum_number = 0 } scopes = {
+        scope = { root = subject name = subject }
+        scope = { root = subject name = country }
+scope = { root = named context = country where = { compare = { left = {
+        field = { source = component component = dillen.country.projects name = technology_initialized context = country } } op = eq right = yes } } }
+scope = { root = collection name = queue_project collection = {
+        field = { source = component component = dillen.country.projects name = research context = country } } }
+scope = { root = static_definition_type definition_type = dillen.technology.definition name = technology where = { compare = { left = {
+        field = { source = static_definition name = source_key context = technology } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = queue_project } key = value value_kind = object } } key = key value_kind = string } } } } }
+scope = { root = collection name = meta collection = { list = {
+        item = { object = {
+        field = { name = fields value = { definition_fields = { target = { scope_value = technology } numeric = preserve } } }
+        field = { name = level value = { object_get = { object = {
+        field = { source = component component = dillen.country.projects name = levels context = country } } key = {
+        field = { source = static_definition name = source_key context = technology } } value_kind = integer default = 0 } } } } } } } }
+scope = { root = collection name = meta_state collection = { list = {
+        item = { object = {
+        field = { name = single value = { aggregate = {
+        scope = { root = collection name = boolean_4 collection = { list = {
+        item = no
+        item = yes } } where = { compare = { left = { object_get = { object = { scope_value = boolean_4 } key = key value_kind = integer } } op = eq right = { aggregate = {
+        scope = { root = named context = country where = { or = {
+        predicate = { compare = { left = {
+        field = { source = static_definition name = max_level context = technology } } op = lte right = 1 } }
+        predicate = { compare = { left = {
+        field = { source = static_definition name = additional_offset context = technology } } op = eq right = 0 } } } } } reduce = count missing = fault } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = boolean_4 } key = value value_kind = boolean } } } } } } } } } }
+scope = { root = collection name = meta_levels collection = { list = {
+        item = { object = {
+        field = { name = display_level value = { aggregate = {
+        scope = { root = collection name = choice_5 collection = { list = {
+        item = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = meta } key = value value_kind = object } } key = level value_kind = integer } } op = add right = 1 } }
+        item = { object_get = { object = { object_get = { object = { scope_value = meta } key = value value_kind = object } } key = level value_kind = integer } } } } where = { compare = { left = { object_get = { object = { scope_value = choice_5 } key = key value_kind = integer } } op = eq right = { aggregate = {
+        scope = { root = named context = country where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = meta_state } key = value value_kind = object } } key = single value_kind = boolean } } op = eq right = yes } } } reduce = count missing = fault } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = choice_5 } key = value value_kind = integer } } } } }
+        field = { name = effects_level value = { aggregate = {
+        scope = { root = collection name = choice_6 collection = { list = {
+        item = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = meta } key = value value_kind = object } } key = level value_kind = integer } } op = add right = 1 } }
+        item = 1 } } where = { compare = { left = { object_get = { object = { scope_value = choice_6 } key = key value_kind = integer } } op = eq right = { aggregate = {
+        scope = { root = named context = country where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = meta_state } key = value value_kind = object } } key = single value_kind = boolean } } op = eq right = yes } } } reduce = count missing = fault } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = choice_6 } key = value value_kind = integer } } } } }
+        field = { name = next_level value = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = meta } key = value value_kind = object } } key = level value_kind = integer } } op = add right = 1 } } } } } } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = meta } key = value value_kind = object } } key = level value_kind = integer } } op = gte right = 0 } } } } expression = { object = {
+        field = { name = identity value = { object_get = { object = { object_get = { object = { scope_value = queue_project } key = value value_kind = object } } key = id value_kind = integer } } }
+        field = { name = research.key value = {
+        field = { source = static_definition name = source_key context = technology } } }
+        field = { name = research.folder value = {
+        field = { source = static_definition name = folder context = technology } } }
+        field = { name = research.tag value = {
+        field = { source = component component = dillen.country.identity name = source_tag context = country } } }
+        field = { name = research.model_level value = { object_get = { object = { object_get = { object = { scope_value = meta_levels } key = value value_kind = object } } key = display_level value_kind = integer } } }
+        field = { name = research.effects_level value = { object_get = { object = { object_get = { object = { scope_value = meta_levels } key = value value_kind = object } } key = effects_level value_kind = integer } } }
+        field = { name = research.next_level value = { object_get = { object = { object_get = { object = { scope_value = meta_levels } key = value value_kind = object } } key = next_level value_kind = integer } } }
+        field = { name = research.single value = { object_get = { object = { object_get = { object = { scope_value = meta_state } key = value value_kind = object } } key = single value_kind = boolean } } }
+        field = { name = research.maximum_level value = {
+        field = { source = static_definition name = max_level context = technology } } }
+        field = { name = research.current_level value = { object_get = { object = { object_get = { object = { scope_value = meta } key = value value_kind = object } } key = level value_kind = integer } } }
+        field = { name = research.model_separator value = "_" }
+        field = { name = research.description_suffix value = "_desc" }
+        field = { name = research.short_suffix value = "_short" }
+        field = { name = research.position_suffix value = "_position" }
+        field = { name = research.photo_prefix value = "Dillen-Game/presentation/gfx/pictures/tech/" }
+        field = { name = research.photo_suffix value = ".tga" }
+        field = { name = research.icon_prefix value = "icon_" }
+        field = { name = research.small_suffix value = "_small" }
+        field = { name = research.completion_key value = { object_get = { object = { object_get = { object = { object_get = { object = { scope_value = meta } key = value value_kind = object } } key = fields value_kind = object } } key = on_completion value_kind = string default = "" } } }
+        field = { name = research.effects_scroll_next value = { aggregate = {
+        scope = { root = collection name = choice_11 collection = { list = {
+        item = 0
+        item = { input = effects_scroll } } } where = { compare = { left = { object_get = { object = { scope_value = choice_11 } key = key value_kind = integer } } op = eq right = { aggregate = {
+        scope = { root = named context = country where = { compare = { left = {
+        field = { source = static_definition name = source_key context = technology } } op = eq right = { input = selected_key } } } } reduce = count missing = fault } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = choice_11 } key = value value_kind = integer } } } } }
+        field = { name = research.tree_scroll_next value = { aggregate = {
+        scope = { root = collection name = choice_12 collection = { list = {
+        item = 0
+        item = { input = tree_scroll } } } where = { compare = { left = { object_get = { object = { scope_value = choice_12 } key = key value_kind = integer } } op = eq right = { aggregate = {
+        scope = { root = named context = country where = { compare = { left = {
+        field = { source = static_definition name = folder context = technology } } op = eq right = { input = folder } } } } reduce = count missing = fault } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = choice_12 } key = value value_kind = integer } } } } }
+        field = { name = research.queue_order value = { object_get = { object = { scope_value = queue_project } key = key value_kind = integer } } } } } }
+query = { name = research.folders subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip  scopes = {
+        scope = { root = subject name = subject }
+        scope = { root = subject name = country }
+scope = { root = static_definition_type definition_type = dillen.technology.category_group name = group where = { compare = { left = {
+        field = { source = static_definition name = source_key context = group } } op = eq right = folders } } }
+scope = { root = collection name = folder collection = {
+        field = { source = static_definition name = members context = group } } } } expression = { object = {
+        field = { name = identity value = { object_get = { object = { scope_value = folder } key = value value_kind = string } } }
+        field = { name = research.folder value = { object_get = { object = { scope_value = folder } key = value value_kind = string } } } } } }
+} content = {
+projection = { query = research.captions
+    field = { name = total path = total }
+    field = { name = maximum path = maximum }
+    field = { name = count path = count }
+    field = { name = over path = over }
+}
+projection = { query = research.detail_metadata
+    field = { name = identity path = identity }
+    field = { name = research.key path = research.key }
+    field = { name = research.folder path = research.folder }
+    field = { name = research.tag path = research.tag }
+    field = { name = research.model_level path = research.model_level }
+    field = { name = research.effects_level path = research.effects_level }
+    field = { name = research.next_level path = research.next_level }
+    field = { name = research.single path = research.single }
+    field = { name = research.maximum_level path = research.maximum_level }
+    field = { name = research.current_level path = research.current_level }
+    field = { name = research.model_separator path = research.model_separator }
+    field = { name = research.description_suffix path = research.description_suffix }
+    field = { name = research.short_suffix path = research.short_suffix }
+    field = { name = research.position_suffix path = research.position_suffix }
+    field = { name = research.photo_prefix path = research.photo_prefix }
+    field = { name = research.photo_suffix path = research.photo_suffix }
+    field = { name = research.icon_prefix path = research.icon_prefix }
+    field = { name = research.small_suffix path = research.small_suffix }
+    field = { name = research.completion_key path = research.completion_key }
+    field = { name = research.effects_scroll_next path = research.effects_scroll_next }
+    field = { name = research.tree_scroll_next path = research.tree_scroll_next }
+}
+input = { query = research.card_inputs name = open data = research.open }
+input = { query = research.card_inputs name = folder data = research.folder }
+input = { query = research.card_inputs name = categories list = research.knowledge }
+input = { query = research.inputs name = selected_key data = research.selected_key }
+input = { query = research.card_metadata name = selected_key data = research.selected_key }
+input = { query = research.card_metadata name = folder data = research.folder }
+input = { query = research.card_metadata name = effects_scroll data = research.effects_scroll }
+input = { query = research.card_metadata name = tree_scroll data = research.tree_scroll }
+input = { query = research.detail_metadata name = selected_key data = research.selected_key }
+input = { query = research.detail_metadata name = folder data = research.folder }
+input = { query = research.detail_metadata name = effects_scroll data = research.effects_scroll }
+input = { query = research.detail_metadata name = tree_scroll data = research.tree_scroll }
+input = { query = research.queue_metadata name = selected_key data = research.selected_key }
+input = { query = research.queue_metadata name = folder data = research.folder }
+input = { query = research.queue_metadata name = effects_scroll data = research.effects_scroll }
+input = { query = research.queue_metadata name = tree_scroll data = research.tree_scroll }
+projection = { query = research.knowledge rows = results row_key = identity
+        field = { name = research.own_knowledge path = research.own_knowledge }
+        field = { name = research.key path = research.key }
+        field = { name = research.group path = research.group }
+        field = { name = research.knowledge path = research.knowledge }
+        field = { name = research.skill_frame path = research.skill_frame }
+        field = { name = research.has_value path = research.has_value }
+        field = { name = research.icon_prefix path = research.icon_prefix }
+        field = { name = research.small_suffix path = research.small_suffix }
+        field = { name = research.position_suffix path = research.position_suffix } }
+projection = { query = research.card_inputs rows = results row_key = identity
+        field = { name = research.technology_key path = research.technology_key }
+        field = { name = research.key path = research.key } }
+projection = { query = research.inputs rows = results row_key = identity
+        field = { name = research.key path = research.key }
+        field = { name = research.knowledge path = research.knowledge }
+        field = { name = research.skill_frame path = research.skill_frame }
+        field = { name = research.weight path = research.weight }
+        field = { name = research.has_value path = research.has_value }
+        field = { name = research.icon_prefix path = research.icon_prefix }
+        field = { name = research.small_suffix path = research.small_suffix } }
+projection = { query = research.card_metadata rows = results row_key = identity
+        field = { name = research.key path = research.key }
+        field = { name = research.folder path = research.folder }
+        field = { name = research.tag path = research.tag }
+        field = { name = research.model_level path = research.model_level }
+        field = { name = research.effects_level path = research.effects_level }
+        field = { name = research.next_level path = research.next_level }
+        field = { name = research.single path = research.single }
+        field = { name = research.maximum_level path = research.maximum_level }
+        field = { name = research.current_level path = research.current_level }
+        field = { name = research.model_separator path = research.model_separator }
+        field = { name = research.description_suffix path = research.description_suffix }
+        field = { name = research.short_suffix path = research.short_suffix }
+        field = { name = research.position_suffix path = research.position_suffix }
+        field = { name = research.photo_prefix path = research.photo_prefix }
+        field = { name = research.photo_suffix path = research.photo_suffix }
+        field = { name = research.icon_prefix path = research.icon_prefix }
+        field = { name = research.small_suffix path = research.small_suffix }
+        field = { name = research.completion_key path = research.completion_key }
+        field = { name = research.effects_scroll_next path = research.effects_scroll_next }
+        field = { name = research.tree_scroll_next path = research.tree_scroll_next } }
+projection = { query = research.queue_metadata rows = results row_key = identity
+        field = { name = research.key path = research.key }
+        field = { name = research.folder path = research.folder }
+        field = { name = research.tag path = research.tag }
+        field = { name = research.model_level path = research.model_level }
+        field = { name = research.effects_level path = research.effects_level }
+        field = { name = research.next_level path = research.next_level }
+        field = { name = research.single path = research.single }
+        field = { name = research.maximum_level path = research.maximum_level }
+        field = { name = research.current_level path = research.current_level }
+        field = { name = research.model_separator path = research.model_separator }
+        field = { name = research.description_suffix path = research.description_suffix }
+        field = { name = research.short_suffix path = research.short_suffix }
+        field = { name = research.position_suffix path = research.position_suffix }
+        field = { name = research.photo_prefix path = research.photo_prefix }
+        field = { name = research.photo_suffix path = research.photo_suffix }
+        field = { name = research.icon_prefix path = research.icon_prefix }
+        field = { name = research.small_suffix path = research.small_suffix }
+        field = { name = research.completion_key path = research.completion_key }
+        field = { name = research.effects_scroll_next path = research.effects_scroll_next }
+        field = { name = research.tree_scroll_next path = research.tree_scroll_next }
+        field = { name = research.queue_order path = research.queue_order } }
+projection = { query = research.folders rows = results row_key = identity
+        field = { name = research.folder path = research.folder } }
+} }

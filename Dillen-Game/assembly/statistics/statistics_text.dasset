@@ -1,0 +1,670 @@
+presentation_asset = {
+    name = dillen.assembly.statistics.text
+    kind = gui_text_binding
+    content = {
+        text = { name = "ledger.title" key_source = "ledger.title_key" token_mode = first }
+        text = { name = "text" list = "ledger.countries" key_source = "country" fallback_source = "country" token_mode = first }
+        text = { name = "faction.text" list = "ledger.factions" key_source = "faction.faction" fallback_source = "faction.faction" token_mode = first }
+        text = { name = "controller.text" list = "ledger.vp_controllers" key_source = "controller.controller" fallback_source = "controller.controller" token_mode = first }
+        text = { name = "text" list = "ledger.vp_factions" key_source = "faction" fallback_source = "faction" token_mode = first }
+        text = { name = "text" list = "ledger.force_countries" key_source = "country" fallback_source = "country" token_mode = first }
+        text = { name = "text" list = "ledger.strategic_resources" key_source = "key" fallback_source = "key" token_mode = first }
+        text = { name = "text" list = "ledger.columns" key_source = "key" token_mode = first }
+        text = { name = "type_text" list = "theatre.forces" key_source = "type" fallback_source = "type" token_mode = first }
+        text = { name = "text" list = "ledger.flow.crude_oil" key_source = "category" fallback_source = "category" token_mode = first }
+        text = { name = "text" list = "ledger.flow.converted_to" key_source = "category" fallback_source = "category" token_mode = first }
+        text = { name = "text" list = "ledger.flow.converted_from" key_source = "category" fallback_source = "category" token_mode = first }
+        text = { name = "unit_type.text" list = "ledger.unit_types.13" key_source = "unit_type.type" fallback_source = "unit_type.type" token_mode = first }
+        text = { name = "unit_type.text" list = "ledger.unit_types.14" key_source = "unit_type.type" fallback_source = "unit_type.type" token_mode = first }
+        text = { name = "unit_type.text" list = "ledger.unit_types.15" key_source = "unit_type.type" fallback_source = "unit_type.type" token_mode = first }
+        text = { name = "trait1.text" list = "ledger.commanders.19.trait1" key_source = "trait1.trait" fallback_source = "trait1.trait" token_mode = first }
+        text = { name = "trait2.text" list = "ledger.commanders.19.trait2" key_source = "trait2.trait" fallback_source = "trait2.trait" token_mode = first }
+        text = { name = "trait3.text" list = "ledger.commanders.19.trait3" key_source = "trait3.trait" fallback_source = "trait3.trait" token_mode = first }
+        text = { name = "trait4.text" list = "ledger.commanders.19.trait4" key_source = "trait4.trait" fallback_source = "trait4.trait" token_mode = first }
+        text = { name = "trait1.text" list = "ledger.commanders.20.trait1" key_source = "trait1.trait" fallback_source = "trait1.trait" token_mode = first }
+        text = { name = "trait2.text" list = "ledger.commanders.20.trait2" key_source = "trait2.trait" fallback_source = "trait2.trait" token_mode = first }
+        text = { name = "trait3.text" list = "ledger.commanders.20.trait3" key_source = "trait3.trait" fallback_source = "trait3.trait" token_mode = first }
+        text = { name = "trait4.text" list = "ledger.commanders.20.trait4" key_source = "trait4.trait" fallback_source = "trait4.trait" token_mode = first }
+        text = { name = "trait1.text" list = "ledger.commanders.21.trait1" key_source = "trait1.trait" fallback_source = "trait1.trait" token_mode = first }
+        text = { name = "trait2.text" list = "ledger.commanders.21.trait2" key_source = "trait2.trait" fallback_source = "trait2.trait" token_mode = first }
+        text = { name = "trait3.text" list = "ledger.commanders.21.trait3" key_source = "trait3.trait" fallback_source = "trait3.trait" token_mode = first }
+        text = { name = "trait4.text" list = "ledger.commanders.21.trait4" key_source = "trait4.trait" fallback_source = "trait4.trait" token_mode = first }
+        text = { name = "label_text" list = "ledger.pie.all.count" key_source = "label" fallback_source = "label" token_mode = first }
+        text = { name = "label_text" list = "ledger.pie.types.count" key_source = "label" fallback_source = "label" token_mode = first }
+        text = { name = "label_text" list = "ledger.pie.all.supply_consumption" key_source = "label" fallback_source = "label" token_mode = first }
+        text = { name = "label_text" list = "ledger.pie.types.supply_consumption" key_source = "label" fallback_source = "label" token_mode = first }
+        text = { name = "label_text" list = "ledger.pie.all.fuel_consumption" key_source = "label" fallback_source = "label" token_mode = first }
+        text = { name = "label_text" list = "ledger.pie.types.fuel_consumption" key_source = "label" fallback_source = "label" token_mode = first }
+        text = { name = "label_text" list = "ledger.pie.all.reinforcement" key_source = "label" fallback_source = "label" token_mode = first }
+        text = { name = "label_text" list = "ledger.pie.types.reinforcement" key_source = "label" fallback_source = "label" token_mode = first }
+        text = { name = "full_text" list = "ledger.columns.2" key_source = "key" token_mode = first }
+        format = { name = "short_key" list = "ledger.columns.2" source = "text_selector" prefix_source = "key" suffix = "_short"
+            variant = { condition = "yes" text = "" }
+        }
+        text = { name = "short_text" list = "ledger.columns.2" key_source = "short_key" token_mode = first key_echo_missing = yes }
+        format = { name = "text" list = "ledger.columns.2" source = "text_selector" prefix_source = "short_text" suffix_source = "full_text"
+            variant = { condition = "!short_text.available" prefix = "" text = "" }
+            variant = { condition = "short_text == ''" prefix = "" text = "" }
+            variant = { condition = "yes" suffix = "" text = "" }
+        }
+        text = { name = "full_text" list = "ledger.columns.3" key_source = "key" token_mode = first }
+        format = { name = "short_key" list = "ledger.columns.3" source = "text_selector" prefix_source = "key" suffix = "_short"
+            variant = { condition = "yes" text = "" }
+        }
+        text = { name = "short_text" list = "ledger.columns.3" key_source = "short_key" token_mode = first key_echo_missing = yes }
+        format = { name = "text" list = "ledger.columns.3" source = "text_selector" prefix_source = "short_text" suffix_source = "full_text"
+            variant = { condition = "!short_text.available" prefix = "" text = "" }
+            variant = { condition = "short_text == ''" prefix = "" text = "" }
+            variant = { condition = "yes" suffix = "" text = "" }
+        }
+        text = { name = "full_text" list = "ledger.columns.4" key_source = "key" token_mode = first }
+        format = { name = "short_key" list = "ledger.columns.4" source = "text_selector" prefix_source = "key" suffix = "_short"
+            variant = { condition = "yes" text = "" }
+        }
+        text = { name = "short_text" list = "ledger.columns.4" key_source = "short_key" token_mode = first key_echo_missing = yes }
+        format = { name = "text" list = "ledger.columns.4" source = "text_selector" prefix_source = "short_text" suffix_source = "full_text"
+            variant = { condition = "!short_text.available" prefix = "" text = "" }
+            variant = { condition = "short_text == ''" prefix = "" text = "" }
+            variant = { condition = "yes" suffix = "" text = "" }
+        }
+        text = { name = "division.display_label" list = "ledger.unit_ancestor.13.division" key_source = "division.display_key" fallback_source = "division.display_key" token_mode = first }
+        format = { name = "division.name" list = "ledger.unit_ancestor.13.division" source = "division.has_name" prefix_source = "division.raw_name" suffix_source = "division.display_label"
+            variant = { condition = "division.has_name == 1" suffix = "" text = "" }
+            variant = { condition = "yes" prefix = "" text = "" }
+        }
+        text = { name = "corps.display_label" list = "ledger.unit_ancestor.13.corps" key_source = "corps.display_key" fallback_source = "corps.display_key" token_mode = first }
+        format = { name = "corps.name" list = "ledger.unit_ancestor.13.corps" source = "corps.has_name" prefix_source = "corps.raw_name" suffix_source = "corps.display_label"
+            variant = { condition = "corps.has_name == 1" suffix = "" text = "" }
+            variant = { condition = "yes" prefix = "" text = "" }
+        }
+        text = { name = "army.display_label" list = "ledger.unit_ancestor.13.army" key_source = "army.display_key" fallback_source = "army.display_key" token_mode = first }
+        format = { name = "army.name" list = "ledger.unit_ancestor.13.army" source = "army.has_name" prefix_source = "army.raw_name" suffix_source = "army.display_label"
+            variant = { condition = "army.has_name == 1" suffix = "" text = "" }
+            variant = { condition = "yes" prefix = "" text = "" }
+        }
+        text = { name = "armygroup.display_label" list = "ledger.unit_ancestor.13.armygroup" key_source = "armygroup.display_key" fallback_source = "armygroup.display_key" token_mode = first }
+        format = { name = "armygroup.name" list = "ledger.unit_ancestor.13.armygroup" source = "armygroup.has_name" prefix_source = "armygroup.raw_name" suffix_source = "armygroup.display_label"
+            variant = { condition = "armygroup.has_name == 1" suffix = "" text = "" }
+            variant = { condition = "yes" prefix = "" text = "" }
+        }
+        text = { name = "theatre.display_label" list = "ledger.unit_ancestor.13.theatre" key_source = "theatre.display_key" fallback_source = "theatre.display_key" token_mode = first }
+        format = { name = "theatre.name" list = "ledger.unit_ancestor.13.theatre" source = "theatre.has_name" prefix_source = "theatre.raw_name" suffix_source = "theatre.display_label"
+            variant = { condition = "theatre.has_name == 1" suffix = "" text = "" }
+            variant = { condition = "yes" prefix = "" text = "" }
+        }
+        text = { name = "navy.display_label" list = "ledger.unit_ancestor.14.navy" key_source = "navy.display_key" fallback_source = "navy.display_key" token_mode = first }
+        format = { name = "navy.name" list = "ledger.unit_ancestor.14.navy" source = "navy.has_name" prefix_source = "navy.raw_name" suffix_source = "navy.display_label"
+            variant = { condition = "navy.has_name == 1" suffix = "" text = "" }
+            variant = { condition = "yes" prefix = "" text = "" }
+        }
+        text = { name = "air.display_label" list = "ledger.unit_ancestor.15.air" key_source = "air.display_key" fallback_source = "air.display_key" token_mode = first }
+        format = { name = "air.name" list = "ledger.unit_ancestor.15.air" source = "air.has_name" prefix_source = "air.raw_name" suffix_source = "air.display_label"
+            variant = { condition = "air.has_name == 1" suffix = "" text = "" }
+            variant = { condition = "yes" prefix = "" text = "" }
+        }
+        text = { name = "display_label" list = "my_theatres" key_source = "display_key" token_mode = first }
+        format = { name = "theatre.display_name" list = "my_theatres" source = "has_name" prefix_source = "raw_name" suffix_source = "display_label"
+            variant = { condition = "has_name == 1" suffix = "" text = "" }
+            variant = { condition = "yes" prefix = "" text = "" }
+        }
+        text = { name = "display_label" list = "allied_theatres" key_source = "display_key" token_mode = first }
+        format = { name = "theatre.display_name" list = "allied_theatres" source = "has_name" prefix_source = "raw_name" suffix_source = "display_label"
+            variant = { condition = "has_name == 1" suffix = "" text = "" }
+            variant = { condition = "yes" prefix = "" text = "" }
+        }
+        text = { name = "display_label" list = "theatre.oob" key_source = "display_key" fallback_source = "display_key" token_mode = first }
+        format = { name = "theatre.formation" list = "theatre.oob" source = "has_name" prefix_source = "raw_name" suffix_source = "display_label"
+            variant = { condition = "has_name == 1" suffix = "" text = "" }
+            variant = { condition = "yes" prefix = "" text = "" }
+        }
+        text = { name = "assignment.display_label" list = "ledger.commanders.19.assignment" key_source = "assignment.display_key" fallback_source = "assignment.display_key" token_mode = first }
+        format = { name = "assignment.name" list = "ledger.commanders.19.assignment" source = "assignment.has_name" prefix_source = "assignment.raw_name" suffix_source = "assignment.display_label"
+            variant = { condition = "assignment.has_name == 1" suffix = "" text = "" }
+            variant = { condition = "yes" prefix = "" text = "" }
+        }
+        text = { name = "assignment.display_label" list = "ledger.commanders.20.assignment" key_source = "assignment.display_key" fallback_source = "assignment.display_key" token_mode = first }
+        format = { name = "assignment.name" list = "ledger.commanders.20.assignment" source = "assignment.has_name" prefix_source = "assignment.raw_name" suffix_source = "assignment.display_label"
+            variant = { condition = "assignment.has_name == 1" suffix = "" text = "" }
+            variant = { condition = "yes" prefix = "" text = "" }
+        }
+        text = { name = "assignment.display_label" list = "ledger.commanders.21.assignment" key_source = "assignment.display_key" fallback_source = "assignment.display_key" token_mode = first }
+        format = { name = "assignment.name" list = "ledger.commanders.21.assignment" source = "assignment.has_name" prefix_source = "assignment.raw_name" suffix_source = "assignment.display_label"
+            variant = { condition = "assignment.has_name == 1" suffix = "" text = "" }
+            variant = { condition = "yes" prefix = "" text = "" }
+        }
+        format = { name = "province_key" list = "ledger.vp_provinces" source = "province" precision = 0 prefix = "PROV" }
+        text = { name = "province_localized" list = "ledger.vp_provinces" key_source = "province_key" token_mode = first key_echo_missing = yes }
+        format = { name = "text" list = "ledger.vp_provinces" source = "province" precision = 0 prefix_source = "province_localized"
+            variant = { condition = "!province_localized.available" prefix = "" }
+            variant = { condition = "province_localized == ''" prefix = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        format = { name = "province_key" list = "ledger.provinces" source = "province" precision = 0 prefix = "PROV" }
+        text = { name = "province_localized" list = "ledger.provinces" key_source = "province_key" token_mode = first key_echo_missing = yes }
+        format = { name = "text" list = "ledger.provinces" source = "province" precision = 0 prefix_source = "province_localized"
+            variant = { condition = "!province_localized.available" prefix = "" }
+            variant = { condition = "province_localized == ''" prefix = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        format = { name = "province_key" list = "ledger.resource_provinces" source = "province" precision = 0 prefix = "PROV" }
+        text = { name = "province_localized" list = "ledger.resource_provinces" key_source = "province_key" token_mode = first key_echo_missing = yes }
+        format = { name = "text" list = "ledger.resource_provinces" source = "province" precision = 0 prefix_source = "province_localized"
+            variant = { condition = "!province_localized.available" prefix = "" }
+            variant = { condition = "province_localized == ''" prefix = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        format = { name = "location.province_key" list = "ledger.unit_location.13" source = "location.province" precision = 0 prefix = "PROV" }
+        text = { name = "location.province_localized" list = "ledger.unit_location.13" key_source = "location.province_key" token_mode = first key_echo_missing = yes }
+        format = { name = "location.text" list = "ledger.unit_location.13" source = "location.province" precision = 0 prefix_source = "location.province_localized"
+            variant = { condition = "!location.province_localized.available" prefix = "" }
+            variant = { condition = "location.province_localized == ''" prefix = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        format = { name = "location.province_key" list = "ledger.unit_parent_location.13" source = "location.province" precision = 0 prefix = "PROV" }
+        text = { name = "location.province_localized" list = "ledger.unit_parent_location.13" key_source = "location.province_key" token_mode = first key_echo_missing = yes }
+        format = { name = "location.text" list = "ledger.unit_parent_location.13" source = "location.province" precision = 0 prefix_source = "location.province_localized"
+            variant = { condition = "!location.province_localized.available" prefix = "" }
+            variant = { condition = "location.province_localized == ''" prefix = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        format = { name = "base.province_key" list = "ledger.unit_base.13" source = "base.province" precision = 0 prefix = "PROV" }
+        text = { name = "base.province_localized" list = "ledger.unit_base.13" key_source = "base.province_key" token_mode = first key_echo_missing = yes }
+        format = { name = "base.text" list = "ledger.unit_base.13" source = "base.province" precision = 0 prefix_source = "base.province_localized"
+            variant = { condition = "!base.province_localized.available" prefix = "" }
+            variant = { condition = "base.province_localized == ''" prefix = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        format = { name = "base.province_key" list = "ledger.unit_parent_base.13" source = "base.province" precision = 0 prefix = "PROV" }
+        text = { name = "base.province_localized" list = "ledger.unit_parent_base.13" key_source = "base.province_key" token_mode = first key_echo_missing = yes }
+        format = { name = "base.text" list = "ledger.unit_parent_base.13" source = "base.province" precision = 0 prefix_source = "base.province_localized"
+            variant = { condition = "!base.province_localized.available" prefix = "" }
+            variant = { condition = "base.province_localized == ''" prefix = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        format = { name = "location.province_key" list = "ledger.unit_location.14" source = "location.province" precision = 0 prefix = "PROV" }
+        text = { name = "location.province_localized" list = "ledger.unit_location.14" key_source = "location.province_key" token_mode = first key_echo_missing = yes }
+        format = { name = "location.text" list = "ledger.unit_location.14" source = "location.province" precision = 0 prefix_source = "location.province_localized"
+            variant = { condition = "!location.province_localized.available" prefix = "" }
+            variant = { condition = "location.province_localized == ''" prefix = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        format = { name = "location.province_key" list = "ledger.unit_parent_location.14" source = "location.province" precision = 0 prefix = "PROV" }
+        text = { name = "location.province_localized" list = "ledger.unit_parent_location.14" key_source = "location.province_key" token_mode = first key_echo_missing = yes }
+        format = { name = "location.text" list = "ledger.unit_parent_location.14" source = "location.province" precision = 0 prefix_source = "location.province_localized"
+            variant = { condition = "!location.province_localized.available" prefix = "" }
+            variant = { condition = "location.province_localized == ''" prefix = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        format = { name = "base.province_key" list = "ledger.unit_base.14" source = "base.province" precision = 0 prefix = "PROV" }
+        text = { name = "base.province_localized" list = "ledger.unit_base.14" key_source = "base.province_key" token_mode = first key_echo_missing = yes }
+        format = { name = "base.text" list = "ledger.unit_base.14" source = "base.province" precision = 0 prefix_source = "base.province_localized"
+            variant = { condition = "!base.province_localized.available" prefix = "" }
+            variant = { condition = "base.province_localized == ''" prefix = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        format = { name = "base.province_key" list = "ledger.unit_parent_base.14" source = "base.province" precision = 0 prefix = "PROV" }
+        text = { name = "base.province_localized" list = "ledger.unit_parent_base.14" key_source = "base.province_key" token_mode = first key_echo_missing = yes }
+        format = { name = "base.text" list = "ledger.unit_parent_base.14" source = "base.province" precision = 0 prefix_source = "base.province_localized"
+            variant = { condition = "!base.province_localized.available" prefix = "" }
+            variant = { condition = "base.province_localized == ''" prefix = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        format = { name = "location.province_key" list = "ledger.unit_location.15" source = "location.province" precision = 0 prefix = "PROV" }
+        text = { name = "location.province_localized" list = "ledger.unit_location.15" key_source = "location.province_key" token_mode = first key_echo_missing = yes }
+        format = { name = "location.text" list = "ledger.unit_location.15" source = "location.province" precision = 0 prefix_source = "location.province_localized"
+            variant = { condition = "!location.province_localized.available" prefix = "" }
+            variant = { condition = "location.province_localized == ''" prefix = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        format = { name = "location.province_key" list = "ledger.unit_parent_location.15" source = "location.province" precision = 0 prefix = "PROV" }
+        text = { name = "location.province_localized" list = "ledger.unit_parent_location.15" key_source = "location.province_key" token_mode = first key_echo_missing = yes }
+        format = { name = "location.text" list = "ledger.unit_parent_location.15" source = "location.province" precision = 0 prefix_source = "location.province_localized"
+            variant = { condition = "!location.province_localized.available" prefix = "" }
+            variant = { condition = "location.province_localized == ''" prefix = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        format = { name = "base.province_key" list = "ledger.unit_base.15" source = "base.province" precision = 0 prefix = "PROV" }
+        text = { name = "base.province_localized" list = "ledger.unit_base.15" key_source = "base.province_key" token_mode = first key_echo_missing = yes }
+        format = { name = "base.text" list = "ledger.unit_base.15" source = "base.province" precision = 0 prefix_source = "base.province_localized"
+            variant = { condition = "!base.province_localized.available" prefix = "" }
+            variant = { condition = "base.province_localized == ''" prefix = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        format = { name = "base.province_key" list = "ledger.unit_parent_base.15" source = "base.province" precision = 0 prefix = "PROV" }
+        text = { name = "base.province_localized" list = "ledger.unit_parent_base.15" key_source = "base.province_key" token_mode = first key_echo_missing = yes }
+        format = { name = "base.text" list = "ledger.unit_parent_base.15" source = "base.province" precision = 0 prefix_source = "base.province_localized"
+            variant = { condition = "!base.province_localized.available" prefix = "" }
+            variant = { condition = "base.province_localized == ''" prefix = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        format = { name = "begin.year_text" list = "swm.begin" source = "begin.year" precision = 0 }
+        format = { name = "begin.month_text" list = "swm.begin" source = "begin.month" precision = 0 }
+        format = { name = "begin.day_text" list = "swm.begin" source = "begin.day" precision = 0 }
+        join = { name = "begin.date" list = "swm.begin" separator = "."
+            part = { source = "begin.year_text" }
+            part = { source = "begin.month_text" }
+            part = { source = "begin.day_text" }
+        }
+        text = { name = "begin.text" list = "swm.begin" key = "SWM_RECORDS_BEGIN_DATE" token_mode = first
+            token = { name = "DATE" source = "begin.date" }
+        }
+        format = { name = "end.year_text" list = "swm.end" source = "end.year" precision = 0 }
+        format = { name = "end.month_text" list = "swm.end" source = "end.month" precision = 0 }
+        format = { name = "end.day_text" list = "swm.end" source = "end.day" precision = 0 }
+        join = { name = "end.date" list = "swm.end" separator = "."
+            part = { source = "end.year_text" }
+            part = { source = "end.month_text" }
+            part = { source = "end.day_text" }
+        }
+        text = { name = "end.text" list = "swm.end" key = "SWM_RECORDS_END_DATE" token_mode = first
+            token = { name = "DATE" source = "end.date" }
+        }
+        text = { name = "swm.country" list = "listbox_countries" key_source = "swm.tag" token_mode = first }
+        format = { name = "count_text" list = "theatre.forces" source = "count" precision = 0 }
+        format = { notation = general integer_mode = precision precision = 8 name = "count_text" list = "ledger.counts.2" source = "count" }
+        format = { notation = general integer_mode = precision precision = 8 name = "count_text" list = "ledger.counts.3" source = "count" }
+        format = { notation = general integer_mode = precision precision = 8 name = "count_text" list = "ledger.counts.4" source = "count" }
+        join = { name = "text" list = "theatre.forces" separator = " "
+            part = { source = "count_text" }
+            part = { source = "type_text" }
+        }
+        format = { name = "swm.number.max_top" source = "swm.raw.max_top" precision = 2 }
+        format = { name = "swm.value.max_top" source = "swm.tab_index" prefix_source = "swm.number.max_top"
+            variant = { condition = "!swm.number.max_top.available" prefix = "" text = "—" }
+            variant = { condition = "yes" text = "" }
+        }
+        text = { name = "swm.label.max_top" key_source = "swm.key.max_top" token_mode = first fallback_source = "swm.value.max_top" no_token_source = "swm.value.max_top"
+            token = { name = "MAX" source = "swm.value.max_top" }
+        }
+        format = { name = "swm.max_top" source = "swm.tab_index" prefix_source = "swm.label.max_top" suffix_source = "swm.value.max_top"
+            variant = { condition = "!swm.label.max_top.available" prefix = "" text = "" }
+            variant = { condition = "swm.label.max_top == ''" prefix = "" text = "" }
+            variant = { condition = "yes" suffix = "" text = "" }
+        }
+        format = { name = "swm.number.max_bottom" source = "swm.raw.max_bottom" precision = 2 }
+        format = { name = "swm.value.max_bottom" source = "swm.tab_index" prefix_source = "swm.number.max_bottom"
+            variant = { condition = "!swm.number.max_bottom.available" prefix = "" text = "—" }
+            variant = { condition = "yes" text = "" }
+        }
+        text = { name = "swm.label.max_bottom" key_source = "swm.key.max_bottom" token_mode = first fallback_source = "swm.value.max_bottom" no_token_source = "swm.value.max_bottom"
+            token = { name = "MAX" source = "swm.value.max_bottom" }
+        }
+        format = { name = "swm.max_bottom" source = "swm.tab_index" prefix_source = "swm.label.max_bottom" suffix_source = "swm.value.max_bottom"
+            variant = { condition = "!swm.label.max_bottom.available" prefix = "" text = "" }
+            variant = { condition = "swm.label.max_bottom == ''" prefix = "" text = "" }
+            variant = { condition = "yes" suffix = "" text = "" }
+        }
+        format = { name = "swm.number.our_defender" source = "swm.raw.our_defender" precision = 2 }
+        format = { name = "swm.value.our_defender" source = "swm.tab_index" prefix_source = "swm.number.our_defender"
+            variant = { condition = "!swm.number.our_defender.available" prefix = "" text = "—" }
+            variant = { condition = "yes" text = "" }
+        }
+        text = { name = "swm.label.our_defender" key_source = "swm.key.our_defender" token_mode = first fallback_source = "swm.value.our_defender" no_token_source = "swm.value.our_defender"
+            token = { name = "TOT" source = "swm.value.our_defender" }
+        }
+        format = { name = "swm.our_defender" source = "swm.tab_index" prefix_source = "swm.label.our_defender" suffix_source = "swm.value.our_defender"
+            variant = { condition = "!swm.label.our_defender.available" prefix = "" text = "" }
+            variant = { condition = "swm.label.our_defender == ''" prefix = "" text = "" }
+            variant = { condition = "yes" suffix = "" text = "" }
+        }
+        format = { name = "swm.number.our_attacker" source = "swm.raw.our_attacker" precision = 2 }
+        format = { name = "swm.value.our_attacker" source = "swm.tab_index" prefix_source = "swm.number.our_attacker"
+            variant = { condition = "!swm.number.our_attacker.available" prefix = "" text = "—" }
+            variant = { condition = "yes" text = "" }
+        }
+        text = { name = "swm.label.our_attacker" key_source = "swm.key.our_attacker" token_mode = first fallback_source = "swm.value.our_attacker" no_token_source = "swm.value.our_attacker"
+            token = { name = "TOT" source = "swm.value.our_attacker" }
+        }
+        format = { name = "swm.our_attacker" source = "swm.tab_index" prefix_source = "swm.label.our_attacker" suffix_source = "swm.value.our_attacker"
+            variant = { condition = "!swm.label.our_attacker.available" prefix = "" text = "" }
+            variant = { condition = "swm.label.our_attacker == ''" prefix = "" text = "" }
+            variant = { condition = "yes" suffix = "" text = "" }
+        }
+        format = { name = "swm.number.their_defender" source = "swm.raw.their_defender" precision = 2 }
+        format = { name = "swm.value.their_defender" source = "swm.tab_index" prefix_source = "swm.number.their_defender"
+            variant = { condition = "!swm.number.their_defender.available" prefix = "" text = "—" }
+            variant = { condition = "yes" text = "" }
+        }
+        text = { name = "swm.label.their_defender" key_source = "swm.key.their_defender" token_mode = first fallback_source = "swm.value.their_defender" no_token_source = "swm.value.their_defender"
+            token = { name = "TOT" source = "swm.value.their_defender" }
+        }
+        format = { name = "swm.their_defender" source = "swm.tab_index" prefix_source = "swm.label.their_defender" suffix_source = "swm.value.their_defender"
+            variant = { condition = "!swm.label.their_defender.available" prefix = "" text = "" }
+            variant = { condition = "swm.label.their_defender == ''" prefix = "" text = "" }
+            variant = { condition = "yes" suffix = "" text = "" }
+        }
+        format = { name = "swm.number.their_attacker" source = "swm.raw.their_attacker" precision = 2 }
+        format = { name = "swm.value.their_attacker" source = "swm.tab_index" prefix_source = "swm.number.their_attacker"
+            variant = { condition = "!swm.number.their_attacker.available" prefix = "" text = "—" }
+            variant = { condition = "yes" text = "" }
+        }
+        text = { name = "swm.label.their_attacker" key_source = "swm.key.their_attacker" token_mode = first fallback_source = "swm.value.their_attacker" no_token_source = "swm.value.their_attacker"
+            token = { name = "TOT" source = "swm.value.their_attacker" }
+        }
+        format = { name = "swm.their_attacker" source = "swm.tab_index" prefix_source = "swm.label.their_attacker" suffix_source = "swm.value.their_attacker"
+            variant = { condition = "!swm.label.their_attacker.available" prefix = "" text = "" }
+            variant = { condition = "swm.label.their_attacker == ''" prefix = "" text = "" }
+            variant = { condition = "yes" suffix = "" text = "" }
+        }
+        format = { name = "swm.number.max_our_cargo" source = "swm.raw.max_our_cargo" precision = 2 }
+        format = { name = "swm.value.max_our_cargo" source = "swm.tab_index" prefix_source = "swm.number.max_our_cargo"
+            variant = { condition = "!swm.number.max_our_cargo.available" prefix = "" text = "—" }
+            variant = { condition = "yes" text = "" }
+        }
+        text = { name = "swm.label.max_our_cargo" key_source = "swm.key.max_our_cargo" token_mode = first fallback_source = "swm.value.max_our_cargo" no_token_source = "swm.value.max_our_cargo"
+            token = { name = "MAX" source = "swm.value.max_our_cargo" }
+        }
+        format = { name = "swm.max_our_cargo" source = "swm.tab_index" prefix_source = "swm.label.max_our_cargo" suffix_source = "swm.value.max_our_cargo"
+            variant = { condition = "!swm.label.max_our_cargo.available" prefix = "" text = "" }
+            variant = { condition = "swm.label.max_our_cargo == ''" prefix = "" text = "" }
+            variant = { condition = "yes" suffix = "" text = "" }
+        }
+        format = { name = "swm.number.max_their_cargo" source = "swm.raw.max_their_cargo" precision = 2 }
+        format = { name = "swm.value.max_their_cargo" source = "swm.tab_index" prefix_source = "swm.number.max_their_cargo"
+            variant = { condition = "!swm.number.max_their_cargo.available" prefix = "" text = "—" }
+            variant = { condition = "yes" text = "" }
+        }
+        text = { name = "swm.label.max_their_cargo" key_source = "swm.key.max_their_cargo" token_mode = first fallback_source = "swm.value.max_their_cargo" no_token_source = "swm.value.max_their_cargo"
+            token = { name = "MAX" source = "swm.value.max_their_cargo" }
+        }
+        format = { name = "swm.max_their_cargo" source = "swm.tab_index" prefix_source = "swm.label.max_their_cargo" suffix_source = "swm.value.max_their_cargo"
+            variant = { condition = "!swm.label.max_their_cargo.available" prefix = "" text = "" }
+            variant = { condition = "swm.label.max_their_cargo == ''" prefix = "" text = "" }
+            variant = { condition = "yes" suffix = "" text = "" }
+        }
+        format = { name = "swm.number.cargo_lost" source = "swm.raw.cargo_lost" precision = 2 }
+        format = { name = "swm.value.cargo_lost" source = "swm.tab_index" prefix_source = "swm.number.cargo_lost"
+            variant = { condition = "!swm.number.cargo_lost.available" prefix = "" text = "—" }
+            variant = { condition = "yes" text = "" }
+        }
+        text = { name = "swm.label.cargo_lost" key_source = "swm.key.cargo_lost" token_mode = first fallback_source = "swm.value.cargo_lost" no_token_source = "swm.value.cargo_lost"
+            token = { name = "NUM" source = "swm.value.cargo_lost" }
+        }
+        format = { name = "swm.cargo_lost" source = "swm.tab_index" prefix_source = "swm.label.cargo_lost" suffix_source = "swm.value.cargo_lost"
+            variant = { condition = "!swm.label.cargo_lost.available" prefix = "" text = "" }
+            variant = { condition = "swm.label.cargo_lost == ''" prefix = "" text = "" }
+            variant = { condition = "yes" suffix = "" text = "" }
+        }
+        format = { name = "swm.number.cargo_sunk" source = "swm.raw.cargo_sunk" precision = 2 }
+        format = { name = "swm.value.cargo_sunk" source = "swm.tab_index" prefix_source = "swm.number.cargo_sunk"
+            variant = { condition = "!swm.number.cargo_sunk.available" prefix = "" text = "—" }
+            variant = { condition = "yes" text = "" }
+        }
+        text = { name = "swm.label.cargo_sunk" key_source = "swm.key.cargo_sunk" token_mode = first fallback_source = "swm.value.cargo_sunk" no_token_source = "swm.value.cargo_sunk"
+            token = { name = "NUM" source = "swm.value.cargo_sunk" }
+        }
+        format = { name = "swm.cargo_sunk" source = "swm.tab_index" prefix_source = "swm.label.cargo_sunk" suffix_source = "swm.value.cargo_sunk"
+            variant = { condition = "!swm.label.cargo_sunk.available" prefix = "" text = "" }
+            variant = { condition = "swm.label.cargo_sunk == ''" prefix = "" text = "" }
+            variant = { condition = "yes" suffix = "" text = "" }
+        }
+        format = { name = "swm.number.our_province_damage" source = "swm.raw.our_province_damage" precision = 2 }
+        format = { name = "swm.value.our_province_damage" source = "swm.tab_index" prefix_source = "swm.number.our_province_damage"
+            variant = { condition = "!swm.number.our_province_damage.available" prefix = "" text = "—" }
+            variant = { condition = "yes" text = "" }
+        }
+        text = { name = "swm.label.our_province_damage" key_source = "swm.key.our_province_damage" token_mode = first fallback_source = "swm.value.our_province_damage" no_token_source = "swm.value.our_province_damage"
+            token = { name = "TOT" source = "swm.value.our_province_damage" }
+        }
+        format = { name = "swm.our_province_damage" source = "swm.tab_index" prefix_source = "swm.label.our_province_damage" suffix_source = "swm.value.our_province_damage"
+            variant = { condition = "!swm.label.our_province_damage.available" prefix = "" text = "" }
+            variant = { condition = "swm.label.our_province_damage == ''" prefix = "" text = "" }
+            variant = { condition = "yes" suffix = "" text = "" }
+        }
+        format = { name = "swm.number.our_bombers_damage" source = "swm.raw.our_bombers_damage" precision = 2 }
+        format = { name = "swm.value.our_bombers_damage" source = "swm.tab_index" prefix_source = "swm.number.our_bombers_damage"
+            variant = { condition = "!swm.number.our_bombers_damage.available" prefix = "" text = "—" }
+            variant = { condition = "yes" text = "" }
+        }
+        text = { name = "swm.label.our_bombers_damage" key_source = "swm.key.our_bombers_damage" token_mode = first fallback_source = "swm.value.our_bombers_damage" no_token_source = "swm.value.our_bombers_damage"
+            token = { name = "TOT" source = "swm.value.our_bombers_damage" }
+        }
+        format = { name = "swm.our_bombers_damage" source = "swm.tab_index" prefix_source = "swm.label.our_bombers_damage" suffix_source = "swm.value.our_bombers_damage"
+            variant = { condition = "!swm.label.our_bombers_damage.available" prefix = "" text = "" }
+            variant = { condition = "swm.label.our_bombers_damage == ''" prefix = "" text = "" }
+            variant = { condition = "yes" suffix = "" text = "" }
+        }
+        format = { name = "swm.number.their_province_damage" source = "swm.raw.their_province_damage" precision = 2 }
+        format = { name = "swm.value.their_province_damage" source = "swm.tab_index" prefix_source = "swm.number.their_province_damage"
+            variant = { condition = "!swm.number.their_province_damage.available" prefix = "" text = "—" }
+            variant = { condition = "yes" text = "" }
+        }
+        text = { name = "swm.label.their_province_damage" key_source = "swm.key.their_province_damage" token_mode = first fallback_source = "swm.value.their_province_damage" no_token_source = "swm.value.their_province_damage"
+            token = { name = "TOT" source = "swm.value.their_province_damage" }
+        }
+        format = { name = "swm.their_province_damage" source = "swm.tab_index" prefix_source = "swm.label.their_province_damage" suffix_source = "swm.value.their_province_damage"
+            variant = { condition = "!swm.label.their_province_damage.available" prefix = "" text = "" }
+            variant = { condition = "swm.label.their_province_damage == ''" prefix = "" text = "" }
+            variant = { condition = "yes" suffix = "" text = "" }
+        }
+        format = { name = "swm.number.their_bombers_damage" source = "swm.raw.their_bombers_damage" precision = 2 }
+        format = { name = "swm.value.their_bombers_damage" source = "swm.tab_index" prefix_source = "swm.number.their_bombers_damage"
+            variant = { condition = "!swm.number.their_bombers_damage.available" prefix = "" text = "—" }
+            variant = { condition = "yes" text = "" }
+        }
+        text = { name = "swm.label.their_bombers_damage" key_source = "swm.key.their_bombers_damage" token_mode = first fallback_source = "swm.value.their_bombers_damage" no_token_source = "swm.value.their_bombers_damage"
+            token = { name = "TOT" source = "swm.value.their_bombers_damage" }
+        }
+        format = { name = "swm.their_bombers_damage" source = "swm.tab_index" prefix_source = "swm.label.their_bombers_damage" suffix_source = "swm.value.their_bombers_damage"
+            variant = { condition = "!swm.label.their_bombers_damage.available" prefix = "" text = "" }
+            variant = { condition = "swm.label.their_bombers_damage == ''" prefix = "" text = "" }
+            variant = { condition = "yes" suffix = "" text = "" }
+        }
+        format = { name = "swm.number.our_province" source = "swm.raw.our_province" precision = 1 }
+        format = { name = "swm.value.our_province" source = "swm.tab_index" prefix_source = "swm.number.our_province"
+            variant = { condition = "!swm.number.our_province.available" prefix = "" text = "—" }
+            variant = { condition = "yes" text = "" }
+        }
+        text = { name = "swm.label.our_province" key_source = "swm.key.our_province" token_mode = first fallback_source = "swm.value.our_province" no_token_source = "swm.value.our_province"
+            token = { name = "IC" source = "swm.value.our_province" }
+        }
+        format = { name = "swm.our_province" source = "swm.tab_index" prefix_source = "swm.label.our_province" suffix_source = "swm.value.our_province"
+            variant = { condition = "!swm.label.our_province.available" prefix = "" text = "" }
+            variant = { condition = "swm.label.our_province == ''" prefix = "" text = "" }
+            variant = { condition = "yes" suffix = "" text = "" }
+        }
+        format = { name = "swm.number.their_province" source = "swm.raw.their_province" precision = 1 }
+        format = { name = "swm.value.their_province" source = "swm.tab_index" prefix_source = "swm.number.their_province"
+            variant = { condition = "!swm.number.their_province.available" prefix = "" text = "—" }
+            variant = { condition = "yes" text = "" }
+        }
+        text = { name = "swm.label.their_province" key_source = "swm.key.their_province" token_mode = first fallback_source = "swm.value.their_province" no_token_source = "swm.value.their_province"
+            token = { name = "IC" source = "swm.value.their_province" }
+        }
+        format = { name = "swm.their_province" source = "swm.tab_index" prefix_source = "swm.label.their_province" suffix_source = "swm.value.their_province"
+            variant = { condition = "!swm.label.their_province.available" prefix = "" text = "" }
+            variant = { condition = "swm.label.their_province == ''" prefix = "" text = "" }
+            variant = { condition = "yes" suffix = "" text = "" }
+        }
+        format = { name = "swm.number.our_bombers" source = "swm.raw.our_bombers" precision = 1 }
+        format = { name = "swm.value.our_bombers" source = "swm.tab_index" prefix_source = "swm.number.our_bombers"
+            variant = { condition = "!swm.number.our_bombers.available" prefix = "" text = "—" }
+            variant = { condition = "yes" text = "" }
+        }
+        text = { name = "swm.label.our_bombers" key_source = "swm.key.our_bombers" token_mode = first fallback_source = "swm.value.our_bombers" no_token_source = "swm.value.our_bombers"
+            token = { name = "IC" source = "swm.value.our_bombers" }
+        }
+        format = { name = "swm.our_bombers" source = "swm.tab_index" prefix_source = "swm.label.our_bombers" suffix_source = "swm.value.our_bombers"
+            variant = { condition = "!swm.label.our_bombers.available" prefix = "" text = "" }
+            variant = { condition = "swm.label.our_bombers == ''" prefix = "" text = "" }
+            variant = { condition = "yes" suffix = "" text = "" }
+        }
+        format = { name = "swm.number.their_bombers" source = "swm.raw.their_bombers" precision = 1 }
+        format = { name = "swm.value.their_bombers" source = "swm.tab_index" prefix_source = "swm.number.their_bombers"
+            variant = { condition = "!swm.number.their_bombers.available" prefix = "" text = "—" }
+            variant = { condition = "yes" text = "" }
+        }
+        text = { name = "swm.label.their_bombers" key_source = "swm.key.their_bombers" token_mode = first fallback_source = "swm.value.their_bombers" no_token_source = "swm.value.their_bombers"
+            token = { name = "IC" source = "swm.value.their_bombers" }
+        }
+        format = { name = "swm.their_bombers" source = "swm.tab_index" prefix_source = "swm.label.their_bombers" suffix_source = "swm.value.their_bombers"
+            variant = { condition = "!swm.label.their_bombers.available" prefix = "" text = "" }
+            variant = { condition = "swm.label.their_bombers == ''" prefix = "" text = "" }
+            variant = { condition = "yes" suffix = "" text = "" }
+        }
+        text = { name = "job_text" list = "ledger.ministers.people" key_source = "job" fallback_source = "job" token_mode = first }
+        text = { name = "personality_text" list = "ledger.ministers.personalities" key_source = "personality" fallback_source = "personality" token_mode = first }
+        text = { name = "ideology_text" list = "ledger.ministers.ideologies" key_source = "ideology" fallback_source = "ideology" token_mode = first }
+        text = { name = "text" list = "ledger.flow.categories" key_source = "category" fallback_source = "category" token_mode = first }
+        format = { name = "origin_key" list = "ledger.convoy_origins" source = "origin_province" precision = 0 prefix = "PROV" }
+        text = { name = "origin_localized" list = "ledger.convoy_origins" key_source = "origin_key" token_mode = first key_echo_missing = yes }
+        format = { name = "origin_text" list = "ledger.convoy_origins" source = "origin_province" precision = 0 prefix_source = "origin_localized"
+            variant = { condition = "!origin_localized.available" prefix = "" }
+            variant = { condition = "origin_localized == ''" prefix = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        format = { name = "destination_key" list = "ledger.convoy_destinations" source = "destination_province" precision = 0 prefix = "PROV" }
+        text = { name = "destination_localized" list = "ledger.convoy_destinations" key_source = "destination_key" token_mode = first key_echo_missing = yes }
+        format = { name = "destination_text" list = "ledger.convoy_destinations" source = "destination_province" precision = 0 prefix_source = "destination_localized"
+            variant = { condition = "!destination_localized.available" prefix = "" }
+            variant = { condition = "destination_localized == ''" prefix = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        text = { name = "theatre.display_label" key_source = "theatre.display_key" token_mode = first }
+        format = { name = "theatre.display_name" source = "theatre.has_name" prefix_source = "theatre.raw_name" suffix_source = "theatre.display_label"
+            variant = { condition = "theatre.has_name == 1" suffix = "" text = "" }
+            variant = { condition = "yes" prefix = "" text = "" }
+        }
+        text = { name = "theatre.country_name" key_source = "theatre.country_tag" token_mode = first }
+        format = { name = "theatre.country_prefix" source = "theatre.has_name" prefix = " (" suffix_source = "theatre.country_name"
+            variant = { condition = "theatre.country_name == ''" prefix = "" suffix = "" text = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        format = { name = "theatre.country_suffix" source = "theatre.has_name" prefix_source = "theatre.country_prefix" suffix = ")"
+            variant = { condition = "theatre.country_name == ''" prefix = "" suffix = "" text = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        join = { name = "theatre.name" separator = ""
+            part = { source = "theatre.display_name" }
+            part = { source = "theatre.country_suffix" optional = yes }
+        }
+        format = { name = "theatre.adjective_key" source = "theatre.has_name" prefix_source = "theatre.country_tag" suffix = "_ADJ"
+            variant = { condition = "yes" text = "" }
+        }
+        text = { name = "theatre.adjective_translation" key_source = "theatre.adjective_key" token_mode = first key_echo_missing = yes }
+        format = { name = "theatre.adjective" source = "theatre.has_name" prefix_source = "theatre.adjective_translation" suffix_source = "theatre.country_name"
+            variant = { condition = "!theatre.adjective_translation.available" prefix = "" text = "" }
+            variant = { condition = "theatre.adjective_translation == ''" prefix = "" text = "" }
+            variant = { condition = "yes" suffix = "" text = "" }
+        }
+        text = { name = "theatre.oob_caption" key = "OOB_LABEL" token_mode = first
+            token = { name = "COUNTRY_ADJ" source = "theatre.adjective" }
+        }
+        join = { name = "theatre.oob_label" separator = "" part = { source = "theatre.oob_caption" } }
+        text = { name = "theatre.type" list = "theatre.oob" key_source = "type_key" token_mode = first }
+        text = { name = "country_name" list = "my_theatres" key_source = "theatre.country" token_mode = first }
+        format = { name = "country_prefix" list = "my_theatres" source = "has_name" prefix = " (" suffix_source = "country_name"
+            variant = { condition = "country_name == ''" prefix = "" suffix = "" text = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        format = { name = "country_suffix" list = "my_theatres" source = "has_name" prefix_source = "country_prefix" suffix = ")"
+            variant = { condition = "country_name == ''" prefix = "" suffix = "" text = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        join = { name = "theatre.name" list = "my_theatres" separator = ""
+            part = { source = "theatre.display_name" }
+            part = { source = "country_suffix" optional = yes }
+        }
+        text = { name = "country_name" list = "allied_theatres" key_source = "theatre.country" token_mode = first }
+        format = { name = "country_prefix" list = "allied_theatres" source = "has_name" prefix = " (" suffix_source = "country_name"
+            variant = { condition = "country_name == ''" prefix = "" suffix = "" text = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        format = { name = "country_suffix" list = "allied_theatres" source = "has_name" prefix_source = "country_prefix" suffix = ")"
+            variant = { condition = "country_name == ''" prefix = "" suffix = "" text = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        join = { name = "theatre.name" list = "allied_theatres" separator = ""
+            part = { source = "theatre.display_name" }
+            part = { source = "country_suffix" optional = yes }
+        }
+        format = { name = "province_key" list = "ledger.resource_cells" source = "province" precision = 0 prefix = "PROV" }
+        text = { name = "province_localized" list = "ledger.resource_cells" key_source = "province_key" token_mode = first key_echo_missing = yes }
+        format = { name = "cell" list = "ledger.resource_cells" source = "province" precision = 0 prefix_source = "province_localized"
+            variant = { condition = "!province_localized.available" prefix = "" }
+            variant = { condition = "province_localized == ''" prefix = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        text = { name = "text" list = "ledger.force_rows" key_source = "country" fallback_source = "country" token_mode = first }
+        text = { name = "long_text" list = "ledger.columns.forces" key_source = "key" fallback_source = "key" token_mode = first }
+        format = { name = "short_key" list = "ledger.columns.forces" source = "text_selector" prefix_source = "key" suffix = "_short"
+            variant = { condition = "yes" text = "" }
+        }
+        text = { name = "short_text" list = "ledger.columns.forces" key_source = "short_key" token_mode = first key_echo_missing = yes }
+        format = { name = "text" list = "ledger.columns.forces" source = "text_selector" prefix_source = "short_text" suffix_source = "long_text"
+            variant = { condition = "!short_text.available" prefix = "" text = "" }
+            variant = { condition = "short_text == ''" prefix = "" text = "" }
+            variant = { condition = "short == 0" prefix = "" text = "" }
+            variant = { condition = "yes" suffix = "" text = "" }
+        }
+        text = { name = "text" list = "ledger.columns.resources" key_source = "key" fallback_source = "key" token_mode = first }
+        text = { name = "text" list = "ledger.columns.factions" key_source = "key" fallback_source = "key" token_mode = first }
+        format = { name = "cell_text" list = "ledger.force_cells" source = "cell" notation = "general" integer_mode = precision precision = 8 }
+        format = { name = "total_text" list = "ledger.force_totals" source = "total" notation = "general" integer_mode = precision precision = 8 }
+        text = { name = "long_text" list = "ledger.headers" key_source = "key" fallback_source = "key" token_mode = first }
+        format = { name = "short_key" list = "ledger.headers" source = "text_selector" prefix_source = "key" suffix = "_short"
+            variant = { condition = "yes" text = "" }
+        }
+        text = { name = "short_text" list = "ledger.headers" key_source = "short_key" token_mode = first key_echo_missing = yes }
+        format = { name = "text" list = "ledger.headers" source = "text_selector" prefix_source = "short_text" suffix_source = "long_text"
+            variant = { condition = "!short_text.available" prefix = "" text = "" }
+            variant = { condition = "short_text == ''" prefix = "" text = "" }
+            variant = { condition = "short == 0" prefix = "" text = "" }
+            variant = { condition = "yes" suffix = "" text = "" }
+        }
+        format = { name = "vp.text" list = "ledger.victory_points" source = "vp.points" notation = general integer_mode = precision precision = 8 }
+        format = { name = "points_text" list = "ledger.vp_provinces" source = "points" notation = general integer_mode = precision precision = 8 }
+        format = { name = "neutral.text" list = "ledger.vp_neutral" source = "neutral.points" notation = general integer_mode = precision precision = 8 }
+        format = { name = "cell_text" list = "ledger.vp_cells" source = "cell" notation = general integer_mode = precision precision = 8 }
+        format = { name = "column_text" list = "ledger.vp_cells" source = "cell" prefix_source = "column" suffix = "_text" variant = { condition = "yes" text = "" } }
+        format = { name = "column_text" list = "ledger.force_cells" source = "cell" prefix_source = "column" suffix = "_text" variant = { condition = "yes" text = "" } }
+        format = { name = "manpower.text" list = "ledger.territory.manpower" source = "manpower.value" notation = general integer_mode = precision precision = 8 }
+        format = { name = "leadership.text" list = "ledger.territory.leadership" source = "leadership.value" notation = general integer_mode = precision precision = 8 }
+        format = { name = "air_base.text" list = "ledger.buildings.air_base" source = "air_base.value" notation = general integer_mode = precision precision = 8 }
+        format = { name = "naval_base.text" list = "ledger.buildings.naval_base" source = "naval_base.value" notation = general integer_mode = precision precision = 8 }
+        format = { name = "coastal_fort.text" list = "ledger.buildings.coastal_fort" source = "coastal_fort.value" notation = general integer_mode = precision precision = 8 }
+        format = { name = "land_fort.text" list = "ledger.buildings.land_fort" source = "land_fort.value" notation = general integer_mode = precision precision = 8 }
+        format = { name = "anti_air.text" list = "ledger.buildings.anti_air" source = "anti_air.value" notation = general integer_mode = precision precision = 8 }
+        format = { name = "radar_station.text" list = "ledger.buildings.radar_station" source = "radar_station.value" notation = general integer_mode = precision precision = 8 }
+        format = { name = "underground.text" list = "ledger.buildings.underground" source = "underground.value" notation = general integer_mode = precision precision = 8 }
+        format = { name = "nuclear_reactor.text" list = "ledger.buildings.nuclear_reactor" source = "nuclear_reactor.value" notation = general integer_mode = precision precision = 8 }
+        format = { name = "rocket_test.text" list = "ledger.buildings.rocket_test" source = "rocket_test.value" notation = general integer_mode = precision precision = 8 }
+        format = { name = "industry.text" list = "ledger.buildings.industry" source = "industry.value" notation = general integer_mode = precision precision = 8 }
+        format = { name = "infra.text" list = "ledger.buildings.infra" source = "infra.value" notation = general integer_mode = precision precision = 8 }
+        format = { name = "crude_oil_text" list = "ledger.flow.crude_oil" source = "crude_oil" notation = general integer_mode = precision precision = 8 }
+        format = { name = "fuel_text" list = "ledger.flow.converted_to" source = "fuel" notation = general integer_mode = precision precision = 8 }
+        format = { name = "crude_oil_text" list = "ledger.flow.converted_from" source = "crude_oil" notation = general integer_mode = precision precision = 8 }
+        format = { name = "ships_text" list = "ledger.convoys" source = "ships" notation = general integer_mode = precision precision = 8 }
+        format = { name = "escorts_text" list = "ledger.convoys" source = "escorts" notation = general integer_mode = precision precision = 8 }
+        format = { name = "strength.text" list = "ledger.units.13.strength" source = "strength.value" notation = general integer_mode = precision precision = 8 }
+        format = { name = "organisation.text" list = "ledger.units.13.organisation" source = "organisation.value" notation = general integer_mode = precision precision = 8 }
+        format = { name = "strength.text" list = "ledger.units.14.strength" source = "strength.value" notation = general integer_mode = precision precision = 8 }
+        format = { name = "organisation.text" list = "ledger.units.14.organisation" source = "organisation.value" notation = general integer_mode = precision precision = 8 }
+        format = { name = "strength.text" list = "ledger.units.15.strength" source = "strength.value" notation = general integer_mode = precision precision = 8 }
+        format = { name = "organisation.text" list = "ledger.units.15.organisation" source = "organisation.value" notation = general integer_mode = precision precision = 8 }
+        format = { name = "soft_attack.text" list = "ledger.unit_attributes.16.soft_attack" source = "soft_attack.value" notation = general integer_mode = precision precision = 8 }
+        format = { name = "hard_attack.text" list = "ledger.unit_attributes.16.hard_attack" source = "hard_attack.value" notation = general integer_mode = precision precision = 8 }
+        format = { name = "defensiveness.text" list = "ledger.unit_attributes.16.defensiveness" source = "defensiveness.value" notation = general integer_mode = precision precision = 8 }
+        format = { name = "air_defence.text" list = "ledger.unit_attributes.16.air_defence" source = "air_defence.value" notation = general integer_mode = precision precision = 8 }
+        format = { name = "maximum_speed.text" list = "ledger.unit_attributes.16.maximum_speed" source = "maximum_speed.value" notation = general integer_mode = precision precision = 8 }
+        format = { name = "range.text" list = "ledger.unit_attributes.17.range" source = "range.value" notation = general integer_mode = precision precision = 8 }
+        format = { name = "sea_attack.text" list = "ledger.unit_attributes.17.sea_attack" source = "sea_attack.value" notation = general integer_mode = precision precision = 8 }
+        format = { name = "sea_defence.text" list = "ledger.unit_attributes.17.sea_defence" source = "sea_defence.value" notation = general integer_mode = precision precision = 8 }
+        format = { name = "air_attack.text" list = "ledger.unit_attributes.17.air_attack" source = "air_attack.value" notation = general integer_mode = precision precision = 8 }
+        format = { name = "convoy_attack.text" list = "ledger.unit_attributes.17.convoy_attack" source = "convoy_attack.value" notation = general integer_mode = precision precision = 8 }
+        format = { name = "range.text" list = "ledger.unit_attributes.18.range" source = "range.value" notation = general integer_mode = precision precision = 8 }
+        format = { name = "air_attack.text" list = "ledger.unit_attributes.18.air_attack" source = "air_attack.value" notation = general integer_mode = precision precision = 8 }
+        format = { name = "air_defence.text" list = "ledger.unit_attributes.18.air_defence" source = "air_defence.value" notation = general integer_mode = precision precision = 8 }
+        format = { name = "soft_attack.text" list = "ledger.unit_attributes.18.soft_attack" source = "soft_attack.value" notation = general integer_mode = precision precision = 8 }
+        format = { name = "maximum_speed.text" list = "ledger.unit_attributes.18.maximum_speed" source = "maximum_speed.value" notation = general integer_mode = precision precision = 8 }
+        format = { name = "rank_text" list = "ledger.commanders.19" source = "rank" notation = general integer_mode = precision precision = 8 }
+        format = { name = "skill.text" list = "ledger.commanders.19.skill" source = "skill.value" notation = general integer_mode = precision precision = 8 }
+        format = { name = "experience.text" list = "ledger.commanders.19.experience" source = "experience.value" notation = general integer_mode = precision precision = 8 }
+        format = { name = "rank_text" list = "ledger.commanders.20" source = "rank" notation = general integer_mode = precision precision = 8 }
+        format = { name = "skill.text" list = "ledger.commanders.20.skill" source = "skill.value" notation = general integer_mode = precision precision = 8 }
+        format = { name = "experience.text" list = "ledger.commanders.20.experience" source = "experience.value" notation = general integer_mode = precision precision = 8 }
+        format = { name = "rank_text" list = "ledger.commanders.21" source = "rank" notation = general integer_mode = precision precision = 8 }
+        format = { name = "skill.text" list = "ledger.commanders.21.skill" source = "skill.value" notation = general integer_mode = precision precision = 8 }
+        format = { name = "experience.text" list = "ledger.commanders.21.experience" source = "experience.value" notation = general integer_mode = precision precision = 8 }
+    }
+}

@@ -1,0 +1,52 @@
+presentation_asset = {
+    name = dillen.assembly.province.display kind = gui_query_binding
+    properties = { subject_role = province }
+    queries = {
+        query = { name = assembly.province.edge_status subject = world result = expression cardinality = many missing = fault
+            context_input = { name = neighbors kind = list }
+            context_input = { name = known kind = list }
+            scope = { root = collection name = neighbor collection = { input = neighbors } }
+            expression = { object = {
+                field = { name = reference value = { object_get = { object = { object_get = { object = { scope_value = neighbor } key = value value_kind = object } } key = reference value_kind = reference reference_kind = entity reference_type = dillen.map.region } } }
+                field = { name = type_available value = { aggregate = { reduce = count missing = fault
+                    scope = { root = collection name = known collection = { input = known }
+                        filters = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = known } key = value value_kind = object } } key = reference value_kind = reference reference_kind = entity reference_type = dillen.map.region } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = neighbor } key = value value_kind = object } } key = reference value_kind = reference reference_kind = entity reference_type = dillen.map.region } } } }
+                    }
+                } } }
+            } }
+        }
+        query = { name = province.view.controller_visible subject = entity subject_type = dillen.map.region result = expression cardinality = exactly_one missing = fault
+            scope = { root = subject name = province }
+            expression = { aggregate = { reduce = count missing = fault
+                scope = { root = named context = province name = selected
+                    where = { and = {
+                        predicate = { compare = { left = { binary = {
+                            left = { aggregate = { reduce = count missing = fault scope = { root = named context = province steps = { relation = { type = dillen.country.controls_region direction = incoming } } } } }
+                            op = add
+                            right = { aggregate = { reduce = count missing = fault scope = { root = named context = province steps = { relation = { type = dillen.rebel.controls_region direction = incoming } } } } }
+                        } } op = eq right = 1 } }
+                        predicate = { not = { predicate = { exists = {
+                            scope = { root = named context = province name = owner steps = { relation = { type = dillen.country.owns_region direction = incoming } }
+                                where = { and = {
+                                    predicate = { compare = {
+                                        left = { aggregate = { reduce = count missing = fault scope = { root = named context = province steps = { relation = { type = dillen.country.owns_region direction = incoming } } } } }
+                                        op = eq right = 1
+                                    } }
+                                    predicate = { compare = { left = { field = { source = component component = dillen.country.identity name = source_tag context = owner } } op = ne right = "" } }
+                                    predicate = { exists = { scope = { root = named context = province name = controller steps = { relation = { type = dillen.country.controls_region direction = incoming } }
+                                        filters = { compare = { left = { scope_value = controller } op = eq right = { scope_value = owner } } }
+                                    } } }
+                                } }
+                            }
+                        } } } }
+                    } }
+                }
+            } }
+        }
+    }
+    content = {
+        input = { query = assembly.province.edge_status name = neighbors list = assembly.province.neighbors }
+        input = { query = assembly.province.edge_status name = known list = assembly.province.edge_views }
+        projection = { query = assembly.province.edge_status rows = results row_key = reference }
+    }
+}

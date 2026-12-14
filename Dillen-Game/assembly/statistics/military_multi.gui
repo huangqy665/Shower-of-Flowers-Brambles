@@ -1,0 +1,81 @@
+guiData = {
+    list = { name = military.selection_ids }
+    value = { name = military.multi type = boolean value = no }
+    value = { name = military.selection_count type = integer value = 0 }
+    value = { name = military.remove_id type = string value = "0" }
+}
+
+guiTypes = {
+    windowType = {
+        name = multi_unitpanel
+        position = { x = 0 y = 96 } size = { x = 410 y = 48 }
+        iconType = { name = multiselect_bg spriteType = GFX_unit_multi_bg position = { x = 0 y = 0 } }
+        iconType = { name = multiselect_bg2 spriteType = GFX_unit_multi_bg position = { x = 0 y = 24 } }
+        instantTextBoxType = {
+            name = desc position = { x = 75 y = 5 } font = Arial16 maxWidth = 300 maxHeight = 32
+            textSource = military.selection_count localized = no
+        }
+        guiButtonType = {
+            name = close_multiunit position = { x = 290 y = 2 }
+            quadTextureSprite = GFX_close_multiunit onClick = military.deselect
+        }
+        listboxType = {
+            name = military.selection position = { x = 0 y = 48 } size = { x = 322 y = 520 }
+            dataSource = military.selection itemTemplate = multi_unit_entry
+            scrollbartype = standardlistbox_slider borderSize = { x = 0 y = 0 }
+        }
+    }
+
+    windowType = {
+        name = multi_unit_entry position = { x = 0 y = 0 } size = { x = 322 y = 130 }
+        iconType = { name = multi_unitpanel_bg spriteType = GFX_unitpanel_bg position = { x = 0 y = 0 } }
+        iconType = { name = counter_type position = { x = 127 y = 88 } spriteSource = item.counter visibleWhen = item.counter.available }
+        iconType = { name = counter_size position = { x = 127 y = 90 } spriteType = GFX_counter_size frameSource = item.size_frame visibleWhen = item.size_frame.available }
+        iconType = { name = unit_activity position = { x = 177 y = 50 } spriteType = GFX_unit_activity_strip frameSource = item.activity_frame }
+        iconType = { name = leader_button position = { x = 70 y = 0 } spriteType = GFX_leader_button }
+        iconType = { name = leader_photo position = { x = 143 y = 38 } size = { x = 36 y = 50 } spriteSource = item.portrait visibleWhen = item.portrait.available }
+        instantTextBoxType = {
+            name = leader_name position = { x = 60 y = 6 } font = Arial12_headline maxWidth = 200 maxHeight = 16 format = centre
+            visibleWhen = "item.assigned == 1" textSource = item.commander localized = no
+        }
+        instantTextBoxType = {
+            name = no_leader position = { x = 60 y = 6 } font = Arial12_headline maxWidth = 200 maxHeight = 16 format = centre
+            visibleWhen = "item.assigned != 1" text = NO_LEADER
+        }
+        instantTextBoxType = {
+            name = unitstrength position = { x = 10 y = 58 } font = Arial14_black maxWidth = 100 maxHeight = 20 format = right
+            visibleWhen = "item.kind != 'navy' && item.kind != 'air' && item.subunits > 0 && item.ready >= item.subunits && item.ready <= item.subunits"
+            textSource = item.men localized = no
+        }
+        instantTextBoxType = {
+            name = unit_count position = { x = 10 y = 58 } font = Arial14_black maxWidth = 100 maxHeight = 20 format = right
+            visibleWhen = "item.kind == 'navy' || item.kind == 'air'" textSource = item.subunits localized = no
+        }
+        instantTextBoxType = {
+            name = multi_unitname position = { x = 44 y = 22 } borderSize = { x = 4 y = 1 }
+            font = Arial12_bold maxWidth = 234 maxHeight = 16 format = centre
+            textSource = item.name localized = no tooltipSource = item.name
+        }
+        guiButtonType = {
+            name = only_unit_from_selection_button position = { x = 222 y = 60 }
+            quadTextureSprite = GFX_unit_select_button buttonText = Select buttonFont = Arial12_bold_black
+            tooltipLocalizationKey = OSELECT_UNIT onClick = military.multi_only
+        }
+        guiButtonType = {
+            name = multi_remove_unit_from_selection_button position = { x = 302 y = 1 }
+            quadTextureSprite = GFX_remove_unit_button buttonFont = Arial12
+            tooltipLocalizationKey = DESELECT_UNIT onClick = military.multi_remove
+        }
+    }
+}
+
+guiBindings = {
+    windowBinding = {
+        name = multi_unitpanel
+        widgetBinding = { name = military.selection wholeRows = yes }
+    }
+    windowBinding = {
+        name = multi_unit_entry
+        widgetBinding = { name = multi_unitname truncateText = yes }
+    }
+}

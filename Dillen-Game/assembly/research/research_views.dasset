@@ -1,0 +1,30 @@
+presentation_asset = {
+ name = dillen.assembly.research.views
+ kind = gui_list_binding
+ content = {
+view = { name = research.leadership_live source = research.leadership_live_rows merge = { source = research.leadership_need_research } merge = { source = research.leadership_need_diplomacy } merge = { source = research.leadership_controls } sort = { field = research.row direction = ascending } }
+view = { name = research.leadership_preview source = research.leadership_preview_rows merge = { source = research.leadership_need_research } merge = { source = research.leadership_need_diplomacy } merge = { source = research.leadership_controls } sort = { field = research.row direction = ascending } }
+  view = { name = tech_tree source = research.card_metadata
+   merge = { source = research.technologies }
+   sort = { field = research.key direction = ascending }
+  }
+  view = { name = research.queue source = current_research
+   merge = { source = research.queue_metadata }
+   merge = { source = research.queue_funding }
+   merge = { source = research.queue_eta }
+   merge = { source = research.queue_unfunded }
+   sort = { field = research.position direction = ascending }
+  }
+  view = { name = research.knowledge_sorted source = research.knowledge
+   sort = { field = research.key direction = ascending }
+  }
+  view = { name = research.effects_unit_parts_sorted source = research.effects_unit_parts
+   sort = { field = research.group direction = ascending }
+   sort = { field = research.block direction = ascending }
+   sort = { field = research.order direction = ascending }
+  }
+  view = { name = research.effects_unit_groups_sorted source = research.effects_unit_groups
+   sort = { field = research.group direction = ascending }
+  }
+ }
+}

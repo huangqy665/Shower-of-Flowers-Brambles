@@ -1,0 +1,41 @@
+presentation_asset = {
+    name = dillen.assembly.diplomacy.lists
+    kind = gui_list_binding
+    content = {
+        view = { name = diplomacy.members.sorted source = diplomacy.members sort = { field = dip.country_tag direction = ascending } }
+        view = { name = diplomacy.faction_victory.sorted source = diplomacy.faction_victory sort = { field = dip.order direction = ascending } }
+        view = { name = diplomacy.dialog.sharing_list source = diplomacy.dialog.sharing_choices sort = { field = sharing.order direction = ascending } }
+        view = { name = diploaction_list source = diplomacy.actions
+            merge = { source = diplomacy.white_peace.inbox }
+            merge = { source = diplomacy.white_peace.outbox }
+            sort = { field = dip.rank direction = ascending }
+            sort = { field = dip.receipt.group direction = ascending }
+            sort = { field = dip.receipt.time_order direction = descending }
+            sort = { field = dip.receipt.edge_order direction = ascending comparator = natural }
+        }
+        view = { name = diplomacy.countries.all.ascending source = diplomacy.countries.all sort = { field = dip.country_name direction = ascending } sort = { field = dip.country_tag direction = ascending } }
+        view = { name = diplomacy.countries.all.descending source = diplomacy.countries.all sort = { field = dip.country_name direction = descending } sort = { field = dip.country_tag direction = descending } }
+        view = { name = diplomacy.countries.self.ascending source = diplomacy.countries.self sort = { field = dip.country_name direction = ascending } sort = { field = dip.country_tag direction = ascending } }
+        view = { name = diplomacy.countries.self.descending source = diplomacy.countries.self sort = { field = dip.country_name direction = descending } sort = { field = dip.country_tag direction = descending } }
+        view = { name = diplomacy.countries.unaligned.ascending source = diplomacy.countries.unaligned sort = { field = dip.country_name direction = ascending } sort = { field = dip.country_tag direction = ascending } }
+        view = { name = diplomacy.countries.unaligned.descending source = diplomacy.countries.unaligned sort = { field = dip.country_name direction = descending } sort = { field = dip.country_tag direction = descending } }
+        view = { name = diplomacy.countries.neighbours.ascending source = diplomacy.countries.neighbours sort = { field = dip.country_name direction = ascending } sort = { field = dip.country_tag direction = ascending } }
+        view = { name = diplomacy.countries.neighbours.descending source = diplomacy.countries.neighbours sort = { field = dip.country_name direction = descending } sort = { field = dip.country_tag direction = descending } }
+        view = { name = diplomacy.countries.major.ascending source = diplomacy.countries.major sort = { field = dip.country_name direction = ascending } sort = { field = dip.country_tag direction = ascending } }
+        view = { name = diplomacy.countries.major.descending source = diplomacy.countries.major sort = { field = dip.country_name direction = descending } sort = { field = dip.country_tag direction = descending } }
+        view = { name = diplomacy.countries.faction.ascending source = diplomacy.countries.faction sort = { field = dip.country_name direction = ascending } sort = { field = dip.country_tag direction = ascending } }
+        view = { name = diplomacy.countries.faction.descending source = diplomacy.countries.faction sort = { field = dip.country_name direction = descending } sort = { field = dip.country_tag direction = descending } }
+        view = { name = diplomacy.countries.continent.ascending source = diplomacy.countries.continent sort = { field = dip.country_name direction = ascending } sort = { field = dip.country_tag direction = ascending } }
+        view = { name = diplomacy.countries.continent.descending source = diplomacy.countries.continent sort = { field = dip.country_name direction = descending } sort = { field = dip.country_tag direction = descending } }
+        view = { name = diplomacy.relations.key.ascending source = diplomacy.relations.countries merge = { source = diplomacy.standings.live } merge = { source = diplomacy.standings.opening } sort = { field = dip.relation_name direction = ascending } }
+        view = { name = diplomacy.relations.key.descending source = diplomacy.relations.countries merge = { source = diplomacy.standings.live } merge = { source = diplomacy.standings.opening } sort = { field = dip.relation_name direction = descending } }
+        view = { name = diplomacy.relations.value.ascending source = diplomacy.relations.countries merge = { source = diplomacy.standings.live } merge = { source = diplomacy.standings.opening } sort = { field = dip.relation_value direction = ascending } }
+        view = { name = diplomacy.relations.value.descending source = diplomacy.relations.countries merge = { source = diplomacy.standings.live } merge = { source = diplomacy.standings.opening } sort = { field = dip.relation_value direction = descending } }
+        view = { name = diplomacy.expedition.send.tree source = diplomacy.expedition.send merge = { source = diplomacy.expedition.parents } sort = { field = exp.key direction = ascending comparator = natural } parent = exp.parent collapsed = diplomacy.expedition.collapsed }
+        view = { name = diplomacy.expedition.return.tree source = diplomacy.expedition.return merge = { source = diplomacy.expedition.parents } sort = { field = exp.key direction = ascending comparator = natural } parent = exp.parent collapsed = diplomacy.expedition.collapsed }
+        view = { name = diplomacy.expedition.reclaim.tree source = diplomacy.expedition.reclaim merge = { source = diplomacy.expedition.parents } sort = { field = exp.key direction = ascending comparator = natural } parent = exp.parent collapsed = diplomacy.expedition.collapsed }
+        view = { name = diplomacy.licence.display source = diplomacy.licence.catalogue merge = { source = diplomacy.licence.models } sort = { field = licence.source_path direction = ascending } sort = { field = licence.source_line direction = ascending } sort = { field = licence.source_column direction = ascending } sort = { field = licence.key direction = ascending } }
+        view = { name = diplomacy.relation_facts.sorted source = diplomacy.relation_facts sort = { field = dip.fact_country_name direction = ascending } }
+    }
+}
+

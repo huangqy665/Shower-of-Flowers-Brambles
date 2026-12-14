@@ -1,0 +1,23 @@
+presentation_asset = {
+    name = dillen.assembly.diplomacy.outliner_lists
+    kind = gui_list_binding
+    content = {
+        view = {
+            name = outliner_list source = outliner.rows
+            merge = { source = outliner.unit_rows }
+            sort = { field = section direction = ascending }
+            sort = { field = heading direction = ascending }
+            sort = { field = order_key direction = ascending comparator = natural }
+            parent = parent collapsed = outliner.collapsed
+        }
+        view = {
+            name = outliner.footer_offsets source = outliner_list
+            group = { field = row_height ordinal = rows_below }
+        }
+        view = {
+            name = outliner.footer_slots source = outliner.footer_offsets
+            sort = { field = rows_below direction = descending }
+            group = { field = row_height ordinal = rows_above }
+        }
+    }
+}

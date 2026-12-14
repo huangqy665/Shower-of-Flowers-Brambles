@@ -1,0 +1,14 @@
+presentation_asset = {
+    name = dillen.assembly.military.leader_picker_resources
+    kind = gui_resource_binding
+    content = {
+        resource = { name = leader_portrait list = military.leaders
+            candidate = { kind = texture source = picture prefix = "gfx/pictures/portraits/" suffix = ".tga" source_leaf = yes }
+            candidate = { kind = sprite value = GFX_empty_position }
+        }
+        resource = { name = trait_icon list = military.leader_traits
+            candidate = { kind = sprite source = trait prefix = "icon_" source_leaf = yes }
+            candidate = { kind = texture source = trait prefix = "gfx/interface/icon_" suffix = ".dds" source_leaf = yes }
+        }
+    }
+}

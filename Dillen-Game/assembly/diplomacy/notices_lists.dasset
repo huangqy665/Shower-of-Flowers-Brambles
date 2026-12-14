@@ -1,0 +1,7 @@
+presentation_asset = {
+    name = dillen.assembly.diplomacy.notices_lists
+    kind = gui_list_binding
+    content = {
+        view = { name = notices.bar source = notices.rows sort = { field = created direction = ascending } }
+    }
+}

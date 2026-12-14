@@ -1,0 +1,22 @@
+presentation_asset = {
+    name = dillen.assembly.diplomacy.licence_accept_preview
+    kind = gui_preview_queries
+    properties = { subject_role = player }
+    queries = {
+        query = {
+            name = licence.can_accept subject = entity subject_type = dillen.country result = expression cardinality = exactly_one missing = fault
+            context_input = { name = request kind = object }
+            expression = { aggregate = { scope = { root = collection collection = { list = { item = { object = {
+    field = { name = take value = yes }
+    field = { name = value value = yes }
+} } item = { object = {
+    field = { name = take value = no }
+    field = { name = value value = no }
+} } } } name = reply_outcome where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = reply_outcome } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.licence_terms name = status target = { object_get = { object = { input = request } key = offer value_kind = reference reference_kind = entity reference_type = dillen.diplomacy.licence } } } } op = eq right = accepted } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = reply_outcome } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.licence_terms name = status target = { object_get = { object = { input = request } key = offer value_kind = reference reference_kind = entity reference_type = dillen.diplomacy.licence } } } } op = eq right = accepted } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { object_get = { object = { scope_value = reply_outcome } key = value value_kind = object } } key = value value_kind = boolean } } } }
+        }
+    }
+    content = {
+
+    }
+}
+

@@ -1,0 +1,57 @@
+presentation_asset = {
+    name = dillen.assembly.diplomacy.outliner_text
+    kind = gui_text_binding
+    content = {
+        text = { name = outliner.label.landcombat key = OL_COMBATS }
+        text = { name = outliner.label.navalcombat key = OL_NAVAL_COMBAT }
+        text = { name = outliner.label.aircombat key = OL_AIR_COMBAT }
+        text = { name = outliner.label.landunits key = ARMIES }
+        text = { name = outliner.label.navalunits key = NAVIES }
+        text = { name = outliner.label.airunits key = OL_AIR_UNITS }
+        text = { name = outliner.label.provinces key = LEDGER_PROVINCE }
+        format = { name = ol.province_key list = outliner_list source = source_id precision = 0 prefix = PROV
+            variant = { condition = "source_id <= 0" text = "" prefix = "" }
+        }
+        text = { name = ol.province list = outliner_list key_source = ol.province_key fallback_source = ol.province_key }
+        text = { name = ol.type list = outliner_list key_source = type_key }
+        text = { name = ol.raw_name list = outliner_list key_source = unit_name fallback_source = unit_name }
+        format = {
+            name = ol.expand_frame list = outliner_list source = collapsed
+            variant = { condition = "branches > 0 && collapsed == 0" text = "2" }
+            variant = { condition = "yes" text = "1" }
+        }
+        format = {
+            name = ol.unnamed list = outliner_list source = section prefix_source = ol.type
+            variant = { condition = "unit_name != ''" text = "" prefix = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        format = { name = ol.pieces list = outliner_list source = pieces precision = 0 }
+        join = {
+            name = ol.unit list = outliner_list separator = ""
+            part = { source = ol.raw_name optional = yes }
+            part = { source = ol.unnamed optional = yes }
+        }
+        text = { name = ol.attacker list = outliner_list key = ATTACKER }
+        text = { name = ol.defender list = outliner_list key = DEFENDER }
+        format = {
+            name = ol.attack_side list = outliner_list source = attacking prefix_source = ol.attacker
+            variant = { condition = "attacking == 0" text = "" prefix = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        format = {
+            name = ol.defend_side list = outliner_list source = attacking prefix_source = ol.defender
+            variant = { condition = "attacking > 0" text = "" prefix = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        join = { name = ol.counts list = outliner_list separator = " - " part = { source = attackers } part = { source = defenders } }
+        join = {
+            name = ol.tip list = outliner_list separator = " · "
+            part = { source = ol.raw_name optional = yes }
+            part = { source = ol.type optional = yes }
+            part = { source = ol.province optional = yes }
+            part = { source = ol.attack_side optional = yes }
+            part = { source = ol.defend_side optional = yes }
+            part = { source = ol.counts optional = yes }
+        }
+    }
+}

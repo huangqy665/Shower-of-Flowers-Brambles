@@ -1,0 +1,44 @@
+presentation_asset = {
+    name = dillen.assembly.government.sovereignty_actions
+    kind = gui_action_binding
+    content = {
+        action = {
+            name = government.choose_release phase = click event_source = widget source_widget = create_puppet
+            requires_current = yes context_subject = player
+            condition = "app.command && app.panel == 'politics' && gov.page == 'politics' && gov.popup == 'none' && gov.release_count > 0"
+            local = set_values parameter = { name = set.gov.popup value = release }
+        }
+        action = {
+            name = government.release phase = click list = select_list event_source = list
+            requires_current = yes context_subject = player
+            condition = "app.command && app.panel == 'politics' && gov.page == 'politics' && gov.popup == 'release' && gov.release_count > 0"
+            sequence = { step = government.release_command step = government.back }
+        }
+        action = {
+            name = government.release_command phase = click list = select_list event_source = list
+            requires_current = yes context_subject = player
+            program = dillen.assembly.sovereignty::release subject = player
+            role = { name = recipient query = gov.release_targets field = id row = item }
+            condition = "app.command && app.panel == 'politics' && gov.page == 'politics' && gov.popup == 'release' && gov.release_count > 0"
+        }
+        action = {
+            name = government.choose_liberate phase = click event_source = widget source_widget = liberate_country
+            requires_current = yes context_subject = player
+            condition = "app.command && app.panel == 'politics' && gov.page == 'politics' && gov.popup == 'none' && gov.liberate_count > 0"
+            local = set_values parameter = { name = set.gov.popup value = liberate }
+        }
+        action = {
+            name = government.liberate phase = click list = select_list event_source = list
+            requires_current = yes context_subject = player
+            condition = "app.command && app.panel == 'politics' && gov.page == 'politics' && gov.popup == 'liberate' && gov.liberate_count > 0"
+            sequence = { step = government.liberate_command step = government.back }
+        }
+        action = {
+            name = government.liberate_command phase = click list = select_list event_source = list
+            requires_current = yes context_subject = player
+            program = dillen.assembly.sovereignty::liberate subject = player
+            role = { name = recipient query = gov.liberate_targets field = id row = item }
+            condition = "app.command && app.panel == 'politics' && gov.page == 'politics' && gov.popup == 'liberate' && gov.liberate_count > 0"
+        }
+    }
+}

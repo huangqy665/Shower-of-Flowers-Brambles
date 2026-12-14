@@ -1,0 +1,60 @@
+presentation_asset = {
+    name = dillen.assembly.statistics.force_identity
+    kind = gui_query_binding
+    properties = { subject_role = country }
+    queries = {
+        query = {
+            name = theatre_unit subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip
+            scopes = {
+                scope = { root = subject name = subject }
+                scope = { root = named name = unit context = subject steps = { relation = { type = dillen.country.force_node direction = outgoing } } where = { and = { predicate = { compare = { left = { aggregate = { scope = { root = named name = force_owner context = unit steps = { relation = { type = dillen.country.force_node direction = incoming } } where = { compare = { left = { aggregate = { scope = { root = named name = owner_count context = unit steps = { relation = { type = dillen.country.force_node direction = incoming } } } reduce = count missing = fault } } op = eq right = 1 } } } reduce = require_one missing = fault value = { scope_value = force_owner } } } op = eq right = { scope_value = subject } } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = ne right = "" } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = ne right = "manifest" } } } } }
+            }
+            expression = { object = { field = { name = id value = { scope_value = unit } } field = { name = owner value = { scope_value = subject } } field = { name = kind value = { field = { source = component component = dillen.force.node name = kind context = unit } } } field = { name = name value = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = unit } } key = "name" value_kind = string default = "" } } } } }
+        }
+        query = {
+            name = theatre_unit_location subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip
+            scopes = {
+                scope = { root = subject name = subject }
+                scope = { root = named name = unit context = subject steps = { relation = { type = dillen.country.force_node direction = outgoing } } where = { and = { predicate = { compare = { left = { aggregate = { scope = { root = named name = force_owner context = unit steps = { relation = { type = dillen.country.force_node direction = incoming } } where = { compare = { left = { aggregate = { scope = { root = named name = owner_count context = unit steps = { relation = { type = dillen.country.force_node direction = incoming } } } reduce = count missing = fault } } op = eq right = 1 } } } reduce = require_one missing = fault value = { scope_value = force_owner } } } op = eq right = { scope_value = subject } } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = ne right = "" } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = ne right = "manifest" } } } } }
+            }
+            expression = { object = { field = { name = id value = { scope_value = unit } } field = { name = location value = { aggregate = { scope = { root = named name = region context = unit steps = { relation = { type = dillen.force.location direction = outgoing } } } reduce = require_one missing = fault value = { scope_value = region } } } } } }
+        }
+        query = {
+            name = theatre_unit_base subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip
+            scopes = {
+                scope = { root = subject name = subject }
+                scope = { root = named name = unit context = subject steps = { relation = { type = dillen.country.force_node direction = outgoing } } where = { and = { predicate = { compare = { left = { aggregate = { scope = { root = named name = force_owner context = unit steps = { relation = { type = dillen.country.force_node direction = incoming } } where = { compare = { left = { aggregate = { scope = { root = named name = owner_count context = unit steps = { relation = { type = dillen.country.force_node direction = incoming } } } reduce = count missing = fault } } op = eq right = 1 } } } reduce = require_one missing = fault value = { scope_value = force_owner } } } op = eq right = { scope_value = subject } } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = ne right = "" } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = ne right = "manifest" } } } } }
+            }
+            expression = { object = { field = { name = id value = { scope_value = unit } } field = { name = base value = { aggregate = { scope = { root = named name = region context = unit steps = { relation = { type = dillen.force.base direction = outgoing } } } reduce = require_one missing = fault value = { scope_value = region } } } } } }
+        }
+        query = {
+            name = theatre_unit_parent subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip
+            scopes = {
+                scope = { root = subject name = subject }
+                scope = { root = named name = unit context = subject steps = { relation = { type = dillen.country.force_node direction = outgoing } } where = { and = { predicate = { compare = { left = { aggregate = { scope = { root = named name = force_owner context = unit steps = { relation = { type = dillen.country.force_node direction = incoming } } where = { compare = { left = { aggregate = { scope = { root = named name = owner_count context = unit steps = { relation = { type = dillen.country.force_node direction = incoming } } } reduce = count missing = fault } } op = eq right = 1 } } } reduce = require_one missing = fault value = { scope_value = force_owner } } } op = eq right = { scope_value = subject } } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = ne right = "" } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = ne right = "manifest" } } } } }
+            }
+            expression = { object = { field = { name = id value = { scope_value = unit } } field = { name = parent value = { aggregate = { scope = { root = named name = parent context = unit steps = { relation = { type = dillen.force.parent direction = outgoing } } } reduce = require_one missing = fault value = { scope_value = parent } } } } } }
+        }
+    }
+    content = {
+        projection = { query = theatre_unit rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = owner path = owner }
+            field = { name = kind path = kind }
+            field = { name = name path = name }
+        }
+        projection = { query = theatre_unit_location rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = location path = location }
+        }
+        projection = { query = theatre_unit_base rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = base path = base }
+        }
+        projection = { query = theatre_unit_parent rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = parent path = parent }
+        }
+
+    }
+}

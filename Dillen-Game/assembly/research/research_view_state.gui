@@ -1,0 +1,32 @@
+guiData = {
+    value = { name = research.leadership_mode type = string value = "direct" }
+    value = { name = research.intent_need_cents type = integer value = "0" }
+    value = { name = research.pointer_x type = integer value = "0" }
+    value = { name = research.track_left type = integer value = "0" }
+    value = { name = research.track_width type = integer value = "1" }
+    value = { name = research.thumb_width type = integer value = "0" }
+    value = { name = research.empty type = string value = "" }
+    value = { name = research.open type = boolean value = "no" }
+    value = { name = research.dragging type = boolean value = "no" }
+    value = { name = research.drag_finalizing type = boolean value = "no" }
+    value = { name = research.pending_pin type = integer value = "0" }
+    value = { name = research.preview_research_share type = integer value = "0" }
+    value = { name = research.effects_scroll type = integer value = "0" }
+    value = { name = research.tree_scroll type = integer value = "0" }
+    value = { name = research.queue_scroll type = integer value = "0" }
+    value = { name = research.selected_id type = string value = "0" }
+    value = { name = research.drag_row type = integer value = "0" }
+    value = { name = research.drag_initial type = number value = "-1" }
+    value = { name = research.drag_normalized type = number value = "0" }
+    value = { name = research.drag_revision type = integer value = "-1" }
+    value = { name = research.drag_gross type = integer value = "-1" }
+    value = { name = research.drag_mirror type = integer value = "-1" }
+    value = { name = research.drag_pins type = integer value = "0" }
+    value = { name = research.drag_share_research type = integer value = "0" }
+    value = { name = research.drag_share_espionage type = integer value = "0" }
+    value = { name = research.drag_share_diplomacy type = integer value = "0" }
+    value = { name = research.drag_share_officers type = integer value = "0" }
+    value = { name = research.drag_from_track type = boolean value = "no" }
+    value = { name = research.committed type = boolean value = "no" }
+    value = { name = research.error type = string value = "" }
+}

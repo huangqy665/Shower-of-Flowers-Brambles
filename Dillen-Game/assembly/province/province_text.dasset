@@ -1,0 +1,61 @@
+presentation_asset = {
+    name = dillen.assembly.province.text
+    kind = gui_text_binding
+    content = {
+        format = { name = province.view.name_key source = province.view.source_id precision = 0 prefix = PROV }
+        text = { name = province.view.name key_source = province.view.name_key key_echo_missing = yes }
+        format = { name = key list = province.view.adjacent source = source_id prefix = PROV }
+        text = { name = name list = province.view.adjacent key_source = key key_echo_missing = yes }
+        text = { name = tooltip_name list = province.view.adjacent key_source = key key_echo_missing = yes }
+        text = { name = title list = province.view.adjacent key_source = title_key key_echo_missing = yes }
+        text = { name = description list = province.view.adjacent key_source = description_key key_echo_missing = yes }
+        join = { name = type_text list = province.view.adjacent separator = "\n" part = { source = title } part = { source = description } }
+        format = { name = type_suffix list = province.view.adjacent source = edge_code prefix = "\n" suffix_source = type_text
+            variant = { condition = "edge_code == 3" prefix = "" suffix = "" text = "" }
+            variant = { condition = yes text = "" }
+        }
+        join = { name = tooltip list = province.view.adjacent separator = "" part = { source = tooltip_name } part = { source = type_suffix } }
+        text = { name = name list = assembly.province.building_rows key_source = key key_echo_missing = yes fallback_source = key }
+        format = { name = number list = assembly.province.building_rows source = built precision = 0
+            variant = { condition = "!available" text = "" }
+        }
+        format = { name = level_status list = assembly.province.building_rows source = order
+            variant = { condition = "!available" text = unknown }
+            variant = { condition = "built < 0 || built > 10" text = outside_ten_markers }
+            variant = { condition = yes text = known }
+        }
+        format = { name = display list = assembly.province.building_rows source = order prefix_source = number
+            variant = { condition = "!available" text = "—" prefix = "" }
+            variant = { condition = "yes" text = "" }
+        }
+        format = { name = queued_count list = assembly.province.building_rows source = queued precision = 0 prefix = "+"
+            variant = { condition = "queued <= 0" prefix = "" text = "" }
+        }
+        format = { name = limit_text list = assembly.province.building_rows source = maximum precision = 0 prefix = "/ " }
+        join = { name = level_text list = assembly.province.building_rows separator = " "
+            part = { source = display } part = { source = queued_count optional = yes } part = { source = limit_text }
+        }
+        join = { name = building_title list = assembly.province.building_rows separator = ": "
+            part = { source = name } part = { source = level_text }
+        }
+        format = { name = construction_key list = assembly.province.building_rows source = queued
+            variant = { condition = "queued > 0" text = PV_CURR_CONS_MORE }
+            variant = { condition = yes text = "" }
+        }
+        text = { name = construction list = assembly.province.building_rows key_source = construction_key key_echo_missing = yes }
+        format = { name = reason_key list = assembly.province.building_rows source = order
+            variant = { condition = enabled text = "" }
+            variant = { condition = "!unlocked" text = PV_NB_TECH }
+            variant = { condition = "!held" text = PV_NB_HOSTILE_TERR }
+            variant = { condition = "committed >= maximum" text = PV_NB_MAX_SIZE }
+            variant = { condition = "needs_port && ports == 0" text = PV_BUILD_ONLY_IN_PORT }
+            variant = { condition = yes text = PV_BUILD_NO_YET }
+        }
+        text = { name = reason list = assembly.province.building_rows key_source = reason_key key_echo_missing = yes }
+        join = { name = tooltip list = assembly.province.building_rows separator = "\n"
+            part = { source = building_title }
+            part = { source = construction optional = yes }
+            part = { source = reason optional = yes }
+        }
+    }
+}

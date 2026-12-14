@@ -1,0 +1,9 @@
+presentation_asset = {
+    name = dillen.assembly.diplomacy.notices_subjects
+    kind = gui_subject_binding
+    content = {
+        subject = { name = notices.current query = notices.rows field = key/dip.receipt.id row_source = notices.id }
+        subject = { name = notices.accept query = notices.acceptable field = dip.receipt.id row_source = notices.id }
+        subject = { name = notices.decline query = notices.rejectable field = dip.receipt.id row_source = notices.id }
+    }
+}

@@ -1,0 +1,279 @@
+guiData = {
+    value = { name = military.leader_open type = boolean value = no }
+    value = { name = military.leader_sort.field type = string value = name }
+    value = { name = military.leader_sort.direction type = string value = ascending }
+    value = { name = military.leader_empty_skill type = integer value = 0 }
+}
+
+guiTypes = {
+    windowType = {
+        name = leader_selection_panel
+        position = { x = 345 y = 220 } size = { x = 400 y = 100 } moveable = 1
+        visibleWhen = "military.leader_open && military.unit.available && !military.multi && !military.attach_open"
+        iconType = { name = select_leader_bg spriteType = GFX_select_leader_bg position = { x = -8 y = -64 } }
+        iconType = {
+            name = selected_photo position = { x = 17 y = -38 } size = { x = 61 y = 85 }
+            spriteSource = military.portrait tooltipSource = military.leader_current.leader_tip
+        }
+        instantTextBoxType = {
+            name = selected_leader_name position = { x = 85 y = -23 } maxWidth = 340 maxHeight = 24
+            borderSize = { x = 4 y = 4 } font = impact textSource = military.commander localized = no
+            visibleWhen = military.commander.available tooltipSource = military.leader_current.leader_tip
+        }
+        instantTextBoxType = {
+            name = no_leader position = { x = 85 y = -23 } maxWidth = 340 maxHeight = 24
+            borderSize = { x = 4 y = 4 } font = impact text = NO_LEADER visibleWhen = "!military.commander.available"
+        }
+        instantTextBoxType = {
+            name = selected_leader_skill position = { x = 225 y = 19 } maxWidth = 50 maxHeight = 24
+            borderSize = { x = 4 y = 4 } font = arial_18 format = centre localized = no
+            textSource = military.leader_current.skill visibleWhen = military.commander.available
+        }
+        instantTextBoxType = {
+            name = empty_leader_skill position = { x = 225 y = 19 } maxWidth = 50 maxHeight = 24
+            borderSize = { x = 4 y = 4 } font = arial_18 format = centre localized = no
+            textSource = military.leader_empty_skill visibleWhen = "!military.commander.available"
+        }
+        iconType = {
+            name = selected_leader_rank position = { x = 275 y = 25 } spriteType = GFX_icon_rank_strip
+            frameSource = military.leader_current.rank visibleWhen = "military.leader_current.rank.available && military.leader_current.rank != '' && military.leader_current.rank != '0'"
+        }
+        overlappingElementsBoxType = {
+            name = selected_leader_traits position = { x = 355 y = 20 } size = { x = 132 y = 24 }
+            visibleWhen = "military.leader_current.id.available && military.leader_current.id != ''"
+        }
+        guiButtonType = {
+            name = promote position = { x = 490 y = 16 } quadTextureSprite = GFX_leader_promote
+            enabledWhen = "app.command && military.leader_current.id != '' && military.leader_current.can_promote"
+            onClick = military.leader_current.promote
+        }
+        guiButtonType = {
+            name = demote position = { x = 521 y = 16 } quadTextureSprite = GFX_leader_demote
+            enabledWhen = "app.command && military.leader_current.id != '' && military.leader_current.can_demote"
+            onClick = military.leader_current.demote
+        }
+        guiButtonType = {
+            name = sort_name position = { x = 30 y = 52 } quadTextureSprite = GFX_sort_button7
+            buttonText = NAME buttonFont = Arial12_bold_black onClick = military.leader_sort.name
+        }
+        guiButtonType = {
+            name = sort_skill position = { x = 236 y = 52 } quadTextureSprite = GFX_sort_button1
+            buttonText = SKILL buttonFont = Arial12_bold_black onClick = military.leader_sort.skill
+        }
+        guiButtonType = {
+            name = sort_rank position = { x = 278 y = 52 } quadTextureSprite = GFX_sort_button1
+            buttonText = RANK buttonFont = Arial12_bold_black onClick = military.leader_sort.rank
+        }
+        guiButtonType = {
+            name = sort_traits position = { x = 330 y = 52 } quadTextureSprite = GFX_sort_button6
+            buttonText = TRAITS buttonFont = Arial12_bold_black onClick = military.leader_sort.traits
+        }
+        guiButtonType = {
+            name = back_button position = { x = 570 y = -60 } quadTextureSprite = GFX_close_button
+            onClick = military.leader_back
+        }
+        guiButtonType = {
+            name = noleader_button position = { x = 10 y = 516 } quadTextureSprite = GFX_button_128wide
+            buttonText = NO_LEADER buttonFont = Arial12_bold_black
+            enabledWhen = "app.command && military.leader_post.can_dismiss" onClick = military.leader_dismiss
+        }
+        windowType = {
+            name = leader_land position = { x = 0 y = 0 } size = { x = 552 y = 531 }
+            visibleWhen = "military.detail.kind != 'navy' && military.detail.kind != 'air'"
+            listboxType = {
+                name = leaderlist position = { x = 15 y = 71 } size = { x = 537 y = 460 } spacing = 2
+                dataSource = leaderlist itemTemplate = leader_entry_land
+                scrollbartype = standardlistbox_slider borderSize = { x = 0 y = 0 }
+            }
+            windowType = {
+                name = leader_entry_land position = { x = 0 y = 0 } size = { x = 537 y = 36 }
+                guiButtonType = {
+                    name = leader_button position = { x = 6 y = 3 } quadTextureSprite = GFX_select_leader_banner
+                    buttonFont = Arial12 tooltipSource = item.leader_tip onClick = military.leader_assign
+                    enabledWhen = "app.command && item.can_assign && !item.assigned" disabledBrightness = 0.8
+                }
+                iconType = {
+                    name = photo position = { x = 7 y = 3 } size = { x = 25 y = 35 }
+                    spriteSource = item.leader_portrait tooltipSource = item.leader_tip
+                }
+                windowType = {
+                    name = leader_disabled_frame position = { x = 5 y = 3 } size = { x = 530 y = 36 }
+                    visibleWhen = "!app.command || !item.can_assign || item.assigned"
+                    colorBoxType = { name = frame_top position = { x = 0 y = 0 } size = { x = 530 y = 2 } color = { 0 0 0 } }
+                    colorBoxType = { name = frame_bottom position = { x = 0 y = 34 } size = { x = 530 y = 2 } color = { 0 0 0 } }
+                    colorBoxType = { name = frame_left position = { x = 0 y = 2 } size = { x = 2 y = 32 } color = { 0 0 0 } }
+                    colorBoxType = { name = frame_right position = { x = 528 y = 2 } size = { x = 2 y = 32 } color = { 0 0 0 } }
+                }
+                instantTextBoxType = {
+                    name = leader_name position = { x = 34 y = 9 } maxWidth = 172 maxHeight = 20
+                    borderSize = { x = 4 y = 4 } font = Arial12_bold_black
+                    textSource = item.name localized = no tooltipSource = item.leader_tip
+                }
+                instantTextBoxType = {
+                    name = leader_skill position = { x = 206 y = 9 } maxWidth = 50 maxHeight = 20
+                    borderSize = { x = 4 y = 4 } font = Arial14_black format = centre
+                    textSource = item.skill localized = no
+                }
+                iconType = {
+                    name = leader_rank position = { x = 256 y = 9 } spriteType = GFX_icon_rank_strip
+                    frameSource = item.rank visibleWhen = "item.rank > 0" tooltipSource = item.rank_land
+                }
+                overlappingElementsBoxType = {
+                    name = leader_traits position = { x = 333 y = 11 } size = { x = 134 y = 24 }
+                }
+                guiButtonType = {
+                    name = promote position = { x = 470 y = 7 } quadTextureSprite = GFX_leader_promote
+                    enabledWhen = "app.command && item.can_promote" onClick = military.leader_promote
+                }
+                guiButtonType = {
+                    name = demote position = { x = 501 y = 7 } quadTextureSprite = GFX_leader_demote
+                    enabledWhen = "app.command && item.can_demote" onClick = military.leader_demote
+                }
+            }
+        }
+        windowType = {
+            name = leader_naval position = { x = 0 y = 0 } size = { x = 552 y = 531 }
+            visibleWhen = "military.detail.kind == 'navy'"
+            listboxType = {
+                name = leaderlist position = { x = 15 y = 71 } size = { x = 537 y = 460 } spacing = 2
+                dataSource = leaderlist itemTemplate = leader_entry_naval
+                scrollbartype = standardlistbox_slider borderSize = { x = 0 y = 0 }
+            }
+            windowType = {
+                name = leader_entry_naval position = { x = 0 y = 0 } size = { x = 537 y = 36 }
+                guiButtonType = {
+                    name = leader_button position = { x = 6 y = 3 } quadTextureSprite = GFX_select_leader_banner
+                    buttonFont = Arial12 tooltipSource = item.leader_tip onClick = military.leader_assign
+                    enabledWhen = "app.command && item.can_assign && !item.assigned" disabledBrightness = 0.8
+                }
+                iconType = {
+                    name = photo position = { x = 7 y = 3 } size = { x = 25 y = 35 }
+                    spriteSource = item.leader_portrait tooltipSource = item.leader_tip
+                }
+                windowType = {
+                    name = leader_disabled_frame position = { x = 5 y = 3 } size = { x = 530 y = 36 }
+                    visibleWhen = "!app.command || !item.can_assign || item.assigned"
+                    colorBoxType = { name = frame_top position = { x = 0 y = 0 } size = { x = 530 y = 2 } color = { 0 0 0 } }
+                    colorBoxType = { name = frame_bottom position = { x = 0 y = 34 } size = { x = 530 y = 2 } color = { 0 0 0 } }
+                    colorBoxType = { name = frame_left position = { x = 0 y = 2 } size = { x = 2 y = 32 } color = { 0 0 0 } }
+                    colorBoxType = { name = frame_right position = { x = 528 y = 2 } size = { x = 2 y = 32 } color = { 0 0 0 } }
+                }
+                instantTextBoxType = {
+                    name = leader_name position = { x = 34 y = 9 } maxWidth = 172 maxHeight = 20
+                    borderSize = { x = 4 y = 4 } font = Arial12_bold_black
+                    textSource = item.name localized = no tooltipSource = item.leader_tip
+                }
+                instantTextBoxType = {
+                    name = leader_skill position = { x = 206 y = 9 } maxWidth = 50 maxHeight = 20
+                    borderSize = { x = 4 y = 4 } font = Arial14_black format = centre
+                    textSource = item.skill localized = no
+                }
+                iconType = {
+                    name = leader_rank position = { x = 256 y = 9 } spriteType = GFX_icon_rank_strip
+                    frameSource = item.rank visibleWhen = "item.rank > 0" tooltipSource = item.rank_sea
+                }
+                overlappingElementsBoxType = {
+                    name = leader_traits position = { x = 333 y = 11 } size = { x = 134 y = 24 }
+                }
+                guiButtonType = {
+                    name = promote position = { x = 470 y = 7 } quadTextureSprite = GFX_leader_promote
+                    enabledWhen = "app.command && item.can_promote" onClick = military.leader_promote
+                }
+                guiButtonType = {
+                    name = demote position = { x = 501 y = 7 } quadTextureSprite = GFX_leader_demote
+                    enabledWhen = "app.command && item.can_demote" onClick = military.leader_demote
+                }
+            }
+        }
+        windowType = {
+            name = leader_air position = { x = 0 y = 0 } size = { x = 552 y = 531 }
+            visibleWhen = "military.detail.kind == 'air'"
+            listboxType = {
+                name = leaderlist position = { x = 15 y = 71 } size = { x = 537 y = 460 } spacing = 2
+                dataSource = leaderlist itemTemplate = leader_entry_air
+                scrollbartype = standardlistbox_slider borderSize = { x = 0 y = 0 }
+            }
+            windowType = {
+                name = leader_entry_air position = { x = 0 y = 0 } size = { x = 537 y = 36 }
+                guiButtonType = {
+                    name = leader_button position = { x = 6 y = 3 } quadTextureSprite = GFX_select_leader_banner
+                    buttonFont = Arial12 tooltipSource = item.leader_tip onClick = military.leader_assign
+                    enabledWhen = "app.command && item.can_assign && !item.assigned" disabledBrightness = 0.8
+                }
+                iconType = {
+                    name = photo position = { x = 7 y = 3 } size = { x = 25 y = 35 }
+                    spriteSource = item.leader_portrait tooltipSource = item.leader_tip
+                }
+                windowType = {
+                    name = leader_disabled_frame position = { x = 5 y = 3 } size = { x = 530 y = 36 }
+                    visibleWhen = "!app.command || !item.can_assign || item.assigned"
+                    colorBoxType = { name = frame_top position = { x = 0 y = 0 } size = { x = 530 y = 2 } color = { 0 0 0 } }
+                    colorBoxType = { name = frame_bottom position = { x = 0 y = 34 } size = { x = 530 y = 2 } color = { 0 0 0 } }
+                    colorBoxType = { name = frame_left position = { x = 0 y = 2 } size = { x = 2 y = 32 } color = { 0 0 0 } }
+                    colorBoxType = { name = frame_right position = { x = 528 y = 2 } size = { x = 2 y = 32 } color = { 0 0 0 } }
+                }
+                instantTextBoxType = {
+                    name = leader_name position = { x = 34 y = 9 } maxWidth = 172 maxHeight = 20
+                    borderSize = { x = 4 y = 4 } font = Arial12_bold_black
+                    textSource = item.name localized = no tooltipSource = item.leader_tip
+                }
+                instantTextBoxType = {
+                    name = leader_skill position = { x = 206 y = 9 } maxWidth = 50 maxHeight = 20
+                    borderSize = { x = 4 y = 4 } font = Arial14_black format = centre
+                    textSource = item.skill localized = no
+                }
+                iconType = {
+                    name = leader_rank position = { x = 256 y = 9 } spriteType = GFX_icon_rank_strip
+                    frameSource = item.rank visibleWhen = "item.rank > 0" tooltipSource = item.rank_air
+                }
+                overlappingElementsBoxType = {
+                    name = leader_traits position = { x = 333 y = 11 } size = { x = 134 y = 24 }
+                }
+                guiButtonType = {
+                    name = promote position = { x = 470 y = 7 } quadTextureSprite = GFX_leader_promote
+                    enabledWhen = "app.command && item.can_promote" onClick = military.leader_promote
+                }
+                guiButtonType = {
+                    name = demote position = { x = 501 y = 7 } quadTextureSprite = GFX_leader_demote
+                    enabledWhen = "app.command && item.can_demote" onClick = military.leader_demote
+                }
+            }
+        }
+    }
+    windowType = {
+        name = trait_entry position = { x = 0 y = 0 } size = { x = 20 y = 24 }
+        iconType = {
+            name = trait_icon position = { x = 0 y = 0 } size = { x = 24 y = 24 }
+            spriteSource = item.trait_icon visibleWhen = item.trait_icon.available tooltipSource = item.trait_name
+        }
+    }
+}
+
+guiBindings = {
+    windowBinding = {
+        name = leader_selection_panel
+        widgetBinding = { name = selected_leader_name truncateText = yes }
+        widgetBinding = {
+            name = selected_leader_traits dataSource = military.leader_traits itemTemplate = trait_entry
+            itemFilterField = commander itemFilterValueSource = military.leader_current.id
+        }
+        widgetBinding = { name = leaderlist path = leader_land/leaderlist wholeRows = yes }
+        widgetBinding = { name = leader_name path = leader_land/leader_entry_land/leader_name truncateText = yes }
+        widgetBinding = {
+            name = leader_traits path = leader_land/leader_entry_land/leader_traits
+            dataSource = military.leader_traits itemTemplate = trait_entry itemFilterField = commander itemFilterValueSource = item.id
+        }
+        widgetBinding = { name = leaderlist path = leader_naval/leaderlist wholeRows = yes }
+        widgetBinding = { name = leader_name path = leader_naval/leader_entry_naval/leader_name truncateText = yes }
+        widgetBinding = {
+            name = leader_traits path = leader_naval/leader_entry_naval/leader_traits
+            dataSource = military.leader_traits itemTemplate = trait_entry itemFilterField = commander itemFilterValueSource = item.id
+        }
+        widgetBinding = { name = leaderlist path = leader_air/leaderlist wholeRows = yes }
+        widgetBinding = { name = leader_name path = leader_air/leader_entry_air/leader_name truncateText = yes }
+        widgetBinding = {
+            name = leader_traits path = leader_air/leader_entry_air/leader_traits
+            dataSource = military.leader_traits itemTemplate = trait_entry itemFilterField = commander itemFilterValueSource = item.id
+        }
+    }
+}

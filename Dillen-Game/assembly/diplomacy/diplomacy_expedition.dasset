@@ -1,0 +1,392 @@
+presentation_asset = {
+    name = dillen.assembly.diplomacy.expedition
+    kind = gui_query_binding
+    properties = { subject_role = player }
+    queries = {
+        query = {
+            name = diplomacy.expedition.send subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            context_input = { name = tab kind = string }
+            context_input = { name = selected_members kind = list }
+            context_input = { name = selected_key kind = string }
+            context_input = { name = selected_id kind = integer }
+            context_input = { name = cleared kind = boolean }
+            context_input = { name = selected_country_available kind = boolean }
+            context_role = { name = recipient reference_kind = entity reference_type = dillen.country minimum_count = 1 maximum_count = 1 }
+            scopes = { scope = { root = subject name = subject }  scope = { root = current where = { compare = { left = { input = selected_country_available } op = eq right = yes } } } scope = { root = subject steps = { relation = { type = dillen.country.force_node direction = outgoing } } name = unit where = { and = { predicate = { or = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = theatre } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = armygroup } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = army } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = corps } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = division } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = air } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = navy } } } } predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = unit } } key = expeditionary_owner value_kind = string default = "" } } op = eq right = "" } } } } }  scope = { root = named context = unit where = { or = { predicate = { and = { predicate = { compare = { left = { input = tab } op = eq right = army } } predicate = { not = { predicate = { or = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = air } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = navy } } } } } } } } predicate = { and = { predicate = { compare = { left = { input = tab } op = eq right = air } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = air } } } } predicate = { and = { predicate = { compare = { left = { input = tab } op = eq right = navy } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = navy } } } } } } } }
+            expression = { object = {
+    field = { name = unit value = { scope_value = unit } }
+    field = { name = exp.check_frame value = { aggregate = { scope = { root = collection collection = { list = { item = { object = {
+    field = { name = take value = yes }
+    field = { name = value value = 2 }
+} } item = { object = {
+    field = { name = take value = no }
+    field = { name = value value = 1 }
+} } } } name = selected_frame where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = selected_frame } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = yes } } predicate = { exists = { scope = { root = collection collection = { input = selected_members } name = selected_row where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = selected_row } key = value value_kind = object } } key = unit value_kind = reference reference_kind = entity reference_type = dillen.force.node } } op = eq right = { scope_value = unit } } } } } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = selected_frame } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { exists = { scope = { root = collection collection = { input = selected_members } name = selected_row where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = selected_row } key = value value_kind = object } } key = unit value_kind = reference reference_kind = entity reference_type = dillen.force.node } } op = eq right = { scope_value = unit } } } } } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { object_get = { object = { scope_value = selected_frame } key = value value_kind = object } } key = value value_kind = integer } } } } }
+    field = { name = exp.selectable value = { aggregate = { scope = { root = collection collection = { list = { item = { object = {
+    field = { name = take value = yes }
+    field = { name = value value = yes }
+} } item = { object = {
+    field = { name = take value = no }
+    field = { name = value value = no }
+} } } } name = formation_selectable where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = formation_selectable } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = ne right = theatre } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = formation_selectable } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = ne right = theatre } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { object_get = { object = { scope_value = formation_selectable } key = value value_kind = object } } key = value value_kind = boolean } } } } }
+    field = { name = exp.size value = { aggregate = { scope = { root = collection collection = { list = { item = { object = {
+    field = { name = take value = yes }
+    field = { name = value value = 6 }
+} } item = { object = {
+    field = { name = take value = no }
+    field = { name = value value = { aggregate = { scope = { root = collection collection = { list = { item = { object = {
+    field = { name = take value = yes }
+    field = { name = value value = 5 }
+} } item = { object = {
+    field = { name = take value = no }
+    field = { name = value value = { aggregate = { scope = { root = collection collection = { list = { item = { object = {
+    field = { name = take value = yes }
+    field = { name = value value = 4 }
+} } item = { object = {
+    field = { name = take value = no }
+    field = { name = value value = { aggregate = { scope = { root = collection collection = { list = { item = { object = {
+    field = { name = take value = yes }
+    field = { name = value value = 3 }
+} } item = { object = {
+    field = { name = take value = no }
+    field = { name = value value = { aggregate = { scope = { root = collection collection = { list = { item = { object = {
+    field = { name = take value = yes }
+    field = { name = value value = 2 }
+} } item = { object = {
+    field = { name = take value = no }
+    field = { name = value value = 1 }
+} } } } name = formation_size where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = formation_size } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = yes } } predicate = { or = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = navy } } predicate = { and = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = division } } predicate = { compare = { left = { aggregate = { scope = { root = named context = unit steps = { relation = { type = dillen.force.parent direction = incoming } } name = formation_part where = { or = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = formation_part } } op = eq right = regiment } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = formation_part } } op = eq right = wing } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = formation_part } } op = eq right = ship } } } } } reduce = count missing = fault } } op = ne right = 1 } } } } } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = formation_size } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { or = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = navy } } predicate = { and = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = division } } predicate = { compare = { left = { aggregate = { scope = { root = named context = unit steps = { relation = { type = dillen.force.parent direction = incoming } } name = formation_part where = { or = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = formation_part } } op = eq right = regiment } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = formation_part } } op = eq right = wing } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = formation_part } } op = eq right = ship } } } } } reduce = count missing = fault } } op = ne right = 1 } } } } } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { object_get = { object = { scope_value = formation_size } key = value value_kind = object } } key = value value_kind = integer } } } } }
+} } } } name = size_corps where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = size_corps } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = corps } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = size_corps } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = corps } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { object_get = { object = { scope_value = size_corps } key = value value_kind = object } } key = value value_kind = integer } } } } }
+} } } } name = size_army where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = size_army } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = army } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = size_army } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = army } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { object_get = { object = { scope_value = size_army } key = value value_kind = object } } key = value value_kind = integer } } } } }
+} } } } name = size_armygroup where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = size_armygroup } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = armygroup } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = size_armygroup } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = armygroup } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { object_get = { object = { scope_value = size_armygroup } key = value value_kind = object } } key = value value_kind = integer } } } } }
+} } } } name = size_theatre where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = size_theatre } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = theatre } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = size_theatre } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = theatre } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { object_get = { object = { scope_value = size_theatre } key = value value_kind = object } } key = value value_kind = integer } } } } }
+    field = { name = next value = { aggregate = { scope = { root = collection collection = { list = { item = { object = {
+    field = { name = take value = yes }
+    field = { name = value value = { object = {
+    field = { name = id value = { input = selected_id } }
+    field = { name = key value = { input = selected_key } }
+    field = { name = cleared value = { input = cleared } }
+} } }
+} } item = { object = {
+    field = { name = take value = no }
+    field = { name = value value = { aggregate = { scope = { root = collection collection = { list = { item = { object = {
+    field = { name = take value = yes }
+    field = { name = value value = { aggregate = { scope = { root = collection collection = { list = { item = { object = {
+    field = { name = take value = yes }
+    field = { name = value value = { object = {
+    field = { name = id value = { scope_value = unit } }
+    field = { name = key value = { field = { source = component component = dillen.force.node name = key context = unit } } }
+    field = { name = cleared value = yes }
+} } }
+} } item = { object = {
+    field = { name = take value = no }
+    field = { name = value value = { object = {
+    field = { name = id value = 0 }
+    field = { name = key value = "" }
+    field = { name = cleared value = no }
+} } }
+} } } } name = fleet_toggle where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = fleet_toggle } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = navy } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = fleet_toggle } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = navy } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { object_get = { object = { scope_value = fleet_toggle } key = value value_kind = object } } key = value value_kind = object } } } } }
+} } item = { object = {
+    field = { name = take value = no }
+    field = { name = value value = { object = {
+    field = { name = id value = { scope_value = unit } }
+    field = { name = key value = { field = { source = component component = dillen.force.node name = key context = unit } } }
+    field = { name = cleared value = no }
+} } }
+} } } } name = selection_toggle where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = selection_toggle } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = yes } } predicate = { and = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = key context = unit } } op = eq right = { input = selected_key } } } predicate = { compare = { left = { input = cleared } op = eq right = no } } } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = selection_toggle } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { and = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = key context = unit } } op = eq right = { input = selected_key } } } predicate = { compare = { left = { input = cleared } op = eq right = no } } } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { object_get = { object = { scope_value = selection_toggle } key = value value_kind = object } } key = value value_kind = object } } } } }
+} } } } name = formation_toggle where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = formation_toggle } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = theatre } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = formation_toggle } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = theatre } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { object_get = { object = { scope_value = formation_toggle } key = value value_kind = object } } key = value value_kind = object } } } } }
+    field = { name = exp.name value = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = unit } } key = name value_kind = string default = "" } } }
+    field = { name = exp.key value = { field = { source = component component = dillen.force.node name = key context = unit } } }
+    field = { name = exp.kind value = { field = { source = component component = dillen.force.node name = kind context = unit } } }
+    field = { name = exp.lender value = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = unit } } key = expeditionary_owner value_kind = string default = "" } } }
+    field = { name = exp.can_agree value = { context_condition = { namespace = dillen.assembly.diplomacy identity = expedition_send predicate = trigger subject = { scope_value = subject } roles = { recipient = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } unit = { scope_value = unit } } } } }
+    field = { name = parents value = { aggregate = { scope = { root = named context = unit steps = { relation = { type = dillen.force.parent direction = outgoing } } name = parent } reduce = collect missing = fault value = { scope_value = parent } } } }
+    field = { name = children value = { aggregate = { scope = { root = named context = unit steps = { relation = { type = dillen.force.parent direction = incoming } } name = child } reduce = collect missing = fault value = { scope_value = child } } } }
+    field = { name = exp.parts value = { aggregate = { scope = { root = named context = unit steps = { relation = { type = dillen.force.parent direction = incoming } } name = part where = { or = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = part } } op = eq right = regiment } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = part } } op = eq right = wing } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = part } } op = eq right = ship } } } } } reduce = count missing = fault } } }
+    field = { name = locations value = { aggregate = { scope = { root = named context = unit steps = { relation = { type = dillen.force.location direction = outgoing } } name = province } reduce = collect missing = fault value = { object = {
+    field = { name = province value = { scope_value = province } }
+    field = { name = source_id value = { field = { source = component component = dillen.map.geography name = source_id context = province } } }
+} } } } }
+} }
+        }
+        query = {
+            name = diplomacy.expedition.return subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            context_input = { name = tab kind = string }
+            context_input = { name = selected_members kind = list }
+            context_input = { name = selected_key kind = string }
+            context_input = { name = selected_id kind = integer }
+            context_input = { name = cleared kind = boolean }
+            context_input = { name = selected_country_available kind = boolean }
+            context_role = { name = recipient reference_kind = entity reference_type = dillen.country minimum_count = 1 maximum_count = 1 }
+            scopes = { scope = { root = subject name = subject }  scope = { root = current where = { compare = { left = { input = selected_country_available } op = eq right = yes } } } scope = { root = subject steps = { relation = { type = dillen.country.force_node direction = outgoing } } name = unit where = { and = { predicate = { or = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = theatre } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = armygroup } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = army } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = corps } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = division } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = air } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = navy } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = unit } } key = expeditionary_owner value_kind = string default = "" } } op = eq right = { field = { source = component component = dillen.country.identity name = source_tag target = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } } } } } predicate = { not = { predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.force.node name = values context = unit } } key = expeditionary_due_units } } op = eq right = yes } } } } } } } } }  scope = { root = named context = unit where = { or = { predicate = { and = { predicate = { compare = { left = { input = tab } op = eq right = army } } predicate = { not = { predicate = { or = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = air } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = navy } } } } } } } } predicate = { and = { predicate = { compare = { left = { input = tab } op = eq right = air } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = air } } } } predicate = { and = { predicate = { compare = { left = { input = tab } op = eq right = navy } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = navy } } } } } } } }
+            expression = { object = {
+    field = { name = unit value = { scope_value = unit } }
+    field = { name = exp.check_frame value = { aggregate = { scope = { root = collection collection = { list = { item = { object = {
+    field = { name = take value = yes }
+    field = { name = value value = 2 }
+} } item = { object = {
+    field = { name = take value = no }
+    field = { name = value value = 1 }
+} } } } name = selected_frame where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = selected_frame } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = yes } } predicate = { exists = { scope = { root = collection collection = { input = selected_members } name = selected_row where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = selected_row } key = value value_kind = object } } key = unit value_kind = reference reference_kind = entity reference_type = dillen.force.node } } op = eq right = { scope_value = unit } } } } } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = selected_frame } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { exists = { scope = { root = collection collection = { input = selected_members } name = selected_row where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = selected_row } key = value value_kind = object } } key = unit value_kind = reference reference_kind = entity reference_type = dillen.force.node } } op = eq right = { scope_value = unit } } } } } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { object_get = { object = { scope_value = selected_frame } key = value value_kind = object } } key = value value_kind = integer } } } } }
+    field = { name = exp.selectable value = { aggregate = { scope = { root = collection collection = { list = { item = { object = {
+    field = { name = take value = yes }
+    field = { name = value value = yes }
+} } item = { object = {
+    field = { name = take value = no }
+    field = { name = value value = no }
+} } } } name = formation_selectable where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = formation_selectable } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = ne right = theatre } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = formation_selectable } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = ne right = theatre } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { object_get = { object = { scope_value = formation_selectable } key = value value_kind = object } } key = value value_kind = boolean } } } } }
+    field = { name = exp.size value = { aggregate = { scope = { root = collection collection = { list = { item = { object = {
+    field = { name = take value = yes }
+    field = { name = value value = 6 }
+} } item = { object = {
+    field = { name = take value = no }
+    field = { name = value value = { aggregate = { scope = { root = collection collection = { list = { item = { object = {
+    field = { name = take value = yes }
+    field = { name = value value = 5 }
+} } item = { object = {
+    field = { name = take value = no }
+    field = { name = value value = { aggregate = { scope = { root = collection collection = { list = { item = { object = {
+    field = { name = take value = yes }
+    field = { name = value value = 4 }
+} } item = { object = {
+    field = { name = take value = no }
+    field = { name = value value = { aggregate = { scope = { root = collection collection = { list = { item = { object = {
+    field = { name = take value = yes }
+    field = { name = value value = 3 }
+} } item = { object = {
+    field = { name = take value = no }
+    field = { name = value value = { aggregate = { scope = { root = collection collection = { list = { item = { object = {
+    field = { name = take value = yes }
+    field = { name = value value = 2 }
+} } item = { object = {
+    field = { name = take value = no }
+    field = { name = value value = 1 }
+} } } } name = formation_size where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = formation_size } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = yes } } predicate = { or = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = navy } } predicate = { and = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = division } } predicate = { compare = { left = { aggregate = { scope = { root = named context = unit steps = { relation = { type = dillen.force.parent direction = incoming } } name = formation_part where = { or = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = formation_part } } op = eq right = regiment } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = formation_part } } op = eq right = wing } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = formation_part } } op = eq right = ship } } } } } reduce = count missing = fault } } op = ne right = 1 } } } } } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = formation_size } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { or = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = navy } } predicate = { and = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = division } } predicate = { compare = { left = { aggregate = { scope = { root = named context = unit steps = { relation = { type = dillen.force.parent direction = incoming } } name = formation_part where = { or = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = formation_part } } op = eq right = regiment } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = formation_part } } op = eq right = wing } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = formation_part } } op = eq right = ship } } } } } reduce = count missing = fault } } op = ne right = 1 } } } } } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { object_get = { object = { scope_value = formation_size } key = value value_kind = object } } key = value value_kind = integer } } } } }
+} } } } name = size_corps where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = size_corps } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = corps } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = size_corps } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = corps } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { object_get = { object = { scope_value = size_corps } key = value value_kind = object } } key = value value_kind = integer } } } } }
+} } } } name = size_army where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = size_army } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = army } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = size_army } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = army } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { object_get = { object = { scope_value = size_army } key = value value_kind = object } } key = value value_kind = integer } } } } }
+} } } } name = size_armygroup where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = size_armygroup } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = armygroup } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = size_armygroup } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = armygroup } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { object_get = { object = { scope_value = size_armygroup } key = value value_kind = object } } key = value value_kind = integer } } } } }
+} } } } name = size_theatre where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = size_theatre } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = theatre } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = size_theatre } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = theatre } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { object_get = { object = { scope_value = size_theatre } key = value value_kind = object } } key = value value_kind = integer } } } } }
+    field = { name = next value = { aggregate = { scope = { root = collection collection = { list = { item = { object = {
+    field = { name = take value = yes }
+    field = { name = value value = { object = {
+    field = { name = id value = { input = selected_id } }
+    field = { name = key value = { input = selected_key } }
+    field = { name = cleared value = { input = cleared } }
+} } }
+} } item = { object = {
+    field = { name = take value = no }
+    field = { name = value value = { aggregate = { scope = { root = collection collection = { list = { item = { object = {
+    field = { name = take value = yes }
+    field = { name = value value = { aggregate = { scope = { root = collection collection = { list = { item = { object = {
+    field = { name = take value = yes }
+    field = { name = value value = { object = {
+    field = { name = id value = { scope_value = unit } }
+    field = { name = key value = { field = { source = component component = dillen.force.node name = key context = unit } } }
+    field = { name = cleared value = yes }
+} } }
+} } item = { object = {
+    field = { name = take value = no }
+    field = { name = value value = { object = {
+    field = { name = id value = 0 }
+    field = { name = key value = "" }
+    field = { name = cleared value = no }
+} } }
+} } } } name = fleet_toggle where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = fleet_toggle } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = navy } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = fleet_toggle } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = navy } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { object_get = { object = { scope_value = fleet_toggle } key = value value_kind = object } } key = value value_kind = object } } } } }
+} } item = { object = {
+    field = { name = take value = no }
+    field = { name = value value = { object = {
+    field = { name = id value = { scope_value = unit } }
+    field = { name = key value = { field = { source = component component = dillen.force.node name = key context = unit } } }
+    field = { name = cleared value = no }
+} } }
+} } } } name = selection_toggle where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = selection_toggle } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = yes } } predicate = { and = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = key context = unit } } op = eq right = { input = selected_key } } } predicate = { compare = { left = { input = cleared } op = eq right = no } } } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = selection_toggle } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { and = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = key context = unit } } op = eq right = { input = selected_key } } } predicate = { compare = { left = { input = cleared } op = eq right = no } } } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { object_get = { object = { scope_value = selection_toggle } key = value value_kind = object } } key = value value_kind = object } } } } }
+} } } } name = formation_toggle where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = formation_toggle } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = theatre } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = formation_toggle } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = theatre } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { object_get = { object = { scope_value = formation_toggle } key = value value_kind = object } } key = value value_kind = object } } } } }
+    field = { name = exp.name value = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = unit } } key = name value_kind = string default = "" } } }
+    field = { name = exp.key value = { field = { source = component component = dillen.force.node name = key context = unit } } }
+    field = { name = exp.kind value = { field = { source = component component = dillen.force.node name = kind context = unit } } }
+    field = { name = exp.lender value = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = unit } } key = expeditionary_owner value_kind = string default = "" } } }
+    field = { name = exp.can_agree value = { context_condition = { namespace = dillen.assembly.diplomacy identity = expedition_return predicate = trigger subject = { scope_value = subject } roles = { recipient = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } unit = { scope_value = unit } } } } }
+    field = { name = parents value = { aggregate = { scope = { root = named context = unit steps = { relation = { type = dillen.force.parent direction = outgoing } } name = parent } reduce = collect missing = fault value = { scope_value = parent } } } }
+    field = { name = children value = { aggregate = { scope = { root = named context = unit steps = { relation = { type = dillen.force.parent direction = incoming } } name = child } reduce = collect missing = fault value = { scope_value = child } } } }
+    field = { name = exp.parts value = { aggregate = { scope = { root = named context = unit steps = { relation = { type = dillen.force.parent direction = incoming } } name = part where = { or = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = part } } op = eq right = regiment } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = part } } op = eq right = wing } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = part } } op = eq right = ship } } } } } reduce = count missing = fault } } }
+    field = { name = locations value = { aggregate = { scope = { root = named context = unit steps = { relation = { type = dillen.force.location direction = outgoing } } name = province } reduce = collect missing = fault value = { object = {
+    field = { name = province value = { scope_value = province } }
+    field = { name = source_id value = { field = { source = component component = dillen.map.geography name = source_id context = province } } }
+} } } } }
+} }
+        }
+        query = {
+            name = diplomacy.expedition.reclaim subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            context_input = { name = tab kind = string }
+            context_input = { name = selected_members kind = list }
+            context_input = { name = selected_key kind = string }
+            context_input = { name = selected_id kind = integer }
+            context_input = { name = cleared kind = boolean }
+            context_input = { name = selected_country_available kind = boolean }
+            context_role = { name = recipient reference_kind = entity reference_type = dillen.country minimum_count = 1 maximum_count = 1 }
+            scopes = { scope = { root = subject name = subject }  scope = { root = current where = { compare = { left = { input = selected_country_available } op = eq right = yes } } } scope = { root = role role = recipient steps = { relation = { type = dillen.country.force_node direction = outgoing } } name = unit where = { and = { predicate = { or = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = theatre } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = armygroup } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = army } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = corps } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = division } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = air } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = navy } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = unit } } key = expeditionary_owner value_kind = string default = "" } } op = eq right = { field = { source = component component = dillen.country.identity name = source_tag context = subject } } } } predicate = { not = { predicate = { compare = { left = { object_contains = { object = { field = { source = component component = dillen.force.node name = values context = unit } } key = expeditionary_due_units } } op = eq right = yes } } } } } } } } }  scope = { root = named context = unit where = { or = { predicate = { and = { predicate = { compare = { left = { input = tab } op = eq right = army } } predicate = { not = { predicate = { or = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = air } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = navy } } } } } } } } predicate = { and = { predicate = { compare = { left = { input = tab } op = eq right = air } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = air } } } } predicate = { and = { predicate = { compare = { left = { input = tab } op = eq right = navy } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = navy } } } } } } } }
+            expression = { object = {
+    field = { name = unit value = { scope_value = unit } }
+    field = { name = exp.check_frame value = { aggregate = { scope = { root = collection collection = { list = { item = { object = {
+    field = { name = take value = yes }
+    field = { name = value value = 2 }
+} } item = { object = {
+    field = { name = take value = no }
+    field = { name = value value = 1 }
+} } } } name = selected_frame where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = selected_frame } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = yes } } predicate = { exists = { scope = { root = collection collection = { input = selected_members } name = selected_row where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = selected_row } key = value value_kind = object } } key = unit value_kind = reference reference_kind = entity reference_type = dillen.force.node } } op = eq right = { scope_value = unit } } } } } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = selected_frame } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { exists = { scope = { root = collection collection = { input = selected_members } name = selected_row where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = selected_row } key = value value_kind = object } } key = unit value_kind = reference reference_kind = entity reference_type = dillen.force.node } } op = eq right = { scope_value = unit } } } } } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { object_get = { object = { scope_value = selected_frame } key = value value_kind = object } } key = value value_kind = integer } } } } }
+    field = { name = exp.selectable value = { aggregate = { scope = { root = collection collection = { list = { item = { object = {
+    field = { name = take value = yes }
+    field = { name = value value = yes }
+} } item = { object = {
+    field = { name = take value = no }
+    field = { name = value value = no }
+} } } } name = formation_selectable where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = formation_selectable } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = ne right = theatre } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = formation_selectable } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = ne right = theatre } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { object_get = { object = { scope_value = formation_selectable } key = value value_kind = object } } key = value value_kind = boolean } } } } }
+    field = { name = exp.size value = { aggregate = { scope = { root = collection collection = { list = { item = { object = {
+    field = { name = take value = yes }
+    field = { name = value value = 6 }
+} } item = { object = {
+    field = { name = take value = no }
+    field = { name = value value = { aggregate = { scope = { root = collection collection = { list = { item = { object = {
+    field = { name = take value = yes }
+    field = { name = value value = 5 }
+} } item = { object = {
+    field = { name = take value = no }
+    field = { name = value value = { aggregate = { scope = { root = collection collection = { list = { item = { object = {
+    field = { name = take value = yes }
+    field = { name = value value = 4 }
+} } item = { object = {
+    field = { name = take value = no }
+    field = { name = value value = { aggregate = { scope = { root = collection collection = { list = { item = { object = {
+    field = { name = take value = yes }
+    field = { name = value value = 3 }
+} } item = { object = {
+    field = { name = take value = no }
+    field = { name = value value = { aggregate = { scope = { root = collection collection = { list = { item = { object = {
+    field = { name = take value = yes }
+    field = { name = value value = 2 }
+} } item = { object = {
+    field = { name = take value = no }
+    field = { name = value value = 1 }
+} } } } name = formation_size where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = formation_size } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = yes } } predicate = { or = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = navy } } predicate = { and = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = division } } predicate = { compare = { left = { aggregate = { scope = { root = named context = unit steps = { relation = { type = dillen.force.parent direction = incoming } } name = formation_part where = { or = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = formation_part } } op = eq right = regiment } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = formation_part } } op = eq right = wing } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = formation_part } } op = eq right = ship } } } } } reduce = count missing = fault } } op = ne right = 1 } } } } } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = formation_size } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { or = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = navy } } predicate = { and = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = division } } predicate = { compare = { left = { aggregate = { scope = { root = named context = unit steps = { relation = { type = dillen.force.parent direction = incoming } } name = formation_part where = { or = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = formation_part } } op = eq right = regiment } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = formation_part } } op = eq right = wing } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = formation_part } } op = eq right = ship } } } } } reduce = count missing = fault } } op = ne right = 1 } } } } } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { object_get = { object = { scope_value = formation_size } key = value value_kind = object } } key = value value_kind = integer } } } } }
+} } } } name = size_corps where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = size_corps } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = corps } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = size_corps } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = corps } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { object_get = { object = { scope_value = size_corps } key = value value_kind = object } } key = value value_kind = integer } } } } }
+} } } } name = size_army where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = size_army } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = army } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = size_army } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = army } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { object_get = { object = { scope_value = size_army } key = value value_kind = object } } key = value value_kind = integer } } } } }
+} } } } name = size_armygroup where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = size_armygroup } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = armygroup } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = size_armygroup } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = armygroup } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { object_get = { object = { scope_value = size_armygroup } key = value value_kind = object } } key = value value_kind = integer } } } } }
+} } } } name = size_theatre where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = size_theatre } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = theatre } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = size_theatre } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = theatre } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { object_get = { object = { scope_value = size_theatre } key = value value_kind = object } } key = value value_kind = integer } } } } }
+    field = { name = next value = { aggregate = { scope = { root = collection collection = { list = { item = { object = {
+    field = { name = take value = yes }
+    field = { name = value value = { object = {
+    field = { name = id value = { input = selected_id } }
+    field = { name = key value = { input = selected_key } }
+    field = { name = cleared value = { input = cleared } }
+} } }
+} } item = { object = {
+    field = { name = take value = no }
+    field = { name = value value = { aggregate = { scope = { root = collection collection = { list = { item = { object = {
+    field = { name = take value = yes }
+    field = { name = value value = { aggregate = { scope = { root = collection collection = { list = { item = { object = {
+    field = { name = take value = yes }
+    field = { name = value value = { object = {
+    field = { name = id value = { scope_value = unit } }
+    field = { name = key value = { field = { source = component component = dillen.force.node name = key context = unit } } }
+    field = { name = cleared value = yes }
+} } }
+} } item = { object = {
+    field = { name = take value = no }
+    field = { name = value value = { object = {
+    field = { name = id value = 0 }
+    field = { name = key value = "" }
+    field = { name = cleared value = no }
+} } }
+} } } } name = fleet_toggle where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = fleet_toggle } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = navy } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = fleet_toggle } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = navy } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { object_get = { object = { scope_value = fleet_toggle } key = value value_kind = object } } key = value value_kind = object } } } } }
+} } item = { object = {
+    field = { name = take value = no }
+    field = { name = value value = { object = {
+    field = { name = id value = { scope_value = unit } }
+    field = { name = key value = { field = { source = component component = dillen.force.node name = key context = unit } } }
+    field = { name = cleared value = no }
+} } }
+} } } } name = selection_toggle where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = selection_toggle } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = yes } } predicate = { and = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = key context = unit } } op = eq right = { input = selected_key } } } predicate = { compare = { left = { input = cleared } op = eq right = no } } } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = selection_toggle } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { and = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = key context = unit } } op = eq right = { input = selected_key } } } predicate = { compare = { left = { input = cleared } op = eq right = no } } } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { object_get = { object = { scope_value = selection_toggle } key = value value_kind = object } } key = value value_kind = object } } } } }
+} } } } name = formation_toggle where = { or = { predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = formation_toggle } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = yes } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = theatre } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = formation_toggle } key = value value_kind = object } } key = take value_kind = boolean } } op = eq right = no } } predicate = { not = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = unit } } op = eq right = theatre } } } } } } } } } reduce = require_one missing = fault value = { object_get = { object = { object_get = { object = { scope_value = formation_toggle } key = value value_kind = object } } key = value value_kind = object } } } } }
+    field = { name = exp.name value = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = unit } } key = name value_kind = string default = "" } } }
+    field = { name = exp.key value = { field = { source = component component = dillen.force.node name = key context = unit } } }
+    field = { name = exp.kind value = { field = { source = component component = dillen.force.node name = kind context = unit } } }
+    field = { name = exp.lender value = { object_get = { object = { field = { source = component component = dillen.force.node name = values context = unit } } key = expeditionary_owner value_kind = string default = "" } } }
+    field = { name = exp.can_agree value = { context_condition = { namespace = dillen.assembly.diplomacy identity = expedition_reclaim predicate = trigger subject = { scope_value = subject } roles = { recipient = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } unit = { scope_value = unit } } } } }
+    field = { name = parents value = { aggregate = { scope = { root = named context = unit steps = { relation = { type = dillen.force.parent direction = outgoing } } name = parent } reduce = collect missing = fault value = { scope_value = parent } } } }
+    field = { name = children value = { aggregate = { scope = { root = named context = unit steps = { relation = { type = dillen.force.parent direction = incoming } } name = child } reduce = collect missing = fault value = { scope_value = child } } } }
+    field = { name = exp.parts value = { aggregate = { scope = { root = named context = unit steps = { relation = { type = dillen.force.parent direction = incoming } } name = part where = { or = { predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = part } } op = eq right = regiment } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = part } } op = eq right = wing } } predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = part } } op = eq right = ship } } } } } reduce = count missing = fault } } }
+    field = { name = locations value = { aggregate = { scope = { root = named context = unit steps = { relation = { type = dillen.force.location direction = outgoing } } name = province } reduce = collect missing = fault value = { object = {
+    field = { name = province value = { scope_value = province } }
+    field = { name = source_id value = { field = { source = component component = dillen.map.geography name = source_id context = province } } }
+} } } } }
+} }
+        }
+    }
+    content = {
+        input = { query = diplomacy.expedition.reclaim name = tab data = exp.tab }
+        input = { query = diplomacy.expedition.reclaim name = selected_members list = diplomacy.expedition.selection }
+        input = { query = diplomacy.expedition.return name = tab data = exp.tab }
+        input = { query = diplomacy.expedition.return name = selected_members list = diplomacy.expedition.selection }
+        input = { query = diplomacy.expedition.send name = tab data = exp.tab }
+        input = { query = diplomacy.expedition.send name = selected_members list = diplomacy.expedition.selection }
+        input = { query = diplomacy.expedition.reclaim name = selected_country_available data = selected.available }
+        input = { query = diplomacy.expedition.return name = selected_country_available data = selected.available }
+        input = { query = diplomacy.expedition.send name = selected_country_available data = selected.available }
+        input = { query = diplomacy.expedition.reclaim name = selected_key data = exp.selected_key }
+        input = { query = diplomacy.expedition.reclaim name = selected_id data = exp.selected_id }
+        input = { query = diplomacy.expedition.reclaim name = cleared data = exp.fleet_cleared }
+        input = { query = diplomacy.expedition.return name = selected_key data = exp.selected_key }
+        input = { query = diplomacy.expedition.return name = selected_id data = exp.selected_id }
+        input = { query = diplomacy.expedition.return name = cleared data = exp.fleet_cleared }
+        input = { query = diplomacy.expedition.send name = selected_key data = exp.selected_key }
+        input = { query = diplomacy.expedition.send name = selected_id data = exp.selected_id }
+        input = { query = diplomacy.expedition.send name = cleared data = exp.fleet_cleared }
+        role = { name = recipient source = selected }
+        projection = { query = diplomacy.expedition.send rows = results
+            field = { name = exp.check_frame path = exp.check_frame }
+            field = { name = exp.selectable path = exp.selectable }
+            field = { name = exp.size path = exp.size }
+            field = { name = exp.next_id path = next/id }
+            field = { name = exp.next_key path = next/key }
+            field = { name = exp.next_cleared path = next/cleared }
+            field = { name = unit path = unit }
+            field = { name = exp.name path = exp.name }
+            field = { name = exp.key path = exp.key }
+            field = { name = exp.kind path = exp.kind }
+            field = { name = exp.lender path = exp.lender }
+            field = { name = exp.can_agree path = exp.can_agree }
+            field = { name = exp.parts path = exp.parts }
+        }
+        projection = { query = diplomacy.expedition.return rows = results
+            field = { name = exp.check_frame path = exp.check_frame }
+            field = { name = exp.selectable path = exp.selectable }
+            field = { name = exp.size path = exp.size }
+            field = { name = exp.next_id path = next/id }
+            field = { name = exp.next_key path = next/key }
+            field = { name = exp.next_cleared path = next/cleared }
+            field = { name = unit path = unit }
+            field = { name = exp.name path = exp.name }
+            field = { name = exp.key path = exp.key }
+            field = { name = exp.kind path = exp.kind }
+            field = { name = exp.lender path = exp.lender }
+            field = { name = exp.can_agree path = exp.can_agree }
+            field = { name = exp.parts path = exp.parts }
+        }
+        projection = { query = diplomacy.expedition.reclaim rows = results
+            field = { name = exp.check_frame path = exp.check_frame }
+            field = { name = exp.selectable path = exp.selectable }
+            field = { name = exp.size path = exp.size }
+            field = { name = exp.next_id path = next/id }
+            field = { name = exp.next_key path = next/key }
+            field = { name = exp.next_cleared path = next/cleared }
+            field = { name = unit path = unit }
+            field = { name = exp.name path = exp.name }
+            field = { name = exp.key path = exp.key }
+            field = { name = exp.kind path = exp.kind }
+            field = { name = exp.lender path = exp.lender }
+            field = { name = exp.can_agree path = exp.can_agree }
+            field = { name = exp.parts path = exp.parts }
+        }
+    }
+}
+

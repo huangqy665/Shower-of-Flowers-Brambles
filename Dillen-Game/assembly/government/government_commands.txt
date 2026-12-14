@@ -1,0 +1,14 @@
+government_command = {
+    id = cycle_home_priority
+    trigger = { native_home_priority = yes }
+    effect = { cycle_existing_home_priority = yes }
+}
+government_command = {
+    id = reverse_home_priority
+    trigger = { native_home_priority = yes }
+    effect = { retreat_home_priority = yes }
+}
+spy_priority_command = { id = cycle_target_priority trigger = { native_home_priority = yes } effect = { step_target_priority = 1 } }
+spy_priority_command = { id = reverse_target_priority trigger = { native_home_priority = yes } effect = { step_target_priority = 3 } }
+spy_mission_command = { id = cycle_spy_mission trigger = { native_home_priority = yes } effect = { step_spy_mission = 1 } }
+spy_mission_command = { id = reverse_spy_mission trigger = { native_home_priority = yes } effect = { step_spy_mission = 3 } }

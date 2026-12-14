@@ -1,0 +1,59 @@
+presentation_asset = {
+    name = dillen.assembly.statistics.context
+    kind = gui_invalidation_binding
+    properties = { event = context_changed subject = country }
+    content = {
+        reset = { target = theatre.collapsed type = list }
+        reset = { target = swm.selected type = list }
+        reset = { target = theatre.selected_id type = string value = "0" }
+        reset = { target = ledger.page_index type = integer value = "0" }
+        reset = { target = swm.tab_index type = integer value = "0" }
+        reset = { target = swm.duration_index type = integer value = "0" }
+        reset = { target = swm.capture_marker.available type = boolean value = "no" }
+        reset = { target = ledger.sort.0.field type = string value = "order" }
+        reset = { target = ledger.sort.0.direction type = string value = "ascending" }
+        reset = { target = ledger.sort.1.field type = string value = "order" }
+        reset = { target = ledger.sort.1.direction type = string value = "ascending" }
+        reset = { target = ledger.sort.2.field type = string value = "order" }
+        reset = { target = ledger.sort.2.direction type = string value = "ascending" }
+        reset = { target = ledger.sort.3.field type = string value = "order" }
+        reset = { target = ledger.sort.3.direction type = string value = "ascending" }
+        reset = { target = ledger.sort.4.field type = string value = "order" }
+        reset = { target = ledger.sort.4.direction type = string value = "ascending" }
+        reset = { target = ledger.sort.5.field type = string value = "order" }
+        reset = { target = ledger.sort.5.direction type = string value = "ascending" }
+        reset = { target = ledger.sort.6.field type = string value = "order" }
+        reset = { target = ledger.sort.6.direction type = string value = "ascending" }
+        reset = { target = ledger.sort.7.field type = string value = "order" }
+        reset = { target = ledger.sort.7.direction type = string value = "ascending" }
+        reset = { target = ledger.sort.8.field type = string value = "order" }
+        reset = { target = ledger.sort.8.direction type = string value = "ascending" }
+        reset = { target = ledger.sort.9.field type = string value = "order" }
+        reset = { target = ledger.sort.9.direction type = string value = "ascending" }
+        reset = { target = ledger.sort.10.field type = string value = "order" }
+        reset = { target = ledger.sort.10.direction type = string value = "ascending" }
+        reset = { target = ledger.sort.11.field type = string value = "order" }
+        reset = { target = ledger.sort.11.direction type = string value = "ascending" }
+        reset = { target = ledger.sort.12.field type = string value = "order" }
+        reset = { target = ledger.sort.12.direction type = string value = "ascending" }
+        reset = { target = ledger.sort.13.field type = string value = "order" }
+        reset = { target = ledger.sort.13.direction type = string value = "ascending" }
+        reset = { target = ledger.sort.14.field type = string value = "order" }
+        reset = { target = ledger.sort.14.direction type = string value = "ascending" }
+        reset = { target = ledger.sort.15.field type = string value = "order" }
+        reset = { target = ledger.sort.15.direction type = string value = "ascending" }
+        reset = { target = ledger.sort.16.field type = string value = "order" }
+        reset = { target = ledger.sort.16.direction type = string value = "ascending" }
+        reset = { target = ledger.sort.17.field type = string value = "order" }
+        reset = { target = ledger.sort.17.direction type = string value = "ascending" }
+        reset = { target = ledger.sort.18.field type = string value = "order" }
+        reset = { target = ledger.sort.18.direction type = string value = "ascending" }
+        reset = { target = ledger.sort.19.field type = string value = "order" }
+        reset = { target = ledger.sort.19.direction type = string value = "ascending" }
+        reset = { target = ledger.sort.20.field type = string value = "order" }
+        reset = { target = ledger.sort.20.direction type = string value = "ascending" }
+        reset = { target = ledger.sort.21.field type = string value = "order" }
+        reset = { target = ledger.sort.21.direction type = string value = "ascending" }
+        reset = { target = swm.selected.available type = boolean value = "yes" }
+    }
+}

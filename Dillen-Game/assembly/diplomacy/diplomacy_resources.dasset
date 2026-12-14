@@ -1,0 +1,49 @@
+presentation_asset = {
+    name = dillen.assembly.diplomacy.resources
+    kind = gui_resource_binding
+    content = {
+        resource = { name = dip.filter_art list = diplomacy.factions candidate = { kind = sprite source = dip.faction_key prefix = "GFX_sort_" } }
+        resource = { name = dip.flag list = diplomacy.countries.all candidate = { kind = texture source = dip.country_tag prefix = "gfx/flags/" suffix = ".tga" } }
+        resource = { name = dip.flag list = diplomacy.members candidate = { kind = texture source = dip.country_tag prefix = "gfx/flags/" suffix = ".tga" } }
+        resource = { name = dip.flag list = diplomacy.assembly.alignment candidate = { kind = texture source = dip.country_tag prefix = "gfx/flags/" suffix = ".tga" } }
+        resource = { name = dip.flag list = diplomacy.countries.self candidate = { kind = texture source = dip.country_tag prefix = "gfx/flags/" suffix = ".tga" } }
+        resource = { name = dip.flag list = diplomacy.countries.unaligned candidate = { kind = texture source = dip.country_tag prefix = "gfx/flags/" suffix = ".tga" } }
+        resource = { name = dip.flag list = diplomacy.countries.neighbours candidate = { kind = texture source = dip.country_tag prefix = "gfx/flags/" suffix = ".tga" } }
+        resource = { name = dip.flag list = diplomacy.countries.major candidate = { kind = texture source = dip.country_tag prefix = "gfx/flags/" suffix = ".tga" } }
+        resource = { name = dip.flag list = diplomacy.countries.faction candidate = { kind = texture source = dip.country_tag prefix = "gfx/flags/" suffix = ".tga" } }
+        resource = { name = dip.flag list = diplomacy.countries.continent candidate = { kind = texture source = dip.country_tag prefix = "gfx/flags/" suffix = ".tga" } }
+        resource = { name = dip.flag candidate = { kind = texture source = diplomacy.assembly.selection.tag prefix = "gfx/flags/" suffix = ".tga" } }
+        resource = { name = dip.highest_flag candidate = { kind = texture source = dip.highest.tag prefix = "gfx/flags/" suffix = ".tga" } }
+        resource = { name = sharing.icon list = diplomacy.sharing.theories candidate = { kind = sprite source = sharing.theory_key prefix = "icon_" } }
+        resource = { name = licence.counter list = diplomacy.licence.catalogue candidate = { kind = sprite source = licence.key prefix = "GFX_counter_" } }
+        resource = { name = dip.receipt.sender_flag list = diplomacy.receipts.alliance candidate = { kind = texture source = dip.receipt.sender_tag prefix = "gfx/flags/" suffix = ".tga" } }
+        resource = { name = dip.receipt.receiver_flag list = diplomacy.receipts.alliance candidate = { kind = texture source = dip.receipt.receiver_tag prefix = "gfx/flags/" suffix = ".tga" } }
+        resource = { name = dip.receipt.sender_flag list = diplomacy.receipts.non_aggression candidate = { kind = texture source = dip.receipt.sender_tag prefix = "gfx/flags/" suffix = ".tga" } }
+        resource = { name = dip.receipt.receiver_flag list = diplomacy.receipts.non_aggression candidate = { kind = texture source = dip.receipt.receiver_tag prefix = "gfx/flags/" suffix = ".tga" } }
+        resource = { name = dip.receipt.sender_flag list = diplomacy.receipts.request_access candidate = { kind = texture source = dip.receipt.sender_tag prefix = "gfx/flags/" suffix = ".tga" } }
+        resource = { name = dip.receipt.receiver_flag list = diplomacy.receipts.request_access candidate = { kind = texture source = dip.receipt.receiver_tag prefix = "gfx/flags/" suffix = ".tga" } }
+        resource = { name = dip.receipt.sender_flag list = diplomacy.receipts.offer_access candidate = { kind = texture source = dip.receipt.sender_tag prefix = "gfx/flags/" suffix = ".tga" } }
+        resource = { name = dip.receipt.receiver_flag list = diplomacy.receipts.offer_access candidate = { kind = texture source = dip.receipt.receiver_tag prefix = "gfx/flags/" suffix = ".tga" } }
+        resource = { name = dip.receipt.sender_flag list = diplomacy.receipts.request_debt candidate = { kind = texture source = dip.receipt.sender_tag prefix = "gfx/flags/" suffix = ".tga" } }
+        resource = { name = dip.receipt.receiver_flag list = diplomacy.receipts.request_debt candidate = { kind = texture source = dip.receipt.receiver_tag prefix = "gfx/flags/" suffix = ".tga" } }
+        resource = { name = dip.receipt.sender_flag list = diplomacy.receipts.invite_faction candidate = { kind = texture source = dip.receipt.sender_tag prefix = "gfx/flags/" suffix = ".tga" } }
+        resource = { name = dip.receipt.receiver_flag list = diplomacy.receipts.invite_faction candidate = { kind = texture source = dip.receipt.receiver_tag prefix = "gfx/flags/" suffix = ".tga" } }
+        resource = { name = dip.receipt.sender_flag list = diplomacy.receipts.join_faction candidate = { kind = texture source = dip.receipt.sender_tag prefix = "gfx/flags/" suffix = ".tga" } }
+        resource = { name = dip.receipt.receiver_flag list = diplomacy.receipts.join_faction candidate = { kind = texture source = dip.receipt.receiver_tag prefix = "gfx/flags/" suffix = ".tga" } }
+        resource = { name = dip.receipt.sender_flag list = diplomacy.receipts.trade candidate = { kind = texture source = dip.receipt.sender_tag prefix = "gfx/flags/" suffix = ".tga" } }
+        resource = { name = dip.receipt.receiver_flag list = diplomacy.receipts.trade candidate = { kind = texture source = dip.receipt.receiver_tag prefix = "gfx/flags/" suffix = ".tga" } }
+        resource = { name = dip.receipt.sender_flag list = diplomacy.receipts.request_lend_lease candidate = { kind = texture source = dip.receipt.sender_tag prefix = "gfx/flags/" suffix = ".tga" } }
+        resource = { name = dip.receipt.receiver_flag list = diplomacy.receipts.request_lend_lease candidate = { kind = texture source = dip.receipt.receiver_tag prefix = "gfx/flags/" suffix = ".tga" } }
+        resource = { name = dip.receipt.sender_flag list = diplomacy.receipts.offer_lend_lease candidate = { kind = texture source = dip.receipt.sender_tag prefix = "gfx/flags/" suffix = ".tga" } }
+        resource = { name = dip.receipt.receiver_flag list = diplomacy.receipts.offer_lend_lease candidate = { kind = texture source = dip.receipt.receiver_tag prefix = "gfx/flags/" suffix = ".tga" } }
+        resource = { name = dip.receipt.sender_flag list = diplomacy.receipts.call_ally candidate = { kind = texture source = dip.receipt.sender_tag prefix = "gfx/flags/" suffix = ".tga" } }
+        resource = { name = dip.receipt.receiver_flag list = diplomacy.receipts.call_ally candidate = { kind = texture source = dip.receipt.receiver_tag prefix = "gfx/flags/" suffix = ".tga" } }
+        resource = { name = dip.receipt.sender_flag list = diplomacy.white_peace.inbox candidate = { kind = texture source = dip.receipt.sender_tag prefix = "gfx/flags/" suffix = ".tga" } }
+        resource = { name = dip.receipt.receiver_flag list = diplomacy.white_peace.inbox candidate = { kind = texture source = dip.receipt.receiver_tag prefix = "gfx/flags/" suffix = ".tga" } }
+        resource = { name = dip.receipt.sender_flag list = diplomacy.white_peace.outbox candidate = { kind = texture source = dip.receipt.sender_tag prefix = "gfx/flags/" suffix = ".tga" } }
+        resource = { name = dip.receipt.receiver_flag list = diplomacy.white_peace.outbox candidate = { kind = texture source = dip.receipt.receiver_tag prefix = "gfx/flags/" suffix = ".tga" } }
+        resource = { name = dip.receipt.sender_flag list = diplomacy.receipts.expedition candidate = { kind = texture source = dip.receipt.sender_tag prefix = "gfx/flags/" suffix = ".tga" } }
+        resource = { name = dip.receipt.receiver_flag list = diplomacy.receipts.expedition candidate = { kind = texture source = dip.receipt.receiver_tag prefix = "gfx/flags/" suffix = ".tga" } }
+    }
+}
+

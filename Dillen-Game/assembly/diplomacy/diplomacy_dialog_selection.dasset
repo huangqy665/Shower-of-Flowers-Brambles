@@ -1,0 +1,388 @@
+presentation_asset = {
+    name = dillen.assembly.diplomacy.dialog_selection
+    kind = gui_query_binding
+    properties = { subject_role = player }
+    queries = {
+        query = {
+            name = diplomacy.dialog.exp_next subject = entity subject_type = dillen.country result = expression cardinality = exactly_one missing = fault
+            context_input = { name = valid kind = boolean }
+            context_input = { name = id kind = integer }
+            context_input = { name = key kind = string }
+            context_input = { name = cleared kind = boolean }
+            scopes = {
+                scope = { root = subject name = subject }
+            }
+            expression = { aggregate = { scope = { root = collection name = chosen collection = { list_append = { list = { aggregate = { scope = { root = current where = { compare = { left = { input = valid } op = eq right = yes } } } reduce = collect missing = fault value = { object = {
+                    field = { name = id value = { input = id } }
+                    field = { name = key value = { input = key } }
+                    field = { name = cleared value = { input = cleared } }
+                } } } } value = { object = {
+                    field = { name = id value = 0 }
+                    field = { name = key value = "" }
+                    field = { name = cleared value = no }
+                } } } } where = { compare = { left = { object_get = { object = { scope_value = chosen } key = key value_kind = integer } } op = eq right = 0 } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = chosen } key = value value_kind = object } } } }
+        }
+        query = {
+            name = diplomacy.dialog.licence_next subject = entity subject_type = dillen.country result = expression cardinality = exactly_one missing = fault
+            context_input = { name = opened kind = boolean }
+            context_input = { name = receipt kind = string }
+            context_input = { name = id kind = string }
+            context_input = { name = key kind = string }
+            context_input = { name = design kind = boolean }
+            context_input = { name = reply kind = boolean }
+            scopes = {
+                scope = { root = subject name = subject }
+                scope = { root = collection name = design_pick collection = { list = {
+                item = { aggregate = { scope = { root = collection name = chosen collection = { list_append = { list = { aggregate = { scope = { root = current where = { and = { predicate = { compare = { left = { input = opened } op = eq right = yes } } predicate = { compare = { left = { input = receipt } op = eq right = "0" } } predicate = { compare = { left = { input = design } op = eq right = yes } } } } } reduce = collect missing = fault value = { object = {
+                    field = { name = id value = { input = id } }
+                    field = { name = key value = { input = key } }
+                } } } } value = { object = {
+                    field = { name = id value = "0" }
+                    field = { name = key value = "" }
+                } } } } where = { compare = { left = { object_get = { object = { scope_value = chosen } key = key value_kind = integer } } op = eq right = 0 } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = chosen } key = value value_kind = object } } } }
+            } } }
+            }
+            expression = { aggregate = { scope = { root = collection name = chosen collection = { list_append = { list = { aggregate = { scope = { root = current where = { and = { predicate = { compare = { left = { input = opened } op = eq right = yes } } predicate = { or = { predicate = { compare = { left = { input = receipt } op = eq right = "0" } } predicate = { compare = { left = { input = reply } op = eq right = yes } } } } } } } reduce = collect missing = fault value = { object = {
+                    field = { name = open value = yes }
+                    field = { name = receipt value = { input = receipt } }
+                    field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = design_pick } key = value value_kind = object } } key = id value_kind = string } } }
+                    field = { name = key value = { object_get = { object = { object_get = { object = { scope_value = design_pick } key = value value_kind = object } } key = key value_kind = string } } }
+                } } } } value = { object = {
+                    field = { name = open value = no }
+                    field = { name = receipt value = "0" }
+                    field = { name = id value = "0" }
+                    field = { name = key value = "" }
+                } } } } where = { compare = { left = { object_get = { object = { scope_value = chosen } key = key value_kind = integer } } op = eq right = 0 } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = chosen } key = value value_kind = object } } } }
+        }
+        query = {
+            name = diplomacy.dialog.war_next subject = entity subject_type = dillen.country result = expression cardinality = exactly_one missing = fault
+            context_input = { name = opened kind = boolean }
+            context_input = { name = receipt kind = string }
+            context_input = { name = id kind = string }
+            context_input = { name = mode kind = string }
+            context_input = { name = choice kind = string }
+            context_input = { name = war kind = string }
+            context_input = { name = target kind = string }
+            context_input = { name = confirm kind = boolean }
+            context_input = { name = scroll kind = integer }
+            context_input = { name = options kind = list }
+            context_input = { name = frozen kind = list }
+            context_input = { name = calls kind = list }
+            scopes = {
+                scope = { root = subject name = subject }
+                scope = { root = collection name = picked collection = { list = {
+                item = { aggregate = { scope = { root = collection name = option_pick collection = { list_append = { list = { aggregate = { scope = { root = collection name = row collection = { input = options } where = { and = { predicate = { compare = { left = { input = id } op = ne right = "0" } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = id value_kind = string } } op = eq right = { input = id } } } predicate = { or = { predicate = { and = { predicate = { compare = { left = { input = mode } op = eq right = call_ally } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = war value_kind = string } } op = eq right = { input = war } } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = target value_kind = string } } op = eq right = { input = target } } } } } predicate = { compare = { left = { input = mode } op = ne right = call_ally } } } } } } } reduce = collect missing = fault value = { object = {
+                    field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = id value_kind = string } } }
+                    field = { name = war value = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = war value_kind = string } } }
+                    field = { name = target value = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = target value_kind = string } } }
+                    field = { name = choice value = { input = choice } }
+                    field = { name = confirm value = { input = confirm } }
+                    field = { name = agree value = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = agree value_kind = boolean } } }
+                } } } } value = { object = {
+                    field = { name = id value = "0" }
+                    field = { name = war value = "0" }
+                    field = { name = target value = "0" }
+                    field = { name = choice value = "" }
+                    field = { name = confirm value = no }
+                    field = { name = agree value = no }
+                } } } } where = { compare = { left = { object_get = { object = { scope_value = option_pick } key = key value_kind = integer } } op = eq right = 0 } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = option_pick } key = value value_kind = object } } } }
+            } } }
+                scope = { root = collection name = invitation collection = { list = {
+                item = { aggregate = { scope = { root = collection name = invitation_pick collection = { list_append = { list = { aggregate = { scope = { root = collection name = live collection = { input = calls } where = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = live } key = value value_kind = object } } key = dip.receipt.id value_kind = string } } op = eq right = { input = receipt } } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = live } key = value value_kind = object } } key = dip.receipt.status value_kind = string } } op = eq right = pending } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = live } key = value value_kind = object } } key = dip.can_respond value_kind = boolean } } op = eq right = yes } } predicate = { exists = { scope = { root = collection name = shown collection = { input = frozen } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = live } key = value value_kind = object } } key = dip.receipt.id value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = shown } key = value value_kind = object } } key = dip.receipt.id value_kind = string } } } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = live } key = value value_kind = object } } key = dip.receipt.sender value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = shown } key = value value_kind = object } } key = dip.receipt.sender value_kind = string } } } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = live } key = value value_kind = object } } key = dip.receipt.receiver value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = shown } key = value value_kind = object } } key = dip.receipt.receiver value_kind = string } } } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = live } key = value value_kind = object } } key = war value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = shown } key = value value_kind = object } } key = war value_kind = string } } } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = live } key = value value_kind = object } } key = target value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = shown } key = value value_kind = object } } key = target value_kind = string } } } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = live } key = value value_kind = object } } key = dip.receipt.created_units value_kind = integer } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = shown } key = value value_kind = object } } key = dip.receipt.created_units value_kind = integer } } } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = live } key = value value_kind = object } } key = dialog_until value_kind = integer } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = shown } key = value value_kind = object } } key = dialog_until value_kind = integer } } } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = live } key = value value_kind = object } } key = automatic value_kind = boolean } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = shown } key = value value_kind = object } } key = automatic value_kind = boolean } } } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = live } key = value value_kind = object } } key = value value_kind = boolean } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = shown } key = value value_kind = object } } key = value value_kind = boolean } } } } } } } } } } } reduce = collect missing = fault value = { object = {
+                    field = { name = receipt value = { object_get = { object = { object_get = { object = { scope_value = live } key = value value_kind = object } } key = dip.receipt.id value_kind = string } } }
+                    field = { name = accept value = { object_get = { object = { object_get = { object = { scope_value = live } key = value value_kind = object } } key = dip.can_accept value_kind = boolean } } }
+                    field = { name = reject value = { object_get = { object = { object_get = { object = { scope_value = live } key = value value_kind = object } } key = dip.can_reject value_kind = boolean } } }
+                } } } } value = { object = {
+                    field = { name = receipt value = "0" }
+                    field = { name = accept value = no }
+                    field = { name = reject value = no }
+                } } } } where = { compare = { left = { object_get = { object = { scope_value = invitation_pick } key = key value_kind = integer } } op = eq right = 0 } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = invitation_pick } key = value value_kind = object } } } }
+            } } }
+            }
+            expression = { aggregate = { scope = { root = collection name = chosen collection = { list_append = { list = { aggregate = { scope = { root = current where = { and = { predicate = { compare = { left = { input = opened } op = eq right = yes } } predicate = { or = { predicate = { compare = { left = { input = receipt } op = eq right = "0" } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = invitation } key = value value_kind = object } } key = receipt value_kind = string } } op = ne right = "0" } } } } } } } reduce = collect missing = fault value = { object = {
+                    field = { name = open value = yes }
+                    field = { name = receipt value = { object_get = { object = { object_get = { object = { scope_value = invitation } key = value value_kind = object } } key = receipt value_kind = string } } }
+                    field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = picked } key = value value_kind = object } } key = id value_kind = string } } }
+                    field = { name = war value = { object_get = { object = { object_get = { object = { scope_value = picked } key = value value_kind = object } } key = war value_kind = string } } }
+                    field = { name = target value = { object_get = { object = { object_get = { object = { scope_value = picked } key = value value_kind = object } } key = target value_kind = string } } }
+                    field = { name = choice value = { object_get = { object = { object_get = { object = { scope_value = picked } key = value value_kind = object } } key = choice value_kind = string } } }
+                    field = { name = mode value = { input = mode } }
+                    field = { name = confirm value = { object_get = { object = { object_get = { object = { scope_value = picked } key = value value_kind = object } } key = confirm value_kind = boolean } } }
+                    field = { name = accept value = { object_get = { object = { object_get = { object = { scope_value = invitation } key = value value_kind = object } } key = accept value_kind = boolean } } }
+                    field = { name = agree value = { aggregate = { scope = { root = collection name = button collection = { list_append = { list = { aggregate = { scope = { root = current where = { compare = { left = { input = receipt } op = eq right = "0" } } } reduce = collect missing = fault value = { object_get = { object = { object_get = { object = { scope_value = picked } key = value value_kind = object } } key = agree value_kind = boolean } } } } value = { object_get = { object = { object_get = { object = { scope_value = invitation } key = value value_kind = object } } key = accept value_kind = boolean } } } } where = { compare = { left = { object_get = { object = { scope_value = button } key = key value_kind = integer } } op = eq right = 0 } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = button } key = value value_kind = boolean } } } } }
+                    field = { name = reject value = { object_get = { object = { object_get = { object = { scope_value = invitation } key = value value_kind = object } } key = reject value_kind = boolean } } }
+                    field = { name = scroll value = { input = scroll } }
+                } } } } value = { object = {
+                    field = { name = open value = no }
+                    field = { name = receipt value = "0" }
+                    field = { name = id value = "0" }
+                    field = { name = war value = "0" }
+                    field = { name = target value = "0" }
+                    field = { name = choice value = "" }
+                    field = { name = confirm value = no }
+                    field = { name = mode value = "" }
+                    field = { name = agree value = no }
+                    field = { name = accept value = no }
+                    field = { name = reject value = no }
+                    field = { name = scroll value = 0 }
+                } } } } where = { compare = { left = { object_get = { object = { scope_value = chosen } key = key value_kind = integer } } op = eq right = 0 } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = chosen } key = value value_kind = object } } } }
+        }
+        query = {
+            name = diplomacy.dialog.offer_next subject = entity subject_type = dillen.country result = expression cardinality = exactly_one missing = fault
+            context_role = { name = peer reference_kind = entity reference_type = dillen.country minimum_count = 0 maximum_count = 1 }
+            context_input = { name = choices kind = list }
+            context_input = { name = source kind = string }
+            context_input = { name = kind kind = string }
+            context_input = { name = shown_roles kind = list }
+            context_input = { name = live_roles kind = list }
+            context_input = { name = frozen kind = list }
+            context_input = { name = menu kind = list }
+            context_input = { name = mode kind = string }
+            context_input = { name = id kind = string }
+            context_input = { name = open kind = boolean }
+            context_input = { name = trade kind = boolean }
+            context_input = { name = accept kind = boolean }
+            context_input = { name = decline kind = boolean }
+            context_input = { name = draft kind = boolean }
+            scopes = {
+                scope = { root = subject name = subject }
+                scope = { root = collection name = offer collection = { list = {
+                item = { aggregate = { scope = { root = collection name = match collection = { list_append = { list = { aggregate = { scope = { root = collection name = live collection = { input = menu } where = { and = {
+                    predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = live } key = value value_kind = object } } key = dip.source_list value_kind = string default = "" } } op = eq right = { input = source } } }
+                    predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = live } key = value value_kind = object } } key = dip.kind value_kind = string default = "" } } op = eq right = { input = kind } } }
+                    predicate = { or = {
+                        predicate = { and = {
+                            predicate = { compare = { left = { input = source } op = eq right = diplomacy.menu.choices } }
+                            predicate = { exists = { scope = { root = collection name = choice collection = { input = choices } where = { and = {
+                                predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = choice } key = value value_kind = object } } key = dip.kind value_kind = string } } op = eq right = { input = kind } } }
+                                predicate = { or = {
+                                    predicate = { and = {
+                                        predicate = { compare = { left = { input = mode } op = eq right = ordinary } }
+                                        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = choice } key = value value_kind = object } } key = dip.enabled value_kind = boolean } } op = eq right = yes } }
+                                    } }
+                                    predicate = { and = {
+                                        predicate = { compare = { left = { input = mode } op = eq right = trade } }
+                                        predicate = { compare = { left = { input = kind } op = eq right = trade } }
+                                        predicate = { compare = { left = { input = draft } op = eq right = yes } }
+                                    } }
+                                } }
+                            } } } } }
+                        } }
+                        predicate = { and = {
+                            predicate = { compare = { left = { input = source } op = ne right = diplomacy.menu.choices } }
+                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = live } key = value value_kind = object } } key = dip.identity value_kind = string default = "" } } op = eq right = { input = id } } }
+                        } }
+                    } }
+                    predicate = { exists = { scope = { root = role role = peer name = selected_country } predicate = { exists = {
+                        scope = { root = collection name = party collection = { input = shown_roles } where = { and = {
+                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = party } key = value value_kind = object } } key = slot value_kind = string } } op = eq right = recipient } }
+                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = party } key = value value_kind = object } } key = tag value_kind = string } } op = eq right = { field = { source = component component = dillen.country.identity name = source_tag context = selected_country } } } }
+                        } } }
+                    } } } }
+                    predicate = { exists = { scope = { root = collection name = proposer collection = { input = shown_roles } where = { and = {
+                        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = proposer } key = value value_kind = object } } key = slot value_kind = string } } op = eq right = sender } }
+                        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = proposer } key = value value_kind = object } } key = tag value_kind = string } } op = eq right = { field = { source = component component = dillen.country.identity name = source_tag context = subject } } } }
+                    } } } } }
+                    predicate = { and = { predicate = { not = { predicate = { exists = { scope = { root = collection name = saved collection = { input = shown_roles } } predicate = { not = { predicate = { exists = { scope = { root = collection name = present collection = { input = live_roles } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = saved } key = value value_kind = object } } key = slot value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = present } key = value value_kind = object } } key = slot value_kind = string } } } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = saved } key = value value_kind = object } } key = entity value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = present } key = value value_kind = object } } key = entity value_kind = string } } } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = saved } key = value value_kind = object } } key = tag value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = present } key = value value_kind = object } } key = tag value_kind = string } } } } } } } } } } } } } } predicate = { not = { predicate = { exists = { scope = { root = collection name = present collection = { input = live_roles } } predicate = { not = { predicate = { exists = { scope = { root = collection name = saved collection = { input = shown_roles } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = present } key = value value_kind = object } } key = slot value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = saved } key = value value_kind = object } } key = slot value_kind = string } } } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = present } key = value value_kind = object } } key = entity value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = saved } key = value value_kind = object } } key = entity value_kind = string } } } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = present } key = value value_kind = object } } key = tag value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = saved } key = value value_kind = object } } key = tag value_kind = string } } } } } } } } } } } } } } } } predicate = { exists = { scope = { root = collection name = shown collection = { input = frozen } } predicate = { and = {
+                        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = live } key = value value_kind = object } } key = dip.receipt.created_units value_kind = integer default = -1 } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = shown } key = value value_kind = object } } key = dip.receipt.created_units value_kind = integer default = -1 } } } }
+                        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = live } key = value value_kind = object } } key = dip.source_list value_kind = string default = "" } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = shown } key = value value_kind = object } } key = dip.source_list value_kind = string default = "" } } } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = live } key = value value_kind = object } } key = dip.kind value_kind = string default = "" } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = shown } key = value value_kind = object } } key = dip.kind value_kind = string default = "" } } } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = live } key = value value_kind = object } } key = dip.identity value_kind = string default = "" } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = shown } key = value value_kind = object } } key = dip.identity value_kind = string default = "" } } } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = live } key = value value_kind = object } } key = dip.receipt.sender value_kind = string default = "" } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = shown } key = value value_kind = object } } key = dip.receipt.sender value_kind = string default = "" } } } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = live } key = value value_kind = object } } key = dip.receipt.receiver value_kind = string default = "" } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = shown } key = value value_kind = object } } key = dip.receipt.receiver value_kind = string default = "" } } } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = live } key = value value_kind = object } } key = dip.receipt.war value_kind = string default = "" } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = shown } key = value value_kind = object } } key = dip.receipt.war value_kind = string default = "" } } } } } } } } } } } reduce = collect missing = fault value = { object = {
+                    field = { name = matched value = yes }
+                    field = { name = command value = { aggregate = {
+                        scope = { root = collection name = permitted collection = { list_append = {
+                            list = { aggregate = {
+                                scope = { root = collection name = candidate collection = { list = {
+                                    item = alliance
+                                    item = dissolve_alliance
+                                    item = non_aggression
+                                    item = cancel_nap
+                                    item = guarantee
+                                    item = request_access
+                                    item = renounce_access
+                                    item = offer_access
+                                    item = revoke_access
+                                    item = invite_faction
+                                    item = join_faction
+                                    item = start_align
+                                    item = stop_align
+                                    item = embargo_on
+                                    item = embargo_off
+                                    item = request_debt
+                                    item = revoke_debt
+                                    item = start_influence
+                                    item = stop_influence
+                                    item = request_lend_lease
+                                    item = cancel_lend_lease
+                                    item = offer_lend_lease
+                                    item = stop_lend_lease
+                                } } where = { and = {
+                                    predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = live } key = value value_kind = object } } key = dip.source_list value_kind = string default = "" } } op = eq right = diplomacy.menu.choices } }
+                                    predicate = { compare = { left = { object_get = { object = { scope_value = candidate } key = value value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = live } key = value value_kind = object } } key = dip.kind value_kind = string default = "" } } } }
+                                } } }
+                                reduce = collect missing = fault value = { object_get = { object = { scope_value = candidate } key = value value_kind = string } }
+                            } }
+                            value = ""
+                        } } where = { compare = { left = { object_get = { object = { scope_value = permitted } key = key value_kind = integer } } op = eq right = 0 } } }
+                        reduce = require_one missing = fault value = { object_get = { object = { scope_value = permitted } key = value value_kind = string } }
+                    } } }
+                    field = { name = accept value = { object_get = { object = { object_get = { object = { scope_value = live } key = value value_kind = object } } key = dip.can_accept value_kind = boolean default = { object_get = { object = { object_get = { object = { scope_value = live } key = value value_kind = object } } key = dip.enabled value_kind = boolean } } } } }
+                    field = { name = decline value = { object_get = { object = { object_get = { object = { scope_value = live } key = value value_kind = object } } key = dip.can_reject value_kind = boolean default = yes } } }
+                } } } } value = { object = {
+                    field = { name = matched value = no }
+                    field = { name = command value = "" }
+                    field = { name = accept value = no }
+                    field = { name = decline value = no }
+                } } } } where = { compare = { left = { object_get = { object = { scope_value = match } key = key value_kind = integer } } op = eq right = 0 } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = match } key = value value_kind = object } } } }
+            } } }
+            }
+            expression = { aggregate = { scope = { root = collection name = chosen collection = { list_append = { list = { aggregate = { scope = { root = current where = { and = { predicate = { compare = { left = { input = open } op = eq right = yes } } predicate = { or = {
+                predicate = { compare = { left = { input = mode } op = eq right = parameter } }
+                predicate = { compare = { left = { input = mode } op = eq right = preview } }
+            } } } } } reduce = collect missing = fault value = { object = {
+                    field = { name = open value = yes }
+                    field = { name = trade value = no }
+                    field = { name = mode value = { input = mode } }
+                    field = { name = id value = { input = id } }
+                    field = { name = accept value = { input = accept } }
+                    field = { name = command value = "" }
+                    field = { name = decline value = { input = decline } }
+                    field = { name = dismiss_key value = CLOSE }
+                } } } } value = { aggregate = { scope = { root = collection name = chosen collection = { list_append = { list = { aggregate = { scope = { root = current where = { and = { predicate = { or = { predicate = { compare = { left = { input = open } op = eq right = yes } } predicate = { compare = { left = { input = trade } op = eq right = yes } } } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = offer } key = value value_kind = object } } key = matched value_kind = boolean } } op = eq right = yes } } predicate = { or = { predicate = { compare = { left = { input = mode } op = eq right = ordinary } }
+                    predicate = { compare = { left = { input = mode } op = eq right = reply } }
+                    predicate = { and = { predicate = { compare = { left = { input = mode } op = eq right = trade } } predicate = { compare = { left = { input = draft } op = eq right = yes } } } } } } } } } } } reduce = collect missing = fault value = { object = {
+                    field = { name = open value = { input = open } }
+                    field = { name = trade value = { input = trade } }
+                    field = { name = mode value = { input = mode } }
+                    field = { name = id value = { input = id } }
+                    field = { name = accept value = { object_get = { object = { object_get = { object = { scope_value = offer } key = value value_kind = object } } key = accept value_kind = boolean } } }
+                    field = { name = command value = { object_get = { object = { object_get = { object = { scope_value = offer } key = value value_kind = object } } key = command value_kind = string } } }
+                    field = { name = decline value = { object_get = { object = { object_get = { object = { scope_value = offer } key = value value_kind = object } } key = decline value_kind = boolean } } }
+                    field = { name = dismiss_key value = { aggregate = {
+                        scope = { root = collection name = label collection = { list_append = {
+                            list = { aggregate = {
+                                scope = { root = current where = { and = {
+                                    predicate = { compare = { left = { input = mode } op = eq right = reply } }
+                                    predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = offer } key = value value_kind = object } } key = decline value_kind = boolean default = no } } op = eq right = yes } }
+                                } } }
+                                reduce = collect missing = fault value = DECLINE
+                            } }
+                            value = CLOSE
+                        } } where = { compare = { left = { object_get = { object = { scope_value = label } key = key value_kind = integer } } op = eq right = 0 } } }
+                        reduce = require_one missing = fault value = { object_get = { object = { scope_value = label } key = value value_kind = string } }
+                    } } }
+                } } } } value = { object = {
+                    field = { name = open value = no }
+                    field = { name = trade value = no }
+                    field = { name = mode value = "" }
+                    field = { name = id value = "0" }
+                    field = { name = accept value = no }
+                    field = { name = decline value = no }
+                    field = { name = command value = "" }
+                    field = { name = dismiss_key value = CLOSE }
+                } } } } where = { compare = { left = { object_get = { object = { scope_value = chosen } key = key value_kind = integer } } op = eq right = 0 } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = chosen } key = value value_kind = object } } } } } } where = { compare = { left = { object_get = { object = { scope_value = chosen } key = key value_kind = integer } } op = eq right = 0 } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = chosen } key = value value_kind = object } } } }
+        }
+        query = {
+            name = diplomacy.dialog.relation_next subject = entity subject_type = dillen.country result = expression cardinality = exactly_one missing = fault
+            context_input = { name = target kind = string }
+            context_input = { name = subject_id kind = string }
+            context_input = { name = info kind = boolean }
+            context_input = { name = relations kind = boolean }
+            context_input = { name = scroll kind = integer }
+            scopes = {
+                scope = { root = subject name = subject }
+            }
+            expression = { aggregate = { scope = { root = collection name = chosen collection = { list_append = { list = { aggregate = { scope = { root = current where = { and = { predicate = { compare = { left = { input = relations } op = eq right = yes } } predicate = { compare = { left = { input = target } op = ne right = { input = subject_id } } } } } } reduce = collect missing = fault value = { object = {
+                    field = { name = info value = yes }
+                    field = { name = relations value = no }
+                    field = { name = scroll value = 0 }
+                } } } } value = { object = {
+                    field = { name = info value = { input = info } }
+                    field = { name = relations value = { input = relations } }
+                    field = { name = scroll value = { input = scroll } }
+                } } } } where = { compare = { left = { object_get = { object = { scope_value = chosen } key = key value_kind = integer } } op = eq right = 0 } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = chosen } key = value value_kind = object } } } }
+        }
+    }
+    content = {
+        input = { query = diplomacy.dialog.exp_next name = valid data = diplomacy_exp_pick.available }
+        input = { query = diplomacy.dialog.exp_next name = id data = exp.selected_id }
+        input = { query = diplomacy.dialog.exp_next name = key data = exp.selected_key }
+        input = { query = diplomacy.dialog.exp_next name = cleared data = exp.fleet_cleared }
+        projection = { query = diplomacy.dialog.exp_next rows = results
+            field = { name = id path = id }
+            field = { name = key path = key }
+            field = { name = cleared path = cleared }
+        }
+        input = { query = diplomacy.dialog.licence_next name = opened data = dip.licence.open }
+        input = { query = diplomacy.dialog.licence_next name = receipt data = licence.receipt_id }
+        input = { query = diplomacy.dialog.licence_next name = id data = licence.selected_id }
+        input = { query = diplomacy.dialog.licence_next name = key data = licence.selected_key }
+        input = { query = diplomacy.dialog.licence_next name = design data = diplomacy_licence_design.available }
+        input = { query = diplomacy.dialog.licence_next name = reply data = diplomacy_licence_reply.available }
+        projection = { query = diplomacy.dialog.licence_next rows = results
+            field = { name = open path = open }
+            field = { name = receipt path = receipt }
+            field = { name = id path = id }
+            field = { name = key path = key }
+        }
+        input = { query = diplomacy.dialog.war_next name = opened data = dip.war_choice.open }
+        input = { query = diplomacy.dialog.war_next name = receipt data = war_choice.receipt_id }
+        input = { query = diplomacy.dialog.war_next name = id data = war_choice.selected_id }
+        input = { query = diplomacy.dialog.war_next name = mode data = war_choice.mode }
+        input = { query = diplomacy.dialog.war_next name = choice data = war_choice.choice }
+        input = { query = diplomacy.dialog.war_next name = war data = war_choice.war_id }
+        input = { query = diplomacy.dialog.war_next name = target data = war_choice.target_id }
+        input = { query = diplomacy.dialog.war_next name = confirm data = war_choice.confirm_call }
+        input = { query = diplomacy.dialog.war_next name = scroll data = war_choice.scroll }
+        input = { query = diplomacy.dialog.war_next name = options projected_list = diplomacy.dialog.war_options }
+        input = { query = diplomacy.dialog.war_next name = frozen list = war_choice.shown }
+        input = { query = diplomacy.dialog.war_next name = calls projected_list = diplomacy.receipts.call_ally }
+        projection = { query = diplomacy.dialog.war_next rows = results
+            field = { name = agree path = agree }
+            field = { name = open path = open }
+            field = { name = receipt path = receipt }
+            field = { name = id path = id }
+            field = { name = war path = war }
+            field = { name = target path = target }
+            field = { name = choice path = choice }
+            field = { name = mode path = mode }
+            field = { name = confirm path = confirm }
+            field = { name = accept path = accept }
+            field = { name = reject path = reject }
+            field = { name = scroll path = scroll }
+        }
+        role = { query = diplomacy.dialog.offer_next name = peer source = selected }
+        input = { query = diplomacy.dialog.offer_next name = choices list = diplomacy.menu.choices }
+        input = { query = diplomacy.dialog.offer_next name = shown_roles list = dip.offer.roles }
+        input = { query = diplomacy.dialog.offer_next name = live_roles projected_list = diplomacy.dialog.offer_roles }
+        input = { query = diplomacy.dialog.offer_next name = frozen list = dip.offer.shown }
+        input = { query = diplomacy.dialog.offer_next name = menu projected_list = diplomacy.actions }
+        input = { query = diplomacy.dialog.offer_next name = mode data = dip.offer.mode }
+        input = { query = diplomacy.dialog.offer_next name = source data = dip.offer.source }
+        input = { query = diplomacy.dialog.offer_next name = kind data = dip.offer.kind }
+        input = { query = diplomacy.dialog.offer_next name = id data = dip.offer.row_id }
+        input = { query = diplomacy.dialog.offer_next name = open data = dip.offer.open }
+        input = { query = diplomacy.dialog.offer_next name = trade data = dip.trade.open }
+        input = { query = diplomacy.dialog.offer_next name = accept data = dip.offer.can_agree }
+        input = { query = diplomacy.dialog.offer_next name = decline data = dip.offer.can_decline }
+        input = { query = diplomacy.dialog.offer_next name = draft data = diplomacy.trade.draft.available }
+        projection = { query = diplomacy.dialog.offer_next rows = results
+            field = { name = open path = open }
+            field = { name = trade path = trade }
+            field = { name = mode path = mode }
+            field = { name = id path = id }
+            field = { name = accept path = accept }
+            field = { name = command path = command }
+            field = { name = dismiss_key path = dismiss_key }
+            field = { name = decline path = decline }
+        }
+        input = { query = diplomacy.dialog.relation_next name = target data = dip.dialog.target_id }
+        input = { query = diplomacy.dialog.relation_next name = subject_id data = dip.relation.subject }
+        input = { query = diplomacy.dialog.relation_next name = info data = dip.info_tab }
+        input = { query = diplomacy.dialog.relation_next name = relations data = dip.relations_tab }
+        input = { query = diplomacy.dialog.relation_next name = scroll data = dip.relation.scroll }
+        projection = { query = diplomacy.dialog.relation_next rows = results
+            field = { name = info path = info }
+            field = { name = relations path = relations }
+            field = { name = scroll path = scroll }
+        }
+    }
+}

@@ -1,0 +1,17 @@
+presentation_asset = {
+    name = dillen.assembly.government.selected_reference
+    kind = gui_query_binding
+    properties = { subject_role = government_selected_country }
+    queries = {
+        query = {
+            name = gov.selected_target
+            subject = entity
+            subject_type = dillen.country
+            result = expression
+            cardinality = zero_or_one
+            missing = empty
+            scopes = { scope = { root = subject name = subject required_entity_type = dillen.country } }
+            expression = { scope_value = subject }
+        }
+    }
+}

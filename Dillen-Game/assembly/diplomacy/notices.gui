@@ -1,0 +1,46 @@
+guiData = {
+    value = { name = notices.id type = string value = "0" }
+    list = { name = notices.shown }
+}
+guiTypes = {
+    positionType = { name = notices_origin position = { x = 0 y = 0 } }
+    positionType = { name = notices_stride position = { x = 40 y = 0 } }
+    windowType = {
+        name = notices_entry position = { x = 0 y = 0 } size = { x = 40 y = 48 }
+        guiButtonType = {
+            name = diplomessageicon_button position = { x = 0 y = 0 } size = { x = 40 y = 40 }
+            quadTextureSprite = "GFX_diplo_message_icons" frameSource = item.frame
+            tooltipSource = item.notice.tip onClick = notices.open onRightClick = notices.quick_reject
+        }
+        iconType = {
+            name = flag position = { x = 10 y = 23 } size = { x = 20 y = 14 }
+            spriteSource = item.notice.flag visibleWhen = item.notice.flag.available
+            tooltipSource = item.notice.tip onClick = notices.open onRightClick = notices.quick_reject
+        }
+        iconType = {
+            name = messageicon_bg_overlay position = { x = 9 y = 20 }
+            spriteType = "GFX_messageicon_bg_overlay" tooltipSource = item.notice.tip
+            onClick = notices.open onRightClick = notices.quick_reject
+        }
+    }
+}
+guiBindings = {
+    windowBinding = {
+        name = diplomessageicons_window
+        widgetBinding = { name = diplomessageicons_window visibleWhen = "app.command && !notices.current.available && !app.console && !app.menu && !event.open && !app.overwrite && desktop.status == ''" }
+        repeatBinding = {
+            name = notices.bar template = notices_entry dataSource = notices.bar
+            startPosition = notices_origin stepPosition = notices_stride
+        }
+    }
+    windowBinding = {
+        name = DefaultDialog
+        widgetBinding = { name = DefaultDialog visibleWhen = "app.command && notices.current.available && !app.console && !app.menu && !event.open && !app.overwrite && desktop.status == ''" }
+        widgetBinding = { name = Title textSource = notice.dialog.title localized = no }
+        widgetBinding = { name = Description textSource = notice.dialog.body localized = no wrap = yes }
+        widgetBinding = { name = LeftShield spriteSource = notice.dialog.flag visibleWhen = notice.dialog.flag.available }
+        widgetBinding = { name = RightShield spriteSource = player.topbar_flag_texture visibleWhen = player.topbar_flag_texture.available }
+        widgetBinding = { name = AgreeButton localizationKey = ACCEPT onClick = notices.accept_dialog enabledWhen = "app.command && notices.accept.available" }
+        widgetBinding = { name = DeclineButton localizationKey = DECLINE onClick = notices.reject_dialog enabledWhen = "app.command && notices.decline.available" }
+    }
+}

@@ -1,0 +1,320 @@
+presentation_asset = {
+    name = dillen.assembly.statistics.actions
+    kind = gui_action_binding
+    content = {
+        action = { name = panel.theatre phase = click sequence = { step = statistics.reset step = statistics.show_theatre } }
+        action = { name = panel.statistics phase = click sequence = { step = statistics.reset step = statistics.show_ledger } }
+        action = { name = theatre.close phase = click sequence = { step = statistics.reset } }
+        action = { name = ledger.close phase = click sequence = { step = statistics.reset } }
+        action = { name = panel.war_statistics phase = click local = set_values
+            parameter = { name = set.swm.open value = "yes" }
+        }
+        action = { name = swm.close phase = click local = set_values
+            parameter = { name = set.swm.open value = "no" }
+        }
+        action = { name = ledger.overview phase = click event_source = widget condition = "statistics.panel == 'ledger'" local = set_value
+            parameter = { name = target value = "ledger.page_index" }
+            parameter = { name = value value = "0" }
+            parameter = { name = type value = "integer" }
+        }
+        action = { name = ledger.economy phase = click event_source = widget condition = "statistics.panel == 'ledger'" local = set_value
+            parameter = { name = target value = "ledger.page_index" }
+            parameter = { name = value value = "6" }
+            parameter = { name = type value = "integer" }
+        }
+        action = { name = ledger.misc phase = click event_source = widget condition = "statistics.panel == 'ledger'" local = set_value
+            parameter = { name = target value = "ledger.page_index" }
+            parameter = { name = value value = "12" }
+            parameter = { name = type value = "integer" }
+        }
+        action = { name = ledger.military phase = click event_source = widget condition = "statistics.panel == 'ledger'" local = set_value
+            parameter = { name = target value = "ledger.page_index" }
+            parameter = { name = value value = "13" }
+            parameter = { name = type value = "integer" }
+        }
+        action = { name = ledger.next phase = click event_source = widget condition = "statistics.panel == 'ledger'" local = set_value
+            parameter = { name = target value = "ledger.page_index" }
+            parameter = { name = value value = "$data:ledger.next_page" }
+            parameter = { name = type value = "integer" }
+        }
+        action = { name = ledger.previous phase = click event_source = widget condition = "statistics.panel == 'ledger'" local = set_value
+            parameter = { name = target value = "ledger.page_index" }
+            parameter = { name = value value = "$data:ledger.previous_page" }
+            parameter = { name = type value = "integer" }
+        }
+        action = { name = swm.tab_naval phase = click condition = "swm.open" event_source = widget local = set_value
+            parameter = { name = target value = "swm.tab_index" }
+            parameter = { name = value value = "0" }
+            parameter = { name = type value = "integer" }
+        }
+        action = { name = swm.tab_air phase = click condition = "swm.open" event_source = widget local = set_value
+            parameter = { name = target value = "swm.tab_index" }
+            parameter = { name = value value = "1" }
+            parameter = { name = type value = "integer" }
+        }
+        action = { name = swm.tab_land phase = click condition = "swm.open" event_source = widget local = set_value
+            parameter = { name = target value = "swm.tab_index" }
+            parameter = { name = value value = "2" }
+            parameter = { name = type value = "integer" }
+        }
+        action = { name = swm.duration_1 phase = click condition = "swm.open" event_source = widget local = set_value
+            parameter = { name = target value = "swm.duration_index" }
+            parameter = { name = value value = "0" }
+            parameter = { name = type value = "integer" }
+        }
+        action = { name = swm.duration_2 phase = click condition = "swm.open" event_source = widget local = set_value
+            parameter = { name = target value = "swm.duration_index" }
+            parameter = { name = value value = "1" }
+            parameter = { name = type value = "integer" }
+        }
+        action = { name = swm.duration_3 phase = click condition = "swm.open" event_source = widget local = set_value
+            parameter = { name = target value = "swm.duration_index" }
+            parameter = { name = value value = "2" }
+            parameter = { name = type value = "integer" }
+        }
+        action = { name = theatre.select phase = click requires_current = yes context_subject = country condition = "statistics.panel == 'theatre'" local = clear_list list = theatre.my_rows event_source = list
+            parameter = { name = target value = "$item:collapse_target" }
+            parameter = { name = set.theatre.selected_id value = "$item:id" }
+        }
+        action = { name = theatre.select phase = click requires_current = yes context_subject = country condition = "statistics.panel == 'theatre'" local = clear_list list = theatre.allied_rows event_source = list
+            parameter = { name = target value = "$item:collapse_target" }
+            parameter = { name = set.theatre.selected_id value = "$item:id" }
+        }
+
+        action = { name = theatre.goto phase = click requires_current = yes context_subject = country event_source = widget condition = "statistics.panel == 'theatre' && theatre.can_focus" sequence = { step = statistics.focus step = statistics.reset } }
+        action = { name = swm.select_all phase = click requires_current = yes context_subject = country condition = "swm.open" event_source = widget local = replace_list
+            parameter = { name = target value = swm.selected }
+            parameter = { name = source value = swm.choices.all }
+            parameter = { name = max_items value = 65536 }
+            parameter = { name = set.swm.selected.available value = yes }
+        }
+        action = { name = swm.select_present phase = click requires_current = yes context_subject = country condition = "swm.open" event_source = widget local = replace_list
+            parameter = { name = target value = swm.selected }
+            parameter = { name = source value = swm.choices.present }
+            parameter = { name = max_items value = 65536 }
+            parameter = { name = set.swm.selected.available value = yes }
+        }
+        action = { name = swm.select_none phase = click requires_current = yes context_subject = country condition = "swm.open" event_source = widget local = replace_list
+            parameter = { name = target value = swm.selected }
+            parameter = { name = source value = swm.choices.none }
+            parameter = { name = max_items value = 65536 }
+            parameter = { name = set.swm.selected.available value = yes }
+        }
+        action = { name = ledger.sort phase = click requires_current = yes context_subject = country local = set_values list = ledger.column_buttons.0 event_source = list condition = "statistics.panel == 'ledger' && ledger.page_index == 0"
+            parameter = { name = set.ledger.sort.0.field value = "$item:field" }
+            parameter = { name = set.ledger.sort.0.direction value = "$item:next_direction" }
+        }
+        action = { name = ledger.sort phase = click requires_current = yes context_subject = country local = set_values list = ledger.column_buttons.1 event_source = list condition = "statistics.panel == 'ledger' && ledger.page_index == 1"
+            parameter = { name = set.ledger.sort.1.field value = "$item:field" }
+            parameter = { name = set.ledger.sort.1.direction value = "$item:next_direction" }
+        }
+        action = { name = ledger.sort phase = click requires_current = yes context_subject = country local = set_values list = ledger.column_buttons.2 event_source = list condition = "statistics.panel == 'ledger' && ledger.page_index == 2"
+            parameter = { name = set.ledger.sort.2.field value = "$item:field" }
+            parameter = { name = set.ledger.sort.2.direction value = "$item:next_direction" }
+        }
+        action = { name = ledger.sort phase = click requires_current = yes context_subject = country local = set_values list = ledger.column_buttons.3 event_source = list condition = "statistics.panel == 'ledger' && ledger.page_index == 3"
+            parameter = { name = set.ledger.sort.3.field value = "$item:field" }
+            parameter = { name = set.ledger.sort.3.direction value = "$item:next_direction" }
+        }
+        action = { name = ledger.sort phase = click requires_current = yes context_subject = country local = set_values list = ledger.column_buttons.4 event_source = list condition = "statistics.panel == 'ledger' && ledger.page_index == 4"
+            parameter = { name = set.ledger.sort.4.field value = "$item:field" }
+            parameter = { name = set.ledger.sort.4.direction value = "$item:next_direction" }
+        }
+        action = { name = ledger.sort phase = click requires_current = yes context_subject = country local = set_values list = ledger.column_buttons.5 event_source = list condition = "statistics.panel == 'ledger' && ledger.page_index == 5"
+            parameter = { name = set.ledger.sort.5.field value = "$item:field" }
+            parameter = { name = set.ledger.sort.5.direction value = "$item:next_direction" }
+        }
+        action = { name = ledger.sort phase = click requires_current = yes context_subject = country local = set_values list = ledger.column_buttons.6 event_source = list condition = "statistics.panel == 'ledger' && ledger.page_index == 6"
+            parameter = { name = set.ledger.sort.6.field value = "$item:field" }
+            parameter = { name = set.ledger.sort.6.direction value = "$item:next_direction" }
+        }
+        action = { name = ledger.sort phase = click requires_current = yes context_subject = country local = set_values list = ledger.column_buttons.7 event_source = list condition = "statistics.panel == 'ledger' && ledger.page_index == 7"
+            parameter = { name = set.ledger.sort.7.field value = "$item:field" }
+            parameter = { name = set.ledger.sort.7.direction value = "$item:next_direction" }
+        }
+        action = { name = ledger.sort phase = click requires_current = yes context_subject = country local = set_values list = ledger.column_buttons.8 event_source = list condition = "statistics.panel == 'ledger' && ledger.page_index == 8"
+            parameter = { name = set.ledger.sort.8.field value = "$item:field" }
+            parameter = { name = set.ledger.sort.8.direction value = "$item:next_direction" }
+        }
+        action = { name = ledger.sort phase = click requires_current = yes context_subject = country local = set_values list = ledger.column_buttons.9 event_source = list condition = "statistics.panel == 'ledger' && ledger.page_index == 9"
+            parameter = { name = set.ledger.sort.9.field value = "$item:field" }
+            parameter = { name = set.ledger.sort.9.direction value = "$item:next_direction" }
+        }
+        action = { name = ledger.sort phase = click requires_current = yes context_subject = country local = set_values list = ledger.column_buttons.10 event_source = list condition = "statistics.panel == 'ledger' && ledger.page_index == 10"
+            parameter = { name = set.ledger.sort.10.field value = "$item:field" }
+            parameter = { name = set.ledger.sort.10.direction value = "$item:next_direction" }
+        }
+        action = { name = ledger.sort phase = click requires_current = yes context_subject = country local = set_values list = ledger.column_buttons.11 event_source = list condition = "statistics.panel == 'ledger' && ledger.page_index == 11"
+            parameter = { name = set.ledger.sort.11.field value = "$item:field" }
+            parameter = { name = set.ledger.sort.11.direction value = "$item:next_direction" }
+        }
+        action = { name = ledger.sort phase = click requires_current = yes context_subject = country local = set_values list = ledger.column_buttons.12 event_source = list condition = "statistics.panel == 'ledger' && ledger.page_index == 12"
+            parameter = { name = set.ledger.sort.12.field value = "$item:field" }
+            parameter = { name = set.ledger.sort.12.direction value = "$item:next_direction" }
+        }
+        action = { name = ledger.sort phase = click requires_current = yes context_subject = country local = set_values list = ledger.column_buttons.13 event_source = list condition = "statistics.panel == 'ledger' && ledger.page_index == 13"
+            parameter = { name = set.ledger.sort.13.field value = "$item:field" }
+            parameter = { name = set.ledger.sort.13.direction value = "$item:next_direction" }
+        }
+        action = { name = ledger.sort phase = click requires_current = yes context_subject = country local = set_values list = ledger.column_buttons.14 event_source = list condition = "statistics.panel == 'ledger' && ledger.page_index == 14"
+            parameter = { name = set.ledger.sort.14.field value = "$item:field" }
+            parameter = { name = set.ledger.sort.14.direction value = "$item:next_direction" }
+        }
+        action = { name = ledger.sort phase = click requires_current = yes context_subject = country local = set_values list = ledger.column_buttons.15 event_source = list condition = "statistics.panel == 'ledger' && ledger.page_index == 15"
+            parameter = { name = set.ledger.sort.15.field value = "$item:field" }
+            parameter = { name = set.ledger.sort.15.direction value = "$item:next_direction" }
+        }
+        action = { name = ledger.sort phase = click requires_current = yes context_subject = country local = set_values list = ledger.column_buttons.16 event_source = list condition = "statistics.panel == 'ledger' && ledger.page_index == 16"
+            parameter = { name = set.ledger.sort.16.field value = "$item:field" }
+            parameter = { name = set.ledger.sort.16.direction value = "$item:next_direction" }
+        }
+        action = { name = ledger.sort phase = click requires_current = yes context_subject = country local = set_values list = ledger.column_buttons.17 event_source = list condition = "statistics.panel == 'ledger' && ledger.page_index == 17"
+            parameter = { name = set.ledger.sort.17.field value = "$item:field" }
+            parameter = { name = set.ledger.sort.17.direction value = "$item:next_direction" }
+        }
+        action = { name = ledger.sort phase = click requires_current = yes context_subject = country local = set_values list = ledger.column_buttons.18 event_source = list condition = "statistics.panel == 'ledger' && ledger.page_index == 18"
+            parameter = { name = set.ledger.sort.18.field value = "$item:field" }
+            parameter = { name = set.ledger.sort.18.direction value = "$item:next_direction" }
+        }
+        action = { name = ledger.sort phase = click requires_current = yes context_subject = country local = set_values list = ledger.column_buttons.19 event_source = list condition = "statistics.panel == 'ledger' && ledger.page_index == 19"
+            parameter = { name = set.ledger.sort.19.field value = "$item:field" }
+            parameter = { name = set.ledger.sort.19.direction value = "$item:next_direction" }
+        }
+        action = { name = ledger.sort phase = click requires_current = yes context_subject = country local = set_values list = ledger.column_buttons.20 event_source = list condition = "statistics.panel == 'ledger' && ledger.page_index == 20"
+            parameter = { name = set.ledger.sort.20.field value = "$item:field" }
+            parameter = { name = set.ledger.sort.20.direction value = "$item:next_direction" }
+        }
+        action = { name = ledger.sort phase = click requires_current = yes context_subject = country local = set_values list = ledger.column_buttons.21 event_source = list condition = "statistics.panel == 'ledger' && ledger.page_index == 21"
+            parameter = { name = set.ledger.sort.21.field value = "$item:field" }
+            parameter = { name = set.ledger.sort.21.direction value = "$item:next_direction" }
+        }
+        action = { name = statistics.reset phase = click local = clear_list
+            parameter = { name = target value = "theatre.collapsed" }
+            parameter = { name = set.statistics.panel value = "closed" }
+            parameter = { name = set.ledger.page_index value = "0" }
+            parameter = { name = set.theatre.selected_id value = "0" }
+        
+            parameter = { name = set.ledger.sort.0.field value = order }
+            parameter = { name = set.ledger.sort.0.direction value = ascending }
+            parameter = { name = set.ledger.sort.1.field value = order }
+            parameter = { name = set.ledger.sort.1.direction value = ascending }
+            parameter = { name = set.ledger.sort.2.field value = order }
+            parameter = { name = set.ledger.sort.2.direction value = ascending }
+            parameter = { name = set.ledger.sort.3.field value = order }
+            parameter = { name = set.ledger.sort.3.direction value = ascending }
+            parameter = { name = set.ledger.sort.4.field value = order }
+            parameter = { name = set.ledger.sort.4.direction value = ascending }
+            parameter = { name = set.ledger.sort.5.field value = order }
+            parameter = { name = set.ledger.sort.5.direction value = ascending }
+            parameter = { name = set.ledger.sort.6.field value = order }
+            parameter = { name = set.ledger.sort.6.direction value = ascending }
+            parameter = { name = set.ledger.sort.7.field value = order }
+            parameter = { name = set.ledger.sort.7.direction value = ascending }
+            parameter = { name = set.ledger.sort.8.field value = order }
+            parameter = { name = set.ledger.sort.8.direction value = ascending }
+            parameter = { name = set.ledger.sort.9.field value = order }
+            parameter = { name = set.ledger.sort.9.direction value = ascending }
+            parameter = { name = set.ledger.sort.10.field value = order }
+            parameter = { name = set.ledger.sort.10.direction value = ascending }
+            parameter = { name = set.ledger.sort.11.field value = order }
+            parameter = { name = set.ledger.sort.11.direction value = ascending }
+            parameter = { name = set.ledger.sort.12.field value = order }
+            parameter = { name = set.ledger.sort.12.direction value = ascending }
+            parameter = { name = set.ledger.sort.13.field value = order }
+            parameter = { name = set.ledger.sort.13.direction value = ascending }
+            parameter = { name = set.ledger.sort.14.field value = order }
+            parameter = { name = set.ledger.sort.14.direction value = ascending }
+            parameter = { name = set.ledger.sort.15.field value = order }
+            parameter = { name = set.ledger.sort.15.direction value = ascending }
+            parameter = { name = set.ledger.sort.16.field value = order }
+            parameter = { name = set.ledger.sort.16.direction value = ascending }
+            parameter = { name = set.ledger.sort.17.field value = order }
+            parameter = { name = set.ledger.sort.17.direction value = ascending }
+            parameter = { name = set.ledger.sort.18.field value = order }
+            parameter = { name = set.ledger.sort.18.direction value = ascending }
+            parameter = { name = set.ledger.sort.19.field value = order }
+            parameter = { name = set.ledger.sort.19.direction value = ascending }
+            parameter = { name = set.ledger.sort.20.field value = order }
+            parameter = { name = set.ledger.sort.20.direction value = ascending }
+            parameter = { name = set.ledger.sort.21.field value = order }
+            parameter = { name = set.ledger.sort.21.direction value = ascending }
+        }
+        action = { name = statistics.contents_reset phase = click local = clear_list
+            parameter = { name = target value = "theatre.collapsed" }
+            parameter = { name = set.ledger.page_index value = "0" }
+            parameter = { name = set.theatre.selected_id value = "0" }
+        
+            parameter = { name = set.ledger.sort.0.field value = order }
+            parameter = { name = set.ledger.sort.0.direction value = ascending }
+            parameter = { name = set.ledger.sort.1.field value = order }
+            parameter = { name = set.ledger.sort.1.direction value = ascending }
+            parameter = { name = set.ledger.sort.2.field value = order }
+            parameter = { name = set.ledger.sort.2.direction value = ascending }
+            parameter = { name = set.ledger.sort.3.field value = order }
+            parameter = { name = set.ledger.sort.3.direction value = ascending }
+            parameter = { name = set.ledger.sort.4.field value = order }
+            parameter = { name = set.ledger.sort.4.direction value = ascending }
+            parameter = { name = set.ledger.sort.5.field value = order }
+            parameter = { name = set.ledger.sort.5.direction value = ascending }
+            parameter = { name = set.ledger.sort.6.field value = order }
+            parameter = { name = set.ledger.sort.6.direction value = ascending }
+            parameter = { name = set.ledger.sort.7.field value = order }
+            parameter = { name = set.ledger.sort.7.direction value = ascending }
+            parameter = { name = set.ledger.sort.8.field value = order }
+            parameter = { name = set.ledger.sort.8.direction value = ascending }
+            parameter = { name = set.ledger.sort.9.field value = order }
+            parameter = { name = set.ledger.sort.9.direction value = ascending }
+            parameter = { name = set.ledger.sort.10.field value = order }
+            parameter = { name = set.ledger.sort.10.direction value = ascending }
+            parameter = { name = set.ledger.sort.11.field value = order }
+            parameter = { name = set.ledger.sort.11.direction value = ascending }
+            parameter = { name = set.ledger.sort.12.field value = order }
+            parameter = { name = set.ledger.sort.12.direction value = ascending }
+            parameter = { name = set.ledger.sort.13.field value = order }
+            parameter = { name = set.ledger.sort.13.direction value = ascending }
+            parameter = { name = set.ledger.sort.14.field value = order }
+            parameter = { name = set.ledger.sort.14.direction value = ascending }
+            parameter = { name = set.ledger.sort.15.field value = order }
+            parameter = { name = set.ledger.sort.15.direction value = ascending }
+            parameter = { name = set.ledger.sort.16.field value = order }
+            parameter = { name = set.ledger.sort.16.direction value = ascending }
+            parameter = { name = set.ledger.sort.17.field value = order }
+            parameter = { name = set.ledger.sort.17.direction value = ascending }
+            parameter = { name = set.ledger.sort.18.field value = order }
+            parameter = { name = set.ledger.sort.18.direction value = ascending }
+            parameter = { name = set.ledger.sort.19.field value = order }
+            parameter = { name = set.ledger.sort.19.direction value = ascending }
+            parameter = { name = set.ledger.sort.20.field value = order }
+            parameter = { name = set.ledger.sort.20.direction value = ascending }
+            parameter = { name = set.ledger.sort.21.field value = order }
+            parameter = { name = set.ledger.sort.21.direction value = ascending }
+        }
+        action = { name = statistics.show_theatre phase = click local = set_values
+            parameter = { name = set.statistics.panel value = theatre }
+        }
+        action = { name = statistics.show_ledger phase = click local = set_values
+            parameter = { name = set.statistics.panel value = ledger }
+        }
+        action = { name = statistics.focus phase = click requires_current = yes context_subject = country host = focus event_source = widget condition = "statistics.panel == 'theatre' && theatre.can_focus"
+            parameter = { name = entity_source value = theatre.focus_province }
+        }
+        action = { name = swm.toggle_enemy phase = click requires_current = yes context_subject = country condition = "swm.open" local = upsert_list_item list = swm.countries event_source = list source_widget_source = swm.action_widget
+            parameter = { name = target value = swm.selected }
+            parameter = { name = match_field value = swm.tag }
+            parameter = { name = field.selected value = "$item:next_selected" }
+            parameter = { name = set.swm.selected.available value = yes }
+        }
+        action = { name = swm.context_reset phase = click local = clear_list
+            parameter = { name = target value = swm.selected }
+            parameter = { name = set.swm.capture_marker.available value = no }
+            parameter = { name = set.swm.tab_index value = 0 }
+            parameter = { name = set.swm.duration_index value = 0 }
+            parameter = { name = set.swm.selected.available value = yes }
+        }
+        action = { name = statistics.context_reset phase = click sequence = { step = statistics.contents_reset step = swm.context_reset } }
+        action = { name = theatre.fold phase = click requires_current = yes context_subject = country condition = "statistics.panel == 'theatre'" local = upsert_list_item list = theatre.tree event_source = list
+            parameter = { name = target value = theatre.collapsed }
+            parameter = { name = field.enabled value = "$item:next_collapsed" }
+        }
+    }
+}

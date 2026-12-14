@@ -1,0 +1,24 @@
+presentation_asset = {
+    name = dillen.assembly.diplomacy.expedition_panel_peer
+    kind = gui_query_binding
+    properties = { subject_role = player }
+    queries = {
+        query = {
+            name = diplomacy.expedition_panel.peer subject = entity subject_type = dillen.country result = expression cardinality = zero_or_one missing = empty
+            context_input = { name = tag kind = string }
+            context_role = { name = recipient reference_kind = entity reference_type = dillen.country minimum_count = 1 maximum_count = 1 }
+            scopes = {
+                scope = { root = subject name = subject }
+                scope = { root = role role = recipient name = peer where = { and = {
+                    predicate = { compare = { left = { input = tag } op = ne right = "" } }
+                    predicate = { compare = { left = { field = { source = component component = dillen.country.identity name = source_tag context = peer } } op = eq right = { input = tag } } }
+                } } }
+            }
+            expression = { scope_value = peer }
+        }
+    }
+    content = {
+        input = { query = diplomacy.expedition_panel.peer name = tag data = exp.panel.peer }
+        role = { query = diplomacy.expedition_panel.peer name = recipient source = selected }
+    }
+}

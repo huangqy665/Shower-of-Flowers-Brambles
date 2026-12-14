@@ -1,0 +1,7 @@
+presentation_asset = {
+    name = dillen.assembly.production.build_dialog
+    kind = gui_source
+    asset = production_build_dialog.gui
+    asset_digest = "3613a256376d2826321f1db39fe1533699433ddb999253dac6d2d171b22fe26b"
+    properties = { format = clausewitz_gui_v1 load_order = 721 entry_window = confirm_build }
+}

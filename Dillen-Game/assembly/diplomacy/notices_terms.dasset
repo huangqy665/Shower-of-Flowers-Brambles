@@ -1,0 +1,71 @@
+presentation_asset = {
+    name = dillen.assembly.diplomacy.notices_terms
+    kind = gui_query_binding
+    properties = { subject_role = player }
+    queries = {
+        query = {
+            name = notices.trade subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            scopes = {
+                scope = { root = subject name = recipient }
+                scope = { root = named context = recipient name = receipt steps = { relation = { type = dillen.diplomacy.offer_recipient direction = incoming } }
+                    where = { and = {
+                        predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = status context = receipt } } op = eq right = pending } }
+                        predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = kind context = receipt } } op = eq right = trade } }
+                    } }
+                }
+            }
+            expression = { object = {
+                field = { name = receipt value = { scope_value = receipt } }
+                field = { name = from.crude_oil value = { object_get = { object = { field = { source = component component = dillen.diplomacy.trade_payload name = trade_from context = receipt } } key = crude_oil value_kind = decimal } } }
+                field = { name = from.fuel value = { object_get = { object = { field = { source = component component = dillen.diplomacy.trade_payload name = trade_from context = receipt } } key = fuel value_kind = decimal } } }
+                field = { name = from.supplies value = { object_get = { object = { field = { source = component component = dillen.diplomacy.trade_payload name = trade_from context = receipt } } key = supplies value_kind = decimal } } }
+                field = { name = from.metal value = { object_get = { object = { field = { source = component component = dillen.diplomacy.trade_payload name = trade_from context = receipt } } key = metal value_kind = decimal } } }
+                field = { name = from.rare_materials value = { object_get = { object = { field = { source = component component = dillen.diplomacy.trade_payload name = trade_from context = receipt } } key = rare_materials value_kind = decimal } } }
+                field = { name = from.energy value = { object_get = { object = { field = { source = component component = dillen.diplomacy.trade_payload name = trade_from context = receipt } } key = energy value_kind = decimal } } }
+                field = { name = from.money value = { object_get = { object = { field = { source = component component = dillen.diplomacy.trade_payload name = trade_from context = receipt } } key = money value_kind = decimal } } }
+                field = { name = to.crude_oil value = { object_get = { object = { field = { source = component component = dillen.diplomacy.trade_payload name = trade_to context = receipt } } key = crude_oil value_kind = decimal } } }
+                field = { name = to.fuel value = { object_get = { object = { field = { source = component component = dillen.diplomacy.trade_payload name = trade_to context = receipt } } key = fuel value_kind = decimal } } }
+                field = { name = to.supplies value = { object_get = { object = { field = { source = component component = dillen.diplomacy.trade_payload name = trade_to context = receipt } } key = supplies value_kind = decimal } } }
+                field = { name = to.metal value = { object_get = { object = { field = { source = component component = dillen.diplomacy.trade_payload name = trade_to context = receipt } } key = metal value_kind = decimal } } }
+                field = { name = to.rare_materials value = { object_get = { object = { field = { source = component component = dillen.diplomacy.trade_payload name = trade_to context = receipt } } key = rare_materials value_kind = decimal } } }
+                field = { name = to.energy value = { object_get = { object = { field = { source = component component = dillen.diplomacy.trade_payload name = trade_to context = receipt } } key = energy value_kind = decimal } } }
+                field = { name = to.money value = { object_get = { object = { field = { source = component component = dillen.diplomacy.trade_payload name = trade_to context = receipt } } key = money value_kind = decimal } } }
+            } }
+        }
+        query = {
+            name = notices.factions subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            scopes = {
+                scope = { root = subject name = recipient }
+                scope = { root = named context = recipient name = receipt steps = { relation = { type = dillen.diplomacy.offer_recipient direction = incoming } }
+                    where = { and = {
+                        predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = status context = receipt } } op = eq right = pending } }
+                        predicate = { or = {
+                            predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = kind context = receipt } } op = eq right = join_faction } }
+                            predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = kind context = receipt } } op = eq right = invite_faction } }
+                        } }
+                    } }
+                }
+                scope = { root = named context = receipt name = sender steps = { relation = { type = dillen.diplomacy.offer_sender direction = outgoing } } }
+                scope = { root = entity_type type = dillen.country name = member where = { or = {
+                    predicate = { and = {
+                        predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = kind context = receipt } } op = eq right = join_faction } }
+                        predicate = { compare = { left = { scope_value = member } op = eq right = { scope_value = recipient } } }
+                    } }
+                    predicate = { and = {
+                        predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.offer_state name = kind context = receipt } } op = eq right = invite_faction } }
+                        predicate = { compare = { left = { scope_value = member } op = eq right = { scope_value = sender } } }
+                    } }
+                } } }
+                scope = { root = named context = member name = faction steps = { relation = { type = dillen.country.in_faction direction = outgoing } } }
+            }
+            expression = { object = {
+                field = { name = receipt value = { scope_value = receipt } }
+                field = { name = faction_key value = { field = { source = component component = dillen.faction.identity name = identifier context = faction } } }
+            } }
+        }
+    }
+    content = {
+        projection = { query = notices.trade rows = results row_key = receipt }
+        projection = { query = notices.factions rows = results row_key = receipt }
+    }
+}

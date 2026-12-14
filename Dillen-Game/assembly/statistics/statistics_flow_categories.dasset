@@ -1,0 +1,19 @@
+presentation_asset = {
+    name = dillen.assembly.statistics.flow_categories
+    kind = gui_query_binding
+    queries = {
+        query = {
+            name = ledger.flow.categories subject = world result = expression cardinality = many missing = skip
+            scope = { root = collection name = category collection = { list = { item = { object = { field = { name = id value = 1 } field = { name = category value = "LEDGER_HOME_PRODUCED" } field = { name = text_selector value = 0 } } } item = { object = { field = { name = id value = 2 } field = { name = category value = "LEDGER_CONVOYED_IN" } field = { name = text_selector value = 0 } } } item = { object = { field = { name = id value = 3 } field = { name = category value = "LEDGER_CONVOYED_OUT" } field = { name = text_selector value = 0 } } } item = { object = { field = { name = id value = 4 } field = { name = category value = "LEDGER_REPAID_DEBT" } field = { name = text_selector value = 0 } } } item = { object = { field = { name = id value = 5 } field = { name = category value = "LEDGER_INCOMING_DEBT" } field = { name = text_selector value = 0 } } } item = { object = { field = { name = id value = 6 } field = { name = category value = "LEDGER_CONVERTED_TO" } field = { name = text_selector value = 0 } } } item = { object = { field = { name = id value = 7 } field = { name = category value = "LEDGER_CONVERTED_FROM" } field = { name = text_selector value = 0 } } } item = { object = { field = { name = id value = 8 } field = { name = category value = "LEDGER_PUPPET_FROM" } field = { name = text_selector value = 0 } } } item = { object = { field = { name = id value = 9 } field = { name = category value = "LEDGER_PUPPET_TO" } field = { name = text_selector value = 0 } } } item = { object = { field = { name = id value = 10 } field = { name = category value = "LEDGER_USED_INDUSTRY" } field = { name = text_selector value = 0 } } } item = { object = { field = { name = id value = 11 } field = { name = category value = "LEDGER_USED_TROOPS" } field = { name = text_selector value = 0 } } } item = { object = { field = { name = id value = 12 } field = { name = category value = "Into Network" } field = { name = text_selector value = 0 } } } item = { object = { field = { name = id value = 13 } field = { name = category value = "LEDGER_STOCKPILE" } field = { name = text_selector value = 0 } } } item = { object = { field = { name = id value = 14 } field = { name = category value = "LEDGER_FROM_EXILES" } field = { name = text_selector value = 0 } } } item = { object = { field = { name = id value = 15 } field = { name = category value = "LEDGER_TRADED_FOR" } field = { name = text_selector value = 0 } } } item = { object = { field = { name = id value = 16 } field = { name = category value = "LEDGER_TRADED_AWAY" } field = { name = text_selector value = 0 } } } } } }
+            expression = { object = { field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = category } key = "value" value_kind = object } } key = "id" value_kind = integer } } } field = { name = category value = { object_get = { object = { object_get = { object = { scope_value = category } key = "value" value_kind = object } } key = "category" value_kind = string } } } field = { name = text_selector value = 0 } } }
+        }
+    }
+    content = {
+        projection = { query = ledger.flow.categories rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = category path = category }
+            field = { name = text_selector path = text_selector }
+        }
+
+    }
+}

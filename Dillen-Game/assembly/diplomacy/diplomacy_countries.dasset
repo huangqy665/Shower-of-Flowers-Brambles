@@ -1,0 +1,137 @@
+presentation_asset = {
+    name = dillen.assembly.diplomacy.countries
+    kind = gui_query_binding
+    properties = { subject_role = player }
+    queries = {
+        query = {
+            name = diplomacy.countries.all subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            scopes = { scope = { root = subject name = subject } scope = { root = entity_type type = dillen.country name = country where = { and = { predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = country } } op = eq right = yes } } } } } }
+            expression = { object = {
+    field = { name = country value = { scope_value = country } }
+    field = { name = dip.country_tag value = { field = { source = component component = dillen.country.identity name = source_tag context = country } } }
+    field = { name = factions value = { aggregate = { scope = { root = named context = country steps = { relation = { type = dillen.country.in_faction direction = outgoing } } name = faction } reduce = collect missing = fault value = { object = {
+    field = { name = faction value = { scope_value = faction } }
+    field = { name = key value = { field = { source = component component = dillen.faction.identity name = identifier context = faction } } }
+} } } } }
+    field = { name = continents value = { aggregate = { scope = { root = named context = country steps = { relation = { type = dillen.country.capital_region direction = outgoing } relation = { type = dillen.supply.continent.member direction = incoming } } name = continent } reduce = collect missing = fault value = { field = { source = component component = dillen.map.area.identity name = source_key context = continent } } } } }
+} }
+        }
+        query = {
+            name = diplomacy.countries.self subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            scopes = { scope = { root = subject name = subject } scope = { root = entity_type type = dillen.country name = country where = { and = { predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = country } } op = eq right = yes } } predicate = { compare = { left = { scope_value = country } op = eq right = { scope_value = subject } } } } } } }
+            expression = { object = {
+    field = { name = country value = { scope_value = country } }
+    field = { name = dip.country_tag value = { field = { source = component component = dillen.country.identity name = source_tag context = country } } }
+    field = { name = factions value = { aggregate = { scope = { root = named context = country steps = { relation = { type = dillen.country.in_faction direction = outgoing } } name = faction } reduce = collect missing = fault value = { object = {
+    field = { name = faction value = { scope_value = faction } }
+    field = { name = key value = { field = { source = component component = dillen.faction.identity name = identifier context = faction } } }
+} } } } }
+    field = { name = continents value = { aggregate = { scope = { root = named context = country steps = { relation = { type = dillen.country.capital_region direction = outgoing } relation = { type = dillen.supply.continent.member direction = incoming } } name = continent } reduce = collect missing = fault value = { field = { source = component component = dillen.map.area.identity name = source_key context = continent } } } } }
+} }
+        }
+        query = {
+            name = diplomacy.countries.unaligned subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            scopes = { scope = { root = subject name = subject } scope = { root = entity_type type = dillen.country name = country where = { and = { predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = country } } op = eq right = yes } } predicate = { not = { predicate = { exists = { scope = { root = named context = country steps = { relation = { type = dillen.country.in_faction direction = outgoing } } name = faction } } } } } } } } }
+            expression = { object = {
+    field = { name = country value = { scope_value = country } }
+    field = { name = dip.country_tag value = { field = { source = component component = dillen.country.identity name = source_tag context = country } } }
+    field = { name = factions value = { aggregate = { scope = { root = named context = country steps = { relation = { type = dillen.country.in_faction direction = outgoing } } name = faction } reduce = collect missing = fault value = { object = {
+    field = { name = faction value = { scope_value = faction } }
+    field = { name = key value = { field = { source = component component = dillen.faction.identity name = identifier context = faction } } }
+} } } } }
+    field = { name = continents value = { aggregate = { scope = { root = named context = country steps = { relation = { type = dillen.country.capital_region direction = outgoing } relation = { type = dillen.supply.continent.member direction = incoming } } name = continent } reduce = collect missing = fault value = { field = { source = component component = dillen.map.area.identity name = source_key context = continent } } } } }
+} }
+        }
+        query = {
+            name = diplomacy.countries.neighbours subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            scopes = { scope = { root = subject name = subject } scope = { root = entity_type type = dillen.country name = country where = { and = { predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = country } } op = eq right = yes } } predicate = { compare = { left = { scope_value = country } op = ne right = { scope_value = subject } } } predicate = { exists = { scope = { root = named context = subject steps = { relation = { type = dillen.country.controls_region direction = outgoing } } name = home where = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea context = home } } op = eq right = 0 } } } predicate = { exists = { scope = { root = named context = home steps = { relation = { type = dillen.map.borders direction = outgoing } } name = border where = { compare = { left = { field = { source = component component = dillen.map.geography name = is_sea context = border } } op = eq right = 0 } } } predicate = { exists = { scope = { root = named context = border steps = { relation = { type = dillen.country.controls_region direction = incoming } } name = controller } predicate = { compare = { left = { scope_value = controller } op = eq right = { scope_value = country } } } } } } } } } } } } }
+            expression = { object = {
+    field = { name = country value = { scope_value = country } }
+    field = { name = dip.country_tag value = { field = { source = component component = dillen.country.identity name = source_tag context = country } } }
+    field = { name = factions value = { aggregate = { scope = { root = named context = country steps = { relation = { type = dillen.country.in_faction direction = outgoing } } name = faction } reduce = collect missing = fault value = { object = {
+    field = { name = faction value = { scope_value = faction } }
+    field = { name = key value = { field = { source = component component = dillen.faction.identity name = identifier context = faction } } }
+} } } } }
+    field = { name = continents value = { aggregate = { scope = { root = named context = country steps = { relation = { type = dillen.country.capital_region direction = outgoing } relation = { type = dillen.supply.continent.member direction = incoming } } name = continent } reduce = collect missing = fault value = { field = { source = component component = dillen.map.area.identity name = source_key context = continent } } } } }
+} }
+        }
+        query = {
+            name = diplomacy.countries.major subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            scopes = { scope = { root = subject name = subject } scope = { root = entity_type type = dillen.country name = country where = { and = { predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = country } } op = eq right = yes } } predicate = { exists = { scope = { root = static_definition_type definition_type = dillen.country.definition name = definition where = { and = { predicate = { compare = { left = { field = { source = static_definition name = source_tag context = definition } } op = eq right = { field = { source = component component = dillen.country.identity name = source_tag context = country } } } } predicate = { compare = { left = { field = { source = static_definition name = major context = definition } } op = eq right = yes } } } } } } } } } } }
+            expression = { object = {
+    field = { name = country value = { scope_value = country } }
+    field = { name = dip.country_tag value = { field = { source = component component = dillen.country.identity name = source_tag context = country } } }
+    field = { name = factions value = { aggregate = { scope = { root = named context = country steps = { relation = { type = dillen.country.in_faction direction = outgoing } } name = faction } reduce = collect missing = fault value = { object = {
+    field = { name = faction value = { scope_value = faction } }
+    field = { name = key value = { field = { source = component component = dillen.faction.identity name = identifier context = faction } } }
+} } } } }
+    field = { name = continents value = { aggregate = { scope = { root = named context = country steps = { relation = { type = dillen.country.capital_region direction = outgoing } relation = { type = dillen.supply.continent.member direction = incoming } } name = continent } reduce = collect missing = fault value = { field = { source = component component = dillen.map.area.identity name = source_key context = continent } } } } }
+} }
+        }
+        query = {
+            name = diplomacy.countries.faction subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            context_input = { name = faction kind = string }
+            scopes = { scope = { root = subject name = subject } scope = { root = entity_type type = dillen.country name = country where = { and = { predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = country } } op = eq right = yes } } predicate = { exists = { scope = { root = named context = country steps = { relation = { type = dillen.country.in_faction direction = outgoing } } name = faction where = { compare = { left = { field = { source = component component = dillen.faction.identity name = identifier context = faction } } op = eq right = { input = faction } } } } } } } } } }
+            expression = { object = {
+    field = { name = country value = { scope_value = country } }
+    field = { name = dip.country_tag value = { field = { source = component component = dillen.country.identity name = source_tag context = country } } }
+    field = { name = factions value = { aggregate = { scope = { root = named context = country steps = { relation = { type = dillen.country.in_faction direction = outgoing } } name = faction } reduce = collect missing = fault value = { object = {
+    field = { name = faction value = { scope_value = faction } }
+    field = { name = key value = { field = { source = component component = dillen.faction.identity name = identifier context = faction } } }
+} } } } }
+    field = { name = continents value = { aggregate = { scope = { root = named context = country steps = { relation = { type = dillen.country.capital_region direction = outgoing } relation = { type = dillen.supply.continent.member direction = incoming } } name = continent } reduce = collect missing = fault value = { field = { source = component component = dillen.map.area.identity name = source_key context = continent } } } } }
+} }
+        }
+        query = {
+            name = diplomacy.countries.continent subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            context_input = { name = continent kind = string }
+            scopes = { scope = { root = subject name = subject } scope = { root = entity_type type = dillen.country name = country where = { and = { predicate = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = country } } op = eq right = yes } } predicate = { exists = { scope = { root = named context = country steps = { relation = { type = dillen.country.capital_region direction = outgoing } relation = { type = dillen.supply.continent.member direction = incoming } } name = continent where = { compare = { left = { field = { source = component component = dillen.map.area.identity name = source_key context = continent } } op = eq right = { input = continent } } } } } } } } } }
+            expression = { object = {
+    field = { name = country value = { scope_value = country } }
+    field = { name = dip.country_tag value = { field = { source = component component = dillen.country.identity name = source_tag context = country } } }
+    field = { name = factions value = { aggregate = { scope = { root = named context = country steps = { relation = { type = dillen.country.in_faction direction = outgoing } } name = faction } reduce = collect missing = fault value = { object = {
+    field = { name = faction value = { scope_value = faction } }
+    field = { name = key value = { field = { source = component component = dillen.faction.identity name = identifier context = faction } } }
+} } } } }
+    field = { name = continents value = { aggregate = { scope = { root = named context = country steps = { relation = { type = dillen.country.capital_region direction = outgoing } relation = { type = dillen.supply.continent.member direction = incoming } } name = continent } reduce = collect missing = fault value = { field = { source = component component = dillen.map.area.identity name = source_key context = continent } } } } }
+} }
+        }
+        query = {
+            name = dip.our_neutrality subject = entity subject_type = dillen.country result = expression cardinality = zero_or_one missing = empty
+            expression = { object_get = { object = { field = { source = component component = dillen.country.political_values name = values context = subject } } key = neutrality value_kind = decimal } }
+        }
+    }
+    content = {
+        projection = { query = diplomacy.countries.all rows = results
+            field = { name = country path = country }
+            field = { name = dip.country_tag path = dip.country_tag }
+        }
+        projection = { query = diplomacy.countries.self rows = results
+            field = { name = country path = country }
+            field = { name = dip.country_tag path = dip.country_tag }
+        }
+        projection = { query = diplomacy.countries.unaligned rows = results
+            field = { name = country path = country }
+            field = { name = dip.country_tag path = dip.country_tag }
+        }
+        projection = { query = diplomacy.countries.neighbours rows = results
+            field = { name = country path = country }
+            field = { name = dip.country_tag path = dip.country_tag }
+        }
+        projection = { query = diplomacy.countries.major rows = results
+            field = { name = country path = country }
+            field = { name = dip.country_tag path = dip.country_tag }
+        }
+        projection = { query = diplomacy.countries.faction rows = results
+            field = { name = country path = country }
+            field = { name = dip.country_tag path = dip.country_tag }
+        }
+        input = { query = diplomacy.countries.faction name = faction data = dip.filter.faction }
+        projection = { query = diplomacy.countries.continent rows = results
+            field = { name = country path = country }
+            field = { name = dip.country_tag path = dip.country_tag }
+        }
+        input = { query = diplomacy.countries.continent name = continent data = dip.filter.continent }
+    }
+}
+

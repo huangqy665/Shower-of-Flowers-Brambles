@@ -1,0 +1,70 @@
+site_order = {
+    id = air_base
+    unlocked = { building_unlocked = air_base }
+    held = { controls_site = yes }
+    trigger = { controls_site = yes building_unlocked = air_base site_allows = air_base }
+    effect = { order_at_site = air_base }
+}
+site_order = {
+    id = naval_base
+    unlocked = { building_unlocked = naval_base }
+    held = { controls_site = yes }
+    trigger = { controls_site = yes building_unlocked = naval_base site_allows = naval_base }
+    effect = { order_at_site = naval_base }
+}
+site_order = {
+    id = coastal_fort
+    unlocked = { building_unlocked = coastal_fort }
+    held = { controls_site = yes }
+    trigger = { controls_site = yes building_unlocked = coastal_fort site_allows = coastal_fort }
+    effect = { order_at_site = coastal_fort }
+}
+site_order = {
+    id = land_fort
+    unlocked = { building_unlocked = land_fort }
+    held = { controls_site = yes }
+    trigger = { controls_site = yes building_unlocked = land_fort site_allows = land_fort }
+    effect = { order_at_site = land_fort }
+}
+site_order = {
+    id = anti_air
+    unlocked = { building_unlocked = anti_air }
+    held = { controls_site = yes }
+    trigger = { controls_site = yes building_unlocked = anti_air site_allows = anti_air }
+    effect = { order_at_site = anti_air }
+}
+site_order = {
+    id = radar_station
+    unlocked = { building_unlocked = radar_station }
+    held = { controls_site = yes }
+    trigger = { controls_site = yes building_unlocked = radar_station site_allows = radar_station }
+    effect = { order_at_site = radar_station }
+}
+site_order = {
+    id = nuclear_reactor
+    unlocked = { building_unlocked = nuclear_reactor }
+    held = { controls_site = yes }
+    trigger = { controls_site = yes building_unlocked = nuclear_reactor site_allows = nuclear_reactor }
+    effect = { order_at_site = nuclear_reactor }
+}
+site_order = {
+    id = rocket_test
+    unlocked = { building_unlocked = rocket_test }
+    held = { controls_site = yes }
+    trigger = { controls_site = yes building_unlocked = rocket_test site_allows = rocket_test }
+    effect = { order_at_site = rocket_test }
+}
+site_order = {
+    id = industry
+    unlocked = { building_unlocked = industry }
+    held = { controls_site = yes }
+    trigger = { controls_site = yes building_unlocked = industry site_allows = industry }
+    effect = { order_at_site = industry }
+}
+site_order = {
+    id = infra
+    unlocked = { building_unlocked = infra }
+    held = { controls_site = yes }
+    trigger = { controls_site = yes building_unlocked = infra site_allows = infra }
+    effect = { order_at_site = infra }
+}

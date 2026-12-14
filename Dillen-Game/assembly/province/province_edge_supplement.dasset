@@ -1,0 +1,301 @@
+presentation_asset = {
+    name = dillen.assembly.province.edge_supplement kind = gui_query_binding
+    queries = {
+        query = { name = assembly.province.cached_edges subject = world result = expression cardinality = many missing = empty
+            context_input = { name = records kind = list }
+            scope = { root = collection name = record collection = { input = records } }
+            expression = { object = {
+                field = { name = ordinal value = { binary = { left = { object_get = { object = { scope_value = record } key = key value_kind = integer } } op = add right = 1 } } }
+                field = { name = target value = { object_get = { object = { object_get = { object = { scope_value = record } key = value value_kind = object } } key = target value_kind = integer } } }
+                field = { name = type value = { object_get = { object = { object_get = { object = { scope_value = record } key = value value_kind = object } } key = type value_kind = integer } } }
+            } }
+        }
+        query = { name = assembly.province.edge_supplement subject = world result = expression cardinality = many missing = empty
+            context_input = { name = origin kind = integer }
+            context_input = { name = cached kind = list }
+            scope = { root = collection name = record collection = { list = {
+                item = { object = { field = { name = source value = 484 } field = { name = target value = 720 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 677 } field = { name = target value = 761 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 678 } field = { name = target value = 720 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 678 } field = { name = target value = 803 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 719 } field = { name = target value = 761 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 719 } field = { name = target value = 803 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 720 } field = { name = target value = 484 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 720 } field = { name = target value = 678 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 720 } field = { name = target value = 762 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 720 } field = { name = target value = 763 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 720 } field = { name = target value = 803 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 720 } field = { name = target value = 804 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 761 } field = { name = target value = 677 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 761 } field = { name = target value = 719 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 761 } field = { name = target value = 802 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 761 } field = { name = target value = 842 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 761 } field = { name = target value = 843 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 761 } field = { name = target value = 887 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 762 } field = { name = target value = 720 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 762 } field = { name = target value = 803 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 763 } field = { name = target value = 720 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 802 } field = { name = target value = 761 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 803 } field = { name = target value = 678 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 803 } field = { name = target value = 719 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 803 } field = { name = target value = 720 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 803 } field = { name = target value = 762 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 803 } field = { name = target value = 843 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 804 } field = { name = target value = 720 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 842 } field = { name = target value = 761 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 843 } field = { name = target value = 761 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 843 } field = { name = target value = 803 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 887 } field = { name = target value = 761 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 927 } field = { name = target value = 6637 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 927 } field = { name = target value = 6640 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 972 } field = { name = target value = 1088 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 1012 } field = { name = target value = 1088 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 1013 } field = { name = target value = 1088 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 1013 } field = { name = target value = 6637 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 1051 } field = { name = target value = 1088 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 1088 } field = { name = target value = 972 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 1088 } field = { name = target value = 1012 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 1088 } field = { name = target value = 1013 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 1088 } field = { name = target value = 1051 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 1088 } field = { name = target value = 1125 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 1088 } field = { name = target value = 6639 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 1088 } field = { name = target value = 6642 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 1119 } field = { name = target value = 6637 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 1119 } field = { name = target value = 6640 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 1125 } field = { name = target value = 1088 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 1251 } field = { name = target value = 1252 } field = { name = type value = 1 } } }
+                item = { object = { field = { name = source value = 1252 } field = { name = target value = 1251 } field = { name = type value = 1 } } }
+                item = { object = { field = { name = source value = 1569 } field = { name = target value = 1672 } field = { name = type value = 1 } } }
+                item = { object = { field = { name = source value = 1573 } field = { name = target value = 1626 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 1626 } field = { name = target value = 1573 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 1672 } field = { name = target value = 1569 } field = { name = type value = 1 } } }
+                item = { object = { field = { name = source value = 1861 } field = { name = target value = 14180 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 1920 } field = { name = target value = 14180 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 1975 } field = { name = target value = 14180 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 2033 } field = { name = target value = 14180 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 2422 } field = { name = target value = 7938 } field = { name = type value = 1 } } }
+                item = { object = { field = { name = source value = 4839 } field = { name = target value = 4982 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 4839 } field = { name = target value = 11226 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 4937 } field = { name = target value = 11932 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 4982 } field = { name = target value = 4839 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 5451 } field = { name = target value = 7209 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 5451 } field = { name = target value = 9296 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 5472 } field = { name = target value = 7209 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 5472 } field = { name = target value = 7476 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 5472 } field = { name = target value = 7492 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 5472 } field = { name = target value = 7502 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 5474 } field = { name = target value = 14183 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 5519 } field = { name = target value = 14185 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 5542 } field = { name = target value = 5621 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 5542 } field = { name = target value = 14181 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 5542 } field = { name = target value = 14182 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 5542 } field = { name = target value = 14185 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 5573 } field = { name = target value = 14185 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 5599 } field = { name = target value = 14181 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 5620 } field = { name = target value = 14170 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 5621 } field = { name = target value = 5542 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 5673 } field = { name = target value = 14169 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 5673 } field = { name = target value = 14170 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 5673 } field = { name = target value = 14171 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 5673 } field = { name = target value = 14175 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 5681 } field = { name = target value = 14169 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 5706 } field = { name = target value = 14176 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 5707 } field = { name = target value = 14187 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 5709 } field = { name = target value = 14171 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 5709 } field = { name = target value = 14172 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 5709 } field = { name = target value = 14173 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 5709 } field = { name = target value = 14174 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 5709 } field = { name = target value = 14175 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 5709 } field = { name = target value = 14176 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 5723 } field = { name = target value = 14176 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 5731 } field = { name = target value = 14176 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 5975 } field = { name = target value = 14184 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 5985 } field = { name = target value = 14184 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 5994 } field = { name = target value = 14184 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 6414 } field = { name = target value = 12022 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 6634 } field = { name = target value = 6640 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 6636 } field = { name = target value = 6637 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 6637 } field = { name = target value = 927 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 6637 } field = { name = target value = 1013 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 6637 } field = { name = target value = 1119 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 6637 } field = { name = target value = 6636 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 6637 } field = { name = target value = 6639 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 6639 } field = { name = target value = 1088 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 6639 } field = { name = target value = 6637 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 6640 } field = { name = target value = 927 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 6640 } field = { name = target value = 1119 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 6640 } field = { name = target value = 6634 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 6640 } field = { name = target value = 6647 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 6640 } field = { name = target value = 8190 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 6642 } field = { name = target value = 1088 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 6647 } field = { name = target value = 6640 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 7209 } field = { name = target value = 5451 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 7209 } field = { name = target value = 5472 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 7209 } field = { name = target value = 9296 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 7476 } field = { name = target value = 5472 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 7492 } field = { name = target value = 5472 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 7497 } field = { name = target value = 9416 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 7502 } field = { name = target value = 5472 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 7507 } field = { name = target value = 14186 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 7510 } field = { name = target value = 14186 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 7510 } field = { name = target value = 14187 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 7511 } field = { name = target value = 14170 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 7511 } field = { name = target value = 14186 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 7512 } field = { name = target value = 14169 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 7514 } field = { name = target value = 14186 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 7515 } field = { name = target value = 14169 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 7515 } field = { name = target value = 14170 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 7516 } field = { name = target value = 14170 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 7516 } field = { name = target value = 14171 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 7516 } field = { name = target value = 14172 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 7517 } field = { name = target value = 14169 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 7518 } field = { name = target value = 14169 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 7518 } field = { name = target value = 14175 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 7518 } field = { name = target value = 14176 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 7519 } field = { name = target value = 14179 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 7520 } field = { name = target value = 14173 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 7520 } field = { name = target value = 14174 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 7520 } field = { name = target value = 14177 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 7520 } field = { name = target value = 14178 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 7520 } field = { name = target value = 14179 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 7523 } field = { name = target value = 14179 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 7524 } field = { name = target value = 14176 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 7524 } field = { name = target value = 14177 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 7530 } field = { name = target value = 14177 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 7530 } field = { name = target value = 14178 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 7537 } field = { name = target value = 14178 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 7544 } field = { name = target value = 14178 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 7938 } field = { name = target value = 2422 } field = { name = type value = 1 } } }
+                item = { object = { field = { name = source value = 8190 } field = { name = target value = 6640 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 8772 } field = { name = target value = 8773 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 8772 } field = { name = target value = 8801 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 8773 } field = { name = target value = 8772 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 8801 } field = { name = target value = 8772 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 9296 } field = { name = target value = 5451 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 9296 } field = { name = target value = 7209 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 9352 } field = { name = target value = 9416 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 9383 } field = { name = target value = 9416 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 9383 } field = { name = target value = 14187 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 9416 } field = { name = target value = 7497 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 9416 } field = { name = target value = 9352 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 9416 } field = { name = target value = 9383 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 9446 } field = { name = target value = 14187 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 11226 } field = { name = target value = 4839 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 11930 } field = { name = target value = 14181 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 11930 } field = { name = target value = 14182 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 11930 } field = { name = target value = 14183 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 11930 } field = { name = target value = 14185 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 11932 } field = { name = target value = 4937 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 12011 } field = { name = target value = 14184 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 12022 } field = { name = target value = 6414 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14169 } field = { name = target value = 5673 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14169 } field = { name = target value = 5681 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14169 } field = { name = target value = 7512 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14169 } field = { name = target value = 7515 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14169 } field = { name = target value = 7517 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14169 } field = { name = target value = 7518 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14170 } field = { name = target value = 5620 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14170 } field = { name = target value = 5673 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14170 } field = { name = target value = 7511 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 14170 } field = { name = target value = 7515 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14170 } field = { name = target value = 7516 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14170 } field = { name = target value = 14171 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14171 } field = { name = target value = 5673 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14171 } field = { name = target value = 5709 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14171 } field = { name = target value = 7516 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14171 } field = { name = target value = 14170 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14171 } field = { name = target value = 14175 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14172 } field = { name = target value = 5709 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14172 } field = { name = target value = 7516 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14172 } field = { name = target value = 14173 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 14173 } field = { name = target value = 5709 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 14173 } field = { name = target value = 7520 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14173 } field = { name = target value = 14172 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 14173 } field = { name = target value = 14179 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14174 } field = { name = target value = 5709 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14174 } field = { name = target value = 7520 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 14174 } field = { name = target value = 14176 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14174 } field = { name = target value = 14177 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14175 } field = { name = target value = 5673 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14175 } field = { name = target value = 5709 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14175 } field = { name = target value = 7518 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14175 } field = { name = target value = 14171 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14176 } field = { name = target value = 5706 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14176 } field = { name = target value = 5709 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14176 } field = { name = target value = 5723 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14176 } field = { name = target value = 5731 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14176 } field = { name = target value = 7518 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14176 } field = { name = target value = 7524 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14176 } field = { name = target value = 14174 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14177 } field = { name = target value = 7520 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 14177 } field = { name = target value = 7524 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14177 } field = { name = target value = 7530 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 14177 } field = { name = target value = 14174 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14177 } field = { name = target value = 14178 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 14178 } field = { name = target value = 7520 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14178 } field = { name = target value = 7530 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 14178 } field = { name = target value = 7537 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14178 } field = { name = target value = 7544 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 14178 } field = { name = target value = 14177 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 14179 } field = { name = target value = 7519 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14179 } field = { name = target value = 7520 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14179 } field = { name = target value = 7523 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 14179 } field = { name = target value = 14173 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14180 } field = { name = target value = 1861 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 14180 } field = { name = target value = 1920 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14180 } field = { name = target value = 1975 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14180 } field = { name = target value = 2033 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 14181 } field = { name = target value = 5542 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 14181 } field = { name = target value = 5599 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14181 } field = { name = target value = 11930 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14181 } field = { name = target value = 14182 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 14182 } field = { name = target value = 5542 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 14182 } field = { name = target value = 11930 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14182 } field = { name = target value = 14181 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 14182 } field = { name = target value = 14185 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 14183 } field = { name = target value = 5474 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 14183 } field = { name = target value = 11930 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14184 } field = { name = target value = 5975 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14184 } field = { name = target value = 5985 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14184 } field = { name = target value = 5994 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14184 } field = { name = target value = 12011 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14185 } field = { name = target value = 5519 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14185 } field = { name = target value = 5542 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14185 } field = { name = target value = 5573 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 14185 } field = { name = target value = 11930 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 14185 } field = { name = target value = 14182 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 14186 } field = { name = target value = 7507 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 14186 } field = { name = target value = 7510 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 14186 } field = { name = target value = 7511 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 14186 } field = { name = target value = 7514 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14187 } field = { name = target value = 5707 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14187 } field = { name = target value = 7510 } field = { name = type value = 2 } } }
+                item = { object = { field = { name = source value = 14187 } field = { name = target value = 9383 } field = { name = type value = 0 } } }
+                item = { object = { field = { name = source value = 14187 } field = { name = target value = 9446 } field = { name = type value = 2 } } }
+            } }
+                where = { and = {
+                    predicate = { compare = {
+                        left = { object_get = { object = { object_get = { object = { scope_value = record } key = value value_kind = object } } key = source value_kind = integer } }
+                        op = eq right = { input = origin }
+                    } }
+                    predicate = { not = { predicate = { exists = {
+                        scope = { root = collection name = prior collection = { input = cached }
+                            filters = { compare = {
+                                left = { object_get = { object = { object_get = { object = { scope_value = prior } key = value value_kind = object } } key = target value_kind = integer } }
+                                op = eq right = { object_get = { object = { object_get = { object = { scope_value = record } key = value value_kind = object } } key = target value_kind = integer } }
+                            } }
+                        }
+                    } } } }
+                } }
+            }
+            expression = { object_get = { object = { scope_value = record } key = value value_kind = object } }
+        }
+    }
+    content = {
+        input = { query = assembly.province.cached_edges name = records list = province.edge_records }
+        projection = { query = assembly.province.cached_edges rows = results row_key = ordinal }
+        input = { query = assembly.province.edge_supplement name = origin data = province.view.source_id }
+        input = { query = assembly.province.edge_supplement name = cached list = assembly.province.cached_edges }
+        projection = { query = assembly.province.edge_supplement rows = results row_key = target }
+    }
+}

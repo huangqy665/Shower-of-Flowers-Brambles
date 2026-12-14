@@ -1,0 +1,25 @@
+presentation_asset = {
+    name = dillen.assembly.diplomacy.subjects
+    kind = gui_subject_binding
+    content = {
+        subject = {
+            name = diplomacy_requested
+            query = diplomacy.countries.all
+            field = country
+            row_source = dip.selected_id
+        }
+        subject = {
+            name = selected
+            candidate = { source = diplomacy_requested }
+            candidate = { query = diplomacy.assembly.focus_owner }
+            candidate = { query = diplomacy.assembly.viewer }
+        }
+        subject = {
+            name = call_receipt
+            query = diplomacy.assembly.call.inbox
+            field = receipt
+            row_source = war_choice.receipt_id
+        }
+    }
+}
+

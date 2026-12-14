@@ -1,0 +1,15 @@
+guiBindings = {
+    windowBinding = {
+        name = country_diplomacy
+        visibleWhen = "app.panel == 'diplomacy' || decisions.open"
+        widgetBinding = { name = country_diplomacy enabledWhen = "!decisions.preview.open" }
+        widgetBinding = { name = decisions_listbox dataSource = player.decisions.rows wholeRows = yes template = diplomatic_decision_entry }
+    }
+    windowBinding = {
+        name = diplomatic_decision_entry
+        visibleWhen = item.visible
+        widgetBinding = { name = name textSource = item.title localized = no tooltipSource = item.description onClick = player.decisions.inspect }
+        widgetBinding = { name = info_icon tooltipSource = item.description onClick = player.decisions.inspect }
+        widgetBinding = { name = select_button enabledWhen = item.visible tooltipSource = item.description onClick = player.decisions.submit }
+    }
+}

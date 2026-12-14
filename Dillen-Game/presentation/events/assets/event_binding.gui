@@ -1,8 +1,27 @@
 guiBindings = {
     windowBinding = {
+        name = DecisionPreview
+        layoutFrom = EventWindow
+        visibleWhen = decisions.preview.open
+        widgetBinding = { name = Title textSource = decisions.preview.title localized = no }
+        widgetBinding = { name = Subtitle visibleWhen = no }
+        widgetBinding = { name = Description textSource = decisions.preview.description localized = no wrap = yes }
+        widgetBinding = { name = event_images visibleWhen = no }
+        repeatBinding = {
+            name = decision_preview_controls
+            template = EventOptionButton
+            stepPosition = event_option_offset
+            dataSource = decisions.preview.controls
+            textSource = item.close_key
+            localized = yes
+            onClick = player.decisions.dismiss
+        }
+    }
+    windowBinding = {
         name = EventWindow
         visibleWhen = event.open
         widgetBinding = { name = Title textSource = event.fields.title localized = yes }
+        widgetBinding = { name = Subtitle textSource = event.fields.subtitle localized = yes }
         widgetBinding = { name = Description textSource = event.fields.desc localized = yes wrap = yes }
         widgetBinding = { name = event_images spriteSource = event.fields.picture }
         repeatBinding = {

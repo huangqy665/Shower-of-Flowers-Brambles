@@ -1,0 +1,97 @@
+menu_confirm = { id = confirm_menu trigger = { menu_ready = yes } effect = { execute_menu = yes } }
+pair = { id = declare_war visible = { visible_declare_war = yes } enabled = { enabled_declare_war = yes } }
+pair = { id = declare_limited_war visible = { visible_declare_limited_war = yes } enabled = { enabled_declare_limited_war = yes } }
+pair = { id = call_ally visible = { visible_call_ally = yes } enabled = { enabled_call_ally = yes } }
+pair = { id = send_expedition visible = { visible_send_expedition = yes } enabled = { enabled_send_expedition = yes } }
+pair = { id = return_expedition visible = { visible_return_expedition = yes } enabled = { enabled_return_expedition = yes } }
+pair = { id = recall_expedition visible = { visible_recall_expedition = yes } enabled = { enabled_recall_expedition = yes } }
+pair = { id = share_technology visible = { visible_share_technology = yes } enabled = { enabled_share_technology = yes } }
+pair = { id = stop_sharing visible = { visible_stop_sharing = yes } enabled = { enabled_stop_sharing = yes } effect = { execute_stop_sharing = yes } }
+pair = { id = white_peace visible = { visible_white_peace = yes } enabled = { enabled_white_peace = yes } }
+pair = { id = add_war_goal visible = { visible_add_war_goal = yes } enabled = { enabled_add_war_goal = yes } }
+pair = { id = alliance visible = { visible_alliance = yes } enabled = { enabled_alliance = yes } effect = { execute_alliance = yes } }
+pair = { id = dissolve_alliance visible = { visible_dissolve_alliance = yes } enabled = { enabled_dissolve_alliance = yes } effect = { execute_dissolve_alliance = yes } }
+pair = { id = non_aggression visible = { visible_non_aggression = yes } enabled = { enabled_non_aggression = yes } effect = { execute_non_aggression = yes } }
+pair = { id = cancel_nap visible = { visible_cancel_nap = yes } enabled = { enabled_cancel_nap = yes } effect = { execute_cancel_nap = yes } }
+pair = { id = guarantee visible = { visible_guarantee = yes } enabled = { enabled_guarantee = yes } effect = { execute_guarantee = yes } }
+pair = { id = request_access visible = { visible_request_access = yes } enabled = { enabled_request_access = yes } effect = { execute_request_access = yes } }
+pair = { id = renounce_access visible = { visible_renounce_access = yes } enabled = { enabled_renounce_access = yes } effect = { execute_renounce_access = yes } }
+pair = { id = offer_access visible = { visible_offer_access = yes } enabled = { enabled_offer_access = yes } effect = { execute_offer_access = yes } }
+pair = { id = revoke_access visible = { visible_revoke_access = yes } enabled = { enabled_revoke_access = yes } effect = { execute_revoke_access = yes } }
+pair = { id = invite_faction visible = { visible_invite_faction = yes } enabled = { enabled_invite_faction = yes } effect = { execute_invite_faction = yes } }
+pair = { id = join_faction visible = { visible_join_faction = yes } enabled = { enabled_join_faction = yes } effect = { execute_join_faction = yes } }
+pair = { id = start_align visible = { visible_start_align = yes } enabled = { enabled_start_align = yes } effect = { execute_start_align = yes } }
+pair = { id = stop_align visible = { visible_stop_align = yes } enabled = { enabled_stop_align = yes } effect = { execute_stop_align = yes } }
+pair = { id = embargo_on visible = { visible_embargo_on = yes } enabled = { enabled_embargo_on = yes } effect = { execute_embargo_on = yes } }
+pair = { id = embargo_off visible = { visible_embargo_off = yes } enabled = { enabled_embargo_off = yes } effect = { execute_embargo_off = yes } }
+pair = { id = buy_licence visible = { visible_buy_licence = yes } enabled = { enabled_buy_licence = yes } }
+pair = { id = request_debt visible = { visible_request_debt = yes } enabled = { enabled_request_debt = yes } effect = { execute_request_debt = yes } }
+pair = { id = revoke_debt visible = { visible_revoke_debt = yes } enabled = { enabled_revoke_debt = yes } effect = { execute_revoke_debt = yes } }
+pair = { id = start_influence visible = { visible_start_influence = yes } enabled = { enabled_start_influence = yes } effect = { execute_start_influence = yes } }
+pair = { id = stop_influence visible = { visible_stop_influence = yes } enabled = { enabled_stop_influence = yes } effect = { execute_stop_influence = yes } }
+pair = { id = trade visible = { visible_trade = yes } enabled = { enabled_trade = yes } effect = { execute_trade = yes } }
+pair = { id = request_lend_lease visible = { visible_request_lend_lease = yes } enabled = { enabled_request_lend_lease = yes } effect = { execute_request_lend_lease = yes } }
+pair = { id = cancel_lend_lease visible = { visible_cancel_lend_lease = yes } enabled = { enabled_cancel_lend_lease = yes } effect = { execute_cancel_lend_lease = yes } }
+pair = { id = offer_lend_lease visible = { visible_offer_lend_lease = yes } enabled = { enabled_offer_lend_lease = yes } effect = { execute_offer_lend_lease = yes } }
+pair = { id = stop_lend_lease visible = { visible_stop_lend_lease = yes } enabled = { enabled_stop_lend_lease = yes } effect = { execute_stop_lend_lease = yes } }
+pair_choice = { id = declare_war_aquire_all_cores trigger = { can_declare_war_aquire_all_cores = yes } effect = { do_declare_war_aquire_all_cores = yes } }
+pair_choice = { id = declare_war_barbarossa_war_goal trigger = { can_declare_war_barbarossa_war_goal = yes } effect = { do_declare_war_barbarossa_war_goal = yes } }
+pair_choice = { id = declare_war_china_war_goal trigger = { can_declare_war_china_war_goal = yes } effect = { do_declare_war_china_war_goal = yes } }
+pair_choice = { id = declare_war_restore_france trigger = { can_declare_war_restore_france = yes } effect = { do_declare_war_restore_france = yes } }
+pair_choice = { id = declare_war_conquer trigger = { can_declare_war_conquer = yes } effect = { do_declare_war_conquer = yes } }
+pair_choice = { id = declare_limited_war_aquire_all_cores trigger = { can_declare_limited_war_aquire_all_cores = yes } effect = { do_declare_limited_war_aquire_all_cores = yes } }
+pair_choice = { id = declare_limited_war_barbarossa_war_goal trigger = { can_declare_limited_war_barbarossa_war_goal = yes } effect = { do_declare_limited_war_barbarossa_war_goal = yes } }
+pair_choice = { id = declare_limited_war_china_war_goal trigger = { can_declare_limited_war_china_war_goal = yes } effect = { do_declare_limited_war_china_war_goal = yes } }
+pair_choice = { id = declare_limited_war_restore_france trigger = { can_declare_limited_war_restore_france = yes } effect = { do_declare_limited_war_restore_france = yes } }
+pair_choice = { id = declare_limited_war_conquer trigger = { can_declare_limited_war_conquer = yes } effect = { do_declare_limited_war_conquer = yes } }
+war = { id = add_selected_goal_aquire_all_cores trigger = { can_add_selected_goal_aquire_all_cores = yes } effect = { do_add_selected_goal_aquire_all_cores = yes } }
+war = { id = add_selected_goal_barbarossa_war_goal trigger = { can_add_selected_goal_barbarossa_war_goal = yes } effect = { do_add_selected_goal_barbarossa_war_goal = yes } }
+war = { id = add_selected_goal_china_war_goal trigger = { can_add_selected_goal_china_war_goal = yes } effect = { do_add_selected_goal_china_war_goal = yes } }
+war = { id = add_selected_goal_restore_france trigger = { can_add_selected_goal_restore_france = yes } effect = { do_add_selected_goal_restore_france = yes } }
+war = { id = add_selected_goal_conquer trigger = { can_add_selected_goal_conquer = yes } effect = { do_add_selected_goal_conquer = yes } }
+war = { id = send_white_peace trigger = { can_send_white_peace = yes } effect = { do_send_white_peace = yes } }
+call = { id = issue_call trigger = { can_issue_call = yes } effect = { do_issue_call = yes } }
+unit = { id = expedition_send trigger = { can_expedition_send = yes } effect = { do_expedition_send = yes } }
+unit = { id = expedition_return trigger = { can_expedition_return = yes } effect = { do_expedition_return = yes } }
+unit = { id = expedition_reclaim trigger = { can_expedition_reclaim = yes } effect = { do_expedition_reclaim = yes } }
+pair_choice = { id = share_infantry_theory trigger = { can_share_infantry_theory = yes } effect = { do_share_infantry_theory = yes } }
+pair_choice = { id = share_militia_theory trigger = { can_share_militia_theory = yes } effect = { do_share_militia_theory = yes } }
+pair_choice = { id = share_mobile_theory trigger = { can_share_mobile_theory = yes } effect = { do_share_mobile_theory = yes } }
+pair_choice = { id = share_artillery_theory trigger = { can_share_artillery_theory = yes } effect = { do_share_artillery_theory = yes } }
+pair_choice = { id = share_rocket_science trigger = { can_share_rocket_science = yes } effect = { do_share_rocket_science = yes } }
+pair_choice = { id = share_submarine_engineering trigger = { can_share_submarine_engineering = yes } effect = { do_share_submarine_engineering = yes } }
+pair_choice = { id = share_electornicegineering_theory trigger = { can_share_electornicegineering_theory = yes } effect = { do_share_electornicegineering_theory = yes } }
+pair_choice = { id = share_aeronautic_engineering trigger = { can_share_aeronautic_engineering = yes } effect = { do_share_aeronautic_engineering = yes } }
+pair_choice = { id = share_automotive_theory trigger = { can_share_automotive_theory = yes } effect = { do_share_automotive_theory = yes } }
+pair_choice = { id = share_spearhead_theory trigger = { can_share_spearhead_theory = yes } effect = { do_share_spearhead_theory = yes } }
+pair_choice = { id = share_superior_firepower_theory trigger = { can_share_superior_firepower_theory = yes } effect = { do_share_superior_firepower_theory = yes } }
+pair_choice = { id = share_grand_battleplan_theory trigger = { can_share_grand_battleplan_theory = yes } effect = { do_share_grand_battleplan_theory = yes } }
+pair_choice = { id = share_human_wave_theory trigger = { can_share_human_wave_theory = yes } effect = { do_share_human_wave_theory = yes } }
+pair_choice = { id = share_base_strike_doctrine trigger = { can_share_base_strike_doctrine = yes } effect = { do_share_base_strike_doctrine = yes } }
+pair_choice = { id = share_fleet_in_being_doctrine trigger = { can_share_fleet_in_being_doctrine = yes } effect = { do_share_fleet_in_being_doctrine = yes } }
+pair_choice = { id = share_sealane_interdiction_doctrine trigger = { can_share_sealane_interdiction_doctrine = yes } effect = { do_share_sealane_interdiction_doctrine = yes } }
+pair_choice = { id = share_fighter_focus trigger = { can_share_fighter_focus = yes } effect = { do_share_fighter_focus = yes } }
+pair_choice = { id = share_cas_focus trigger = { can_share_cas_focus = yes } effect = { do_share_cas_focus = yes } }
+pair_choice = { id = share_tac_focus trigger = { can_share_tac_focus = yes } effect = { do_share_tac_focus = yes } }
+pair_choice = { id = share_nav_focus trigger = { can_share_nav_focus = yes } effect = { do_share_nav_focus = yes } }
+pair_choice = { id = share_strategic_air_focus trigger = { can_share_strategic_air_focus = yes } effect = { do_share_strategic_air_focus = yes } }
+pair_choice = { id = share_mechanicalengineering_theory trigger = { can_share_mechanicalengineering_theory = yes } effect = { do_share_mechanicalengineering_theory = yes } }
+pair_choice = { id = share_chemical_engineering trigger = { can_share_chemical_engineering = yes } effect = { do_share_chemical_engineering = yes } }
+pair_choice = { id = share_jetengine_theory trigger = { can_share_jetengine_theory = yes } effect = { do_share_jetengine_theory = yes } }
+pair_choice = { id = share_nuclear_physics trigger = { can_share_nuclear_physics = yes } effect = { do_share_nuclear_physics = yes } }
+purchase = { id = purchase_licence trigger = { licence_order_valid = yes } effect = { place_licence_order = yes } }
+licence_reply = { id = licence_accept trigger = { can_licence_accept = yes } effect = { do_licence_accept = yes } }
+licence_reply = { id = licence_reject trigger = { can_licence_reject = yes } effect = { do_licence_reject = yes } }
+trade_edit = { id = set_trade_place trigger = { trade_place_valid = yes } effect = { set_trade_place = yes } }
+licence_catalogue_preview = { id = preview_licence_catalogue trigger = { licence_catalogue_preview_valid = yes } effect = { prepare_licence_catalogue_preview = yes } }
+licence_reply_preview = { id = preview_licence_accept trigger = { licence_reply_preview_valid = yes } effect = { preview_licence_accept_effect = yes } }
+licence_reply_preview = { id = preview_licence_reject trigger = { licence_reply_preview_valid = yes } effect = { preview_licence_reject_effect = yes } }
+confirm_licence_reply = { id = confirm_licence_accept trigger = { confirm_licence_accept_valid = yes } effect = { confirm_licence_accept_effect = yes } }
+confirm_licence_reply = { id = confirm_licence_reject trigger = { confirm_licence_reject_valid = yes } effect = { confirm_licence_reject_effect = yes } }
+confirm_call_reply = { id = confirm_call_accept trigger = { confirm_call_accept_valid = yes } effect = { confirm_call_accept_effect = yes } }
+confirm_call_reply = { id = confirm_call_reject trigger = { confirm_call_reject_valid = yes } effect = { confirm_call_reject_effect = yes } }
+confirm_expedition_reply = { id = confirm_expedition_accept trigger = { confirm_expedition_accept_valid = yes } effect = { confirm_expedition_accept_effect = yes } }
+confirm_expedition_reply = { id = confirm_expedition_reject trigger = { confirm_expedition_reject_valid = yes } effect = { confirm_expedition_reject_effect = yes } }
+sharing_stop_confirm = { id = confirm_stop_sharing trigger = { sharing_stop_consent = yes } effect = { sharing_stop_confirmed = yes } }
+licence_maintenance = { id = expire_invalid_licences trigger = { licence_maintenance_ready = yes } effect = { expire_invalid_licences = yes } }
+

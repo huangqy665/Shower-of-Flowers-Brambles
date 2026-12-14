@@ -1,0 +1,5 @@
+snapshot = {
+    id = preview_declaration_snapshot
+    trigger = { snapshot_bound = yes }
+    effect = { project_declaration_frame = yes }
+}

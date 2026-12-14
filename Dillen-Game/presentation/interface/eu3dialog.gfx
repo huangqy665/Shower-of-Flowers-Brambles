@@ -114,8 +114,8 @@ spriteTypes = {
 	}
 	spriteType = {
 		norefcount = yes
-		name = "GFX_bg_event_generic"
-		texturefile = "gfx\\interface\\bg_event_5.dds"
+		name = "GFX_bg_event_normal"
+		texturefile = "gfx\\interface\\event_bg_temp\\bg_event_normal.dds"
 		loadType = "INGAME"
 	}
 	spriteType = {

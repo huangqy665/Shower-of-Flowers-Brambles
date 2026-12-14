@@ -1,0 +1,27 @@
+presentation_asset = {
+    name = dillen.assembly.statistics.force_countries
+    kind = gui_query_binding
+    properties = { subject_role = country }
+    queries = {
+        query = {
+            name = ledger.force_countries subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip
+            context_input = { name = countries kind = list list_element_kind = object }
+            scopes = {
+                scope = { root = subject name = subject }
+                scope = { root = collection name = ordered collection = { input = countries } }
+                scope = { root = entity_type name = country type = dillen.country where = { compare = { left = { scope_value = country } op = eq right = { object_get = { object = { object_get = { object = { scope_value = ordered } key = "value" value_kind = object } } key = "id" value_kind = reference reference_kind = entity reference_type = dillen.country } } } } }
+            }
+            expression = { object = { field = { name = id value = { scope_value = country } } field = { name = country value = { field = { source = component component = dillen.country.identity name = source_tag context = country } } } field = { name = assembled value = { context_condition = { namespace = dillen.assembly.statistics identity = oob_assembled predicate = trigger subject = { scope_value = country } } } } field = { name = text_selector value = 0 } field = { name = order value = { object_get = { object = { object_get = { object = { scope_value = ordered } key = "value" value_kind = object } } key = "order" value_kind = integer } } } } }
+        }
+    }
+    content = {
+        projection = { query = ledger.force_countries rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = country path = country }
+            field = { name = assembled path = assembled }
+            field = { name = text_selector path = text_selector }
+            field = { name = order path = order }
+        }
+        input = { name = countries list = statistics.country_order }
+    }
+}

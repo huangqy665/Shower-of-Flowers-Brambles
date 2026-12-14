@@ -1,0 +1,7 @@
+presentation_asset = {
+    name = dillen.assembly.military.subjects
+    kind = gui_subject_binding
+    content = {
+        subject = { name = military.unit query = military.roster field = id row_source = military.selected }
+    }
+}

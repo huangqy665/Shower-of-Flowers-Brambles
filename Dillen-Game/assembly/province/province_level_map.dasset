@@ -1,0 +1,24 @@
+presentation_asset = {
+    name = dillen.assembly.province.level_map kind = gui_query_binding
+    properties = { subject_role = province }
+    queries = {
+        query = { name = assembly.province.level_sample subject = entity subject_type = dillen.map.region result = expression cardinality = many missing = empty
+            context_input = { name = levels kind = object }
+            scope = { root = subject name = province }
+            expression = { object = { field = { name = levels value = { input = levels } } } }
+        }
+        query = { name = assembly.province.display_levels subject = world result = expression cardinality = exactly_one missing = fault
+            context_input = { name = samples kind = list }
+            scope = { root = collection name = sample collection = { list_append = {
+                list = { input = samples } value = { object = { field = { name = levels value = { object = {} } } } }
+            } }
+                filters = { compare = { left = { object_get = { object = { scope_value = sample } key = key value_kind = integer } } op = eq right = 0 } }
+            }
+            expression = { object_get = { object = { object_get = { object = { scope_value = sample } key = value value_kind = object } } key = levels value_kind = object } }
+        }
+    }
+    content = {
+        input = { query = assembly.province.level_sample name = levels data = province.levels }
+        input = { query = assembly.province.display_levels name = samples list = assembly.province.level_sample }
+    }
+}

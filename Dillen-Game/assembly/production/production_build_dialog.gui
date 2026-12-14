@@ -1,0 +1,128 @@
+guiTypes = {
+    windowType = {
+        name = building_deploy_alert
+        position = { x = 194 y = 65 }
+        size = { x = 48 y = 36 }
+        guiButtonType = {
+            name = button_viewdeploy position = { x = 0 y = 0 }
+            quadTextureSprite = "GFX_button_viewdeploy" buttonFont = "Arial12"
+        }
+    }
+    windowType = {
+        name = confirm_build
+        position = { x = -286 y = -250 }
+        size = { x = 572 y = 500 }
+        orientation = CENTER
+        moveable = 0
+        fullScreen = no
+        iconType = { name = background spriteType = "GFX_bg_confirm_build" position = { x = 0 y = 0 } }
+        instantTextBoxType = {
+            name = label position = { x = 36 y = 32 }
+            font = "Arial12" format = centre maxWidth = 500 maxHeight = 24
+        }
+        iconType = { name = photo spriteType = "picture_air_base" position = { x = 144 y = 78 } }
+        iconType = { name = on_complete_icon spriteType = "icon_tech_unknown" position = { x = 359 y = 105 } }
+        instantTextBoxType = {
+            name = on_complete_impact position = { x = 404 y = 113 }
+            font = "Arial12" format = left maxWidth = 96 maxHeight = 22
+        }
+        instantTextBoxType = {
+            name = serial_label position = { x = 111 y = 221 }
+            text = "PW_SERIAL" font = "Arial12" format = left maxWidth = 200 maxHeight = 22
+        }
+        guiButtonType = {
+            name = serial_minus position = { x = 332 y = 218 }
+            quadTextureSprite = "GFX_serial_minus" buttonFont = "Arial12"
+        }
+        instantTextBoxType = {
+            name = serial_value position = { x = 360 y = 221 }
+            font = "Arial12" format = centre maxWidth = 66 maxHeight = 22
+        }
+        guiButtonType = {
+            name = serial_plus position = { x = 430 y = 218 }
+            quadTextureSprite = "GFX_serial_plus" buttonFont = "Arial12"
+        }
+        instantTextBoxType = {
+            name = paralell_label position = { x = 111 y = 259 }
+            text = "PW_PARALELL" font = "Arial12" format = left maxWidth = 200 maxHeight = 22
+        }
+        guiButtonType = {
+            name = parallel_minus position = { x = 332 y = 256 }
+            quadTextureSprite = "GFX_serial_minus" buttonFont = "Arial12"
+        }
+        instantTextBoxType = {
+            name = paralell_value position = { x = 360 y = 259 }
+            font = "Arial12" format = centre maxWidth = 66 maxHeight = 22
+        }
+        guiButtonType = {
+            name = parallell_plus position = { x = 430 y = 256 }
+            quadTextureSprite = "GFX_serial_plus" buttonFont = "Arial12"
+        }
+        instantTextBoxType = {
+            name = build_time_label position = { x = 111 y = 304 }
+            text = "PW_BUILD_TIME" font = "Arial12" format = left maxWidth = 200 maxHeight = 22
+        }
+        instantTextBoxType = {
+            name = build_time_value position = { x = 310 y = 304 }
+            font = "Arial12" format = centre maxWidth = 166 maxHeight = 22
+        }
+        iconType = { name = selected_brigade_green spriteType = "GFX_selected_brigade_green" position = { x = 84 y = 337 } }
+        iconType = { name = selected_brigade_orange spriteType = "GFX_selected_brigade_orange" position = { x = 84 y = 337 } }
+        iconType = { name = selected_brigade_red spriteType = "GFX_selected_brigade_red" position = { x = 84 y = 337 } }
+        instantTextBoxType = {
+            name = ic_cost_label position = { x = 111 y = 342 }
+            text = "PW_IC_COST" font = "Arial12" format = left maxWidth = 200 maxHeight = 22
+        }
+        instantTextBoxType = {
+            name = ic_cost_value position = { x = 310 y = 342 }
+            font = "Arial12" format = centre maxWidth = 166 maxHeight = 22
+        }
+        guiButtonType = {
+            name = accept position = { x = 28 y = 413 }
+            quadTextureSprite = "GFX_button_build_division" buttonText = "START_PRODUCTION" buttonFont = "Arial12"
+        }
+        guiButtonType = {
+            name = cancel position = { x = 288 y = 413 }
+            quadTextureSprite = "GFX_button_cancel_prod" buttonText = "CLOSE" buttonFont = "Arial12"
+        }
+    }
+}
+guiBindings = {
+    windowBinding = {
+        name = building_deploy_alert
+        widgetBinding = { name = button_viewdeploy tooltipSource = production.placement.tooltip onClick = production.placement.toggle }
+    }
+    windowBinding = {
+        name = sidebar_deploy
+        widgetBinding = { name = deployment_queue dataSource = production.placement.entries itemTemplate = deployment_entry wholeRows = yes }
+        widgetBinding = { name = close onClick = production.placement.close }
+    }
+    windowBinding = {
+        name = deployment_entry
+        widgetBinding = { name = select onClick = production.placement.select }
+        widgetBinding = { name = name textSource = item.placement.label localized = no }
+        widgetBinding = { name = counter_type visibleWhen = no }
+        widgetBinding = { name = counter_size visibleWhen = no }
+    }
+    windowBinding = {
+        name = confirm_build
+        visibleWhen = "app.panel == 'production' && production.build.open"
+        widgetBinding = { name = label textSource = production.build.label localized = no }
+        widgetBinding = { name = photo spriteSource = production.build.photo visibleWhen = production.build.photo.available }
+        widgetBinding = { name = on_complete_icon spriteSource = production.build.icon visibleWhen = production.build.icon.available }
+        widgetBinding = { name = on_complete_impact textSource = production.build.impact localized = no }
+        widgetBinding = { name = serial_minus onClick = production.build.serial_less enabledWhen = "production.build.quote.available && production.build.serial > 1" }
+        widgetBinding = { name = serial_value textSource = production.build.serial localized = no }
+        widgetBinding = { name = serial_plus onClick = production.build.serial_more enabledWhen = "production.build.quote.available && production.build.serial < 99" }
+        widgetBinding = { name = parallel_minus onClick = production.build.parallel_less enabledWhen = "production.build.quote.available && production.build.parallel > 1" }
+        widgetBinding = { name = paralell_value textSource = production.build.parallel localized = no }
+        widgetBinding = { name = parallell_plus onClick = production.build.parallel_more enabledWhen = "production.build.quote.available && production.build.parallel < 99" }
+        widgetBinding = { name = build_time_value textSource = production.build.time localized = no }
+        widgetBinding = { name = ic_cost_value textSource = production.build.ic localized = no }
+        widgetBinding = { name = selected_brigade_green visibleWhen = production.build.funding.green }
+        widgetBinding = { name = selected_brigade_orange visibleWhen = production.build.funding.orange }
+        widgetBinding = { name = selected_brigade_red visibleWhen = production.build.funding.red }
+        widgetBinding = { name = accept onClick = production.build.accept enabledWhen = "app.command && production.build.quote.available" }
+        widgetBinding = { name = cancel onClick = production.build.cancel }
+    }
+}

@@ -1,0 +1,98 @@
+guiData = {
+    value = { name = production.placement.key type = string value = "" }
+    value = { name = production.placement.rejected type = bool value = no }
+}
+guiTypes = {
+    windowType = {
+        name = production_unit_deploy
+        position = { x = 0 y = 35 }
+        size = { x = 256 y = 512 }
+        orientation = UPPER_LEFT
+        fullScreen = no
+        moveable = 0
+        iconType = { name = background spriteType = "GFX_sidebar_view_deploy" position = { x = 0 y = 65 } }
+        instantTextBoxType = {
+            name = heading position = { x = 55 y = 81 } text = "DEPLOY_SEL_TARGET"
+            font = "Arial16_black" format = left maxWidth = 177 maxHeight = 24
+        }
+        iconType = { name = counter_type spriteType = "GFX_temp_unit_icon" position = { x = 12 y = 104 } }
+        instantTextBoxType = {
+            name = unit_name position = { x = 65 y = 115 }
+            font = "Arial12_headline" format = left maxWidth = 165 maxHeight = 22
+        }
+        instantTextBoxType = {
+            name = units position = { x = 18 y = 146 } text = "PW_UNITS"
+            font = "Arial12" format = left maxWidth = 155 maxHeight = 19
+        }
+        instantTextBoxType = {
+            name = unit_count position = { x = 178 y = 146 }
+            font = "Arial12" format = right maxWidth = 42 maxHeight = 19
+        }
+        listboxType = {
+            name = receivers position = { x = 0 y = 170 } size = { x = 240 y = 112 }
+            spacing = 2 scrollbartype = "standardlistbox_slider" borderSize = { x = 0 y = 0 }
+        }
+        instantTextBoxType = {
+            name = provinces position = { x = 18 y = 285 } text = "LEDGER_PROVINCE"
+            font = "Arial12" format = left maxWidth = 155 maxHeight = 19
+        }
+        instantTextBoxType = {
+            name = site_count position = { x = 178 y = 285 }
+            font = "Arial12" format = right maxWidth = 42 maxHeight = 19
+        }
+        listboxType = {
+            name = sites position = { x = 0 y = 309 } size = { x = 240 y = 112 }
+            spacing = 2 scrollbartype = "standardlistbox_slider" borderSize = { x = 0 y = 0 }
+        }
+        instantTextBoxType = {
+            name = invalid_site position = { x = 14 y = 428 } text = "OV_NO_VALID_PROVINCES"
+            font = "Arial12" format = centre maxWidth = 220 maxHeight = 24
+        }
+        guiButtonType = {
+            name = back position = { x = 68 y = 458 }
+            quadTextureSprite = "GFX_button_128wide" buttonText = "BACK" buttonFont = "Arial12_black"
+        }
+    }
+    windowType = {
+        name = production_deployment_site
+        position = { x = 0 y = 0 } size = { x = 230 y = 35 }
+        guiButtonType = {
+            name = select position = { x = 10 y = -6 } quadTextureSprite = "GFX_select_deployment"
+            buttonFont = "Arial12_headline"
+        }
+        instantTextBoxType = {
+            name = location position = { x = 21 y = 7 }
+            font = "Arial12_headline" format = left maxWidth = 196 maxHeight = 23 allwaystransparent = yes
+        }
+    }
+}
+guiBindings = {
+    windowBinding = {
+        name = deployment_entry
+        widgetBinding = { name = counter_type visibleWhen = item.placement.counter.available spriteSource = item.placement.counter }
+    }
+    windowBinding = {
+        name = production_unit_deploy
+        widgetBinding = { name = counter_type visibleWhen = production.placement.counter.available spriteSource = production.placement.counter }
+        widgetBinding = { name = unit_name textSource = production.placement.unit_name localized = no }
+        widgetBinding = { name = unit_count textSource = production.placement.options.receivers localized = no }
+        widgetBinding = { name = site_count textSource = production.placement.options.sites localized = no }
+        widgetBinding = { name = receivers dataSource = production.placement.ranked itemTemplate = deployment_target_entry wholeRows = yes }
+        widgetBinding = { name = sites dataSource = production.placement.sites itemTemplate = production_deployment_site wholeRows = yes }
+        widgetBinding = { name = invalid_site visibleWhen = "production.placement.rejected || production.placement.options.sites == 0" }
+        widgetBinding = { name = back onClick = production.placement.back }
+    }
+    windowBinding = {
+        name = deployment_target_entry
+        widgetBinding = { name = select onClick = production.placement.join enabledWhen = app.command }
+        widgetBinding = { name = name textSource = item.placement.recipient localized = no }
+        widgetBinding = { name = location textSource = item.placement.location localized = no }
+        widgetBinding = { name = counter_type visibleWhen = no }
+        widgetBinding = { name = counter_size visibleWhen = no }
+    }
+    windowBinding = {
+        name = production_deployment_site
+        widgetBinding = { name = select onClick = production.placement.at_site enabledWhen = app.command }
+        widgetBinding = { name = location textSource = item.placement.location localized = no }
+    }
+}

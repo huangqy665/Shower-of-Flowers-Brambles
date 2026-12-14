@@ -1,0 +1,56 @@
+guiData = {
+    value = { name = statistics.panel type = string value = closed }
+    value = { name = ledger.page_index type = integer value = 0 }
+    value = { name = swm.open type = boolean value = no }
+    value = { name = swm.tab_index type = integer value = 0 }
+    value = { name = swm.duration_index type = integer value = 0 }
+    value = { name = theatre.selected_id type = string value = "0" }
+    list = { name = swm.selected }
+    value = { name = swm.capture_marker.available type = boolean value = no }
+    list = { name = theatre.collapsed }
+    list = { name = statistics.empty }
+    value = { name = ledger.sort.0.field type = string value = order }
+    value = { name = ledger.sort.0.direction type = string value = ascending }
+    value = { name = ledger.sort.1.field type = string value = order }
+    value = { name = ledger.sort.1.direction type = string value = ascending }
+    value = { name = ledger.sort.2.field type = string value = order }
+    value = { name = ledger.sort.2.direction type = string value = ascending }
+    value = { name = ledger.sort.3.field type = string value = order }
+    value = { name = ledger.sort.3.direction type = string value = ascending }
+    value = { name = ledger.sort.4.field type = string value = order }
+    value = { name = ledger.sort.4.direction type = string value = ascending }
+    value = { name = ledger.sort.5.field type = string value = order }
+    value = { name = ledger.sort.5.direction type = string value = ascending }
+    value = { name = ledger.sort.6.field type = string value = order }
+    value = { name = ledger.sort.6.direction type = string value = ascending }
+    value = { name = ledger.sort.7.field type = string value = order }
+    value = { name = ledger.sort.7.direction type = string value = ascending }
+    value = { name = ledger.sort.8.field type = string value = order }
+    value = { name = ledger.sort.8.direction type = string value = ascending }
+    value = { name = ledger.sort.9.field type = string value = order }
+    value = { name = ledger.sort.9.direction type = string value = ascending }
+    value = { name = ledger.sort.10.field type = string value = order }
+    value = { name = ledger.sort.10.direction type = string value = ascending }
+    value = { name = ledger.sort.11.field type = string value = order }
+    value = { name = ledger.sort.11.direction type = string value = ascending }
+    value = { name = ledger.sort.12.field type = string value = order }
+    value = { name = ledger.sort.12.direction type = string value = ascending }
+    value = { name = ledger.sort.13.field type = string value = order }
+    value = { name = ledger.sort.13.direction type = string value = ascending }
+    value = { name = ledger.sort.14.field type = string value = order }
+    value = { name = ledger.sort.14.direction type = string value = ascending }
+    value = { name = ledger.sort.15.field type = string value = order }
+    value = { name = ledger.sort.15.direction type = string value = ascending }
+    value = { name = ledger.sort.16.field type = string value = order }
+    value = { name = ledger.sort.16.direction type = string value = ascending }
+    value = { name = ledger.sort.17.field type = string value = order }
+    value = { name = ledger.sort.17.direction type = string value = ascending }
+    value = { name = ledger.sort.18.field type = string value = order }
+    value = { name = ledger.sort.18.direction type = string value = ascending }
+    value = { name = ledger.sort.19.field type = string value = order }
+    value = { name = ledger.sort.19.direction type = string value = ascending }
+    value = { name = ledger.sort.20.field type = string value = order }
+    value = { name = ledger.sort.20.direction type = string value = ascending }
+    value = { name = ledger.sort.21.field type = string value = order }
+    value = { name = ledger.sort.21.direction type = string value = ascending }
+}

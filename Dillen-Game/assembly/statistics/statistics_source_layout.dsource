@@ -1,0 +1,8 @@
+source_layout = {
+    binding = {
+        name = game.assembly.statistics
+        pattern = statistics_commands.txt content_type = game.commands mode = document text_encoding = UTF-8
+        interaction = { namespace = dillen.assembly.statistics item_path = command identity = field:id subject_type = dillen.country predicate = trigger commit_predicate = trigger }
+        operator = { name = oob_assembled role = predicate argument_type = boolean predicate_body = { exists = { scope = { root = current name = country  } predicate = { compare = { left = { object_get = { object = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.source.initialization name = history context = country } } key = "fields" value_kind = object } } key = "oob" value_kind = object } } key = "status" value_kind = string } } op = eq right = "assembled" } } } } }
+    }
+}

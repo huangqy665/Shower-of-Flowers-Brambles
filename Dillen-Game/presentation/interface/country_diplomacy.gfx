@@ -180,6 +180,7 @@ spriteTypes = {
 		norefcount = yes
 		name = "GFX_button_diplo_decision"
 		texturefile = "gfx\\interface\\button_diplo_decision.dds"
+		effectFile = "gfx\\FX\\buttonstate.fx"
 		loadType = "INGAME"
 		norefcount = yes
 		clicksound = click

@@ -1,0 +1,26 @@
+presentation_asset = {
+    name = dillen.assembly.military.lists
+    kind = gui_list_binding
+    content = {
+        view = { name = military.selection source = military.selection_ids
+            merge = { source = military.counters }
+            merge = { source = military.group_strength }
+            merge = { source = military.group_leaders }
+        }
+        view = { name = military.assignments source = military.candidates
+            merge = { source = military.counters }
+            sort = { field = rank direction = descending }
+        }
+        view = { name = military.direct source = military.children parent = tree_parent collapsed = military.collapsed
+            merge = { source = military.counters }
+            merge = { source = military.group_leaders }
+            merge = { source = military.panel_bars }
+            sort = { field = order_key direction = ascending comparator = natural }
+        }
+        view = { name = military.brigades source = military.subunits
+            merge = { source = military.readiness }
+            merge = { source = military.panel_measures }
+            sort = { field = priority direction = descending }
+        }
+    }
+}

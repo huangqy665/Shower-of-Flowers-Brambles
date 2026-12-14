@@ -1,0 +1,36 @@
+presentation_asset = {
+    name = dillen.assembly.military.battle_resources
+    kind = gui_resource_binding
+    content = {
+        resource = { name = military.battle.terrain
+            candidate = { kind = texture source = military.battle.view.source_id prefix = gfx/interface/prov_pictures/provimg_ suffix = .dds }
+            candidate = { kind = sprite source = military.battle.view.terrain prefix = GFX_terrainimg_ source_leaf = yes }
+        }
+        resource = { name = icon list = military.battle.members
+            candidate = { kind = sprite source = unit_type prefix = GFX_counter_ source_leaf = yes }
+            candidate = { kind = texture source = unit_type prefix = gfx/mapitems/counters/ suffix = .dds source_leaf = yes }
+        }
+        resource = { name = military.battle.attacker_shield
+            candidate = { kind = texture source = military.battle.view.attacker_tag prefix = gfx/flags/ suffix = .tga source_leaf = yes }
+        }
+        resource = { name = military.battle.attacker_portrait
+            candidate = { kind = texture source = military.battle.view.attacker_leader_picture prefix = gfx/pictures/portraits/ suffix = .tga source_leaf = yes }
+            candidate = { kind = sprite value = GFX_empty_position }
+        }
+        resource = { name = military.battle.attacker_tactic_image
+            candidate = { kind = texture source = military.battle.view.attacker_picture prefix = gfx/pictures/tactics/ suffix = .dds source_leaf = yes }
+            candidate = { kind = sprite value = GFX_empty_tactics }
+        }
+        resource = { name = military.battle.defender_shield
+            candidate = { kind = texture source = military.battle.view.defender_tag prefix = gfx/flags/ suffix = .tga source_leaf = yes }
+        }
+        resource = { name = military.battle.defender_portrait
+            candidate = { kind = texture source = military.battle.view.defender_leader_picture prefix = gfx/pictures/portraits/ suffix = .tga source_leaf = yes }
+            candidate = { kind = sprite value = GFX_empty_position }
+        }
+        resource = { name = military.battle.defender_tactic_image
+            candidate = { kind = texture source = military.battle.view.defender_picture prefix = gfx/pictures/tactics/ suffix = .dds source_leaf = yes }
+            candidate = { kind = sprite value = GFX_empty_tactics }
+        }
+    }
+}

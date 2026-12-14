@@ -1,0 +1,249 @@
+presentation_asset = {
+    name = dillen.assembly.diplomacy.war_panel_actions
+    kind = gui_action_binding
+    content = {
+        action = {
+            name = diplomacy.war_panel.open phase = click list = diploaction_list source_widget = button_diploaction
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && selected.available && !dip.offer.open && !dip.trade.open && !dip.licence.open && !dip.war_choice.open && !exp.open && !sharing.open"
+            dispatch = {
+                case = { when = "item.dip.source_list == 'diplomacy.menu.choices' && item.dip.enabled && (item.dip.kind == 'declare_war' || item.dip.kind == 'declare_limited_war' || item.dip.kind == 'add_war_goal' || item.dip.kind == 'call_ally')" step = diplomacy.war_panel.begin }
+            }
+        }
+        action = {
+            name = diplomacy.war_panel.begin phase = click list = diploaction_list
+            sequence = { step = diplomacy.war_panel.capture step = diplomacy.war_choice.open step = diplomacy.dialog.publish }
+        }
+        action = {
+            name = diplomacy.war_panel.capture phase = click list = diploaction_list local = set_values
+            parameter = { name = set.war_panel.peer_tag value = "$data:diplomacy.assembly.selection.tag" }
+            parameter = { name = set.war_panel.title value = "$item:dip.action" }
+            parameter = { name = set.war_panel.description value = "$data:dip.name" }
+            parameter = { name = set.war_panel.route value = "$data:dip.empty" }
+        }
+        action = {
+            name = diplomacy.war_panel.pick phase = click list = diplomacy.war_panel.goals source_widget = select_goal
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && selected.available && dip.war_choice.open && war_choice.receipt_id == '0' && diplomacy.war_panel.current.matches == 1"
+            dispatch = {
+                case = { when = "item.war_choice.selectable && (war_choice.mode == 'declare_war' || war_choice.mode == 'declare_limited_war')" step = diplomacy.war_panel.pick.declare }
+                case = { when = "item.war_choice.selectable && war_choice.mode == 'add_war_goal'" step = diplomacy.war_panel.pick.add }
+            }
+        }
+        action = {
+            name = diplomacy.war_panel.pick.declare phase = click list = diplomacy.war_panel.goals
+            sequence = { step = diplomacy.war_panel.save.declare step = diplomacy.dialog.publish }
+        }
+        action = {
+            name = diplomacy.war_panel.save.declare phase = click list = diplomacy.war_panel.goals local = set_values
+            parameter = { name = set.war_choice.selected_id value = "$item:design" }
+            parameter = { name = set.war_choice.war_id value = "0" }
+            parameter = { name = set.war_choice.target_id value = "0" }
+            parameter = { name = set.war_choice.choice value = "$item:choice" }
+            parameter = { name = set.war_panel.route value = "$item:route" }
+            parameter = { name = set.war_panel.description value = "$item:war_panel.label" }
+            parameter = { name = set.war_choice.confirm_call value = no }
+        }
+        action = {
+            name = diplomacy.war_panel.pick.add phase = click list = diplomacy.war_panel.goals
+            sequence = { step = diplomacy.war_panel.save.add step = diplomacy.dialog.publish }
+        }
+        action = {
+            name = diplomacy.war_panel.save.add phase = click list = diplomacy.war_panel.goals local = set_values
+            parameter = { name = set.war_choice.selected_id value = "$item:war" }
+            parameter = { name = set.war_choice.war_id value = "$item:war" }
+            parameter = { name = set.war_choice.target_id value = "0" }
+            parameter = { name = set.war_choice.choice value = "$item:choice" }
+            parameter = { name = set.war_panel.route value = "$item:route" }
+            parameter = { name = set.war_panel.description value = "$item:war_panel.label" }
+            parameter = { name = set.war_choice.confirm_call value = no }
+        }
+        action = {
+            name = diplomacy.war_panel.pick phase = click list = diplomacy.war_panel.enemies source_widget = select_country
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && selected.available && dip.war_choice.open && war_choice.receipt_id == '0' && diplomacy.war_panel.current.matches == 1"
+            dispatch = {
+                case = { when = "item.war_choice.selectable && war_choice.mode == 'call_ally' && item.dip.enabled" step = diplomacy.war_panel.pick.call }
+            }
+        }
+        action = {
+            name = diplomacy.war_panel.pick.call phase = click list = diplomacy.war_panel.enemies
+            sequence = { step = diplomacy.war_panel.save.call step = diplomacy.dialog.publish }
+        }
+        action = {
+            name = diplomacy.war_panel.save.call phase = click list = diplomacy.war_panel.enemies local = set_values
+            parameter = { name = set.war_choice.selected_id value = "$list_item_id" }
+            parameter = { name = set.war_choice.war_id value = "$item:war" }
+            parameter = { name = set.war_choice.target_id value = "$item:target" }
+            parameter = { name = set.war_choice.choice value = "$data:dip.empty" }
+            parameter = { name = set.war_panel.route value = "$item:route" }
+            parameter = { name = set.war_panel.description value = "$item:war_panel.label" }
+            parameter = { name = set.war_choice.confirm_call value = yes }
+        }
+        action = {
+            name = diplomacy.war_panel.agree phase = click event_source = widget source_widget = AgreeButton
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && selected.available && dip.war_choice.open && war_choice.receipt_id == '0' && diplomacy.war_panel.current.matches == 1 && diplomacy.dialog.war_next.open && diplomacy.dialog.war_next.agree && war_choice.selected_id != '0'"
+            dispatch = {
+                case = { when = "war_choice.mode == 'declare_war' && war_panel.route == 'declare_war_aquire_all_cores' && diplomacy.dialog.war_next.choice == 'aquire_all_cores' && !war_choice.confirm_call" step = diplomacy.war_panel.commit list = diplomacy.choices.declare_war.aquire_all_cores row_source = war_choice.selected_id }
+                case = { when = "war_choice.mode == 'declare_war' && war_panel.route == 'declare_war_barbarossa_war_goal' && diplomacy.dialog.war_next.choice == 'barbarossa_war_goal' && !war_choice.confirm_call" step = diplomacy.war_panel.commit list = diplomacy.choices.declare_war.barbarossa_war_goal row_source = war_choice.selected_id }
+                case = { when = "war_choice.mode == 'declare_war' && war_panel.route == 'declare_war_china_war_goal' && diplomacy.dialog.war_next.choice == 'china_war_goal' && !war_choice.confirm_call" step = diplomacy.war_panel.commit list = diplomacy.choices.declare_war.china_war_goal row_source = war_choice.selected_id }
+                case = { when = "war_choice.mode == 'declare_war' && war_panel.route == 'declare_war_restore_france' && diplomacy.dialog.war_next.choice == 'restore_france' && !war_choice.confirm_call" step = diplomacy.war_panel.commit list = diplomacy.choices.declare_war.restore_france row_source = war_choice.selected_id }
+                case = { when = "war_choice.mode == 'declare_war' && war_panel.route == 'declare_war_conquer' && diplomacy.dialog.war_next.choice == 'conquer' && !war_choice.confirm_call" step = diplomacy.war_panel.commit list = diplomacy.choices.declare_war.conquer row_source = war_choice.selected_id }
+                case = { when = "war_choice.mode == 'declare_limited_war' && war_panel.route == 'declare_limited_war_aquire_all_cores' && diplomacy.dialog.war_next.choice == 'aquire_all_cores' && !war_choice.confirm_call" step = diplomacy.war_panel.commit list = diplomacy.choices.declare_limited_war.aquire_all_cores row_source = war_choice.selected_id }
+                case = { when = "war_choice.mode == 'declare_limited_war' && war_panel.route == 'declare_limited_war_barbarossa_war_goal' && diplomacy.dialog.war_next.choice == 'barbarossa_war_goal' && !war_choice.confirm_call" step = diplomacy.war_panel.commit list = diplomacy.choices.declare_limited_war.barbarossa_war_goal row_source = war_choice.selected_id }
+                case = { when = "war_choice.mode == 'declare_limited_war' && war_panel.route == 'declare_limited_war_china_war_goal' && diplomacy.dialog.war_next.choice == 'china_war_goal' && !war_choice.confirm_call" step = diplomacy.war_panel.commit list = diplomacy.choices.declare_limited_war.china_war_goal row_source = war_choice.selected_id }
+                case = { when = "war_choice.mode == 'declare_limited_war' && war_panel.route == 'declare_limited_war_restore_france' && diplomacy.dialog.war_next.choice == 'restore_france' && !war_choice.confirm_call" step = diplomacy.war_panel.commit list = diplomacy.choices.declare_limited_war.restore_france row_source = war_choice.selected_id }
+                case = { when = "war_choice.mode == 'declare_limited_war' && war_panel.route == 'declare_limited_war_conquer' && diplomacy.dialog.war_next.choice == 'conquer' && !war_choice.confirm_call" step = diplomacy.war_panel.commit list = diplomacy.choices.declare_limited_war.conquer row_source = war_choice.selected_id }
+                case = { when = "war_choice.mode == 'add_war_goal' && war_panel.route == 'add_selected_goal_aquire_all_cores' && diplomacy.dialog.war_next.choice == 'aquire_all_cores' && !war_choice.confirm_call" step = diplomacy.war_panel.commit list = diplomacy.choices.add_selected_goal.aquire_all_cores row_source = war_choice.selected_id }
+                case = { when = "war_choice.mode == 'add_war_goal' && war_panel.route == 'add_selected_goal_barbarossa_war_goal' && diplomacy.dialog.war_next.choice == 'barbarossa_war_goal' && !war_choice.confirm_call" step = diplomacy.war_panel.commit list = diplomacy.choices.add_selected_goal.barbarossa_war_goal row_source = war_choice.selected_id }
+                case = { when = "war_choice.mode == 'add_war_goal' && war_panel.route == 'add_selected_goal_china_war_goal' && diplomacy.dialog.war_next.choice == 'china_war_goal' && !war_choice.confirm_call" step = diplomacy.war_panel.commit list = diplomacy.choices.add_selected_goal.china_war_goal row_source = war_choice.selected_id }
+                case = { when = "war_choice.mode == 'add_war_goal' && war_panel.route == 'add_selected_goal_restore_france' && diplomacy.dialog.war_next.choice == 'restore_france' && !war_choice.confirm_call" step = diplomacy.war_panel.commit list = diplomacy.choices.add_selected_goal.restore_france row_source = war_choice.selected_id }
+                case = { when = "war_choice.mode == 'add_war_goal' && war_panel.route == 'add_selected_goal_conquer' && diplomacy.dialog.war_next.choice == 'conquer' && !war_choice.confirm_call" step = diplomacy.war_panel.commit list = diplomacy.choices.add_selected_goal.conquer row_source = war_choice.selected_id }
+                case = { when = "war_choice.mode == 'call_ally' && war_panel.route == 'attacker' && diplomacy.dialog.war_next.confirm && war_choice.confirm_call" step = diplomacy.war_panel.commit list = diplomacy.call.attacker row_source = war_choice.selected_id }
+                case = { when = "war_choice.mode == 'call_ally' && war_panel.route == 'defender' && diplomacy.dialog.war_next.confirm && war_choice.confirm_call" step = diplomacy.war_panel.commit list = diplomacy.call.defender row_source = war_choice.selected_id }
+            }
+        }
+        action = {
+            name = diplomacy.war_panel.commit phase = click list = diplomacy.choices.declare_war.aquire_all_cores source_widget = AgreeButton
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && selected.available && dip.war_choice.open && war_choice.receipt_id == '0' && diplomacy.war_panel.current.matches == 1 && diplomacy.dialog.war_next.open && diplomacy.dialog.war_next.agree && war_choice.selected_id != '0' && war_panel.route == 'declare_war_aquire_all_cores'"
+            dispatch = {
+                case = { when = "item.war_choice.selectable && item.choice == 'aquire_all_cores'" step = dip.war.declare_war_aquire_all_cores }
+            }
+        }
+        action = {
+            name = diplomacy.war_panel.commit phase = click list = diplomacy.choices.declare_war.barbarossa_war_goal source_widget = AgreeButton
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && selected.available && dip.war_choice.open && war_choice.receipt_id == '0' && diplomacy.war_panel.current.matches == 1 && diplomacy.dialog.war_next.open && diplomacy.dialog.war_next.agree && war_choice.selected_id != '0' && war_panel.route == 'declare_war_barbarossa_war_goal'"
+            dispatch = {
+                case = { when = "item.war_choice.selectable && item.choice == 'barbarossa_war_goal'" step = dip.war.declare_war_barbarossa_war_goal }
+            }
+        }
+        action = {
+            name = diplomacy.war_panel.commit phase = click list = diplomacy.choices.declare_war.china_war_goal source_widget = AgreeButton
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && selected.available && dip.war_choice.open && war_choice.receipt_id == '0' && diplomacy.war_panel.current.matches == 1 && diplomacy.dialog.war_next.open && diplomacy.dialog.war_next.agree && war_choice.selected_id != '0' && war_panel.route == 'declare_war_china_war_goal'"
+            dispatch = {
+                case = { when = "item.war_choice.selectable && item.choice == 'china_war_goal'" step = dip.war.declare_war_china_war_goal }
+            }
+        }
+        action = {
+            name = diplomacy.war_panel.commit phase = click list = diplomacy.choices.declare_war.restore_france source_widget = AgreeButton
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && selected.available && dip.war_choice.open && war_choice.receipt_id == '0' && diplomacy.war_panel.current.matches == 1 && diplomacy.dialog.war_next.open && diplomacy.dialog.war_next.agree && war_choice.selected_id != '0' && war_panel.route == 'declare_war_restore_france'"
+            dispatch = {
+                case = { when = "item.war_choice.selectable && item.choice == 'restore_france'" step = dip.war.declare_war_restore_france }
+            }
+        }
+        action = {
+            name = diplomacy.war_panel.commit phase = click list = diplomacy.choices.declare_war.conquer source_widget = AgreeButton
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && selected.available && dip.war_choice.open && war_choice.receipt_id == '0' && diplomacy.war_panel.current.matches == 1 && diplomacy.dialog.war_next.open && diplomacy.dialog.war_next.agree && war_choice.selected_id != '0' && war_panel.route == 'declare_war_conquer'"
+            dispatch = {
+                case = { when = "item.war_choice.selectable && item.choice == 'conquer'" step = dip.war.declare_war_conquer }
+            }
+        }
+        action = {
+            name = diplomacy.war_panel.commit phase = click list = diplomacy.choices.declare_limited_war.aquire_all_cores source_widget = AgreeButton
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && selected.available && dip.war_choice.open && war_choice.receipt_id == '0' && diplomacy.war_panel.current.matches == 1 && diplomacy.dialog.war_next.open && diplomacy.dialog.war_next.agree && war_choice.selected_id != '0' && war_panel.route == 'declare_limited_war_aquire_all_cores'"
+            dispatch = {
+                case = { when = "item.war_choice.selectable && item.choice == 'aquire_all_cores'" step = dip.war.declare_limited_war_aquire_all_cores }
+            }
+        }
+        action = {
+            name = diplomacy.war_panel.commit phase = click list = diplomacy.choices.declare_limited_war.barbarossa_war_goal source_widget = AgreeButton
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && selected.available && dip.war_choice.open && war_choice.receipt_id == '0' && diplomacy.war_panel.current.matches == 1 && diplomacy.dialog.war_next.open && diplomacy.dialog.war_next.agree && war_choice.selected_id != '0' && war_panel.route == 'declare_limited_war_barbarossa_war_goal'"
+            dispatch = {
+                case = { when = "item.war_choice.selectable && item.choice == 'barbarossa_war_goal'" step = dip.war.declare_limited_war_barbarossa_war_goal }
+            }
+        }
+        action = {
+            name = diplomacy.war_panel.commit phase = click list = diplomacy.choices.declare_limited_war.china_war_goal source_widget = AgreeButton
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && selected.available && dip.war_choice.open && war_choice.receipt_id == '0' && diplomacy.war_panel.current.matches == 1 && diplomacy.dialog.war_next.open && diplomacy.dialog.war_next.agree && war_choice.selected_id != '0' && war_panel.route == 'declare_limited_war_china_war_goal'"
+            dispatch = {
+                case = { when = "item.war_choice.selectable && item.choice == 'china_war_goal'" step = dip.war.declare_limited_war_china_war_goal }
+            }
+        }
+        action = {
+            name = diplomacy.war_panel.commit phase = click list = diplomacy.choices.declare_limited_war.restore_france source_widget = AgreeButton
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && selected.available && dip.war_choice.open && war_choice.receipt_id == '0' && diplomacy.war_panel.current.matches == 1 && diplomacy.dialog.war_next.open && diplomacy.dialog.war_next.agree && war_choice.selected_id != '0' && war_panel.route == 'declare_limited_war_restore_france'"
+            dispatch = {
+                case = { when = "item.war_choice.selectable && item.choice == 'restore_france'" step = dip.war.declare_limited_war_restore_france }
+            }
+        }
+        action = {
+            name = diplomacy.war_panel.commit phase = click list = diplomacy.choices.declare_limited_war.conquer source_widget = AgreeButton
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && selected.available && dip.war_choice.open && war_choice.receipt_id == '0' && diplomacy.war_panel.current.matches == 1 && diplomacy.dialog.war_next.open && diplomacy.dialog.war_next.agree && war_choice.selected_id != '0' && war_panel.route == 'declare_limited_war_conquer'"
+            dispatch = {
+                case = { when = "item.war_choice.selectable && item.choice == 'conquer'" step = dip.war.declare_limited_war_conquer }
+            }
+        }
+        action = {
+            name = diplomacy.war_panel.commit phase = click list = diplomacy.choices.add_selected_goal.aquire_all_cores source_widget = AgreeButton
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && selected.available && dip.war_choice.open && war_choice.receipt_id == '0' && diplomacy.war_panel.current.matches == 1 && diplomacy.dialog.war_next.open && diplomacy.dialog.war_next.agree && war_choice.selected_id != '0' && war_panel.route == 'add_selected_goal_aquire_all_cores'"
+            dispatch = {
+                case = { when = "item.war_choice.selectable && item.choice == 'aquire_all_cores'" step = dip.war.add_selected_goal_aquire_all_cores }
+            }
+        }
+        action = {
+            name = diplomacy.war_panel.commit phase = click list = diplomacy.choices.add_selected_goal.barbarossa_war_goal source_widget = AgreeButton
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && selected.available && dip.war_choice.open && war_choice.receipt_id == '0' && diplomacy.war_panel.current.matches == 1 && diplomacy.dialog.war_next.open && diplomacy.dialog.war_next.agree && war_choice.selected_id != '0' && war_panel.route == 'add_selected_goal_barbarossa_war_goal'"
+            dispatch = {
+                case = { when = "item.war_choice.selectable && item.choice == 'barbarossa_war_goal'" step = dip.war.add_selected_goal_barbarossa_war_goal }
+            }
+        }
+        action = {
+            name = diplomacy.war_panel.commit phase = click list = diplomacy.choices.add_selected_goal.china_war_goal source_widget = AgreeButton
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && selected.available && dip.war_choice.open && war_choice.receipt_id == '0' && diplomacy.war_panel.current.matches == 1 && diplomacy.dialog.war_next.open && diplomacy.dialog.war_next.agree && war_choice.selected_id != '0' && war_panel.route == 'add_selected_goal_china_war_goal'"
+            dispatch = {
+                case = { when = "item.war_choice.selectable && item.choice == 'china_war_goal'" step = dip.war.add_selected_goal_china_war_goal }
+            }
+        }
+        action = {
+            name = diplomacy.war_panel.commit phase = click list = diplomacy.choices.add_selected_goal.restore_france source_widget = AgreeButton
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && selected.available && dip.war_choice.open && war_choice.receipt_id == '0' && diplomacy.war_panel.current.matches == 1 && diplomacy.dialog.war_next.open && diplomacy.dialog.war_next.agree && war_choice.selected_id != '0' && war_panel.route == 'add_selected_goal_restore_france'"
+            dispatch = {
+                case = { when = "item.war_choice.selectable && item.choice == 'restore_france'" step = dip.war.add_selected_goal_restore_france }
+            }
+        }
+        action = {
+            name = diplomacy.war_panel.commit phase = click list = diplomacy.choices.add_selected_goal.conquer source_widget = AgreeButton
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && selected.available && dip.war_choice.open && war_choice.receipt_id == '0' && diplomacy.war_panel.current.matches == 1 && diplomacy.dialog.war_next.open && diplomacy.dialog.war_next.agree && war_choice.selected_id != '0' && war_panel.route == 'add_selected_goal_conquer'"
+            dispatch = {
+                case = { when = "item.war_choice.selectable && item.choice == 'conquer'" step = dip.war.add_selected_goal_conquer }
+            }
+        }
+        action = {
+            name = diplomacy.war_panel.commit phase = click list = diplomacy.call.attacker source_widget = AgreeButton
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && selected.available && dip.war_choice.open && war_choice.receipt_id == '0' && diplomacy.war_panel.current.matches == 1 && diplomacy.dialog.war_next.open && diplomacy.dialog.war_next.agree && war_choice.selected_id != '0' && war_panel.route == 'attacker'"
+            dispatch = {
+                case = { when = "item.war_choice.selectable && item.dip.enabled" step = dip.call.attacker }
+            }
+        }
+        action = {
+            name = diplomacy.war_panel.commit phase = click list = diplomacy.call.defender source_widget = AgreeButton
+            requires_current = yes context_subject = selected
+            condition = "app.panel == 'diplomacy' && selected.available && dip.war_choice.open && war_choice.receipt_id == '0' && diplomacy.war_panel.current.matches == 1 && diplomacy.dialog.war_next.open && diplomacy.dialog.war_next.agree && war_choice.selected_id != '0' && war_panel.route == 'defender'"
+            dispatch = {
+                case = { when = "item.war_choice.selectable && item.dip.enabled" step = dip.call.defender }
+            }
+        }
+        action = {
+            name = diplomacy.war_panel.cancel phase = click event_source = widget
+            condition = "app.panel == 'diplomacy' && dip.war_choice.open && war_choice.receipt_id == '0'"
+            sequence = { step = diplomacy.war_choice.reset step = diplomacy.dialog.publish }
+        }
+    }
+}

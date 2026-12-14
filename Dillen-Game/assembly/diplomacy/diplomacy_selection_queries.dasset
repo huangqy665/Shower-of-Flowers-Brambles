@@ -1,0 +1,17 @@
+presentation_asset = {
+    name = dillen.assembly.diplomacy.selection_queries
+    kind = gui_query_binding
+    properties = { subject_role = selected_province }
+    queries = {
+        query = {
+            name = diplomacy.assembly.focus_owner subject = entity subject_type = dillen.map.region result = expression cardinality = zero_or_one missing = empty
+            scope = {
+                root = subject name = owner
+                steps = { relation = { type = dillen.country.owns_region direction = incoming } }
+                where = { compare = { left = { field = { source = component component = dillen.country.lifecycle name = active context = owner } } op = eq right = yes } }
+            }
+            expression = { scope_value = owner }
+        }
+    }
+}
+

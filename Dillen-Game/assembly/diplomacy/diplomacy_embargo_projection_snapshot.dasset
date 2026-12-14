@@ -1,0 +1,631 @@
+presentation_asset = {
+  name = dillen.assembly.diplomacy.embargo_projection_snapshot kind = gui_query_binding
+  properties = { subject_role = selected }
+  queries = {
+    query = {
+      name = diplomacy.embargo.snapshot subject = entity subject_type = dillen.country result = expression cardinality = zero_or_one missing = empty
+      scopes = {
+        scope = {
+          root = subject name = feared
+          where = { and = {
+            predicate = { compare = {
+              left = { field = { source = component component = dillen.country.lifecycle name = government_in_exile context = feared } }
+              op = eq right = no
+            } }
+            predicate = { count = {
+              scope = { root = named context = feared name = declared_capital steps = { relation = { type = dillen.country.capital_region direction = outgoing } } }
+              minimum = 1 maximum = 1
+            } }
+            predicate = { compare = {
+              left = { context_condition = { namespace = dillen.diplomacy.threat identity = profile predicate = impact subject = { scope_value = feared } } }
+              op = eq right = yes
+            } }
+          } }
+        }
+        scope = {
+          root = named context = feared name = capital
+          steps = { relation = { type = dillen.country.capital_region direction = outgoing } }
+          where = { and = {
+            predicate = { compare = {
+              left = { field = { source = component component = dillen.map.geography name = source_id context = capital } }
+              op = gt right = 0
+            } }
+            predicate = { compare = {
+              left = { field = { source = component component = dillen.diplomacy.threat_origin name = seat context = feared } }
+              op = eq
+              right = { field = { source = component component = dillen.map.geography name = source_id context = capital } }
+            } }
+            predicate = { exists = {
+              scope = { root = named context = capital name = controller steps = { relation = { type = dillen.country.controls_region direction = incoming } } }
+              predicate = { compare = { left = { scope_value = controller } op = eq right = { scope_value = feared } } }
+            } }
+          } }
+        }
+        scope = {
+          root = collection name = affiliation
+          collection = { list = { item = no item = yes } }
+          where = { or = {
+            predicate = { and = {
+              predicate = { compare = { left = { object_get = { object = { scope_value = affiliation } key = value value_kind = boolean } } op = eq right = no } }
+              predicate = { compare = {
+                left = { context_condition = { namespace = dillen.diplomacy.faction identity = country predicate = unaffiliated subject = { scope_value = feared } } }
+                op = eq right = yes
+              } }
+            } }
+            predicate = { and = {
+              predicate = { compare = { left = { object_get = { object = { scope_value = affiliation } key = value value_kind = boolean } } op = eq right = yes } }
+              predicate = { count = {
+                scope = { root = named context = feared name = membership steps = { relation = { type = dillen.country.in_faction direction = outgoing } } }
+                minimum = 1 maximum = 1
+              } }
+              predicate = { count = {
+                scope = {
+                  root = static_definition_type definition_type = dillen.ideology_group.definition name = faction_group
+                  where = { exists = {
+                    scope = { root = named context = feared name = camp steps = { relation = { type = dillen.country.in_faction direction = outgoing } } }
+                    predicate = { compare = {
+                      left = { field = { source = component component = dillen.faction.identity name = identifier context = camp } }
+                      op = eq
+                      right = { object_get = { object = { field = { source = static_definition name = faction context = faction_group } } key = tag value_kind = string } }
+                    } }
+                  } }
+                }
+                minimum = 1 maximum = 1
+              } }
+            } }
+          } }
+        }
+        scope = {
+          root = collection name = impact
+          collection = { list = { item = { aggregate = {
+            scope = {
+              root = collection name = office
+              collection = { list = {
+                item = { object = {
+                  field = { name = slot value = head_of_state }
+                  field = {
+                    name = ministers
+                    value = { aggregate = {
+                      scope = { root = named context = feared name = incumbent steps = { relation = { type = dillen.country.head_of_state direction = outgoing } } }
+                      reduce = collect missing = fault
+                      value = { field = { source = component component = dillen.source.static_profile name = definition context = incumbent } }
+                    } }
+                  }
+                } }
+                item = { object = {
+                  field = { name = slot value = head_of_government }
+                  field = {
+                    name = ministers
+                    value = { aggregate = {
+                      scope = { root = named context = feared name = incumbent steps = { relation = { type = dillen.country.head_of_government direction = outgoing } } }
+                      reduce = collect missing = fault
+                      value = { field = { source = component component = dillen.source.static_profile name = definition context = incumbent } }
+                    } }
+                  }
+                } }
+                item = { object = {
+                  field = { name = slot value = foreign_minister }
+                  field = {
+                    name = ministers
+                    value = { aggregate = {
+                      scope = { root = named context = feared name = incumbent steps = { relation = { type = dillen.country.foreign_minister direction = outgoing } } }
+                      reduce = collect missing = fault
+                      value = { field = { source = component component = dillen.source.static_profile name = definition context = incumbent } }
+                    } }
+                  }
+                } }
+                item = { object = {
+                  field = { name = slot value = minister_of_security }
+                  field = {
+                    name = ministers
+                    value = { aggregate = {
+                      scope = { root = named context = feared name = incumbent steps = { relation = { type = dillen.country.minister_of_security direction = outgoing } } }
+                      reduce = collect missing = fault
+                      value = { field = { source = component component = dillen.source.static_profile name = definition context = incumbent } }
+                    } }
+                  }
+                } }
+              } }
+            }
+            reduce = sum missing = fault
+            value = { aggregate = {
+              scope = {
+                root = collection name = minister
+                collection = { object_get = {
+                  object = { object_get = { object = { scope_value = office } key = value value_kind = object } }
+                  key = ministers value_kind = list
+                } }
+              }
+              reduce = sum missing = fault
+              value = { aggregate = {
+                scope = {
+                  root = static_definition_type definition_type = dillen.minister_type.definition name = trait
+                  where = { compare = {
+                    left = { field = { source = static_definition name = source_key context = trait } }
+                    op = eq
+                    right = { object_get = {
+                      object = { definition_fields = {
+                        target = { object_get = {
+                          object = { scope_value = minister }
+                          key = value value_kind = reference reference_kind = static_definition reference_type = dillen.person.minister_definition
+                        } }
+                        key = { object_get = { object = { object_get = { object = { scope_value = office } key = value value_kind = object } } key = slot value_kind = string } }
+                      } }
+                      key = { object_get = { object = { object_get = { object = { scope_value = office } key = value value_kind = object } } key = slot value_kind = string } }
+                      value_kind = string default = ""
+                    } }
+                  } }
+                }
+                reduce = sum missing = fault
+                value = { floor = { binary = {
+                  left = { object_get = {
+                    object = { definition_fields = { target = { scope_value = trait } key = threat_impact numeric = decimal } }
+                    key = threat_impact value_kind = decimal default = 0.0
+                  } }
+                  op = mul right = 1000
+                } } }
+              } }
+            } }
+          } } } }
+          where = { and = {
+            predicate = { compare = { left = { object_get = { object = { scope_value = impact } key = value value_kind = integer } } op = gte right = -1000000 } }
+            predicate = { compare = { left = { object_get = { object = { scope_value = impact } key = value value_kind = integer } } op = lte right = 1000000 } }
+          } }
+        }
+        scope = { root = static_definition definition_type = dillen.diplomacy.walk_geometry definition = dillen.diplomacy.threat_geometry name = geometry }
+      }
+      expression = { object = {
+        field = { name = graph value = { field = { source = static_definition name = nodes context = geometry } } }
+        field = { name = start value = { field = { source = component component = dillen.map.geography name = source_id context = capital } } }
+        field = { name = exclude value = { field = { source = component component = dillen.country.identity name = source_tag context = feared } } }
+        field = { name = impact_milli value = { object_get = { object = { scope_value = impact } key = value value_kind = integer } } }
+        field = { name = has_faction_group value = { object_get = { object = { scope_value = affiliation } key = value value_kind = boolean } } }
+        field = {
+          name = unassigned
+          value = { aggregate = {
+            scope = {
+              root = entity_type type = dillen.map.region name = vacant
+              where = { not = { predicate = { exists = { scope = {
+                root = named context = vacant name = controller
+                steps = { relation = { type = dillen.country.controls_region direction = incoming } }
+              } } } } }
+            }
+            reduce = collect missing = fault
+            value = { field = { source = component component = dillen.map.geography name = source_id context = vacant } }
+          } }
+        }
+        field = {
+          name = partitions
+          value = { aggregate = {
+            scope = { root = entity_type type = dillen.country name = holder }
+            reduce = collect missing = fault
+            value = { object = {
+              field = { name = key value = { field = { source = component component = dillen.country.identity name = source_tag context = holder } } }
+              field = {
+                name = nodes
+                value = { aggregate = {
+                  scope = { root = named context = holder name = region steps = { relation = { type = dillen.country.controls_region direction = outgoing } } }
+                  reduce = collect missing = fault
+                  value = { field = { source = component component = dillen.map.geography name = source_id context = region } }
+                } }
+              }
+              field = {
+                name = rates
+                value = { aggregate = {
+                  scope = {
+                    root = named context = holder name = observer
+                    where = { and = {
+                      predicate = { compare = { left = { scope_value = holder } op = ne right = { scope_value = feared } } }
+                      predicate = { exists = { scope = {
+                        root = named context = holder name = held
+                        steps = { relation = { type = dillen.country.controls_region direction = outgoing } }
+                      } } }
+                      predicate = { compare = {
+                        left = { context_condition = { namespace = dillen.diplomacy.threat identity = profile predicate = resistance subject = { scope_value = holder } } }
+                        op = eq right = yes
+                      } }
+                    } }
+                  }
+                  reduce = collect missing = skip
+                  value = { aggregate = {
+                    scope = {
+                      root = collection name = matches
+                      collection = { list = { item = { aggregate = {
+                        scope = {
+                          root = static_definition_type definition_type = dillen.ideology_group.definition name = candidate_group
+                          where = { or = {
+                            predicate = { exists = {
+                              scope = { root = named context = holder name = camp steps = { relation = { type = dillen.country.in_faction direction = outgoing } } }
+                              predicate = { compare = {
+                                left = { field = { source = component component = dillen.faction.identity name = identifier context = camp } }
+                                op = eq
+                                right = { object_get = { object = { field = { source = static_definition name = faction context = candidate_group } } key = tag value_kind = string } }
+                              } }
+                            } }
+                            predicate = { and = {
+                              predicate = { compare = {
+                                left = { context_condition = { namespace = dillen.diplomacy.faction identity = country predicate = unaffiliated subject = { scope_value = holder } } }
+                                op = eq right = yes
+                              } }
+                              predicate = { exists = {
+                                scope = {
+                                  root = collection name = rank
+                                  collection = { list = { item = { binary = {
+                                    left = { binary = {
+                                      left = { aggregate = {
+                                        scope = {
+                                          root = collection name = candidate_group_offset
+                                          collection = { list = { item = { object = {
+                                            field = {
+                                              name = dx
+                                              value = { binary = {
+                                                left = { floor = { binary = {
+                                                  left = { decimal_member = { object = { field = { source = static_definition name = position context = candidate_group } } key = x } }
+                                                  op = mul right = 1000
+                                                } } }
+                                                op = sub
+                                                right = { floor = { binary = {
+                                                  left = { decimal_member = {
+                                                    object = { field = { source = component component = dillen.country.political_values name = alignment context = holder } }
+                                                    key = x
+                                                  } }
+                                                  op = mul right = 1000
+                                                } } }
+                                              } }
+                                            }
+                                            field = {
+                                              name = dy
+                                              value = { binary = {
+                                                left = { floor = { binary = {
+                                                  left = { decimal_member = { object = { field = { source = static_definition name = position context = candidate_group } } key = y } }
+                                                  op = mul right = 1000
+                                                } } }
+                                                op = sub
+                                                right = { floor = { binary = {
+                                                  left = { decimal_member = {
+                                                    object = { field = { source = component component = dillen.country.political_values name = alignment context = holder } }
+                                                    key = y
+                                                  } }
+                                                  op = mul right = 1000
+                                                } } }
+                                              } }
+                                            }
+                                          } } } }
+                                        }
+                                        reduce = require_one missing = skip
+                                        value = { binary = {
+                                          left = { integer_quotient = {
+                                            left = { binary = {
+                                              left = { object_get = {
+                                                object = { object_get = { object = { scope_value = candidate_group_offset } key = value value_kind = object } }
+                                                key = dx value_kind = integer
+                                              } }
+                                              op = mul
+                                              right = { object_get = {
+                                                object = { object_get = { object = { scope_value = candidate_group_offset } key = value value_kind = object } }
+                                                key = dx value_kind = integer
+                                              } }
+                                            } }
+                                            right = 1000
+                                          } }
+                                          op = add
+                                          right = { integer_quotient = {
+                                            left = { binary = {
+                                              left = { object_get = {
+                                                object = { object_get = { object = { scope_value = candidate_group_offset } key = value value_kind = object } }
+                                                key = dy value_kind = integer
+                                              } }
+                                              op = mul
+                                              right = { object_get = {
+                                                object = { object_get = { object = { scope_value = candidate_group_offset } key = value value_kind = object } }
+                                                key = dy value_kind = integer
+                                              } }
+                                            } }
+                                            right = 1000
+                                          } }
+                                        } }
+                                      } }
+                                      op = mul right = 3
+                                    } }
+                                    op = add
+                                    right = { object_get = {
+                                      object = { object = { field = { name = fascism value = 0 } field = { name = democracy value = 1 } field = { name = communism value = 2 } } }
+                                      key = { field = { source = static_definition name = source_key context = candidate_group } }
+                                      value_kind = integer
+                                    } }
+                                  } } } }
+                                }
+                                predicate = { all = {
+                                  scope = { root = static_definition_type definition_type = dillen.ideology_group.definition name = alternative }
+                                  predicate = { compare = {
+                                    left = { object_get = { object = { scope_value = rank } key = value value_kind = integer } }
+                                    op = lte
+                                    right = { binary = {
+                                      left = { binary = {
+                                        left = { aggregate = {
+                                          scope = {
+                                            root = collection name = alternative_offset
+                                            collection = { list = { item = { object = {
+                                              field = {
+                                                name = dx
+                                                value = { binary = {
+                                                  left = { floor = { binary = {
+                                                    left = { decimal_member = { object = { field = { source = static_definition name = position context = alternative } } key = x } }
+                                                    op = mul right = 1000
+                                                  } } }
+                                                  op = sub
+                                                  right = { floor = { binary = {
+                                                    left = { decimal_member = {
+                                                      object = { field = { source = component component = dillen.country.political_values name = alignment context = holder } }
+                                                      key = x
+                                                    } }
+                                                    op = mul right = 1000
+                                                  } } }
+                                                } }
+                                              }
+                                              field = {
+                                                name = dy
+                                                value = { binary = {
+                                                  left = { floor = { binary = {
+                                                    left = { decimal_member = { object = { field = { source = static_definition name = position context = alternative } } key = y } }
+                                                    op = mul right = 1000
+                                                  } } }
+                                                  op = sub
+                                                  right = { floor = { binary = {
+                                                    left = { decimal_member = {
+                                                      object = { field = { source = component component = dillen.country.political_values name = alignment context = holder } }
+                                                      key = y
+                                                    } }
+                                                    op = mul right = 1000
+                                                  } } }
+                                                } }
+                                              }
+                                            } } } }
+                                          }
+                                          reduce = require_one missing = skip
+                                          value = { binary = {
+                                            left = { integer_quotient = {
+                                              left = { binary = {
+                                                left = { object_get = {
+                                                  object = { object_get = { object = { scope_value = alternative_offset } key = value value_kind = object } }
+                                                  key = dx value_kind = integer
+                                                } }
+                                                op = mul
+                                                right = { object_get = {
+                                                  object = { object_get = { object = { scope_value = alternative_offset } key = value value_kind = object } }
+                                                  key = dx value_kind = integer
+                                                } }
+                                              } }
+                                              right = 1000
+                                            } }
+                                            op = add
+                                            right = { integer_quotient = {
+                                              left = { binary = {
+                                                left = { object_get = {
+                                                  object = { object_get = { object = { scope_value = alternative_offset } key = value value_kind = object } }
+                                                  key = dy value_kind = integer
+                                                } }
+                                                op = mul
+                                                right = { object_get = {
+                                                  object = { object_get = { object = { scope_value = alternative_offset } key = value value_kind = object } }
+                                                  key = dy value_kind = integer
+                                                } }
+                                              } }
+                                              right = 1000
+                                            } }
+                                          } }
+                                        } }
+                                        op = mul right = 3
+                                      } }
+                                      op = add
+                                      right = { object_get = {
+                                        object = { object = { field = { name = fascism value = 0 } field = { name = democracy value = 1 } field = { name = communism value = 2 } } }
+                                        key = { field = { source = static_definition name = source_key context = alternative } }
+                                        value_kind = integer
+                                      } }
+                                    } }
+                                  } }
+                                } }
+                              } }
+                            } }
+                          } }
+                        }
+                        reduce = collect missing = fault
+                        value = { scope_value = candidate_group }
+                      } } } }
+                      where = { count = {
+                        scope = { root = collection name = matching_group collection = { object_get = { object = { scope_value = matches } key = value value_kind = list } } }
+                        minimum = 1 maximum = 1
+                      } }
+                    }
+                    reduce = require_one missing = skip
+                    value = { aggregate = {
+                      scope = { root = collection name = winner collection = { object_get = { object = { scope_value = matches } key = value value_kind = list } } }
+                      reduce = require_one missing = skip
+                      value = { object = {
+                        field = {
+                          name = resistance_milli
+                          value = { aggregate = {
+                            scope = {
+                              root = collection name = office
+                              collection = { list = {
+                                item = { object = {
+                                  field = { name = slot value = head_of_state }
+                                  field = {
+                                    name = ministers
+                                    value = { aggregate = {
+                                      scope = { root = named context = holder name = incumbent steps = { relation = { type = dillen.country.head_of_state direction = outgoing } } }
+                                      reduce = collect missing = fault
+                                      value = { field = { source = component component = dillen.source.static_profile name = definition context = incumbent } }
+                                    } }
+                                  }
+                                } }
+                                item = { object = {
+                                  field = { name = slot value = head_of_government }
+                                  field = {
+                                    name = ministers
+                                    value = { aggregate = {
+                                      scope = { root = named context = holder name = incumbent steps = { relation = { type = dillen.country.head_of_government direction = outgoing } } }
+                                      reduce = collect missing = fault
+                                      value = { field = { source = component component = dillen.source.static_profile name = definition context = incumbent } }
+                                    } }
+                                  }
+                                } }
+                              } }
+                            }
+                            reduce = sum missing = fault
+                            value = { aggregate = {
+                              scope = {
+                                root = collection name = minister
+                                collection = { object_get = {
+                                  object = { object_get = { object = { scope_value = office } key = value value_kind = object } }
+                                  key = ministers value_kind = list
+                                } }
+                              }
+                              reduce = sum missing = fault
+                              value = { aggregate = {
+                                scope = {
+                                  root = static_definition_type definition_type = dillen.minister_type.definition name = trait
+                                  where = { compare = {
+                                    left = { field = { source = static_definition name = source_key context = trait } }
+                                    op = eq
+                                    right = { object_get = {
+                                      object = { definition_fields = {
+                                        target = { object_get = {
+                                          object = { scope_value = minister }
+                                          key = value value_kind = reference reference_kind = static_definition
+                                          reference_type = dillen.person.minister_definition
+                                        } }
+                                        key = { object_get = { object = { object_get = { object = { scope_value = office } key = value value_kind = object } } key = slot value_kind = string } }
+                                      } }
+                                      key = { object_get = { object = { object_get = { object = { scope_value = office } key = value value_kind = object } } key = slot value_kind = string } }
+                                      value_kind = string default = ""
+                                    } }
+                                  } }
+                                }
+                                reduce = sum missing = fault
+                                value = { floor = { binary = {
+                                  left = { object_get = {
+                                    object = { definition_fields = { target = { scope_value = trait } key = threat_resistance numeric = decimal } }
+                                    key = threat_resistance value_kind = decimal default = 0.0
+                                  } }
+                                  op = mul right = 1000
+                                } } }
+                              } }
+                            } }
+                          } }
+                        }
+                        field = {
+                          name = alignment_factor_milli
+                          value = { integer_quotient = {
+                            left = { binary = {
+                              left = { aggregate = {
+                                scope = {
+                                  root = collection name = source_offset
+                                  collection = { list = { item = { object = {
+                                    field = {
+                                      name = dx
+                                      value = { binary = {
+                                        left = { floor = { binary = {
+                                          left = { decimal_member = {
+                                            object = { field = {
+                                              source = static_definition name = position
+                                              target = { object_get = {
+                                                object = { scope_value = winner }
+                                                key = value value_kind = reference reference_kind = static_definition
+                                                reference_type = dillen.ideology_group.definition
+                                              } }
+                                            } }
+                                            key = x
+                                          } }
+                                          op = mul right = 1000
+                                        } } }
+                                        op = sub
+                                        right = { floor = { binary = {
+                                          left = { decimal_member = {
+                                            object = { field = { source = component component = dillen.country.political_values name = alignment context = feared } }
+                                            key = x
+                                          } }
+                                          op = mul right = 1000
+                                        } } }
+                                      } }
+                                    }
+                                    field = {
+                                      name = dy
+                                      value = { binary = {
+                                        left = { floor = { binary = {
+                                          left = { decimal_member = {
+                                            object = { field = {
+                                              source = static_definition name = position
+                                              target = { object_get = {
+                                                object = { scope_value = winner }
+                                                key = value value_kind = reference reference_kind = static_definition
+                                                reference_type = dillen.ideology_group.definition
+                                              } }
+                                            } }
+                                            key = y
+                                          } }
+                                          op = mul right = 1000
+                                        } } }
+                                        op = sub
+                                        right = { floor = { binary = {
+                                          left = { decimal_member = {
+                                            object = { field = { source = component component = dillen.country.political_values name = alignment context = feared } }
+                                            key = y
+                                          } }
+                                          op = mul right = 1000
+                                        } } }
+                                      } }
+                                    }
+                                  } } } }
+                                }
+                                reduce = require_one missing = skip
+                                value = { binary = {
+                                  left = { integer_quotient = {
+                                    left = { binary = {
+                                      left = { object_get = {
+                                        object = { object_get = { object = { scope_value = source_offset } key = value value_kind = object } }
+                                        key = dx value_kind = integer
+                                      } }
+                                      op = mul
+                                      right = { object_get = {
+                                        object = { object_get = { object = { scope_value = source_offset } key = value value_kind = object } }
+                                        key = dx value_kind = integer
+                                      } }
+                                    } }
+                                    right = 1000
+                                  } }
+                                  op = add
+                                  right = { integer_quotient = {
+                                    left = { binary = {
+                                      left = { object_get = {
+                                        object = { object_get = { object = { scope_value = source_offset } key = value value_kind = object } }
+                                        key = dy value_kind = integer
+                                      } }
+                                      op = mul
+                                      right = { object_get = {
+                                        object = { object_get = { object = { scope_value = source_offset } key = value value_kind = object } }
+                                        key = dy value_kind = integer
+                                      } }
+                                    } }
+                                    right = 1000
+                                  } }
+                                } }
+                              } }
+                              op = mul right = 1000
+                            } }
+                            right = 160000000
+                          } }
+                        }
+                      } }
+                    } }
+                  } }
+                } }
+              }
+            } }
+          } }
+        }
+      } }
+    }
+  }
+}

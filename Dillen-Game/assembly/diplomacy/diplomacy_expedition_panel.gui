@@ -1,0 +1,25 @@
+guiData = {
+    value = { name = exp.panel.row type = string value = "0" }
+    value = { name = exp.panel.peer type = string value = "" }
+    value = { name = exp.panel.title type = string value = "" }
+    value = { name = exp.panel.date type = string value = "" }
+}
+guiBindings = {
+    windowBinding = {
+        name = ExpeditionDialog
+        widgetBinding = { name = Title textSource = exp.panel.title localized = no }
+        widgetBinding = { name = Description textSource = "exp.panel.{exp.mode}.description" localized = no wrap = yes }
+        widgetBinding = { name = LeftShield visibleWhen = player.topbar_flag_texture.available spriteSource = player.topbar_flag_texture }
+        widgetBinding = { name = RightShield visibleWhen = dip.flag.available spriteSource = dip.flag }
+        widgetBinding = { name = unitlist_list dataSource = "diplomacy.expedition.{exp.mode}.tree" itemTemplate = expedition_entry wholeRows = yes visibleWhen = diplomacy.expedition_panel.peer.available }
+        widgetBinding = { name = AgreeButton onClick = diplomacy.expedition_panel.confirm enabledWhen = "exp.open && diplomacy.expedition_panel.peer.available && diplomacy_exp_pick.available && exp.selected_id > 0" }
+    }
+    windowBinding = {
+        name = expedition_entry
+        widgetBinding = { name = expand enabledWhen = yes onClick = diplomacy.expedition_panel.fold }
+        widgetBinding = { name = select_frame enabledWhen = item.exp.selectable frameSource = item.exp.check_frame onClick = diplomacy.expedition_panel.select }
+        widgetBinding = { name = counter_size frameSource = item.exp.size }
+        widgetBinding = { name = name textSource = item.exp.name localized = no }
+        widgetBinding = { name = location visibleWhen = no }
+    }
+}

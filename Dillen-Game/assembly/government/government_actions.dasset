@@ -1,0 +1,633 @@
+presentation_asset = {
+    name = dillen.assembly.government.actions
+    kind = gui_action_binding
+    content = {
+        action = {
+            name = panel.politics
+            phase = click
+            local = set_values
+            parameter = { name = set.gov.popup value = "none" }
+            parameter = { name = set.gov.ministers_requested value = "no" }
+            parameter = { name = set.gov.filter value = "all" }
+            parameter = { name = set.gov.filter_key value = "$data:gov.empty" }
+            parameter = { name = set.gov.selected_tag value = "$data:gov.empty" }
+            parameter = { name = set.gov.selected_id value = "$data:gov.empty" }
+            parameter = { name = set.gov.choice_group value = "$data:gov.empty" }
+            parameter = { name = set.gov.choice_post value = "$data:gov.empty" }
+            parameter = { name = set.gov.policy_country value = "$data:gov.empty" }
+            parameter = { name = set.gov.choice_id value = "$data:gov.empty" }
+            parameter = { name = set.gov.choice_title value = "$data:gov.empty" }
+            parameter = { name = set.gov.preview_id value = "$data:gov.empty" }
+            parameter = { name = set.gov.preview_title value = "$data:gov.empty" }
+            parameter = { name = set.gov.sort_key value = "name" }
+            parameter = { name = set.gov.reverse value = "no" }
+            parameter = { name = set.gov.page value = "politics" }
+            condition = "gov.active && (gov.own_tag.available)"
+        }
+        action = {
+            name = panel.intelligence
+            phase = click
+            local = set_values
+            parameter = { name = set.gov.popup value = "none" }
+            parameter = { name = set.gov.ministers_requested value = "no" }
+            parameter = { name = set.gov.filter value = "all" }
+            parameter = { name = set.gov.filter_key value = "$data:gov.empty" }
+            parameter = { name = set.gov.selected_tag value = "$data:gov.default_selection_tag" }
+            parameter = { name = set.gov.selected_id value = "$data:gov.default_selection_id" }
+            parameter = { name = set.gov.choice_group value = "$data:gov.empty" }
+            parameter = { name = set.gov.choice_post value = "$data:gov.empty" }
+            parameter = { name = set.gov.policy_country value = "$data:gov.empty" }
+            parameter = { name = set.gov.choice_id value = "$data:gov.empty" }
+            parameter = { name = set.gov.choice_title value = "$data:gov.empty" }
+            parameter = { name = set.gov.preview_id value = "$data:gov.empty" }
+            parameter = { name = set.gov.preview_title value = "$data:gov.empty" }
+            parameter = { name = set.gov.sort_key value = "name" }
+            parameter = { name = set.gov.reverse value = "no" }
+            parameter = { name = set.gov.page value = "intelligence" }
+            condition = "gov.active && (gov.own_tag.available)"
+        }
+        action = {
+            name = government.home_priority
+            phase = click
+            program = dillen.assembly.government::cycle_home_priority
+            subject = player
+            source_widget = own_priority
+            event_source = widget
+            condition = "gov.active && (gov.page == 'intelligence' && gov.can_home_priority)"
+        }
+        action = {
+            name = government.home_priority_reverse phase = click
+            program = dillen.assembly.government::reverse_home_priority subject = player
+            source_widget = own_priority event_source = widget
+            condition = "gov.active && gov.page == 'intelligence' && gov.can_home_priority"
+        }
+        action = {
+            name = government.perform_coup phase = click
+            program = dillen.assembly.government::perform_coup subject = player
+            source_widget = attempt_coup_button event_source = widget
+            role = { name = spy_target source = government_target }
+            condition = "app.command && gov.active && gov.page == 'intelligence' && gov.can_perform_coup"
+        }
+        action = {
+            name = government.target_priority phase = click
+            program = dillen.assembly.government::cycle_target_priority subject = player
+            source_widget = target_priority event_source = widget
+            role = { name = spy_target source = government_target }
+            condition = "gov.active && gov.page == 'intelligence' && gov.can_home_priority"
+        }
+        action = {
+            name = government.row_priority phase = click
+            program = dillen.assembly.government::cycle_target_priority subject = player
+            list = country_listbox event_source = list
+            role = { name = spy_target query = country_listbox field = id row = item }
+            condition = "gov.active && gov.page == 'intelligence' && gov.can_home_priority"
+        }
+        action = {
+            name = government.row_priority phase = click
+            program = dillen.assembly.government::cycle_target_priority subject = player
+            list = gov.countries.name_ascending event_source = list
+            role = { name = spy_target query = country_listbox field = id row = item }
+            condition = "gov.active && gov.page == 'intelligence' && gov.can_home_priority"
+        }
+        action = {
+            name = government.row_priority phase = click
+            program = dillen.assembly.government::cycle_target_priority subject = player
+            list = gov.countries.name_descending event_source = list
+            role = { name = spy_target query = country_listbox field = id row = item }
+            condition = "gov.active && gov.page == 'intelligence' && gov.can_home_priority"
+        }
+        action = {
+            name = government.row_priority phase = click
+            program = dillen.assembly.government::cycle_target_priority subject = player
+            list = gov.countries.threat_ascending event_source = list
+            role = { name = spy_target query = country_listbox field = id row = item }
+            condition = "gov.active && gov.page == 'intelligence' && gov.can_home_priority"
+        }
+        action = {
+            name = government.row_priority phase = click
+            program = dillen.assembly.government::cycle_target_priority subject = player
+            list = gov.countries.threat_descending event_source = list
+            role = { name = spy_target query = country_listbox field = id row = item }
+            condition = "gov.active && gov.page == 'intelligence' && gov.can_home_priority"
+        }
+        action = {
+            name = government.row_priority phase = click
+            program = dillen.assembly.government::cycle_target_priority subject = player
+            list = gov.countries.level_ascending event_source = list
+            role = { name = spy_target query = country_listbox field = id row = item }
+            condition = "gov.active && gov.page == 'intelligence' && gov.can_home_priority"
+        }
+        action = {
+            name = government.row_priority phase = click
+            program = dillen.assembly.government::cycle_target_priority subject = player
+            list = gov.countries.level_descending event_source = list
+            role = { name = spy_target query = country_listbox field = id row = item }
+            condition = "gov.active && gov.page == 'intelligence' && gov.can_home_priority"
+        }
+        action = {
+            name = government.row_priority phase = click
+            program = dillen.assembly.government::cycle_target_priority subject = player
+            list = gov.countries.covert_ascending event_source = list
+            role = { name = spy_target query = country_listbox field = id row = item }
+            condition = "gov.active && gov.page == 'intelligence' && gov.can_home_priority"
+        }
+        action = {
+            name = government.row_priority phase = click
+            program = dillen.assembly.government::cycle_target_priority subject = player
+            list = gov.countries.covert_descending event_source = list
+            role = { name = spy_target query = country_listbox field = id row = item }
+            condition = "gov.active && gov.page == 'intelligence' && gov.can_home_priority"
+        }
+        action = {
+            name = government.row_priority phase = click
+            program = dillen.assembly.government::cycle_target_priority subject = player
+            list = gov.countries.priority_descending event_source = list
+            role = { name = spy_target query = country_listbox field = id row = item }
+            condition = "gov.active && gov.page == 'intelligence' && gov.can_home_priority"
+        }
+        action = {
+            name = government.spy_mission phase = click
+            program = dillen.assembly.government::cycle_spy_mission subject = player
+            list = our_spy_missions event_source = list
+            role = { name = spy_target source = player }
+            input = { name = mission query = our_spy_missions field = gov.mission_slot row = item }
+            condition = "gov.active && gov.page == 'intelligence' && gov.can_home_priority"
+        }
+        action = {
+            name = government.spy_mission phase = click
+            program = dillen.assembly.government::cycle_spy_mission subject = player
+            list = spy_missions event_source = list
+            role = { name = spy_target source = government_target }
+            input = { name = mission query = spy_missions field = gov.mission_slot row = item }
+            condition = "gov.active && gov.page == 'intelligence' && gov.can_home_priority"
+        }
+        action = {
+            name = government.target_priority_reverse phase = click
+            program = dillen.assembly.government::reverse_target_priority subject = player
+            source_widget = target_priority event_source = widget
+            role = { name = spy_target source = government_target }
+            condition = "gov.active && gov.page == 'intelligence' && gov.can_home_priority"
+        }
+        action = {
+            name = government.row_priority_reverse phase = click
+            program = dillen.assembly.government::reverse_target_priority subject = player
+            list = country_listbox event_source = list
+            role = { name = spy_target query = country_listbox field = id row = item }
+            condition = "gov.active && gov.page == 'intelligence' && gov.can_home_priority"
+        }
+        action = {
+            name = government.row_priority_reverse phase = click
+            program = dillen.assembly.government::reverse_target_priority subject = player
+            list = gov.countries.name_ascending event_source = list
+            role = { name = spy_target query = country_listbox field = id row = item }
+            condition = "gov.active && gov.page == 'intelligence' && gov.can_home_priority"
+        }
+        action = {
+            name = government.row_priority_reverse phase = click
+            program = dillen.assembly.government::reverse_target_priority subject = player
+            list = gov.countries.name_descending event_source = list
+            role = { name = spy_target query = country_listbox field = id row = item }
+            condition = "gov.active && gov.page == 'intelligence' && gov.can_home_priority"
+        }
+        action = {
+            name = government.row_priority_reverse phase = click
+            program = dillen.assembly.government::reverse_target_priority subject = player
+            list = gov.countries.threat_ascending event_source = list
+            role = { name = spy_target query = country_listbox field = id row = item }
+            condition = "gov.active && gov.page == 'intelligence' && gov.can_home_priority"
+        }
+        action = {
+            name = government.row_priority_reverse phase = click
+            program = dillen.assembly.government::reverse_target_priority subject = player
+            list = gov.countries.threat_descending event_source = list
+            role = { name = spy_target query = country_listbox field = id row = item }
+            condition = "gov.active && gov.page == 'intelligence' && gov.can_home_priority"
+        }
+        action = {
+            name = government.row_priority_reverse phase = click
+            program = dillen.assembly.government::reverse_target_priority subject = player
+            list = gov.countries.level_ascending event_source = list
+            role = { name = spy_target query = country_listbox field = id row = item }
+            condition = "gov.active && gov.page == 'intelligence' && gov.can_home_priority"
+        }
+        action = {
+            name = government.row_priority_reverse phase = click
+            program = dillen.assembly.government::reverse_target_priority subject = player
+            list = gov.countries.level_descending event_source = list
+            role = { name = spy_target query = country_listbox field = id row = item }
+            condition = "gov.active && gov.page == 'intelligence' && gov.can_home_priority"
+        }
+        action = {
+            name = government.row_priority_reverse phase = click
+            program = dillen.assembly.government::reverse_target_priority subject = player
+            list = gov.countries.covert_ascending event_source = list
+            role = { name = spy_target query = country_listbox field = id row = item }
+            condition = "gov.active && gov.page == 'intelligence' && gov.can_home_priority"
+        }
+        action = {
+            name = government.row_priority_reverse phase = click
+            program = dillen.assembly.government::reverse_target_priority subject = player
+            list = gov.countries.covert_descending event_source = list
+            role = { name = spy_target query = country_listbox field = id row = item }
+            condition = "gov.active && gov.page == 'intelligence' && gov.can_home_priority"
+        }
+        action = {
+            name = government.row_priority_reverse phase = click
+            program = dillen.assembly.government::reverse_target_priority subject = player
+            list = gov.countries.priority_descending event_source = list
+            role = { name = spy_target query = country_listbox field = id row = item }
+            condition = "gov.active && gov.page == 'intelligence' && gov.can_home_priority"
+        }
+        action = {
+            name = government.spy_mission_reverse phase = click
+            program = dillen.assembly.government::reverse_spy_mission subject = player
+            list = our_spy_missions event_source = list
+            role = { name = spy_target source = player }
+            input = { name = mission query = our_spy_missions field = gov.mission_slot row = item }
+            condition = "gov.active && gov.page == 'intelligence' && gov.can_home_priority"
+        }
+        action = {
+            name = government.spy_mission_reverse phase = click
+            program = dillen.assembly.government::reverse_spy_mission subject = player
+            list = spy_missions event_source = list
+            role = { name = spy_target source = government_target }
+            input = { name = mission query = spy_missions field = gov.mission_slot row = item }
+            condition = "gov.active && gov.page == 'intelligence' && gov.can_home_priority"
+        }
+        action = {
+            name = government.close
+            phase = click
+            local = set_values
+            parameter = { name = set.gov.popup value = "none" }
+            parameter = { name = set.gov.ministers_requested value = "no" }
+            parameter = { name = set.gov.filter value = "all" }
+            parameter = { name = set.gov.filter_key value = "$data:gov.empty" }
+            parameter = { name = set.gov.selected_tag value = "$data:gov.empty" }
+            parameter = { name = set.gov.selected_id value = "$data:gov.empty" }
+            parameter = { name = set.gov.choice_group value = "$data:gov.empty" }
+            parameter = { name = set.gov.choice_post value = "$data:gov.empty" }
+            parameter = { name = set.gov.policy_country value = "$data:gov.empty" }
+            parameter = { name = set.gov.choice_id value = "$data:gov.empty" }
+            parameter = { name = set.gov.choice_title value = "$data:gov.empty" }
+            parameter = { name = set.gov.preview_id value = "$data:gov.empty" }
+            parameter = { name = set.gov.preview_title value = "$data:gov.empty" }
+            parameter = { name = set.gov.sort_key value = "name" }
+            parameter = { name = set.gov.reverse value = "no" }
+            parameter = { name = set.gov.page value = "closed" }
+            condition = "gov.active && (gov.page == 'politics' || gov.page == 'intelligence')"
+        }
+        action = {
+            name = government.back
+            phase = click
+            local = set_values
+            parameter = { name = set.gov.popup value = "none" }
+            parameter = { name = set.gov.preview_id value = "$data:gov.empty" }
+            parameter = { name = set.gov.preview_title value = "$data:gov.empty" }
+            condition = "gov.active && (gov.page == 'politics' && gov.popup != 'none')"
+        }
+        action = { name = government.production phase = click local = set_values parameter = { name = set.gov.ministers_requested value = "no" } condition = "gov.active && (gov.page == 'intelligence' && gov.target)" }
+        action = { name = government.ministers phase = click local = set_values parameter = { name = set.gov.ministers_requested value = "yes" } condition = "gov.active && (gov.page == 'intelligence' && gov.target)" }
+        action = { name = government.all phase = click local = set_values parameter = { name = set.gov.filter value = "all" } parameter = { name = set.gov.filter_key value = "$data:gov.empty" } condition = "gov.active && (gov.page == 'intelligence')" }
+        action = { name = government.majors phase = click local = set_values parameter = { name = set.gov.filter value = "major" } parameter = { name = set.gov.filter_key value = "$data:gov.empty" } condition = "gov.active && (gov.page == 'intelligence')" }
+        action = { name = government.neighbours phase = click local = set_values parameter = { name = set.gov.filter value = "neighbour" } parameter = { name = set.gov.filter_key value = "$data:gov.empty" } condition = "gov.active && (gov.page == 'intelligence')" }
+        action = { name = government.unaligned phase = click local = set_values parameter = { name = set.gov.filter value = "unaligned" } parameter = { name = set.gov.filter_key value = "$data:gov.empty" } condition = "gov.active && (gov.page == 'intelligence')" }
+        action = {
+            name = government.faction
+            phase = click
+            local = set_values
+            list = government.factions
+            parameter = { name = set.gov.filter value = "faction" }
+            parameter = { name = set.gov.filter_key value = "$item:gov.key" }
+            event_source = list
+            condition = "gov.active && (gov.page == 'intelligence')"
+        }
+        action = {
+            name = government.continent
+            phase = click
+            local = set_values
+            list = government.continents
+            parameter = { name = set.gov.filter value = "continent" }
+            parameter = { name = set.gov.filter_key value = "$item:gov.key" }
+            event_source = list
+            condition = "gov.active && (gov.page == 'intelligence')"
+        }
+        action = {
+            name = government.sort
+            phase = click
+            local = set_values
+            parameter = { name = set.gov.sort_key value = "name" }
+            parameter = { name = set.gov.reverse value = "$data:gov.next_reverse" }
+            condition = "gov.active && (gov.page == 'intelligence')"
+        }
+        action = {
+            name = government.sort_threat
+            phase = click
+            local = set_values
+            parameter = { name = set.gov.sort_key value = "threat" }
+            parameter = { name = set.gov.reverse value = "$data:gov.next_reverse" }
+            condition = "gov.active && (gov.page == 'intelligence' && gov.has_threat)"
+        }
+        action = {
+            name = government.sort_level
+            phase = click
+            local = set_values
+            parameter = { name = set.gov.sort_key value = "level" }
+            parameter = { name = set.gov.reverse value = "$data:gov.next_reverse" }
+            condition = "gov.active && (gov.page == 'intelligence')"
+        }
+        action = {
+            name = government.sort_covert
+            phase = click
+            local = set_values
+            parameter = { name = set.gov.sort_key value = "covert" }
+            parameter = { name = set.gov.reverse value = "$data:gov.next_reverse" }
+            condition = "gov.active && (gov.page == 'intelligence')"
+        }
+        action = {
+            name = government.sort_priority
+            phase = click
+            local = set_values
+            parameter = { name = set.gov.sort_key value = "priority" }
+            parameter = { name = set.gov.reverse value = "$data:gov.next_reverse" }
+            condition = "gov.active && (gov.page == 'intelligence')"
+        }
+        action = {
+            name = government.law
+            phase = click
+            local = set_values
+            list = laws_listbox
+            parameter = { name = set.gov.choice_id value = "$list_item_id" }
+            parameter = { name = set.gov.choice_title value = "$item:gov.title" }
+            parameter = { name = set.gov.preview_id value = "$data:gov.empty" }
+            parameter = { name = set.gov.preview_title value = "$data:gov.empty" }
+            parameter = { name = set.gov.choice_group value = "$item:gov.title_key" }
+            parameter = { name = set.gov.choice_post value = "$data:gov.empty" }
+            parameter = { name = set.gov.policy_country value = "$data:gov.empty" }
+            parameter = { name = set.gov.popup value = "law" }
+            event_source = list
+            condition = "gov.active && (gov.page == 'politics' && gov.popup == 'none')"
+        }
+        action = {
+            name = government.law
+            phase = click
+            local = set_values
+            list = gov.laws.ordered
+            parameter = { name = set.gov.choice_id value = "$list_item_id" }
+            parameter = { name = set.gov.choice_title value = "$item:gov.title" }
+            parameter = { name = set.gov.preview_id value = "$data:gov.empty" }
+            parameter = { name = set.gov.preview_title value = "$data:gov.empty" }
+            parameter = { name = set.gov.choice_group value = "$item:gov.title_key" }
+            parameter = { name = set.gov.choice_post value = "$data:gov.empty" }
+            parameter = { name = set.gov.policy_country value = "$data:gov.empty" }
+            parameter = { name = set.gov.popup value = "law" }
+            event_source = list
+            condition = "gov.active && (gov.page == 'politics' && gov.popup == 'none')"
+        }
+        action = {
+            name = government.policy
+            phase = click
+            local = set_values
+            list = policies_listbox
+            parameter = { name = set.gov.choice_id value = "$list_item_id" }
+            parameter = { name = set.gov.choice_title value = "$item:gov.title" }
+            parameter = { name = set.gov.preview_id value = "$data:gov.empty" }
+            parameter = { name = set.gov.preview_title value = "$data:gov.empty" }
+            parameter = { name = set.gov.choice_group value = "$data:gov.empty" }
+            parameter = { name = set.gov.choice_post value = "$data:gov.empty" }
+            parameter = { name = set.gov.policy_country value = "$item:gov.title_key" }
+            parameter = { name = set.gov.popup value = "policy" }
+            event_source = list
+            condition = "gov.active && (gov.page == 'politics' && gov.popup == 'none')"
+        }
+        action = {
+            name = government.policy
+            phase = click
+            local = set_values
+            list = gov.policies.ordered
+            parameter = { name = set.gov.choice_id value = "$list_item_id" }
+            parameter = { name = set.gov.choice_title value = "$item:gov.title" }
+            parameter = { name = set.gov.preview_id value = "$data:gov.empty" }
+            parameter = { name = set.gov.preview_title value = "$data:gov.empty" }
+            parameter = { name = set.gov.choice_group value = "$data:gov.empty" }
+            parameter = { name = set.gov.choice_post value = "$data:gov.empty" }
+            parameter = { name = set.gov.policy_country value = "$item:gov.title_key" }
+            parameter = { name = set.gov.popup value = "policy" }
+            event_source = list
+            condition = "gov.active && (gov.page == 'politics' && gov.popup == 'none')"
+        }
+        action = {
+            name = government.cabinet
+            phase = click
+            local = set_values
+            list = minister_list1
+            parameter = { name = set.gov.choice_id value = "$list_item_id" }
+            parameter = { name = set.gov.choice_title value = "$item:gov.title" }
+            parameter = { name = set.gov.preview_id value = "$data:gov.empty" }
+            parameter = { name = set.gov.preview_title value = "$data:gov.empty" }
+            parameter = { name = set.gov.choice_group value = "$data:gov.empty" }
+            parameter = { name = set.gov.choice_post value = "$item:gov.title_key" }
+            parameter = { name = set.gov.policy_country value = "$data:gov.empty" }
+            parameter = { name = set.gov.popup value = "cabinet" }
+            event_source = list
+            condition = "gov.active && (gov.page == 'politics' && gov.popup == 'none')"
+        }
+        action = {
+            name = government.cabinet
+            phase = click
+            local = set_values
+            list = minister_list2
+            parameter = { name = set.gov.choice_id value = "$list_item_id" }
+            parameter = { name = set.gov.choice_title value = "$item:gov.title" }
+            parameter = { name = set.gov.preview_id value = "$data:gov.empty" }
+            parameter = { name = set.gov.preview_title value = "$data:gov.empty" }
+            parameter = { name = set.gov.choice_group value = "$data:gov.empty" }
+            parameter = { name = set.gov.choice_post value = "$item:gov.title_key" }
+            parameter = { name = set.gov.policy_country value = "$data:gov.empty" }
+            parameter = { name = set.gov.popup value = "cabinet" }
+            event_source = list
+            condition = "gov.active && (gov.page == 'politics' && gov.popup == 'none')"
+        }
+        action = {
+            name = government.cabinet
+            phase = click
+            local = set_values
+            list = gov.ministers.first
+            parameter = { name = set.gov.choice_id value = "$list_item_id" }
+            parameter = { name = set.gov.choice_title value = "$item:gov.title" }
+            parameter = { name = set.gov.preview_id value = "$data:gov.empty" }
+            parameter = { name = set.gov.preview_title value = "$data:gov.empty" }
+            parameter = { name = set.gov.choice_group value = "$data:gov.empty" }
+            parameter = { name = set.gov.choice_post value = "$item:gov.title_key" }
+            parameter = { name = set.gov.policy_country value = "$data:gov.empty" }
+            parameter = { name = set.gov.popup value = "cabinet" }
+            event_source = list
+            condition = "gov.active && (gov.page == 'politics' && gov.popup == 'none')"
+        }
+        action = {
+            name = government.cabinet
+            phase = click
+            local = set_values
+            list = gov.ministers.second
+            parameter = { name = set.gov.choice_id value = "$list_item_id" }
+            parameter = { name = set.gov.choice_title value = "$item:gov.title" }
+            parameter = { name = set.gov.preview_id value = "$data:gov.empty" }
+            parameter = { name = set.gov.preview_title value = "$data:gov.empty" }
+            parameter = { name = set.gov.choice_group value = "$data:gov.empty" }
+            parameter = { name = set.gov.choice_post value = "$item:gov.title_key" }
+            parameter = { name = set.gov.policy_country value = "$data:gov.empty" }
+            parameter = { name = set.gov.popup value = "cabinet" }
+            event_source = list
+            condition = "gov.active && (gov.page == 'politics' && gov.popup == 'none')"
+        }
+        action = {
+            name = government.adopt_law
+            phase = click
+            program = dillen.assembly.law::adopt
+            subject = player
+            list = law_list
+            input = { name = request query = law_list field = request row = item }
+            event_source = list
+            condition = "gov.active && (gov.page == 'politics' && gov.popup == 'law')"
+        }
+        action = {
+            name = government.inspect_option
+            phase = click
+            local = set_values
+            list = policy_list
+            parameter = { name = set.gov.preview_id value = "$list_item_id" }
+            parameter = { name = set.gov.preview_title value = "$item:gov.name" }
+            event_source = list
+            condition = "gov.active && (gov.page == 'politics' && gov.popup == 'policy')"
+        }
+        action = {
+            name = government.adopt_law
+            phase = click
+            program = dillen.assembly.law::adopt
+            subject = player
+            list = gov.law_candidates.ordered
+            input = { name = request query = law_list field = request row = item }
+            event_source = list
+            condition = "gov.active && (gov.page == 'politics' && gov.popup == 'law')"
+        }
+        action = {
+            name = government.inspect_option
+            phase = click
+            local = set_values
+            list = gov.policy_candidates.ordered
+            parameter = { name = set.gov.preview_id value = "$list_item_id" }
+            parameter = { name = set.gov.preview_title value = "$item:gov.name" }
+            event_source = list
+            condition = "gov.active && (gov.page == 'politics' && gov.popup == 'policy')"
+        }
+        action = {
+            name = government.country
+            phase = click
+            local = set_values
+            list = country_listbox
+            parameter = { name = set.gov.selected_id value = "$list_item_id" }
+            parameter = { name = set.gov.selected_tag value = "$item:gov.tag" }
+            parameter = { name = set.gov.ministers_requested value = "no" }
+            event_source = list
+            condition = "gov.active && (gov.page == 'intelligence')"
+        }
+        action = {
+            name = government.country
+            phase = click
+            local = set_values
+            list = gov.countries.name_ascending
+            parameter = { name = set.gov.selected_id value = "$list_item_id" }
+            parameter = { name = set.gov.selected_tag value = "$item:gov.tag" }
+            parameter = { name = set.gov.ministers_requested value = "no" }
+            event_source = list
+            condition = "gov.active && (gov.page == 'intelligence')"
+        }
+        action = {
+            name = government.country
+            phase = click
+            local = set_values
+            list = gov.countries.name_descending
+            parameter = { name = set.gov.selected_id value = "$list_item_id" }
+            parameter = { name = set.gov.selected_tag value = "$item:gov.tag" }
+            parameter = { name = set.gov.ministers_requested value = "no" }
+            event_source = list
+            condition = "gov.active && (gov.page == 'intelligence')"
+        }
+        action = {
+            name = government.country
+            phase = click
+            local = set_values
+            list = gov.countries.threat_ascending
+            parameter = { name = set.gov.selected_id value = "$list_item_id" }
+            parameter = { name = set.gov.selected_tag value = "$item:gov.tag" }
+            parameter = { name = set.gov.ministers_requested value = "no" }
+            event_source = list
+            condition = "gov.active && (gov.page == 'intelligence')"
+        }
+        action = {
+            name = government.country
+            phase = click
+            local = set_values
+            list = gov.countries.threat_descending
+            parameter = { name = set.gov.selected_id value = "$list_item_id" }
+            parameter = { name = set.gov.selected_tag value = "$item:gov.tag" }
+            parameter = { name = set.gov.ministers_requested value = "no" }
+            event_source = list
+            condition = "gov.active && (gov.page == 'intelligence')"
+        }
+        action = {
+            name = government.country
+            phase = click
+            local = set_values
+            list = gov.countries.level_ascending
+            parameter = { name = set.gov.selected_id value = "$list_item_id" }
+            parameter = { name = set.gov.selected_tag value = "$item:gov.tag" }
+            parameter = { name = set.gov.ministers_requested value = "no" }
+            event_source = list
+            condition = "gov.active && (gov.page == 'intelligence')"
+        }
+        action = {
+            name = government.country
+            phase = click
+            local = set_values
+            list = gov.countries.level_descending
+            parameter = { name = set.gov.selected_id value = "$list_item_id" }
+            parameter = { name = set.gov.selected_tag value = "$item:gov.tag" }
+            parameter = { name = set.gov.ministers_requested value = "no" }
+            event_source = list
+            condition = "gov.active && (gov.page == 'intelligence')"
+        }
+        action = {
+            name = government.country
+            phase = click
+            local = set_values
+            list = gov.countries.covert_ascending
+            parameter = { name = set.gov.selected_id value = "$list_item_id" }
+            parameter = { name = set.gov.selected_tag value = "$item:gov.tag" }
+            parameter = { name = set.gov.ministers_requested value = "no" }
+            event_source = list
+            condition = "gov.active && (gov.page == 'intelligence')"
+        }
+        action = {
+            name = government.country
+            phase = click
+            local = set_values
+            list = gov.countries.covert_descending
+            parameter = { name = set.gov.selected_id value = "$list_item_id" }
+            parameter = { name = set.gov.selected_tag value = "$item:gov.tag" }
+            parameter = { name = set.gov.ministers_requested value = "no" }
+            event_source = list
+            condition = "gov.active && (gov.page == 'intelligence')"
+        }
+        action = {
+            name = government.country
+            phase = click
+            local = set_values
+            list = gov.countries.priority_descending
+            parameter = { name = set.gov.selected_id value = "$list_item_id" }
+            parameter = { name = set.gov.selected_tag value = "$item:gov.tag" }
+            parameter = { name = set.gov.ministers_requested value = "no" }
+            event_source = list
+            condition = "gov.active && (gov.page == 'intelligence')"
+        }
+    }
+}

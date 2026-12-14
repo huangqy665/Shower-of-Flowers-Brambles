@@ -1,0 +1,40 @@
+guiData = {
+    value = { name = gov.page type = string value = closed }
+    value = { name = gov.popup type = string value = none }
+    value = { name = gov.ministers_requested type = bool value = no }
+    value = { name = gov.filter type = string value = all }
+    value = { name = gov.filter_key type = string value = "" }
+    value = { name = gov.selected_tag type = string value = "" }
+    value = { name = gov.selected_id type = string value = "" }
+    value = { name = gov.choice_group type = string value = "" }
+    value = { name = gov.choice_post type = string value = "" }
+    value = { name = gov.policy_country type = string value = "" }
+    value = { name = gov.choice_id type = string value = "" }
+    value = { name = gov.choice_title type = string value = "" }
+    value = { name = gov.preview_id type = string value = "" }
+    value = { name = gov.preview_title type = string value = "" }
+    value = { name = gov.sort_key type = string value = name }
+    value = { name = gov.reverse type = bool value = no }
+}
+guiBindings = {
+    windowBinding = {
+        name = country_politics
+        widgetBinding = { name = mobilize tooltipSource = gov.mobilize_tip }
+        widgetBinding = { name = demobilize tooltipSource = gov.demobilize_tip }
+        widgetBinding = { name = create_puppet tooltipSource = gov.release_tip }
+        widgetBinding = { name = liberate_country tooltipSource = gov.liberate_tip }
+        widgetBinding = { name = select_list path = puppet_select/select_list enabledWhen = "app.command && gov.popup == 'release' && gov.release_count > 0" }
+        widgetBinding = { name = select_list path = liberate_select/select_list enabledWhen = "app.command && gov.popup == 'liberate' && gov.liberate_count > 0" }
+    }
+    windowBinding = {
+        name = puppet_entry
+        widgetBinding = { name = provinces textSource = item.gov.provinces localized = no }
+        widgetBinding = { name = vassal_selection_button enabledWhen = "app.command && gov.popup == 'release' && gov.release_count > 0" tooltipSource = item.gov.held_total }
+        widgetBinding = { name = name enabledWhen = "app.command && gov.popup == 'release' && gov.release_count > 0" tooltipSource = item.gov.held_total }
+    }
+    windowBinding = {
+        name = liberate_entry
+        widgetBinding = { name = selection_button enabledWhen = "app.command && gov.popup == 'liberate' && gov.liberate_count > 0" }
+        widgetBinding = { name = name enabledWhen = "app.command && gov.popup == 'liberate' && gov.liberate_count > 0" }
+    }
+}

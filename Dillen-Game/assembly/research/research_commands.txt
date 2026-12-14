@@ -1,0 +1,8 @@
+command = { id = set_leadership trigger = { may_manage = yes } effect = { submit_leadership = yes } }
+command = { id = queue_research trigger = { may_manage = yes } effect = { start_research = yes } }
+command = { id = toggle_research trigger = { may_manage = yes } effect = { toggle_research = yes } }
+command = { id = cancel_research trigger = { may_manage = yes } effect = { cancel_research = yes } }
+command = { id = research_first trigger = { may_manage = yes } effect = { reorder_research = first } }
+command = { id = research_up trigger = { may_manage = yes } effect = { reorder_research = up } }
+command = { id = research_down trigger = { may_manage = yes } effect = { reorder_research = down } }
+command = { id = research_last trigger = { may_manage = yes } effect = { reorder_research = last } }

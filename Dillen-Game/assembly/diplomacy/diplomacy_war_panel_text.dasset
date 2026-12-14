@@ -1,0 +1,10 @@
+presentation_asset = {
+    name = dillen.assembly.diplomacy.war_panel_text
+    kind = gui_text_binding
+    content = {
+        text = { name = war_panel.label list = diplomacy.war_panel.goals key_source = war_choice.title_key }
+        text = { name = war_panel.label list = diplomacy.war_panel.enemies key_source = war_choice.title_key }
+        text = { name = war_panel.agree key = PW_I_DO }
+        text = { name = war_panel.decline key = PW_RUN_AWAY }
+    }
+}

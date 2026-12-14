@@ -1,0 +1,49 @@
+presentation_asset = {
+    name = dillen.assembly.statistics.audit_raw_text
+    kind = gui_text_binding
+    content = {
+        format = { name = "entity_name" list = "statistics.audit.country_raw" source = "text_selector" prefix = "entity:" suffix_source = "id"
+            variant = { condition = "yes" text = "" }
+        }
+        format = { name = "identity_name" list = "statistics.audit.country_raw" source = "identity_known" prefix_source = "identity" suffix_source = "entity_name"
+            variant = { condition = "identity_known == 1" suffix = "" text = "" }
+            variant = { condition = "yes" prefix = "" text = "" }
+        }
+        format = { name = "origin_line_text" list = "statistics.audit.country_raw" source = "origin_line" precision = 0 prefix = ":"
+            variant = { condition = "origin_line_known == 0" prefix = "" text = "" }
+        }
+        format = { name = "origin_status_prefix" list = "statistics.audit.country_raw" source = "text_selector" prefix = " [capital=" suffix_source = "origin_status"
+            variant = { condition = "yes" text = "" }
+        }
+        format = { name = "origin_status_text" list = "statistics.audit.country_raw" source = "text_selector" prefix_source = "origin_status_prefix" suffix = "]"
+            variant = { condition = "yes" text = "" }
+        }
+        join = { name = "origin_text" list = "statistics.audit.country_raw" separator = ""
+            part = { source = "origin_path" }
+            part = { source = "origin_line_text" }
+            part = { source = "origin_status_text" }
+        }
+        format = { name = "entity_name" list = "statistics.audit.province_raw" source = "text_selector" prefix = "entity:" suffix_source = "id"
+            variant = { condition = "yes" text = "" }
+        }
+        format = { name = "identity_number" list = "statistics.audit.province_raw" source = "identity" precision = 0 }
+        format = { name = "identity_name" list = "statistics.audit.province_raw" source = "identity_known" prefix_source = "identity_number" suffix_source = "entity_name"
+            variant = { condition = "identity_known == 1" suffix = "" text = "" }
+            variant = { condition = "yes" prefix = "" text = "" }
+        }
+        format = { name = "origin_line_text" list = "statistics.audit.province_raw" source = "origin_line" precision = 0 prefix = ":"
+            variant = { condition = "origin_line_known == 0" prefix = "" text = "" }
+        }
+        format = { name = "origin_status_prefix" list = "statistics.audit.province_raw" source = "text_selector" prefix = " [owner=" suffix_source = "origin_status"
+            variant = { condition = "yes" text = "" }
+        }
+        format = { name = "origin_status_text" list = "statistics.audit.province_raw" source = "text_selector" prefix_source = "origin_status_prefix" suffix = "]"
+            variant = { condition = "yes" text = "" }
+        }
+        join = { name = "origin_text" list = "statistics.audit.province_raw" separator = ""
+            part = { source = "origin_path" }
+            part = { source = "origin_line_text" }
+            part = { source = "origin_status_text" }
+        }
+    }
+}

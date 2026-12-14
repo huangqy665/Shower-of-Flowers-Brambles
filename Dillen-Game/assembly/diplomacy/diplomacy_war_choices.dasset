@@ -1,0 +1,377 @@
+presentation_asset = {
+    name = dillen.assembly.diplomacy.war_choices
+    kind = gui_query_binding
+    properties = { subject_role = player }
+    queries = {
+        query = {
+            name = diplomacy.choices.declare_war.aquire_all_cores subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            context_input = { name = selected_country_available kind = boolean }
+            context_role = { name = recipient reference_kind = entity reference_type = dillen.country minimum_count = 1 maximum_count = 1 }
+            scopes = { scope = { root = subject name = subject }  scope = { root = current where = { compare = { left = { input = selected_country_available } op = eq right = yes } } } scope = { root = static_definition_type definition_type = dillen.cb_type.definition name = goal where = { and = { predicate = { compare = { left = { field = { source = static_definition name = source_key context = goal } } op = eq right = aquire_all_cores } } predicate = { compare = { left = { context_condition = { namespace = dillen.diplomacy.war_actions identity = choices predicate = aquire_all_cores subject = { scope_value = subject } roles = { recipient = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } } } } op = eq right = yes } } } } } }
+            expression = { object = {
+    field = { name = choice value = aquire_all_cores }
+    field = { name = war_choice.title_key value = aquire_all_cores }
+    field = { name = war_choice.selectable value = { context_condition = { namespace = dillen.assembly.diplomacy identity = declare_war_aquire_all_cores predicate = trigger subject = { scope_value = subject } roles = { recipient = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } } } } }
+    field = { name = design value = { scope_value = goal } }
+    field = { name = war_choice.frame value = { field = { source = static_definition name = sprite_index context = goal } } }
+} }
+        }
+        query = {
+            name = diplomacy.choices.declare_war.barbarossa_war_goal subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            context_input = { name = selected_country_available kind = boolean }
+            context_role = { name = recipient reference_kind = entity reference_type = dillen.country minimum_count = 1 maximum_count = 1 }
+            scopes = { scope = { root = subject name = subject }  scope = { root = current where = { compare = { left = { input = selected_country_available } op = eq right = yes } } } scope = { root = static_definition_type definition_type = dillen.cb_type.definition name = goal where = { and = { predicate = { compare = { left = { field = { source = static_definition name = source_key context = goal } } op = eq right = barbarossa_war_goal } } predicate = { compare = { left = { context_condition = { namespace = dillen.diplomacy.war_actions identity = choices predicate = barbarossa_war_goal subject = { scope_value = subject } roles = { recipient = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } } } } op = eq right = yes } } } } } }
+            expression = { object = {
+    field = { name = choice value = barbarossa_war_goal }
+    field = { name = war_choice.title_key value = barbarossa_war_goal }
+    field = { name = war_choice.selectable value = { context_condition = { namespace = dillen.assembly.diplomacy identity = declare_war_barbarossa_war_goal predicate = trigger subject = { scope_value = subject } roles = { recipient = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } } } } }
+    field = { name = design value = { scope_value = goal } }
+    field = { name = war_choice.frame value = { field = { source = static_definition name = sprite_index context = goal } } }
+} }
+        }
+        query = {
+            name = diplomacy.choices.declare_war.china_war_goal subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            context_input = { name = selected_country_available kind = boolean }
+            context_role = { name = recipient reference_kind = entity reference_type = dillen.country minimum_count = 1 maximum_count = 1 }
+            scopes = { scope = { root = subject name = subject }  scope = { root = current where = { compare = { left = { input = selected_country_available } op = eq right = yes } } } scope = { root = static_definition_type definition_type = dillen.cb_type.definition name = goal where = { and = { predicate = { compare = { left = { field = { source = static_definition name = source_key context = goal } } op = eq right = china_war_goal } } predicate = { compare = { left = { context_condition = { namespace = dillen.diplomacy.war_actions identity = choices predicate = china_war_goal subject = { scope_value = subject } roles = { recipient = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } } } } op = eq right = yes } } } } } }
+            expression = { object = {
+    field = { name = choice value = china_war_goal }
+    field = { name = war_choice.title_key value = china_war_goal }
+    field = { name = war_choice.selectable value = { context_condition = { namespace = dillen.assembly.diplomacy identity = declare_war_china_war_goal predicate = trigger subject = { scope_value = subject } roles = { recipient = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } } } } }
+    field = { name = design value = { scope_value = goal } }
+    field = { name = war_choice.frame value = { field = { source = static_definition name = sprite_index context = goal } } }
+} }
+        }
+        query = {
+            name = diplomacy.choices.declare_war.restore_france subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            context_input = { name = selected_country_available kind = boolean }
+            context_role = { name = recipient reference_kind = entity reference_type = dillen.country minimum_count = 1 maximum_count = 1 }
+            scopes = { scope = { root = subject name = subject }  scope = { root = current where = { compare = { left = { input = selected_country_available } op = eq right = yes } } } scope = { root = static_definition_type definition_type = dillen.cb_type.definition name = goal where = { and = { predicate = { compare = { left = { field = { source = static_definition name = source_key context = goal } } op = eq right = restore_france } } predicate = { compare = { left = { context_condition = { namespace = dillen.diplomacy.war_actions identity = choices predicate = restore_france subject = { scope_value = subject } roles = { recipient = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } } } } op = eq right = yes } } } } } }
+            expression = { object = {
+    field = { name = choice value = restore_france }
+    field = { name = war_choice.title_key value = restore_france }
+    field = { name = war_choice.selectable value = { context_condition = { namespace = dillen.assembly.diplomacy identity = declare_war_restore_france predicate = trigger subject = { scope_value = subject } roles = { recipient = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } } } } }
+    field = { name = design value = { scope_value = goal } }
+    field = { name = war_choice.frame value = { field = { source = static_definition name = sprite_index context = goal } } }
+} }
+        }
+        query = {
+            name = diplomacy.choices.declare_war.conquer subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            context_input = { name = selected_country_available kind = boolean }
+            context_role = { name = recipient reference_kind = entity reference_type = dillen.country minimum_count = 1 maximum_count = 1 }
+            scopes = { scope = { root = subject name = subject }  scope = { root = current where = { compare = { left = { input = selected_country_available } op = eq right = yes } } } scope = { root = static_definition_type definition_type = dillen.cb_type.definition name = goal where = { and = { predicate = { compare = { left = { field = { source = static_definition name = source_key context = goal } } op = eq right = conquer } } predicate = { compare = { left = { context_condition = { namespace = dillen.diplomacy.war_actions identity = choices predicate = conquer subject = { scope_value = subject } roles = { recipient = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } } } } op = eq right = yes } } } } } }
+            expression = { object = {
+    field = { name = choice value = conquer }
+    field = { name = war_choice.title_key value = conquer }
+    field = { name = war_choice.selectable value = { context_condition = { namespace = dillen.assembly.diplomacy identity = declare_war_conquer predicate = trigger subject = { scope_value = subject } roles = { recipient = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } } } } }
+    field = { name = design value = { scope_value = goal } }
+    field = { name = war_choice.frame value = { field = { source = static_definition name = sprite_index context = goal } } }
+} }
+        }
+        query = {
+            name = diplomacy.choices.declare_limited_war.aquire_all_cores subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            context_input = { name = selected_country_available kind = boolean }
+            context_role = { name = recipient reference_kind = entity reference_type = dillen.country minimum_count = 1 maximum_count = 1 }
+            scopes = { scope = { root = subject name = subject }  scope = { root = current where = { compare = { left = { input = selected_country_available } op = eq right = yes } } } scope = { root = static_definition_type definition_type = dillen.cb_type.definition name = goal where = { and = { predicate = { compare = { left = { field = { source = static_definition name = source_key context = goal } } op = eq right = aquire_all_cores } } predicate = { compare = { left = { context_condition = { namespace = dillen.diplomacy.war_actions identity = choices predicate = aquire_all_cores subject = { scope_value = subject } roles = { recipient = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } } } } op = eq right = yes } } } } } }
+            expression = { object = {
+    field = { name = choice value = aquire_all_cores }
+    field = { name = war_choice.title_key value = aquire_all_cores }
+    field = { name = war_choice.selectable value = { context_condition = { namespace = dillen.assembly.diplomacy identity = declare_limited_war_aquire_all_cores predicate = trigger subject = { scope_value = subject } roles = { recipient = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } } } } }
+    field = { name = design value = { scope_value = goal } }
+    field = { name = war_choice.frame value = { field = { source = static_definition name = sprite_index context = goal } } }
+} }
+        }
+        query = {
+            name = diplomacy.choices.declare_limited_war.barbarossa_war_goal subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            context_input = { name = selected_country_available kind = boolean }
+            context_role = { name = recipient reference_kind = entity reference_type = dillen.country minimum_count = 1 maximum_count = 1 }
+            scopes = { scope = { root = subject name = subject }  scope = { root = current where = { compare = { left = { input = selected_country_available } op = eq right = yes } } } scope = { root = static_definition_type definition_type = dillen.cb_type.definition name = goal where = { and = { predicate = { compare = { left = { field = { source = static_definition name = source_key context = goal } } op = eq right = barbarossa_war_goal } } predicate = { compare = { left = { context_condition = { namespace = dillen.diplomacy.war_actions identity = choices predicate = barbarossa_war_goal subject = { scope_value = subject } roles = { recipient = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } } } } op = eq right = yes } } } } } }
+            expression = { object = {
+    field = { name = choice value = barbarossa_war_goal }
+    field = { name = war_choice.title_key value = barbarossa_war_goal }
+    field = { name = war_choice.selectable value = { context_condition = { namespace = dillen.assembly.diplomacy identity = declare_limited_war_barbarossa_war_goal predicate = trigger subject = { scope_value = subject } roles = { recipient = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } } } } }
+    field = { name = design value = { scope_value = goal } }
+    field = { name = war_choice.frame value = { field = { source = static_definition name = sprite_index context = goal } } }
+} }
+        }
+        query = {
+            name = diplomacy.choices.declare_limited_war.china_war_goal subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            context_input = { name = selected_country_available kind = boolean }
+            context_role = { name = recipient reference_kind = entity reference_type = dillen.country minimum_count = 1 maximum_count = 1 }
+            scopes = { scope = { root = subject name = subject }  scope = { root = current where = { compare = { left = { input = selected_country_available } op = eq right = yes } } } scope = { root = static_definition_type definition_type = dillen.cb_type.definition name = goal where = { and = { predicate = { compare = { left = { field = { source = static_definition name = source_key context = goal } } op = eq right = china_war_goal } } predicate = { compare = { left = { context_condition = { namespace = dillen.diplomacy.war_actions identity = choices predicate = china_war_goal subject = { scope_value = subject } roles = { recipient = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } } } } op = eq right = yes } } } } } }
+            expression = { object = {
+    field = { name = choice value = china_war_goal }
+    field = { name = war_choice.title_key value = china_war_goal }
+    field = { name = war_choice.selectable value = { context_condition = { namespace = dillen.assembly.diplomacy identity = declare_limited_war_china_war_goal predicate = trigger subject = { scope_value = subject } roles = { recipient = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } } } } }
+    field = { name = design value = { scope_value = goal } }
+    field = { name = war_choice.frame value = { field = { source = static_definition name = sprite_index context = goal } } }
+} }
+        }
+        query = {
+            name = diplomacy.choices.declare_limited_war.restore_france subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            context_input = { name = selected_country_available kind = boolean }
+            context_role = { name = recipient reference_kind = entity reference_type = dillen.country minimum_count = 1 maximum_count = 1 }
+            scopes = { scope = { root = subject name = subject }  scope = { root = current where = { compare = { left = { input = selected_country_available } op = eq right = yes } } } scope = { root = static_definition_type definition_type = dillen.cb_type.definition name = goal where = { and = { predicate = { compare = { left = { field = { source = static_definition name = source_key context = goal } } op = eq right = restore_france } } predicate = { compare = { left = { context_condition = { namespace = dillen.diplomacy.war_actions identity = choices predicate = restore_france subject = { scope_value = subject } roles = { recipient = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } } } } op = eq right = yes } } } } } }
+            expression = { object = {
+    field = { name = choice value = restore_france }
+    field = { name = war_choice.title_key value = restore_france }
+    field = { name = war_choice.selectable value = { context_condition = { namespace = dillen.assembly.diplomacy identity = declare_limited_war_restore_france predicate = trigger subject = { scope_value = subject } roles = { recipient = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } } } } }
+    field = { name = design value = { scope_value = goal } }
+    field = { name = war_choice.frame value = { field = { source = static_definition name = sprite_index context = goal } } }
+} }
+        }
+        query = {
+            name = diplomacy.choices.declare_limited_war.conquer subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            context_input = { name = selected_country_available kind = boolean }
+            context_role = { name = recipient reference_kind = entity reference_type = dillen.country minimum_count = 1 maximum_count = 1 }
+            scopes = { scope = { root = subject name = subject }  scope = { root = current where = { compare = { left = { input = selected_country_available } op = eq right = yes } } } scope = { root = static_definition_type definition_type = dillen.cb_type.definition name = goal where = { and = { predicate = { compare = { left = { field = { source = static_definition name = source_key context = goal } } op = eq right = conquer } } predicate = { compare = { left = { context_condition = { namespace = dillen.diplomacy.war_actions identity = choices predicate = conquer subject = { scope_value = subject } roles = { recipient = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } } } } op = eq right = yes } } } } } }
+            expression = { object = {
+    field = { name = choice value = conquer }
+    field = { name = war_choice.title_key value = conquer }
+    field = { name = war_choice.selectable value = { context_condition = { namespace = dillen.assembly.diplomacy identity = declare_limited_war_conquer predicate = trigger subject = { scope_value = subject } roles = { recipient = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } } } } }
+    field = { name = design value = { scope_value = goal } }
+    field = { name = war_choice.frame value = { field = { source = static_definition name = sprite_index context = goal } } }
+} }
+        }
+        query = {
+            name = diplomacy.choices.add_selected_goal.aquire_all_cores subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            context_input = { name = selected_country_available kind = boolean }
+            context_role = { name = recipient reference_kind = entity reference_type = dillen.country minimum_count = 1 maximum_count = 1 }
+            scopes = { scope = { root = subject name = subject }  scope = { root = current where = { compare = { left = { input = selected_country_available } op = eq right = yes } } } scope = { root = entity_type type = dillen.war name = war where = { or = { predicate = { and = { predicate = { exists = { scope = { root = named context = war steps = { relation = { type = dillen.war.attacker direction = outgoing } } name = member } predicate = { compare = { left = { scope_value = member } op = eq right = { scope_value = subject } } } } } predicate = { exists = { scope = { root = named context = war steps = { relation = { type = dillen.war.defender direction = outgoing } } name = member } predicate = { compare = { left = { scope_value = member } op = eq right = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } } } } } } } predicate = { and = { predicate = { exists = { scope = { root = named context = war steps = { relation = { type = dillen.war.defender direction = outgoing } } name = member } predicate = { compare = { left = { scope_value = member } op = eq right = { scope_value = subject } } } } } predicate = { exists = { scope = { root = named context = war steps = { relation = { type = dillen.war.attacker direction = outgoing } } name = member } predicate = { compare = { left = { scope_value = member } op = eq right = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } } } } } } } } } } }
+            expression = { object = {
+    field = { name = choice value = aquire_all_cores }
+    field = { name = war_choice.title_key value = aquire_all_cores }
+    field = { name = war_choice.selectable value = { context_condition = { namespace = dillen.assembly.diplomacy identity = add_selected_goal_aquire_all_cores predicate = trigger subject = { scope_value = subject } roles = { recipient = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } war = { scope_value = war } } } } }
+    field = { name = war value = { scope_value = war } }
+} }
+        }
+        query = {
+            name = diplomacy.choices.add_selected_goal.barbarossa_war_goal subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            context_input = { name = selected_country_available kind = boolean }
+            context_role = { name = recipient reference_kind = entity reference_type = dillen.country minimum_count = 1 maximum_count = 1 }
+            scopes = { scope = { root = subject name = subject }  scope = { root = current where = { compare = { left = { input = selected_country_available } op = eq right = yes } } } scope = { root = entity_type type = dillen.war name = war where = { or = { predicate = { and = { predicate = { exists = { scope = { root = named context = war steps = { relation = { type = dillen.war.attacker direction = outgoing } } name = member } predicate = { compare = { left = { scope_value = member } op = eq right = { scope_value = subject } } } } } predicate = { exists = { scope = { root = named context = war steps = { relation = { type = dillen.war.defender direction = outgoing } } name = member } predicate = { compare = { left = { scope_value = member } op = eq right = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } } } } } } } predicate = { and = { predicate = { exists = { scope = { root = named context = war steps = { relation = { type = dillen.war.defender direction = outgoing } } name = member } predicate = { compare = { left = { scope_value = member } op = eq right = { scope_value = subject } } } } } predicate = { exists = { scope = { root = named context = war steps = { relation = { type = dillen.war.attacker direction = outgoing } } name = member } predicate = { compare = { left = { scope_value = member } op = eq right = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } } } } } } } } } } }
+            expression = { object = {
+    field = { name = choice value = barbarossa_war_goal }
+    field = { name = war_choice.title_key value = barbarossa_war_goal }
+    field = { name = war_choice.selectable value = { context_condition = { namespace = dillen.assembly.diplomacy identity = add_selected_goal_barbarossa_war_goal predicate = trigger subject = { scope_value = subject } roles = { recipient = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } war = { scope_value = war } } } } }
+    field = { name = war value = { scope_value = war } }
+} }
+        }
+        query = {
+            name = diplomacy.choices.add_selected_goal.china_war_goal subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            context_input = { name = selected_country_available kind = boolean }
+            context_role = { name = recipient reference_kind = entity reference_type = dillen.country minimum_count = 1 maximum_count = 1 }
+            scopes = { scope = { root = subject name = subject }  scope = { root = current where = { compare = { left = { input = selected_country_available } op = eq right = yes } } } scope = { root = entity_type type = dillen.war name = war where = { or = { predicate = { and = { predicate = { exists = { scope = { root = named context = war steps = { relation = { type = dillen.war.attacker direction = outgoing } } name = member } predicate = { compare = { left = { scope_value = member } op = eq right = { scope_value = subject } } } } } predicate = { exists = { scope = { root = named context = war steps = { relation = { type = dillen.war.defender direction = outgoing } } name = member } predicate = { compare = { left = { scope_value = member } op = eq right = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } } } } } } } predicate = { and = { predicate = { exists = { scope = { root = named context = war steps = { relation = { type = dillen.war.defender direction = outgoing } } name = member } predicate = { compare = { left = { scope_value = member } op = eq right = { scope_value = subject } } } } } predicate = { exists = { scope = { root = named context = war steps = { relation = { type = dillen.war.attacker direction = outgoing } } name = member } predicate = { compare = { left = { scope_value = member } op = eq right = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } } } } } } } } } } }
+            expression = { object = {
+    field = { name = choice value = china_war_goal }
+    field = { name = war_choice.title_key value = china_war_goal }
+    field = { name = war_choice.selectable value = { context_condition = { namespace = dillen.assembly.diplomacy identity = add_selected_goal_china_war_goal predicate = trigger subject = { scope_value = subject } roles = { recipient = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } war = { scope_value = war } } } } }
+    field = { name = war value = { scope_value = war } }
+} }
+        }
+        query = {
+            name = diplomacy.choices.add_selected_goal.restore_france subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            context_input = { name = selected_country_available kind = boolean }
+            context_role = { name = recipient reference_kind = entity reference_type = dillen.country minimum_count = 1 maximum_count = 1 }
+            scopes = { scope = { root = subject name = subject }  scope = { root = current where = { compare = { left = { input = selected_country_available } op = eq right = yes } } } scope = { root = entity_type type = dillen.war name = war where = { or = { predicate = { and = { predicate = { exists = { scope = { root = named context = war steps = { relation = { type = dillen.war.attacker direction = outgoing } } name = member } predicate = { compare = { left = { scope_value = member } op = eq right = { scope_value = subject } } } } } predicate = { exists = { scope = { root = named context = war steps = { relation = { type = dillen.war.defender direction = outgoing } } name = member } predicate = { compare = { left = { scope_value = member } op = eq right = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } } } } } } } predicate = { and = { predicate = { exists = { scope = { root = named context = war steps = { relation = { type = dillen.war.defender direction = outgoing } } name = member } predicate = { compare = { left = { scope_value = member } op = eq right = { scope_value = subject } } } } } predicate = { exists = { scope = { root = named context = war steps = { relation = { type = dillen.war.attacker direction = outgoing } } name = member } predicate = { compare = { left = { scope_value = member } op = eq right = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } } } } } } } } } } }
+            expression = { object = {
+    field = { name = choice value = restore_france }
+    field = { name = war_choice.title_key value = restore_france }
+    field = { name = war_choice.selectable value = { context_condition = { namespace = dillen.assembly.diplomacy identity = add_selected_goal_restore_france predicate = trigger subject = { scope_value = subject } roles = { recipient = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } war = { scope_value = war } } } } }
+    field = { name = war value = { scope_value = war } }
+} }
+        }
+        query = {
+            name = diplomacy.choices.add_selected_goal.conquer subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            context_input = { name = selected_country_available kind = boolean }
+            context_role = { name = recipient reference_kind = entity reference_type = dillen.country minimum_count = 1 maximum_count = 1 }
+            scopes = { scope = { root = subject name = subject }  scope = { root = current where = { compare = { left = { input = selected_country_available } op = eq right = yes } } } scope = { root = entity_type type = dillen.war name = war where = { or = { predicate = { and = { predicate = { exists = { scope = { root = named context = war steps = { relation = { type = dillen.war.attacker direction = outgoing } } name = member } predicate = { compare = { left = { scope_value = member } op = eq right = { scope_value = subject } } } } } predicate = { exists = { scope = { root = named context = war steps = { relation = { type = dillen.war.defender direction = outgoing } } name = member } predicate = { compare = { left = { scope_value = member } op = eq right = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } } } } } } } predicate = { and = { predicate = { exists = { scope = { root = named context = war steps = { relation = { type = dillen.war.defender direction = outgoing } } name = member } predicate = { compare = { left = { scope_value = member } op = eq right = { scope_value = subject } } } } } predicate = { exists = { scope = { root = named context = war steps = { relation = { type = dillen.war.attacker direction = outgoing } } name = member } predicate = { compare = { left = { scope_value = member } op = eq right = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } } } } } } } } } } }
+            expression = { object = {
+    field = { name = choice value = conquer }
+    field = { name = war_choice.title_key value = conquer }
+    field = { name = war_choice.selectable value = { context_condition = { namespace = dillen.assembly.diplomacy identity = add_selected_goal_conquer predicate = trigger subject = { scope_value = subject } roles = { recipient = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } war = { scope_value = war } } } } }
+    field = { name = war value = { scope_value = war } }
+} }
+        }
+        query = {
+            name = diplomacy.white_peace.proposals subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            context_input = { name = selected_country_available kind = boolean }
+            context_role = { name = recipient reference_kind = entity reference_type = dillen.country minimum_count = 1 maximum_count = 1 }
+            scopes = { scope = { root = subject name = subject }  scope = { root = current where = { compare = { left = { input = selected_country_available } op = eq right = yes } } } scope = { root = entity_type type = dillen.war name = war where = { and = { predicate = { or = { predicate = { and = { predicate = { exists = { scope = { root = named context = war steps = { relation = { type = dillen.war.attacker direction = outgoing } } name = member } predicate = { compare = { left = { scope_value = member } op = eq right = { scope_value = subject } } } } } predicate = { exists = { scope = { root = named context = war steps = { relation = { type = dillen.war.defender direction = outgoing } } name = member } predicate = { compare = { left = { scope_value = member } op = eq right = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } } } } } } } predicate = { and = { predicate = { exists = { scope = { root = named context = war steps = { relation = { type = dillen.war.defender direction = outgoing } } name = member } predicate = { compare = { left = { scope_value = member } op = eq right = { scope_value = subject } } } } } predicate = { exists = { scope = { root = named context = war steps = { relation = { type = dillen.war.attacker direction = outgoing } } name = member } predicate = { compare = { left = { scope_value = member } op = eq right = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } } } } } } } } } predicate = { compare = { left = { context_condition = { namespace = dillen.diplomacy.white_peace identity = terms predicate = eligible subject = { scope_value = subject } roles = { recipient = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } war = { scope_value = war } } } } op = eq right = yes } } } } } }
+            expression = { object = {
+    field = { name = war value = { scope_value = war } }
+    field = { name = dip.kind value = white_peace }
+    field = { name = dip.enabled value = { context_condition = { namespace = dillen.assembly.diplomacy identity = send_white_peace predicate = trigger subject = { scope_value = subject } roles = { recipient = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } war = { scope_value = war } } } } }
+} }
+        }
+        query = {
+            name = diplomacy.call.attacker subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            context_input = { name = selected_country_available kind = boolean }
+            context_role = { name = recipient reference_kind = entity reference_type = dillen.country minimum_count = 1 maximum_count = 1 }
+            scopes = { scope = { root = subject name = subject }  scope = { root = current where = { compare = { left = { input = selected_country_available } op = eq right = yes } } } scope = { root = relation_type type = dillen.war.attacker name = edge where = { compare = { left = { context_condition = { namespace = dillen.diplomacy.war_actions identity = call_choice predicate = choice subject = { scope_value = subject } roles = { recipient = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } war = { aggregate = { scope = { root = named context = edge steps = { endpoint = source } name = war_endpoint } reduce = require_one missing = fault value = { scope_value = war_endpoint } } } target = { aggregate = { scope = { root = named context = edge steps = { endpoint = target } name = enemy_endpoint } reduce = require_one missing = fault value = { scope_value = enemy_endpoint } } } } } } op = eq right = yes } } } }
+            expression = { object = {
+    field = { name = id value = { scope_value = edge } }
+    field = { name = war value = { aggregate = { scope = { root = named context = edge steps = { endpoint = source } name = war_endpoint } reduce = require_one missing = fault value = { scope_value = war_endpoint } } } }
+    field = { name = target value = { aggregate = { scope = { root = named context = edge steps = { endpoint = target } name = enemy_endpoint } reduce = require_one missing = fault value = { scope_value = enemy_endpoint } } } }
+    field = { name = war_choice.title_key value = { field = { source = component component = dillen.country.identity name = source_tag target = { aggregate = { scope = { root = named context = edge steps = { endpoint = target } name = enemy_endpoint } reduce = require_one missing = fault value = { scope_value = enemy_endpoint } } } } } }
+    field = { name = war_choice.selectable value = { context_condition = { namespace = dillen.diplomacy.war_actions identity = call_choice predicate = selectable subject = { scope_value = subject } roles = { recipient = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } war = { aggregate = { scope = { root = named context = edge steps = { endpoint = source } name = war_endpoint } reduce = require_one missing = fault value = { scope_value = war_endpoint } } } target = { aggregate = { scope = { root = named context = edge steps = { endpoint = target } name = enemy_endpoint } reduce = require_one missing = fault value = { scope_value = enemy_endpoint } } } } } } }
+    field = { name = dip.enabled value = { context_condition = { namespace = dillen.assembly.diplomacy identity = issue_call predicate = trigger subject = { scope_value = subject } roles = { recipient = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } war = { aggregate = { scope = { root = named context = edge steps = { endpoint = source } name = war_endpoint } reduce = require_one missing = fault value = { scope_value = war_endpoint } } } target = { aggregate = { scope = { root = named context = edge steps = { endpoint = target } name = enemy_endpoint } reduce = require_one missing = fault value = { scope_value = enemy_endpoint } } } } } } }
+} }
+        }
+        query = {
+            name = diplomacy.call.defender subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            context_input = { name = selected_country_available kind = boolean }
+            context_role = { name = recipient reference_kind = entity reference_type = dillen.country minimum_count = 1 maximum_count = 1 }
+            scopes = { scope = { root = subject name = subject }  scope = { root = current where = { compare = { left = { input = selected_country_available } op = eq right = yes } } } scope = { root = relation_type type = dillen.war.defender name = edge where = { compare = { left = { context_condition = { namespace = dillen.diplomacy.war_actions identity = call_choice predicate = choice subject = { scope_value = subject } roles = { recipient = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } war = { aggregate = { scope = { root = named context = edge steps = { endpoint = source } name = war_endpoint } reduce = require_one missing = fault value = { scope_value = war_endpoint } } } target = { aggregate = { scope = { root = named context = edge steps = { endpoint = target } name = enemy_endpoint } reduce = require_one missing = fault value = { scope_value = enemy_endpoint } } } } } } op = eq right = yes } } } }
+            expression = { object = {
+    field = { name = id value = { scope_value = edge } }
+    field = { name = war value = { aggregate = { scope = { root = named context = edge steps = { endpoint = source } name = war_endpoint } reduce = require_one missing = fault value = { scope_value = war_endpoint } } } }
+    field = { name = target value = { aggregate = { scope = { root = named context = edge steps = { endpoint = target } name = enemy_endpoint } reduce = require_one missing = fault value = { scope_value = enemy_endpoint } } } }
+    field = { name = war_choice.title_key value = { field = { source = component component = dillen.country.identity name = source_tag target = { aggregate = { scope = { root = named context = edge steps = { endpoint = target } name = enemy_endpoint } reduce = require_one missing = fault value = { scope_value = enemy_endpoint } } } } } }
+    field = { name = war_choice.selectable value = { context_condition = { namespace = dillen.diplomacy.war_actions identity = call_choice predicate = selectable subject = { scope_value = subject } roles = { recipient = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } war = { aggregate = { scope = { root = named context = edge steps = { endpoint = source } name = war_endpoint } reduce = require_one missing = fault value = { scope_value = war_endpoint } } } target = { aggregate = { scope = { root = named context = edge steps = { endpoint = target } name = enemy_endpoint } reduce = require_one missing = fault value = { scope_value = enemy_endpoint } } } } } } }
+    field = { name = dip.enabled value = { context_condition = { namespace = dillen.assembly.diplomacy identity = issue_call predicate = trigger subject = { scope_value = subject } roles = { recipient = { aggregate = { scope = { root = role role = recipient } reduce = require_one missing = fault value = { scope_value = current } } } war = { aggregate = { scope = { root = named context = edge steps = { endpoint = source } name = war_endpoint } reduce = require_one missing = fault value = { scope_value = war_endpoint } } } target = { aggregate = { scope = { root = named context = edge steps = { endpoint = target } name = enemy_endpoint } reduce = require_one missing = fault value = { scope_value = enemy_endpoint } } } } } } }
+} }
+        }
+    }
+    content = {
+        input = { query = diplomacy.call.defender name = selected_country_available data = selected.available }
+        input = { query = diplomacy.call.attacker name = selected_country_available data = selected.available }
+        input = { query = diplomacy.white_peace.proposals name = selected_country_available data = selected.available }
+        input = { query = diplomacy.choices.add_selected_goal.restore_france name = selected_country_available data = selected.available }
+        input = { query = diplomacy.choices.add_selected_goal.conquer name = selected_country_available data = selected.available }
+        input = { query = diplomacy.choices.add_selected_goal.china_war_goal name = selected_country_available data = selected.available }
+        input = { query = diplomacy.choices.add_selected_goal.barbarossa_war_goal name = selected_country_available data = selected.available }
+        input = { query = diplomacy.choices.add_selected_goal.aquire_all_cores name = selected_country_available data = selected.available }
+        input = { query = diplomacy.choices.declare_limited_war.restore_france name = selected_country_available data = selected.available }
+        input = { query = diplomacy.choices.declare_limited_war.conquer name = selected_country_available data = selected.available }
+        input = { query = diplomacy.choices.declare_limited_war.china_war_goal name = selected_country_available data = selected.available }
+        input = { query = diplomacy.choices.declare_limited_war.barbarossa_war_goal name = selected_country_available data = selected.available }
+        input = { query = diplomacy.choices.declare_limited_war.aquire_all_cores name = selected_country_available data = selected.available }
+        input = { query = diplomacy.choices.declare_war.restore_france name = selected_country_available data = selected.available }
+        input = { query = diplomacy.choices.declare_war.conquer name = selected_country_available data = selected.available }
+        input = { query = diplomacy.choices.declare_war.china_war_goal name = selected_country_available data = selected.available }
+        input = { query = diplomacy.choices.declare_war.barbarossa_war_goal name = selected_country_available data = selected.available }
+        input = { query = diplomacy.choices.declare_war.aquire_all_cores name = selected_country_available data = selected.available }
+        role = { name = recipient source = selected }
+        projection = { query = diplomacy.choices.declare_war.aquire_all_cores rows = results
+            field = { name = choice path = choice }
+            field = { name = war_choice.title_key path = war_choice.title_key }
+            field = { name = war_choice.selectable path = war_choice.selectable }
+            field = { name = design path = design }
+            field = { name = war_choice.frame path = war_choice.frame }
+        }
+        projection = { query = diplomacy.choices.declare_war.barbarossa_war_goal rows = results
+            field = { name = choice path = choice }
+            field = { name = war_choice.title_key path = war_choice.title_key }
+            field = { name = war_choice.selectable path = war_choice.selectable }
+            field = { name = design path = design }
+            field = { name = war_choice.frame path = war_choice.frame }
+        }
+        projection = { query = diplomacy.choices.declare_war.china_war_goal rows = results
+            field = { name = choice path = choice }
+            field = { name = war_choice.title_key path = war_choice.title_key }
+            field = { name = war_choice.selectable path = war_choice.selectable }
+            field = { name = design path = design }
+            field = { name = war_choice.frame path = war_choice.frame }
+        }
+        projection = { query = diplomacy.choices.declare_war.restore_france rows = results
+            field = { name = choice path = choice }
+            field = { name = war_choice.title_key path = war_choice.title_key }
+            field = { name = war_choice.selectable path = war_choice.selectable }
+            field = { name = design path = design }
+            field = { name = war_choice.frame path = war_choice.frame }
+        }
+        projection = { query = diplomacy.choices.declare_war.conquer rows = results
+            field = { name = choice path = choice }
+            field = { name = war_choice.title_key path = war_choice.title_key }
+            field = { name = war_choice.selectable path = war_choice.selectable }
+            field = { name = design path = design }
+            field = { name = war_choice.frame path = war_choice.frame }
+        }
+        projection = { query = diplomacy.choices.declare_limited_war.aquire_all_cores rows = results
+            field = { name = choice path = choice }
+            field = { name = war_choice.title_key path = war_choice.title_key }
+            field = { name = war_choice.selectable path = war_choice.selectable }
+            field = { name = design path = design }
+            field = { name = war_choice.frame path = war_choice.frame }
+        }
+        projection = { query = diplomacy.choices.declare_limited_war.barbarossa_war_goal rows = results
+            field = { name = choice path = choice }
+            field = { name = war_choice.title_key path = war_choice.title_key }
+            field = { name = war_choice.selectable path = war_choice.selectable }
+            field = { name = design path = design }
+            field = { name = war_choice.frame path = war_choice.frame }
+        }
+        projection = { query = diplomacy.choices.declare_limited_war.china_war_goal rows = results
+            field = { name = choice path = choice }
+            field = { name = war_choice.title_key path = war_choice.title_key }
+            field = { name = war_choice.selectable path = war_choice.selectable }
+            field = { name = design path = design }
+            field = { name = war_choice.frame path = war_choice.frame }
+        }
+        projection = { query = diplomacy.choices.declare_limited_war.restore_france rows = results
+            field = { name = choice path = choice }
+            field = { name = war_choice.title_key path = war_choice.title_key }
+            field = { name = war_choice.selectable path = war_choice.selectable }
+            field = { name = design path = design }
+            field = { name = war_choice.frame path = war_choice.frame }
+        }
+        projection = { query = diplomacy.choices.declare_limited_war.conquer rows = results
+            field = { name = choice path = choice }
+            field = { name = war_choice.title_key path = war_choice.title_key }
+            field = { name = war_choice.selectable path = war_choice.selectable }
+            field = { name = design path = design }
+            field = { name = war_choice.frame path = war_choice.frame }
+        }
+        projection = { query = diplomacy.choices.add_selected_goal.aquire_all_cores rows = results
+            field = { name = choice path = choice }
+            field = { name = war_choice.title_key path = war_choice.title_key }
+            field = { name = war_choice.selectable path = war_choice.selectable }
+            field = { name = war path = war }
+        }
+        projection = { query = diplomacy.choices.add_selected_goal.barbarossa_war_goal rows = results
+            field = { name = choice path = choice }
+            field = { name = war_choice.title_key path = war_choice.title_key }
+            field = { name = war_choice.selectable path = war_choice.selectable }
+            field = { name = war path = war }
+        }
+        projection = { query = diplomacy.choices.add_selected_goal.china_war_goal rows = results
+            field = { name = choice path = choice }
+            field = { name = war_choice.title_key path = war_choice.title_key }
+            field = { name = war_choice.selectable path = war_choice.selectable }
+            field = { name = war path = war }
+        }
+        projection = { query = diplomacy.choices.add_selected_goal.restore_france rows = results
+            field = { name = choice path = choice }
+            field = { name = war_choice.title_key path = war_choice.title_key }
+            field = { name = war_choice.selectable path = war_choice.selectable }
+            field = { name = war path = war }
+        }
+        projection = { query = diplomacy.choices.add_selected_goal.conquer rows = results
+            field = { name = choice path = choice }
+            field = { name = war_choice.title_key path = war_choice.title_key }
+            field = { name = war_choice.selectable path = war_choice.selectable }
+            field = { name = war path = war }
+        }
+        projection = { query = diplomacy.white_peace.proposals rows = results
+            field = { name = war path = war }
+            field = { name = dip.kind path = dip.kind }
+            field = { name = dip.enabled path = dip.enabled }
+        }
+        projection = { query = diplomacy.call.attacker rows = results row_key = id
+            field = { name = war path = war }
+            field = { name = target path = target }
+            field = { name = war_choice.title_key path = war_choice.title_key }
+            field = { name = war_choice.selectable path = war_choice.selectable }
+            field = { name = dip.enabled path = dip.enabled }
+        }
+        projection = { query = diplomacy.call.defender rows = results row_key = id
+            field = { name = war path = war }
+            field = { name = target path = target }
+            field = { name = war_choice.title_key path = war_choice.title_key }
+            field = { name = war_choice.selectable path = war_choice.selectable }
+            field = { name = dip.enabled path = dip.enabled }
+        }
+    }
+}
+

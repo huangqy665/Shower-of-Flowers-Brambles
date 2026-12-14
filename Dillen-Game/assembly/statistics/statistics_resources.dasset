@@ -1,0 +1,16 @@
+presentation_asset = {
+    name = dillen.assembly.statistics.resources
+    kind = gui_resource_binding
+    content = {
+        resource = { name = theatre.flag candidate = { kind = texture source = theatre.country_tag prefix = "presentation/gfx/flags/" suffix = ".tga" } }
+        resource = { name = theatre.flag list = my_theatres candidate = { kind = texture source = theatre.country prefix = "presentation/gfx/flags/" suffix = ".tga" } }
+        resource = { name = theatre.flag list = allied_theatres candidate = { kind = texture source = theatre.country prefix = "presentation/gfx/flags/" suffix = ".tga" } }
+        resource = { name = theatre.counter list = theatre.force_summary
+            candidate = { kind = sprite exact_frames = 1 source = type prefix = "GFX_counter_" source_leaf = yes }
+        }
+        resource = { name = theatre.counter list = theatre.need_summary
+            candidate = { kind = sprite exact_frames = 1 source = type prefix = "GFX_counter_" source_leaf = yes }
+        }
+        resource = { name = swm.flag list = listbox_countries candidate = { kind = texture source = swm.tag prefix = "presentation/gfx/flags/" suffix = ".tga" } }
+    }
+}

@@ -1,0 +1,397 @@
+presentation_asset = {
+    name = dillen.assembly.statistics.sort
+    kind = gui_query_binding
+    queries = {
+        query = {
+            name = ledger.sort.current subject = world result = expression cardinality = zero_or_one missing = skip
+            context_input = { name = page kind = integer minimum_number = 0 maximum_number = 25 } context_input = { name = sort_0_field kind = string } context_input = { name = sort_0_direction kind = string } context_input = { name = sort_1_field kind = string } context_input = { name = sort_1_direction kind = string } context_input = { name = sort_2_field kind = string } context_input = { name = sort_2_direction kind = string } context_input = { name = sort_3_field kind = string } context_input = { name = sort_3_direction kind = string } context_input = { name = sort_4_field kind = string } context_input = { name = sort_4_direction kind = string } context_input = { name = sort_5_field kind = string } context_input = { name = sort_5_direction kind = string } context_input = { name = sort_6_field kind = string } context_input = { name = sort_6_direction kind = string } context_input = { name = sort_7_field kind = string } context_input = { name = sort_7_direction kind = string } context_input = { name = sort_8_field kind = string } context_input = { name = sort_8_direction kind = string } context_input = { name = sort_9_field kind = string } context_input = { name = sort_9_direction kind = string } context_input = { name = sort_10_field kind = string } context_input = { name = sort_10_direction kind = string } context_input = { name = sort_11_field kind = string } context_input = { name = sort_11_direction kind = string } context_input = { name = sort_12_field kind = string } context_input = { name = sort_12_direction kind = string } context_input = { name = sort_13_field kind = string } context_input = { name = sort_13_direction kind = string } context_input = { name = sort_14_field kind = string } context_input = { name = sort_14_direction kind = string } context_input = { name = sort_15_field kind = string } context_input = { name = sort_15_direction kind = string } context_input = { name = sort_16_field kind = string } context_input = { name = sort_16_direction kind = string } context_input = { name = sort_17_field kind = string } context_input = { name = sort_17_direction kind = string } context_input = { name = sort_18_field kind = string } context_input = { name = sort_18_direction kind = string } context_input = { name = sort_19_field kind = string } context_input = { name = sort_19_direction kind = string } context_input = { name = sort_20_field kind = string } context_input = { name = sort_20_direction kind = string } context_input = { name = sort_21_field kind = string } context_input = { name = sort_21_direction kind = string }
+            scope = { root = collection name = sort_state collection = { list = { item = { object = { field = { name = page value = 0 } field = { name = field value = { input = sort_0_field } } field = { name = direction value = { input = sort_0_direction } } } } item = { object = { field = { name = page value = 1 } field = { name = field value = { input = sort_1_field } } field = { name = direction value = { input = sort_1_direction } } } } item = { object = { field = { name = page value = 2 } field = { name = field value = { input = sort_2_field } } field = { name = direction value = { input = sort_2_direction } } } } item = { object = { field = { name = page value = 3 } field = { name = field value = { input = sort_3_field } } field = { name = direction value = { input = sort_3_direction } } } } item = { object = { field = { name = page value = 4 } field = { name = field value = { input = sort_4_field } } field = { name = direction value = { input = sort_4_direction } } } } item = { object = { field = { name = page value = 5 } field = { name = field value = { input = sort_5_field } } field = { name = direction value = { input = sort_5_direction } } } } item = { object = { field = { name = page value = 6 } field = { name = field value = { input = sort_6_field } } field = { name = direction value = { input = sort_6_direction } } } } item = { object = { field = { name = page value = 7 } field = { name = field value = { input = sort_7_field } } field = { name = direction value = { input = sort_7_direction } } } } item = { object = { field = { name = page value = 8 } field = { name = field value = { input = sort_8_field } } field = { name = direction value = { input = sort_8_direction } } } } item = { object = { field = { name = page value = 9 } field = { name = field value = { input = sort_9_field } } field = { name = direction value = { input = sort_9_direction } } } } item = { object = { field = { name = page value = 10 } field = { name = field value = { input = sort_10_field } } field = { name = direction value = { input = sort_10_direction } } } } item = { object = { field = { name = page value = 11 } field = { name = field value = { input = sort_11_field } } field = { name = direction value = { input = sort_11_direction } } } } item = { object = { field = { name = page value = 12 } field = { name = field value = { input = sort_12_field } } field = { name = direction value = { input = sort_12_direction } } } } item = { object = { field = { name = page value = 13 } field = { name = field value = { input = sort_13_field } } field = { name = direction value = { input = sort_13_direction } } } } item = { object = { field = { name = page value = 14 } field = { name = field value = { input = sort_14_field } } field = { name = direction value = { input = sort_14_direction } } } } item = { object = { field = { name = page value = 15 } field = { name = field value = { input = sort_15_field } } field = { name = direction value = { input = sort_15_direction } } } } item = { object = { field = { name = page value = 16 } field = { name = field value = { input = sort_16_field } } field = { name = direction value = { input = sort_16_direction } } } } item = { object = { field = { name = page value = 17 } field = { name = field value = { input = sort_17_field } } field = { name = direction value = { input = sort_17_direction } } } } item = { object = { field = { name = page value = 18 } field = { name = field value = { input = sort_18_field } } field = { name = direction value = { input = sort_18_direction } } } } item = { object = { field = { name = page value = 19 } field = { name = field value = { input = sort_19_field } } field = { name = direction value = { input = sort_19_direction } } } } item = { object = { field = { name = page value = 20 } field = { name = field value = { input = sort_20_field } } field = { name = direction value = { input = sort_20_direction } } } } item = { object = { field = { name = page value = 21 } field = { name = field value = { input = sort_21_field } } field = { name = direction value = { input = sort_21_direction } } } } } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = sort_state } key = "value" value_kind = object } } key = "page" value_kind = integer } } op = eq right = { input = page } } } }
+            expression = { object_get = { object = { scope_value = sort_state } key = "value" value_kind = object } }
+        }
+        query = {
+            name = ledger.headers subject = world result = expression cardinality = many missing = skip
+            context_input = { name = page kind = integer minimum_number = 0 maximum_number = 25 } context_input = { name = fixed_headers kind = list } context_input = { name = faction_headers kind = list } context_input = { name = force_headers kind = list } context_input = { name = resource_headers kind = list } context_input = { name = current_field kind = string } context_input = { name = current_direction kind = string }
+            scopes = {
+                scope = { root = collection name = header_set collection = { aggregate = { scope = { root = collection name = header_source collection = { list = { item = { object = { field = { name = begin value = 0 } field = { name = end value = 21 } field = { name = headers value = { input = fixed_headers } } } } item = { object = { field = { name = begin value = 1 } field = { name = end value = 1 } field = { name = headers value = { input = faction_headers } } } } item = { object = { field = { name = begin value = 2 } field = { name = end value = 4 } field = { name = headers value = { input = force_headers } } } } item = { object = { field = { name = begin value = 9 } field = { name = end value = 10 } field = { name = headers value = { input = resource_headers } } } } } } where = { and = { predicate = { compare = { left = { input = page } op = gte right = { object_get = { object = { object_get = { object = { scope_value = header_source } key = "value" value_kind = object } } key = "begin" value_kind = integer } } } } predicate = { compare = { left = { input = page } op = lte right = { object_get = { object = { object_get = { object = { scope_value = header_source } key = "value" value_kind = object } } key = "end" value_kind = integer } } } } } } } reduce = collect missing = fault value = { object_get = { object = { object_get = { object = { scope_value = header_source } key = "value" value_kind = object } } key = "headers" value_kind = list } } } } }
+                scope = { root = collection name = header_row collection = { object_get = { object = { scope_value = header_set } key = "value" value_kind = list } } }
+                scope = { root = collection name = next_order collection = { list = { item = { object = { field = { name = descending value = { aggregate = { scope = { root = collection name = flip_sort collection = { list = { item = 1 } } where = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = header_row } key = "value" value_kind = object } } key = "field" value_kind = string } } op = eq right = { input = current_field } } } predicate = { compare = { left = { input = current_direction } op = eq right = "ascending" } } } } } reduce = count missing = fault } } } } } } } }
+            }
+            expression = { object = { field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = header_row } key = "value" value_kind = object } } key = "id" value_kind = integer } } } field = { name = page value = { input = page } } field = { name = key value = { object_get = { object = { object_get = { object = { scope_value = header_row } key = "value" value_kind = object } } key = "key" value_kind = string } } } field = { name = field value = { object_get = { object = { object_get = { object = { scope_value = header_row } key = "value" value_kind = object } } key = "field" value_kind = string } } } field = { name = short value = { object_get = { object = { object_get = { object = { scope_value = header_row } key = "value" value_kind = object } } key = "short" value_kind = integer } } } field = { name = text_selector value = 0 } field = { name = next_direction value = { aggregate = { scope = { root = collection name = direction_option collection = { list = { item = "ascending" item = "descending" } } where = { compare = { left = { object_get = { object = { scope_value = direction_option } key = "key" value_kind = integer } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = next_order } key = "value" value_kind = object } } key = "descending" value_kind = integer } } } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = direction_option } key = "value" value_kind = string } } } } } } }
+        }
+        query = {
+            name = ledger.columns.0.actions subject = world result = expression cardinality = many missing = skip
+            context_input = { name = headers kind = list }
+            scope = { root = collection name = action_header collection = { input = headers } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "page" value_kind = integer } } op = eq right = 0 } } }
+            expression = { object = { field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "id" value_kind = integer } } } field = { name = key value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "key" value_kind = string } } } field = { name = field value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "field" value_kind = string } } } field = { name = short value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "short" value_kind = integer } } } field = { name = next_direction value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "next_direction" value_kind = string } } } field = { name = text_selector value = 0 } } }
+        }
+        query = {
+            name = ledger.columns.1.actions subject = world result = expression cardinality = many missing = skip
+            context_input = { name = headers kind = list }
+            scope = { root = collection name = action_header collection = { input = headers } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "page" value_kind = integer } } op = eq right = 1 } } }
+            expression = { object = { field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "id" value_kind = integer } } } field = { name = key value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "key" value_kind = string } } } field = { name = field value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "field" value_kind = string } } } field = { name = short value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "short" value_kind = integer } } } field = { name = next_direction value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "next_direction" value_kind = string } } } field = { name = text_selector value = 0 } } }
+        }
+        query = {
+            name = ledger.columns.2.actions subject = world result = expression cardinality = many missing = skip
+            context_input = { name = headers kind = list }
+            scope = { root = collection name = action_header collection = { input = headers } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "page" value_kind = integer } } op = eq right = 2 } } }
+            expression = { object = { field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "id" value_kind = integer } } } field = { name = key value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "key" value_kind = string } } } field = { name = field value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "field" value_kind = string } } } field = { name = short value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "short" value_kind = integer } } } field = { name = next_direction value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "next_direction" value_kind = string } } } field = { name = text_selector value = 0 } } }
+        }
+        query = {
+            name = ledger.columns.3.actions subject = world result = expression cardinality = many missing = skip
+            context_input = { name = headers kind = list }
+            scope = { root = collection name = action_header collection = { input = headers } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "page" value_kind = integer } } op = eq right = 3 } } }
+            expression = { object = { field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "id" value_kind = integer } } } field = { name = key value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "key" value_kind = string } } } field = { name = field value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "field" value_kind = string } } } field = { name = short value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "short" value_kind = integer } } } field = { name = next_direction value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "next_direction" value_kind = string } } } field = { name = text_selector value = 0 } } }
+        }
+        query = {
+            name = ledger.columns.4.actions subject = world result = expression cardinality = many missing = skip
+            context_input = { name = headers kind = list }
+            scope = { root = collection name = action_header collection = { input = headers } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "page" value_kind = integer } } op = eq right = 4 } } }
+            expression = { object = { field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "id" value_kind = integer } } } field = { name = key value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "key" value_kind = string } } } field = { name = field value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "field" value_kind = string } } } field = { name = short value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "short" value_kind = integer } } } field = { name = next_direction value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "next_direction" value_kind = string } } } field = { name = text_selector value = 0 } } }
+        }
+        query = {
+            name = ledger.columns.5.actions subject = world result = expression cardinality = many missing = skip
+            context_input = { name = headers kind = list }
+            scope = { root = collection name = action_header collection = { input = headers } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "page" value_kind = integer } } op = eq right = 5 } } }
+            expression = { object = { field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "id" value_kind = integer } } } field = { name = key value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "key" value_kind = string } } } field = { name = field value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "field" value_kind = string } } } field = { name = short value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "short" value_kind = integer } } } field = { name = next_direction value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "next_direction" value_kind = string } } } field = { name = text_selector value = 0 } } }
+        }
+        query = {
+            name = ledger.columns.6.actions subject = world result = expression cardinality = many missing = skip
+            context_input = { name = headers kind = list }
+            scope = { root = collection name = action_header collection = { input = headers } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "page" value_kind = integer } } op = eq right = 6 } } }
+            expression = { object = { field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "id" value_kind = integer } } } field = { name = key value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "key" value_kind = string } } } field = { name = field value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "field" value_kind = string } } } field = { name = short value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "short" value_kind = integer } } } field = { name = next_direction value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "next_direction" value_kind = string } } } field = { name = text_selector value = 0 } } }
+        }
+        query = {
+            name = ledger.columns.7.actions subject = world result = expression cardinality = many missing = skip
+            context_input = { name = headers kind = list }
+            scope = { root = collection name = action_header collection = { input = headers } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "page" value_kind = integer } } op = eq right = 7 } } }
+            expression = { object = { field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "id" value_kind = integer } } } field = { name = key value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "key" value_kind = string } } } field = { name = field value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "field" value_kind = string } } } field = { name = short value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "short" value_kind = integer } } } field = { name = next_direction value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "next_direction" value_kind = string } } } field = { name = text_selector value = 0 } } }
+        }
+        query = {
+            name = ledger.columns.8.actions subject = world result = expression cardinality = many missing = skip
+            context_input = { name = headers kind = list }
+            scope = { root = collection name = action_header collection = { input = headers } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "page" value_kind = integer } } op = eq right = 8 } } }
+            expression = { object = { field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "id" value_kind = integer } } } field = { name = key value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "key" value_kind = string } } } field = { name = field value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "field" value_kind = string } } } field = { name = short value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "short" value_kind = integer } } } field = { name = next_direction value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "next_direction" value_kind = string } } } field = { name = text_selector value = 0 } } }
+        }
+        query = {
+            name = ledger.columns.9.actions subject = world result = expression cardinality = many missing = skip
+            context_input = { name = headers kind = list }
+            scope = { root = collection name = action_header collection = { input = headers } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "page" value_kind = integer } } op = eq right = 9 } } }
+            expression = { object = { field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "id" value_kind = integer } } } field = { name = key value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "key" value_kind = string } } } field = { name = field value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "field" value_kind = string } } } field = { name = short value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "short" value_kind = integer } } } field = { name = next_direction value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "next_direction" value_kind = string } } } field = { name = text_selector value = 0 } } }
+        }
+        query = {
+            name = ledger.columns.10.actions subject = world result = expression cardinality = many missing = skip
+            context_input = { name = headers kind = list }
+            scope = { root = collection name = action_header collection = { input = headers } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "page" value_kind = integer } } op = eq right = 10 } } }
+            expression = { object = { field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "id" value_kind = integer } } } field = { name = key value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "key" value_kind = string } } } field = { name = field value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "field" value_kind = string } } } field = { name = short value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "short" value_kind = integer } } } field = { name = next_direction value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "next_direction" value_kind = string } } } field = { name = text_selector value = 0 } } }
+        }
+        query = {
+            name = ledger.columns.11.actions subject = world result = expression cardinality = many missing = skip
+            context_input = { name = headers kind = list }
+            scope = { root = collection name = action_header collection = { input = headers } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "page" value_kind = integer } } op = eq right = 11 } } }
+            expression = { object = { field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "id" value_kind = integer } } } field = { name = key value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "key" value_kind = string } } } field = { name = field value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "field" value_kind = string } } } field = { name = short value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "short" value_kind = integer } } } field = { name = next_direction value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "next_direction" value_kind = string } } } field = { name = text_selector value = 0 } } }
+        }
+        query = {
+            name = ledger.columns.12.actions subject = world result = expression cardinality = many missing = skip
+            context_input = { name = headers kind = list }
+            scope = { root = collection name = action_header collection = { input = headers } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "page" value_kind = integer } } op = eq right = 12 } } }
+            expression = { object = { field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "id" value_kind = integer } } } field = { name = key value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "key" value_kind = string } } } field = { name = field value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "field" value_kind = string } } } field = { name = short value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "short" value_kind = integer } } } field = { name = next_direction value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "next_direction" value_kind = string } } } field = { name = text_selector value = 0 } } }
+        }
+        query = {
+            name = ledger.columns.13.actions subject = world result = expression cardinality = many missing = skip
+            context_input = { name = headers kind = list }
+            scope = { root = collection name = action_header collection = { input = headers } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "page" value_kind = integer } } op = eq right = 13 } } }
+            expression = { object = { field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "id" value_kind = integer } } } field = { name = key value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "key" value_kind = string } } } field = { name = field value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "field" value_kind = string } } } field = { name = short value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "short" value_kind = integer } } } field = { name = next_direction value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "next_direction" value_kind = string } } } field = { name = text_selector value = 0 } } }
+        }
+        query = {
+            name = ledger.columns.14.actions subject = world result = expression cardinality = many missing = skip
+            context_input = { name = headers kind = list }
+            scope = { root = collection name = action_header collection = { input = headers } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "page" value_kind = integer } } op = eq right = 14 } } }
+            expression = { object = { field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "id" value_kind = integer } } } field = { name = key value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "key" value_kind = string } } } field = { name = field value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "field" value_kind = string } } } field = { name = short value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "short" value_kind = integer } } } field = { name = next_direction value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "next_direction" value_kind = string } } } field = { name = text_selector value = 0 } } }
+        }
+        query = {
+            name = ledger.columns.15.actions subject = world result = expression cardinality = many missing = skip
+            context_input = { name = headers kind = list }
+            scope = { root = collection name = action_header collection = { input = headers } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "page" value_kind = integer } } op = eq right = 15 } } }
+            expression = { object = { field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "id" value_kind = integer } } } field = { name = key value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "key" value_kind = string } } } field = { name = field value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "field" value_kind = string } } } field = { name = short value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "short" value_kind = integer } } } field = { name = next_direction value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "next_direction" value_kind = string } } } field = { name = text_selector value = 0 } } }
+        }
+        query = {
+            name = ledger.columns.16.actions subject = world result = expression cardinality = many missing = skip
+            context_input = { name = headers kind = list }
+            scope = { root = collection name = action_header collection = { input = headers } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "page" value_kind = integer } } op = eq right = 16 } } }
+            expression = { object = { field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "id" value_kind = integer } } } field = { name = key value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "key" value_kind = string } } } field = { name = field value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "field" value_kind = string } } } field = { name = short value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "short" value_kind = integer } } } field = { name = next_direction value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "next_direction" value_kind = string } } } field = { name = text_selector value = 0 } } }
+        }
+        query = {
+            name = ledger.columns.17.actions subject = world result = expression cardinality = many missing = skip
+            context_input = { name = headers kind = list }
+            scope = { root = collection name = action_header collection = { input = headers } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "page" value_kind = integer } } op = eq right = 17 } } }
+            expression = { object = { field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "id" value_kind = integer } } } field = { name = key value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "key" value_kind = string } } } field = { name = field value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "field" value_kind = string } } } field = { name = short value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "short" value_kind = integer } } } field = { name = next_direction value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "next_direction" value_kind = string } } } field = { name = text_selector value = 0 } } }
+        }
+        query = {
+            name = ledger.columns.18.actions subject = world result = expression cardinality = many missing = skip
+            context_input = { name = headers kind = list }
+            scope = { root = collection name = action_header collection = { input = headers } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "page" value_kind = integer } } op = eq right = 18 } } }
+            expression = { object = { field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "id" value_kind = integer } } } field = { name = key value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "key" value_kind = string } } } field = { name = field value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "field" value_kind = string } } } field = { name = short value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "short" value_kind = integer } } } field = { name = next_direction value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "next_direction" value_kind = string } } } field = { name = text_selector value = 0 } } }
+        }
+        query = {
+            name = ledger.columns.19.actions subject = world result = expression cardinality = many missing = skip
+            context_input = { name = headers kind = list }
+            scope = { root = collection name = action_header collection = { input = headers } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "page" value_kind = integer } } op = eq right = 19 } } }
+            expression = { object = { field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "id" value_kind = integer } } } field = { name = key value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "key" value_kind = string } } } field = { name = field value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "field" value_kind = string } } } field = { name = short value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "short" value_kind = integer } } } field = { name = next_direction value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "next_direction" value_kind = string } } } field = { name = text_selector value = 0 } } }
+        }
+        query = {
+            name = ledger.columns.20.actions subject = world result = expression cardinality = many missing = skip
+            context_input = { name = headers kind = list }
+            scope = { root = collection name = action_header collection = { input = headers } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "page" value_kind = integer } } op = eq right = 20 } } }
+            expression = { object = { field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "id" value_kind = integer } } } field = { name = key value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "key" value_kind = string } } } field = { name = field value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "field" value_kind = string } } } field = { name = short value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "short" value_kind = integer } } } field = { name = next_direction value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "next_direction" value_kind = string } } } field = { name = text_selector value = 0 } } }
+        }
+        query = {
+            name = ledger.columns.21.actions subject = world result = expression cardinality = many missing = skip
+            context_input = { name = headers kind = list }
+            scope = { root = collection name = action_header collection = { input = headers } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "page" value_kind = integer } } op = eq right = 21 } } }
+            expression = { object = { field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "id" value_kind = integer } } } field = { name = key value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "key" value_kind = string } } } field = { name = field value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "field" value_kind = string } } } field = { name = short value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "short" value_kind = integer } } } field = { name = next_direction value = { object_get = { object = { object_get = { object = { scope_value = action_header } key = "value" value_kind = object } } key = "next_direction" value_kind = string } } } field = { name = text_selector value = 0 } } }
+        }
+    }
+    content = {
+        projection = { query = ledger.sort.current
+            field = { name = field path = field }
+            field = { name = direction path = direction }
+        }
+        projection = { query = ledger.headers rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = page path = page }
+            field = { name = key path = key }
+            field = { name = field path = field }
+            field = { name = short path = short }
+            field = { name = text_selector path = text_selector }
+            field = { name = next_direction path = next_direction }
+        }
+        projection = { query = ledger.columns.0.actions rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = key path = key }
+            field = { name = field path = field }
+            field = { name = short path = short }
+            field = { name = next_direction path = next_direction }
+            field = { name = text_selector path = text_selector }
+        }
+        projection = { query = ledger.columns.1.actions rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = key path = key }
+            field = { name = field path = field }
+            field = { name = short path = short }
+            field = { name = next_direction path = next_direction }
+            field = { name = text_selector path = text_selector }
+        }
+        projection = { query = ledger.columns.2.actions rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = key path = key }
+            field = { name = field path = field }
+            field = { name = short path = short }
+            field = { name = next_direction path = next_direction }
+            field = { name = text_selector path = text_selector }
+        }
+        projection = { query = ledger.columns.3.actions rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = key path = key }
+            field = { name = field path = field }
+            field = { name = short path = short }
+            field = { name = next_direction path = next_direction }
+            field = { name = text_selector path = text_selector }
+        }
+        projection = { query = ledger.columns.4.actions rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = key path = key }
+            field = { name = field path = field }
+            field = { name = short path = short }
+            field = { name = next_direction path = next_direction }
+            field = { name = text_selector path = text_selector }
+        }
+        projection = { query = ledger.columns.5.actions rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = key path = key }
+            field = { name = field path = field }
+            field = { name = short path = short }
+            field = { name = next_direction path = next_direction }
+            field = { name = text_selector path = text_selector }
+        }
+        projection = { query = ledger.columns.6.actions rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = key path = key }
+            field = { name = field path = field }
+            field = { name = short path = short }
+            field = { name = next_direction path = next_direction }
+            field = { name = text_selector path = text_selector }
+        }
+        projection = { query = ledger.columns.7.actions rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = key path = key }
+            field = { name = field path = field }
+            field = { name = short path = short }
+            field = { name = next_direction path = next_direction }
+            field = { name = text_selector path = text_selector }
+        }
+        projection = { query = ledger.columns.8.actions rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = key path = key }
+            field = { name = field path = field }
+            field = { name = short path = short }
+            field = { name = next_direction path = next_direction }
+            field = { name = text_selector path = text_selector }
+        }
+        projection = { query = ledger.columns.9.actions rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = key path = key }
+            field = { name = field path = field }
+            field = { name = short path = short }
+            field = { name = next_direction path = next_direction }
+            field = { name = text_selector path = text_selector }
+        }
+        projection = { query = ledger.columns.10.actions rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = key path = key }
+            field = { name = field path = field }
+            field = { name = short path = short }
+            field = { name = next_direction path = next_direction }
+            field = { name = text_selector path = text_selector }
+        }
+        projection = { query = ledger.columns.11.actions rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = key path = key }
+            field = { name = field path = field }
+            field = { name = short path = short }
+            field = { name = next_direction path = next_direction }
+            field = { name = text_selector path = text_selector }
+        }
+        projection = { query = ledger.columns.12.actions rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = key path = key }
+            field = { name = field path = field }
+            field = { name = short path = short }
+            field = { name = next_direction path = next_direction }
+            field = { name = text_selector path = text_selector }
+        }
+        projection = { query = ledger.columns.13.actions rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = key path = key }
+            field = { name = field path = field }
+            field = { name = short path = short }
+            field = { name = next_direction path = next_direction }
+            field = { name = text_selector path = text_selector }
+        }
+        projection = { query = ledger.columns.14.actions rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = key path = key }
+            field = { name = field path = field }
+            field = { name = short path = short }
+            field = { name = next_direction path = next_direction }
+            field = { name = text_selector path = text_selector }
+        }
+        projection = { query = ledger.columns.15.actions rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = key path = key }
+            field = { name = field path = field }
+            field = { name = short path = short }
+            field = { name = next_direction path = next_direction }
+            field = { name = text_selector path = text_selector }
+        }
+        projection = { query = ledger.columns.16.actions rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = key path = key }
+            field = { name = field path = field }
+            field = { name = short path = short }
+            field = { name = next_direction path = next_direction }
+            field = { name = text_selector path = text_selector }
+        }
+        projection = { query = ledger.columns.17.actions rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = key path = key }
+            field = { name = field path = field }
+            field = { name = short path = short }
+            field = { name = next_direction path = next_direction }
+            field = { name = text_selector path = text_selector }
+        }
+        projection = { query = ledger.columns.18.actions rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = key path = key }
+            field = { name = field path = field }
+            field = { name = short path = short }
+            field = { name = next_direction path = next_direction }
+            field = { name = text_selector path = text_selector }
+        }
+        projection = { query = ledger.columns.19.actions rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = key path = key }
+            field = { name = field path = field }
+            field = { name = short path = short }
+            field = { name = next_direction path = next_direction }
+            field = { name = text_selector path = text_selector }
+        }
+        projection = { query = ledger.columns.20.actions rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = key path = key }
+            field = { name = field path = field }
+            field = { name = short path = short }
+            field = { name = next_direction path = next_direction }
+            field = { name = text_selector path = text_selector }
+        }
+        projection = { query = ledger.columns.21.actions rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = key path = key }
+            field = { name = field path = field }
+            field = { name = short path = short }
+            field = { name = next_direction path = next_direction }
+            field = { name = text_selector path = text_selector }
+        }
+        input = { name = sort_0_field data = ledger.sort.0.field }
+        input = { name = sort_0_direction data = ledger.sort.0.direction }
+        input = { name = sort_1_field data = ledger.sort.1.field }
+        input = { name = sort_1_direction data = ledger.sort.1.direction }
+        input = { name = sort_2_field data = ledger.sort.2.field }
+        input = { name = sort_2_direction data = ledger.sort.2.direction }
+        input = { name = sort_3_field data = ledger.sort.3.field }
+        input = { name = sort_3_direction data = ledger.sort.3.direction }
+        input = { name = sort_4_field data = ledger.sort.4.field }
+        input = { name = sort_4_direction data = ledger.sort.4.direction }
+        input = { name = sort_5_field data = ledger.sort.5.field }
+        input = { name = sort_5_direction data = ledger.sort.5.direction }
+        input = { name = sort_6_field data = ledger.sort.6.field }
+        input = { name = sort_6_direction data = ledger.sort.6.direction }
+        input = { name = sort_7_field data = ledger.sort.7.field }
+        input = { name = sort_7_direction data = ledger.sort.7.direction }
+        input = { name = sort_8_field data = ledger.sort.8.field }
+        input = { name = sort_8_direction data = ledger.sort.8.direction }
+        input = { name = sort_9_field data = ledger.sort.9.field }
+        input = { name = sort_9_direction data = ledger.sort.9.direction }
+        input = { name = sort_10_field data = ledger.sort.10.field }
+        input = { name = sort_10_direction data = ledger.sort.10.direction }
+        input = { name = sort_11_field data = ledger.sort.11.field }
+        input = { name = sort_11_direction data = ledger.sort.11.direction }
+        input = { name = sort_12_field data = ledger.sort.12.field }
+        input = { name = sort_12_direction data = ledger.sort.12.direction }
+        input = { name = sort_13_field data = ledger.sort.13.field }
+        input = { name = sort_13_direction data = ledger.sort.13.direction }
+        input = { name = sort_14_field data = ledger.sort.14.field }
+        input = { name = sort_14_direction data = ledger.sort.14.direction }
+        input = { name = sort_15_field data = ledger.sort.15.field }
+        input = { name = sort_15_direction data = ledger.sort.15.direction }
+        input = { name = sort_16_field data = ledger.sort.16.field }
+        input = { name = sort_16_direction data = ledger.sort.16.direction }
+        input = { name = sort_17_field data = ledger.sort.17.field }
+        input = { name = sort_17_direction data = ledger.sort.17.direction }
+        input = { name = sort_18_field data = ledger.sort.18.field }
+        input = { name = sort_18_direction data = ledger.sort.18.direction }
+        input = { name = sort_19_field data = ledger.sort.19.field }
+        input = { name = sort_19_direction data = ledger.sort.19.direction }
+        input = { name = sort_20_field data = ledger.sort.20.field }
+        input = { name = sort_20_direction data = ledger.sort.20.direction }
+        input = { name = sort_21_field data = ledger.sort.21.field }
+        input = { name = sort_21_direction data = ledger.sort.21.direction }
+        input = { name = page data = ledger.page_index }
+        input = { name = fixed_headers list = ledger.columns }
+        input = { name = faction_headers list = ledger.columns.factions }
+        input = { name = force_headers list = ledger.columns.forces }
+        input = { name = resource_headers list = ledger.columns.resources }
+        input = { name = headers list = ledger.headers }
+        input = { name = current_field data = ledger.sort.current.field }
+        input = { name = current_direction data = ledger.sort.current.direction }
+    }
+}

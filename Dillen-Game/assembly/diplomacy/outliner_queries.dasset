@@ -1,0 +1,214 @@
+presentation_asset = {
+    name = dillen.assembly.diplomacy.outliner_queries
+    kind = gui_query_binding
+    properties = { subject_role = player }
+    queries = {
+        query = {
+            name = outliner.land subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip
+            context_input = { name = landcombat kind = integer }
+            scopes = {
+                scope = { root = subject name = player where = { compare = { left = { input = landcombat } op = eq right = 2 } } }
+                scope = { root = entity_type type = dillen.battle name = battle where = { and = {
+                    predicate = { compare = { left = { field = { source = component component = dillen.battle.state name = status context = battle } } op = eq right = active } }
+                    predicate = { exists = {
+                        scope = { root = named context = battle name = nation steps = {
+                            relation = { type = dillen.battle.member direction = outgoing }
+                            relation = { type = dillen.country.force_node direction = incoming }
+                        } }
+                        predicate = { compare = { left = { scope_value = nation } op = eq right = { scope_value = player } } }
+                    } }
+                } } }
+                scope = { root = named context = battle name = province steps = { relation = { type = dillen.battle.field direction = outgoing } }
+                    where = { compare = { left = { field = { source = component component = dillen.map.geography name = source_id context = province } } op = gt right = 0 } }
+                }
+            }
+            expression = { object = {
+                field = { name = id value = { scope_value = battle } }
+                field = { name = row_type value = battle }
+                field = { name = section value = 1 }
+                field = { name = source_id value = { field = { source = component component = dillen.map.geography name = source_id context = province } } }
+                field = { name = order_key value = { field = { source = component component = dillen.map.geography name = source_id context = province } } }
+                field = { name = attackers value = { aggregate = {
+                    scope = { root = named context = battle name = participant steps = {
+                        relation = { type = dillen.battle.attacker direction = outgoing }
+                    } }
+                    reduce = count missing = fault
+                } } }
+                field = { name = defenders value = { aggregate = {
+                    scope = { root = named context = battle name = participant steps = {
+                        relation = { type = dillen.battle.defender direction = outgoing }
+                    } }
+                    reduce = count missing = fault
+                } } }
+                field = { name = attacking value = { aggregate = {
+                    scope = { root = named context = battle name = side steps = {
+                        relation = { type = dillen.battle.attacker direction = outgoing }
+                        relation = { type = dillen.country.force_node direction = incoming }
+                    } where = { compare = { left = { scope_value = side } op = eq right = { scope_value = player } } } }
+                    reduce = count missing = fault
+                } } }
+            } }
+        }
+        query = {
+            name = outliner.sea_air subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip
+            context_input = { name = navalcombat kind = integer }
+            context_input = { name = aircombat kind = integer }
+            scopes = {
+                scope = { root = subject name = player where = { or = {
+                    predicate = { compare = { left = { input = navalcombat } op = eq right = 2 } }
+                    predicate = { compare = { left = { input = aircombat } op = eq right = 2 } }
+                } } }
+                scope = { root = component_owners type = dillen.battle.sea_air name = battle where = { and = {
+                    predicate = { compare = { left = { field = { source = component component = dillen.battle.state name = status context = battle } } op = eq right = sea_air_active } }
+                    predicate = { exists = {
+                        scope = { root = named context = battle name = nation steps = {
+                            relation = { type = dillen.battle.member direction = outgoing }
+                            relation = { type = dillen.country.force_node direction = incoming }
+                        } }
+                        predicate = { compare = { left = { scope_value = nation } op = eq right = { scope_value = player } } }
+                    } }
+                } } }
+                scope = { root = named context = battle name = province steps = { relation = { type = dillen.battle.field direction = outgoing } }
+                    where = { compare = { left = { field = { source = component component = dillen.map.geography name = source_id context = province } } op = gt right = 0 } }
+                }
+            }
+            expression = { object = {
+                field = { name = id value = { scope_value = battle } }
+                field = { name = row_type value = battle }
+                field = { name = section value = { object_get = { object = { object = {
+                    field = { name = naval value = 2 }
+                    field = { name = sea value = 2 }
+                    field = { name = air value = 3 }
+                } } key = { field = { source = component component = dillen.battle.sea_air name = domain context = battle } } value_kind = integer default = 0 } } }
+                field = { name = source_id value = { field = { source = component component = dillen.map.geography name = source_id context = province } } }
+                field = { name = order_key value = { field = { source = component component = dillen.map.geography name = source_id context = province } } }
+                field = { name = attackers value = { aggregate = {
+                    scope = { root = named context = battle name = participant steps = {
+                        relation = { type = dillen.battle.attacker direction = outgoing }
+                        relation = { type = dillen.force.parent direction = incoming }
+                    } where = { or = {
+                        predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = participant } } op = eq right = ship } }
+                        predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = participant } } op = eq right = wing } }
+                    } } }
+                    reduce = count missing = fault
+                } } }
+                field = { name = defenders value = { aggregate = {
+                    scope = { root = named context = battle name = participant steps = {
+                        relation = { type = dillen.battle.defender direction = outgoing }
+                        relation = { type = dillen.force.parent direction = incoming }
+                    } where = { or = {
+                        predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = participant } } op = eq right = ship } }
+                        predicate = { compare = { left = { field = { source = component component = dillen.force.node name = kind context = participant } } op = eq right = wing } }
+                    } } }
+                    reduce = count missing = fault
+                } } }
+                field = { name = attacking value = { aggregate = {
+                    scope = { root = named context = battle name = side steps = {
+                        relation = { type = dillen.battle.attacker direction = outgoing }
+                        relation = { type = dillen.country.force_node direction = incoming }
+                    } where = { compare = { left = { scope_value = side } op = eq right = { scope_value = player } } } }
+                    reduce = count missing = fault
+                } } }
+            } }
+        }
+        query = {
+            name = outliner.rows subject = world result = expression cardinality = many missing = fault
+            context_input = { name = land kind = list }
+            context_input = { name = sea_air kind = list }
+            context_input = { name = units kind = list }
+            context_input = { name = provinces kind = list }
+            context_input = { name = landcombat_frame kind = integer }
+            context_input = { name = navalcombat_frame kind = integer }
+            context_input = { name = aircombat_frame kind = integer }
+            context_input = { name = landunits_frame kind = integer }
+            context_input = { name = navalunits_frame kind = integer }
+            context_input = { name = airunits_frame kind = integer }
+            context_input = { name = provinces_frame kind = integer }
+            scopes = {
+                scope = { root = collection name = group collection = { list = {
+                    item = { object = {
+                        field = { name = section value = 1 }
+                        field = { name = title value = OL_COMBATS }
+                        field = { name = frame value = { input = landcombat_frame } }
+                        field = { name = records value = { input = land } }
+                    } }
+                    item = { object = {
+                        field = { name = section value = 2 }
+                        field = { name = title value = OL_NAVAL_COMBAT }
+                        field = { name = frame value = { input = navalcombat_frame } }
+                        field = { name = records value = { input = sea_air } }
+                    } }
+                    item = { object = {
+                        field = { name = section value = 3 }
+                        field = { name = title value = OL_AIR_COMBAT }
+                        field = { name = frame value = { input = aircombat_frame } }
+                        field = { name = records value = { input = sea_air } }
+                    } }
+                    item = { object = {
+                        field = { name = section value = 4 }
+                        field = { name = title value = ARMIES }
+                        field = { name = frame value = { input = landunits_frame } }
+                        field = { name = records value = { input = units } }
+                    } }
+                    item = { object = {
+                        field = { name = section value = 5 }
+                        field = { name = title value = NAVIES }
+                        field = { name = frame value = { input = navalunits_frame } }
+                        field = { name = records value = { input = units } }
+                    } }
+                    item = { object = {
+                        field = { name = section value = 6 }
+                        field = { name = title value = OL_AIR_UNITS }
+                        field = { name = frame value = { input = airunits_frame } }
+                        field = { name = records value = { input = units } }
+                    } }
+                    item = { object = {
+                        field = { name = section value = 7 }
+                        field = { name = title value = LEDGER_PROVINCE }
+                        field = { name = frame value = { input = provinces_frame } }
+                        field = { name = records value = { input = provinces } }
+                    } }
+                } } where = { and = {
+                    predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = group } key = value value_kind = object } } key = frame value_kind = integer } } op = eq right = 2 } }
+                    predicate = { exists = { scope = { root = collection name = record collection = { object_get = { object = { object_get = { object = { scope_value = group } key = value value_kind = object } } key = records value_kind = list } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = record } key = value value_kind = object } } key = section value_kind = integer } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = group } key = value value_kind = object } } key = section value_kind = integer } } } } } } }
+                } } }
+                scope = { root = collection name = line collection = { list_append = {
+                    list = { aggregate = {
+                        scope = { root = collection name = record collection = { object_get = { object = { object_get = { object = { scope_value = group } key = value value_kind = object } } key = records value_kind = list } } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = record } key = value value_kind = object } } key = section value_kind = integer } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = group } key = value value_kind = object } } key = section value_kind = integer } } } } }
+                        reduce = collect missing = fault
+                        value = { object_get = { object = { object_get = { object = { scope_value = record } key = value value_kind = object } } key = value value_kind = object } }
+                    } }
+                    value = { object = {
+                        field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = group } key = value value_kind = object } } key = title value_kind = string } } }
+                        field = { name = heading value = { object_get = { object = { object_get = { object = { scope_value = group } key = value value_kind = object } } key = title value_kind = string } } }
+                        field = { name = section value = { object_get = { object = { object_get = { object = { scope_value = group } key = value value_kind = object } } key = section value_kind = integer } } }
+                        field = { name = row_type value = header }
+                    } }
+                } } }
+            }
+            expression = { object_set = {
+                object = { object_get = { object = { scope_value = line } key = value value_kind = object } }
+                key = row_height value = 16
+            } }
+        }
+    }
+    content = {
+        input = { query = outliner.land name = landcombat data = outliner.landcombat_frame }
+        input = { query = outliner.sea_air name = navalcombat data = outliner.navalcombat_frame }
+        input = { query = outliner.sea_air name = aircombat data = outliner.aircombat_frame }
+        projection = { query = outliner.land rows = results row_key = id }
+        projection = { query = outliner.sea_air rows = results row_key = id }
+        input = { query = outliner.rows name = land list = outliner.land }
+        input = { query = outliner.rows name = sea_air list = outliner.sea_air }
+        input = { query = outliner.rows name = units list = outliner.unit_rows }
+        input = { query = outliner.rows name = provinces list = outliner.provinces }
+        input = { query = outliner.rows name = landcombat_frame data = outliner.landcombat_frame }
+        input = { query = outliner.rows name = navalcombat_frame data = outliner.navalcombat_frame }
+        input = { query = outliner.rows name = aircombat_frame data = outliner.aircombat_frame }
+        input = { query = outliner.rows name = landunits_frame data = outliner.landunits_frame }
+        input = { query = outliner.rows name = navalunits_frame data = outliner.navalunits_frame }
+        input = { query = outliner.rows name = airunits_frame data = outliner.airunits_frame }
+        input = { query = outliner.rows name = provinces_frame data = outliner.provinces_frame }
+        projection = { query = outliner.rows rows = results row_key = id }
+    }
+}

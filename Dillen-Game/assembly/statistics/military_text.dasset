@@ -1,0 +1,219 @@
+presentation_asset = {
+    name = dillen.assembly.military.text
+    kind = gui_text_binding
+    content = {
+        format = { name = military.service.move_frame source = military.detail.battles
+            variant = { condition = "!military.service.target.available || military.detail.battles > 0 || !military.naval.available || !military.naval.move" text = "4" }
+            variant = { condition = "military.tactical.kind == 'naval_move'" text = "2" }
+            variant = { condition = yes text = "1" }
+        }
+        format = { name = military.service.rebase_frame source = military.detail.battles
+            variant = { condition = "!military.service.target.available || military.detail.battles > 0 || ((!military.naval.available || !military.naval.rebase) && (!military.air.available || !military.air.rebase))" text = "4" }
+            variant = { condition = "military.tactical.kind == 'rebase'" text = "2" }
+            variant = { condition = yes text = "1" }
+        }
+        format = { name = military.tactical.year_text source = military.tactical.date.year precision = 0 }
+        text = { name = military.tactical.month_text key_source = military.tactical.date.month }
+        format = { name = military.tactical.day_text source = military.tactical.date.day precision = 0 }
+        format = { name = military.tactical.hour_text source = military.tactical.date.hour precision = 0 suffix = ":00" }
+        format = { name = military.tactical.daytime_frame source = military.tactical.date.daylight
+            variant = { condition = "military.tactical.date.daylight == 1" text = "1" }
+            variant = { condition = yes text = "2" }
+        }
+        format = { name = military.tactical.daytime_key source = military.tactical.date.daylight
+            variant = { condition = "military.tactical.date.daylight == 1" text = ORDER_DAY }
+            variant = { condition = yes text = ORDER_NIGHT }
+        }
+        text = { name = military.tactical.daytime_name key_source = military.tactical.daytime_key }
+        text = { name = military.tactical.daytime_title key = ORDER_DAY_TIME
+            token = { name = PROV source = province.view.name }
+        }
+        text = { name = military.tactical.daytime_tip key = ORDER_DAY_TIME_DESC
+            token = { name = PROV source = province.view.name }
+            token = { name = TIME source = military.tactical.daytime_name }
+        }
+        text = { name = label list = military.tactical.rows key_source = label_key }
+        format = { name = check_frame list = military.tactical.rows source = checked
+            variant = { condition = "enabled == 0" text = "4" }
+            variant = { condition = "checked == 1" text = "2" }
+            variant = { condition = yes text = "1" }
+        }
+        format = { name = military.tactical.sync_frame source = military.tactical.start
+            variant = { condition = military.tactical.sync text = "2" }
+            variant = { condition = yes text = "1" }
+        }
+        format = { name = military.objective_height source = military.detail.steps
+            variant = { condition = "military.detail.kind == 'theatre' || military.detail.kind == 'armygroup' || military.detail.kind == 'army' || military.detail.kind == 'corps'" text = "28" }
+            variant = { condition = yes text = "0" }
+        }
+        format = { name = military.subunits_height source = military.part_count
+            variant = { condition = "military.part_count >= 5" text = "184" }
+            variant = { condition = "military.part_count == 4" text = "150" }
+            variant = { condition = "military.part_count == 3" text = "116" }
+            variant = { condition = "military.part_count == 2" text = "82" }
+            variant = { condition = "military.part_count == 1" text = "48" }
+            variant = { condition = yes text = "0" }
+        }
+        format = { name = military.activity_frame source = military.detail.steps
+            variant = { condition = military.detail.withdrawing text = "2" }
+            variant = { condition = "military.detail.order == 'moving'" text = "5" }
+            variant = { condition = "military.part_count == 0" text = "6" }
+            variant = { condition = yes text = "1" }
+        }
+        format = { name = military.leader_frame source = military.detail.steps
+            variant = { condition = "!military.panel_leader.available" text = "1" }
+            variant = { condition = "military.panel_leader.type == 'sea'" text = "2" }
+            variant = { condition = "military.panel_leader.type == 'air'" text = "3" }
+            variant = { condition = yes text = "1" }
+        }
+        format = { name = military.radio_frame source = military.radio.distance
+            variant = { condition = "military.radio.distance > military.radio.radius" text = "2" }
+            variant = { condition = yes text = "1" }
+        }
+        format = { name = military.size_frame source = military.part_count
+            variant = { condition = "military.detail.kind == 'theatre'" text = "6" }
+            variant = { condition = "military.detail.kind == 'armygroup'" text = "5" }
+            variant = { condition = "military.detail.kind == 'army'" text = "4" }
+            variant = { condition = "military.detail.kind == 'corps'" text = "3" }
+            variant = { condition = "military.detail.kind == 'navy' || (military.detail.kind == 'division' && military.part_count > 1)" text = "2" }
+            variant = { condition = yes text = "1" }
+        }
+        format = { name = activity_frame list = military.selection source = subunits
+            variant = { condition = "status == 'moving'" text = "5" }
+            variant = { condition = "subunits == 0" text = "6" }
+            variant = { condition = yes text = "1" }
+        }
+        format = { name = size_frame list = military.selection source = subunits
+            variant = { condition = "kind == 'theatre'" text = "6" }
+            variant = { condition = "kind == 'armygroup'" text = "5" }
+            variant = { condition = "kind == 'army'" text = "4" }
+            variant = { condition = "kind == 'corps'" text = "3" }
+            variant = { condition = "kind == 'navy' || (kind == 'division' && subunits > 1)" text = "2" }
+            variant = { condition = yes text = "1" }
+        }
+        format = { name = size_frame list = military.direct source = subunits
+            variant = { condition = "kind == 'theatre'" text = "6" }
+            variant = { condition = "kind == 'armygroup'" text = "5" }
+            variant = { condition = "kind == 'army'" text = "4" }
+            variant = { condition = "kind == 'corps'" text = "3" }
+            variant = { condition = "kind == 'navy' || (kind == 'division' && subunits > 1)" text = "2" }
+            variant = { condition = yes text = "1" }
+        }
+        format = { name = size_frame list = military.assignments source = subunits
+            variant = { condition = "kind == 'theatre'" text = "6" }
+            variant = { condition = "kind == 'armygroup'" text = "5" }
+            variant = { condition = "kind == 'army'" text = "4" }
+            variant = { condition = "kind == 'corps'" text = "3" }
+            variant = { condition = "kind == 'navy' || (kind == 'division' && subunits > 1)" text = "2" }
+            variant = { condition = yes text = "1" }
+        }
+        text = { name = military.attach_tip key = UW_ATTACH }
+        text = { name = military.detach_tip key = UW_DETACH }
+        text = { name = military.locate_tip key = UW_LOC_IRO }
+        text = { name = military.cancel_tip key = CANCEL }
+        text = { name = military.unavailable key = NONE_AVAILABLE }
+        text = { name = military.rebase_title key = ORDER_REBASE }
+        format = { name = military.target_key source = province.selected_source_id precision = 0 prefix = PROV }
+        text = { name = military.target_name key_source = military.target_key key_echo_missing = yes }
+        text = { name = military.move_tip key = MOVE_ORDER_D token_mode = first
+            token = { name = WHERE source = military.target_name }
+        }
+        text = { name = military.speed_unit key = KPH }
+        format = { name = military.speed_text source = military.panel_speed.speed precision = 2 suffix_source = military.speed_unit
+            variant = { condition = "military.panel_speed.speed <= military.panel_speed.whole && military.panel_speed.speed >= military.panel_speed.whole" precision = 0 }
+        }
+        text = { name = military.supply_label key = SUPPLIED_FROM }
+        format = { name = military.base_key source = military.panel_base precision = 0 prefix = PROV }
+        text = { name = military.base_name key_source = military.base_key }
+        join = { name = military.supplied_from separator = " " part = { source = military.supply_label } part = { source = military.base_name } }
+        format = { name = military.location_key source = military.location precision = 0 prefix = PROV }
+        text = { name = military.location_text key_source = military.location_key key_echo_missing = yes }
+        format = { name = military.destination_key source = military.destination precision = 0 prefix = PROV }
+        text = { name = military.destination_text key_source = military.destination_key key_echo_missing = yes }
+        text = { name = military.move_text key = MOVE_ORDER_D token_mode = first
+            token = { name = WHERE source = military.destination_text }
+        }
+        join = { name = military.rebase_text separator = " " part = { source = military.rebase_title } part = { source = military.destination_text } }
+        text = { name = military.order_text key_source = military.detail.order }
+        text = { name = military.land_count key = LAND_COUNT token_mode = first
+            token = { name = NUM source = military.part_count }
+        }
+        text = { name = military.naval_count key = NAVAL_COUNT
+            token = { name = CAPITAL source = military.sections.capital }
+            token = { name = ESCORTS source = military.sections.escorts }
+            token = { name = OTHER source = military.sections.other }
+        }
+        text = { name = military.air_count key = AIR_COUNT
+            token = { name = FIGHTER source = military.sections.fighter }
+            token = { name = BOMBER source = military.sections.bomber }
+        }
+        format = { name = military.width_frame source = military.sections.width
+            variant = { condition = "military.sections.width < 2" text = "1" }
+            variant = { condition = "military.sections.width < 4" text = "2" }
+            variant = { condition = "military.sections.width < 6" text = "3" }
+            variant = { condition = "military.sections.width < 8" text = "4" }
+            variant = { condition = yes text = "5" }
+        }
+        text = { name = military.armygroup_title key = NUM_GROUPS }
+        format = { name = military.armygroup_total source = military.child_totals.armygroup precision = 0 suffix_source = military.armygroup_title
+            variant = { condition = "military.child_totals.armygroup <= 0" text = "" suffix = "" }
+        }
+        text = { name = military.army_title key = NUM_ARMIES }
+        format = { name = military.army_total source = military.child_totals.army precision = 0 suffix_source = military.army_title
+            variant = { condition = "military.child_totals.army <= 0" text = "" suffix = "" }
+        }
+        text = { name = military.corps_title key = NUM_CORPS }
+        format = { name = military.corps_total source = military.child_totals.corps precision = 0 suffix_source = military.corps_title
+            variant = { condition = "military.child_totals.corps <= 0" text = "" suffix = "" }
+        }
+        text = { name = military.division_title key = NUM_DIVISONS }
+        format = { name = military.division_total source = military.child_totals.division precision = 0 suffix_source = military.division_title
+            variant = { condition = "military.child_totals.division <= 0" text = "" suffix = "" }
+        }
+        join = { name = military.children_header separator = " "
+            part = { source = military.armygroup_total optional = yes }
+            part = { source = military.army_total optional = yes }
+            part = { source = military.corps_total optional = yes }
+            part = { source = military.division_total optional = yes }
+        }
+        format = { name = location_key list = military.route source = source_id precision = 0 prefix = PROV }
+        text = { name = location_text list = military.route key_source = location_key key_echo_missing = yes }
+        format = { name = location_key list = military.assignments source = source_id precision = 0 prefix = PROV }
+        text = { name = location_text list = military.assignments key_source = location_key key_echo_missing = yes }
+        join = { name = military.route_text source_list = military.route field = location_text separator = "\n" }
+        format = { name = stars list = military.part_badges source = experience_tenths_raw
+            variant = { condition = "experience_tenths_raw < 100" text = "1" }
+            variant = { condition = "experience_tenths_raw <= 500" text = "2" }
+            variant = { condition = "experience_tenths_raw < 1500" text = "3" }
+            variant = { condition = "experience_tenths_raw <= 2500" text = "4" }
+            variant = { condition = "experience_tenths_raw < 3500" text = "5" }
+            variant = { condition = "experience_tenths_raw <= 4500" text = "6" }
+            variant = { condition = "experience_tenths_raw < 5500" text = "7" }
+            variant = { condition = "experience_tenths_raw <= 6500" text = "8" }
+            variant = { condition = "experience_tenths_raw < 7500" text = "9" }
+            variant = { condition = "experience_tenths_raw <= 8500" text = "10" }
+            variant = { condition = yes text = "11" }
+        }
+        format = { name = frontage list = military.part_badges source = width
+            variant = { condition = "width < 2" text = "1" }
+            variant = { condition = "width < 4" text = "2" }
+            variant = { condition = "width < 6" text = "3" }
+            variant = { condition = "width < 8" text = "4" }
+            variant = { condition = yes text = "5" }
+        }
+        join = { name = experience_frame list = military.brigades source_list = military.part_badges field = stars match_field = id separator = "" }
+        join = { name = width_frame list = military.brigades source_list = military.part_badges field = frontage match_field = id separator = "" }
+        join = { name = reserve_badge list = military.brigades source_list = military.part_badges field = id match_field = id condition = reserve separator = "" }
+        text = { name = type_text list = military.brigades key_source = unit_type key_echo_missing = yes }
+        join = { name = military.unit_strength_meter source_list = military.panel_bars field = strength_share condition = current separator = "" limit = 1 }
+        join = { name = military.unit_org_meter source_list = military.panel_bars field = org_share condition = current separator = "" limit = 1 }
+        text = { name = strength_title list = military.brigades key = LEDGER_STRENGTH }
+        text = { name = org_title list = military.brigades key = LEDGER_ORG }
+        format = { name = strength_text list = military.brigades source = strength precision = 2 }
+        format = { name = men list = military.brigades source = strength divisor = 0.01 precision = 0 rounding = truncate }
+        format = { name = org_text list = military.brigades source = organisation precision = 2 }
+        join = { name = strength_line list = military.brigades separator = " " part = { source = strength_title } part = { source = strength_text } }
+        join = { name = org_line list = military.brigades separator = " " part = { source = org_title } part = { source = org_text } }
+        join = { name = readiness_text list = military.brigades separator = "\n" part = { source = strength_line } part = { source = org_line } }
+    }
+}

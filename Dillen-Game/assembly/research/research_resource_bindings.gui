@@ -1,0 +1,98 @@
+guiTypes = {
+    windowType = {
+        name = research_effects_entry
+        position = { x = 0 y = 0 }
+        size = { x = 310 y = 82 }
+        instantTextBoxType = {
+            name = text
+            position = { x = 0 y = 0 }
+            font = "Arial12"
+            maxWidth = 310
+            maxHeight = 82
+            format = left
+        }
+    }
+}
+guiBindings = {
+    windowBinding = {
+        name = research_effects_entry
+        widgetBinding = { name = text textSource = research.effects tooltipSource = research.effects_tooltip localized = no wrap = yes }
+    }
+    windowBinding = {
+        name = tech_slider
+        visibleWhen = "research.leadership_origin.available && research.leadership_offset.available"
+        widgetBinding = { name = ds_upButton enabledWhen = research.can_less }
+        widgetBinding = { name = ds_downButton enabledWhen = research.can_more }
+        widgetBinding = { name = ds_SliderButton enabledWhen = research.editable onDragStart = economy.leadership_drag onDrag = economy.leadership_drag onDragEnd = economy.leadership_drag }
+        widgetBinding = { name = ds_TrackButton enabledWhen = "!research.inherited_lock" onDragStart = economy.leadership_track_drag onDrag = economy.leadership_track_drag onDragEnd = economy.leadership_track_drag }
+        widgetBinding = { name = ic_need_button visibleWhen = research.need.available enabledWhen = "research.need.available && !research.inherited_lock" }
+        widgetBinding = { name = need visibleWhen = research.need.available textSource = research.need }
+    }
+    windowBinding = {
+        name = tech_entry
+        visibleWhen = research.position.available
+        widgetBinding = { name = difficulty textSource = research.difficulty_text }
+        widgetBinding = { name = year textSource = research.year_text }
+        widgetBinding = { name = icon_finish_type visibleWhen = research.finish.available spriteSource = research.finish }
+    }
+    windowBinding = {
+        name = tech_category_entry
+        widgetBinding = { name = tech_icon visibleWhen = item.research.icon.available spriteSource = item.research.icon spriteSizing = selected tooltipSource = item.research.category_name }
+    }
+    windowBinding = {
+        name = tech_category_skill_entry
+        visibleWhen = research.position.available
+        widgetBinding = { name = tech_cat_icon visibleWhen = research.icon.available spriteSource = research.icon }
+        widgetBinding = { name = skill visibleWhen = research.has_value textSource = research.skill }
+        widgetBinding = { name = tech_skill_indicator visibleWhen = "research.indicator.available && research.has_value" spriteSource = research.indicator frameSource = research.skill_frame }
+    }
+    windowBinding = {
+        name = country_technology
+        widgetBinding = { name = current_research_label textSource = research.visible_projects_label }
+        widgetBinding = { name = close_button onClick = economy.research_close }
+        widgetBinding = { name = tech_categories visibleWhen = "!research.detail.available" }
+        widgetBinding = { name = tech_details visibleWhen = research.detail.available }
+        widgetBinding = { name = name path = tech_details/name textSource = economy.selected_name localized = no tooltipSource = research.effects_tooltip }
+        widgetBinding = { name = name_expl path = tech_details/name_expl textSource = economy.selected_level localized = no }
+        widgetBinding = { name = desc path = tech_details/desc textSource = economy.selected_desc localized = no tooltipSource = economy.selected_desc wrap = yes }
+        widgetBinding = { name = difficulty path = tech_details/difficulty textSource = economy.selected_difficulty localized = no tooltipSource = research.difficulty_tooltip }
+        widgetBinding = { name = year path = tech_details/year textSource = economy.selected_year localized = no }
+        widgetBinding = { name = effects path = tech_details/effects dataSource = tech_tree itemTemplate = research_effects_entry itemFilterField = research.key itemFilterValueSource = research.selected_key }
+        widgetBinding = { name = input_box path = tech_details/input_box dataSource = research.inputs itemTemplate = tech_category_entry }
+        widgetBinding = { name = start path = tech_details/start textSource = research.start localized = no enabledWhen = research.detail.research.can_toggle onClick = economy.research_start }
+        widgetBinding = { name = close path = tech_details/close onClick = economy.detail_close }
+        widgetBinding = { name = tech_status_researching visibleWhen = research.detail.economy.queued tooltipSource = research.queued_tooltip }
+        widgetBinding = { name = tech_status_finnished visibleWhen = research.detail.economy.finished }
+        widgetBinding = { name = bg_tech_infantry_folder visibleWhen = "research.folder == \"infantry_folder\"" }
+        widgetBinding = { name = techtree_infantry_folder frameSource = research.folder_frames.infantry_folder }
+        widgetBinding = { name = bg_tech_armour_folder visibleWhen = "research.folder == \"armour_folder\"" }
+        widgetBinding = { name = techtree_armour_folder frameSource = research.folder_frames.armour_folder }
+        widgetBinding = { name = bg_tech_smallship_folder visibleWhen = "research.folder == \"smallship_folder\"" }
+        widgetBinding = { name = techtree_smallship_folder frameSource = research.folder_frames.smallship_folder }
+        widgetBinding = { name = bg_tech_submarine_and_anti_submarine_folder visibleWhen = "research.folder == \"submarine_and_anti_submarine_folder\"" }
+        widgetBinding = { name = techtree_submarine_and_anti_submarine_folder frameSource = research.folder_frames.submarine_and_anti_submarine_folder }
+        widgetBinding = { name = bg_tech_capitalship_folder visibleWhen = "research.folder == \"capitalship_folder\"" }
+        widgetBinding = { name = techtree_capitalship_folder frameSource = research.folder_frames.capitalship_folder }
+        widgetBinding = { name = bg_tech_bomber_folder visibleWhen = "research.folder == \"bomber_folder\"" }
+        widgetBinding = { name = techtree_bomber_folder frameSource = research.folder_frames.bomber_folder }
+        widgetBinding = { name = bg_tech_fighter_folder visibleWhen = "research.folder == \"fighter_folder\"" }
+        widgetBinding = { name = techtree_fighter_folder frameSource = research.folder_frames.fighter_folder }
+        widgetBinding = { name = bg_tech_industry_folder visibleWhen = "research.folder == \"industry_folder\"" }
+        widgetBinding = { name = techtree_industry_folder frameSource = research.folder_frames.industry_folder }
+        widgetBinding = { name = bg_tech_sophisticated_equipment_folder visibleWhen = "research.folder == \"sophisticated_equipment_folder\"" }
+        widgetBinding = { name = techtree_sophisticated_equipment_folder frameSource = research.folder_frames.sophisticated_equipment_folder }
+        widgetBinding = { name = bg_tech_secretweapon_folder visibleWhen = "research.folder == \"secretweapon_folder\"" }
+        widgetBinding = { name = techtree_secretweapon_folder frameSource = research.folder_frames.secretweapon_folder }
+        widgetBinding = { name = bg_tech_theory_folder visibleWhen = "research.folder == \"theory_folder\"" }
+        widgetBinding = { name = techtree_theory_folder frameSource = research.folder_frames.theory_folder }
+        widgetBinding = { name = bg_tech_land_doctrine_folder visibleWhen = "research.folder == \"land_doctrine_folder\"" }
+        widgetBinding = { name = techtree_land_doctrine_folder frameSource = research.folder_frames.land_doctrine_folder }
+        widgetBinding = { name = bg_tech_naval_doctrine_folder visibleWhen = "research.folder == \"naval_doctrine_folder\"" }
+        widgetBinding = { name = techtree_naval_doctrine_folder frameSource = research.folder_frames.naval_doctrine_folder }
+        widgetBinding = { name = bg_tech_air_doctrine_folder visibleWhen = "research.folder == \"air_doctrine_folder\"" }
+        widgetBinding = { name = techtree_air_doctrine_folder frameSource = research.folder_frames.air_doctrine_folder }
+        widgetBinding = { name = photo path = tech_details/photo visibleWhen = research.photo.available spriteSource = research.photo }
+        widgetBinding = { name = tech_photo_overlay visibleWhen = research.photo.available }
+        widgetBinding = { name = icon_finish_type path = tech_details/icon_finish_type visibleWhen = research.finish.available spriteSource = research.finish tooltipSource = research.finish_tooltip }
+    }
+}

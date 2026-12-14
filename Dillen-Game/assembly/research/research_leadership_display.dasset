@@ -1,0 +1,10 @@
+presentation_asset = { name = dillen.assembly.research.leadership_display kind = gui_text_binding content = {
+text = { name = economy.budget_title list = research.leadership_live key_source = research.title_key }
+text = { name = research.need_label list = research.leadership_live key = SLIDER_NEED }
+format = { name = research.need list = research.leadership_live source = research.need_points precision = 2 prefix_source = research.need_label }
+format = { name = economy.budget_value list = research.leadership_live source = research.points precision = 2 variant = { condition = "research.key != \"diplomacy\"" prefix = "" } variant = { condition = "!research.need.available" prefix = "" } variant = { condition = "research.need_cents > research.display_cents" prefix = "§R" } variant = { condition = "yes" prefix = "§W" } }
+text = { name = economy.budget_title list = research.leadership_preview key_source = research.title_key }
+text = { name = research.need_label list = research.leadership_preview key = SLIDER_NEED }
+format = { name = research.need list = research.leadership_preview source = research.need_points precision = 2 prefix_source = research.need_label }
+format = { name = economy.budget_value list = research.leadership_preview source = research.points precision = 2 variant = { condition = "research.key != \"diplomacy\"" prefix = "" } variant = { condition = "!research.need.available" prefix = "" } variant = { condition = "research.need_cents > research.display_cents" prefix = "§R" } variant = { condition = "yes" prefix = "§W" } }
+} }

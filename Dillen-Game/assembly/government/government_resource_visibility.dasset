@@ -1,0 +1,11 @@
+presentation_asset = {
+    name = dillen.assembly.government.resource_visibility
+    kind = gui_text_binding
+    content = {
+        format = { name = gov.own_flag source = gov.zero variant = { condition = "gov.own_flag_path.available" text = yes } variant = { condition = yes text = no } }
+        format = { name = gov.has_target_flag source = gov.zero variant = { condition = "gov.target_flag_path.available" text = yes } variant = { condition = yes text = no } }
+        format = { name = gov.has_flag list = country_listbox source = gov.registry_order variant = { condition = "gov.flag_path.available" text = yes } variant = { condition = yes text = no } }
+        format = { name = gov.has_flag list = policies_listbox source = gov.zero variant = { condition = "gov.flag_path.available" text = yes } variant = { condition = yes text = no } }
+        format = { name = gov.has_photo list = gov.cabinet source = gov.column variant = { condition = "gov.portrait_path.available" text = yes } variant = { condition = yes text = no } }
+    }
+}

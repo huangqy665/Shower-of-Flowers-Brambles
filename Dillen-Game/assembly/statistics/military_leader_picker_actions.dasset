@@ -1,0 +1,150 @@
+presentation_asset = {
+    name = dillen.assembly.military.leader_picker_actions
+    kind = gui_action_binding
+    content = {
+        action = {
+            name = military.leader_open phase = click event_source = widget
+            requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.unit.available && !military.multi && !military.attach_open && !military.tactical.open"
+            local = toggle_value parameter = { name = target value = military.leader_open }
+        }
+        action = {
+            name = military.leader_back phase = click
+            local = set_values parameter = { name = set.military.leader_open value = no }
+        }
+        action = {
+            name = military.leader_assign phase = click list = leaderlist event_source = list source_widget = leader_button
+            requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.unit.available && !military.multi && !military.attach_open && military.leader_open"
+            dispatch = { case = { when = "item.can_assign && !item.assigned" step = military.leader_assign.apply } }
+        }
+        action = {
+            name = military.leader_assign.apply phase = click list = leaderlist event_source = list source_widget = leader_button
+            sequence = { step = military.leader_assign.submit step = military.leader_back step = military.refresh }
+        }
+        action = {
+            name = military.leader_assign.submit phase = click list = leaderlist event_source = list source_widget = leader_button
+            requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.unit.available && !military.multi && !military.attach_open && military.leader_open"
+            program = dillen.commander.assignment::assign subject = military.unit
+            role = { name = actor source = player }
+            role = { name = commander query = military.leaders field = id row = item }
+        }
+        action = {
+            name = military.leader_dismiss phase = click event_source = widget source_widget = noleader_button
+            requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.unit.available && !military.multi && !military.attach_open && military.leader_open && military.leader_post.can_dismiss"
+            sequence = { step = military.leader_dismiss.submit step = military.leader_back step = military.refresh }
+        }
+        action = {
+            name = military.leader_dismiss.submit phase = click event_source = widget source_widget = noleader_button
+            requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.unit.available && !military.multi && !military.attach_open && military.leader_open && military.leader_post.can_dismiss"
+            program = dillen.commander.dismissal::dismiss subject = military.unit
+            role = { name = actor source = player }
+        }
+
+        action = {
+            name = military.leader_current.promote phase = click event_source = widget source_widget = promote
+            requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.unit.available && !military.multi && !military.attach_open && military.leader_open && military.leader_current.id != '' && military.leader_current.can_promote"
+            dispatch = { case = { when = military.leader_current.can_promote step = military.leader_promote list = leaderlist row_source = military.leader_current.id } }
+        }
+        action = {
+            name = military.leader_promote phase = click list = leaderlist event_source = list source_widget = promote
+            requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.unit.available && !military.multi && !military.attach_open && military.leader_open"
+            dispatch = { case = { when = item.can_promote step = military.leader_promote.apply } }
+        }
+        action = {
+            name = military.leader_promote.apply phase = click list = leaderlist event_source = list source_widget = promote
+            sequence = { step = military.leader_promote.submit step = military.refresh }
+        }
+        action = {
+            name = military.leader_promote.submit phase = click list = leaderlist event_source = list source_widget = promote
+            requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.unit.available && !military.multi && !military.attach_open && military.leader_open"
+            program = dillen.commander.rank::promote subject_query = military.leaders subject_field = id subject_row = item
+            role = { name = actor source = player }
+        }
+
+        action = {
+            name = military.leader_current.demote phase = click event_source = widget source_widget = demote
+            requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.unit.available && !military.multi && !military.attach_open && military.leader_open && military.leader_current.id != '' && military.leader_current.can_demote"
+            dispatch = { case = { when = military.leader_current.can_demote step = military.leader_demote list = leaderlist row_source = military.leader_current.id } }
+        }
+        action = {
+            name = military.leader_demote phase = click list = leaderlist event_source = list source_widget = demote
+            requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.unit.available && !military.multi && !military.attach_open && military.leader_open"
+            dispatch = { case = { when = item.can_demote step = military.leader_demote.apply } }
+        }
+        action = {
+            name = military.leader_demote.apply phase = click list = leaderlist event_source = list source_widget = demote
+            sequence = { step = military.leader_demote.submit step = military.refresh }
+        }
+        action = {
+            name = military.leader_demote.submit phase = click list = leaderlist event_source = list source_widget = demote
+            requires_current = yes context_subject = military.unit
+            condition = "app.command && app.panel == 'none' && military.unit.available && !military.multi && !military.attach_open && military.leader_open"
+            program = dillen.commander.rank::demote subject_query = military.leaders subject_field = id subject_row = item
+            role = { name = actor source = player }
+        }
+
+        action = {
+            name = military.leader_sort.name phase = click event_source = widget source_widget = sort_name
+            condition = military.leader_open
+            dispatch = {
+                case = { when = "military.leader_sort.field == 'name' && military.leader_sort.direction == 'ascending'" step = military.leader_sort.descending }
+                otherwise = military.leader_sort.name.default
+            }
+        }
+        action = {
+            name = military.leader_sort.name.default phase = click local = set_values
+            parameter = { name = set.military.leader_sort.field value = name }
+            parameter = { name = set.military.leader_sort.direction value = ascending }
+        }
+        action = {
+            name = military.leader_sort.skill phase = click event_source = widget source_widget = sort_skill
+            condition = military.leader_open
+            dispatch = {
+                case = { when = "military.leader_sort.field == 'skill' && military.leader_sort.direction == 'descending'" step = military.leader_sort.ascending }
+                otherwise = military.leader_sort.skill.default
+            }
+        }
+        action = {
+            name = military.leader_sort.skill.default phase = click local = set_values
+            parameter = { name = set.military.leader_sort.field value = skill }
+            parameter = { name = set.military.leader_sort.direction value = descending }
+        }
+        action = {
+            name = military.leader_sort.rank phase = click event_source = widget source_widget = sort_rank
+            condition = military.leader_open
+            dispatch = {
+                case = { when = "military.leader_sort.field == 'rank' && military.leader_sort.direction == 'descending'" step = military.leader_sort.ascending }
+                otherwise = military.leader_sort.rank.default
+            }
+        }
+        action = {
+            name = military.leader_sort.rank.default phase = click local = set_values
+            parameter = { name = set.military.leader_sort.field value = rank }
+            parameter = { name = set.military.leader_sort.direction value = descending }
+        }
+        action = {
+            name = military.leader_sort.traits phase = click event_source = widget source_widget = sort_traits
+            condition = military.leader_open
+            dispatch = {
+                case = { when = "military.leader_sort.field == 'trait_count' && military.leader_sort.direction == 'descending'" step = military.leader_sort.ascending }
+                otherwise = military.leader_sort.traits.default
+            }
+        }
+        action = {
+            name = military.leader_sort.traits.default phase = click local = set_values
+            parameter = { name = set.military.leader_sort.field value = trait_count }
+            parameter = { name = set.military.leader_sort.direction value = descending }
+        }
+        action = { name = military.leader_sort.ascending phase = click local = set_values parameter = { name = set.military.leader_sort.direction value = ascending } }
+        action = { name = military.leader_sort.descending phase = click local = set_values parameter = { name = set.military.leader_sort.direction value = descending } }
+    }
+}

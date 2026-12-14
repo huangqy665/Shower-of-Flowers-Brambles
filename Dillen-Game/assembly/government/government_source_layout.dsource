@@ -1,0 +1,219 @@
+source_layout = {
+    binding = {
+        name = game.assembly.government
+        pattern = government_commands.txt
+        content_type = game.assembly.government
+        mode = document
+        text_encoding = UTF-8
+        operators_from = game.government.espionage
+        interaction = {
+            namespace = dillen.assembly.government
+            item_path = government_command
+            identity = field:id
+            subject_type = dillen.country
+            predicate = trigger
+            commit_predicate = trigger
+            effect = effect
+        }
+        interaction = {
+            namespace = dillen.assembly.government item_path = spy_priority_command identity = field:id
+            subject_type = dillen.country
+            context_role = { name = spy_target entity_type = dillen.country cardinality = exactly_one missing = fault }
+            predicate = trigger commit_predicate = trigger effect = effect
+        }
+        interaction = {
+            namespace = dillen.assembly.government item_path = spy_mission_command identity = field:id
+            subject_type = dillen.country
+            context_role = { name = spy_target entity_type = dillen.country cardinality = exactly_one missing = fault }
+            context_input = { name = mission kind = integer }
+            predicate = trigger commit_predicate = trigger effect = effect
+        }
+        operator = {
+            name = cycle_existing_home_priority
+            role = effect
+            argument_type = boolean
+            body = {
+                scope = { root = current name = country required_entity_type = dillen.country }
+                require_trigger = yes
+                trigger = { compare = { left = "$argument" op = eq right = yes } }
+                sequence = {
+                    apply_effect = {
+                        library = game.government.espionage
+                        operator = advance_home_priority
+                        target = country
+                        argument = yes
+                    }
+                }
+            }
+        }
+        operator = {
+         name = retreat_home_priority role = effect argument_type = boolean
+         body = {
+          scope = { root = current name = spy_actor required_entity_type = dillen.country }
+          minimum_matches = 1 maximum_matches = 1 require_trigger = yes
+          trigger = { compare = { left = "$argument" op = eq right = yes } }
+          sequence = {
+           set_component_field = {
+            target = spy_actor component = dillen.country.political_pools field = spy_placement
+            value = { object_set = { object = { field = { source = component component = dillen.country.political_pools name = spy_placement context = spy_actor } } key = home_priority value = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = spy_placement context = spy_actor } } key = home_priority value_kind = integer } } op = add right = { binary = { left = 3 op = sub right = { binary = { left = 4 op = mul right = { integer_quotient = { left = { binary = { left = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = spy_placement context = spy_actor } } key = home_priority value_kind = integer } } op = add right = 3 } } right = 4 } } } } } } } } } }
+           }
+          }
+         }
+        }
+        operator = {
+         name = step_target_priority role = effect argument_type = integer
+         body = {
+          scope = { root = current name = spy_actor required_entity_type = dillen.country }
+          minimum_matches = 1 maximum_matches = 1 require_trigger = yes
+          trigger = { or = { predicate = { compare = { left = "$argument" op = eq right = 1 } } predicate = { compare = { left = "$argument" op = eq right = 3 } } } }
+          sequence = {
+           effect_block = {
+            scope = { root = role role = spy_target name = spy_recipient required_entity_type = dillen.country }
+            minimum_matches = 1 maximum_matches = 1 require_trigger = yes
+            trigger = { and = { predicate = { compare = { left = { scope_value = spy_actor } op = ne right = { scope_value = spy_recipient } } } predicate = { compare = { left = { field = { source = component component = dillen.country.identity name = source_tag context = spy_recipient } } op = ne right = "" } } } }
+            sequence = {
+             effect_block = {
+              scope = { root = collection name = spy_order collection = { list = { item = { object = {
+               field = { name = priority value = { object_get = { object = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = spy_placement context = spy_actor } } key = foreign_by_tag value_kind = object default = { object = {} } } } key = { field = { source = component component = dillen.country.identity name = source_tag context = spy_recipient } } value_kind = object default = { object = {} } } } key = priority value_kind = integer default = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = spy_placement context = spy_actor } } key = foreign_priority value_kind = integer } } } } }
+              } } } } }
+              minimum_matches = 1 maximum_matches = 1 require_trigger = yes
+              trigger = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = spy_order } key = value value_kind = object } } key = priority value_kind = integer } } op = gte right = 0 } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = spy_order } key = value value_kind = object } } key = priority value_kind = integer } } op = lte right = 3 } } } }
+              sequence = {
+               set_component_field = {
+                target = spy_actor component = dillen.country.political_pools field = spy_placement
+                value = { object_set = {
+                 object = { field = { source = component component = dillen.country.political_pools name = spy_placement context = spy_actor } }
+                 key = foreign_by_tag value = { object_set = {
+                  object = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = spy_placement context = spy_actor } } key = foreign_by_tag value_kind = object default = { object = {} } } }
+                  key = { field = { source = component component = dillen.country.identity name = source_tag context = spy_recipient } }
+                  value = { object_set = { object = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = spy_placement context = spy_actor } } key = foreign_by_tag value_kind = object default = { object = {} } } } key = { field = { source = component component = dillen.country.identity name = source_tag context = spy_recipient } } value_kind = object default = { object = {} } } } key = priority value = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = spy_order } key = value value_kind = object } } key = priority value_kind = integer } } op = add right = { binary = { left = "$argument" op = sub right = { binary = { left = 4 op = mul right = { integer_quotient = { left = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = spy_order } key = value value_kind = object } } key = priority value_kind = integer } } op = add right = "$argument" } } right = 4 } } } } } } } } } }
+                 } }
+                } }
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+        operator = {
+         name = step_spy_mission role = effect argument_type = integer
+         body = {
+          scope = { root = current name = spy_actor required_entity_type = dillen.country }
+          minimum_matches = 1 maximum_matches = 1 require_trigger = yes
+          trigger = { and = {
+           predicate = { or = { predicate = { compare = { left = "$argument" op = eq right = 1 } } predicate = { compare = { left = "$argument" op = eq right = 3 } } } }
+           predicate = { compare = { left = { input = mission } op = gte right = 0 } }
+           predicate = { compare = { left = { input = mission } op = lt right = 9 } }
+          } }
+          sequence = {
+           effect_block = {
+            scope = { root = role role = spy_target name = spy_recipient required_entity_type = dillen.country }
+            minimum_matches = 1 maximum_matches = 1 require_trigger = yes
+            trigger = { compare = { left = { field = { source = component component = dillen.country.identity name = source_tag context = spy_recipient } } op = ne right = "" } }
+            sequence = {
+             effect_block = {
+              scope = { root = component_owners type = dillen.world.clock name = spy_clock }
+              minimum_matches = 1 maximum_matches = 1 require_trigger = yes
+              trigger = { compare = { left = { field = { source = component component = dillen.world.clock name = initialized context = spy_clock } } op = eq right = yes } }
+              sequence = {
+               effect_block = {
+                scope = { root = collection name = spy_weights collection = { list = {
+                 item = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = spy_placement context = spy_actor } } key = home_weights value_kind = list default = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = initialization context = spy_actor } } key = spy_reset value_kind = object default = { object = {} } } } key = home_weights value_kind = list default = { list = {} } } } } }
+                 item = { object_get = { object = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = spy_placement context = spy_actor } } key = foreign_by_tag value_kind = object default = { object = {} } } } key = { field = { source = component component = dillen.country.identity name = source_tag context = spy_recipient } } value_kind = object default = { object = {} } } } key = weights value_kind = list default = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = initialization context = spy_actor } } key = spy_reset value_kind = object default = { object = {} } } } key = foreign_weights value_kind = list default = { list = {} } } } } }
+                } } where = { compare = { left = { object_get = { object = { scope_value = spy_weights } key = key value_kind = integer } } op = eq right = { aggregate = { scope = { root = named context = spy_actor name = foreign_order where = { compare = { left = { scope_value = spy_actor } op = ne right = { scope_value = spy_recipient } } } } reduce = count missing = skip } } } } }
+                minimum_matches = 1 maximum_matches = 1 require_trigger = yes
+                trigger = { and = { predicate = { compare = { left = { aggregate = { scope = { root = collection name = spy_width collection = { object_get = { object = { scope_value = spy_weights } key = value value_kind = list } } } reduce = count missing = skip } } op = eq right = 9 } } predicate = { compare = { left = { aggregate = { scope = { root = collection name = spy_check collection = { object_get = { object = { scope_value = spy_weights } key = value value_kind = list } } where = { and = { predicate = { compare = { left = { object_get = { object = { scope_value = spy_check } key = value value_kind = integer } } op = gte right = 0 } } predicate = { compare = { left = { object_get = { object = { scope_value = spy_check } key = value value_kind = integer } } op = lte right = 3 } } } } } reduce = count missing = skip } } op = eq right = 9 } } } }
+                sequence = {
+                 effect_block = {
+                  scope = { root = collection name = spy_updated collection = { list = { item = { aggregate = {
+                   scope = { root = collection name = spy_weight collection = { object_get = { object = { scope_value = spy_weights } key = value value_kind = list } } }
+                   reduce = collect missing = fault
+                   value = { binary = { left = { object_get = { object = { scope_value = spy_weight } key = value value_kind = integer } } op = add right = { binary = { left = { aggregate = { scope = { root = named context = spy_actor name = clicked_slot where = { compare = { left = { object_get = { object = { scope_value = spy_weight } key = key value_kind = integer } } op = eq right = { input = mission } } } } reduce = count missing = skip } } op = mul right = { binary = { left = "$argument" op = sub right = { binary = { left = 4 op = mul right = { integer_quotient = { left = { binary = { left = { object_get = { object = { scope_value = spy_weight } key = value value_kind = integer } } op = add right = "$argument" } } right = 4 } } } } } } } } } }
+                  } } } } }
+                  minimum_matches = 1 maximum_matches = 1
+                  sequence = {
+                   effect_block = {
+                    scope = { root = collection name = spy_total collection = { list = { item = { object = {
+                     field = { name = weight value = { aggregate = {
+                      scope = { root = collection name = spy_term collection = { object_get = { object = { scope_value = spy_updated } key = value value_kind = list } } }
+                      reduce = sum missing = fault
+                      value = { object_get = { object = { scope_value = spy_term } key = value value_kind = integer } }
+                     } } }
+                    } } } } }
+                    minimum_matches = 1 maximum_matches = 1
+                    sequence = {
+                     effect_block = {
+                      scope = { root = collection name = spy_result collection = { list = { item = { object = {
+                       field = { name = shares value = { aggregate = {
+                        scope = { root = collection name = spy_numerator collection = { object_get = { object = { scope_value = spy_updated } key = value value_kind = list } } }
+                        reduce = collect missing = fault
+                        value = { integer_quotient = { left = { binary = { left = { object_get = { object = { scope_value = spy_numerator } key = value value_kind = integer } } op = mul right = 1000 } } right = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = spy_total } key = value value_kind = object } } key = weight value_kind = integer } } op = max right = 1 } } } }
+                       } } }
+                       field = { name = hour value = { calendar = { part = units units_per_day = { field = { source = static_definition name = units_per_day target = { field = { source = component component = dillen.world.clock name = calendar context = spy_clock } } } } units_per_tick = { field = { source = static_definition name = units_per_tick target = { field = { source = component component = dillen.world.clock name = calendar context = spy_clock } } } } month_lengths = { field = { source = static_definition name = month_lengths target = { field = { source = component component = dillen.world.clock name = calendar context = spy_clock } } } } initialized = { field = { source = component component = dillen.world.clock name = initialized context = spy_clock } } origin_units = { field = { source = component component = dillen.world.clock name = origin_units context = spy_clock } } origin_tick = { field = { source = component component = dillen.world.clock name = origin_tick context = spy_clock } } } } }
+                      } } } } }
+                      minimum_matches = 1 maximum_matches = 1
+                      sequence = {
+                       effect_block = {
+                        scope = { root = named context = spy_actor }
+                        trigger = { compare = { left = { scope_value = spy_actor } op = eq right = { scope_value = spy_recipient } } }
+                        sequence = {
+                         set_component_field = {
+                          target = spy_actor component = dillen.country.political_pools field = spy_placement
+                          value = { object_set = {
+                           object = { object_set = {
+                            object = { object_set = {
+                             object = { field = { source = component component = dillen.country.political_pools name = spy_placement context = spy_actor } }
+                             key = home_weights value = { object_get = { object = { scope_value = spy_updated } key = value value_kind = list } }
+                            } }
+                            key = home_shares_milli value = { object_get = { object = { object_get = { object = { scope_value = spy_result } key = value value_kind = object } } key = shares value_kind = list } }
+                           } }
+                           key = home_last_mission_change value = { object_get = { object = { object_get = { object = { scope_value = spy_result } key = value value_kind = object } } key = hour value_kind = integer } }
+                          } }
+                         }
+                        }
+                       }
+                       effect_block = {
+                        scope = { root = named context = spy_actor }
+                        trigger = { compare = { left = { scope_value = spy_actor } op = ne right = { scope_value = spy_recipient } } }
+                        sequence = {
+                         set_component_field = {
+                          target = spy_actor component = dillen.country.political_pools field = spy_placement
+                          value = { object_set = {
+                           object = { field = { source = component component = dillen.country.political_pools name = spy_placement context = spy_actor } }
+                           key = foreign_by_tag value = { object_set = {
+                            object = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = spy_placement context = spy_actor } } key = foreign_by_tag value_kind = object default = { object = {} } } }
+                            key = { field = { source = component component = dillen.country.identity name = source_tag context = spy_recipient } }
+                            value = { object_set = {
+                             object = { object_set = {
+                              object = { object_set = {
+                               object = { object_get = { object = { object_get = { object = { field = { source = component component = dillen.country.political_pools name = spy_placement context = spy_actor } } key = foreign_by_tag value_kind = object default = { object = {} } } } key = { field = { source = component component = dillen.country.identity name = source_tag context = spy_recipient } } value_kind = object default = { object = {} } } }
+                               key = weights value = { object_get = { object = { scope_value = spy_updated } key = value value_kind = list } }
+                              } }
+                              key = shares_milli value = { object_get = { object = { object_get = { object = { scope_value = spy_result } key = value value_kind = object } } key = shares value_kind = list } }
+                             } }
+                             key = last_mission_change value = { object_get = { object = { object_get = { object = { scope_value = spy_result } key = value value_kind = object } } key = hour value_kind = integer } }
+                            } }
+                           } }
+                          } }
+                         }
+                        }
+                       }
+                      }
+                     }
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+    }
+}

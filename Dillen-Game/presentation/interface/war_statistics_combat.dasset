@@ -1,0 +1,7 @@
+presentation_asset = {
+    name = dillen.presentation.native.war_statistics_combat
+    kind = gui_source
+    asset = combat.gui
+    asset_digest = "544eb0153b88f2bbd3d6bb3383cf65949b8d84579743e3e616981f1ef6b9c6c5"
+    properties = { format = clausewitz_gui_v1 load_order = 311 entry_window = combat }
+}

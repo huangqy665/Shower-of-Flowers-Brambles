@@ -1,0 +1,29 @@
+presentation_asset = {
+    name = dillen.assembly.government.mobilization
+    kind = gui_query_binding
+    properties = { subject_role = player }
+    queries = {
+        query = {
+            name = gov.callup subject = entity subject_type = dillen.country result = expression cardinality = exactly_one
+            scope = { root = subject name = country required_entity_type = dillen.country }
+            expression = { object = {
+                field = { name = at_war value = { context_condition = {
+                    namespace = dillen.diplomacy.war_actions identity = country_facts predicate = war subject = { scope_value = country }
+                } } }
+                field = { name = mobilize value = { context_condition = {
+                    namespace = dillen.assembly.mobilization identity = mobilize predicate = trigger subject = { scope_value = country }
+                } } }
+                field = { name = demobilize value = { context_condition = {
+                    namespace = dillen.assembly.mobilization identity = demobilize predicate = trigger subject = { scope_value = country }
+                } } }
+            } }
+        }
+    }
+    content = {
+        projection = { query = gov.callup rows = results
+            field = { name = at_war path = at_war }
+            field = { name = mobilize path = mobilize }
+            field = { name = demobilize path = demobilize }
+        }
+    }
+}

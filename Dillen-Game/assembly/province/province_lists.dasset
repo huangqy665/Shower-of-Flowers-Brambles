@@ -1,0 +1,14 @@
+presentation_asset = {
+    name = dillen.assembly.province.lists kind = gui_list_binding
+    content = {
+        view = { name = province.view.buildings source = assembly.province.building_rows
+            merge = { source = assembly.province.building_levels }
+            sort = { field = order direction = ascending }
+        }
+        view = { name = province.view.adjacent source = assembly.province.neighbors
+            merge = { source = assembly.province.edge_views }
+            merge = { source = assembly.province.edge_status }
+            sort = { field = source_id direction = ascending }
+        }
+    }
+}

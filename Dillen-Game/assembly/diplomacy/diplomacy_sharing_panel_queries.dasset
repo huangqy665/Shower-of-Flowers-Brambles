@@ -1,0 +1,53 @@
+presentation_asset = {
+    name = dillen.assembly.diplomacy.sharing_panel_queries
+    kind = gui_query_binding
+    properties = { subject_role = player }
+    queries = {
+        query = {
+            name = sharing.panel.choice subject = entity subject_type = dillen.country result = expression cardinality = zero_or_one missing = empty
+            context_input = { name = opened kind = boolean }
+            context_input = { name = selected_key kind = string }
+            context_input = { name = theories kind = list }
+            context_input = { name = frozen kind = list }
+            scopes = {
+                scope = { root = subject name = actor }
+                scope = { root = current where = { compare = { left = { input = opened } op = eq right = yes } } }
+                scope = { root = collection name = theory collection = { input = theories } where = { compare = {
+                    left = { object_get = { object = { object_get = { object = { scope_value = theory } key = value value_kind = object } } key = sharing.theory_key value_kind = string } }
+                    op = eq right = { input = selected_key }
+                } } }
+                scope = { root = collection name = shown collection = { input = frozen } where = { and = {
+                    predicate = { compare = {
+                        left = { object_get = { object = { object_get = { object = { scope_value = shown } key = value value_kind = object } } key = sharing.theory_key value_kind = string } }
+                        op = eq right = { input = selected_key }
+                    } }
+                    predicate = { compare = {
+                        left = { object_get = { object = { object_get = { object = { scope_value = shown } key = value value_kind = object } } key = sharing.command value_kind = string } }
+                        op = eq right = { object_get = { object = { object_get = { object = { scope_value = theory } key = value value_kind = object } } key = sharing.command value_kind = string } }
+                    } }
+                } } }
+                scope = { root = static_definition definition_type = dillen.country.political_pools.rules definition = dillen.country.political_pools.native name = rules }
+            }
+            expression = { object = {
+                field = { name = id value = { object_get = { object = { object_get = { object = { scope_value = shown } key = value value_kind = object } } key = id value_kind = integer } } }
+                field = { name = allowed value = { object_get = { object = { object_get = { object = { scope_value = theory } key = value value_kind = object } } key = sharing.can_send value_kind = boolean } } }
+                field = { name = description value = TS_SELECTED }
+                field = { name = cost value = 1.0 }
+                field = { name = leadership_milli value = { field = { source = static_definition name = share_technology_cost_milli context = rules } } }
+            } }
+        }
+    }
+    content = {
+        input = { query = sharing.panel.choice name = opened data = sharing.open }
+        input = { query = sharing.panel.choice name = selected_key data = sharing.selected_key }
+        input = { query = sharing.panel.choice name = theories list = diplomacy.sharing.theories }
+        input = { query = sharing.panel.choice name = frozen list = sharing.options }
+        projection = { query = sharing.panel.choice rows = results
+            field = { name = id path = id }
+            field = { name = allowed path = allowed }
+            field = { name = description path = description }
+            field = { name = cost path = cost }
+            field = { name = leadership_milli path = leadership_milli }
+        }
+    }
+}

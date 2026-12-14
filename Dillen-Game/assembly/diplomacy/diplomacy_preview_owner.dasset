@@ -1,0 +1,20 @@
+presentation_asset = {
+    name = dillen.assembly.diplomacy.preview_owner
+    kind = gui_query_binding
+    properties = { subject_role = diplomacy_dialog_target }
+    queries = {
+        query = {
+            name = diplomacy.dialog.preview_owner subject = entity subject_type = dillen.country result = expression cardinality = zero_or_one missing = empty
+            context_input = { name = armed kind = boolean }
+            scopes = {
+                scope = { root = subject name = subject }
+                scope = { root = current where = { compare = { left = { input = armed } op = eq right = yes } } }
+            }
+            expression = { scope_value = subject }
+        }
+    }
+    content = {
+        input = { query = diplomacy.dialog.preview_owner name = armed data = dip.preview.armed }
+        projection = { query = diplomacy.dialog.preview_owner rows = results }
+    }
+}

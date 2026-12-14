@@ -1,0 +1,14 @@
+presentation_asset = {
+    name = dillen.assembly.military.counter_views
+    kind = gui_list_binding
+    content = {
+        view = { name = military.counter_markers source = military.counters
+            merge = { source = military.counter_figures }
+            merge = { source = military.counter_leaders }
+        }
+        view = { name = military.contact_markers source = military.contacts
+            merge = { source = military.counter_figures }
+            merge = { source = military.counter_leaders }
+        }
+    }
+}

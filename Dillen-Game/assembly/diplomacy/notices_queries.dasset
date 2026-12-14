@@ -1,0 +1,226 @@
+presentation_asset = {
+    name = dillen.assembly.diplomacy.notices_queries
+    kind = gui_query_binding
+    properties = { subject_role = player }
+    queries = {
+        query = {
+            name = notices.licences subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            scopes = {
+                scope = { root = subject name = seller }
+                scope = { root = entity_type type = dillen.diplomacy.licence name = paper where = { and = {
+                    predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.licence_terms name = status context = paper } } op = eq right = pending } }
+                    predicate = { compare = { left = { field = { source = component component = dillen.diplomacy.licence_terms name = seller context = paper } } op = eq right = { scope_value = seller } } }
+                } } }
+            }
+            expression = { object = {
+                field = { name = receipt value = { scope_value = paper } }
+                field = { name = dip.receipt.id value = { scope_value = paper } }
+                field = { name = dip.receipt.sender_tag value = { field = { source = component component = dillen.country.identity name = source_tag target = { field = { source = component component = dillen.diplomacy.licence_terms name = buyer context = paper } } } } }
+                field = { name = dip.receipt.receiver_tag value = { field = { source = component component = dillen.country.identity name = source_tag context = seller } } }
+                field = { name = dip.receipt.status value = { field = { source = component component = dillen.diplomacy.licence_terms name = status context = paper } } }
+                field = { name = dip.receipt.created_units value = { field = { source = component component = dillen.diplomacy.licence_terms name = created_units context = paper } } }
+                field = { name = dip.can_respond value = { context_condition = { namespace = dillen.assembly.diplomacy identity = licence_reject predicate = trigger subject = { scope_value = seller } roles = { offer = { scope_value = paper } } } } }
+                field = { name = dip.can_accept value = { context_condition = { namespace = dillen.assembly.diplomacy identity = licence_accept predicate = trigger subject = { scope_value = seller } roles = { offer = { scope_value = paper } } } } }
+                field = { name = exp.type_key value = { field = { source = static_definition name = source_key target = { field = { source = component component = dillen.diplomacy.licence_terms name = design context = paper } } } } }
+                field = { name = exp.formation_count value = { binary = { left = { field = { source = component component = dillen.diplomacy.licence_terms name = serial context = paper } } op = mul right = { field = { source = component component = dillen.diplomacy.licence_terms name = parallel context = paper } } } } }
+                field = { name = fee value = { binary = { left = { field = { source = component component = dillen.diplomacy.licence_terms name = fee_milli context = paper } } op = div right = 1000.0 } } }
+            } }
+        }
+        query = {
+            name = notices.rows subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            context_input = { name = white_peace kind = list }
+            context_input = { name = alliance kind = list }
+            context_input = { name = trade kind = list }
+            context_input = { name = request_access kind = list }
+            context_input = { name = offer_access kind = list }
+            context_input = { name = call_ally kind = list }
+            context_input = { name = non_aggression kind = list }
+            context_input = { name = invite_faction kind = list }
+            context_input = { name = join_faction kind = list }
+            context_input = { name = expedition kind = list }
+            context_input = { name = licence kind = list }
+            context_input = { name = request_debt kind = list }
+            context_input = { name = request_lend_lease kind = list }
+            context_input = { name = offer_lend_lease kind = list }
+            scopes = {
+                scope = { root = subject name = player }
+                scope = { root = collection name = category collection = { list = {
+                    item = { object = {
+                        field = { name = kind value = white_peace }
+                        field = { name = frame value = 1 }
+                        field = { name = title value = PEACETITLE }
+                        field = { name = body value = PEACEREQDESC }
+                        field = { name = rows value = { input = white_peace } }
+                    } }
+                    item = { object = {
+                        field = { name = kind value = alliance }
+                        field = { name = frame value = 2 }
+                        field = { name = title value = ALLIANCETITLE }
+                        field = { name = body value = ALLIANCEREQDESC }
+                        field = { name = rows value = { input = alliance } }
+                    } }
+                    item = { object = {
+                        field = { name = kind value = trade }
+                        field = { name = frame value = 3 }
+                        field = { name = title value = TRADETITLE }
+                        field = { name = body value = TRADEREQDESC }
+                        field = { name = rows value = { input = trade } }
+                    } }
+                    item = { object = {
+                        field = { name = kind value = request_access }
+                        field = { name = frame value = 4 }
+                        field = { name = title value = MILACCTITLE }
+                        field = { name = body value = MILACCREQDESC }
+                        field = { name = rows value = { input = request_access } }
+                    } }
+                    item = { object = {
+                        field = { name = kind value = offer_access }
+                        field = { name = frame value = 5 }
+                        field = { name = title value = OFFERMILACCTITLE }
+                        field = { name = body value = MILACCOFFDESC }
+                        field = { name = rows value = { input = offer_access } }
+                    } }
+                    item = { object = {
+                        field = { name = kind value = call_ally }
+                        field = { name = frame value = 6 }
+                        field = { name = title value = CALLTITLE }
+                        field = { name = body value = CALLREQDESC }
+                        field = { name = rows value = { input = call_ally } }
+                    } }
+                    item = { object = {
+                        field = { name = kind value = non_aggression }
+                        field = { name = frame value = 7 }
+                        field = { name = title value = NAPTITLE }
+                        field = { name = body value = NAPREQDESC }
+                        field = { name = rows value = { input = non_aggression } }
+                    } }
+                    item = { object = {
+                        field = { name = kind value = invite_faction }
+                        field = { name = frame value = 8 }
+                        field = { name = title value = INVITEFACTIONTITLE }
+                        field = { name = body value = INVITEFACTIONREQDESC }
+                        field = { name = rows value = { input = invite_faction } }
+                    } }
+                    item = { object = {
+                        field = { name = kind value = join_faction }
+                        field = { name = frame value = 8 }
+                        field = { name = title value = JOINFACTIONTITLE }
+                        field = { name = body value = ASKFACTIONREQDESC }
+                        field = { name = rows value = { input = join_faction } }
+                    } }
+                    item = { object = {
+                        field = { name = kind value = expedition }
+                        field = { name = frame value = 9 }
+                        field = { name = title value = SENDEXPEDTITLE }
+                        field = { name = body value = ASKEXPEDITIONREQDESC }
+                        field = { name = rows value = { input = expedition } }
+                    } }
+                    item = { object = {
+                        field = { name = kind value = licence }
+                        field = { name = frame value = 10 }
+                        field = { name = title value = BUYLICENCETITLE }
+                        field = { name = body value = ASKBUYLICENCEREQDESC }
+                        field = { name = rows value = { input = licence } }
+                    } }
+                    item = { object = {
+                        field = { name = kind value = request_debt }
+                        field = { name = frame value = 11 }
+                        field = { name = title value = ALLOWDEBTTITLE }
+                        field = { name = body value = ASKDEBTREQDESC }
+                        field = { name = rows value = { input = request_debt } }
+                    } }
+                    item = { object = {
+                        field = { name = kind value = request_lend_lease }
+                        field = { name = frame value = 12 }
+                        field = { name = title value = REQLENDTITLE }
+                        field = { name = body value = ASK_LEND_LEASE_DESC }
+                        field = { name = rows value = { input = request_lend_lease } }
+                    } }
+                    item = { object = {
+                        field = { name = kind value = offer_lend_lease }
+                        field = { name = frame value = 13 }
+                        field = { name = title value = OFFERLLTITLE }
+                        field = { name = body value = OFFER_LEND_LEASE_DESC }
+                        field = { name = rows value = { input = offer_lend_lease } }
+                    } }
+                } } }
+                scope = { root = collection name = mail collection = { object_get = { object = { object_get = { object = { scope_value = category } key = value value_kind = object } } key = rows value_kind = list } }
+                    where = { and = {
+                        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = mail } key = value value_kind = object } } key = dip.receipt.status value_kind = string } } op = eq right = pending } }
+                        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = mail } key = value value_kind = object } } key = dip.receipt.receiver_tag value_kind = string } } op = eq right = { field = { source = component component = dillen.country.identity name = source_tag context = player } } } }
+                        predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = mail } key = value value_kind = object } } key = dip.can_respond value_kind = boolean } } op = eq right = yes } }
+                        predicate = { or = {
+                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = mail } key = value value_kind = object } } key = dip.can_reject value_kind = boolean default = { object_get = { object = { object_get = { object = { scope_value = mail } key = value value_kind = object } } key = dip.can_respond value_kind = boolean } } } } op = eq right = yes } }
+                            predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = mail } key = value value_kind = object } } key = dip.can_accept value_kind = boolean } } op = eq right = yes } }
+                        } }
+                    } }
+                }
+            }
+            expression = { object = {
+                field = { name = key value = { object_get = { object = { scope_value = mail } key = value value_kind = object } } }
+                field = { name = kind value = { object_get = { object = { object_get = { object = { scope_value = category } key = value value_kind = object } } key = kind value_kind = string } } }
+                field = { name = frame value = { object_get = { object = { object_get = { object = { scope_value = category } key = value value_kind = object } } key = frame value_kind = integer } } }
+                field = { name = title_key value = { object_get = { object = { object_get = { object = { scope_value = category } key = value value_kind = object } } key = title value_kind = string } } }
+                field = { name = body_key value = { object_get = { object = { object_get = { object = { scope_value = category } key = value value_kind = object } } key = body value_kind = string } } }
+                field = { name = tag value = { object_get = { object = { object_get = { object = { scope_value = mail } key = value value_kind = object } } key = dip.receipt.sender_tag value_kind = string } } }
+                field = { name = created value = { object_get = { object = { object_get = { object = { scope_value = mail } key = value value_kind = object } } key = dip.receipt.created_units value_kind = integer } } }
+                field = { name = can_accept value = { object_get = { object = { object_get = { object = { scope_value = mail } key = value value_kind = object } } key = dip.can_accept value_kind = boolean } } }
+                field = { name = can_reject value = { object_get = { object = { object_get = { object = { scope_value = mail } key = value value_kind = object } } key = dip.can_reject value_kind = boolean default = { object_get = { object = { object_get = { object = { scope_value = mail } key = value value_kind = object } } key = dip.can_respond value_kind = boolean } } } } }
+                field = { name = target value = { object_get = { object = { object_get = { object = { scope_value = mail } key = value value_kind = object } } key = dip.receipt.target_tag value_kind = string default = "" } } }
+                field = { name = type_key value = { object_get = { object = { object_get = { object = { scope_value = mail } key = value value_kind = object } } key = exp.type_key value_kind = string default = "" } } }
+                field = { name = formation value = { object_get = { object = { object_get = { object = { scope_value = mail } key = value value_kind = object } } key = exp.name value_kind = string default = "" } } }
+                field = { name = amount value = { object_get = { object = { object_get = { object = { scope_value = mail } key = value value_kind = object } } key = exp.formation_count value_kind = integer default = 0 } } }
+                field = { name = location value = { object_get = { object = { object_get = { object = { scope_value = mail } key = value value_kind = object } } key = exp.province_id value_kind = integer default = 0 } } }
+                field = { name = fee value = { object_get = { object = { object_get = { object = { scope_value = mail } key = value value_kind = object } } key = fee value_kind = decimal default = 0.0 } } }
+            } }
+        }
+        query = {
+            name = notices.bar.count subject = world result = expression cardinality = exactly_one
+            context_input = { name = rows kind = list }
+            expression = { aggregate = { scope = { root = collection collection = { input = rows } } reduce = count missing = fault } }
+        }
+        query = {
+            name = notices.rejectable subject = world result = expression cardinality = many missing = fault
+            context_input = { name = rows kind = list }
+            scope = { root = collection name = mail collection = { input = rows }
+                where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = mail } key = value value_kind = object } } key = can_reject value_kind = boolean } } op = eq right = yes } }
+            }
+            expression = { object_get = { object = { object_get = { object = { scope_value = mail } key = value value_kind = object } } key = key value_kind = object } }
+        }
+        query = {
+            name = notices.acceptable subject = world result = expression cardinality = many missing = fault
+            context_input = { name = rows kind = list }
+            scope = { root = collection name = mail collection = { input = rows }
+                where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = mail } key = value value_kind = object } } key = can_accept value_kind = boolean } } op = eq right = yes } }
+            }
+            expression = { object_get = { object = { object_get = { object = { scope_value = mail } key = value value_kind = object } } key = key value_kind = object } }
+        }
+    }
+    content = {
+        projection = { query = notices.licences rows = results row_key = receipt }
+        input = { query = notices.rows name = white_peace list = diplomacy.white_peace.inbox }
+        input = { query = notices.rows name = alliance list = diplomacy.receipts.alliance }
+        input = { query = notices.rows name = trade list = diplomacy.receipts.trade }
+        input = { query = notices.rows name = request_access list = diplomacy.receipts.request_access }
+        input = { query = notices.rows name = offer_access list = diplomacy.receipts.offer_access }
+        input = { query = notices.rows name = call_ally list = diplomacy.receipts.call_ally }
+        input = { query = notices.rows name = non_aggression list = diplomacy.receipts.non_aggression }
+        input = { query = notices.rows name = invite_faction list = diplomacy.receipts.invite_faction }
+        input = { query = notices.rows name = join_faction list = diplomacy.receipts.join_faction }
+        input = { query = notices.rows name = expedition list = diplomacy.receipts.expedition }
+        input = { query = notices.rows name = licence list = notices.licences }
+        input = { query = notices.rows name = request_debt list = diplomacy.receipts.request_debt }
+        input = { query = notices.rows name = request_lend_lease list = diplomacy.receipts.request_lend_lease }
+        input = { query = notices.rows name = offer_lend_lease list = diplomacy.receipts.offer_lend_lease }
+        projection = { query = notices.rows rows = results row_key = key/dip.receipt.id }
+        input = { query = notices.bar.count name = rows list = notices.rows }
+        input = { query = notices.rejectable name = rows list = notices.rows }
+        projection = { query = notices.rejectable rows = results row_key = dip.receipt.id
+            field = { name = receipt_id path = dip.receipt.id }
+        }
+        input = { query = notices.acceptable name = rows list = notices.rows }
+        projection = { query = notices.acceptable rows = results row_key = dip.receipt.id
+            field = { name = receipt_id path = dip.receipt.id }
+        }
+    }
+}

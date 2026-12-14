@@ -1,0 +1,22 @@
+presentation_asset = {
+    name = dillen.assembly.military.leader_picker_text
+    kind = gui_text_binding
+    content = {
+        text = { name = leader_skill_label list = military.leaders key = LEADER_SKILL }
+        format = { name = leader_skill_text list = military.leaders source = skill prefix_source = leader_skill_label precision = 0 }
+        join = { name = leader_tip list = military.leaders separator = "\n" part = { source = name } part = { source = leader_skill_text } }
+        format = { name = rank_land_key list = military.leaders source = rank prefix = "LAND_RANK" precision = 0 }
+        text = { name = rank_land list = military.leaders key_source = rank_land_key }
+        format = { name = rank_sea_key list = military.leaders source = rank prefix = "SEA_RANK" precision = 0 }
+        text = { name = rank_sea list = military.leaders key_source = rank_sea_key }
+        format = { name = rank_air_key list = military.leaders source = rank prefix = "AIR_RANK" precision = 0 }
+        text = { name = rank_air list = military.leaders key_source = rank_air_key }
+        text = { name = trait_name list = military.leader_traits key_source = trait }
+        join = { name = military.leader_current.id source_list = military.leaders field = id condition = current separator = "" limit = 1 }
+        join = { name = military.leader_current.rank source_list = military.leaders field = rank condition = current separator = "" limit = 1 }
+        join = { name = military.leader_current.skill source_list = military.leaders field = skill condition = current separator = "" limit = 1 }
+        join = { name = military.leader_current.can_promote source_list = military.leaders field = can_promote condition = current separator = "" limit = 1 }
+        join = { name = military.leader_current.can_demote source_list = military.leaders field = can_demote condition = current separator = "" limit = 1 }
+        join = { name = military.leader_current.leader_tip source_list = military.leaders field = leader_tip condition = current separator = "" limit = 1 }
+    }
+}

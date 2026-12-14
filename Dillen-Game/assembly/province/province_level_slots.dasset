@@ -1,0 +1,82 @@
+presentation_asset = {
+    name = dillen.assembly.province.level_slots kind = gui_query_binding
+    queries = {
+        query = { name = assembly.province.level_slot.air_base subject = world result = expression cardinality = zero_or_one missing = empty
+            context_input = { name = levels kind = object }
+            expression = { object = { field = { name = level value = { object_get = { object = { input = levels } key = air_base value_kind = integer } } } } }
+        }
+        query = { name = assembly.province.level_slot.naval_base subject = world result = expression cardinality = zero_or_one missing = empty
+            context_input = { name = levels kind = object }
+            expression = { object = { field = { name = level value = { object_get = { object = { input = levels } key = naval_base value_kind = integer } } } } }
+        }
+        query = { name = assembly.province.level_slot.coastal_fort subject = world result = expression cardinality = zero_or_one missing = empty
+            context_input = { name = levels kind = object }
+            expression = { object = { field = { name = level value = { object_get = { object = { input = levels } key = coastal_fort value_kind = integer } } } } }
+        }
+        query = { name = assembly.province.level_slot.land_fort subject = world result = expression cardinality = zero_or_one missing = empty
+            context_input = { name = levels kind = object }
+            expression = { object = { field = { name = level value = { object_get = { object = { input = levels } key = land_fort value_kind = integer } } } } }
+        }
+        query = { name = assembly.province.level_slot.anti_air subject = world result = expression cardinality = zero_or_one missing = empty
+            context_input = { name = levels kind = object }
+            expression = { object = { field = { name = level value = { object_get = { object = { input = levels } key = anti_air value_kind = integer } } } } }
+        }
+        query = { name = assembly.province.level_slot.radar_station subject = world result = expression cardinality = zero_or_one missing = empty
+            context_input = { name = levels kind = object }
+            expression = { object = { field = { name = level value = { object_get = { object = { input = levels } key = radar_station value_kind = integer } } } } }
+        }
+        query = { name = assembly.province.level_slot.nuclear_reactor subject = world result = expression cardinality = zero_or_one missing = empty
+            context_input = { name = levels kind = object }
+            expression = { object = { field = { name = level value = { object_get = { object = { input = levels } key = nuclear_reactor value_kind = integer } } } } }
+        }
+        query = { name = assembly.province.level_slot.rocket_test subject = world result = expression cardinality = zero_or_one missing = empty
+            context_input = { name = levels kind = object }
+            expression = { object = { field = { name = level value = { object_get = { object = { input = levels } key = rocket_test value_kind = integer } } } } }
+        }
+        query = { name = assembly.province.level_slot.industry subject = world result = expression cardinality = zero_or_one missing = empty
+            context_input = { name = levels kind = object }
+            expression = { object = { field = { name = level value = { object_get = { object = { input = levels } key = industry value_kind = integer } } } } }
+        }
+        query = { name = assembly.province.level_slot.infra subject = world result = expression cardinality = zero_or_one missing = empty
+            context_input = { name = levels kind = object }
+            expression = { object = { field = { name = level value = { object_get = { object = { input = levels } key = infra value_kind = integer } } } } }
+        }
+        query = { name = assembly.province.readable_levels subject = world result = expression cardinality = exactly_one missing = fault
+            context_input = { name = air_base kind = boolean }
+            context_input = { name = naval_base kind = boolean }
+            context_input = { name = coastal_fort kind = boolean }
+            context_input = { name = land_fort kind = boolean }
+            context_input = { name = anti_air kind = boolean }
+            context_input = { name = radar_station kind = boolean }
+            context_input = { name = nuclear_reactor kind = boolean }
+            context_input = { name = rocket_test kind = boolean }
+            context_input = { name = industry kind = boolean }
+            context_input = { name = infra kind = boolean }
+            expression = { object = {
+                field = { name = air_base value = { input = air_base } }
+                field = { name = naval_base value = { input = naval_base } }
+                field = { name = coastal_fort value = { input = coastal_fort } }
+                field = { name = land_fort value = { input = land_fort } }
+                field = { name = anti_air value = { input = anti_air } }
+                field = { name = radar_station value = { input = radar_station } }
+                field = { name = nuclear_reactor value = { input = nuclear_reactor } }
+                field = { name = rocket_test value = { input = rocket_test } }
+                field = { name = industry value = { input = industry } }
+                field = { name = infra value = { input = infra } }
+            } }
+        }
+    }
+    content = {
+        input = { name = levels data = assembly.province.display_levels }
+        input = { query = assembly.province.readable_levels name = air_base data = assembly.province.level_slot.air_base.available }
+        input = { query = assembly.province.readable_levels name = naval_base data = assembly.province.level_slot.naval_base.available }
+        input = { query = assembly.province.readable_levels name = coastal_fort data = assembly.province.level_slot.coastal_fort.available }
+        input = { query = assembly.province.readable_levels name = land_fort data = assembly.province.level_slot.land_fort.available }
+        input = { query = assembly.province.readable_levels name = anti_air data = assembly.province.level_slot.anti_air.available }
+        input = { query = assembly.province.readable_levels name = radar_station data = assembly.province.level_slot.radar_station.available }
+        input = { query = assembly.province.readable_levels name = nuclear_reactor data = assembly.province.level_slot.nuclear_reactor.available }
+        input = { query = assembly.province.readable_levels name = rocket_test data = assembly.province.level_slot.rocket_test.available }
+        input = { query = assembly.province.readable_levels name = industry data = assembly.province.level_slot.industry.available }
+        input = { query = assembly.province.readable_levels name = infra data = assembly.province.level_slot.infra.available }
+    }
+}

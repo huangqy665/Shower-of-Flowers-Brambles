@@ -1,0 +1,11 @@
+presentation_asset = {
+    name = dillen.assembly.statistics.subjects
+    kind = gui_subject_binding
+    content = {
+        subject = { name = statistics.saved_theatre query = theatre.candidates field = id row_source = theatre.selected_id }
+        subject = { name = statistics.theatre
+            candidate = { source = statistics.saved_theatre }
+            candidate = { query = theatre.default_reference }
+        }
+    }
+}

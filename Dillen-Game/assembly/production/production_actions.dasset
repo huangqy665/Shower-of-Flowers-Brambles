@@ -1,0 +1,1277 @@
+presentation_asset = {
+name = dillen.assembly.production.actions
+kind = gui_action_binding
+content = {
+action = { name = economy.ic_more.program phase = release program = dillen.assembly.production::set_ic_distribution subject = player
+role = { name = world query = production.world }
+input = { name = request query = production.ic.allocations field = command row = item }
+list = production.ic.sorted
+}
+action = { name = economy.ic_less.program phase = release program = dillen.assembly.production::set_ic_distribution subject = player
+role = { name = world query = production.world }
+input = { name = request query = production.ic.allocations field = command row = item }
+list = production.ic.sorted
+}
+action = { name = economy.ic_need.program phase = release program = dillen.assembly.production::set_ic_distribution subject = player
+role = { name = world query = production.world }
+input = { name = request query = production.ic.allocations field = command row = item }
+list = production.ic.sorted
+}
+action = { name = economy.ic_drag.program phase = drag_end program = dillen.assembly.production::set_ic_distribution subject = player
+role = { name = world query = production.world }
+input = { name = request query = production.ic.allocations field = command row = item }
+list = production.ic.sorted
+}
+action = { name = economy.ic_apply.program phase = click program = dillen.assembly.production::set_ic_distribution subject = player
+role = { name = world query = production.world }
+input = { name = request query = production.ic.allocations field = command row = item }
+list = production.ic.sorted
+}
+action = { name = economy.ic_drag_commit.program phase = drag_end program = dillen.assembly.production::set_ic_distribution subject = player
+role = { name = world query = production.world }
+input = { name = request query = production.ic.allocations field = command row = item }
+list = production.ic.sorted
+}
+action = { name = economy.ic_more phase = press list = production.ic.sorted sequence = { step = production.refresh step = economy.ic_more.update step = production.refresh } }
+action = { name = economy.ic_more phase = release list = production.ic.sorted sequence = { step = production.refresh step = economy.ic_more.program step = economy.ic_finish step = production.refresh } }
+action = { name = economy.ic_less phase = press list = production.ic.sorted sequence = { step = production.refresh step = economy.ic_less.update step = production.refresh } }
+action = { name = economy.ic_less phase = release list = production.ic.sorted sequence = { step = production.refresh step = economy.ic_less.program step = economy.ic_finish step = production.refresh } }
+action = { name = economy.ic_need phase = press list = production.ic.sorted sequence = { step = production.refresh step = economy.ic_need.update step = production.refresh } }
+action = { name = economy.ic_need phase = release list = production.ic.sorted sequence = { step = production.refresh step = economy.ic_need.program step = economy.ic_finish step = production.refresh } }
+action = { name = economy.ic_drag phase = drag_start list = production.ic.sorted sequence = { step = production.refresh step = economy.ic_drag.update step = production.refresh } }
+action = { name = economy.ic_drag phase = drag list = production.ic.sorted sequence = { step = production.refresh step = economy.ic_drag.update step = production.refresh } }
+action = { name = economy.ic_drag phase = drag_end list = production.ic.sorted sequence = { step = production.refresh step = economy.ic_drag.program step = economy.ic_finish step = production.refresh } }
+action = { name = economy.ic_lock phase = click list = production.ic.sorted sequence = { step = production.refresh step = economy.ic_lock.program step = production.refresh } }
+action = { name = economy.ic_apply phase = click list = production.ic.sorted sequence = { step = production.refresh step = economy.ic_apply.program step = economy.ic_finish step = production.refresh } }
+action = { name = economy.ic_drag_commit phase = drag_end list = production.ic.sorted sequence = { step = production.refresh step = economy.ic_drag_commit.program step = economy.ic_finish step = production.refresh } }
+action = { name = economy.unit_order.program phase = click condition = "production.builder.open && production.selection.matches && production.selection.key != '' && builder.selected_price.available && builder.selected_price.available_mp >= builder.selected_price.total_mp && (production.selection.remaining < 0 || production.selection.remaining >= economy.serial)" program = dillen.assembly.production::order_unit subject = player
+role = { name = world query = production.world }
+input = { name = request query = production.unit.request }
+}
+action = { name = division.order.program phase = click condition = "division.open && division.state.size >= 2 && division.state.fits && division.cost.available && division.cost.available_mp >= division.cost.total_mp" program = dillen.assembly.production::order_division subject = player
+role = { name = world query = production.world }
+input = { name = request query = division.order_request }
+}
+action = { name = division.order.cleanup phase = click sequence = { step = division.order.cleanup.update step = division.quote.invalidate } }
+action = { name = economy.preview.program phase = click program = dillen.assembly.production::order_unit subject = player preview_asset = dillen.assembly.production.unit_preview
+role = { name = world query = production.world }
+input = { name = request query = production.unit.request }
+}
+action = { name = economy.preview.reset phase = click sequence = { step = economy.quote.invalidate } }
+action = { name = division.preview.program phase = click program = dillen.assembly.production::order_division subject = player preview_asset = dillen.assembly.production.division_preview
+role = { name = world query = production.world }
+input = { name = request query = division.order_request }
+}
+action = { name = division.preview.reset phase = click sequence = { step = division.quote.invalidate } }
+action = { name = economy.ic_more.program phase = release program = dillen.assembly.production::set_ic_distribution subject = player
+role = { name = world query = production.world }
+input = { name = request query = production.ic.allocations field = command row = item }
+list = production_ic
+}
+action = { name = economy.ic_less.program phase = release program = dillen.assembly.production::set_ic_distribution subject = player
+role = { name = world query = production.world }
+input = { name = request query = production.ic.allocations field = command row = item }
+list = production_ic
+}
+action = { name = economy.ic_need.program phase = release program = dillen.assembly.production::set_ic_distribution subject = player
+role = { name = world query = production.world }
+input = { name = request query = production.ic.allocations field = command row = item }
+list = production_ic
+}
+action = { name = economy.ic_drag.program phase = drag_end program = dillen.assembly.production::set_ic_distribution subject = player
+role = { name = world query = production.world }
+input = { name = request query = production.ic.allocations field = command row = item }
+list = production_ic
+}
+action = { name = economy.ic_apply.program phase = click program = dillen.assembly.production::set_ic_distribution subject = player
+role = { name = world query = production.world }
+input = { name = request query = production.ic.allocations field = command row = item }
+list = production_ic
+}
+action = { name = economy.ic_drag_commit.program phase = drag_end program = dillen.assembly.production::set_ic_distribution subject = player
+role = { name = world query = production.world }
+input = { name = request query = production.ic.allocations field = command row = item }
+list = production_ic
+}
+action = { name = economy.ic_finish phase = release local = set_values
+parameter = { name = "set.production.ic.moving" value = "-1" }
+parameter = { name = "set.production.ic.pin" value = "-1" }
+parameter = { name = "set.production.ic.mode" value = "amount" }
+parameter = { name = "set.production.ic.row" value = "0" }
+parameter = { name = "set.production.ic.requested_milli" value = "0" }
+parameter = { name = "set.production.ic.normalized" value = "0.0" }
+}
+action = { name = economy.ic_finish phase = drag_end local = set_values
+parameter = { name = "set.production.ic.moving" value = "-1" }
+parameter = { name = "set.production.ic.pin" value = "-1" }
+parameter = { name = "set.production.ic.mode" value = "amount" }
+parameter = { name = "set.production.ic.row" value = "0" }
+parameter = { name = "set.production.ic.requested_milli" value = "0" }
+parameter = { name = "set.production.ic.normalized" value = "0.0" }
+}
+action = { name = economy.ic_finish phase = click local = set_values
+parameter = { name = "set.production.ic.moving" value = "-1" }
+parameter = { name = "set.production.ic.pin" value = "-1" }
+parameter = { name = "set.production.ic.mode" value = "amount" }
+parameter = { name = "set.production.ic.row" value = "0" }
+parameter = { name = "set.production.ic.requested_milli" value = "0" }
+parameter = { name = "set.production.ic.normalized" value = "0.0" }
+}
+action = { name = production.placement.toggle phase = click event_source = widget source_widget = button_viewdeploy
+condition = "app.command && app.panel == 'none' && production.placement.count > 0"
+dispatch = {
+    case = { when = production.placement.open step = production.placement.close }
+    otherwise = production.placement.reopen
+}
+}
+action = { name = production.placement.reopen phase = click sequence = { step = production.placement.show step = production.refresh } }
+action = { name = production.placement.show phase = click local = set_values
+parameter = { name = set.production.placement.open value = yes }
+parameter = { name = set.production.placement.project value = 0 }
+parameter = { name = set.production.placement.key value = "" }
+parameter = { name = set.production.placement.rejected value = no }
+parameter = { name = set.province.open value = no }
+}
+action = { name = production.placement.close phase = click local = set_values
+parameter = { name = set.production.placement.open value = no }
+parameter = { name = set.production.placement.project value = 0 }
+parameter = { name = set.production.placement.key value = "" }
+parameter = { name = set.production.placement.rejected value = no }
+parameter = { name = set.province.open value = no }
+}
+action = { name = production.placement.select phase = click event_source = list source_widget = select
+list = deployment_queue requires_current = yes context_subject = player
+condition = "app.command && app.panel == 'none' && production.placement.open"
+sequence = { step = production.placement.select.update step = production.refresh }
+}
+action = { name = production.placement.select.update phase = click list = deployment_queue local = select_item
+parameter = { name = target value = production.placement.project }
+parameter = { name = set.production.placement.key value = "$item:key" }
+parameter = { name = set.production.placement.rejected value = no }
+parameter = { name = set.province.open value = no }
+}
+action = { name = production.placement.back phase = click event_source = widget source_widget = back
+condition = "app.panel == 'none' && production.placement.open"
+sequence = { step = production.placement.reopen }
+}
+action = { name = production.placement.at_site phase = click list = sites event_source = list source_widget = select
+requires_current = yes context_subject = player
+condition = "app.command && app.panel == 'none' && production.placement.open && production.placement.selected_units == 1"
+sequence = { step = production.placement.at_site.submit step = production.placement.finish step = production.refresh }
+}
+action = { name = production.placement.at_site.submit phase = click list = sites
+program = dillen.assembly.production::deploy subject = player requires_current = yes context_subject = player
+role = { name = world query = session.world }
+input = { name = request query = production.placement.sites field = command row = item }
+}
+action = { name = production.placement.join phase = click list = receivers event_source = list source_widget = select
+requires_current = yes context_subject = player
+condition = "app.command && app.panel == 'none' && production.placement.open && production.placement.selected_units == 1"
+sequence = { step = production.placement.join.submit step = production.placement.finish step = production.refresh }
+}
+action = { name = production.placement.join.submit phase = click list = receivers
+program = dillen.assembly.production::deploy subject = player requires_current = yes context_subject = player
+role = { name = world query = session.world }
+input = { name = request query = production.placement.receivers field = command row = item }
+}
+action = { name = production.placement.invalid_site phase = click local = set_values
+parameter = { name = set.production.placement.rejected value = yes }
+parameter = { name = set.province.open value = no }
+}
+action = { name = production.placement.pick phase = click
+dispatch = {
+    case = { when = "app.command && app.panel == 'none' && production.placement.open && production.placement.project > 0 && production.placement.target.available" step = production.placement.place }
+    case = { when = "app.command && app.panel == 'none' && production.placement.open && production.placement.selected_units == 1 && !production.placement.target.available" step = production.placement.invalid_site }
+    otherwise = province.publish_open
+}
+}
+action = { name = production.placement.place phase = click requires_current = yes context_subject = province
+condition = "production.placement.target.province > 0 && production.placement.target.province >= province.selected_source_id && production.placement.target.province <= province.selected_source_id"
+sequence = { step = production.placement.submit step = production.placement.finish step = production.refresh }
+}
+action = { name = production.placement.submit phase = click program = dillen.assembly.production::deploy subject = player
+requires_current = yes context_subject = player
+role = { name = world query = session.world }
+input = { name = request query = production.placement.target }
+}
+action = { name = production.placement.finish phase = click
+dispatch = {
+    case = { when = "production.placement.count > 1" step = production.placement.show }
+    otherwise = production.placement.close
+}
+}
+action = { name = economy.deploy_close phase = click local = set_values
+parameter = { name = "set.production.deploy.project" value = "0" }
+parameter = { name = "set.production.deploy.dismissed" value = "$data:production.deploy.close.dismissed" }
+}
+action = { name = economy.deploy_open phase = click local = set_values
+parameter = { name = "set.production.deploy.project" value = "0" }
+parameter = { name = "set.production.deploy.dismissed" value = "false" }
+}
+action = { name = economy.ic_cancel phase = click local = set_values
+parameter = { name = "set.production.ic.moving" value = "-1" }
+parameter = { name = "set.production.ic.pin" value = "-1" }
+parameter = { name = "set.production.ic.mode" value = "amount" }
+parameter = { name = "set.production.ic.normalized" value = "0.0" }
+}
+action = { name = economy.builder_sort.prio phase = click local = toggle_value
+parameter = { name = "target" value = "production.sort.next.prio" }
+parameter = { name = "set.production.sort.column" value = "prio" }
+parameter = { name = "set.production.sort.ascending" value = "$data:production.sort.next.prio" }
+parameter = { name = "set.production.builder.view" value = "production.sorted" }
+}
+action = { name = economy.builder_sort.str phase = click local = toggle_value
+parameter = { name = "target" value = "production.sort.next.str" }
+parameter = { name = "set.production.sort.column" value = "str" }
+parameter = { name = "set.production.sort.ascending" value = "$data:production.sort.next.str" }
+parameter = { name = "set.production.builder.view" value = "production.sorted" }
+}
+action = { name = economy.builder_sort.org phase = click local = toggle_value
+parameter = { name = "target" value = "production.sort.next.org" }
+parameter = { name = "set.production.sort.column" value = "org" }
+parameter = { name = "set.production.sort.ascending" value = "$data:production.sort.next.org" }
+parameter = { name = "set.production.builder.view" value = "production.sorted" }
+}
+action = { name = economy.builder_sort.cw phase = click local = toggle_value
+parameter = { name = "target" value = "production.sort.next.cw" }
+parameter = { name = "set.production.sort.column" value = "cw" }
+parameter = { name = "set.production.sort.ascending" value = "$data:production.sort.next.cw" }
+parameter = { name = "set.production.builder.view" value = "production.sorted" }
+}
+action = { name = economy.builder_sort.sa phase = click local = toggle_value
+parameter = { name = "target" value = "production.sort.next.sa" }
+parameter = { name = "set.production.sort.column" value = "sa" }
+parameter = { name = "set.production.sort.ascending" value = "$data:production.sort.next.sa" }
+parameter = { name = "set.production.builder.view" value = "production.sorted" }
+}
+action = { name = economy.builder_sort.soft_a phase = click local = toggle_value
+parameter = { name = "target" value = "production.sort.next.soft_a" }
+parameter = { name = "set.production.sort.column" value = "soft_a" }
+parameter = { name = "set.production.sort.ascending" value = "$data:production.sort.next.soft_a" }
+parameter = { name = "set.production.builder.view" value = "production.sorted" }
+}
+action = { name = economy.builder_sort.ha phase = click local = toggle_value
+parameter = { name = "target" value = "production.sort.next.ha" }
+parameter = { name = "set.production.sort.column" value = "ha" }
+parameter = { name = "set.production.sort.ascending" value = "$data:production.sort.next.ha" }
+parameter = { name = "set.production.builder.view" value = "production.sorted" }
+}
+action = { name = economy.builder_sort.hard_a phase = click local = toggle_value
+parameter = { name = "target" value = "production.sort.next.hard_a" }
+parameter = { name = "set.production.sort.column" value = "hard_a" }
+parameter = { name = "set.production.sort.ascending" value = "$data:production.sort.next.hard_a" }
+parameter = { name = "set.production.builder.view" value = "production.sorted" }
+}
+action = { name = economy.builder_sort.piercing phase = click local = toggle_value
+parameter = { name = "target" value = "production.sort.next.piercing" }
+parameter = { name = "set.production.sort.column" value = "piercing" }
+parameter = { name = "set.production.sort.ascending" value = "$data:production.sort.next.piercing" }
+parameter = { name = "set.production.builder.view" value = "production.sorted" }
+}
+action = { name = economy.builder_sort.armored phase = click local = toggle_value
+parameter = { name = "target" value = "production.sort.next.armored" }
+parameter = { name = "set.production.sort.column" value = "armored" }
+parameter = { name = "set.production.sort.ascending" value = "$data:production.sort.next.armored" }
+parameter = { name = "set.production.builder.view" value = "production.sorted" }
+}
+action = { name = economy.builder_sort.aa phase = click local = toggle_value
+parameter = { name = "target" value = "production.sort.next.aa" }
+parameter = { name = "set.production.sort.column" value = "aa" }
+parameter = { name = "set.production.sort.ascending" value = "$data:production.sort.next.aa" }
+parameter = { name = "set.production.builder.view" value = "production.sorted" }
+}
+action = { name = economy.builder_sort.air_a phase = click local = toggle_value
+parameter = { name = "target" value = "production.sort.next.air_a" }
+parameter = { name = "set.production.sort.column" value = "air_a" }
+parameter = { name = "set.production.sort.ascending" value = "$data:production.sort.next.air_a" }
+parameter = { name = "set.production.builder.view" value = "production.sorted" }
+}
+action = { name = economy.builder_sort.def phase = click local = toggle_value
+parameter = { name = "target" value = "production.sort.next.def" }
+parameter = { name = "set.production.sort.column" value = "def" }
+parameter = { name = "set.production.sort.ascending" value = "$data:production.sort.next.def" }
+parameter = { name = "set.production.builder.view" value = "production.sorted" }
+}
+action = { name = economy.builder_sort.tou phase = click local = toggle_value
+parameter = { name = "target" value = "production.sort.next.tou" }
+parameter = { name = "set.production.sort.column" value = "tou" }
+parameter = { name = "set.production.sort.ascending" value = "$data:production.sort.next.tou" }
+parameter = { name = "set.production.builder.view" value = "production.sorted" }
+}
+action = { name = economy.builder_sort.ad phase = click local = toggle_value
+parameter = { name = "target" value = "production.sort.next.ad" }
+parameter = { name = "set.production.sort.column" value = "ad" }
+parameter = { name = "set.production.sort.ascending" value = "$data:production.sort.next.ad" }
+parameter = { name = "set.production.builder.view" value = "production.sorted" }
+}
+action = { name = economy.builder_sort.air_d phase = click local = toggle_value
+parameter = { name = "target" value = "production.sort.next.air_d" }
+parameter = { name = "set.production.sort.column" value = "air_d" }
+parameter = { name = "set.production.sort.ascending" value = "$data:production.sort.next.air_d" }
+parameter = { name = "set.production.builder.view" value = "production.sorted" }
+}
+action = { name = economy.builder_sort.sof phase = click local = toggle_value
+parameter = { name = "target" value = "production.sort.next.sof" }
+parameter = { name = "set.production.sort.column" value = "sof" }
+parameter = { name = "set.production.sort.ascending" value = "$data:production.sort.next.sof" }
+parameter = { name = "set.production.builder.view" value = "production.sorted" }
+}
+action = { name = economy.builder_sort.speed phase = click local = toggle_value
+parameter = { name = "target" value = "production.sort.next.speed" }
+parameter = { name = "set.production.sort.column" value = "speed" }
+parameter = { name = "set.production.sort.ascending" value = "$data:production.sort.next.speed" }
+parameter = { name = "set.production.builder.view" value = "production.sorted" }
+}
+action = { name = economy.builder_sort.sup phase = click local = toggle_value
+parameter = { name = "target" value = "production.sort.next.sup" }
+parameter = { name = "set.production.sort.column" value = "sup" }
+parameter = { name = "set.production.sort.ascending" value = "$data:production.sort.next.sup" }
+parameter = { name = "set.production.builder.view" value = "production.sorted" }
+}
+action = { name = economy.builder_sort.sc phase = click local = toggle_value
+parameter = { name = "target" value = "production.sort.next.sc" }
+parameter = { name = "set.production.sort.column" value = "sc" }
+parameter = { name = "set.production.sort.ascending" value = "$data:production.sort.next.sc" }
+parameter = { name = "set.production.builder.view" value = "production.sorted" }
+}
+action = { name = economy.builder_sort.fc phase = click local = toggle_value
+parameter = { name = "target" value = "production.sort.next.fc" }
+parameter = { name = "set.production.sort.column" value = "fc" }
+parameter = { name = "set.production.sort.ascending" value = "$data:production.sort.next.fc" }
+parameter = { name = "set.production.builder.view" value = "production.sorted" }
+}
+action = { name = economy.builder_sort.off phase = click local = toggle_value
+parameter = { name = "target" value = "production.sort.next.off" }
+parameter = { name = "set.production.sort.column" value = "off" }
+parameter = { name = "set.production.sort.ascending" value = "$data:production.sort.next.off" }
+parameter = { name = "set.production.builder.view" value = "production.sorted" }
+}
+action = { name = economy.builder_sort.ic phase = click local = toggle_value
+parameter = { name = "target" value = "production.sort.next.ic" }
+parameter = { name = "set.production.sort.column" value = "ic" }
+parameter = { name = "set.production.sort.ascending" value = "$data:production.sort.next.ic" }
+parameter = { name = "set.production.builder.view" value = "production.sorted" }
+}
+action = { name = economy.builder_sort.mp phase = click local = toggle_value
+parameter = { name = "target" value = "production.sort.next.mp" }
+parameter = { name = "set.production.sort.column" value = "mp" }
+parameter = { name = "set.production.sort.ascending" value = "$data:production.sort.next.mp" }
+parameter = { name = "set.production.builder.view" value = "production.sorted" }
+}
+action = { name = economy.builder_sort.time phase = click local = toggle_value
+parameter = { name = "target" value = "production.sort.next.time" }
+parameter = { name = "set.production.sort.column" value = "time" }
+parameter = { name = "set.production.sort.ascending" value = "$data:production.sort.next.time" }
+parameter = { name = "set.production.builder.view" value = "production.sorted" }
+}
+action = { name = economy.builder_sort.con_a phase = click local = toggle_value
+parameter = { name = "target" value = "production.sort.next.con_a" }
+parameter = { name = "set.production.sort.column" value = "con_a" }
+parameter = { name = "set.production.sort.ascending" value = "$data:production.sort.next.con_a" }
+parameter = { name = "set.production.builder.view" value = "production.sorted" }
+}
+action = { name = economy.builder_sort.sea_a phase = click local = toggle_value
+parameter = { name = "target" value = "production.sort.next.sea_a" }
+parameter = { name = "set.production.sort.column" value = "sea_a" }
+parameter = { name = "set.production.sort.ascending" value = "$data:production.sort.next.sea_a" }
+parameter = { name = "set.production.builder.view" value = "production.sorted" }
+}
+action = { name = economy.builder_sort.sub_a phase = click local = toggle_value
+parameter = { name = "target" value = "production.sort.next.sub_a" }
+parameter = { name = "set.production.sort.column" value = "sub_a" }
+parameter = { name = "set.production.sort.ascending" value = "$data:production.sort.next.sub_a" }
+parameter = { name = "set.production.builder.view" value = "production.sorted" }
+}
+action = { name = economy.builder_sort.shore phase = click local = toggle_value
+parameter = { name = "target" value = "production.sort.next.shore" }
+parameter = { name = "set.production.sort.column" value = "shore" }
+parameter = { name = "set.production.sort.ascending" value = "$data:production.sort.next.shore" }
+parameter = { name = "set.production.builder.view" value = "production.sorted" }
+}
+action = { name = economy.builder_sort.sea_d phase = click local = toggle_value
+parameter = { name = "target" value = "production.sort.next.sea_d" }
+parameter = { name = "set.production.sort.column" value = "sea_d" }
+parameter = { name = "set.production.sort.ascending" value = "$data:production.sort.next.sea_d" }
+parameter = { name = "set.production.builder.view" value = "production.sorted" }
+}
+action = { name = economy.builder_sort.sur_det phase = click local = toggle_value
+parameter = { name = "target" value = "production.sort.next.sur_det" }
+parameter = { name = "set.production.sort.column" value = "sur_det" }
+parameter = { name = "set.production.sort.ascending" value = "$data:production.sort.next.sur_det" }
+parameter = { name = "set.production.builder.view" value = "production.sorted" }
+}
+action = { name = economy.builder_sort.air_det phase = click local = toggle_value
+parameter = { name = "target" value = "production.sort.next.air_det" }
+parameter = { name = "set.production.sort.column" value = "air_det" }
+parameter = { name = "set.production.sort.ascending" value = "$data:production.sort.next.air_det" }
+parameter = { name = "set.production.builder.view" value = "production.sorted" }
+}
+action = { name = economy.builder_sort.sub_det phase = click local = toggle_value
+parameter = { name = "target" value = "production.sort.next.sub_det" }
+parameter = { name = "set.production.sort.column" value = "sub_det" }
+parameter = { name = "set.production.sort.ascending" value = "$data:production.sort.next.sub_det" }
+parameter = { name = "set.production.builder.view" value = "production.sorted" }
+}
+action = { name = economy.builder_sort.visibi phase = click local = toggle_value
+parameter = { name = "target" value = "production.sort.next.visibi" }
+parameter = { name = "set.production.sort.column" value = "visibi" }
+parameter = { name = "set.production.sort.ascending" value = "$data:production.sort.next.visibi" }
+parameter = { name = "set.production.builder.view" value = "production.sorted" }
+}
+action = { name = economy.builder_sort.trans phase = click local = toggle_value
+parameter = { name = "target" value = "production.sort.next.trans" }
+parameter = { name = "set.production.sort.column" value = "trans" }
+parameter = { name = "set.production.sort.ascending" value = "$data:production.sort.next.trans" }
+parameter = { name = "set.production.builder.view" value = "production.sorted" }
+}
+action = { name = economy.builder_sort.range phase = click local = toggle_value
+parameter = { name = "target" value = "production.sort.next.range" }
+parameter = { name = "set.production.sort.column" value = "range" }
+parameter = { name = "set.production.sort.ascending" value = "$data:production.sort.next.range" }
+parameter = { name = "set.production.builder.view" value = "production.sorted" }
+}
+action = { name = economy.builder_sort.distance phase = click local = toggle_value
+parameter = { name = "target" value = "production.sort.next.distance" }
+parameter = { name = "set.production.sort.column" value = "distance" }
+parameter = { name = "set.production.sort.ascending" value = "$data:production.sort.next.distance" }
+parameter = { name = "set.production.builder.view" value = "production.sorted" }
+}
+action = { name = economy.builder_sort.hull phase = click local = toggle_value
+parameter = { name = "target" value = "production.sort.next.hull" }
+parameter = { name = "set.production.sort.column" value = "hull" }
+parameter = { name = "set.production.sort.ascending" value = "$data:production.sort.next.hull" }
+parameter = { name = "set.production.builder.view" value = "production.sorted" }
+}
+action = { name = economy.builder_sort.pos phase = click local = toggle_value
+parameter = { name = "target" value = "production.sort.next.pos" }
+parameter = { name = "set.production.sort.column" value = "pos" }
+parameter = { name = "set.production.sort.ascending" value = "$data:production.sort.next.pos" }
+parameter = { name = "set.production.builder.view" value = "production.sorted" }
+}
+action = { name = economy.builder_sort.strat_a phase = click local = toggle_value
+parameter = { name = "target" value = "production.sort.next.strat_a" }
+parameter = { name = "set.production.sort.column" value = "strat_a" }
+parameter = { name = "set.production.sort.ascending" value = "$data:production.sort.next.strat_a" }
+parameter = { name = "set.production.builder.view" value = "production.sorted" }
+}
+action = { name = economy.builder_sort.surf_d phase = click local = toggle_value
+parameter = { name = "target" value = "production.sort.next.surf_d" }
+parameter = { name = "set.production.sort.column" value = "surf_d" }
+parameter = { name = "set.production.sort.ascending" value = "$data:production.sort.next.surf_d" }
+parameter = { name = "set.production.builder.view" value = "production.sorted" }
+}
+action = { name = economy.builder_sort.impact phase = click local = toggle_value
+parameter = { name = "target" value = "production.sort.next.impact" }
+parameter = { name = "set.production.sort.column" value = "impact" }
+parameter = { name = "set.production.sort.ascending" value = "$data:production.sort.next.impact" }
+parameter = { name = "set.production.builder.view" value = "production.sorted" }
+}
+action = { name = division.sort.prio phase = click local = toggle_value
+parameter = { name = "target" value = "division.sort.next.prio" }
+parameter = { name = "set.division.sort.column" value = "prio" }
+parameter = { name = "set.division.sort.ascending" value = "$data:division.sort.next.prio" }
+parameter = { name = "set.division.view" value = "division.sorted" }
+}
+action = { name = division.sort.str phase = click local = toggle_value
+parameter = { name = "target" value = "division.sort.next.str" }
+parameter = { name = "set.division.sort.column" value = "str" }
+parameter = { name = "set.division.sort.ascending" value = "$data:division.sort.next.str" }
+parameter = { name = "set.division.view" value = "division.sorted" }
+}
+action = { name = division.sort.org phase = click local = toggle_value
+parameter = { name = "target" value = "division.sort.next.org" }
+parameter = { name = "set.division.sort.column" value = "org" }
+parameter = { name = "set.division.sort.ascending" value = "$data:division.sort.next.org" }
+parameter = { name = "set.division.view" value = "division.sorted" }
+}
+action = { name = division.sort.cw phase = click local = toggle_value
+parameter = { name = "target" value = "division.sort.next.cw" }
+parameter = { name = "set.division.sort.column" value = "cw" }
+parameter = { name = "set.division.sort.ascending" value = "$data:division.sort.next.cw" }
+parameter = { name = "set.division.view" value = "division.sorted" }
+}
+action = { name = division.sort.sa phase = click local = toggle_value
+parameter = { name = "target" value = "division.sort.next.sa" }
+parameter = { name = "set.division.sort.column" value = "sa" }
+parameter = { name = "set.division.sort.ascending" value = "$data:division.sort.next.sa" }
+parameter = { name = "set.division.view" value = "division.sorted" }
+}
+action = { name = division.sort.ha phase = click local = toggle_value
+parameter = { name = "target" value = "division.sort.next.ha" }
+parameter = { name = "set.division.sort.column" value = "ha" }
+parameter = { name = "set.division.sort.ascending" value = "$data:division.sort.next.ha" }
+parameter = { name = "set.division.view" value = "division.sorted" }
+}
+action = { name = division.sort.piercing phase = click local = toggle_value
+parameter = { name = "target" value = "division.sort.next.piercing" }
+parameter = { name = "set.division.sort.column" value = "piercing" }
+parameter = { name = "set.division.sort.ascending" value = "$data:division.sort.next.piercing" }
+parameter = { name = "set.division.view" value = "division.sorted" }
+}
+action = { name = division.sort.armored phase = click local = toggle_value
+parameter = { name = "target" value = "division.sort.next.armored" }
+parameter = { name = "set.division.sort.column" value = "armored" }
+parameter = { name = "set.division.sort.ascending" value = "$data:division.sort.next.armored" }
+parameter = { name = "set.division.view" value = "division.sorted" }
+}
+action = { name = division.sort.aa phase = click local = toggle_value
+parameter = { name = "target" value = "division.sort.next.aa" }
+parameter = { name = "set.division.sort.column" value = "aa" }
+parameter = { name = "set.division.sort.ascending" value = "$data:division.sort.next.aa" }
+parameter = { name = "set.division.view" value = "division.sorted" }
+}
+action = { name = division.sort.def phase = click local = toggle_value
+parameter = { name = "target" value = "division.sort.next.def" }
+parameter = { name = "set.division.sort.column" value = "def" }
+parameter = { name = "set.division.sort.ascending" value = "$data:division.sort.next.def" }
+parameter = { name = "set.division.view" value = "division.sorted" }
+}
+action = { name = division.sort.tou phase = click local = toggle_value
+parameter = { name = "target" value = "division.sort.next.tou" }
+parameter = { name = "set.division.sort.column" value = "tou" }
+parameter = { name = "set.division.sort.ascending" value = "$data:division.sort.next.tou" }
+parameter = { name = "set.division.view" value = "division.sorted" }
+}
+action = { name = division.sort.ad phase = click local = toggle_value
+parameter = { name = "target" value = "division.sort.next.ad" }
+parameter = { name = "set.division.sort.column" value = "ad" }
+parameter = { name = "set.division.sort.ascending" value = "$data:division.sort.next.ad" }
+parameter = { name = "set.division.view" value = "division.sorted" }
+}
+action = { name = division.sort.sof phase = click local = toggle_value
+parameter = { name = "target" value = "division.sort.next.sof" }
+parameter = { name = "set.division.sort.column" value = "sof" }
+parameter = { name = "set.division.sort.ascending" value = "$data:division.sort.next.sof" }
+parameter = { name = "set.division.view" value = "division.sorted" }
+}
+action = { name = division.sort.speed phase = click local = toggle_value
+parameter = { name = "target" value = "division.sort.next.speed" }
+parameter = { name = "set.division.sort.column" value = "speed" }
+parameter = { name = "set.division.sort.ascending" value = "$data:division.sort.next.speed" }
+parameter = { name = "set.division.view" value = "division.sorted" }
+}
+action = { name = division.sort.sup phase = click local = toggle_value
+parameter = { name = "target" value = "division.sort.next.sup" }
+parameter = { name = "set.division.sort.column" value = "sup" }
+parameter = { name = "set.division.sort.ascending" value = "$data:division.sort.next.sup" }
+parameter = { name = "set.division.view" value = "division.sorted" }
+}
+action = { name = division.sort.sc phase = click local = toggle_value
+parameter = { name = "target" value = "division.sort.next.sc" }
+parameter = { name = "set.division.sort.column" value = "sc" }
+parameter = { name = "set.division.sort.ascending" value = "$data:division.sort.next.sc" }
+parameter = { name = "set.division.view" value = "division.sorted" }
+}
+action = { name = division.sort.fc phase = click local = toggle_value
+parameter = { name = "target" value = "division.sort.next.fc" }
+parameter = { name = "set.division.sort.column" value = "fc" }
+parameter = { name = "set.division.sort.ascending" value = "$data:division.sort.next.fc" }
+parameter = { name = "set.division.view" value = "division.sorted" }
+}
+action = { name = division.add phase = click list = queue event_source = list source_widget = select requires_current = yes sequence = { step = division.add.update step = division.quote.invalidate step = production.refresh } }
+action = { name = division.clear phase = click sequence = { step = division.clear.update step = division.quote.invalidate step = production.refresh } }
+action = { name = division.template phase = click list = division.templates sequence = { step = division.template.update step = division.quote.invalidate step = production.refresh } }
+action = { name = division.back phase = click sequence = { step = division.back.update step = division.quote.invalidate step = production.refresh } }
+action = { name = division.open phase = click sequence = { step = division.open.update step = division.quote.invalidate step = production.refresh } }
+action = { name = economy.ic_more phase = press list = production_ic sequence = { step = production.refresh step = economy.ic_more.update step = production.refresh } }
+action = { name = economy.ic_more phase = release list = production_ic sequence = { step = production.refresh step = economy.ic_more.program step = economy.ic_finish step = production.refresh } }
+action = { name = economy.ic_less phase = press list = production_ic sequence = { step = production.refresh step = economy.ic_less.update step = production.refresh } }
+action = { name = economy.ic_less phase = release list = production_ic sequence = { step = production.refresh step = economy.ic_less.program step = economy.ic_finish step = production.refresh } }
+action = { name = economy.ic_need phase = press list = production_ic sequence = { step = production.refresh step = economy.ic_need.update step = production.refresh } }
+action = { name = economy.ic_need phase = release list = production_ic sequence = { step = production.refresh step = economy.ic_need.program step = economy.ic_finish step = production.refresh } }
+action = { name = economy.ic_drag phase = drag_start list = production_ic sequence = { step = production.refresh step = economy.ic_drag.update step = production.refresh } }
+action = { name = economy.ic_drag phase = drag list = production_ic sequence = { step = production.refresh step = economy.ic_drag.update step = production.refresh } }
+action = { name = economy.ic_drag phase = drag_end list = production_ic sequence = { step = production.refresh step = economy.ic_drag.program step = economy.ic_finish step = production.refresh } }
+action = { name = economy.preview phase = click sequence = { step = economy.preview.reset step = production.refresh step = production.selection.accept step = economy.preview.program step = economy.preview.accept } }
+action = { name = division.preview phase = click sequence = { step = division.preview.reset step = production.refresh step = division.preview.program step = division.preview.accept } }
+action = { name = economy.build_convoy phase = click sequence = { step = production.refresh step = economy.build_convoy.program step = production.refresh } }
+action = { name = economy.build_escort phase = click sequence = { step = production.refresh step = economy.build_escort.program step = production.refresh } }
+action = { name = economy.cancel_production phase = click list = build_queue sequence = { step = production.refresh step = economy.cancel_production.program step = production.refresh } }
+action = { name = economy.unit_order phase = click sequence = { step = production.refresh step = economy.unit_order.program step = economy.builder_close } }
+action = { name = economy.building.order phase = click list = production.buildings sequence = { step = production.refresh step = economy.building.order.program step = production.refresh } }
+action = { name = economy.building.air_base phase = click event_source = widget source_widget = air_base requires_current = yes context_subject = player
+condition = "app.command && app.panel == 'production' && !production.build.open && !division.open && !production.builder.open && economy.buildable.air_base"
+sequence = { step = production.build.preview.air_base step = production.build.open step = production.refresh }
+}
+action = { name = production.build.preview.air_base phase = click
+program = dillen.assembly.production::order_building subject = player preview_asset = dillen.assembly.production.build_preview
+role = { name = world query = production.world }
+input = { name = request query = economy.buildable field = order_air_base }
+}
+action = { name = economy.building.naval_base phase = click event_source = widget source_widget = naval_base requires_current = yes context_subject = player
+condition = "app.command && app.panel == 'production' && !production.build.open && !division.open && !production.builder.open && economy.buildable.naval_base"
+sequence = { step = production.build.preview.naval_base step = production.build.open step = production.refresh }
+}
+action = { name = production.build.preview.naval_base phase = click
+program = dillen.assembly.production::order_building subject = player preview_asset = dillen.assembly.production.build_preview
+role = { name = world query = production.world }
+input = { name = request query = economy.buildable field = order_naval_base }
+}
+action = { name = economy.building.industry phase = click event_source = widget source_widget = industry requires_current = yes context_subject = player
+condition = "app.command && app.panel == 'production' && !production.build.open && !division.open && !production.builder.open && economy.buildable.industry"
+sequence = { step = production.build.preview.industry step = production.build.open step = production.refresh }
+}
+action = { name = production.build.preview.industry phase = click
+program = dillen.assembly.production::order_building subject = player preview_asset = dillen.assembly.production.build_preview
+role = { name = world query = production.world }
+input = { name = request query = economy.buildable field = order_industry }
+}
+action = { name = economy.building.underground phase = click event_source = widget source_widget = underground requires_current = yes context_subject = player
+condition = "app.command && app.panel == 'production' && !production.build.open && !division.open && !production.builder.open && economy.buildable.underground"
+sequence = { step = production.build.preview.underground step = production.build.open step = production.refresh }
+}
+action = { name = production.build.preview.underground phase = click
+program = dillen.assembly.production::order_building subject = player preview_asset = dillen.assembly.production.build_preview
+role = { name = world query = production.world }
+input = { name = request query = economy.buildable field = order_underground }
+}
+action = { name = economy.building.anti_air phase = click event_source = widget source_widget = anti_air requires_current = yes context_subject = player
+condition = "app.command && app.panel == 'production' && !production.build.open && !division.open && !production.builder.open && economy.buildable.anti_air"
+sequence = { step = production.build.preview.anti_air step = production.build.open step = production.refresh }
+}
+action = { name = production.build.preview.anti_air phase = click
+program = dillen.assembly.production::order_building subject = player preview_asset = dillen.assembly.production.build_preview
+role = { name = world query = production.world }
+input = { name = request query = economy.buildable field = order_anti_air }
+}
+action = { name = economy.building.radar_station phase = click event_source = widget source_widget = radar_station requires_current = yes context_subject = player
+condition = "app.command && app.panel == 'production' && !production.build.open && !division.open && !production.builder.open && economy.buildable.radar_station"
+sequence = { step = production.build.preview.radar_station step = production.build.open step = production.refresh }
+}
+action = { name = production.build.preview.radar_station phase = click
+program = dillen.assembly.production::order_building subject = player preview_asset = dillen.assembly.production.build_preview
+role = { name = world query = production.world }
+input = { name = request query = economy.buildable field = order_radar_station }
+}
+action = { name = economy.building.nuclear_reactor phase = click event_source = widget source_widget = nuclear_reactor requires_current = yes context_subject = player
+condition = "app.command && app.panel == 'production' && !production.build.open && !division.open && !production.builder.open && economy.buildable.nuclear_reactor"
+sequence = { step = production.build.preview.nuclear_reactor step = production.build.open step = production.refresh }
+}
+action = { name = production.build.preview.nuclear_reactor phase = click
+program = dillen.assembly.production::order_building subject = player preview_asset = dillen.assembly.production.build_preview
+role = { name = world query = production.world }
+input = { name = request query = economy.buildable field = order_nuclear_reactor }
+}
+action = { name = economy.building.rocket_test phase = click event_source = widget source_widget = rocket_test requires_current = yes context_subject = player
+condition = "app.command && app.panel == 'production' && !production.build.open && !division.open && !production.builder.open && economy.buildable.rocket_test"
+sequence = { step = production.build.preview.rocket_test step = production.build.open step = production.refresh }
+}
+action = { name = production.build.preview.rocket_test phase = click
+program = dillen.assembly.production::order_building subject = player preview_asset = dillen.assembly.production.build_preview
+role = { name = world query = production.world }
+input = { name = request query = economy.buildable field = order_rocket_test }
+}
+action = { name = production.build.open phase = click local = set_values condition = production.build.preview.available
+parameter = { name = "set.production.build.open" value = "true" }
+parameter = { name = "set.production.build.key" value = "$data:production.build.preview.key" }
+parameter = { name = "set.production.build.ic_milli" value = "$data:production.build.preview.ic_milli" }
+parameter = { name = "set.production.build.days" value = "$data:production.build.preview.days" }
+parameter = { name = "set.production.build.serial" value = "1" }
+parameter = { name = "set.production.build.parallel" value = "1" }
+}
+action = { name = production.build.serial_more phase = click event_source = widget source_widget = serial_plus
+condition = "app.command && app.panel == 'production' && production.build.open && production.build.quote.available && production.build.serial < 99"
+local = set_value
+parameter = { name = "target" value = "production.build.serial" }
+parameter = { name = "value" value = "$data:production.build.quote.serial_more" }
+parameter = { name = "type" value = "integer" }
+}
+action = { name = production.build.serial_less phase = click event_source = widget source_widget = serial_minus
+condition = "app.command && app.panel == 'production' && production.build.open && production.build.quote.available && production.build.serial > 1"
+local = set_value
+parameter = { name = "target" value = "production.build.serial" }
+parameter = { name = "value" value = "$data:production.build.quote.serial_less" }
+parameter = { name = "type" value = "integer" }
+}
+action = { name = production.build.parallel_more phase = click event_source = widget source_widget = parallell_plus
+condition = "app.command && app.panel == 'production' && production.build.open && production.build.quote.available && production.build.parallel < 99"
+local = set_value
+parameter = { name = "target" value = "production.build.parallel" }
+parameter = { name = "value" value = "$data:production.build.quote.parallel_more" }
+parameter = { name = "type" value = "integer" }
+}
+action = { name = production.build.parallel_less phase = click event_source = widget source_widget = parallel_minus
+condition = "app.command && app.panel == 'production' && production.build.open && production.build.quote.available && production.build.parallel > 1"
+local = set_value
+parameter = { name = "target" value = "production.build.parallel" }
+parameter = { name = "value" value = "$data:production.build.quote.parallel_less" }
+parameter = { name = "type" value = "integer" }
+}
+action = { name = production.build.cancel phase = click event_source = widget source_widget = cancel condition = "app.panel == 'production' && production.build.open"
+sequence = { step = production.build.clear step = production.refresh }
+}
+action = { name = production.build.accept phase = click event_source = widget source_widget = accept requires_current = yes context_subject = player
+condition = "app.command && app.panel == 'production' && production.build.open && production.build.quote.available"
+sequence = { step = production.refresh step = production.build.submit step = production.build.clear step = production.refresh }
+}
+action = { name = production.build.submit phase = click requires_current = yes
+condition = "app.command && app.panel == 'production' && production.build.open && production.build.quote.available"
+program = dillen.assembly.production::order_building subject = player
+role = { name = world query = production.world }
+input = { name = request query = production.build.quote field = command }
+}
+action = { name = production.build.clear phase = click local = set_values
+parameter = { name = "set.production.build.open" value = "false" }
+parameter = { name = "set.production.build.key" value = "$data:production.reset.empty" }
+parameter = { name = "set.production.build.serial" value = "1" }
+parameter = { name = "set.production.build.parallel" value = "1" }
+}
+action = { name = division.order phase = click sequence = { step = production.refresh step = division.order.program step = division.order.cleanup step = production.refresh } }
+action = { name = economy.deploy_target phase = click list = production.deploy.targets sequence = { step = production.refresh step = economy.deploy_target.program step = production.refresh } }
+action = { name = economy.ic_lock phase = click list = production_ic sequence = { step = production.refresh step = economy.ic_lock.program step = production.refresh } }
+action = { name = economy.ic_apply phase = click list = production_ic sequence = { step = production.refresh step = economy.ic_apply.program step = economy.ic_finish step = production.refresh } }
+action = { name = economy.ic_drag_commit phase = drag_end list = production_ic sequence = { step = production.refresh step = economy.ic_drag_commit.program step = economy.ic_finish step = production.refresh } }
+action = { name = economy.deploy_select phase = click local = select_item list = deployment_queue
+parameter = { name = "target" value = "production.deploy.project" }
+parameter = { name = "set.production.deploy.dismissed" value = "false" }
+}
+action = { name = economy.unit_select phase = click list = queue event_source = list source_widget = select requires_current = yes sequence = { step = economy.unit_select.update step = economy.quote.invalidate step = production.refresh step = production.selection.accept } }
+action = { name = division.remove phase = click list = brigade_queue event_source = list source_widget = cancel requires_current = yes sequence = { step = division.remove.update step = division.quote.invalidate step = production.refresh } }
+action = { name = economy.reserve phase = click sequence = { step = economy.reserve.update step = economy.quote.invalidate step = production.refresh step = production.selection.accept } }
+action = { name = economy.serial_add phase = click sequence = { step = economy.serial_add.update step = economy.quote.invalidate step = production.refresh step = production.selection.accept } }
+action = { name = economy.serial_sub phase = click sequence = { step = economy.serial_sub.update step = economy.quote.invalidate step = production.refresh step = production.selection.accept } }
+action = { name = division.serial_more phase = click sequence = { step = division.serial_more.update step = division.quote.invalidate step = production.refresh } }
+action = { name = division.serial_less phase = click sequence = { step = division.serial_less.update step = division.quote.invalidate step = production.refresh } }
+action = { name = economy.builder.land phase = click sequence = { step = economy.builder.land.update step = economy.quote.invalidate step = production.refresh step = production.selection.accept } }
+action = { name = economy.builder.air phase = click sequence = { step = economy.builder.air.update step = economy.quote.invalidate step = production.refresh step = production.selection.accept } }
+action = { name = economy.builder.naval phase = click sequence = { step = economy.builder.naval.update step = economy.quote.invalidate step = production.refresh step = production.selection.accept } }
+action = { name = economy.builder_close phase = click sequence = { step = economy.builder_close.update step = economy.quote.invalidate step = production.refresh } }
+action = { name = economy.quote.invalidate phase = click local = set_values
+parameter = { name = "set.economy.can_order" value = "false" }
+parameter = { name = "set.builder.quote.can_afford" value = "false" }
+parameter = { name = "set.economy.paid.available" value = "false" }
+parameter = { name = "set.economy.total_manpower.available" value = "false" }
+parameter = { name = "set.economy.project.available" value = "false" }
+parameter = { name = "set.builder.quote.key.available" value = "false" }
+parameter = { name = "set.builder.quote.ic.available" value = "false" }
+parameter = { name = "set.builder.quote.manpower.available" value = "false" }
+parameter = { name = "set.builder.quote.total_mp.available" value = "false" }
+parameter = { name = "set.builder.quote.days.available" value = "false" }
+parameter = { name = "set.builder.quote.serial_days.available" value = "false" }
+parameter = { name = "set.builder.quote.duration.available" value = "false" }
+parameter = { name = "set.builder.quote.duration_key.available" value = "false" }
+parameter = { name = "set.builder.quote.can_afford.available" value = "false" }
+parameter = { name = "set.builder.quote.efficiency.available" value = "false" }
+parameter = { name = "set.economy.can_order.available" value = "false" }
+parameter = { name = "set.builder.quote.available" value = "false" }
+parameter = { name = "set.builder.quote.status" value = "stale" }
+parameter = { name = "set.builder.quote.message" value = "$data:production.reset.empty" }
+parameter = { name = "set.builder.ic" value = "$data:production.reset.empty" }
+parameter = { name = "set.builder.ic.available" value = "false" }
+parameter = { name = "set.builder.total_mp" value = "$data:production.reset.empty" }
+parameter = { name = "set.builder.total_mp.available" value = "false" }
+parameter = { name = "set.builder.duration_number" value = "$data:production.reset.empty" }
+parameter = { name = "set.builder.duration_number.available" value = "false" }
+parameter = { name = "set.builder.duration_period" value = "$data:production.reset.empty" }
+parameter = { name = "set.builder.duration_period.available" value = "false" }
+parameter = { name = "set.builder.duration" value = "$data:production.reset.empty" }
+parameter = { name = "set.builder.duration.available" value = "false" }
+}
+action = { name = economy.preview.accept phase = click condition = "economy.available && builder.quote.available" local = set_values
+parameter = { name = "set.economy.can_order" value = "true" }
+parameter = { name = "set.economy.can_order.available" value = "true" }
+parameter = { name = "set.economy.paid.available" value = "true" }
+parameter = { name = "set.economy.total_manpower.available" value = "true" }
+parameter = { name = "set.economy.project.available" value = "true" }
+parameter = { name = "set.builder.quote.key.available" value = "true" }
+parameter = { name = "set.builder.quote.ic.available" value = "true" }
+parameter = { name = "set.builder.quote.manpower.available" value = "true" }
+parameter = { name = "set.builder.quote.total_mp.available" value = "true" }
+parameter = { name = "set.builder.quote.days.available" value = "true" }
+parameter = { name = "set.builder.quote.serial_days.available" value = "true" }
+parameter = { name = "set.builder.quote.duration.available" value = "true" }
+parameter = { name = "set.builder.quote.duration_key.available" value = "true" }
+parameter = { name = "set.builder.quote.can_afford.available" value = "true" }
+parameter = { name = "set.builder.quote.efficiency.available" value = "true" }
+}
+action = { name = division.quote.invalidate phase = click local = set_values
+parameter = { name = "set.division.can_order" value = "false" }
+parameter = { name = "set.division.paid.available" value = "false" }
+parameter = { name = "set.division.project.available" value = "false" }
+parameter = { name = "set.division.can_order.available" value = "false" }
+parameter = { name = "set.division.available" value = "false" }
+parameter = { name = "set.division.status" value = "stale" }
+parameter = { name = "set.division.message" value = "$data:production.reset.empty" }
+parameter = { name = "set.division.manpower" value = "$data:production.reset.empty" }
+parameter = { name = "set.division.manpower.available" value = "false" }
+}
+action = { name = division.preview.accept phase = click condition = "division.available" local = set_values
+parameter = { name = "set.division.can_order" value = "true" }
+parameter = { name = "set.division.can_order.available" value = "true" }
+parameter = { name = "set.division.paid.available" value = "true" }
+parameter = { name = "set.division.project.available" value = "true" }
+}
+action = { name = production.selection.accept phase = click condition = production.selection.available local = set_values
+parameter = { name = "set.production.unit.key" value = "$data:production.selection.key" }
+}
+action = { name = economy.ic_more.update phase = press local = select_item list = production.ic.sorted
+parameter = { name = "target" value = "production.ic.row" }
+parameter = { name = "set.production.ic.moving" value = "$item:slot" }
+parameter = { name = "set.production.ic.requested_milli" value = "$item:more" }
+parameter = { name = "set.production.ic.pin" value = "-1" }
+parameter = { name = "set.production.ic.mode" value = "amount" }
+parameter = { name = "set.production.ic.normalized" value = "$item:fraction" }
+parameter = { name = "set.production.ic.before_capacity" value = "$item:baseline_capacity" }
+parameter = { name = "set.production.ic.before_locks" value = "$item:baseline_locks" }
+parameter = { name = "set.production.ic.before_limit" value = "$item:baseline_limit" }
+parameter = { name = "set.production.ic.before_share_0" value = "$item:baseline_share_0" }
+parameter = { name = "set.production.ic.before_share_1" value = "$item:baseline_share_1" }
+parameter = { name = "set.production.ic.before_share_2" value = "$item:baseline_share_2" }
+parameter = { name = "set.production.ic.before_share_3" value = "$item:baseline_share_3" }
+parameter = { name = "set.production.ic.before_share_4" value = "$item:baseline_share_4" }
+parameter = { name = "set.production.ic.before_share_5" value = "$item:baseline_share_5" }
+}
+action = { name = economy.ic_less.update phase = press local = select_item list = production.ic.sorted
+parameter = { name = "target" value = "production.ic.row" }
+parameter = { name = "set.production.ic.moving" value = "$item:slot" }
+parameter = { name = "set.production.ic.requested_milli" value = "$item:less" }
+parameter = { name = "set.production.ic.pin" value = "-1" }
+parameter = { name = "set.production.ic.mode" value = "amount" }
+parameter = { name = "set.production.ic.normalized" value = "$item:fraction" }
+parameter = { name = "set.production.ic.before_capacity" value = "$item:baseline_capacity" }
+parameter = { name = "set.production.ic.before_locks" value = "$item:baseline_locks" }
+parameter = { name = "set.production.ic.before_limit" value = "$item:baseline_limit" }
+parameter = { name = "set.production.ic.before_share_0" value = "$item:baseline_share_0" }
+parameter = { name = "set.production.ic.before_share_1" value = "$item:baseline_share_1" }
+parameter = { name = "set.production.ic.before_share_2" value = "$item:baseline_share_2" }
+parameter = { name = "set.production.ic.before_share_3" value = "$item:baseline_share_3" }
+parameter = { name = "set.production.ic.before_share_4" value = "$item:baseline_share_4" }
+parameter = { name = "set.production.ic.before_share_5" value = "$item:baseline_share_5" }
+}
+action = { name = economy.ic_need.update phase = press local = select_item list = production.ic.sorted
+parameter = { name = "target" value = "production.ic.row" }
+parameter = { name = "set.production.ic.moving" value = "$item:slot" }
+parameter = { name = "set.production.ic.requested_milli" value = "$item:need" }
+parameter = { name = "set.production.ic.pin" value = "$item:slot" }
+parameter = { name = "set.production.ic.mode" value = "amount" }
+parameter = { name = "set.production.ic.normalized" value = "$item:fraction" }
+parameter = { name = "set.production.ic.before_capacity" value = "$item:baseline_capacity" }
+parameter = { name = "set.production.ic.before_locks" value = "$item:baseline_locks" }
+parameter = { name = "set.production.ic.before_limit" value = "$item:baseline_limit" }
+parameter = { name = "set.production.ic.before_share_0" value = "$item:baseline_share_0" }
+parameter = { name = "set.production.ic.before_share_1" value = "$item:baseline_share_1" }
+parameter = { name = "set.production.ic.before_share_2" value = "$item:baseline_share_2" }
+parameter = { name = "set.production.ic.before_share_3" value = "$item:baseline_share_3" }
+parameter = { name = "set.production.ic.before_share_4" value = "$item:baseline_share_4" }
+parameter = { name = "set.production.ic.before_share_5" value = "$item:baseline_share_5" }
+}
+action = { name = economy.ic_drag.update phase = drag_start local = select_item list = production.ic.sorted
+parameter = { name = "target" value = "production.ic.row" }
+parameter = { name = "set.production.ic.moving" value = "$item:slot" }
+parameter = { name = "set.production.ic.requested_milli" value = "$item:amount" }
+parameter = { name = "set.production.ic.pin" value = "-1" }
+parameter = { name = "set.production.ic.mode" value = "drag" }
+parameter = { name = "set.production.ic.normalized" value = "$item:fraction" }
+parameter = { name = "set.production.ic.before_capacity" value = "$item:baseline_capacity" }
+parameter = { name = "set.production.ic.before_locks" value = "$item:baseline_locks" }
+parameter = { name = "set.production.ic.before_limit" value = "$item:baseline_limit" }
+parameter = { name = "set.production.ic.before_share_0" value = "$item:baseline_share_0" }
+parameter = { name = "set.production.ic.before_share_1" value = "$item:baseline_share_1" }
+parameter = { name = "set.production.ic.before_share_2" value = "$item:baseline_share_2" }
+parameter = { name = "set.production.ic.before_share_3" value = "$item:baseline_share_3" }
+parameter = { name = "set.production.ic.before_share_4" value = "$item:baseline_share_4" }
+parameter = { name = "set.production.ic.before_share_5" value = "$item:baseline_share_5" }
+}
+action = { name = economy.ic_drag.update phase = drag local = set_value list = production.ic.sorted
+parameter = { name = "target" value = "production.ic.normalized" }
+parameter = { name = "value" value = "$drag_normalized" }
+parameter = { name = "type" value = "number" }
+}
+action = { name = economy.ic_lock.program phase = click program = dillen.assembly.production::set_ic_locks subject = player
+role = { name = world query = production.world }
+input = { name = request query = production.ic.allocations field = lock_command row = item }
+list = production.ic.sorted
+}
+action = { name = division.order.cleanup.update phase = click local = clear_list
+parameter = { name = "set.production.builder.branch" value = "none" }
+parameter = { name = "target" value = "division.design" }
+parameter = { name = "set.division.open" value = "false" }
+parameter = { name = "set.division.can_order" value = "false" }
+parameter = { name = "set.division.preset" value = "0" }
+parameter = { name = "set.division.serial" value = "1" }
+}
+action = { name = division.add.update phase = click local = append_list_item
+parameter = { name = "source" value = "division.choices" }
+parameter = { name = "target" value = "division.design" }
+parameter = { name = "max_items" value = "$data:division.maximum" }
+parameter = { name = "sort_field" value = "sort_priority" }
+parameter = { name = "set.division.preset" value = "0" }
+parameter = { name = "set.division.can_order" value = "false" }
+}
+action = { name = division.clear.update phase = click local = clear_list
+parameter = { name = "target" value = "division.design" }
+parameter = { name = "set.division.preset" value = "0" }
+parameter = { name = "set.division.can_order" value = "false" }
+}
+action = { name = division.template.update phase = click local = replace_list list = division.templates
+parameter = { name = "target" value = "division.design" }
+parameter = { name = "source" value = "$item:source" }
+parameter = { name = "max_items" value = "$data:division.maximum" }
+parameter = { name = "set.division.preset" value = "$item:id" }
+parameter = { name = "set.division.can_order" value = "false" }
+}
+action = { name = division.back.update phase = click local = clear_list
+parameter = { name = "set.production.builder.branch" value = "none" }
+parameter = { name = "target" value = "division.design" }
+parameter = { name = "set.division.preset" value = "0" }
+parameter = { name = "set.division.serial" value = "1" }
+parameter = { name = "set.division.open" value = "false" }
+parameter = { name = "set.division.can_order" value = "false" }
+parameter = { name = "set.division.sort.column" value = "prio" }
+parameter = { name = "set.division.sort.ascending" value = "false" }
+}
+action = { name = division.open.update phase = click local = clear_list
+parameter = { name = "set.production.builder.reserve" value = "false" }
+parameter = { name = "set.economy.serial" value = "1" }
+parameter = { name = "target" value = "division.design" }
+parameter = { name = "set.division.preset" value = "0" }
+parameter = { name = "set.division.serial" value = "1" }
+parameter = { name = "set.division.open" value = "true" }
+parameter = { name = "set.production.builder.branch" value = "land" }
+parameter = { name = "set.production.builder.open" value = "false" }
+parameter = { name = "set.division.can_order" value = "false" }
+parameter = { name = "set.division.sort.column" value = "prio" }
+parameter = { name = "set.division.sort.ascending" value = "false" }
+parameter = { name = "set.division.view" value = "division.sorted" }
+parameter = { name = "set.division.sort.next.prio" value = "false" }
+parameter = { name = "set.division.sort.next.str" value = "false" }
+parameter = { name = "set.division.sort.next.org" value = "false" }
+parameter = { name = "set.division.sort.next.cw" value = "false" }
+parameter = { name = "set.division.sort.next.sa" value = "false" }
+parameter = { name = "set.division.sort.next.ha" value = "false" }
+parameter = { name = "set.division.sort.next.piercing" value = "false" }
+parameter = { name = "set.division.sort.next.armored" value = "false" }
+parameter = { name = "set.division.sort.next.aa" value = "false" }
+parameter = { name = "set.division.sort.next.def" value = "false" }
+parameter = { name = "set.division.sort.next.tou" value = "false" }
+parameter = { name = "set.division.sort.next.ad" value = "false" }
+parameter = { name = "set.division.sort.next.sof" value = "false" }
+parameter = { name = "set.division.sort.next.speed" value = "false" }
+parameter = { name = "set.division.sort.next.sup" value = "false" }
+parameter = { name = "set.division.sort.next.sc" value = "false" }
+parameter = { name = "set.division.sort.next.fc" value = "false" }
+}
+action = { name = economy.ic_more.update phase = press local = select_item list = production_ic
+parameter = { name = "target" value = "production.ic.row" }
+parameter = { name = "set.production.ic.moving" value = "$item:slot" }
+parameter = { name = "set.production.ic.requested_milli" value = "$item:more" }
+parameter = { name = "set.production.ic.pin" value = "-1" }
+parameter = { name = "set.production.ic.mode" value = "amount" }
+parameter = { name = "set.production.ic.normalized" value = "$item:fraction" }
+parameter = { name = "set.production.ic.before_capacity" value = "$item:baseline_capacity" }
+parameter = { name = "set.production.ic.before_locks" value = "$item:baseline_locks" }
+parameter = { name = "set.production.ic.before_limit" value = "$item:baseline_limit" }
+parameter = { name = "set.production.ic.before_share_0" value = "$item:baseline_share_0" }
+parameter = { name = "set.production.ic.before_share_1" value = "$item:baseline_share_1" }
+parameter = { name = "set.production.ic.before_share_2" value = "$item:baseline_share_2" }
+parameter = { name = "set.production.ic.before_share_3" value = "$item:baseline_share_3" }
+parameter = { name = "set.production.ic.before_share_4" value = "$item:baseline_share_4" }
+parameter = { name = "set.production.ic.before_share_5" value = "$item:baseline_share_5" }
+}
+action = { name = economy.ic_less.update phase = press local = select_item list = production_ic
+parameter = { name = "target" value = "production.ic.row" }
+parameter = { name = "set.production.ic.moving" value = "$item:slot" }
+parameter = { name = "set.production.ic.requested_milli" value = "$item:less" }
+parameter = { name = "set.production.ic.pin" value = "-1" }
+parameter = { name = "set.production.ic.mode" value = "amount" }
+parameter = { name = "set.production.ic.normalized" value = "$item:fraction" }
+parameter = { name = "set.production.ic.before_capacity" value = "$item:baseline_capacity" }
+parameter = { name = "set.production.ic.before_locks" value = "$item:baseline_locks" }
+parameter = { name = "set.production.ic.before_limit" value = "$item:baseline_limit" }
+parameter = { name = "set.production.ic.before_share_0" value = "$item:baseline_share_0" }
+parameter = { name = "set.production.ic.before_share_1" value = "$item:baseline_share_1" }
+parameter = { name = "set.production.ic.before_share_2" value = "$item:baseline_share_2" }
+parameter = { name = "set.production.ic.before_share_3" value = "$item:baseline_share_3" }
+parameter = { name = "set.production.ic.before_share_4" value = "$item:baseline_share_4" }
+parameter = { name = "set.production.ic.before_share_5" value = "$item:baseline_share_5" }
+}
+action = { name = economy.ic_need.update phase = press local = select_item list = production_ic
+parameter = { name = "target" value = "production.ic.row" }
+parameter = { name = "set.production.ic.moving" value = "$item:slot" }
+parameter = { name = "set.production.ic.requested_milli" value = "$item:need" }
+parameter = { name = "set.production.ic.pin" value = "$item:slot" }
+parameter = { name = "set.production.ic.mode" value = "amount" }
+parameter = { name = "set.production.ic.normalized" value = "$item:fraction" }
+parameter = { name = "set.production.ic.before_capacity" value = "$item:baseline_capacity" }
+parameter = { name = "set.production.ic.before_locks" value = "$item:baseline_locks" }
+parameter = { name = "set.production.ic.before_limit" value = "$item:baseline_limit" }
+parameter = { name = "set.production.ic.before_share_0" value = "$item:baseline_share_0" }
+parameter = { name = "set.production.ic.before_share_1" value = "$item:baseline_share_1" }
+parameter = { name = "set.production.ic.before_share_2" value = "$item:baseline_share_2" }
+parameter = { name = "set.production.ic.before_share_3" value = "$item:baseline_share_3" }
+parameter = { name = "set.production.ic.before_share_4" value = "$item:baseline_share_4" }
+parameter = { name = "set.production.ic.before_share_5" value = "$item:baseline_share_5" }
+}
+action = { name = economy.ic_drag.update phase = drag_start local = select_item list = production_ic
+parameter = { name = "target" value = "production.ic.row" }
+parameter = { name = "set.production.ic.moving" value = "$item:slot" }
+parameter = { name = "set.production.ic.requested_milli" value = "$item:amount" }
+parameter = { name = "set.production.ic.pin" value = "-1" }
+parameter = { name = "set.production.ic.mode" value = "drag" }
+parameter = { name = "set.production.ic.normalized" value = "$item:fraction" }
+parameter = { name = "set.production.ic.before_capacity" value = "$item:baseline_capacity" }
+parameter = { name = "set.production.ic.before_locks" value = "$item:baseline_locks" }
+parameter = { name = "set.production.ic.before_limit" value = "$item:baseline_limit" }
+parameter = { name = "set.production.ic.before_share_0" value = "$item:baseline_share_0" }
+parameter = { name = "set.production.ic.before_share_1" value = "$item:baseline_share_1" }
+parameter = { name = "set.production.ic.before_share_2" value = "$item:baseline_share_2" }
+parameter = { name = "set.production.ic.before_share_3" value = "$item:baseline_share_3" }
+parameter = { name = "set.production.ic.before_share_4" value = "$item:baseline_share_4" }
+parameter = { name = "set.production.ic.before_share_5" value = "$item:baseline_share_5" }
+}
+action = { name = economy.ic_drag.update phase = drag local = set_value list = production_ic
+parameter = { name = "target" value = "production.ic.normalized" }
+parameter = { name = "value" value = "$drag_normalized" }
+parameter = { name = "type" value = "number" }
+}
+action = { name = economy.build_convoy.program phase = click program = dillen.assembly.production::order_convoy subject = player
+role = { name = world query = production.world }
+input = { name = request query = production.batch.request }
+}
+action = { name = economy.build_escort.program phase = click program = dillen.assembly.production::order_escort subject = player
+role = { name = world query = production.world }
+input = { name = request query = production.batch.request }
+}
+action = { name = economy.cancel_production.program phase = click program = dillen.assembly.production::cancel_production subject = player
+role = { name = world query = production.world }
+input = { name = request query = build_queue field = command row = item }
+list = build_queue
+}
+action = { name = economy.building.order.program phase = click program = dillen.assembly.production::order_building subject = player
+role = { name = world query = production.world }
+input = { name = request query = production.buildings field = command row = item }
+list = production.buildings
+}
+action = { name = economy.deploy_target.program phase = click program = dillen.assembly.production::deploy subject = player
+role = { name = world query = production.world }
+input = { name = request query = production.deploy.targets field = command row = item }
+list = production.deploy.targets
+}
+action = { name = economy.ic_lock.program phase = click program = dillen.assembly.production::set_ic_locks subject = player
+role = { name = world query = production.world }
+input = { name = request query = production.ic.allocations field = lock_command row = item }
+list = production_ic
+}
+action = { name = economy.unit_select.update phase = click local = set_value
+parameter = { name = "target" value = "production.unit.key" }
+parameter = { name = "value" value = "$item:key" }
+parameter = { name = "type" value = "string" }
+parameter = { name = "set.economy.can_order" value = "false" }
+}
+action = { name = division.remove.update phase = click local = remove_list_item
+parameter = { name = "target" value = "division.design" }
+parameter = { name = "set.division.preset" value = "0" }
+parameter = { name = "set.division.can_order" value = "false" }
+}
+action = { name = economy.reserve.update phase = click local = toggle_value
+parameter = { name = "target" value = "production.builder.reserve" }
+parameter = { name = "set.economy.can_order" value = "false" }
+}
+action = { name = economy.serial_add.update phase = click local = set_value
+parameter = { name = "target" value = "economy.serial" }
+parameter = { name = "value" value = "$data:production.controls.serial_more" }
+parameter = { name = "type" value = "integer" }
+parameter = { name = "set.economy.can_order" value = "false" }
+}
+action = { name = economy.serial_sub.update phase = click local = set_value
+parameter = { name = "target" value = "economy.serial" }
+parameter = { name = "value" value = "$data:production.controls.serial_less" }
+parameter = { name = "type" value = "integer" }
+parameter = { name = "set.economy.can_order" value = "false" }
+}
+action = { name = division.serial_more.update phase = click local = set_value
+parameter = { name = "target" value = "division.serial" }
+parameter = { name = "value" value = "$data:production.controls.division_more" }
+parameter = { name = "type" value = "integer" }
+parameter = { name = "set.division.can_order" value = "false" }
+}
+action = { name = division.serial_less.update phase = click local = set_value
+parameter = { name = "target" value = "division.serial" }
+parameter = { name = "value" value = "$data:production.controls.division_less" }
+parameter = { name = "type" value = "integer" }
+parameter = { name = "set.division.can_order" value = "false" }
+}
+action = { name = economy.builder.land.update phase = click local = set_value
+parameter = { name = "target" value = "production.builder.branch" }
+parameter = { name = "value" value = "land" }
+parameter = { name = "type" value = "string" }
+parameter = { name = "set.economy.serial" value = "1" }
+parameter = { name = "set.production.builder.reserve" value = "false" }
+parameter = { name = "set.production.unit.key" value = "$data:production.reset.empty" }
+parameter = { name = "set.economy.can_order" value = "false" }
+parameter = { name = "set.production.builder.open" value = "true" }
+parameter = { name = "set.production.builder.view" value = "production.sorted" }
+parameter = { name = "set.production.sort.column" value = "prio" }
+parameter = { name = "set.production.sort.ascending" value = "false" }
+parameter = { name = "set.production.sort.next.prio" value = "false" }
+parameter = { name = "set.production.sort.next.str" value = "false" }
+parameter = { name = "set.production.sort.next.org" value = "false" }
+parameter = { name = "set.production.sort.next.cw" value = "false" }
+parameter = { name = "set.production.sort.next.sa" value = "false" }
+parameter = { name = "set.production.sort.next.soft_a" value = "false" }
+parameter = { name = "set.production.sort.next.ha" value = "false" }
+parameter = { name = "set.production.sort.next.hard_a" value = "false" }
+parameter = { name = "set.production.sort.next.piercing" value = "false" }
+parameter = { name = "set.production.sort.next.armored" value = "false" }
+parameter = { name = "set.production.sort.next.aa" value = "false" }
+parameter = { name = "set.production.sort.next.air_a" value = "false" }
+parameter = { name = "set.production.sort.next.def" value = "false" }
+parameter = { name = "set.production.sort.next.tou" value = "false" }
+parameter = { name = "set.production.sort.next.ad" value = "false" }
+parameter = { name = "set.production.sort.next.air_d" value = "false" }
+parameter = { name = "set.production.sort.next.sof" value = "false" }
+parameter = { name = "set.production.sort.next.speed" value = "false" }
+parameter = { name = "set.production.sort.next.sup" value = "false" }
+parameter = { name = "set.production.sort.next.sc" value = "false" }
+parameter = { name = "set.production.sort.next.fc" value = "false" }
+parameter = { name = "set.production.sort.next.off" value = "false" }
+parameter = { name = "set.production.sort.next.ic" value = "false" }
+parameter = { name = "set.production.sort.next.mp" value = "false" }
+parameter = { name = "set.production.sort.next.time" value = "false" }
+parameter = { name = "set.production.sort.next.con_a" value = "false" }
+parameter = { name = "set.production.sort.next.sea_a" value = "false" }
+parameter = { name = "set.production.sort.next.sub_a" value = "false" }
+parameter = { name = "set.production.sort.next.shore" value = "false" }
+parameter = { name = "set.production.sort.next.sea_d" value = "false" }
+parameter = { name = "set.production.sort.next.sur_det" value = "false" }
+parameter = { name = "set.production.sort.next.air_det" value = "false" }
+parameter = { name = "set.production.sort.next.sub_det" value = "false" }
+parameter = { name = "set.production.sort.next.visibi" value = "false" }
+parameter = { name = "set.production.sort.next.trans" value = "false" }
+parameter = { name = "set.production.sort.next.range" value = "false" }
+parameter = { name = "set.production.sort.next.distance" value = "false" }
+parameter = { name = "set.production.sort.next.hull" value = "false" }
+parameter = { name = "set.production.sort.next.pos" value = "false" }
+parameter = { name = "set.production.sort.next.strat_a" value = "false" }
+parameter = { name = "set.production.sort.next.surf_d" value = "false" }
+parameter = { name = "set.production.sort.next.impact" value = "false" }
+}
+action = { name = economy.builder.air.update phase = click local = set_value
+parameter = { name = "target" value = "production.builder.branch" }
+parameter = { name = "value" value = "air" }
+parameter = { name = "type" value = "string" }
+parameter = { name = "set.economy.serial" value = "1" }
+parameter = { name = "set.production.builder.reserve" value = "false" }
+parameter = { name = "set.production.unit.key" value = "$data:production.reset.empty" }
+parameter = { name = "set.economy.can_order" value = "false" }
+parameter = { name = "set.production.builder.open" value = "true" }
+parameter = { name = "set.production.builder.view" value = "production.sorted" }
+parameter = { name = "set.production.sort.column" value = "prio" }
+parameter = { name = "set.production.sort.ascending" value = "false" }
+parameter = { name = "set.production.sort.next.prio" value = "false" }
+parameter = { name = "set.production.sort.next.str" value = "false" }
+parameter = { name = "set.production.sort.next.org" value = "false" }
+parameter = { name = "set.production.sort.next.cw" value = "false" }
+parameter = { name = "set.production.sort.next.sa" value = "false" }
+parameter = { name = "set.production.sort.next.soft_a" value = "false" }
+parameter = { name = "set.production.sort.next.ha" value = "false" }
+parameter = { name = "set.production.sort.next.hard_a" value = "false" }
+parameter = { name = "set.production.sort.next.piercing" value = "false" }
+parameter = { name = "set.production.sort.next.armored" value = "false" }
+parameter = { name = "set.production.sort.next.aa" value = "false" }
+parameter = { name = "set.production.sort.next.air_a" value = "false" }
+parameter = { name = "set.production.sort.next.def" value = "false" }
+parameter = { name = "set.production.sort.next.tou" value = "false" }
+parameter = { name = "set.production.sort.next.ad" value = "false" }
+parameter = { name = "set.production.sort.next.air_d" value = "false" }
+parameter = { name = "set.production.sort.next.sof" value = "false" }
+parameter = { name = "set.production.sort.next.speed" value = "false" }
+parameter = { name = "set.production.sort.next.sup" value = "false" }
+parameter = { name = "set.production.sort.next.sc" value = "false" }
+parameter = { name = "set.production.sort.next.fc" value = "false" }
+parameter = { name = "set.production.sort.next.off" value = "false" }
+parameter = { name = "set.production.sort.next.ic" value = "false" }
+parameter = { name = "set.production.sort.next.mp" value = "false" }
+parameter = { name = "set.production.sort.next.time" value = "false" }
+parameter = { name = "set.production.sort.next.con_a" value = "false" }
+parameter = { name = "set.production.sort.next.sea_a" value = "false" }
+parameter = { name = "set.production.sort.next.sub_a" value = "false" }
+parameter = { name = "set.production.sort.next.shore" value = "false" }
+parameter = { name = "set.production.sort.next.sea_d" value = "false" }
+parameter = { name = "set.production.sort.next.sur_det" value = "false" }
+parameter = { name = "set.production.sort.next.air_det" value = "false" }
+parameter = { name = "set.production.sort.next.sub_det" value = "false" }
+parameter = { name = "set.production.sort.next.visibi" value = "false" }
+parameter = { name = "set.production.sort.next.trans" value = "false" }
+parameter = { name = "set.production.sort.next.range" value = "false" }
+parameter = { name = "set.production.sort.next.distance" value = "false" }
+parameter = { name = "set.production.sort.next.hull" value = "false" }
+parameter = { name = "set.production.sort.next.pos" value = "false" }
+parameter = { name = "set.production.sort.next.strat_a" value = "false" }
+parameter = { name = "set.production.sort.next.surf_d" value = "false" }
+parameter = { name = "set.production.sort.next.impact" value = "false" }
+}
+action = { name = economy.builder.naval.update phase = click local = set_value
+parameter = { name = "target" value = "production.builder.branch" }
+parameter = { name = "value" value = "naval" }
+parameter = { name = "type" value = "string" }
+parameter = { name = "set.economy.serial" value = "1" }
+parameter = { name = "set.production.builder.reserve" value = "false" }
+parameter = { name = "set.production.unit.key" value = "$data:production.reset.empty" }
+parameter = { name = "set.economy.can_order" value = "false" }
+parameter = { name = "set.production.builder.open" value = "true" }
+parameter = { name = "set.production.builder.view" value = "production.sorted" }
+parameter = { name = "set.production.sort.column" value = "prio" }
+parameter = { name = "set.production.sort.ascending" value = "false" }
+parameter = { name = "set.production.sort.next.prio" value = "false" }
+parameter = { name = "set.production.sort.next.str" value = "false" }
+parameter = { name = "set.production.sort.next.org" value = "false" }
+parameter = { name = "set.production.sort.next.cw" value = "false" }
+parameter = { name = "set.production.sort.next.sa" value = "false" }
+parameter = { name = "set.production.sort.next.soft_a" value = "false" }
+parameter = { name = "set.production.sort.next.ha" value = "false" }
+parameter = { name = "set.production.sort.next.hard_a" value = "false" }
+parameter = { name = "set.production.sort.next.piercing" value = "false" }
+parameter = { name = "set.production.sort.next.armored" value = "false" }
+parameter = { name = "set.production.sort.next.aa" value = "false" }
+parameter = { name = "set.production.sort.next.air_a" value = "false" }
+parameter = { name = "set.production.sort.next.def" value = "false" }
+parameter = { name = "set.production.sort.next.tou" value = "false" }
+parameter = { name = "set.production.sort.next.ad" value = "false" }
+parameter = { name = "set.production.sort.next.air_d" value = "false" }
+parameter = { name = "set.production.sort.next.sof" value = "false" }
+parameter = { name = "set.production.sort.next.speed" value = "false" }
+parameter = { name = "set.production.sort.next.sup" value = "false" }
+parameter = { name = "set.production.sort.next.sc" value = "false" }
+parameter = { name = "set.production.sort.next.fc" value = "false" }
+parameter = { name = "set.production.sort.next.off" value = "false" }
+parameter = { name = "set.production.sort.next.ic" value = "false" }
+parameter = { name = "set.production.sort.next.mp" value = "false" }
+parameter = { name = "set.production.sort.next.time" value = "false" }
+parameter = { name = "set.production.sort.next.con_a" value = "false" }
+parameter = { name = "set.production.sort.next.sea_a" value = "false" }
+parameter = { name = "set.production.sort.next.sub_a" value = "false" }
+parameter = { name = "set.production.sort.next.shore" value = "false" }
+parameter = { name = "set.production.sort.next.sea_d" value = "false" }
+parameter = { name = "set.production.sort.next.sur_det" value = "false" }
+parameter = { name = "set.production.sort.next.air_det" value = "false" }
+parameter = { name = "set.production.sort.next.sub_det" value = "false" }
+parameter = { name = "set.production.sort.next.visibi" value = "false" }
+parameter = { name = "set.production.sort.next.trans" value = "false" }
+parameter = { name = "set.production.sort.next.range" value = "false" }
+parameter = { name = "set.production.sort.next.distance" value = "false" }
+parameter = { name = "set.production.sort.next.hull" value = "false" }
+parameter = { name = "set.production.sort.next.pos" value = "false" }
+parameter = { name = "set.production.sort.next.strat_a" value = "false" }
+parameter = { name = "set.production.sort.next.surf_d" value = "false" }
+parameter = { name = "set.production.sort.next.impact" value = "false" }
+}
+action = { name = economy.builder_close.update phase = click local = set_value
+parameter = { name = "target" value = "production.builder.branch" }
+parameter = { name = "value" value = "none" }
+parameter = { name = "type" value = "string" }
+parameter = { name = "set.economy.serial" value = "1" }
+parameter = { name = "set.production.builder.reserve" value = "false" }
+parameter = { name = "set.production.unit.key" value = "$data:production.reset.empty" }
+parameter = { name = "set.economy.can_order" value = "false" }
+parameter = { name = "set.production.builder.open" value = "false" }
+}
+action = { name = production.refresh phase = click host = refresh }
+action = { name = production.refresh phase = press host = refresh }
+action = { name = production.refresh phase = release host = refresh }
+action = { name = production.refresh phase = drag_start host = refresh }
+action = { name = production.refresh phase = drag host = refresh }
+action = { name = production.refresh phase = drag_end host = refresh }
+}
+}
+

@@ -1,0 +1,796 @@
+presentation_asset = {
+    name = dillen.assembly.government.cabinet
+    kind = gui_query_binding
+    properties = { subject_role = government_country }
+    queries = {
+        query = {
+            name = gov.cabinet
+            subject = entity
+            subject_type = dillen.country
+            result = expression
+            cardinality = many
+            missing = empty
+            scopes = {
+                scope = { root = subject name = subject required_entity_type = dillen.country } scope = { root = named name = country context = subject required_entity_type = dillen.country }
+                scope = {
+                    root = collection
+                    name = post
+                    collection = {
+                        list = {
+                            item = {
+                                object = {
+                                    field = { name = id value = { constant = { reference = { type = dillen.government_position.definition name = dillen.government_position.head_of_state } } } }
+                                    field = { name = key value = head_of_state }
+                                    field = { name = column value = 1 }
+                                    field = {
+                                        name = holders
+                                        value = {
+                                            aggregate = {
+                                                scope = { root = named name = holder context = country steps = { relation = { type = dillen.country.head_of_state direction = outgoing } } }
+                                                reduce = collect
+                                                missing = skip
+                                                value = {
+                                                    definition_fields = {
+                                                        target = {
+                                                            object_get = {
+                                                                object = { object = { field = { name = definition value = { field = { source = component component = dillen.source.static_profile name = definition context = holder } } } } }
+                                                                key = definition
+                                                                value_kind = reference
+                                                                reference_kind = static_definition
+                                                                reference_type = dillen.person.minister_definition
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            item = {
+                                object = {
+                                    field = { name = id value = { constant = { reference = { type = dillen.government_position.definition name = dillen.government_position.head_of_government } } } }
+                                    field = { name = key value = head_of_government }
+                                    field = { name = column value = 1 }
+                                    field = {
+                                        name = holders
+                                        value = {
+                                            aggregate = {
+                                                scope = { root = named name = holder context = country steps = { relation = { type = dillen.country.head_of_government direction = outgoing } } }
+                                                reduce = collect
+                                                missing = skip
+                                                value = {
+                                                    definition_fields = {
+                                                        target = {
+                                                            object_get = {
+                                                                object = { object = { field = { name = definition value = { field = { source = component component = dillen.source.static_profile name = definition context = holder } } } } }
+                                                                key = definition
+                                                                value_kind = reference
+                                                                reference_kind = static_definition
+                                                                reference_type = dillen.person.minister_definition
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            item = {
+                                object = {
+                                    field = { name = id value = { constant = { reference = { type = dillen.government_position.definition name = dillen.government_position.foreign_minister } } } }
+                                    field = { name = key value = foreign_minister }
+                                    field = { name = column value = 1 }
+                                    field = {
+                                        name = holders
+                                        value = {
+                                            aggregate = {
+                                                scope = { root = named name = holder context = country steps = { relation = { type = dillen.country.foreign_minister direction = outgoing } } }
+                                                reduce = collect
+                                                missing = skip
+                                                value = {
+                                                    definition_fields = {
+                                                        target = {
+                                                            object_get = {
+                                                                object = { object = { field = { name = definition value = { field = { source = component component = dillen.source.static_profile name = definition context = holder } } } } }
+                                                                key = definition
+                                                                value_kind = reference
+                                                                reference_kind = static_definition
+                                                                reference_type = dillen.person.minister_definition
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            item = {
+                                object = {
+                                    field = { name = id value = { constant = { reference = { type = dillen.government_position.definition name = dillen.government_position.armament_minister } } } }
+                                    field = { name = key value = armament_minister }
+                                    field = { name = column value = 1 }
+                                    field = {
+                                        name = holders
+                                        value = {
+                                            aggregate = {
+                                                scope = { root = named name = holder context = country steps = { relation = { type = dillen.country.armament_minister direction = outgoing } } }
+                                                reduce = collect
+                                                missing = skip
+                                                value = {
+                                                    definition_fields = {
+                                                        target = {
+                                                            object_get = {
+                                                                object = { object = { field = { name = definition value = { field = { source = component component = dillen.source.static_profile name = definition context = holder } } } } }
+                                                                key = definition
+                                                                value_kind = reference
+                                                                reference_kind = static_definition
+                                                                reference_type = dillen.person.minister_definition
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            item = {
+                                object = {
+                                    field = { name = id value = { constant = { reference = { type = dillen.government_position.definition name = dillen.government_position.minister_of_security } } } }
+                                    field = { name = key value = minister_of_security }
+                                    field = { name = column value = 1 }
+                                    field = {
+                                        name = holders
+                                        value = {
+                                            aggregate = {
+                                                scope = { root = named name = holder context = country steps = { relation = { type = dillen.country.minister_of_security direction = outgoing } } }
+                                                reduce = collect
+                                                missing = skip
+                                                value = {
+                                                    definition_fields = {
+                                                        target = {
+                                                            object_get = {
+                                                                object = { object = { field = { name = definition value = { field = { source = component component = dillen.source.static_profile name = definition context = holder } } } } }
+                                                                key = definition
+                                                                value_kind = reference
+                                                                reference_kind = static_definition
+                                                                reference_type = dillen.person.minister_definition
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            item = {
+                                object = {
+                                    field = { name = id value = { constant = { reference = { type = dillen.government_position.definition name = dillen.government_position.minister_of_intelligence } } } }
+                                    field = { name = key value = minister_of_intelligence }
+                                    field = { name = column value = 2 }
+                                    field = {
+                                        name = holders
+                                        value = {
+                                            aggregate = {
+                                                scope = { root = named name = holder context = country steps = { relation = { type = dillen.country.minister_of_intelligence direction = outgoing } } }
+                                                reduce = collect
+                                                missing = skip
+                                                value = {
+                                                    definition_fields = {
+                                                        target = {
+                                                            object_get = {
+                                                                object = { object = { field = { name = definition value = { field = { source = component component = dillen.source.static_profile name = definition context = holder } } } } }
+                                                                key = definition
+                                                                value_kind = reference
+                                                                reference_kind = static_definition
+                                                                reference_type = dillen.person.minister_definition
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            item = {
+                                object = {
+                                    field = { name = id value = { constant = { reference = { type = dillen.government_position.definition name = dillen.government_position.chief_of_staff } } } }
+                                    field = { name = key value = chief_of_staff }
+                                    field = { name = column value = 2 }
+                                    field = {
+                                        name = holders
+                                        value = {
+                                            aggregate = {
+                                                scope = { root = named name = holder context = country steps = { relation = { type = dillen.country.chief_of_staff direction = outgoing } } }
+                                                reduce = collect
+                                                missing = skip
+                                                value = {
+                                                    definition_fields = {
+                                                        target = {
+                                                            object_get = {
+                                                                object = { object = { field = { name = definition value = { field = { source = component component = dillen.source.static_profile name = definition context = holder } } } } }
+                                                                key = definition
+                                                                value_kind = reference
+                                                                reference_kind = static_definition
+                                                                reference_type = dillen.person.minister_definition
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            item = {
+                                object = {
+                                    field = { name = id value = { constant = { reference = { type = dillen.government_position.definition name = dillen.government_position.chief_of_army } } } }
+                                    field = { name = key value = chief_of_army }
+                                    field = { name = column value = 2 }
+                                    field = {
+                                        name = holders
+                                        value = {
+                                            aggregate = {
+                                                scope = { root = named name = holder context = country steps = { relation = { type = dillen.country.chief_of_army direction = outgoing } } }
+                                                reduce = collect
+                                                missing = skip
+                                                value = {
+                                                    definition_fields = {
+                                                        target = {
+                                                            object_get = {
+                                                                object = { object = { field = { name = definition value = { field = { source = component component = dillen.source.static_profile name = definition context = holder } } } } }
+                                                                key = definition
+                                                                value_kind = reference
+                                                                reference_kind = static_definition
+                                                                reference_type = dillen.person.minister_definition
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            item = {
+                                object = {
+                                    field = { name = id value = { constant = { reference = { type = dillen.government_position.definition name = dillen.government_position.chief_of_navy } } } }
+                                    field = { name = key value = chief_of_navy }
+                                    field = { name = column value = 2 }
+                                    field = {
+                                        name = holders
+                                        value = {
+                                            aggregate = {
+                                                scope = { root = named name = holder context = country steps = { relation = { type = dillen.country.chief_of_navy direction = outgoing } } }
+                                                reduce = collect
+                                                missing = skip
+                                                value = {
+                                                    definition_fields = {
+                                                        target = {
+                                                            object_get = {
+                                                                object = { object = { field = { name = definition value = { field = { source = component component = dillen.source.static_profile name = definition context = holder } } } } }
+                                                                key = definition
+                                                                value_kind = reference
+                                                                reference_kind = static_definition
+                                                                reference_type = dillen.person.minister_definition
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            item = {
+                                object = {
+                                    field = { name = id value = { constant = { reference = { type = dillen.government_position.definition name = dillen.government_position.chief_of_air } } } }
+                                    field = { name = key value = chief_of_air }
+                                    field = { name = column value = 2 }
+                                    field = {
+                                        name = holders
+                                        value = {
+                                            aggregate = {
+                                                scope = { root = named name = holder context = country steps = { relation = { type = dillen.country.chief_of_air direction = outgoing } } }
+                                                reduce = collect
+                                                missing = skip
+                                                value = {
+                                                    definition_fields = {
+                                                        target = {
+                                                            object_get = {
+                                                                object = { object = { field = { name = definition value = { field = { source = component component = dillen.source.static_profile name = definition context = holder } } } } }
+                                                                key = definition
+                                                                value_kind = reference
+                                                                reference_kind = static_definition
+                                                                reference_type = dillen.person.minister_definition
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                scope = {
+                    root = collection
+                    name = holder_branch
+                    collection = {
+                        list = {
+                            item = { object_get = { object = { object_get = { object = { scope_value = post } key = value value_kind = object } } key = holders value_kind = list } }
+                            item = {
+                                aggregate = {
+                                    scope = {
+                                        root = collection
+                                        name = holder_empty
+                                        collection = { list = { item = 0 } }
+                                        where = {
+                                            compare = {
+                                                left = {
+                                                    aggregate = {
+                                                        scope = {
+                                                            root = collection
+                                                            name = holder_count
+                                                            collection = { object_get = { object = { object_get = { object = { scope_value = post } key = value value_kind = object } } key = holders value_kind = list } }
+                                                        }
+                                                        reduce = count
+                                                        missing = skip
+                                                    }
+                                                }
+                                                op = eq
+                                                right = 0
+                                            }
+                                        }
+                                    }
+                                    reduce = collect
+                                    missing = skip
+                                    value = { object = {  } }
+                                }
+                            }
+                        }
+                    }
+                }
+                scope = { root = collection name = minister collection = { object_get = { object = { scope_value = holder_branch } key = value value_kind = list } } }
+                scope = {
+                    root = collection
+                    name = ideology_options
+                    collection = {
+                        list = {
+                            item = {
+                                object = {
+                                    field = {
+                                        name = items
+                                        value = {
+                                            aggregate = {
+                                                scope = {
+                                                    root = static_definition_type
+                                                    name = ideology_definition
+                                                    definition_type = dillen.ideology.definition
+                                                    where = {
+                                                        and = {
+                                                            predicate = {
+                                                                compare = { left = { object_contains = { object = { object_get = { object = { scope_value = minister } key = value value_kind = object } } key = ideology } } op = eq right = yes }
+                                                            }
+                                                            predicate = {
+                                                                compare = {
+                                                                    left = { scope_value = ideology_definition }
+                                                                    op = eq
+                                                                    right = {
+                                                                        object_get = {
+                                                                            object = { object_get = { object = { scope_value = minister } key = value value_kind = object } }
+                                                                            key = ideology
+                                                                            value_kind = reference
+                                                                            reference_kind = static_definition
+                                                                            reference_type = dillen.ideology.definition
+                                                                        }
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                                reduce = collect
+                                                missing = skip
+                                                value = { definition_fields = { target = { scope_value = ideology_definition } } }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                scope = {
+                    root = collection
+                    name = ideology_branch
+                    collection = {
+                        list = {
+                            item = { object_get = { object = { object_get = { object = { scope_value = ideology_options } key = value value_kind = object } } key = items value_kind = list } }
+                            item = {
+                                aggregate = {
+                                    scope = {
+                                        root = collection
+                                        name = ideology_empty
+                                        collection = { list = { item = 0 } }
+                                        where = {
+                                            compare = {
+                                                left = {
+                                                    aggregate = {
+                                                        scope = {
+                                                            root = collection
+                                                            name = ideology_count
+                                                            collection = { object_get = { object = { object_get = { object = { scope_value = ideology_options } key = value value_kind = object } } key = items value_kind = list } }
+                                                        }
+                                                        reduce = count
+                                                        missing = skip
+                                                    }
+                                                }
+                                                op = eq
+                                                right = 0
+                                            }
+                                        }
+                                    }
+                                    reduce = collect
+                                    missing = skip
+                                    value = { object = {  } }
+                                }
+                            }
+                        }
+                    }
+                }
+                scope = { root = collection name = ideology collection = { object_get = { object = { scope_value = ideology_branch } key = value value_kind = list } } }
+                scope = {
+                    root = collection
+                    name = colour_state
+                    collection = {
+                        list = {
+                            item = {
+                                object = {
+                                    field = {
+                                        name = valid
+                                        value = {
+                                            aggregate = {
+                                                scope = {
+                                                    root = collection
+                                                    name = colour_valid
+                                                    collection = { list = { item = 0 } }
+                                                    where = {
+                                                        and = {
+                                                            predicate = {
+                                                                compare = {
+                                                                    left = {
+                                                                        aggregate = {
+                                                                            scope = {
+                                                                                root = collection
+                                                                                name = colour_count
+                                                                                collection = {
+                                                                                    object_get = {
+                                                                                        object = { object_get = { object = { scope_value = ideology } key = value value_kind = object } }
+                                                                                        key = color
+                                                                                        value_kind = list
+                                                                                        default = { list = {  } }
+                                                                                    }
+                                                                                }
+                                                                            }
+                                                                            reduce = count
+                                                                            missing = skip
+                                                                        }
+                                                                    }
+                                                                    op = eq
+                                                                    right = 3
+                                                                }
+                                                            }
+                                                            predicate = {
+                                                                compare = {
+                                                                    left = {
+                                                                        aggregate = {
+                                                                            scope = {
+                                                                                root = collection
+                                                                                name = colour_check
+                                                                                collection = {
+                                                                                    object_get = {
+                                                                                        object = { object_get = { object = { scope_value = ideology } key = value value_kind = object } }
+                                                                                        key = color
+                                                                                        value_kind = list
+                                                                                        default = { list = {  } }
+                                                                                    }
+                                                                                }
+                                                                                where = {
+                                                                                    and = {
+                                                                                        predicate = { compare = { left = { object_get = { object = { scope_value = colour_check } key = value value_kind = integer } } op = gte right = 0 } }
+                                                                                        predicate = { compare = { left = { object_get = { object = { scope_value = colour_check } key = value value_kind = integer } } op = lte right = 255 } }
+                                                                                    }
+                                                                                }
+                                                                            }
+                                                                            reduce = count
+                                                                            missing = skip
+                                                                        }
+                                                                    }
+                                                                    op = eq
+                                                                    right = 3
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                                reduce = count
+                                                missing = skip
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            expression = {
+                object = {
+                    field = {
+                        name = id
+                        value = {
+                            object_get = {
+                                object = { object_get = { object = { scope_value = post } key = value value_kind = object } }
+                                key = id
+                                value_kind = reference
+                                reference_kind = static_definition
+                                reference_type = dillen.government_position.definition
+                            }
+                        }
+                    }
+                    field = { name = gov.title_key value = { object_get = { object = { object_get = { object = { scope_value = post } key = value value_kind = object } } key = key value_kind = string } } }
+                    field = { name = gov.column value = { object_get = { object = { object_get = { object = { scope_value = post } key = value value_kind = object } } key = column value_kind = integer } } }
+                    field = {
+                        name = gov.name
+                        value = {
+                            aggregate = {
+                                scope = {
+                                    root = collection
+                                    name = minister_name
+                                    collection = { list = { item = { object_get = { object = { object_get = { object = { scope_value = minister } key = value value_kind = object } } key = name value_kind = string default = "" } } item = "???" } }
+                                    where = {
+                                        or = {
+                                            predicate = {
+                                                and = {
+                                                    predicate = { compare = { left = { object_get = { object = { scope_value = minister_name } key = key value_kind = integer } } op = eq right = 0 } }
+                                                    predicate = {
+                                                        compare = {
+                                                            left = { object_get = { object = { object_get = { object = { scope_value = minister } key = value value_kind = object } } key = name value_kind = string default = "" } }
+                                                            op = ne
+                                                            right = ""
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            predicate = {
+                                                and = {
+                                                    predicate = { compare = { left = { object_get = { object = { scope_value = minister_name } key = key value_kind = integer } } op = eq right = 1 } }
+                                                    predicate = {
+                                                        compare = {
+                                                            left = { object_get = { object = { object_get = { object = { scope_value = minister } key = value value_kind = object } } key = name value_kind = string default = "" } }
+                                                            op = eq
+                                                            right = ""
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                reduce = require_one
+                                missing = skip
+                                value = { object_get = { object = { scope_value = minister_name } key = value value_kind = string } }
+                            }
+                        }
+                    }
+                    field = {
+                        name = gov.trait_key
+                        value = {
+                            object_get = {
+                                object = { object_get = { object = { scope_value = minister } key = value value_kind = object } }
+                                key = { object_get = { object = { object_get = { object = { scope_value = post } key = value value_kind = object } } key = key value_kind = string } }
+                                value_kind = string
+                                default = ""
+                            }
+                        }
+                    }
+                    field = { name = gov.portrait_key value = { object_get = { object = { object_get = { object = { scope_value = minister } key = value value_kind = object } } key = picture value_kind = string default = "" } } }
+                    field = {
+                        name = gov.portrait_key.available
+                        value = {
+                            aggregate = {
+                                scope = {
+                                    root = collection
+                                    name = portrait_flag
+                                    collection = { list = { item = no item = yes } }
+                                    where = {
+                                        compare = {
+                                            left = { object_get = { object = { scope_value = portrait_flag } key = key value_kind = integer } }
+                                            op = eq
+                                            right = {
+                                                aggregate = {
+                                                    scope = {
+                                                        root = named
+                                                        name = portrait_candidate
+                                                        context = country
+                                                        where = {
+                                                            and = {
+                                                                predicate = {
+                                                                    compare = {
+                                                                        left = { object_get = { object = { object_get = { object = { scope_value = minister } key = value value_kind = object } } key = picture value_kind = string default = "" } }
+                                                                        op = ne
+                                                                        right = ""
+                                                                    }
+                                                                }
+                                                                predicate = {
+                                                                    compare = {
+                                                                        left = { object_get = { object = { object_get = { object = { scope_value = minister } key = value value_kind = object } } key = picture value_kind = string default = "" } }
+                                                                        op = ne
+                                                                        right = "empty_position"
+                                                                    }
+                                                                }
+                                                                predicate = {
+                                                                    compare = {
+                                                                        left = { object_get = { object = { object_get = { object = { scope_value = minister } key = value value_kind = object } } key = picture value_kind = string default = "" } }
+                                                                        op = ne
+                                                                        right = "empty_minister_position"
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                    reduce = count
+                                                    missing = skip
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                reduce = require_one
+                                missing = skip
+                                value = { object_get = { object = { scope_value = portrait_flag } key = value value_kind = boolean } }
+                            }
+                        }
+                    }
+                    field = { name = gov.has_holder value = { object_contains = { object = { object_get = { object = { scope_value = minister } key = value value_kind = object } } key = source_id } } }
+                    field = { name = gov.has_colour value = { object_get = { object = { object_get = { object = { scope_value = colour_state } key = value value_kind = object } } key = valid value_kind = integer } } }
+                    field = {
+                        name = gov.color
+                        value = {
+                            aggregate = {
+                                scope = {
+                                    root = named
+                                    name = valid_colour
+                                    context = country
+                                    where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = colour_state } key = value value_kind = object } } key = valid value_kind = integer } } op = eq right = 1 } }
+                                }
+                                reduce = sum
+                                missing = skip
+                                value = {
+                                    binary = {
+                                        left = 4278190080
+                                        op = add
+                                        right = {
+                                            binary = {
+                                                left = {
+                                                    aggregate = {
+                                                        scope = {
+                                                            root = collection
+                                                            name = channel
+                                                            collection = {
+                                                                object_get = {
+                                                                    object = { object_get = { object = { scope_value = ideology } key = value value_kind = object } }
+                                                                    key = color
+                                                                    value_kind = list
+                                                                    default = { list = { item = 0 item = 0 item = 0 } }
+                                                                }
+                                                            }
+                                                            where = { compare = { left = { object_get = { object = { scope_value = channel } key = key value_kind = integer } } op = eq right = 0 } }
+                                                        }
+                                                        reduce = require_one
+                                                        missing = skip
+                                                        value = { object_get = { object = { scope_value = channel } key = value value_kind = integer } }
+                                                    }
+                                                }
+                                                op = add
+                                                right = {
+                                                    binary = {
+                                                        left = {
+                                                            binary = {
+                                                                left = {
+                                                                    aggregate = {
+                                                                        scope = {
+                                                                            root = collection
+                                                                            name = channel
+                                                                            collection = {
+                                                                                object_get = {
+                                                                                    object = { object_get = { object = { scope_value = ideology } key = value value_kind = object } }
+                                                                                    key = color
+                                                                                    value_kind = list
+                                                                                    default = { list = { item = 0 item = 0 item = 0 } }
+                                                                                }
+                                                                            }
+                                                                            where = { compare = { left = { object_get = { object = { scope_value = channel } key = key value_kind = integer } } op = eq right = 1 } }
+                                                                        }
+                                                                        reduce = require_one
+                                                                        missing = skip
+                                                                        value = { object_get = { object = { scope_value = channel } key = value value_kind = integer } }
+                                                                    }
+                                                                }
+                                                                op = mul
+                                                                right = 256
+                                                            }
+                                                        }
+                                                        op = add
+                                                        right = {
+                                                            binary = {
+                                                                left = {
+                                                                    aggregate = {
+                                                                        scope = {
+                                                                            root = collection
+                                                                            name = channel
+                                                                            collection = {
+                                                                                object_get = {
+                                                                                    object = { object_get = { object = { scope_value = ideology } key = value value_kind = object } }
+                                                                                    key = color
+                                                                                    value_kind = list
+                                                                                    default = { list = { item = 0 item = 0 item = 0 } }
+                                                                                }
+                                                                            }
+                                                                            where = { compare = { left = { object_get = { object = { scope_value = channel } key = key value_kind = integer } } op = eq right = 2 } }
+                                                                        }
+                                                                        reduce = require_one
+                                                                        missing = skip
+                                                                        value = { object_get = { object = { scope_value = channel } key = value value_kind = integer } }
+                                                                    }
+                                                                }
+                                                                op = mul
+                                                                right = 65536
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    field = { name = gov.party_name_key value = { object_get = { object = { object_get = { object = { scope_value = ideology } key = value value_kind = object } } key = source_key value_kind = string default = "" } } }
+                    field = { name = gov.tag value = { field = { source = component component = dillen.country.identity name = source_tag context = country } } }
+                    field = { name = gov.unknown value = "???" }
+                    field = { name = gov.order value = { binary = { left = { object_get = { object = { scope_value = post } key = key value_kind = integer } } op = add right = 1 } } }
+                }
+            }
+        }
+    }
+    content = {
+        projection = {
+            query = gov.cabinet
+            rows = results
+            row_key = id
+            field = { name = gov.title_key path = gov.title_key }
+            field = { name = gov.column path = gov.column }
+            field = { name = gov.tag path = gov.tag }
+            field = { name = gov.name path = gov.name }
+            field = { name = gov.trait_key path = gov.trait_key }
+            field = { name = gov.portrait_key path = gov.portrait_key }
+            field = { name = gov.portrait_key.available path = gov.portrait_key.available }
+            field = { name = gov.has_holder path = gov.has_holder }
+            field = { name = gov.has_colour path = gov.has_colour }
+            field = { name = gov.color path = gov.color }
+            field = { name = gov.party_name_key path = gov.party_name_key }
+            field = { name = gov.unknown path = gov.unknown }
+            field = { name = gov.order path = gov.order }
+        }
+    }
+}

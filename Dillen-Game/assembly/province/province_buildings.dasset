@@ -1,0 +1,178 @@
+presentation_asset = {
+    name = dillen.assembly.province.building_rows kind = gui_query_binding
+    properties = { subject_role = province }
+    queries = {
+        query = { name = assembly.province.building_rows subject = entity subject_type = dillen.map.region result = expression cardinality = many missing = fault
+            context_input = { name = levels kind = object }
+            context_input = { name = readable kind = object }
+            context_role = { name = buyer reference_kind = entity reference_type = dillen.country minimum_count = 1 maximum_count = 1 }
+            scopes = {
+                scope = { root = subject name = province }
+                scope = { root = role role = buyer name = country }
+                scope = { root = collection name = layout collection = { list = {
+                    item = { object = { field = { name = key value = air_base } field = { name = sprite value = GFX_provinceview_air_base } field = { name = column value = buildings_left } field = { name = order value = 0 } } }
+                    item = { object = { field = { name = key value = naval_base } field = { name = sprite value = GFX_provinceview_naval_base } field = { name = column value = buildings_left } field = { name = order value = 1 } } }
+                    item = { object = { field = { name = key value = coastal_fort } field = { name = sprite value = GFX_provinceview_coastal_fort } field = { name = column value = buildings_left } field = { name = order value = 2 } } }
+                    item = { object = { field = { name = key value = land_fort } field = { name = sprite value = GFX_provinceview_land_fort } field = { name = column value = buildings_left } field = { name = order value = 3 } } }
+                    item = { object = { field = { name = key value = anti_air } field = { name = sprite value = GFX_provinceview_anti_air } field = { name = column value = buildings_left } field = { name = order value = 4 } } }
+                    item = { object = { field = { name = key value = radar_station } field = { name = sprite value = GFX_provinceview_radar_station } field = { name = column value = buildings_right } field = { name = order value = 5 } } }
+                    item = { object = { field = { name = key value = nuclear_reactor } field = { name = sprite value = GFX_provinceview_nuclear_reactor } field = { name = column value = buildings_right } field = { name = order value = 6 } } }
+                    item = { object = { field = { name = key value = rocket_test } field = { name = sprite value = GFX_provinceview_rocket_test } field = { name = column value = buildings_right } field = { name = order value = 7 } } }
+                    item = { object = { field = { name = key value = industry } field = { name = sprite value = GFX_provinceview_industry } field = { name = column value = buildings_right } field = { name = order value = 8 } } }
+                    item = { object = { field = { name = key value = infra } field = { name = sprite value = GFX_provinceview_infra } field = { name = column value = buildings_right } field = { name = order value = 9 } } }
+                } } }
+                scope = { root = static_definition_type definition_type = dillen.building.definition name = building
+                    filters = { compare = { left = { field = { source = static_definition name = source_key } }
+                        op = eq right = { object_get = { object = { object_get = { object = { scope_value = layout } key = value value_kind = object } } key = key value_kind = string } }
+                    } }
+                }
+                scope = { root = collection name = queued collection = { list = {
+                    item =
+                    { aggregate = {
+                        scope = { root = collection name = line collection = { field = { source = component component = dillen.country.projects name = production context = country } }
+                            where = { and = {
+                                predicate = { compare = { left = { object_contains = { object = { object_get = { object = { scope_value = line } key = value value_kind = object } } key = province } } op = eq right = yes } }
+                                predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = line } key = value value_kind = object } } key = kind value_kind = string default = building } } op = eq right = building } }
+                                predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = line } key = value value_kind = object } } key = key value_kind = string } } op = eq right = { field = { source = static_definition name = source_key context = building } } } }
+                                predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = line } key = value value_kind = object } } key = province value_kind = reference reference_kind = entity reference_type = dillen.map.region } } op = eq right = { scope_value = province } } }
+                            } }
+                        }
+                        reduce = sum missing = fault
+                        value = { object_get = { object = { object_get = { object = { scope_value = line } key = value value_kind = object } } key = remaining value_kind = integer default = 1 } }
+                    } }
+                } } }
+                scope = { root = collection name = mark_level collection = { list = {
+                    item = { aggregate = { reduce = sum missing = fault
+                        scope = { root = named context = building filters = { compare = {
+                            left = { object_get = { object = { input = readable } key = { field = { source = static_definition name = source_key context = building } } value_kind = boolean } }
+                            op = eq right = yes
+                        } } }
+                        value = { object_get = { object = { input = levels } key = { field = { source = static_definition name = source_key context = building } } value_kind = integer } }
+                    } }
+                } } }
+            }
+            expression = { object = {
+                field = { name = reference value = { scope_value = building } }
+                field = { name = key value = { field = { source = static_definition name = source_key context = building } } }
+                field = { name = source_id value = { field = { source = component component = dillen.map.geography name = source_id context = province } } }
+                field = { name = sprite value = { object_get = { object = { object_get = { object = { scope_value = layout } key = value value_kind = object } } key = sprite value_kind = string } } }
+                field = { name = column value = { object_get = { object = { object_get = { object = { scope_value = layout } key = value value_kind = object } } key = column value_kind = string } } }
+                field = { name = order value = { object_get = { object = { object_get = { object = { scope_value = layout } key = value value_kind = object } } key = order value_kind = integer } } }
+                field = { name = available value = { object_get = { object = { input = readable } key = { field = { source = static_definition name = source_key context = building } } value_kind = boolean } } }
+                field = { name = built value = { object_get = { object = { scope_value = mark_level } key = value value_kind = integer } } }
+                field = { name = queued value = { object_get = { object = { scope_value = queued } key = value value_kind = integer } } }
+                field = { name = committed value = { binary = {
+                    left = { object_get = { object = { scope_value = mark_level } key = value value_kind = integer } }
+                    op = add right = { object_get = { object = { scope_value = queued } key = value value_kind = integer } }
+                } } }
+                field = { name = maximum value = { field = { source = static_definition name = max_level context = building } } }
+                field = { name = needs_port value = { object_get = {
+                    object = { definition_fields = { target = { scope_value = building } numeric = preserve } }
+                    key = port value_kind = boolean default = no
+                } } }
+                field = { name = ports value = { aggregate = {
+                    scope = { root = named context = province steps = { relation = { type = dillen.map.port_sea direction = outgoing } } }
+                    reduce = count missing = fault
+                } } }
+                field = { name = unlocked value = { context_condition = {
+                    namespace = dillen.assembly.production_site
+                    identity = { field = { source = static_definition name = source_key context = building } }
+                    predicate = unlocked subject = { scope_value = country }
+                    roles = { site = { scope_value = province } }
+                } } }
+                field = { name = held value = { context_condition = {
+                    namespace = dillen.assembly.production_site
+                    identity = { field = { source = static_definition name = source_key context = building } }
+                    predicate = held subject = { scope_value = country }
+                    roles = { site = { scope_value = province } }
+                } } }
+                field = { name = enabled value = { context_condition = {
+                    namespace = dillen.assembly.production_site
+                    identity = { field = { source = static_definition name = source_key context = building } }
+                    predicate = trigger subject = { scope_value = country }
+                    roles = { site = { scope_value = province } }
+                } } }
+                field = { name = filled_frame value = 1 }
+                field = { name = empty_frame value = 3 }
+                field = { name = empty_visible value = no }
+                field = { name = missing_text value = "—" }
+                field = { name = plupp_0 value = { aggregate = { reduce = count missing = fault scope = { root = named context = mark_level
+                    filters = { compare = { left = { binary = { left = { object_get = { object = { scope_value = mark_level } key = value value_kind = integer } } op = add right = { object_get = { object = { scope_value = queued } key = value value_kind = integer } } } } op = gt right = 0 } }
+                } } } }
+                field = { name = frame_0 value = { binary = { left = 1 op = add right = { aggregate = { reduce = sum missing = fault
+                    scope = { root = named context = mark_level filters = { compare = { left = { object_get = { object = { scope_value = mark_level } key = value value_kind = integer } } op = lte right = 0 } } }
+                    value = 2
+                } } } } }
+                field = { name = plupp_1 value = { aggregate = { reduce = count missing = fault scope = { root = named context = mark_level
+                    filters = { compare = { left = { binary = { left = { object_get = { object = { scope_value = mark_level } key = value value_kind = integer } } op = add right = { object_get = { object = { scope_value = queued } key = value value_kind = integer } } } } op = gt right = 1 } }
+                } } } }
+                field = { name = frame_1 value = { binary = { left = 1 op = add right = { aggregate = { reduce = sum missing = fault
+                    scope = { root = named context = mark_level filters = { compare = { left = { object_get = { object = { scope_value = mark_level } key = value value_kind = integer } } op = lte right = 1 } } }
+                    value = 2
+                } } } } }
+                field = { name = plupp_2 value = { aggregate = { reduce = count missing = fault scope = { root = named context = mark_level
+                    filters = { compare = { left = { binary = { left = { object_get = { object = { scope_value = mark_level } key = value value_kind = integer } } op = add right = { object_get = { object = { scope_value = queued } key = value value_kind = integer } } } } op = gt right = 2 } }
+                } } } }
+                field = { name = frame_2 value = { binary = { left = 1 op = add right = { aggregate = { reduce = sum missing = fault
+                    scope = { root = named context = mark_level filters = { compare = { left = { object_get = { object = { scope_value = mark_level } key = value value_kind = integer } } op = lte right = 2 } } }
+                    value = 2
+                } } } } }
+                field = { name = plupp_3 value = { aggregate = { reduce = count missing = fault scope = { root = named context = mark_level
+                    filters = { compare = { left = { binary = { left = { object_get = { object = { scope_value = mark_level } key = value value_kind = integer } } op = add right = { object_get = { object = { scope_value = queued } key = value value_kind = integer } } } } op = gt right = 3 } }
+                } } } }
+                field = { name = frame_3 value = { binary = { left = 1 op = add right = { aggregate = { reduce = sum missing = fault
+                    scope = { root = named context = mark_level filters = { compare = { left = { object_get = { object = { scope_value = mark_level } key = value value_kind = integer } } op = lte right = 3 } } }
+                    value = 2
+                } } } } }
+                field = { name = plupp_4 value = { aggregate = { reduce = count missing = fault scope = { root = named context = mark_level
+                    filters = { compare = { left = { binary = { left = { object_get = { object = { scope_value = mark_level } key = value value_kind = integer } } op = add right = { object_get = { object = { scope_value = queued } key = value value_kind = integer } } } } op = gt right = 4 } }
+                } } } }
+                field = { name = frame_4 value = { binary = { left = 1 op = add right = { aggregate = { reduce = sum missing = fault
+                    scope = { root = named context = mark_level filters = { compare = { left = { object_get = { object = { scope_value = mark_level } key = value value_kind = integer } } op = lte right = 4 } } }
+                    value = 2
+                } } } } }
+                field = { name = plupp_5 value = { aggregate = { reduce = count missing = fault scope = { root = named context = mark_level
+                    filters = { compare = { left = { binary = { left = { object_get = { object = { scope_value = mark_level } key = value value_kind = integer } } op = add right = { object_get = { object = { scope_value = queued } key = value value_kind = integer } } } } op = gt right = 5 } }
+                } } } }
+                field = { name = frame_5 value = { binary = { left = 1 op = add right = { aggregate = { reduce = sum missing = fault
+                    scope = { root = named context = mark_level filters = { compare = { left = { object_get = { object = { scope_value = mark_level } key = value value_kind = integer } } op = lte right = 5 } } }
+                    value = 2
+                } } } } }
+                field = { name = plupp_6 value = { aggregate = { reduce = count missing = fault scope = { root = named context = mark_level
+                    filters = { compare = { left = { binary = { left = { object_get = { object = { scope_value = mark_level } key = value value_kind = integer } } op = add right = { object_get = { object = { scope_value = queued } key = value value_kind = integer } } } } op = gt right = 6 } }
+                } } } }
+                field = { name = frame_6 value = { binary = { left = 1 op = add right = { aggregate = { reduce = sum missing = fault
+                    scope = { root = named context = mark_level filters = { compare = { left = { object_get = { object = { scope_value = mark_level } key = value value_kind = integer } } op = lte right = 6 } } }
+                    value = 2
+                } } } } }
+                field = { name = plupp_7 value = { aggregate = { reduce = count missing = fault scope = { root = named context = mark_level
+                    filters = { compare = { left = { binary = { left = { object_get = { object = { scope_value = mark_level } key = value value_kind = integer } } op = add right = { object_get = { object = { scope_value = queued } key = value value_kind = integer } } } } op = gt right = 7 } }
+                } } } }
+                field = { name = frame_7 value = { binary = { left = 1 op = add right = { aggregate = { reduce = sum missing = fault
+                    scope = { root = named context = mark_level filters = { compare = { left = { object_get = { object = { scope_value = mark_level } key = value value_kind = integer } } op = lte right = 7 } } }
+                    value = 2
+                } } } } }
+                field = { name = plupp_8 value = { aggregate = { reduce = count missing = fault scope = { root = named context = mark_level
+                    filters = { compare = { left = { binary = { left = { object_get = { object = { scope_value = mark_level } key = value value_kind = integer } } op = add right = { object_get = { object = { scope_value = queued } key = value value_kind = integer } } } } op = gt right = 8 } }
+                } } } }
+                field = { name = frame_8 value = { binary = { left = 1 op = add right = { aggregate = { reduce = sum missing = fault
+                    scope = { root = named context = mark_level filters = { compare = { left = { object_get = { object = { scope_value = mark_level } key = value value_kind = integer } } op = lte right = 8 } } }
+                    value = 2
+                } } } } }
+                field = { name = plupp_9 value = { aggregate = { reduce = count missing = fault scope = { root = named context = mark_level
+                    filters = { compare = { left = { binary = { left = { object_get = { object = { scope_value = mark_level } key = value value_kind = integer } } op = add right = { object_get = { object = { scope_value = queued } key = value value_kind = integer } } } } op = gt right = 9 } }
+                } } } }
+                field = { name = frame_9 value = { binary = { left = 1 op = add right = { aggregate = { reduce = sum missing = fault
+                    scope = { root = named context = mark_level filters = { compare = { left = { object_get = { object = { scope_value = mark_level } key = value value_kind = integer } } op = lte right = 9 } } }
+                    value = 2
+                } } } } }
+            } }
+        }
+    }
+    content = {
+        role = { name = buyer source = player }
+        input = { name = levels data = assembly.province.display_levels }
+        input = { name = readable data = assembly.province.readable_levels }
+        projection = { query = assembly.province.building_rows rows = results row_key = reference }
+    }
+}

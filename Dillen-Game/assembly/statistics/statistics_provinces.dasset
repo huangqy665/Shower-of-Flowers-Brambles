@@ -1,0 +1,178 @@
+presentation_asset = {
+    name = dillen.assembly.statistics.provinces
+    kind = gui_query_binding
+    properties = { subject_role = country }
+    queries = {
+        query = {
+            name = ledger.provinces subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip
+            scopes = {
+                scope = { root = subject name = subject }
+                scope = { root = named name = province context = subject steps = { relation = { type = dillen.country.controls_region direction = outgoing } } }
+            }
+            expression = { object = { field = { name = id value = { scope_value = province } } field = { name = province value = { field = { source = component component = dillen.map.geography name = source_id context = province } } } } }
+        }
+        query = {
+            name = ledger.territory.manpower subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip
+            scopes = {
+                scope = { root = subject name = subject }
+                scope = { root = named name = province context = subject steps = { relation = { type = dillen.country.controls_region direction = outgoing } } }
+            }
+            expression = { object = { field = { name = id value = { scope_value = province } } field = { name = value value = { decimal_member = { object = { field = { source = component component = dillen.map.base_values name = amounts context = province } } key = "manpower" } } } } }
+        }
+        query = {
+            name = ledger.territory.leadership subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip
+            scopes = {
+                scope = { root = subject name = subject }
+                scope = { root = named name = province context = subject steps = { relation = { type = dillen.country.controls_region direction = outgoing } } }
+            }
+            expression = { object = { field = { name = id value = { scope_value = province } } field = { name = value value = { decimal_member = { object = { field = { source = component component = dillen.map.base_values name = amounts context = province } } key = "leadership" } } } } }
+        }
+        query = {
+            name = ledger.buildings.air_base subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip
+            scopes = {
+                scope = { root = subject name = subject }
+                scope = { root = named name = province context = subject steps = { relation = { type = dillen.country.controls_region direction = outgoing } } }
+            }
+            expression = { object = { field = { name = id value = { scope_value = province } } field = { name = value value = { decimal_member = { object = { field = { source = component component = dillen.map.buildings name = levels context = province } } key = "air_base" } } } } }
+        }
+        query = {
+            name = ledger.buildings.naval_base subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip
+            scopes = {
+                scope = { root = subject name = subject }
+                scope = { root = named name = province context = subject steps = { relation = { type = dillen.country.controls_region direction = outgoing } } }
+            }
+            expression = { object = { field = { name = id value = { scope_value = province } } field = { name = value value = { decimal_member = { object = { field = { source = component component = dillen.map.buildings name = levels context = province } } key = "naval_base" } } } } }
+        }
+        query = {
+            name = ledger.buildings.coastal_fort subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip
+            scopes = {
+                scope = { root = subject name = subject }
+                scope = { root = named name = province context = subject steps = { relation = { type = dillen.country.controls_region direction = outgoing } } }
+            }
+            expression = { object = { field = { name = id value = { scope_value = province } } field = { name = value value = { decimal_member = { object = { field = { source = component component = dillen.map.buildings name = levels context = province } } key = "coastal_fort" } } } } }
+        }
+        query = {
+            name = ledger.buildings.land_fort subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip
+            scopes = {
+                scope = { root = subject name = subject }
+                scope = { root = named name = province context = subject steps = { relation = { type = dillen.country.controls_region direction = outgoing } } }
+            }
+            expression = { object = { field = { name = id value = { scope_value = province } } field = { name = value value = { decimal_member = { object = { field = { source = component component = dillen.map.buildings name = levels context = province } } key = "land_fort" } } } } }
+        }
+        query = {
+            name = ledger.buildings.anti_air subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip
+            scopes = {
+                scope = { root = subject name = subject }
+                scope = { root = named name = province context = subject steps = { relation = { type = dillen.country.controls_region direction = outgoing } } }
+            }
+            expression = { object = { field = { name = id value = { scope_value = province } } field = { name = value value = { decimal_member = { object = { field = { source = component component = dillen.map.buildings name = levels context = province } } key = "anti_air" } } } } }
+        }
+        query = {
+            name = ledger.buildings.radar_station subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip
+            scopes = {
+                scope = { root = subject name = subject }
+                scope = { root = named name = province context = subject steps = { relation = { type = dillen.country.controls_region direction = outgoing } } }
+            }
+            expression = { object = { field = { name = id value = { scope_value = province } } field = { name = value value = { decimal_member = { object = { field = { source = component component = dillen.map.buildings name = levels context = province } } key = "radar_station" } } } } }
+        }
+        query = {
+            name = ledger.buildings.underground subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip
+            scopes = {
+                scope = { root = subject name = subject }
+                scope = { root = named name = province context = subject steps = { relation = { type = dillen.country.controls_region direction = outgoing } } }
+            }
+            expression = { object = { field = { name = id value = { scope_value = province } } field = { name = value value = { decimal_member = { object = { field = { source = component component = dillen.map.buildings name = levels context = province } } key = "underground" } } } } }
+        }
+        query = {
+            name = ledger.buildings.nuclear_reactor subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip
+            scopes = {
+                scope = { root = subject name = subject }
+                scope = { root = named name = province context = subject steps = { relation = { type = dillen.country.controls_region direction = outgoing } } }
+            }
+            expression = { object = { field = { name = id value = { scope_value = province } } field = { name = value value = { decimal_member = { object = { field = { source = component component = dillen.map.buildings name = levels context = province } } key = "nuclear_reactor" } } } } }
+        }
+        query = {
+            name = ledger.buildings.rocket_test subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip
+            scopes = {
+                scope = { root = subject name = subject }
+                scope = { root = named name = province context = subject steps = { relation = { type = dillen.country.controls_region direction = outgoing } } }
+            }
+            expression = { object = { field = { name = id value = { scope_value = province } } field = { name = value value = { decimal_member = { object = { field = { source = component component = dillen.map.buildings name = levels context = province } } key = "rocket_test" } } } } }
+        }
+        query = {
+            name = ledger.buildings.industry subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip
+            scopes = {
+                scope = { root = subject name = subject }
+                scope = { root = named name = province context = subject steps = { relation = { type = dillen.country.controls_region direction = outgoing } } }
+            }
+            expression = { object = { field = { name = id value = { scope_value = province } } field = { name = value value = { decimal_member = { object = { field = { source = component component = dillen.map.buildings name = levels context = province } } key = "industry" } } } } }
+        }
+        query = {
+            name = ledger.buildings.infra subject = entity subject_type = dillen.country result = expression cardinality = many missing = skip
+            scopes = {
+                scope = { root = subject name = subject }
+                scope = { root = named name = province context = subject steps = { relation = { type = dillen.country.controls_region direction = outgoing } } }
+            }
+            expression = { object = { field = { name = id value = { scope_value = province } } field = { name = value value = { decimal_member = { object = { field = { source = component component = dillen.map.buildings name = levels context = province } } key = "infra" } } } } }
+        }
+    }
+    content = {
+        projection = { query = ledger.provinces rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = province path = province }
+        }
+        projection = { query = ledger.territory.manpower rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = manpower.value path = value }
+        }
+        projection = { query = ledger.territory.leadership rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = leadership.value path = value }
+        }
+        projection = { query = ledger.buildings.air_base rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = air_base.value path = value }
+        }
+        projection = { query = ledger.buildings.naval_base rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = naval_base.value path = value }
+        }
+        projection = { query = ledger.buildings.coastal_fort rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = coastal_fort.value path = value }
+        }
+        projection = { query = ledger.buildings.land_fort rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = land_fort.value path = value }
+        }
+        projection = { query = ledger.buildings.anti_air rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = anti_air.value path = value }
+        }
+        projection = { query = ledger.buildings.radar_station rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = radar_station.value path = value }
+        }
+        projection = { query = ledger.buildings.underground rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = underground.value path = value }
+        }
+        projection = { query = ledger.buildings.nuclear_reactor rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = nuclear_reactor.value path = value }
+        }
+        projection = { query = ledger.buildings.rocket_test rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = rocket_test.value path = value }
+        }
+        projection = { query = ledger.buildings.industry rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = industry.value path = value }
+        }
+        projection = { query = ledger.buildings.infra rows = results row_key = id
+            field = { name = id path = id }
+            field = { name = infra.value path = value }
+        }
+
+    }
+}

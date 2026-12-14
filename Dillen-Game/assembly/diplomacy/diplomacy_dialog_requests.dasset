@@ -1,0 +1,193 @@
+presentation_asset = {
+    name = dillen.assembly.diplomacy.dialog_requests
+    kind = gui_query_binding
+    properties = { subject_role = player }
+    queries = {
+        query = {
+            name = diplomacy.dialog.preview_work subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            context_input = { name = opened kind = boolean }
+            context_input = { name = receipt kind = string }
+            context_input = { name = live kind = boolean }
+            context_input = { name = catalogue kind = boolean }
+            context_input = { name = accept kind = boolean }
+            context_input = { name = reject kind = boolean }
+            scopes = {
+                scope = { root = subject name = actor }
+                scope = { root = collection name = work collection = { list = {
+                item = { aggregate = { scope = { root = current where = { and = { predicate = { compare = { left = { input = opened } op = eq right = yes } } predicate = { compare = { left = { input = catalogue } op = eq right = no } } predicate = { compare = { left = { input = receipt } op = eq right = "0" } } } } } reduce = collect missing = fault value = { object = {
+                    field = { name = order value = 1 }
+                    field = { name = action value = licence.preview_catalogue }
+                    field = { name = source value = "" }
+                    field = { name = row value = "0" }
+                } } } }
+                item = { aggregate = { scope = { root = current where = { and = { predicate = { compare = { left = { input = opened } op = eq right = yes } } predicate = { compare = { left = { input = accept } op = eq right = no } } predicate = { and = { predicate = { compare = { left = { input = receipt } op = ne right = "0" } } predicate = { compare = { left = { input = live } op = eq right = yes } } } } } } } reduce = collect missing = fault value = { object = {
+                    field = { name = order value = 2 }
+                    field = { name = action value = licence.preview_accept }
+                    field = { name = source value = diplomacy.receipts.licence }
+                    field = { name = row value = { input = receipt } }
+                } } } }
+                item = { aggregate = { scope = { root = current where = { and = { predicate = { compare = { left = { input = opened } op = eq right = yes } } predicate = { compare = { left = { input = reject } op = eq right = no } } predicate = { and = { predicate = { compare = { left = { input = receipt } op = ne right = "0" } } predicate = { compare = { left = { input = live } op = eq right = yes } } } } } } } reduce = collect missing = fault value = { object = {
+                    field = { name = order value = 3 }
+                    field = { name = action value = licence.preview_reject }
+                    field = { name = source value = diplomacy.receipts.licence }
+                    field = { name = row value = { input = receipt } }
+                } } } }
+            } } }
+                scope = { root = collection name = task collection = { object_get = { object = { scope_value = work } key = value value_kind = list } } }
+            }
+            expression = { object_get = { object = { scope_value = task } key = value value_kind = object } }
+        }
+        query = {
+            name = diplomacy.dialog.sharing_choices subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            context_input = { name = choices kind = list }
+            context_input = { name = chosen kind = string }
+            context_input = { name = opened kind = boolean }
+            scopes = {
+                scope = { root = subject name = actor }
+                scope = { root = current where = { compare = { left = { input = opened } op = eq right = yes } } }
+                scope = { root = collection name = row collection = { input = choices } }
+            }
+            expression = { object = {
+                    field = { name = sharing.order value = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = sharing.order value_kind = integer } } }
+                    field = { name = sharing.theory_key value = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = sharing.theory_key value_kind = string } } }
+                    field = { name = sharing.ours value = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = sharing.ours value_kind = decimal } } }
+                    field = { name = sharing.theirs value = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = sharing.theirs value_kind = decimal } } }
+                    field = { name = sharing.command value = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = sharing.command value_kind = string } } }
+                    field = { name = next value = { aggregate = { scope = { root = collection name = chosen collection = { list_append = { list = { aggregate = { scope = { root = current where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = sharing.theory_key value_kind = string } } op = eq right = { input = chosen } } } } reduce = collect missing = fault value = { object = {
+                    field = { name = id value = 0 }
+                    field = { name = key value = "" }
+                    field = { name = chosen value = no }
+                } } } } value = { object = {
+                    field = { name = id value = { binary = { left = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = sharing.order value_kind = integer } } op = add right = 1 } } }
+                    field = { name = key value = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = sharing.theory_key value_kind = string } } }
+                    field = { name = chosen value = yes }
+                } } } } where = { compare = { left = { object_get = { object = { scope_value = chosen } key = key value_kind = integer } } op = eq right = 0 } } } reduce = require_one missing = fault value = { object_get = { object = { scope_value = chosen } key = value value_kind = object } } } } }
+                } }
+        }
+        query = {
+            name = diplomacy.dialog.stop_request subject = entity subject_type = dillen.country result = expression cardinality = zero_or_one missing = empty
+            context_input = { name = keys kind = list }
+            context_input = { name = mode kind = string }
+            context_input = { name = kind kind = string }
+            context_role = { name = peer reference_kind = entity reference_type = dillen.country minimum_count = 0 maximum_count = 1 }
+            scopes = {
+                scope = { root = subject name = actor }
+                scope = { root = current where = { and = { predicate = { compare = { left = { input = kind } op = eq right = stop_sharing } } predicate = { compare = { left = { input = mode } op = eq right = parameter } } } } }
+                scope = { root = role role = peer name = peer }
+            }
+            expression = { object = {
+                    field = { name = sender value = { scope_value = actor } }
+                    field = { name = recipient value = { scope_value = peer } }
+                    field = { name = categories value = { aggregate = { scope = { root = collection name = row collection = { input = keys } } reduce = collect missing = fault value = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = sharing.theory_key value_kind = string } } } } }
+                } }
+        }
+        query = {
+            name = diplomacy.dialog.confirm_licence subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            context_input = { name = ticket_available kind = boolean }
+            context_input = { name = tickets kind = list }
+            context_input = { name = frozen kind = list }
+            context_input = { name = live kind = list }
+            context_input = { name = held kind = string }
+            context_role = { name = ticket reference_kind = entity reference_type = dillen.diplomacy.licence minimum_count = 0 maximum_count = 1 }
+            scopes = {
+                scope = { root = subject name = actor }
+                scope = { root = current where = { compare = { left = { input = ticket_available } op = eq right = yes } } }
+                scope = { root = role role = ticket name = ticket }
+                scope = { root = current where = { exists = { scope = { root = collection name = live collection = { input = live } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = live } key = value value_kind = object } } key = receipt value_kind = string } } op = eq right = { input = held } } } } predicate = { exists = { scope = { root = collection name = shown collection = { input = frozen } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = live } key = value value_kind = object } } key = receipt value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = shown } key = value value_kind = object } } key = receipt value_kind = string } } } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = live } key = value value_kind = object } } key = buyer value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = shown } key = value value_kind = object } } key = buyer value_kind = string } } } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = live } key = value value_kind = object } } key = seller value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = shown } key = value value_kind = object } } key = seller value_kind = string } } } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = live } key = value value_kind = object } } key = design value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = shown } key = value value_kind = object } } key = design value_kind = string } } } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = live } key = value value_kind = object } } key = licence.serial value_kind = integer } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = shown } key = value value_kind = object } } key = licence.serial value_kind = integer } } } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = live } key = value value_kind = object } } key = licence.parallel value_kind = integer } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = shown } key = value value_kind = object } } key = licence.parallel value_kind = integer } } } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = live } key = value value_kind = object } } key = licence.money_milli value_kind = integer } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = shown } key = value value_kind = object } } key = licence.money_milli value_kind = integer } } } } } } } } } } }
+                scope = { root = collection name = row collection = { input = tickets } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = receipt value_kind = reference reference_kind = entity reference_type = dillen.diplomacy.licence } } op = eq right = { scope_value = ticket } } } }
+            }
+            expression = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = value value_kind = object } }
+        }
+        query = {
+            name = diplomacy.dialog.confirm_expedition subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            context_input = { name = ticket_available kind = boolean }
+            context_input = { name = tickets kind = list }
+            context_input = { name = frozen kind = list }
+            context_input = { name = live kind = list }
+            context_input = { name = held kind = string }
+            context_role = { name = ticket reference_kind = entity reference_type = dillen.diplomacy.expedition_offer minimum_count = 0 maximum_count = 1 }
+            scopes = {
+                scope = { root = subject name = actor }
+                scope = { root = current where = { compare = { left = { input = ticket_available } op = eq right = yes } } }
+                scope = { root = role role = ticket name = ticket }
+                scope = { root = current where = { exists = { scope = { root = collection name = live collection = { input = live } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = live } key = value value_kind = object } } key = dip.receipt.id value_kind = string } } op = eq right = { input = held } } } } predicate = { exists = { scope = { root = collection name = shown collection = { input = frozen } } predicate = { and = { predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = live } key = value value_kind = object } } key = dip.receipt.id value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = shown } key = value value_kind = object } } key = dip.receipt.id value_kind = string } } } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = live } key = value value_kind = object } } key = sender value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = shown } key = value value_kind = object } } key = dip.receipt.sender value_kind = string } } } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = live } key = value value_kind = object } } key = recipient value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = shown } key = value value_kind = object } } key = dip.receipt.receiver value_kind = string } } } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = live } key = value value_kind = object } } key = unit value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = shown } key = value value_kind = object } } key = unit value_kind = string } } } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = live } key = value value_kind = object } } key = dip.receipt.sender_tag value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = shown } key = value value_kind = object } } key = dip.receipt.sender_tag value_kind = string } } } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = live } key = value value_kind = object } } key = dip.receipt.receiver_tag value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = shown } key = value value_kind = object } } key = dip.receipt.receiver_tag value_kind = string } } } } predicate = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = live } key = value value_kind = object } } key = dip.receipt.status value_kind = string } } op = eq right = { object_get = { object = { object_get = { object = { scope_value = shown } key = value value_kind = object } } key = dip.receipt.status value_kind = string } } } } } } } } } } }
+                scope = { root = collection name = row collection = { input = tickets } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = dip.receipt.id value_kind = reference reference_kind = entity reference_type = dillen.diplomacy.expedition_offer } } op = eq right = { scope_value = ticket } } } }
+            }
+            expression = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = value value_kind = object } }
+        }
+        query = {
+            name = diplomacy.dialog.confirm_call_ally subject = entity subject_type = dillen.country result = expression cardinality = many missing = fault
+            context_input = { name = ticket_available kind = boolean }
+            context_input = { name = tickets kind = list }
+            context_input = { name = verified kind = string }
+            context_role = { name = ticket reference_kind = entity reference_type = dillen.diplomacy.offer minimum_count = 0 maximum_count = 1 }
+            scopes = {
+                scope = { root = subject name = actor }
+                scope = { root = current where = { compare = { left = { input = ticket_available } op = eq right = yes } } }
+                scope = { root = role role = ticket name = ticket }
+                scope = { root = current where = { compare = { left = { input = verified } op = ne right = "0" } } }
+                scope = { root = collection name = row collection = { input = tickets } where = { compare = { left = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = dip.receipt.id value_kind = reference reference_kind = entity reference_type = dillen.diplomacy.offer } } op = eq right = { scope_value = ticket } } } }
+            }
+            expression = { object = {
+                    field = { name = receipt value = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = dip.receipt.id value_kind = reference reference_kind = entity reference_type = dillen.diplomacy.offer } } }
+                    field = { name = sender value = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = dip.receipt.sender value_kind = reference reference_kind = entity reference_type = dillen.country } } }
+                    field = { name = recipient value = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = dip.receipt.receiver value_kind = reference reference_kind = entity reference_type = dillen.country } } }
+                    field = { name = war value = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = war value_kind = reference reference_kind = entity reference_type = dillen.war } } }
+                    field = { name = target value = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = target value_kind = reference reference_kind = entity reference_type = dillen.country } } }
+                    field = { name = dip.receipt.sender_tag value = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = dip.receipt.sender_tag value_kind = string } } }
+                    field = { name = dip.receipt.receiver_tag value = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = dip.receipt.receiver_tag value_kind = string } } }
+                    field = { name = dip.receipt.status value = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = dip.receipt.status value_kind = string } } }
+                    field = { name = dip.receipt.created_units value = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = dip.receipt.created_units value_kind = integer } } }
+                    field = { name = dialog_until value = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = dialog_until value_kind = integer } } }
+                    field = { name = automatic value = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = automatic value_kind = boolean } } }
+                    field = { name = value value = { object_get = { object = { object_get = { object = { scope_value = row } key = value value_kind = object } } key = value value_kind = boolean } } }
+                } }
+        }
+    }
+    content = {
+        input = { query = diplomacy.dialog.preview_work name = opened data = dip.licence.open }
+        input = { query = diplomacy.dialog.preview_work name = receipt data = licence.receipt_id }
+        input = { query = diplomacy.dialog.preview_work name = live data = diplomacy.dialog.confirm_licence.available }
+        input = { query = diplomacy.dialog.preview_work name = catalogue data = diplomacy.licence.catalogue.available }
+        input = { query = diplomacy.dialog.preview_work name = accept data = licence.can_accept.available }
+        input = { query = diplomacy.dialog.preview_work name = reject data = licence.can_reject.available }
+        projection = { query = diplomacy.dialog.preview_work rows = results row_key = order }
+        input = { query = diplomacy.dialog.sharing_choices name = choices list = sharing.options }
+        input = { query = diplomacy.dialog.sharing_choices name = chosen data = sharing.selected_key }
+        input = { query = diplomacy.dialog.sharing_choices name = opened data = sharing.open }
+        projection = { query = diplomacy.dialog.sharing_choices rows = results row_key = sharing.theory_key
+            field = { name = sharing.order path = sharing.order }
+            field = { name = sharing.theory_key path = sharing.theory_key }
+            field = { name = sharing.ours path = sharing.ours }
+            field = { name = sharing.theirs path = sharing.theirs }
+            field = { name = sharing.command path = sharing.command }
+            field = { name = sharing.next_id path = next/id }
+            field = { name = sharing.next_key path = next/key }
+            field = { name = sharing.next_chosen path = next/chosen }
+        }
+        input = { query = diplomacy.dialog.stop_request name = keys list = sharing.stop_categories }
+        input = { query = diplomacy.dialog.stop_request name = mode data = dip.offer.mode }
+        input = { query = diplomacy.dialog.stop_request name = kind data = dip.offer.kind }
+        role = { query = diplomacy.dialog.stop_request name = peer source = selected }
+        projection = { query = diplomacy.dialog.stop_request rows = results }
+        input = { query = diplomacy.dialog.confirm_licence name = tickets list = diplomacy.receipts.licence }
+        input = { query = diplomacy.dialog.confirm_licence name = ticket_available data = diplomacy_licence_reply.available }
+        input = { query = diplomacy.dialog.confirm_licence name = frozen list = licence.shown }
+        input = { query = diplomacy.dialog.confirm_licence name = live projected_list = diplomacy.receipts.licence }
+        input = { query = diplomacy.dialog.confirm_licence name = held data = licence.receipt_id }
+        role = { query = diplomacy.dialog.confirm_licence name = ticket source = diplomacy_licence_reply }
+        projection = { query = diplomacy.dialog.confirm_licence rows = results row_key = receipt }
+        input = { query = diplomacy.dialog.confirm_expedition name = tickets list = diplomacy.receipts.expedition }
+        input = { query = diplomacy.dialog.confirm_expedition name = ticket_available data = diplomacy_exp_receipt.available }
+        input = { query = diplomacy.dialog.confirm_expedition name = frozen list = dip.offer.shown }
+        input = { query = diplomacy.dialog.confirm_expedition name = live projected_list = diplomacy.receipts.expedition }
+        input = { query = diplomacy.dialog.confirm_expedition name = held data = dip.offer.row_id }
+        role = { query = diplomacy.dialog.confirm_expedition name = ticket source = diplomacy_exp_receipt }
+        projection = { query = diplomacy.dialog.confirm_expedition rows = results row_key = receipt }
+        input = { query = diplomacy.dialog.confirm_call_ally name = tickets list = diplomacy.receipts.call_ally }
+        input = { query = diplomacy.dialog.confirm_call_ally name = ticket_available data = call_receipt.available }
+        input = { query = diplomacy.dialog.confirm_call_ally name = verified data = diplomacy.dialog.war_next.receipt }
+        role = { query = diplomacy.dialog.confirm_call_ally name = ticket source = call_receipt }
+        projection = { query = diplomacy.dialog.confirm_call_ally rows = results row_key = receipt }
+    }
+}
