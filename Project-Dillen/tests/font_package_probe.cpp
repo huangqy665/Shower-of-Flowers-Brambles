@@ -141,13 +141,14 @@ int main()
         "the Package declares " + std::to_string(fonts.size())
             + " bitmap faces, expected 44 -- one per descriptor in the corpus"
     );
-    Check(systemFonts.size() == 2u,
-        "the Package declares " + std::to_string(systemFonts.size())
-            + " system font requests, expected 2");
     std::map<std::string, std::string> systemSizes = {
         {"dillen.presentation.font.event_body", "13"},
-        {"dillen.presentation.font.event_title_vertical", "22"}
+        {"dillen.presentation.font.event_title_vertical", "22"},
+        {"dillen.presentation.font.leader_skill", "16"}
     };
+    Check(systemFonts.size() == systemSizes.size(),
+        "the Package declares " + std::to_string(systemFonts.size())
+            + " system font requests, expected " + std::to_string(systemSizes.size()));
     for (const auto* asset : systemFonts)
     {
         const auto expected = systemSizes.find(asset->canonicalName);
@@ -177,7 +178,7 @@ int main()
         Check(bytes == "dillen.system-font-request.v1\n" || bytes == "dillen.system-font-request.v1\r\n",
             asset->canonicalName + " has an invalid system font request payload");
     }
-    Check(systemSizes.empty(), "native Event body or vertical title system font request is missing");
+    Check(systemSizes.empty(), "a required native system font request is missing");
     // The map Package's own font is untouched by the new one, and still the
     // other format. Both formats coexisting in one asset table is the thing
     // the two-path design claims.

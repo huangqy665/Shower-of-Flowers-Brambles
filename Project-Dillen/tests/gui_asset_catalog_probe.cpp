@@ -66,10 +66,12 @@ int main()
 
     const std::string base =
         "spriteTypes = { spriteType = { name = GFX_layered "
-        "texturefile = base.dds noOfFrames = 1 } }\n";
+        "texturefile = base.dds noOfFrames = 1 } }\n"
+        "guiData = { value = { name = test.setting type = integer value = 2 } }\n";
     const std::string overrideSource =
         "spriteTypes = { spriteType = { name = GFX_layered "
-        "texturefile = override.dds noOfFrames = 1 } }\n";
+        "texturefile = override.dds noOfFrames = 1 } }\n"
+        "guiData = { value = { name = test.setting type = integer value = 7 } }\n";
     const std::string window =
         "guiTypes = { windowType = { name = packaged_window "
         "position = { x = 0 y = 0 } size = { x = 40 y = 30 } "
@@ -102,6 +104,20 @@ int main()
             && catalog.LoadedSources()[0] == "probe.base"
             && catalog.LoadedSources()[1] == "probe.override",
         "sources were not recorded in deterministic Package order");
+
+    auto local = catalog.CreateDataStore();
+    Check(local.Registry()->ResolveNumber("test.setting") == 7, "ordered guiData defaults were not loaded");
+    local.Registry()->Set("test.setting", 12);
+    Check(catalog.CreateDataStore().Registry()->ResolveNumber("test.setting") == 7,
+        "a local write leaked into another instance or the frozen GUI defaults");
+    const std::string bad = "guiData = { value = { name = test.setting type = integer value = invalid } }";
+    Write(root / "bad.gui", bad);
+    auto badAssets = assets;
+    badAssets.push_back(Source(root, "probe.bad", "bad.gui", bad, 40));
+    Check(catalog.Load(badAssets, message) == presentation::GuiAssetCatalogStatus::ParseFailed
+            && message.find("bad.gui") != std::string::npos
+            && catalog.CreateDataStore().Registry()->ResolveNumber("test.setting") == 7,
+        "malformed guiData overwrote previously loaded defaults or lost its source");
 
     // A failed reload is atomic: the last valid catalog remains usable.
     assets[1].assetDigest.assign(64, '0');

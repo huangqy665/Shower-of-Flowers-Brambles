@@ -355,6 +355,8 @@ int main()
             // alpha. Both factors checked, because dimming by alpha alone
             // would leave a hole where the button sits over a panel edge.
             const std::uint32_t dim = disabled[0]->colour;
+            Check(disabled[0]->effect.grayscale && !enabled[0]->effect.grayscale,
+                "disabledGrayscale did not follow the enabled state");
             Check((dim & 0xFFu) == 128u,
                 "a disabled button's red channel is "
                     + std::to_string(dim & 0xFFu)
@@ -403,6 +405,40 @@ int main()
                 || (quads[at - 1].zOrder == quads[at].zOrder
                     && quads[at - 1].order <= quads[at].order),
             "the draw list is not in the queue's order");
+    }
+
+    {
+        gui::GuiInterpreter meters;
+        std::string meterError;
+        Check(meters.LoadSource("meter.gfx", R"(spriteTypes = {
+            progressbartype = { name = meter textureFile1 = "fill.dds" textureFile2 = "rest.dds" size = { x = 24 y = 8 } }
+        })", meterError), "progress resource refused: " + meterError);
+        Check(meters.LoadSource("meter.gui", R"(guiTypes = { windowType = {
+            name = gauges size = { x = 100 y = 80 }
+            iconType = { name = bar spriteType = meter position = { x = 60 y = 40 }
+                valueSource = fraction rotation = -90 pivot = { x = 0 y = 1 } }
+        } })", meterError), "progress layout refused: " + meterError);
+        gui::GuiLayoutContext layout;
+        layout.textResolver = [](std::string_view) { return std::string("0.25"); };
+        auto widgets = meters.ResolveWindowLayout("gauges", layout);
+        Check(widgets.size() == 2, "missing progress bar");
+        if (widgets.size() == 2)
+        {
+            widgets[1].clipRect = {40, 20, 20, 30};
+            widgets[1].hasClipRect = true;
+            gui::GuiDrawListContext draw;
+            draw.textureFile = [](const std::string& file, int& width, int& height) {
+                width = 48;
+                height = 16;
+                return file;
+            };
+            gui::GuiDrawListReport meterReport;
+            const auto bars = gui::BuildGuiDrawList(meters, gui::BuildGuiRenderQueue(widgets, {}), draw, meterReport);
+            Check(bars.size() == 2 && bars[0].destination.width == 6 && bars[0].source.width == 12
+                && bars[1].destination.width == 18 && bars[1].source.x == 12 && bars[1].source.width == 36
+                && bars[0].hasClip && bars[0].clip.x == 40 && bars[1].clip.width == 20,
+                "rotated progress must crop the local fill, not scissor it before turning");
+        }
     }
 
     {

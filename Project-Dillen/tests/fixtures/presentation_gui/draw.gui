@@ -91,6 +91,7 @@ guiTypes = {
 		# colour, opacity the alpha.
 		guiButtonType = {
 			name = "draw_button_disabled"
+			disabledGrayscale = yes
 			quadTextureSprite = "GFX_probe_plain"
 			position = { x = 250 y = 40 }
 			size = { x = 60 y = 24 }

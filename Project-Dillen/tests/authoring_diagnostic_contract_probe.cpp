@@ -5,6 +5,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "authoring_parser.hpp"
@@ -143,6 +144,7 @@ const std::vector<std::string>& FrozenCodes()
     "dillen.authoring.presentation_query_scope_value_unscoped",
     "dillen.authoring.presentation_query_scopes_empty",
     "dillen.authoring.presentation_query_scopes_invalid",
+    "dillen.authoring.presentation_query_subject_type",
     "dillen.authoring.presentation_query_subject_unknown",
     "dillen.authoring.provides_capabilities_invalid",
     "dillen.authoring.query_kind_unknown",
@@ -169,6 +171,7 @@ const std::vector<std::string>& FrozenCodes()
     "dillen.authoring.runtime_data_released",
     "dillen.authoring.scalar_field_required",
     "dillen.authoring.scalar_required",
+    "dillen.authoring.seeded_step_scale",
     "dillen.authoring.semantic_aggregate_invalid",
     "dillen.authoring.semantic_collection_block_required",
     "dillen.authoring.semantic_effect_block_empty",
@@ -630,6 +633,11 @@ int main()
          "presentation_asset = { name = a.skin  kind = ui_binding "
          " queries = { query = { name = q  subject = unsupported } } }",
          Case::Asset},
+        {"dillen.authoring.presentation_query_subject_type",
+         "presentation_asset = { name = a.skin kind = ui_binding "
+         " queries = { query = { name = q subject = world subject_type = a.node "
+         " result = expression expression = 1 } } }",
+         Case::Asset},
         {"dillen.authoring.presentation_query_cardinality_unknown",
          "presentation_asset = { name = a.skin  kind = ui_binding "
          " queries = { query = { name = q  subject = entity "
@@ -947,6 +955,26 @@ int main()
                 std::cerr << "diagnostic contract: namespace selection was not retained\n";
                 ++failures;
             }
+        }
+    }
+
+    for (const auto& test : std::vector<std::pair<std::string, bool>>{
+        {"require_trigger = yes trigger = { literal = yes }", true},
+        {"require_trigger = yes trigger = { literal = no }", true},
+        {"require_trigger = yes", false}, {"", false}, {"trigger = { literal = yes }", false}})
+    {
+        parser::SourceBuffer source(1, "diagnostics/pure_assertion.dalgorithm", {},
+            "algorithm_descriptor = { name = a.assertion version = 1 backend = declarative entry_points = { tick } "
+            "semantic_program = { tick = { effect_block = { scope = { root = invocation } " + test.first + " } } } }",
+            parser::SourceEncoding::Utf8);
+        parser::DiagnosticBag diagnostics;
+        parser::ParserCursor cursor(source, diagnostics);
+        parser::ParseArtifact artifact;
+        const bool parsed = authoring::ParseAlgorithmDescriptor(cursor, artifact) && cursor.AtEnd() && !diagnostics.HasErrors();
+        if (parsed != test.second)
+        {
+            std::cerr << "diagnostic contract: pure required assertion acceptance mismatch: " << test.first << '\n';
+            ++failures;
         }
     }
 

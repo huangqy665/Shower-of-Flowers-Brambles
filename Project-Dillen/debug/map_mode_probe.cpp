@@ -185,8 +185,6 @@ int main()
 
     // ---- terminal debug dump -------------------------------------------
     //
-    // What the political viewer would feed renderer.SetPolarFill(), against
-    // the constant the renderer ships with when nobody feeds it.
     std::printf("\n--- polar fill (the globe's caps) ---\n");
     if (modes.HasPolarColour())
     {
@@ -198,17 +196,13 @@ int main()
             "  declared    polar_colour = %u  (0x%06X)  ->  rgb(%u, %u, %u)\n",
             c, c, r, g, b);
         std::printf(
-            "  viewer call SetPolarFill(%.3ff, %.3ff, %.3ff)\n",
+            "  map metadata polar_colour -> SetDillenPolarColour(%.3ff, %.3ff, %.3ff)\n",
             r / 255.0, g / 255.0, b / 255.0);
     }
     else
     {
         std::printf("  declared    <none> -- viewer keeps the default\n");
     }
-    std::printf(
-        "  renderer    default (map_renderer.cpp) = "
-        "(0.860f, 0.900f, 0.940f)  the pale ice-white\n");
-
     std::printf("\n--- modes ---\n");
     for (std::size_t at = 0; at < modes.Count(); ++at)
     {

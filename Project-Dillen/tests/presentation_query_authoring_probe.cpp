@@ -26,6 +26,7 @@
 //     from an Algorithm should fail with "a Query Binding has a subject
 //     instead", not "unknown root".
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <iostream>
 #include <string>
@@ -292,10 +293,179 @@ std::string Join(const std::vector<std::int64_t>& values)
     return text + "}";
 }
 
+void CheckCalendarDecode(const FrozenRuntimeCatalog& catalog, const runtime::KernelRuntime& kernelRuntime)
+{
+    const std::array<std::string, 6> parts{"year", "month", "day", "unit", "units", "days_in_month"};
+    struct Sample
+    {
+        std::int64_t units;
+        std::array<std::int64_t, 6> parts;
+    };
+    const std::vector<Sample> samples{
+        {0, {1, 1, 1, 0, 0, 31}}, {743, {1, 1, 31, 23, 743, 31}}, {744, {1, 2, 1, 0, 744, 28}},
+        {1416, {1, 3, 1, 0, 1416, 30}}, {2136, {2, 1, 1, 0, 2136, 31}}, {2887, {2, 2, 1, 7, 2887, 28}}};
+    for (std::size_t part = 0; part < parts.size(); ++part)
+    {
+        PresentationAsset asset;
+        const auto text = "presentation_asset = { name = dillen.test.decode kind = gui_query_binding\n"
+            "queries = { query = { name = decoded subject = world result = expression\n"
+            "context_input = { name = units kind = integer }\n"
+            "expression = { calendar_decode = { part = " + parts[part]
+            + " units_per_day = { constant = 24 } units_per_tick = { constant = 7 }\n"
+            "month_lengths = { constant = { list = { item = 31 item = 28 item = 30 } } } value = { input = units } } } } } }";
+        if (!ParseAsset(text, "tests/calendar_decode.dasset", asset))
+        {
+            Check(false, "calendar_decode did not parse: " + parts[part]);
+            continue;
+        }
+        const auto* query = FindQuery(asset, "decoded");
+        if (!query || !query->binding.expression)
+        {
+            Check(false, "calendar_decode lost its Query expression");
+            continue;
+        }
+        const auto& expression = *query->binding.expression;
+        Check(expression.root < expression.nodes.size()
+                && expression.nodes[expression.root].kind == AlgorithmSemanticExpressionKind::Calendar
+                && expression.nodes[expression.root].elements.size() == 4,
+            "calendar_decode did not retain the four-operand Calendar shape");
+        CompiledQueryBinding compiled;
+        std::string message;
+        if (!CompileQueryBinding(query->binding, catalog, compiled, message))
+        {
+            Check(false, "calendar_decode did not compile: " + message);
+            continue;
+        }
+        AlgorithmExecutionPolicy policy;
+        policy.instructionBudget = 256;
+        const auto evaluate = [&](std::int64_t units) {
+            MechanismValue::Object inputs{{"units", MechanismValue(units)}};
+            runtime::AlgorithmExecutionBudget budget(policy);
+            return runtime::EvaluateQueryBinding(compiled, kernelRuntime.Query(), catalog,
+                {QuerySubjectKind::World, 0}, budget, {}, &inputs);
+        };
+        for (const auto& sample : samples)
+        {
+            const auto result = evaluate(sample.units);
+            Check(result && result.items.size() == 1 && result.items.front().value == MechanismValue(sample.parts[part]),
+                "calendar_decode ignored custom month lengths or decoded units as ticks: " + parts[part]
+                    + " at " + std::to_string(sample.units));
+        }
+        const auto negative = evaluate(-1);
+        Check(negative.status == runtime::QueryEvaluationStatus::Fault && negative.items.empty()
+                && negative.span.begin.line != 0 && !negative.message.empty(),
+            "calendar_decode accepted a negative value or lost its fault diagnostic");
+        auto wrongType = query->binding;
+        wrongType.inputs.front().kind = MechanismValueKind::String;
+        Check(!CompileQueryBinding(wrongType, catalog, compiled, message), "calendar_decode accepted a non-Integer value operand");
+    }
+}
+
+void CheckTypedSubject(const FrozenRuntimeCatalog& catalog, const runtime::KernelRuntime& kernelRuntime, EntityId subject)
+{
+    const std::string prefix = "presentation_asset = { name = dillen.test.typed_subject kind = ui_binding queries = { query = { name = value ";
+    const std::string expression = " result = expression expression = { field = { source = component component = dillen.test.author_profile name = rank context = subject } } } } }";
+    const std::string terminal = " scope = { root = subject name = subject required_entity_type = dillen.test.author_node }" + expression;
+    PresentationAsset typed;
+    if (!ParseAsset(prefix + "subject = entity subject_type = dillen.test.author_node" + terminal, "tests/typed_subject.dasset", typed))
+    { Check(false, "Entity subject_type did not parse"); return; }
+    const auto* query = FindQuery(typed, "value");
+    if (!query) { Check(false, "typed subject Query disappeared during lowering"); return; }
+    Check(query->binding.subjectEntityType == StableEntityTypeId("dillen.test.author_node"),
+        "subject_type did not retain the declared Entity type");
+    CompiledQueryBinding compiled;
+    std::string message;
+    if (CompileQueryBinding(query->binding, catalog, compiled, message))
+    {
+        AlgorithmExecutionPolicy policy;
+        policy.instructionBudget = 256;
+        runtime::AlgorithmExecutionBudget budget(policy);
+        const auto result = runtime::EvaluateQueryBinding(compiled, kernelRuntime.Query(), catalog,
+            {QuerySubjectKind::Entity, subject.value}, budget);
+        Check(result && Ranks(result) == std::vector<std::int64_t>{1}
+                && result.items.front().subject.type == StableEntityTypeId("dillen.test.author_node").value,
+            "authored typed root projection did not retain the actual Entity type: " + result.message);
+    }
+    else Check(false, "authored typed Query did not compile: " + message);
+    PresentationAsset unnamed;
+    Check(ParseAsset(prefix + "subject = entity subject_type = dillen.test.author_node scope = { root = subject }" + expression,
+            "tests/unnamed_subject.dasset", unnamed) && FindQuery(unnamed, "value")
+            && !CompileQueryBinding(FindQuery(unnamed, "value")->binding, catalog, compiled, message),
+        "subject_type introduced a name in an explicitly unnamed Scope chain");
+    PresentationAsset scalar;
+    Check(ParseAsset(prefix + "subject = entity subject_type = dillen.test.author_node" + expression,
+            "tests/scalar_subject.dasset", scalar) && FindQuery(scalar, "value")
+            && CompileQueryBinding(FindQuery(scalar, "value")->binding, catalog, compiled, message),
+        "the standalone expression lost the existing scalar subject binding");
+    PresentationAsset untyped;
+    Check(ParseAsset(prefix + "subject = entity" + terminal, "tests/untyped_subject.dasset", untyped)
+        && FindQuery(untyped, "value") && !FindQuery(untyped, "value")->binding.subjectEntityType
+        && ComputePresentationFingerprint({untyped}) != ComputePresentationFingerprint({typed}),
+        "omitted subject_type inferred a contract or the declared type did not affect the fingerprint");
+    PresentationAsset unknown;
+    Check(ParseAsset(prefix + "subject = entity subject_type = dillen.test.unknown_type" + terminal, "tests/unknown_subject_type.dasset", unknown)
+        && FindQuery(unknown, "value")
+        && !CompileQueryBinding(FindQuery(unknown, "value")->binding, catalog, compiled, message),
+        "unknown subject_type was not rejected by Catalog-backed compilation");
+    for (const std::string properties : {"subject = world subject_type = dillen.test.author_node",
+        "subject = relation subject_type = dillen.test.author_node", "subject = entity subject_type = \"\"",
+        "subject = entity subject_type = dillen.test.author_node subject_type = dillen.test.author_node"})
+    {
+        PresentationAsset invalid;
+        Check(!ParseAsset(prefix + properties + terminal, "tests/invalid_subject_type.dasset", invalid, false),
+            "invalid or duplicate subject_type syntax parsed: " + properties);
+    }
+}
+
+void CheckPresentationContentDepth()
+{
+    const auto nested = [](std::size_t depth) {
+        std::string text = "presentation_asset = {\nname = dillen.test.deep_content\n"
+            "kind = custom_content\ncontent = {\nfirst = alpha\n";
+        for (std::size_t index = 0; index < depth; ++index) text += "branch = {\n";
+        text += "value = omega\n";
+        for (std::size_t index = 0; index < depth; ++index) text += "}\n";
+        return text + "last = tail\n}\n}\n";
+    };
+    for (const std::size_t depth : {33u, 1024u})
+    {
+        PresentationAsset asset;
+        if (!ParseAsset(nested(depth), "tests/deep_content.dasset", asset))
+        {
+            Check(false, "presentation content rejected supported depth " + std::to_string(depth));
+            continue;
+        }
+        Check(asset.content.size() == 3, "deep content changed its root entry count");
+        if (asset.content.size() != 3) continue;
+        Check(asset.content.front().key == "first" && asset.content.front().value == "alpha"
+                && asset.content.back().key == "last" && asset.content.back().value == "tail",
+            "iterative content copy changed sibling order or scalar values");
+        const auto* node = &asset.content[1];
+        std::size_t visited = 0;
+        while (visited < depth && node->block && node->children.size() == 1)
+        {
+            Check(node->key == "branch" && node->span.begin.source == 1
+                    && node->span.begin.line == 6 + visited,
+                "iterative content copy lost a key or source span");
+            node = &node->children.front();
+            ++visited;
+        }
+        Check(visited == depth && !node->block && node->key == "value" && node->value == "omega",
+            "iterative content copy truncated a deep branch");
+    }
+    PresentationAsset rejected;
+    Check(!ParseAsset(nested(1025), "tests/content_too_deep.dasset", rejected, false),
+        "presentation content accepted depth 1025");
+    Check(!ParseAsset("presentation_asset = { name = invalid kind = custom_content "
+        "content = { branch = { bare_item } } }", "tests/content_bare_item.dasset", rejected, false),
+        "iterative content copy accepted bare content items");
+}
+
 }
 
 int main()
 {
+    CheckPresentationContentDepth();
     const EntityTypeId nodeType =
         StableEntityTypeId("dillen.test.author_node");
     const ComponentTypeId profileType =
@@ -510,6 +680,8 @@ int main()
         return 11;
     }
     runtime::KernelRuntime kernelRuntime(world, catalog);
+    CheckCalendarDecode(catalog, kernelRuntime);
+    CheckTypedSubject(catalog, kernelRuntime, aEntity);
 
     AlgorithmExecutionPolicy policy;
     policy.instructionBudget = 256;
@@ -549,8 +721,13 @@ int main()
         PresentationAsset invalid;
         Check(!ParseAsset(prefix + "field = rank } } }", "assets/invalid_expression.dasset", invalid, false),
             "expression Query accepted a second field terminal");
-        Check(!ParseAsset(prefix + "scope = { root = subject } } } }", "assets/invalid_expression.dasset", invalid, false),
-            "expression Query accepted an outer scope");
+        PresentationAsset scopedExpression;
+        Check(ParseAsset(prefix + "scope = { root = subject } } } }", "assets/scoped_expression.dasset", scopedExpression),
+            "expression Query rejected an outer scope");
+        const auto* scopedQuery = FindQuery(scopedExpression, "total");
+        Check(scopedQuery && ask(scopedQuery->binding, aEntity, result)
+                && result && Ranks(result) == std::vector<std::int64_t>{5},
+            "scoped expression changed the nested aggregate result");
         auto changed = prefix;
         const auto reducer = changed.find("reduce = sum");
         changed.replace(reducer, std::string("reduce = sum").size(), "reduce = max");
@@ -558,6 +735,73 @@ int main()
         Check(ParseAsset(changed + "} } }", "assets/aggregate.dasset", maximum)
             && ComputePresentationFingerprint({expressionAsset}) != ComputePresentationFingerprint({maximum}),
             "expression Query change did not affect presentation fingerprint");
+    }
+
+    {
+        const std::string prefix = R"(
+presentation_asset = { name = dillen.test.projected kind = ui_binding queries = { query = {
+    name = projected subject = entity result = expression cardinality = many
+    scopes = {
+        scope = { root = subject name = ancestor }
+        scope = { root = current name = neighbor steps = {
+            relation = { type = dillen.test.author_link direction = outgoing }
+        } }
+        scope = { root = current name = leaf }
+    }
+    expression = )";
+        const auto project = [&](const std::string& expression, QueryMissingPolicy missing,
+                                 runtime::QueryEvaluationResult& output)
+        {
+            PresentationAsset asset;
+            if (!ParseAsset(prefix + expression + " } } }", "assets/projected.dasset", asset)) return false;
+            const auto* query = FindQuery(asset, "projected");
+            if (!query) return false;
+            auto binding = query->binding;
+            binding.missing = missing;
+            return ask(binding, aEntity, output);
+        };
+        runtime::QueryEvaluationResult result;
+        Check(project(R"({ binary = {
+            left = { field = { source = component component = dillen.test.author_profile name = rank } }
+            op = add
+            right = { field = { source = component component = dillen.test.author_profile name = rank context = ancestor } }
+        } })", QueryMissingPolicy::Skip, result) && result
+                && Ranks(result) == std::vector<std::int64_t>{3, 4},
+            "authored projection lost a non-immediate named ancestor");
+        Check(project(R"({ binary = {
+            left = { aggregate = {
+                scope = { root = named context = ancestor name = nested steps = {
+                    relation = { type = dillen.test.author_link direction = outgoing }
+                } }
+                reduce = sum
+                value = { field = { source = component component = dillen.test.author_profile name = rank } }
+            } }
+            op = add
+            right = { field = { source = component component = dillen.test.author_profile name = rank context = leaf } }
+        } })", QueryMissingPolicy::Skip, result) && result
+                && Ranks(result) == std::vector<std::int64_t>{7, 8},
+            "nested aggregate changed the outer projection frames");
+        for (const auto missing : {QueryMissingPolicy::Skip, QueryMissingPolicy::Empty, QueryMissingPolicy::Fault})
+        {
+            Check(project("{ object_get = { object = { object = {} } key = absent value_kind = integer } }",
+                    missing, result)
+                    && result.status == (missing == QueryMissingPolicy::Fault
+                        ? runtime::QueryEvaluationStatus::Fault : runtime::QueryEvaluationStatus::Empty)
+                    && result.items.empty()
+                    && (missing == QueryMissingPolicy::Skip || result.span.begin.line != 0),
+                "projection lost Missing policy or declaration span");
+            Check(project(R"({ aggregate = {
+                scope = { root = current filters = { compare = {
+                    left = { constant = 1 } op = eq right = { constant = 0 }
+                } } }
+                reduce = max value = { constant = 1 }
+            } })", missing, result) && result.status == runtime::QueryEvaluationStatus::Empty,
+                "projection converted Empty into Missing or Fault");
+            Check(project("{ binary = { left = { constant = 1 } op = div right = { constant = 0 } } }",
+                    missing, result) && result.status == runtime::QueryEvaluationStatus::Fault
+                    && result.items.empty() && result.span.begin.line != 0,
+                "projection swallowed an expression Fault");
+        }
     }
 
     {
@@ -598,6 +842,24 @@ presentation_asset = {
             Check(result.items[index].subject.id == descending[index]
                 && result.items[index].value == MechanismValue(distances[index]),
                 "authored graph Query lost named/current distance or descending order");
+        if (graphQuery)
+        {
+            auto projected = graphQuery->binding;
+            projected.terminal = QueryTerminalKind::Expression;
+            AlgorithmSemanticExpression expression;
+            AlgorithmSemanticExpressionNode distance;
+            distance.kind = AlgorithmSemanticExpressionKind::GraphDistance;
+            distance.contextName = "route_node";
+            expression.nodes.push_back(std::move(distance));
+            expression.root = 0;
+            projected.expression = std::move(expression);
+            Check(ask(projected, aEntity, result) && result && result.items.size() == descending.size(),
+                "graph distance projection failed");
+            for (std::size_t index = 0; index < std::min(result.items.size(), descending.size()); ++index)
+                Check(result.items[index].subject.id == descending[index]
+                        && result.items[index].value == MechanismValue(distances[index]),
+                    "projection changed ordered graph identity or ancestor distance");
+        }
         auto ascendingSource = graphSource;
         ascendingSource.replace(ascendingSource.find("distance_desc"), std::string("distance_desc").size(), "distance_asc");
         PresentationAsset ascendingAsset;

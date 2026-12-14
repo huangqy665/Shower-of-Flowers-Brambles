@@ -11,6 +11,7 @@
 
 #include "native_semantic_binding.hpp"
 #include "authoring_parser.hpp"
+#include "native_event_dependencies.hpp"
 #include "mechanism_ids.hpp"
 #include "parser_registry.hpp"
 #include "source_buffer.hpp"
@@ -518,10 +519,7 @@ bool CheckNativeIdentityPredicates()
     parser::ParserRegistry parsers;
     if (!bindings) return false;
     auto allBindings = *bindings;
-    for (const auto* path : {"Dillen-Game/units/native/officers.dsource", "Dillen-Game/units/native/operations.dsource",
-        "Dillen-Game/diplomacy/native/offer_commands.dsource",
-        "Dillen-Game/diplomacy/native/pact_commands.dsource",
-        "Dillen-Game/diplomacy/native/treaty_actions.dsource"})
+    for (const auto* path : ::dillen::tests::NativeEventDependencies)
     {
         std::ifstream dependency(path, std::ios::binary);
         if (!dependency) return false;

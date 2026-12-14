@@ -45,7 +45,7 @@ using namespace dillen;
 
 const fs::path kColormap =
     "Dillen-Game/map/source/terrain/colormap_no_shadow.dds";
-constexpr std::size_t kCorpusDdsCount = 4147;
+constexpr std::size_t kCorpusDdsCount = 4148;
 
 int failures = 0;
 

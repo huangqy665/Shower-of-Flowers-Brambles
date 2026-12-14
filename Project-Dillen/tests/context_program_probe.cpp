@@ -2,10 +2,14 @@
 #include <iostream>
 #include <memory>
 #include <set>
+#include <string_view>
+#include <tuple>
 
 #include "context_program.hpp"
+#include "execution_profile.hpp"
 #include "initial_world_builder.hpp"
 #include "kernel_runtime.hpp"
+#include "parallel_block_history.hpp"
 #include "runtime_compiler.hpp"
 #include "ruleset_composition.hpp"
 #include "context_call.hpp"
@@ -186,8 +190,93 @@ bool CheckTypedInputs()
     return !runtime.PrepareContextCall(definition.id, arguments, 0, queued);
 }
 
+bool CheckRequiredPostcondition()
+{
+    ComponentSchema state;
+    state.canonicalName = "editor.assertions";
+    state.type = StableComponentTypeId(state.canonicalName);
+    state.version = 1;
+    MechanismFieldSchema field;
+    field.name = "quantity";
+    field.kind = MechanismValueKind::Integer;
+    field.defaultValue = MechanismValue(std::int64_t{0});
+    state.fields.push_back(field);
+    ContextProgramDefinition definition;
+    definition.canonicalName = "editor::assertions";
+    definition.id = StableContextProgramId(definition.canonicalName);
+    definition.subject.referenceType = StableEntityTypeId("editor.item").value;
+    definition.precondition.kind = AlgorithmSemanticPredicateKind::Literal;
+    definition.precondition.literal = true;
+    for (const bool accepted : {false, true})
+    {
+        ContextEntryDefinition entry;
+        entry.name = accepted ? "accept" : "reject";
+        entry.id = StableContextEntryId(definition.id, entry.name);
+        entry.effects.scope.root = AlgorithmSemanticScopeRootKind::Subject;
+        AlgorithmSemanticEffect write;
+        write.kind = AlgorithmSemanticEffectKind::SetComponentField;
+        write.component = state.type;
+        write.fieldName = "quantity";
+        write.operand.emplace();
+        write.operand->nodes.emplace_back();
+        write.operand->nodes.front().constant = MechanismValue(std::int64_t{7});
+        write.operand->root = 0;
+        entry.effects.effects.push_back(write);
+        AlgorithmSemanticEffectBlock assertion;
+        assertion.scope.root = AlgorithmSemanticScopeRootKind::Current;
+        assertion.requireTrigger = true;
+        assertion.trigger.emplace();
+        assertion.trigger->kind = AlgorithmSemanticPredicateKind::Literal;
+        assertion.trigger->literal = accepted;
+        entry.effects.blocks.push_back(std::move(assertion));
+        entry.effects.sequence = {{AlgorithmSemanticEffectBlock::StepKind::Effect, 0},
+            {AlgorithmSemanticEffectBlock::StepKind::Block, 0}};
+        definition.entries.push_back(std::move(entry));
+    }
+    ContextProgramRegistry programs;
+    if (programs.Register(definition) != ContextProgramRegisterResult::Added) return false;
+    programs.Freeze();
+    RulesetDefinition ruleset;
+    ruleset.canonicalName = "editor.assertions.root";
+    ruleset.id = StableRulesetId(ruleset.canonicalName);
+    ruleset.version = 1;
+    ruleset.requiredContextPrograms = {definition.id};
+    const auto entity = StableEntityDefinitionId(StableEntityTypeId("editor.item"), "editor.first");
+    ruleset.requiredEntityDefinitions = {entity};
+    FrozenRuntimeCatalog catalog;
+    RuntimeCompileReport report;
+    if (!Compile(ruleset, &programs, catalog, report, {}, &state)) return false;
+    world::AuthoritativeWorld world;
+    world::InitialWorldBuildReport initial;
+    if (!world::InitialWorldBuilder{}.Build(catalog, world, initial)) return false;
+    runtime::KernelRuntime runtime(world, catalog);
+    runtime::SemanticEffectArguments arguments;
+    arguments.subject = runtime::SemanticScopeSubject{AlgorithmSemanticScopeSubjectKind::Entity,
+        StableEntityTypeId("editor.item").value, StableEntityId(entity).value, {}};
+    const auto slot = catalog.ResolveComponentFieldSlot(state.type, 1, "quantity");
+    if (!slot) return false;
+    std::vector<std::uint8_t> before, after;
+    persistence::RuntimePersistenceService persistence;
+    if (!persistence.Save(runtime, before)) return false;
+    const auto revision = world.Revision();
+    const auto eventCount = runtime.Events().Size();
+    AlgorithmExecutionPolicy policy;
+    policy.instructionBudget = 500;
+    const auto rejected = runtime.ApplyContextProgram(definition.id, StableContextEntryId(definition.id, "reject"), arguments, 0, policy);
+    if (rejected.status != runtime::SemanticTransactionStatus::EffectsRejected || rejected.commit
+        || world.Revision() != revision || runtime.Events().Size() != eventCount
+        || !persistence.Save(runtime, after) || before != after
+        || *runtime.Query().Components().FindField(StableEntityId(entity), state.type, *slot) != MechanismValue(std::int64_t{0})) return false;
+    return runtime.ApplyContextProgram(definition.id, StableContextEntryId(definition.id, "accept"), arguments, 0, policy)
+        && *runtime.Query().Components().FindField(StableEntityId(entity), state.type, *slot) == MechanismValue(std::int64_t{7});
+}
+
 bool CheckParallelInputs()
 {
+    using History = runtime::ParallelBlockHistory;
+    if (History::WorthStarting(5, 64, 16) || History::WorthStarting(5, 100000, 16)
+        || !History::WorthStarting(200, 56, 16) || History::WorthContinuing(200, 16, 4000)
+        || !History::WorthContinuing(200, 16, 1800)) return false;
     constexpr std::size_t entityCount = 64;
     const auto entityType = StableEntityTypeId("editor.item");
     const auto firstEntity = StableEntityDefinitionId(entityType, "editor.first");
@@ -209,11 +298,30 @@ bool CheckParallelInputs()
     definition.subject.inputs.push_back(quantity);
     definition.precondition.kind = AlgorithmSemanticPredicateKind::Literal;
     definition.precondition.literal = true;
-    definition.entries.emplace_back();
-    auto& block = definition.entries.front().effects;
+    auto& independent = definition.entries.emplace_back();
+    independent.name = "independent";
+    const auto independentId = independent.id = StableContextEntryId(definition.id, independent.name);
+    auto& block = independent.effects;
     block.scope.root = AlgorithmSemanticScopeRootKind::EntityType;
     block.scope.queryType = entityType.value;
     block.minimumMatches = static_cast<std::uint32_t>(entityCount);
+    constexpr std::int64_t scanCount = 512;
+    auto& scan = block.trigger.emplace();
+    scan.kind = AlgorithmSemanticPredicateKind::Compare;
+    scan.compare = AlgorithmCompareOperator::Equal;
+    scan.left.root = scan.right.root = 0;
+    auto& count = scan.left.nodes.emplace_back();
+    count.kind = AlgorithmSemanticExpressionKind::Aggregate;
+    count.aggregate = std::make_shared<AlgorithmSemanticAggregate>();
+    count.aggregate->reducer = AlgorithmReduce::Count;
+    auto& scanScope = count.aggregate->scope;
+    scanScope.root = AlgorithmSemanticScopeRootKind::Collection;
+    auto& collection = scanScope.collection.emplace();
+    collection.root = 0;
+    collection.nodes.emplace_back().constant = MechanismValue(MechanismValue::List(scanCount, MechanismValue(true)));
+    scanScope.predicates.emplace_back().kind = AlgorithmSemanticPredicateKind::Literal;
+    scanScope.predicates.back().literal = true;
+    scan.right.nodes.emplace_back().constant = MechanismValue(scanCount);
     AlgorithmSemanticEffect write;
     write.kind = AlgorithmSemanticEffectKind::SetComponentField;
     write.component = state.type;
@@ -224,6 +332,43 @@ bool CheckParallelInputs()
     write.operand->nodes.front().kind = AlgorithmSemanticExpressionKind::InputParameter;
     write.operand->nodes.front().fieldName = quantity.name;
     block.effects.push_back(write);
+    ContextEntryDefinition accumulate;
+    accumulate.name = "accumulate";
+    accumulate.id = StableContextEntryId(definition.id, accumulate.name);
+    accumulate.effects.scope = block.scope;
+    accumulate.effects.trigger = block.trigger;
+    auto& subject = accumulate.effects.blocks.emplace_back();
+    subject.scope.root = AlgorithmSemanticScopeRootKind::Subject;
+    auto& increment = subject.effects.emplace_back(write);
+    auto& operand = *increment.operand;
+    operand.nodes.assign(4, AlgorithmSemanticExpressionNode{});
+    operand.nodes[0].kind = AlgorithmSemanticExpressionKind::ScopeValue;
+    operand.nodes[1].kind = AlgorithmSemanticExpressionKind::Field;
+    operand.nodes[1].target = 0;
+    operand.nodes[1].fieldKind = AlgorithmSemanticFieldKind::Component;
+    operand.nodes[1].component = state.type;
+    operand.nodes[1].fieldName = quantity.name;
+    operand.nodes[2].constant = MechanismValue(std::int64_t{1});
+    operand.nodes[3].kind = AlgorithmSemanticExpressionKind::Binary;
+    operand.nodes[3].binaryOperator = AlgorithmBinaryOperator::Add;
+    operand.nodes[3].left = 1;
+    operand.nodes[3].right = 2;
+    operand.root = 3;
+    const AlgorithmSourceSpan faultSpan{{954, 12, 2, 1}, {954, 20, 2, 9}};
+    subject.sourceSpan = increment.sourceSpan = faultSpan;
+    for (auto& node : operand.nodes) node.sourceSpan = faultSpan;
+    subject.requireTrigger = true;
+    auto& limit = subject.trigger.emplace();
+    limit.kind = AlgorithmSemanticPredicateKind::Compare;
+    limit.compare = AlgorithmCompareOperator::Less;
+    limit.sourceSpan = faultSpan;
+    limit.left = operand;
+    limit.left.nodes.resize(2);
+    limit.left.root = 1;
+    limit.right = *write.operand;
+    limit.right.nodes.front().sourceSpan = faultSpan;
+    const auto accumulateId = accumulate.id;
+    definition.entries.push_back(std::move(accumulate));
     ContextProgramRegistry programs;
     if (programs.Register(definition) != ContextProgramRegisterResult::Added) return false;
     programs.Freeze();
@@ -262,13 +407,24 @@ bool CheckParallelInputs()
     arguments.subject = runtime::SemanticScopeSubject{AlgorithmSemanticScopeSubjectKind::Entity,
         entityType.value, StableEntityId(firstEntity).value, {}};
     AlgorithmExecutionPolicy policy;
-    policy.instructionBudget = 100000;
+    policy.instructionBudget = 2000000;
     persistence::RuntimePersistenceService persistence;
+    std::uint64_t replays = 0, tail = 0, batches = 0;
+    const auto applyParallel = [&](std::optional<ContextEntryId> entry) {
+        runtime::ExecutionProfileSession trace([&](const runtime::ExecutionProfileRecord& record) {
+            if (record.begin) return;
+            const std::string_view stage(record.stage);
+            if (stage == "parallel_batch") ++batches;
+            if (stage == "parallel_chunks_replayed") replays += record.subject;
+            if (stage == "parallel_conflict_backoff") tail += record.subject;
+        });
+        return parallelRuntime.ApplyContextProgram(definition.id, entry, arguments, 0, policy);
+    };
     for (const auto amount : {12, 97})
     {
         arguments.inputs = {{quantity.name, MechanismValue(std::int64_t{amount})}};
-        const auto serial = serialRuntime.ApplyContextProgram(definition.id, {}, arguments, 0, policy);
-        const auto parallel = parallelRuntime.ApplyContextProgram(definition.id, {}, arguments, 0, policy);
+        const auto serial = serialRuntime.ApplyContextProgram(definition.id, independentId, arguments, 0, policy);
+        const auto parallel = applyParallel(independentId);
         if (!serial || !parallel || serial.status != parallel.status
             || serial.precondition.outcome != parallel.precondition.outcome
             || serial.budget.status != parallel.budget.status
@@ -289,6 +445,57 @@ bool CheckParallelInputs()
         std::vector<std::uint8_t> parallelSave;
         if (!persistence.Save(serialRuntime, serialSave) || !persistence.Save(parallelRuntime, parallelSave)
             || serialSave != parallelSave) return false;
+    }
+    if (!replays || tail) return false;
+    std::int64_t expected = 97;
+    arguments.inputs = {{quantity.name, MechanismValue(std::int64_t{1000})}};
+    std::uint32_t completeWork = 0;
+    for (const bool cold : {true, false})
+    {
+        replays = tail = 0;
+        const auto serial = serialRuntime.ApplyContextProgram(definition.id, accumulateId, arguments, 0, policy);
+        const auto parallel = applyParallel(accumulateId);
+        if (!serial || !parallel || serial.budget.instructionsConsumed != parallel.budget.instructionsConsumed
+            || serial.effects.commands.size() != entityCount || parallel.effects.commands.size() != entityCount
+            || (cold ? tail < entityCount / 2 || tail >= entityCount : tail || replays)) return false;
+        completeWork = static_cast<std::uint32_t>(serial.budget.instructionsConsumed);
+        for (std::size_t index = 0; index < entityCount; ++index)
+        {
+            const auto* left = std::get_if<ComponentSetFieldCommand>(&serial.effects.commands[index].payload);
+            const auto* right = std::get_if<ComponentSetFieldCommand>(&parallel.effects.commands[index].payload);
+            if (!left || !right || left->owner != StableEntityId(firstEntity) || right->owner != left->owner
+                || right->component != left->component || right->field != left->field
+                || left->value.Read() != MechanismValue(++expected) || right->value.Read() != left->value.Read())
+                return false;
+        }
+        std::vector<std::uint8_t> serialSave, parallelSave;
+        if (!persistence.Save(serialRuntime, serialSave) || !persistence.Save(parallelRuntime, parallelSave)
+            || serialSave != parallelSave) return false;
+    }
+    std::vector<std::uint8_t> before;
+    if (!persistence.Save(serialRuntime, before) || completeWork < 2) return false;
+    for (const std::size_t rejectAfter : {std::size_t{1}, entityCount / 2, entityCount})
+    {
+        const bool exhaustBudget = rejectAfter == entityCount;
+        const auto limitValue = exhaustBudget ? std::int64_t{1000} : expected + static_cast<std::int64_t>(rejectAfter);
+        arguments.inputs = {{quantity.name, MechanismValue(limitValue)}};
+        if (exhaustBudget) policy.instructionBudget = completeWork - 1;
+        tail = batches = 0;
+        const auto serial = serialRuntime.ApplyContextProgram(definition.id, accumulateId, arguments, 0, policy);
+        const auto parallel = applyParallel(accumulateId);
+        const auto location = [](const auto& point) { return std::tie(point.source, point.offset, point.line, point.column); };
+        if (serial.status != runtime::SemanticTransactionStatus::EffectsRejected || parallel.status != serial.status
+            || serial.commit || parallel.commit || (rejectAfter == 1 ? batches != 0 : tail == 0)
+            || serial.effects.status != parallel.effects.status
+            || (serial.effects.status == runtime::BytecodeTransactionStatus::InstructionBudgetExceeded) != exhaustBudget
+            || serial.budget.status != parallel.budget.status || serial.budget.instructionsConsumed != parallel.budget.instructionsConsumed
+            || serial.effects.message != parallel.effects.message || !serial.effects.commands.empty() || !parallel.effects.commands.empty()
+            || serial.effects.sourceSpan.begin.source != faultSpan.begin.source
+            || location(serial.effects.sourceSpan.begin) != location(parallel.effects.sourceSpan.begin)
+            || location(serial.effects.sourceSpan.end) != location(parallel.effects.sourceSpan.end)) return false;
+        std::vector<std::uint8_t> serialSave, parallelSave;
+        if (!persistence.Save(serialRuntime, serialSave) || !persistence.Save(parallelRuntime, parallelSave)
+            || serialSave != before || parallelSave != before) return false;
     }
     return true;
 }
@@ -437,7 +644,30 @@ bool CheckCallClosure()
     ruleset.requiredContextPrograms = {first.id};
     FrozenRuntimeCatalog rejected;
     RuntimeCompileReport missing;
-    return !Compile(ruleset, &programs, rejected, missing) && !missing.issues.empty() && !rejected.IsFrozen();
+    if (Compile(ruleset, &programs, rejected, missing) || missing.issues.empty() || rejected.IsFrozen()) return false;
+
+    auto independent = first;
+    independent.canonicalName = "editor::independent";
+    independent.id = StableContextProgramId(independent.canonicalName);
+    independent.entries.front().effects.effects.front().operand->nodes.front().constant = MechanismValue("independent");
+    first.reportUnavailable = true;
+    second.reportUnavailable = true;
+    second.entries.front().effects.effects.front().operand->nodes.front().constant = MechanismValue("missing");
+    ContextProgramRegistry partial;
+    if (partial.Register(first) != ContextProgramRegisterResult::Added
+        || partial.Register(second) != ContextProgramRegisterResult::Added
+        || partial.Register(independent) != ContextProgramRegisterResult::Added) return false;
+    partial.Freeze();
+    ruleset.requiredContextNamespaces = {"editor"};
+    if (Compile(ruleset, &partial, rejected, missing) || missing.issues.empty() || rejected.IsFrozen()) return false;
+    ruleset.requiredContextPrograms.clear();
+    FrozenRuntimeCatalog available;
+    if (!Compile(ruleset, &partial, available, report) || !report.Success()
+        || !report.unavailableContexts.count(first.id) || !report.unavailableContexts.count(second.id)
+        || available.FindContextProgram(first.id) || available.FindContextProgram(second.id)) return false;
+    const auto* retained = available.FindContextProgram(independent.id);
+    return retained && retained->entries.size() == 1
+        && retained->entries.front().transaction.catalogFingerprint == available.Fingerprint();
 }
 
 bool CheckNamespaceSelection()
@@ -1019,6 +1249,7 @@ int main()
         || world.Revision() != revision) return 17;
     if (!CheckCallClosure()) return 27;
     if (!CheckTypedInputs()) { std::cerr << "Typed Context inputs failed\n"; return 33; }
+    if (!CheckRequiredPostcondition()) { std::cerr << "Pure postcondition did not preserve atomic Context writes\n"; return 36; }
     if (!CheckParallelInputs()) { std::cerr << "Parallel Context inputs differ from serial execution\n"; return 34; }
     if (!CheckInputListBudget()) { std::cerr << "Context List inputs bypassed the precondition budget\n"; return 35; }
     if (!CheckNamespaceSelection()) return 28;

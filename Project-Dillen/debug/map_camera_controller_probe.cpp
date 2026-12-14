@@ -4,7 +4,7 @@
 #include <iostream>
 #include <string>
 
-#include "map_camera_controller.hpp"
+#include "map_camera.hpp"
 
 // Demo 0.8 -- the camera's input policy, headless.
 //

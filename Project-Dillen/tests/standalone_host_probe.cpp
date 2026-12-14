@@ -52,8 +52,13 @@ bool CheckDeclaredSession()
     if (host.Prepare("Project-Dillen/tests/fixtures/not_a_session.dsession", report)
         || !host.Session() || !host.Session()->IsReady()) return false;
     if (!host.Prepare("Project-Dillen/tests/fixtures/declared_clock_session.dsession", report)
-        || host.Select({}, report) || !host.Select(parser::NativeStateDate{2, 1, 2}, report)
-        || !host.Begin(report)) return fail();
+        || host.HasBegun() || host.SelectedDate() || host.Select({}, report)) return fail();
+    const auto* preparedAssets = &host.PresentationAssets();
+    if (!host.Select(parser::NativeStateDate{2, 1, 2}, report)) return fail();
+    const auto* originalPreview = host.Session();
+    if (!host.Select(parser::NativeStateDate{2, 1, 2}, report) || host.Session() != originalPreview
+        || &host.Session()->PresentationAssets() != preparedAssets || !host.SelectedDate()
+        || host.SelectedDate()->day != 2 || !host.Begin(report) || !host.HasBegun()) return fail();
     std::uint64_t completed = 0;
     if (!host.Advance(4, completed, message) || completed || host.Session()->World().Tick()) return false;
     host.SetPaused(false);

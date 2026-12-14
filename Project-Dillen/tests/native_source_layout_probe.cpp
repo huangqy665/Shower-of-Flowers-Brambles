@@ -50,6 +50,8 @@ bool AddGameLayers(FileCatalog& catalog)
         1, "events", game / "events", 0, {}, "events", {}
     }) && catalog.AddLayer({
         2, "decisions", game / "decisions", 0, {}, "decisions", {}
+    }) && catalog.AddLayer({
+        3, "flags", "Project-Dillen/tests/fixtures/native_flag_interactions", 0, {}, "", {}
     });
 }
 

@@ -13,6 +13,7 @@
 #include "native_interaction_panel.hpp"
 #include "standalone_session.hpp"
 #include "text_atlas.hpp"
+#include "assembly_acceptance.hpp"
 
 namespace {
 
@@ -198,6 +199,7 @@ bool CheckCorpus(host::StandaloneSession& session, const gui::GuiWindowRuntime& 
         {
             ++interactions;
             const auto& interaction = (*document)->interactions[index];
+            Check(interaction.identity != "20990001", "test event leaked into the game corpus");
             std::string message;
             if (!panel.Open(*document, index, PanelSpec(), arguments, message)) return false;
             const auto* options = panel.Data().FindList("event.options");
@@ -257,15 +259,21 @@ bool CheckCorpus(host::StandaloneSession& session, const gui::GuiWindowRuntime& 
             }
         }
     }
-    Check(interactions == 1257 && damaged == 5, "native Event corpus coverage changed");
+    Check(interactions == 1256 && damaged == 5, "native Event corpus coverage changed");
     Check(sawPicture && session.World().Revision() == revision, "corpus preview mutated authority or lost its picture");
     return true;
 }
 
 }
 
-int main()
+int main(int argumentCount, char** argumentsText)
 {
+    if (argumentCount == 5 && std::string_view(argumentsText[1]) == "--opening-initializer")
+        return dillen::tests::CheckOpeningInitializer(argumentsText[2], argumentsText[3], argumentsText[4]);
+    if (argumentCount == 2 && std::string_view(argumentsText[1]) == "--assembly")
+        return dillen::tests::CheckAssemblySession();
+    if (argumentCount == 2 && std::string_view(argumentsText[1]) == "--assembly-bind")
+        return dillen::tests::CheckAssemblySession(true);
     host::StandaloneSessionConfig config;
     config.sources = {
         {"country_contracts", "Dillen-Game/country/contracts", 0, {}, "", {}},
@@ -276,10 +284,10 @@ int main()
             {"PrideOfTheFleet.txt", "pride_of_the_fleet.dsource", "packages/fleet_events.dpackage"}},
         {"script_contracts", "Dillen-Game/common/contracts", 0, {}, "", {}},
         {"calendar_contracts", "Dillen-Game/common/static_contracts", 0, {}, "", {}},
-        {"global_flags", "Dillen-Game/events", 0, {}, "",
+        {"global_flags", "Project-Dillen/tests/fixtures/native_flag_interactions/events", 0, {}, "",
             {"NewCoreNativeEffectProbe.txt", "global_flags.dsource", "packages/global_flag_events.dpackage"}},
         {"fixture", "Project-Dillen/tests/fixtures/native_event_session", 0, {}, "", {}},
-        {"decisions", "Dillen-Game/decisions", 0, {}, "decisions",
+        {"decisions", "Project-Dillen/tests/fixtures/native_flag_interactions/decisions", 0, {}, "decisions",
             {"NewCoreNativeEffectProbe.txt", "global_flags.dsource", "native/packages/global_flag_decisions.dpackage"}},
         {"event_gui", "Dillen-Game/presentation/events", 0, {}, "", {}},
         {"native_interface", "Dillen-Game/presentation/interface", 0, {}, "",
@@ -547,6 +555,6 @@ int main()
     Check(!panel.Submit(captured, session.Runtime(), 0, policy)
         && session.World().Revision() == destroyedRevision, "GUI submission trusted eligibility cached before subject removal");
     if (failures) return 8;
-    std::cout << "Native interaction panel: passed (1257 Event previews, 248 declared pictures, real-font multiline text, scrolled choices, guarded GUI submission)\n";
+    std::cout << "Native interaction panel: passed (1256 Event previews, 248 declared pictures, real-font multiline text, scrolled choices, guarded GUI submission)\n";
     return 0;
 }

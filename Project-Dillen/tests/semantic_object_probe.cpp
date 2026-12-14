@@ -341,6 +341,16 @@ int main()
             {kernel::QuerySubjectKind::Entity, entity.value}, budget);
     };
     const auto querySum = queryExpression(aggregate("sum"));
+    const std::string firstStep = "{ seeded_step = { seed = 42 index = 0 spread = 1.0 round_scale = 1000 } }";
+    const auto firstSample = queryExpression(firstStep, 2048);
+    const auto lastSample = queryExpression("{ seeded_step = { seed = 42 index = 624 spread = 1.0 round_scale = 1000 } }", 2048);
+    const auto truncated = queryExpression("{ seeded_step = { seed = 42 index = 0 spread = 1.0 trunc_scale = 99 } }", 2048);
+    if (!firstSample || firstSample.items.size() != 1 || firstSample.items.front().value != Value(std::int64_t{-433})
+        || !lastSample || lastSample.items.size() != 1 || lastSample.items.front().value != Value(std::int64_t{193})
+        || !truncated || truncated.items.size() != 1 || truncated.items.front().value != Value(std::int64_t{-42})
+        || queryExpression(firstStep, 100).status != runtime::QueryEvaluationStatus::BudgetExceeded
+        || queryExpression("{ seeded_step = { seed = 42 index = -1 spread = 1.0 round_scale = 1 } }", 2048).status
+            != runtime::QueryEvaluationStatus::Fault) return 86;
     const auto maximum = queryExpression("{ floor = 922337203685477 }");
     if (!querySum || querySum.items.size() != 1 || querySum.items.front().value != Value(std::int64_t{6})
         || !maximum || maximum.items.front().value != Value(std::int64_t{922337203685477})

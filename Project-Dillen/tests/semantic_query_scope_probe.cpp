@@ -1901,6 +1901,101 @@ void CheckCollectAggregate(const FrozenRuntimeCatalog& catalog, runtime::KernelR
         Check(false, "collect aggregate did not parse/resolve");
         return;
     }
+    for (const auto& test : std::vector<std::pair<std::string, std::int64_t>>{
+        {"{ binary = { left = 9007199254740991 op = add right = 2 } }", 9007199254740993LL},
+        {"{ binary = { left = 140737488355327 op = mul right = 32768 } }", 4611686018427355136LL},
+        {"{ binary = { left = -9223372036854775808 op = mul right = 1 } }", INT64_MIN},
+        {"{ aggregate = { scope = { root = collection name = item collection = { integer_range = { begin = 0 end = 2 } } } reduce = sum value = 4503599627370497 } }", 9007199254740994LL},
+        {"{ aggregate = { scope = { root = subject where = { compare = { left = 9007199254740993 op = gt right = 9007199254740992 } } } reduce = count } }", 1}})
+    {
+        AlgorithmSemanticQueryExpression numeric;
+        Check(compile(test.first, numeric) && evaluate(numeric).value == MechanismValue(test.second),
+            "Integer arithmetic lost its full int64 range: " + test.first);
+    }
+    for (const auto& source : {
+        "{ binary = { left = 9223372036854775807 op = add right = 1 } }",
+        "{ binary = { left = -9223372036854775808 op = mul right = -1 } }",
+        "{ binary = { left = 9223372036854775807 op = mul right = 2 } }",
+        "{ aggregate = { scope = { root = collection name = item collection = { integer_range = { begin = 0 end = 2 } } } reduce = sum value = 9223372036854775807 } }"})
+    {
+        AlgorithmSemanticQueryExpression numeric;
+        Check(compile(source, numeric) && evaluate(numeric).status == runtime::SemanticExpressionStatus::Fault,
+            "Integer overflow was accepted");
+    }
+    const auto extremumSource = [](const std::string& items, const std::string& reducer,
+        const std::string& kind, const std::string& missingPolicy = "fault", const std::string& key = "value") {
+        return "{ aggregate = { scope = { root = collection name = item collection = { list = { "
+            + items + " } } } reduce = " + reducer + " missing = " + missingPolicy
+            + " value = { object_get = { object = { scope_value = item } key = " + key
+            + " value_kind = " + kind + " } } } }";
+    };
+    for (const std::string reducer : {"min", "max"})
+    {
+        const bool minimum = reducer == "min";
+        const std::string utf8 = "\xC3\xA9";
+        for (const auto& sample : std::vector<std::pair<std::string, std::string>>{
+            {R"(item = "path/z" item = "path/a" item = "path/z")", minimum ? "path/a" : "path/z"},
+            {R"(item = "path/a" item = "path/z")", minimum ? "path/a" : "path/z"},
+            {R"(item = "a" item = "aa")", minimum ? "a" : "aa"},
+            {R"(item = "" item = "a")", minimum ? "" : "a"},
+            {"item = \"z\" item = \"" + utf8 + "\"", minimum ? "z" : utf8}})
+        {
+            AlgorithmSemanticQueryExpression extremum;
+            const bool resolved = compile(extremumSource(sample.first, reducer, "string"), extremum);
+            Check(resolved, "String " + reducer + " aggregate did not parse/resolve");
+            if (!resolved) continue;
+            const auto result = evaluate(extremum);
+            Check(extremum.expression.nodes[extremum.expression.root].type.valueKind == MechanismValueKind::String
+                && result.status == runtime::SemanticExpressionStatus::Ok
+                && result.value == MechanismValue(sample.second),
+                "String " + reducer + " lost its type, source-order independence or unsigned UTF-8 byte order");
+        }
+        for (const std::string missingPolicy : {"fault", "skip"})
+        {
+            AlgorithmSemanticQueryExpression emptyExtremum;
+            const bool emptyResolved = compile(extremumSource("", reducer, "string", missingPolicy), emptyExtremum);
+            Check(emptyResolved, "empty String aggregate did not resolve");
+            if (!emptyResolved) continue;
+            const auto emptyResult = evaluate(emptyExtremum);
+            Check(emptyResult.status == runtime::SemanticExpressionStatus::Empty
+                && emptyResult.value.Kind() == MechanismValueKind::Null,
+                "empty String aggregate returned a fabricated empty String");
+            AlgorithmSemanticQueryExpression missingExtremum;
+            const bool missingResolved = compile(
+                extremumSource(R"(item = "path/a")", reducer, "string", missingPolicy, "absent"), missingExtremum);
+            Check(missingResolved, "missing String aggregate did not resolve");
+            if (!missingResolved) continue;
+            const auto missingResult = evaluate(missingExtremum);
+            Check(missingResult.status == (missingPolicy == "skip" ? runtime::SemanticExpressionStatus::Empty
+                : runtime::SemanticExpressionStatus::Fault) && missingResult.value.Kind() == MechanismValueKind::Null,
+                "String aggregate changed missing=skip/fault behavior");
+        }
+        for (const std::string kind : {"string", "integer"})
+            for (const auto* items : {R"(item = "path/a" item = 7)", R"(item = 7 item = "path/a")"})
+            {
+                AlgorithmSemanticQueryExpression mixedExtremum;
+                const bool mixedResolved = compile(extremumSource(items, reducer, kind, "skip"), mixedExtremum);
+                Check(mixedResolved, "mixed aggregate failed before runtime member validation");
+                if (!mixedResolved) continue;
+                const auto mixed = evaluate(mixedExtremum);
+                Check(mixed.status == runtime::SemanticExpressionStatus::Fault
+                    && mixed.value.Kind() == MechanismValueKind::Null,
+                    "aggregate coerced/skipped mixed String/numeric members or returned a partial extremum");
+            }
+        AlgorithmSemanticQueryExpression integerExtremum, decimalExtremum, invalidExtremum;
+        Check(compile(extremumSource("item = -9223372036854775808 item = 9223372036854775807",
+            reducer, "integer"), integerExtremum)
+            && evaluate(integerExtremum).value == MechanismValue(minimum ? INT64_MIN : INT64_MAX),
+            "String aggregate support changed full-range Integer min/max");
+        Check(compile(extremumSource("item = 1.5 item = -2.25", reducer, "decimal"), decimalExtremum)
+            && evaluate(decimalExtremum).value == MechanismValue(minimum ? -2.25 : 1.5),
+            "String aggregate support changed Decimal min/max");
+        Check(!compile(extremumSource("item = yes item = no", reducer, "boolean"), invalidExtremum),
+            "min/max incorrectly accepted Boolean values");
+    }
+    AlgorithmSemanticQueryExpression invalidStringSum;
+    Check(!compile(extremumSource(R"(item = "path/a")", "sum", "string"), invalidStringSum),
+        "String aggregate support incorrectly enabled String sum");
     MechanismValue::List expected;
     for (std::int64_t ordinal = 0; ordinal < 128; ++ordinal)
         expected.emplace_back(MechanismValue::Object{{"ordinal", MechanismValue(ordinal)}, {"marker", MechanismValue("kept")}});

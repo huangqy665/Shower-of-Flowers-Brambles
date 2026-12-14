@@ -21,7 +21,7 @@ int main()
     try
     {
         const std::filesystem::path root = "Dillen-Game/presentation";
-        const auto assetPath = root / "player_topbar/assets/flag.dasset";
+        const auto assetPath = root.parent_path() / "assembly/bindings/flag/assets/flag.dasset";
         std::ifstream input(assetPath, std::ios::binary);
         require(static_cast<bool>(input), "flag declaration missing");
         const std::string bytes{std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()};

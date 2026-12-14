@@ -13,6 +13,7 @@
 #include <utility>
 #include <vector>
 
+#include "declared_session.hpp"
 #include "mechanism_ids.hpp"
 #include "fixed_point.hpp"
 #include "package_content_digest.hpp"
@@ -20,6 +21,63 @@
 #include "runtime_persistence.hpp"
 
 namespace {
+
+bool CheckDeclaredOpening(const std::filesystem::path& directory, dillen::parser::NativeStateDate date,
+    const std::vector<std::uint8_t>& baseline)
+{
+    using namespace dillen;
+    const auto path = directory / "opening.dsession";
+    {
+        std::ofstream output(path);
+        output << R"(session = {
+            root = { name = sample.resource.root version = 1 }
+            source = { name = standalone_content path = content }
+            require_native_binding = yes retain_events = yes
+            preview_until = sample.resource.stage::checkpoint
+            clock = { entity_type = dillen.world.state entity = sample.resource.world component = dillen.world.clock version = 1
+                calendar = calendar origin_units = origin_units origin_tick = origin_tick initialized = initialized
+                units_per_day = units_per_day units_per_tick = units_per_tick month_lengths = month_lengths }
+        })";
+        if (!output) return false;
+    }
+    host::DeclaredSession session;
+    host::StandaloneSessionReport report;
+    if (!session.Prepare(path, report)) return false;
+    std::weak_ptr<bool> previewLifetime;
+    {
+        auto deferred = std::make_shared<bool>(false);
+        previewLifetime = deferred;
+        if (!session.Select(date, report, [deferred](const std::string& phase) {
+            if (phase == "initialization_deferred: sample.resource.stage::checkpoint") *deferred = true;
+        }) || !*deferred) return false;
+    }
+    if (!previewLifetime.expired() || session.HasBegun() || !session.Session()->HasDeferredInitialization()) return false;
+    const std::string program = "dillen.country.resource_initialization::initialize";
+    std::vector<std::string> phases;
+    const auto observe = [&](const std::string& phase) {
+        std::cout << "Declared Begin: " << phase << std::endl;
+        phases.push_back(phase);
+    };
+    std::vector<std::uint8_t> bytes;
+    std::string message;
+    if (!session.Begin(report, observe) || !session.HasBegun() || session.Session()->HasDeferredInitialization()
+        || phases.size() != 6 || phases[0].rfind("initialization_resumed: workers=", 0) != 0
+        || phases[1] != "initialize_program: " + program
+        || phases[2].rfind("initialize_program_complete: " + program + " subjects=1 ", 0) != 0
+        || phases[3] != "replay_history: " + program + " records=1" || phases[4] != "replay_history_complete: " + program
+        || phases[5] != "initialization_complete" || !session.Save(bytes, message) || bytes != baseline) return false;
+    phases.clear();
+    if (!session.Begin(report, observe) || !phases.empty()) return false;
+    if (!session.Select(date, report) || !session.Session()->Runtime().RunTick(1)
+        || session.Begin(report) || report.status != host::StandaloneSessionStatus::InitialWorldProgramFailed) return false;
+    if (session.Begin(report) || session.HasBegun())
+    {
+        std::cerr << "Begin accepted a discarded opening after a preview revision mismatch\n";
+        return false;
+    }
+    return session.Select(date, report) && session.Session()->HasDeferredInitialization()
+        && session.Begin(report) && session.Save(bytes, message) && bytes == baseline;
+}
 
 bool CheckResourceStockpileInitialization()
 {
@@ -90,7 +148,7 @@ bool CheckResourceStockpileInitialization()
             } }
         } }
     )";
-    for (const std::string code : {"a", "b", "c", "d"})
+    for (const std::string code : {"a", "b", "c", "d", "e", "f", "g", "h"})
         files["entities/country_" + code + ".dentity"] =
             "entity_definition = { name = sample.resource.country_" + code + " entity_type = dillen.country components = { "
             "component = { type = sample.resource.identity schema_version = 1 fields = { code = " + code + " } } "
@@ -181,7 +239,7 @@ bool CheckResourceStockpileInitialization()
     const FixtureDirectory fixture{temporary};
     for (const auto& file : files)
     {
-        const auto path = fixture.path / file.first;
+        const auto path = fixture.path / "content" / file.first;
         std::filesystem::create_directories(path.parent_path());
         std::ofstream output(path, std::ios::binary);
         output << file.second;
@@ -197,7 +255,7 @@ bool CheckResourceStockpileInitialization()
     std::vector<std::string> progressPhases;
     host::StandaloneSessionConfig config;
     config.progress = [&](const std::string& phase) { progressPhases.push_back(phase); };
-    config.contentRoot = fixture.path;
+    config.contentRoot = fixture.path / "content";
     config.rulesets.root = {kernel::StableRulesetId("sample.resource.root"), "sample.resource.root", 1};
     config.nativeStateDate = parser::NativeStateDate{1936, 1, 1};
     config.requireNativeSemanticBinding = true;
@@ -286,6 +344,7 @@ bool CheckResourceStockpileInitialization()
     persistence::RuntimePersistenceService persistence;
     std::vector<std::uint8_t> baseline, altered, restored, unchanged;
     if (!persistence.Save(session.Runtime(), baseline)) return false;
+    if (!CheckDeclaredOpening(fixture.path, *config.nativeStateDate, baseline)) return false;
     {
         host::StandaloneSession preview;
         if (preview.HasDeferredInitialization() || preview.FinishInitialization(report)) return false;
@@ -305,7 +364,7 @@ bool CheckResourceStockpileInitialization()
         options.pauseAfterInitialProgram = "sample.resource.stage::absent";
         if (!prepared || preview.StartPrepared(prepared, options, report) || preview.IsReady()
             || report.status != host::StandaloneSessionStatus::InvalidConfiguration) return false;
-        const auto historyFile = fixture.path / "history/countries/a.txt";
+        const auto historyFile = config.contentRoot / "history/countries/a.txt";
         const auto detachedHistory = fixture.path / "detached-history";
         std::filesystem::rename(historyFile, detachedHistory);
         options.pauseAfterInitialProgram = "dillen.country.resource_initialization::initialize";
@@ -866,8 +925,7 @@ int main()
             incrementTransaction, arguments, 0, policy);
         if (!incremented || incremented.effects.commands.size() != 3
             || *readCount() != kernel::MechanismValue(std::int64_t{14})) return 26;
-        const auto beforeOverflow = std::numeric_limits<std::int64_t>::max()
-            / kernel::kDecimalInternalScale - 4;
+        const auto beforeOverflow = std::numeric_limits<std::int64_t>::max() - 4;
         if (!setCount(beforeOverflow)) return 27;
         const auto overflowRevision = session.World().Revision();
         const auto overflowed = session.Runtime().ApplySemanticTransaction(

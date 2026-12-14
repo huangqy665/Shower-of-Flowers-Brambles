@@ -257,8 +257,10 @@ guiTypes = {
     router.ProcessTextEditing(widgets, state, {}, 0, 0);
     Check(text() == "A" + chinese + "B" && router.FocusedText(state)->Preedit().empty(),
         "empty composition notification changed text");
-    Check(key(gui::GuiKey::Enter).submitted && !key(gui::GuiKey::Enter, false, true).submitted,
-        "Enter submission is missing or repeats");
+    const auto submission = key(gui::GuiKey::Enter);
+    Check(submission.consumed && submission.submitted && submission.widgetKey == state.focusedKey
+        && submission.text == "A" + chinese + "B" && !key(gui::GuiKey::Enter, false, true).submitted,
+        "Enter lost the focused UTF-8 draft or submitted more than once");
     Check(!router.ProcessKey(widgets, state, {gui::GuiKey::Left, false, true}).consumed,
         "unsupported modified key was swallowed");
 
@@ -516,6 +518,8 @@ int main()
             router.ProcessPress(widgets, state, kSliderX, kSliderY);
         Check(Has(pressed, "press_slider"),
             "pressing the slider produced " + Names(pressed));
+        Check(!Has(pressed, "drag_move") && !Has(pressed, "drag_start"),
+            "pressing the slider emitted a drag phase before movement");
         Check(!state.dragging,
             "pressing alone started a drag -- a drag begins on the first move");
 

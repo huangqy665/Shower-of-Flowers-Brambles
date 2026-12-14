@@ -4,6 +4,15 @@ entity_definition = {
     components = {
         component = { type = dillen.diplomacy.threat_origin schema_version = 1 fields = { seat = 630 } }
         component = { type = dillen.country.political_values schema_version = 1 fields = { values = { object = { neutrality = 50.0 national_unity = 60.0 } } } }
+        component = {
+            type = dillen.country.modifier_inputs schema_version = 1
+            fields = {
+                law_sources = { object = { sample_law = { reference = { type = dillen.law.definition name = sample.event.unity_law } } } }
+                minister_sources = { object = { sample_minister = { reference = { type = dillen.minister_type.definition name = sample.event.unity_minister } } } }
+                event_sources = { object = { sample_modifier = { reference = { type = dillen.event_modifier.definition name = sample.event.unity_modifier } } } }
+            }
+        }
+        component = { type = dillen.country.strategic schema_version = 1 }
         component = { type = dillen.country.stockpiles schema_version = 1 fields = { amounts = { object = { energy = 5.5 } } } }
         component = {
             type = dillen.country.lifecycle

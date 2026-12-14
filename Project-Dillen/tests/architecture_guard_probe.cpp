@@ -29,6 +29,7 @@ struct Module
     std::string relRoot;              // relative to Project-Dillen
     std::set<std::string> mayInclude; // module names this one is allowed to reach
     std::vector<std::string> includeSubdirectories = {};
+    std::vector<std::string> additionalRoots = {};
 };
 
 const std::vector<Module>& Modules()
@@ -51,8 +52,10 @@ const std::vector<Module>& Modules()
         {"parser", "hash_register", "source", "syntax"}},{"connector", "src/parser/connector",
         {"parser", "frontend", "kernel","presentation_contract", "source", "syntax"}},
         {"map_adapter", "src/map", {"kernel", "syntax"}},
+        {"desktop", "lib/desktop", {"presentation", "presentation_gui", "presentation_gl", "presentation_contract",
+         "interaction_adapter", "host", "frontend", "runtime", "world", "kernel", "map_adapter", "source"}},
         {"interaction_adapter", "lib/interaction",
-        {"parser", "frontend", "runtime", "kernel", "host", "presentation_gui", "presentation_contract","source", "syntax"}},
+        {"hash_register", "parser", "frontend", "runtime", "kernel", "host", "presentation_gui", "presentation_contract","source", "syntax"}},
         // Presentation reads the authoritative layers; the authoritative
         // modules never include its implementation headers. The GL backend
         // may include Presentation, as declared explicitly below. These
@@ -60,7 +63,8 @@ const std::vector<Module>& Modules()
         {"presentation", "lib/presentation",
          {"hash_register", "kernel", "presentation_contract", "world",
           "runtime", "presentation_gui", "source", "map_adapter"},
-         {"asset", "geometry", "interaction"}},
+         {"asset", "interaction"},
+         {"lib/map/asset", "lib/map/geometry", "lib/map/interaction"}},
         // The GUI interpreter reaches only the shared structured-text syntax
         // frontend, never simulation or presentation runtime state.
         //
@@ -70,7 +74,7 @@ const std::vector<Module>& Modules()
         {"presentation_gui", "lib/presentation/gui", {"syntax"}},
         // The GL backend. It may reach the rest of presentation and the
         // authoritative layers below it; nothing may reach it. Listed even
-        // though it is only built with DILLEN_BUILD_MAP_RENDERER, because the
+        // though it is only built with DILLEN_BUILD_LEGACY_GL_HELPERS, because the
         // guard walks the source tree rather than the build graph -- the files
         // are there either way, and so is the rule.
         // The GL backend may now also reach the GUI interpreter's own target
@@ -81,10 +85,32 @@ const std::vector<Module>& Modules()
         // than letting both sides link each other.
         {"presentation_gl",
          "lib/presentation/gl",
-         {"kernel", "world", "runtime", "presentation", "presentation_gui", "source"}},
+         {"kernel", "world", "runtime", "presentation", "presentation_gui", "source"},
+         {}, {"lib/map/gl"}},
        {"host", "src/host",{"kernel", "world", "runtime", "persistence","parser", "frontend", "connector", "source"}},
     };
     return modules;
+}
+
+struct ModuleRoot
+{
+    const Module& module;
+    std::string path;
+};
+
+const std::vector<ModuleRoot>& ModuleRoots()
+{
+    static const auto roots = [] {
+        std::vector<ModuleRoot> result;
+        for (const Module& module : Modules())
+        {
+            result.push_back({module, module.relRoot});
+            for (const auto& root : module.additionalRoots)
+                result.push_back({module, root});
+        }
+        return result;
+    }();
+    return roots;
 }
 
 std::string LowerCopy(std::string text)
@@ -149,17 +175,17 @@ const Module* OwningModule(const fs::path& project, const fs::path& path)
 {
     const std::string relative = path.lexically_normal()
         .lexically_relative(project.lexically_normal()).generic_string();
-    const Module* owner = nullptr;
-    for (const Module& module : Modules())
+    const ModuleRoot* owner = nullptr;
+    for (const ModuleRoot& root : ModuleRoots())
     {
-        const std::string prefix = module.relRoot + "/";
+        const std::string prefix = root.path + "/";
         if (relative.compare(0, prefix.size(), prefix) == 0
-            && (owner == nullptr || module.relRoot.size() > owner->relRoot.size()))
+            && (owner == nullptr || root.path.size() > owner->path.size()))
         {
-            owner = &module;
+            owner = &root;
         }
     }
-    return owner;
+    return owner ? &owner->module : nullptr;
 }
 
 bool MayInclude(const Module& origin, const Module& target)
@@ -197,12 +223,13 @@ std::set<fs::path> ResolveIncludePaths(
     const Module* originModule = OwningModule(project, origin);
     std::set<fs::path> visible;
     std::set<fs::path> other;
-    for (const Module& module : Modules())
+    for (const auto& [module, rootPath] : ModuleRoots())
     {
-        std::vector<fs::path> roots{project / module.relRoot};
-        for (const auto& subdirectory : module.includeSubdirectories)
+        std::vector<fs::path> roots{project / rootPath};
+        if (rootPath == module.relRoot)
         {
-            roots.push_back(project / module.relRoot / subdirectory);
+            for (const auto& subdirectory : module.includeSubdirectories)
+                roots.push_back(project / rootPath / subdirectory);
         }
         auto& candidates = originModule != nullptr && MayInclude(*originModule, module)
             ? visible : other;
@@ -230,8 +257,12 @@ bool CheckGuardRules(const fs::path& project)
     }
     const Module* kernel = OwningModule(project, project / "src/kernel/detail/future.inl");
     const Module* gui = OwningModule(project, project / "lib/presentation/gui/future.hpp");
+    const Module* desktop = OwningModule(project, project / "lib/desktop/future.hpp");
+    const Module* host = OwningModule(project, project / "src/host/future.hpp");
     if (kernel == nullptr || kernel->name != "kernel"
         || gui == nullptr || gui->name != "presentation_gui"
+        || !desktop || !host || !MayInclude(*desktop, *host) || MayInclude(*host, *desktop)
+        || MayInclude(*kernel, *desktop) || MayInclude(*gui, *desktop)
         || OwningModule(project, project / "src/kernel_extra/future.hpp") != nullptr
         || OwningModule(project, project / "Launcher/future.hpp") != nullptr
         || OwningModule(project, project / "lib/SDL/include/future.h") != nullptr
@@ -308,12 +339,11 @@ bool CheckGuardRules(const fs::path& project)
     }
     const auto sourcePaths = ResolveIncludePaths(project, origin, "../source/source_provenance.hpp", true);
     const auto localPaths = ResolveIncludePaths(project, origin, "./source_lock.hpp", true);
-    const auto presentationPaths = ResolveIncludePaths(project,
-        project / "lib/presentation/geometry/province_centroids.cpp", "map_index_raster.hpp", true);
-    const auto relativePaths = ResolveIncludePaths(project,
-        project / "lib/presentation/geometry/province_centroids.cpp", "../asset/map_index_raster.hpp", true);
+    const auto centroids = project / "lib/map/geometry/province_centroids.hpp";
+    const auto presentationPaths = ResolveIncludePaths(project, centroids, "map_index_raster.hpp", true);
+    const auto relativePaths = ResolveIncludePaths(project, centroids, "../asset/map_index_raster.hpp", true);
     const auto adapterPaths = ResolveIncludePaths(project,
-        project / "lib/presentation/geometry/province_centroids.cpp", "raster_province_centroids.hpp", true);
+        project / "lib/map/geometry/province_centroids.cpp", "raster_province_centroids.hpp", true);
     if (sourcePaths.size() != 1 || localPaths.size() != 1
         || presentationPaths.size() != 1 || relativePaths != presentationPaths
         || adapterPaths.size() != 1) return false;
@@ -321,10 +351,16 @@ bool CheckGuardRules(const fs::path& project)
     const Module* local = OwningModule(project, *localPaths.begin());
     const Module* presentation = OwningModule(project, *presentationPaths.begin());
     const Module* adapter = OwningModule(project, *adapterPaths.begin());
+    const Module* gl = OwningModule(project, project / "lib/map/gl/gpu_picking_gl.hpp");
     return source != nullptr && MayInclude(*kernel, *source)
         && local == kernel && MayInclude(*kernel, *local)
         && presentation != nullptr && adapter != nullptr
         && presentation->name == "presentation" && adapter->name == "map_adapter"
+        && OwningModule(project, centroids) == presentation
+        && OwningModule(project, project / "lib/map/interaction/gpu_picking.hpp") == presentation
+        && gl != nullptr && gl->name == "presentation_gl"
+        && MayInclude(*gl, *presentation) && !MayInclude(*presentation, *gl)
+        && !MayInclude(*gui, *presentation) && !MayInclude(*kernel, *presentation)
         && MayInclude(*presentation, *adapter) && !MayInclude(*adapter, *presentation)
         && !MayInclude(*kernel, *adapter) && !MayInclude(*gui, *adapter)
         && ResolveIncludePaths(project, origin, "missing_boundary_guard_header.hpp", true).empty()
@@ -375,9 +411,9 @@ int main()
         }
     }
     std::size_t scannedHeaders = 0;
-    for (const Module& module : Modules())
+    for (const auto& [module, rootPath] : ModuleRoots())
     {
-        const fs::path dir = project / module.relRoot;
+        const fs::path dir = project / rootPath;
         if (!fs::is_directory(dir))
         {
             std::cerr << "architecture guard probe: missing module directory "
@@ -400,9 +436,9 @@ int main()
     std::vector<std::string> warnings;
     std::size_t scannedFiles = 0;
 
-    for (const Module& module : Modules())
+    for (const auto& [module, rootPath] : ModuleRoots())
     {
-        const fs::path dir = project / module.relRoot;
+        const fs::path dir = project / rootPath;
         for (const auto& entry : fs::recursive_directory_iterator(dir))
         {
             if (!entry.is_regular_file() || !IsBuildableSource(entry.path())

@@ -12,6 +12,7 @@
 #include "semantic_algorithm_executor.hpp"
 #include "standalone_session.hpp"
 #include "authoring_parser.hpp"
+#include "native_event_dependencies.hpp"
 
 namespace {
 
@@ -551,10 +552,7 @@ bool CheckNativeConditions(host::StandaloneSession& session, const runtime::Sema
     parser::ParserRegistry parsers;
     if (!bindings) return false;
     auto allBindings = *bindings;
-    for (const auto* path : {"Dillen-Game/units/native/officers.dsource", "Dillen-Game/units/native/operations.dsource",
-        "Dillen-Game/diplomacy/native/offer_commands.dsource",
-        "Dillen-Game/diplomacy/native/pact_commands.dsource",
-        "Dillen-Game/diplomacy/native/treaty_actions.dsource"})
+    for (const auto* path : ::dillen::tests::NativeEventDependencies)
     {
         std::ifstream dependency(path, std::ios::binary);
         if (!dependency) return false;
@@ -964,13 +962,17 @@ bool CheckNativeConditions(host::StandaloneSession& session, const runtime::Sema
         || evaluate(predicate, subject, roles).outcome != Outcome::Match
         || !persistence.Load(session.Runtime(), saved)) return fail("named area Effects preserve membership, overlap, limit and empty selection");
     if (!applyCore("630 = { secede_province = JAP } any_owned = { JAP = { dissent = 1 } }", true)
+        || !compile("country_event", "dissent >= 11 dissent < 12 owns = 630 controls = 634 not = { owns = 634 }", predicate)
+        || evaluate(predicate, subject, roles).outcome != Outcome::Match
+        || !persistence.Load(session.Runtime(), saved)) return fail("any_owned must exclude provinces controlled but not owned");
+    if (!applyCore("630 = { secede_province = JAP } any_owned_province = { JAP = { dissent = 1 } }", true)
         || !compile("country_event", "dissent >= 12 dissent < 13", predicate)
         || evaluate(predicate, subject, roles).outcome != Outcome::Match
         || !applyCore("any_owned_province = { secede_province = CHC }", true)
         || !compile("province_event", "controlled_by = CHC owned_by = CHC 634 = { controlled_by = CHC owned_by = CHC }", predicate)
         || evaluate(predicate, province, roles).outcome != Outcome::Match
         || !persistence.Load(session.Runtime(), saved)) return fail("owned union deduplicates and snapshots members across ownership mutation");
-    if (!applyCore("any_owned = { add_core = JAP secede_province = ZZZ }", false)
+    if (!applyCore("any_owned_province = { add_core = JAP secede_province = ZZZ }", false)
         || !compile("country_event", "not = { is_core = 630 } not = { is_core = 634 }", predicate)
         || evaluate(predicate, subject, roles).outcome != Outcome::Match
         || !persistence.Load(session.Runtime(), saved)) return fail("batch Effect rollback");
@@ -1073,13 +1075,13 @@ int main()
             {"PrideOfTheFleet.txt", "pride_of_the_fleet.dsource", "packages/fleet_events.dpackage"}},
         {"script_contracts", "Dillen-Game/common/contracts", 0, {}, "", {}},
         {"calendar_contracts", "Dillen-Game/common/static_contracts", 0, {}, "", {}},
-        {"global_flags", "Dillen-Game/events", 0, {}, "",
+        {"global_flags", "Project-Dillen/tests/fixtures/native_flag_interactions/events", 0, {}, "",
             {"NewCoreNativeEffectProbe.txt", "global_flags.dsource", "packages/global_flag_events.dpackage"}},
         {"fixture", "Project-Dillen/tests/fixtures/native_event_session", 0, {}, "", {}},
         {"map_contracts", "Dillen-Game/map/contracts", 0, {}, "", {}},
         {"area_contracts", "Dillen-Game/map/area_contracts", 0, {}, "", {}},
         {"diplomacy_contracts", "Dillen-Game/diplomacy/contracts", 0, {}, "", {}},
-        {"decisions", "Dillen-Game/decisions", 0, {}, "decisions",
+        {"decisions", "Project-Dillen/tests/fixtures/native_flag_interactions/decisions", 0, {}, "decisions",
             {"NewCoreNativeEffectProbe.txt", "global_flags.dsource", "native/packages/global_flag_decisions.dpackage"}}
     };
     config.requireNativeSemanticBinding = true;

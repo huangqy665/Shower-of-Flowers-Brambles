@@ -78,12 +78,14 @@ AlgorithmSemanticExpression Constant(MechanismValue value)
 
 AlgorithmSemanticExpression CurrentComponentField(
     ComponentTypeId component,
-    std::string field
+    std::string field,
+    std::string context = {}
 )
 {
     AlgorithmSemanticExpression expression;
     AlgorithmSemanticExpressionNode subject;
     subject.kind = AlgorithmSemanticExpressionKind::ScopeValue;
+    subject.contextName = std::move(context);
     expression.nodes.push_back(std::move(subject));
     AlgorithmSemanticExpressionNode read;
     read.kind = AlgorithmSemanticExpressionKind::Field;
@@ -93,6 +95,21 @@ AlgorithmSemanticExpression CurrentComponentField(
     read.fieldName = std::move(field);
     expression.nodes.push_back(std::move(read));
     expression.root = 1;
+    return expression;
+}
+
+AlgorithmSemanticExpression ProjectedRank(ComponentTypeId profile)
+{
+    auto expression = CurrentComponentField(profile, "rank", "ancestor");
+    auto current = CurrentComponentField(profile, "rank");
+    current.nodes[1].target = 2;
+    expression.nodes.insert(expression.nodes.end(), current.nodes.begin(), current.nodes.end());
+    AlgorithmSemanticExpressionNode sum;
+    sum.kind = AlgorithmSemanticExpressionKind::Binary;
+    sum.left = 1;
+    sum.right = 3;
+    expression.nodes.push_back(std::move(sum));
+    expression.root = 4;
     return expression;
 }
 
@@ -188,6 +205,7 @@ int main()
 {
     const EntityTypeId nodeType =
         StableEntityTypeId("dillen.test.scope_binding_node");
+    const EntityTypeId otherType = StableEntityTypeId("dillen.test.scope_binding_other");
     const ComponentTypeId profileType =
         StableComponentTypeId("dillen.test.scope_binding_profile");
     const RelationTypeId linkType =
@@ -215,12 +233,13 @@ int main()
     EntityDefinition b = MakeEntity(nodeType, profileType, "dillen.test.b", 2);
     EntityDefinition c = MakeEntity(nodeType, profileType, "dillen.test.c", 3);
     EntityDefinition d = MakeEntity(nodeType, profileType, "dillen.test.d", 4);
+    EntityDefinition other = MakeEntity(otherType, profileType, "dillen.test.other", 9);
     const EntityDefinitionId aDefinition = a.id;
     const EntityDefinitionId bDefinition = b.id;
     const EntityDefinitionId cDefinition = c.id;
     const EntityDefinitionId dDefinition = d.id;
     EntityDefinitionRegistry entities;
-    for (EntityDefinition* entity : {&a, &b, &c, &d})
+    for (EntityDefinition* entity : {&a, &b, &c, &d, &other})
     {
         if (entities.Declare(*entity, componentSchemas)
             != EntityDefinitionDeclareResult::Added)
@@ -293,7 +312,7 @@ int main()
     ruleset.requiredComponents.push_back({profileType, 1});
     ruleset.requiredRelations.push_back({linkType, 1});
     ruleset.requiredEntityDefinitions = {
-        aDefinition, bDefinition, cDefinition, dDefinition};
+        aDefinition, bDefinition, cDefinition, dDefinition, other.id};
     ruleset.requiredRelationDefinitions = relationIds;
 
     PackageManifestRegistry manifests;
@@ -362,6 +381,65 @@ int main()
         return runtime::EvaluateQueryBinding(
             binding, kernelRuntime.Query(), catalog, value, budget);
     };
+
+    {
+        QueryBindingDefinition definition;
+        definition.subject = QuerySubjectKind::Entity;
+        definition.subjectEntityType = nodeType;
+        definition.terminal = QueryTerminalKind::Expression;
+        definition.expression = CurrentComponentField(profileType, "rank");
+        definition.declaration = {{1, 0, 1, 1}, {1, 1, 1, 2}};
+        CompiledQueryBinding typed;
+        std::string message;
+        const bool compiled = CompileQueryBinding(definition, catalog, typed, message);
+        Check(compiled, "typed Entity subject did not compile: " + message);
+        if (compiled)
+        {
+            Check(typed.subjectEntityType == nodeType && typed.expression
+                && !typed.expression->expression.nodes.empty()
+                && typed.expression->expression.nodes.front().type.referenceType == nodeType.value,
+                "subject Entity type was not retained or passed to the expression resolver");
+            const auto result = evaluate(typed, aEntity);
+            Check(result && Ranks(result) == std::vector<std::int64_t>{1}, "typed root expression did not read its Entity field");
+            const auto wrongType = evaluate(typed, StableEntityId(other.id));
+            Check(wrongType.status == runtime::QueryEvaluationStatus::Fault && wrongType.items.empty()
+                && wrongType.span.begin.line == 1, "an existing Entity with the wrong type passed the subject contract");
+            runtime::AlgorithmExecutionBudget budget(policy);
+            const auto wrongKind = runtime::EvaluateQueryBinding(typed, kernelRuntime.Query(), catalog,
+                {QuerySubjectKind::Relation, aEntity.value}, budget);
+            Check(wrongKind.status == runtime::QueryEvaluationStatus::Fault && wrongKind.items.empty(),
+                "typed subject accepted the wrong runtime subject kind");
+        }
+        for (const auto kind : {QuerySubjectKind::World, QuerySubjectKind::Relation,
+            QuerySubjectKind::MechanismInstance, QuerySubjectKind::StaticDefinition})
+        {
+            auto invalid = definition;
+            invalid.subject = kind;
+            Check(!CompileQueryBinding(invalid, catalog, typed, message), "subject_type compiled on a non-Entity subject");
+        }
+        for (const auto type : {EntityTypeId{}, StableEntityTypeId("dillen.test.unknown_subject_type")})
+        {
+            auto invalid = definition;
+            invalid.subjectEntityType = type;
+            Check(!CompileQueryBinding(invalid, catalog, typed, message), "zero or unknown Entity subject type compiled without a prototype");
+        }
+        for (const auto missing : {QueryMissingPolicy::Skip, QueryMissingPolicy::Empty, QueryMissingPolicy::Fault})
+        {
+            definition.missing = missing;
+            if (!CompileQueryBinding(definition, catalog, typed, message))
+            { Check(false, "typed missing-policy Query did not compile: " + message); continue; }
+            const auto expected = missing == QueryMissingPolicy::Skip ? runtime::QueryEvaluationStatus::Missing
+                : missing == QueryMissingPolicy::Empty ? runtime::QueryEvaluationStatus::Empty : runtime::QueryEvaluationStatus::Fault;
+            for (const auto identity : {EntityId{}, StableEntityId(StableEntityDefinitionId(nodeType, "dillen.test.absent_subject"))})
+            {
+                const auto absent = evaluate(typed, identity);
+                Check(absent.status == expected && absent.items.empty() && absent.span.begin.line == 1,
+                    "typed absent Entity ignored the declared missing policy or lost its diagnostic span");
+            }
+            Check(evaluate(typed, StableEntityId(other.id)).status == runtime::QueryEvaluationStatus::Fault,
+                "wrong Entity type was treated as Missing/Empty instead of Fault");
+        }
+    }
 
     // --- many values through one hop ---------------------------------------
     CompiledQueryBinding neighbours;
@@ -487,6 +565,135 @@ int main()
         Check(Ranks(result) == std::vector<std::int64_t>({4}),
             "two nested Scope hops read " + Join(Ranks(result))
                 + ", expected {4}");
+    }
+
+    {
+        QueryBindingDefinition definition;
+        definition.cardinality = QueryCardinality::Many;
+        definition.terminal = QueryTerminalKind::Expression;
+        AlgorithmSemanticScope ancestor;
+        ancestor.root = AlgorithmSemanticScopeRootKind::Subject;
+        ancestor.name = "ancestor";
+        auto leaf = Neighbours(linkType);
+        leaf.root = AlgorithmSemanticScopeRootKind::Current;
+        definition.scopes = {ancestor, leaf};
+        definition.expression = ProjectedRank(profileType);
+        CompiledQueryBinding projected;
+        std::string why;
+        Check(CompileQueryBinding(definition, catalog, projected, why),
+            "Scope expression did not compile: " + why);
+        const auto fromA = evaluate(projected, aEntity);
+        const auto fromB = evaluate(projected, bEntity);
+        const auto fromD = evaluate(projected, dEntity);
+        Check(fromA && Ranks(fromA) == std::vector<std::int64_t>{3, 4}
+                && fromB && Ranks(fromB) == std::vector<std::int64_t>{6}
+                && fromD.status == runtime::QueryEvaluationStatus::Empty,
+            "projection did not read the current member and its bound ancestor");
+        const auto selected = evaluate(neighbours, aEntity);
+        Check(fromA.items.size() == selected.items.size() && fromA.visited == 2,
+            "projection lost selected members or visited count");
+        for (std::size_t index = 0; index < std::min(fromA.items.size(), selected.items.size()); ++index)
+            Check(fromA.items[index].subject.id == selected.items[index].subject.id,
+                "projection changed Scope identity or order");
+        Check(Ranks(evaluate(projected, aEntity)) == Ranks(fromA),
+            "reusing a compiled projection leaked another subject's frames");
+
+        auto invalid = definition;
+        invalid.expression->nodes[0].contextName = "unbound";
+        CompiledQueryBinding rejected;
+        Check(!CompileQueryBinding(invalid, catalog, rejected, why),
+            "projection accepted an unbound ancestor");
+
+        AlgorithmExecutionPolicy measuredPolicy;
+        measuredPolicy.instructionBudget = 1u << 20;
+        runtime::AlgorithmExecutionBudget measured(measuredPolicy);
+        const auto measuredResult = runtime::EvaluateQueryBinding(projected,
+            kernelRuntime.Query(), catalog, {QuerySubjectKind::Entity, aEntity.value}, measured);
+        Check(measuredResult && measured.Report().instructionsConsumed > 1,
+            "projection did not charge its shared budget");
+        measuredPolicy.instructionBudget = static_cast<std::uint32_t>(measured.Report().instructionsConsumed - 1);
+        runtime::AlgorithmExecutionBudget shortBudget(measuredPolicy);
+        const auto exhausted = runtime::EvaluateQueryBinding(projected,
+            kernelRuntime.Query(), catalog, {QuerySubjectKind::Entity, aEntity.value}, shortBudget);
+        Check(exhausted.status == runtime::QueryEvaluationStatus::BudgetExceeded
+                && exhausted.items.empty(),
+            "Scope selection and projection did not share one budget");
+
+        definition.expression = Constant(MechanismValue(std::int64_t{7}));
+        Check(CompileQueryBinding(definition, catalog, projected, why),
+            "constant projection did not compile: " + why);
+        Check(Ranks(evaluate(projected, aEntity)) == std::vector<std::int64_t>{7, 7},
+            "equal projected values collapsed distinct subjects");
+        projected.cardinality = QueryCardinality::ExactlyOne;
+        Check(evaluate(projected, aEntity).status == runtime::QueryEvaluationStatus::Fault,
+            "projection ignored the Query cardinality contract");
+
+        definition.scopes[0] = Neighbours(linkType);
+        definition.scopes[0].name = "ancestor";
+        definition.scopes[1].root = AlgorithmSemanticScopeRootKind::Subject;
+        definition.expression = ProjectedRank(profileType);
+        Check(CompileQueryBinding(definition, catalog, projected, why),
+            "overlapping projection did not compile: " + why);
+        const auto deduplicated = evaluate(projected, aEntity);
+        Check(deduplicated && deduplicated.items.size() == selected.items.size(),
+            "projection failed to deduplicate overlapping reference Scopes");
+        if (!selected.items.empty())
+        {
+            const auto firstRank = std::get<std::int64_t>(selected.items.front().value.data);
+            for (std::size_t index = 0; index < std::min(deduplicated.items.size(), selected.items.size()); ++index)
+                Check(deduplicated.items[index].subject.id == selected.items[index].subject.id
+                        && deduplicated.items[index].value == MechanismValue(firstRank
+                            + std::get<std::int64_t>(selected.items[index].value.data)),
+                    "deduplication detached a projection from its first ancestor frame");
+        }
+    }
+
+    {
+        QueryBindingDefinition definition;
+        definition.terminal = QueryTerminalKind::Expression;
+        definition.expression = ProjectedRank(profileType);
+        for (std::size_t index = 0; index < 1024; ++index)
+        {
+            AlgorithmSemanticScope scope;
+            scope.root = index == 0 ? AlgorithmSemanticScopeRootKind::Subject
+                : AlgorithmSemanticScopeRootKind::Current;
+            if (index == 0) scope.name = "ancestor";
+            definition.scopes.push_back(std::move(scope));
+        }
+        CompiledQueryBinding projected;
+        std::string why;
+        Check(CompileQueryBinding(definition, catalog, projected, why),
+            "1024-Scope projection did not compile: " + why);
+        AlgorithmExecutionPolicy deepPolicy;
+        deepPolicy.instructionBudget = 1u << 20;
+        runtime::AlgorithmExecutionBudget budget(deepPolicy);
+        const auto result = runtime::EvaluateQueryBinding(projected,
+            kernelRuntime.Query(), catalog, {QuerySubjectKind::Entity, aEntity.value}, budget);
+        Check(result && Ranks(result) == std::vector<std::int64_t>{2}
+                && result.items.front().subject.id == aEntity.value,
+            "1024-Scope projection lost its ancestor or failed iterative execution");
+    }
+
+    {
+        QueryBindingDefinition definition;
+        definition.subject = QuerySubjectKind::World;
+        definition.cardinality = QueryCardinality::Many;
+        definition.terminal = QueryTerminalKind::Expression;
+        definition.expression = Constant(MechanismValue(std::int64_t{7}));
+        AlgorithmSemanticScope collection;
+        collection.root = AlgorithmSemanticScopeRootKind::Collection;
+        collection.collection = Constant(MechanismValue(MechanismValue::List{
+            MechanismValue(std::int64_t{1}), MechanismValue(std::int64_t{1})}));
+        definition.scopes = {collection, collection};
+        CompiledQueryBinding projected;
+        std::string why;
+        Check(CompileQueryBinding(definition, catalog, projected, why),
+            "collection projection did not compile: " + why);
+        runtime::AlgorithmExecutionBudget budget(policy);
+        const auto result = runtime::EvaluateQueryBinding(projected,
+            kernelRuntime.Query(), catalog, {QuerySubjectKind::World, 0}, budget);
+        Check(result && Ranks(result) == std::vector<std::int64_t>{7, 7, 7, 7},
+            "World projection required a subject or deduplicated collection members");
     }
 
     // --- a world-rooted Query needs no synthetic subject id -----------------

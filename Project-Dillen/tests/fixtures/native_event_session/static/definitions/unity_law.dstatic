@@ -1,0 +1,4 @@
+static_definition = {
+    name = sample.event.unity_law type = dillen.law.definition schema_version = 1
+    fields = { source_key = sample_law group = sample_group source_order = 0 national_unity_effect = 0.2 }
+}
