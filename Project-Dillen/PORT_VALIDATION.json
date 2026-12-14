@@ -1,0 +1,230 @@
+{
+  "scope": "Extracted OpenHOI3 main map renderer integrated with Dillen; source-only overlay package",
+  "baseline_archives": {
+    "OpenHOI3-main.zip": "9aad887d565abb3f7a546d9ceb3dd1a38c0d3e56c64c5e7e5efcb41586c6b9ec",
+    "project-Dillen (2).zip": "b7d037d491d1038a2d261fa2d9f5d78788d8e0bfdbbfa819b610196c9b2624ec",
+    "lib(1).zip": "536497cc480328cd6fd1ab91b3cd13c2564224eed0aadda08620360f63bc77b9"
+  },
+  "build": {
+    "native_and_launcher": "pass, GCC 14.2 Release",
+    "managed": "pass, .NET SDK 8.0.428, Godot.NET.Sdk 4.7.2, Debug; zero warnings and errors",
+    "cmake_generation_with_testing_on": "pass; existing probes not built or run",
+    "source_only_fresh_build_and_launch": "pass; no editor/import cache supplied"
+  },
+  "headless": {
+    "map_only_exit_code": 0,
+    "with_gui_exit_code": 0,
+    "fresh_source_project_exit_code": 0,
+    "ready": "DILLEN_MAP_READY width=200 height=100 provinces=3 tiles=2"
+  },
+  "surface_math": {
+    "poses": 21,
+    "points": 4200,
+    "adapted_fx_passes": 17,
+    "max_projection_error": 4.7683716e-07,
+    "max_normal_error": 2.3841858e-07,
+    "max_legacy_world_recovery_error": 0.0006866455,
+    "max_native_godot_view_error": 0,
+    "identity_srgb_math_roundtrip_errors": 0,
+    "gpu_readback_executed": false
+  },
+  "checks": {
+    "native": {
+      "status": "pass",
+      "checks": [
+        "camera harness configure",
+        "camera reset",
+        "dillen_map_get_camera",
+        "camera latitude matches 2pi projection (45 degrees)",
+        "nonfinite camera input rejected across ABI",
+        "prepare actual Dillen content",
+        "dillen_map_get_info",
+        "dillen_map_get_buffer",
+        "select actual Dillen world",
+        "dillen_map_get_info",
+        "dillen_map_get_buffer",
+        "dillen_map_get_buffer",
+        "dillen_map_get_buffer",
+        "identity resolves real Entities and owner query produces distinct groups",
+        "dillen_map_pick",
+        "dillen_map_get_info",
+        "pick roundtrip and out-of-range identity rejection",
+        "switch declared map mode",
+        "dillen_map_get_buffer",
+        "restore declared map mode",
+        "dillen_map_get_buffer",
+        "dillen_map_get_buffer",
+        "release copied resource pixels",
+        "altered resource fails digest validation",
+        "dillen_map_get_buffer",
+        "complete deferred Dillen initialization",
+        "dillen_map_get_info",
+        "paused session advances no ticks",
+        "unpause",
+        "undeclared simulation clock is reported rather than invented"
+      ]
+    },
+    "gui": {
+      "status": "pass",
+      "checks": [
+        "prepare map-only content",
+        "GUI absence is optional",
+        "dillen_gui_get_info",
+        "dillen_gui_draw",
+        "prepare real GUI declarations",
+        "select actual Dillen world",
+        "compile and bind existing GUI CPU/model paths",
+        "dillen_gui_get_info",
+        "dillen_gui_draw",
+        "dillen_gui_get_texture",
+        "dillen_gui_get_texture",
+        "ordered CPU triangles include sprites, text, fills and stable texture IDs",
+        "dillen_map_get_buffer",
+        "pointer press",
+        "pointer release dispatches actual action",
+        "dillen_map_get_buffer",
+        "GUI mode_source synchronizes actual native palette",
+        "declared profile hotkey",
+        "dillen_map_get_buffer",
+        "actual source ID dispatched to declared pick",
+        "dillen_map_get_info",
+        "focus existing edit box",
+        "release edit box",
+        "dillen_gui_get_info",
+        "select all text",
+        "commit text",
+        "IME composition",
+        "dillen_gui_draw",
+        "clear IME composition",
+        "dillen_gui_get_texture",
+        "dillen_gui_get_texture",
+        "Begin follows existing DeclaredSession router",
+        "dillen_map_get_info",
+        "Pause follows existing session router",
+        "dillen_map_get_info",
+        "undeclared action rejected across ABI",
+        "return to selection clears current identities",
+        "dillen_map_get_info",
+        "dillen_map_get_buffer",
+        "native reselection after GUI return",
+        "dillen_gui_draw",
+        "dillen_map_get_buffer",
+        "quit routes through DesktopModel",
+        "dillen_gui_get_info",
+        "close only GUI",
+        "dillen_gui_get_info",
+        "dillen_map_get_info"
+      ]
+    },
+    "clock": {
+      "status": "pass",
+      "checks": [
+        {
+          "tick": 0,
+          "verified": "preview does not advance"
+        },
+        {
+          "tick": 0,
+          "verified": "paused begun session does not advance"
+        },
+        {
+          "tick": 0,
+          "verified": "250ms authored interval has not elapsed"
+        },
+        {
+          "tick": 1,
+          "verified": "authored 250ms interval advances once"
+        },
+        {
+          "tick": 2,
+          "verified": "long frame advances at most one tick"
+        },
+        {
+          "tick": 2,
+          "verified": "pause resets accumulated partial interval"
+        },
+        {
+          "tick": 3,
+          "verified": "resume starts a fresh interval"
+        },
+        {
+          "tick": 3,
+          "verified": "tick_enabled_when resets accumulated time"
+        },
+        {
+          "tick": 4,
+          "verified": "reenabled condition uses the authored interval"
+        },
+        {
+          "tick": 4,
+          "verified": "changed 500ms interval retains elapsed enabled time"
+        },
+        {
+          "tick": 5,
+          "verified": "changed interval advances at its actual threshold"
+        },
+        {
+          "tick": 5,
+          "verified": "nonpositive interval disables automatic ticks"
+        },
+        {
+          "tick": 6,
+          "verified": "positive interval resumes without backlog"
+        },
+        {
+          "tick": 7,
+          "verified": "large suspended duration does not catch up"
+        },
+        {
+          "tick": 7,
+          "verified": "invalid elapsed values cannot mutate the world"
+        },
+        {
+          "tick": 0,
+          "verified": "world replacement and preview reset the clock"
+        }
+      ]
+    },
+    "resources": {
+      "status": "pass",
+      "checks": [
+        "real native→MapResources.Load dense identity",
+        "all 20,000 province/terrain/water pixels share south-first coordinates",
+        "river source north row 25 becomes south row 74",
+        "original border cache and tile cache loaded",
+        "unchanged source content reuses cache fingerprint",
+        "colormap semantics and near-over-close resolution choice",
+        "explicit texture override wins over near default regardless of order",
+        "relative path validation",
+        "ambiguous texture bindings rejected",
+        "sea classification follows source ID rather than dense index",
+        "unknown explicit sea source ID rejected",
+        "original HOI3 bitmap converts to north-first input",
+        "explicit north-up bitmap preserves input orientation",
+        "native colormap tiles reassemble rows and cropped edges without mirroring",
+        "configured tree_definition content invalidates the render cache",
+        "configured terrain_definition path is respected"
+      ]
+    },
+    "synthetic_materials": {
+      "status": "pass",
+      "technique_passes": 17,
+      "decoded_textures": 21,
+      "scope": "synthetic FX parser/writer, material decoding, original cache integration; not GPU pixels"
+    }
+  },
+  "not_executed": [
+    "Actual game/mod FX and art visual validation",
+    "GPU shader driver compilation",
+    "GPU province readback pixel validation",
+    "Full-sized map performance",
+    "Windows/macOS native builds",
+    "Existing probes/CTest suite"
+  ],
+  "package": {
+    "source_and_document_files": 214,
+    "removed_files": [],
+    "synthetic_assets_included": false,
+    "binaries_or_build_caches_included": false
+  }
+}
