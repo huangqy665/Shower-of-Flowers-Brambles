@@ -2148,14 +2148,16 @@ bool ParseSemanticExpression(
         root.kind = kernel::AlgorithmSemanticExpressionKind::Constant;
         if (!ParseStaticValue(body, root.constant, cursor)) return false;
     }
-    else if (form == "calendar" || form == "calendar_date")
+    else if (form == "calendar" || form == "calendar_date" || form == "calendar_decode")
     {
         const bool reading = form == "calendar";
+        const bool decoding = form == "calendar_decode";
         if (!body.block || !RejectUnknown(body, reading
                 ? std::initializer_list<std::string_view>{"part", "units_per_day", "units_per_tick", "month_lengths", "initialized", "origin_units", "origin_tick"}
+                : decoding ? std::initializer_list<std::string_view>{"part", "units_per_day", "units_per_tick", "month_lengths", "value"}
                 : std::initializer_list<std::string_view>{"units_per_day", "units_per_tick", "month_lengths", "value"}, cursor, "Semantic calendar expression")) return false;
-        root.kind = reading ? kernel::AlgorithmSemanticExpressionKind::Calendar : kernel::AlgorithmSemanticExpressionKind::CalendarDate;
-        if (reading && !ReadStringProperty(body, "part", cursor, root.calendarPart)) return false;
+        root.kind = reading || decoding ? kernel::AlgorithmSemanticExpressionKind::Calendar : kernel::AlgorithmSemanticExpressionKind::CalendarDate;
+        if ((reading || decoding) && !ReadStringProperty(body, "part", cursor, root.calendarPart)) return false;
         const std::vector<std::string_view> fields = reading
             ? std::vector<std::string_view>{"units_per_day", "units_per_tick", "month_lengths", "initialized", "origin_units", "origin_tick"}
             : std::vector<std::string_view>{"units_per_day", "units_per_tick", "month_lengths", "value"};
@@ -2417,6 +2419,36 @@ bool ParseSemanticExpression(
             output, std::move(leftExpression));
         root.right = AppendSemanticExpression(
             output, std::move(rightExpression));
+    }
+    else if (form == "seeded_step")
+    {
+        if (!body.block || !RejectUnknown(body, {"seed", "index", "spread", "round_scale", "trunc_scale"},
+                cursor, "Semantic seeded step")) return false;
+        const auto* rounded = FindUnique(body, "round_scale", cursor, false);
+        const auto* truncated = FindUnique(body, "trunc_scale", cursor, false);
+        Token token;
+        std::uint64_t scale = 0;
+        if ((rounded == nullptr) == (truncated == nullptr) || !RequireScalar(rounded ? rounded : truncated, cursor,
+                rounded ? "round_scale" : "trunc_scale", token)
+            || !ParseUnsigned(token, std::numeric_limits<std::int32_t>::max(), scale, cursor) || !scale)
+        {
+            cursor.Diagnostics().Error("dillen.authoring.seeded_step_scale",
+                "seeded_step requires exactly one positive round_scale or trunc_scale", body.span);
+            return false;
+        }
+        const auto* seed = FindUnique(body, "seed", cursor, true);
+        const auto* index = FindUnique(body, "index", cursor, true);
+        const auto* spread = FindUnique(body, "spread", cursor, true);
+        kernel::AlgorithmSemanticExpression seedExpression, indexExpression, spreadExpression;
+        if (!seed || !index || !spread || !ParseSemanticExpression(*seed, seedExpression, cursor, depth + 1)
+            || !ParseSemanticExpression(*index, indexExpression, cursor, depth + 1)
+            || !ParseSemanticExpression(*spread, spreadExpression, cursor, depth + 1)) return false;
+        root.kind = rounded ? kernel::AlgorithmSemanticExpressionKind::SeededStepRounded
+                            : kernel::AlgorithmSemanticExpressionKind::SeededStepTruncated;
+        root.constant = kernel::MechanismValue(static_cast<std::int64_t>(scale));
+        root.target = AppendSemanticExpression(output, std::move(seedExpression));
+        root.left = AppendSemanticExpression(output, std::move(indexExpression));
+        root.right = AppendSemanticExpression(output, std::move(spreadExpression));
     }
     else if (form == "fifo_partition_fold" || form == "decimal_member" || form == "integer_quotient")
     {
@@ -2956,16 +2988,23 @@ bool ParseSemanticScope(
             std::vector<kernel::RelationTypeId> relationTypes;
             if (types)
             {
-                if (!types->block || types->items.empty() || !types->keys.empty()
+                if (!types->block || types->items.empty() == types->keys.empty()
                     || FindUnique(stepNode, "type", cursor, false))
                 {
                     cursor.Diagnostics().Error("dillen.authoring.semantic_scope_step_unknown",
-                        "Relation types requires a nonempty scalar list, mutually exclusive with type", stepNode.span);
+                        "Relation types requires a nonempty scalar list or type entries, mutually exclusive with type", stepNode.span);
                     return false;
                 }
                 std::set<kernel::RelationTypeId> unique;
-                for (const auto& item : types->items)
+                for (std::size_t alternative = 0; alternative < types->items.size() + types->keys.size(); ++alternative)
                 {
+                    if (!types->keys.empty() && (types->keys[alternative].text != "type" || types->values[alternative].block))
+                    {
+                        cursor.Diagnostics().Error("dillen.authoring.semantic_scope_step_unknown",
+                            "Named relation alternatives require scalar type entries", types->keys[alternative].span);
+                        return false;
+                    }
+                    const auto& item = types->keys.empty() ? types->items[alternative] : types->values[alternative].scalar;
                     const auto relation = kernel::StableRelationTypeId(item.text);
                     if (item.text.empty() || !unique.insert(relation).second)
                     {
@@ -3512,7 +3551,7 @@ bool ParseSemanticEffect(
     }
     if (name == "call_context")
     {
-        if (!node.block || !RejectUnknown(node, {"target", "namespace", "identity", "delay", "roles", "if_eligible"}, cursor, "Semantic context call")) return false;
+        if (!node.block || !RejectUnknown(node, {"target", "namespace", "identity", "delay", "roles", "if_eligible", "if_defined"}, cursor, "Semantic context call")) return false;
         if (!ReadStringProperty(node, "namespace", cursor, output.contextNamespace)) return false;
         if (FindUnique(node, "if_eligible", cursor, false) && !ReadBoolProperty(node, "if_eligible", cursor, output.callIfEligible)) return false;
         if (FindUnique(node, "target", cursor, false)
@@ -3522,6 +3561,7 @@ bool ParseSemanticEffect(
         const auto* identity = FindUnique(node, "identity", cursor, true);
         output.operand.emplace();
         if (!identity || !ParseSemanticExpression(*identity, *output.operand, cursor)) return false;
+        if (FindUnique(node, "if_defined", cursor, false) && !ReadBoolProperty(node, "if_defined", cursor, output.callIfDefined)) return false;
         if (const auto* roles = FindUnique(node, "roles", cursor, false))
         {
             if (!roles->block) return false;
@@ -4271,7 +4311,8 @@ bool ParseSemanticEffectBlock(
 
             if (result.effects.empty()
                 && result.blocks.empty()
-                && !result.templateCall)
+                && !result.templateCall
+                && !(result.requireTrigger && result.trigger))
             {
                 cursor.Diagnostics().Error(
                     "dillen.authoring.semantic_effect_block_empty",
@@ -7005,49 +7046,59 @@ bool ReadPresentationContent(
     std::vector<presentation_contract::PresentationAssetNode>& output
 )
 {
-    constexpr std::size_t kMaxDepth = 32;
-    if (depth > kMaxDepth)
+    constexpr std::size_t kMaxDepth = 1024;
+    constexpr std::size_t kMaxNodes = 1048576;
+    struct Frame
     {
-        cursor.Diagnostics().Error(
-            "dillen.authoring.presentation_asset_content_invalid",
-            "content is nested deeper than 32 levels",
-            block.span
-        );
-        return false;
-    }
-    if (!block.items.empty())
+        const SyntaxNode* source;
+        std::vector<presentation_contract::PresentationAssetNode>* target;
+        std::size_t depth;
+        std::size_t next = 0;
+    };
+    std::vector<Frame> work{{&block, &output, depth}};
+    std::size_t nodes = 0;
+    while (!work.empty())
     {
-        cursor.Diagnostics().Error(
-            "dillen.authoring.presentation_asset_content_invalid",
-            "content holds key = value entries, not bare items",
-            block.span
-        );
-        return false;
-    }
-    output.reserve(block.keys.size());
-    for (std::size_t index = 0; index < block.keys.size(); ++index)
-    {
-        const SyntaxNode& value = block.values[index];
-        presentation_contract::PresentationAssetNode node;
-        node.key = std::string(block.keys[index].text);
-        node.span = block.keys[index].span;
-        node.block = value.block;
-        if (value.block)
+        auto& frame = work.back();
+        const auto& source = *frame.source;
+        if (frame.next == 0)
         {
-            if (!ReadPresentationContent(
-                    value,
-                    cursor,
-                    depth + 1,
-                    node.children))
+            if (frame.depth > kMaxDepth || source.keys.size() > kMaxNodes - nodes)
             {
+                cursor.Diagnostics().Error(
+                    "dillen.authoring.presentation_asset_content_invalid",
+                    frame.depth > kMaxDepth ? "content is nested deeper than 1024 levels"
+                        : "content exceeds the 1048576 node limit",
+                    source.span);
                 return false;
             }
+            if (!source.items.empty())
+            {
+                cursor.Diagnostics().Error(
+                    "dillen.authoring.presentation_asset_content_invalid",
+                    "content holds key = value entries, not bare items",
+                    source.span);
+                return false;
+            }
+            nodes += source.keys.size();
+            frame.target->reserve(frame.target->size() + source.keys.size());
         }
-        else
+        if (frame.next == source.keys.size())
         {
-            node.value = std::string(value.scalar.text);
+            work.pop_back();
+            continue;
         }
-        output.push_back(std::move(node));
+        const auto index = frame.next++;
+        const SyntaxNode& value = source.values[index];
+        frame.target->emplace_back();
+        auto& node = frame.target->back();
+        node.key = std::string(source.keys[index].text);
+        node.span = source.keys[index].span;
+        node.block = value.block;
+        if (value.block)
+            work.push_back({&value, &node.children, frame.depth + 1});
+        else
+            node.value = std::string(value.scalar.text);
     }
     return true;
 }
@@ -7075,7 +7126,7 @@ bool ParsePresentationAssetQuery(
         || !RejectUnknown(
             node,
             {
-                "name", "subject", "result", "cardinality", "missing",
+                "name", "subject", "subject_type", "result", "cardinality", "missing",
                 "scope", "scopes", "expression",
                 "component", "component_field", "component_version",
                 "relation", "relation_direction",
@@ -7149,6 +7200,17 @@ bool ParsePresentationAssetQuery(
         return false;
     }
 
+    if (FindUnique(node, "subject_type", cursor, false) != nullptr)
+    {
+        std::string type;
+        if (subject != "entity" || !ReadStringProperty(node, "subject_type", cursor, type) || type.empty())
+        {
+            cursor.Diagnostics().Error("dillen.authoring.presentation_query_subject_type",
+                "subject_type requires subject=entity and a nonempty Entity type", node.span);
+            return false;
+        }
+        output.binding.subjectEntityType = kernel::StableEntityTypeId(type);
+    }
     std::string result = subject;
     if (FindUnique(node, "result", cursor, false) != nullptr
         && !ReadStringProperty(node, "result", cursor, result))
@@ -7277,9 +7339,9 @@ bool ParsePresentationAssetQuery(
     const auto* queryExpression = FindUnique(node, "expression", cursor, false);
     if (output.binding.terminal == kernel::QueryTerminalKind::Expression)
     {
-        if (!queryExpression || !output.binding.scopes.empty())
+        if (!queryExpression)
         {
-            cursor.Diagnostics().Error("dillen.authoring.semantic_aggregate_invalid", "Expression Query requires expression and cannot use outer scope/scopes", node.span);
+            cursor.Diagnostics().Error("dillen.authoring.semantic_aggregate_invalid", "Expression Query requires expression", node.span);
             return false;
         }
         for (const auto* property : {"component", "component_field", "component_version", "relation", "relation_direction", "field"})

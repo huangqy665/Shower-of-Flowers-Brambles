@@ -82,7 +82,9 @@ enum class AlgorithmSemanticExpressionKind
     FifoPartitionFold,
     DecimalMember,
     IntegerQuotient,
-    InputParameter
+    InputParameter,
+    SeededStepRounded,
+    SeededStepTruncated
 };
 
 enum class AlgorithmSemanticDefinitionNumeric
@@ -462,6 +464,7 @@ struct AlgorithmSemanticEffect
     std::uint64_t dueTickOffset = 1;
     std::string contextNamespace;
     bool callIfEligible = false;
+    bool callIfDefined = false;
     ContextProgramId contextProgram;
     std::map<std::string, std::string> callRoles;
     std::vector<CallRole> callRoleSlots;
@@ -700,6 +703,16 @@ bool ResolveQuerySemanticExpression(
     const AlgorithmSemanticExpression& source,
     const AlgorithmSemanticQuerySubject& subject,
     const FrozenRuntimeCatalog& catalog,
+    AlgorithmSemanticQueryExpression& output,
+    AlgorithmSemanticBuildReport& report
+);
+
+bool ResolveQuerySemanticProjection(
+    const std::vector<AlgorithmSemanticScope>& scopes,
+    const AlgorithmSemanticExpression& source,
+    const AlgorithmSemanticQuerySubject& subject,
+    const FrozenRuntimeCatalog& catalog,
+    std::vector<AlgorithmSemanticScope>& resolvedScopes,
     AlgorithmSemanticQueryExpression& output,
     AlgorithmSemanticBuildReport& report
 );

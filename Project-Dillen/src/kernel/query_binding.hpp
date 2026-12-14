@@ -48,6 +48,7 @@ enum class QueryMissingPolicy
 struct QueryBindingDefinition
 {
     QuerySubjectKind subject = QuerySubjectKind::Entity;
+    std::optional<EntityTypeId> subjectEntityType;
     QueryCardinality cardinality = QueryCardinality::ExactlyOne;
     QueryTerminalKind terminal = QueryTerminalKind::Automatic;
     QueryMissingPolicy missing = QueryMissingPolicy::Skip;
@@ -89,6 +90,7 @@ struct QueryBindingDefinition
 struct CompiledQueryBinding
 {
     QuerySubjectKind subject = QuerySubjectKind::Entity;
+    std::optional<EntityTypeId> subjectEntityType;
     QueryCardinality cardinality = QueryCardinality::ExactlyOne;
     QueryTerminalKind terminal = QueryTerminalKind::Automatic;
     QueryMissingPolicy missing = QueryMissingPolicy::Skip;

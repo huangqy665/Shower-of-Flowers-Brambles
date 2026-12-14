@@ -1,5 +1,7 @@
 #include "query_binding.hpp"
 
+#include <algorithm>
+
 #include "runtime_compiler.hpp"
 
 namespace dillen::kernel {
@@ -61,6 +63,16 @@ bool CompileQueryBinding(
         return false;
     }
     output.subject = definition.subject;
+    output.declaration = definition.declaration;
+    output.subjectEntityType = definition.subjectEntityType;
+    if (definition.subjectEntityType && (definition.subject != QuerySubjectKind::Entity
+        || !*definition.subjectEntityType
+        || std::none_of(catalog.EntityDefinitions().begin(), catalog.EntityDefinitions().end(),
+            [&](const auto& entity) { return entity.type == *definition.subjectEntityType; })))
+    {
+        message = "Query subject_type requires a known Entity type and subject=entity";
+        return false;
+    }
     output.cardinality = definition.cardinality;
     output.terminal = definition.terminal;
     output.missing = definition.missing;
@@ -70,10 +82,6 @@ bool CompileQueryBinding(
     output.staticDefinition = definition.staticDefinition;
     output.staticDefinitionType = definition.staticDefinitionType;
     output.relationType = definition.relationType;
-    // Copied before anything can fail, so a binding that does NOT compile
-    // still carries where it was written -- which is the case where the
-    // question gets asked most often.
-    output.declaration = definition.declaration;
     output.roles = definition.roles;
     output.inputs = definition.inputs;
     output.scopeResult = ToScopeSubjectKind(definition.subject);
@@ -84,9 +92,9 @@ bool CompileQueryBinding(
         return false;
     }
 
-    if (definition.expression && (!definition.scopes.empty() || definition.terminal != QueryTerminalKind::Expression))
+    if (definition.expression && definition.terminal != QueryTerminalKind::Expression)
     {
-        message = "Expression Query uses its own nested Scopes and requires result=expression";
+        message = "Expression Query requires result=expression";
         return false;
     }
     if (!definition.scopes.empty() || definition.expression)
@@ -96,13 +104,9 @@ bool CompileQueryBinding(
         root.inputs = definition.inputs;
         root.kind = output.scopeResult;
         root.referenceKind = ToReferenceKind(definition.subject);
-        // The reference TYPE is left unconstrained for entities: a binding
-        // says what kind of thing it is asked about, not which entity type,
-        // and the Ruleset is what decides whether a given subject is a legal
-        // argument. A Mechanism binding does know its type, so it says so --
-        // that is what makes `subject -> field` type-check at compile time
-        // instead of faulting on the first frame.
-        if (definition.subject == QuerySubjectKind::MechanismInstance)
+        if (definition.subjectEntityType)
+            root.referenceType = definition.subjectEntityType->value;
+        else if (definition.subject == QuerySubjectKind::MechanismInstance)
         {
             const CompiledMechanismDefinition* compiled =
                 catalog.FindDefinition(definition.mechanismDefinition);
@@ -141,13 +145,15 @@ bool CompileQueryBinding(
         {
             AlgorithmSemanticBuildReport report;
             output.expression.emplace();
-            if (!ResolveQuerySemanticExpression(*definition.expression, root, catalog, *output.expression, report))
+            if (!ResolveQuerySemanticProjection(definition.scopes, *definition.expression,
+                    root, catalog, output.scopes, *output.expression, report))
             {
                 message = report.issues.empty() ? "Query expression did not resolve" : report.issues.front().message;
                 return false;
             }
             output.valueKind = output.expression->expression.nodes[output.expression->expression.root].type.valueKind;
             output.contextSlotCount = output.expression->contextSlotCount;
+            if (!output.scopes.empty()) output.scopeResult = output.scopes.back().subjectKind;
             output.resolved = true;
             return true;
         }

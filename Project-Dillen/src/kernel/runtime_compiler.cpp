@@ -4752,8 +4752,7 @@ bool RuntimeCompiler::Compile(
         signature.entries.front().transaction.effects.subject = definition.subject;
         candidate.contextPrograms_.emplace(id, std::move(signature));
     }
-    for (ContextProgramId id : ruleset.requiredContextPrograms)
-    {
+    const auto compileContext = [&](ContextProgramId id) {
         const auto& definition = *contextPrograms->Find(id);
         CompiledContextProgram compiled;
         compiled.id = id;
@@ -4812,6 +4811,75 @@ bool RuntimeCompiler::Compile(
             compiled.entries.push_back(std::move(compiledEntry));
         }
         candidate.contextPrograms_.insert_or_assign(id, std::move(compiled));
+        return true;
+    };
+    const std::set<ContextProgramId> required(requestedRuleset.requiredContextPrograms.begin(),
+        requestedRuleset.requiredContextPrograms.end());
+    const auto canReport = [&](ContextProgramId id) {
+        return !required.count(id) && contextPrograms->Find(id)->reportUnavailable;
+    };
+    for (ContextProgramId id : ruleset.requiredContextPrograms)
+    {
+        const auto firstIssue = report.issues.size();
+        if (compileContext(id)) continue;
+        if (!canReport(id) || report.issues.size() == firstIssue) return false;
+        report.unavailableContexts.emplace(id, std::move(report.issues[firstIssue]));
+        report.issues.resize(firstIssue);
+    }
+    if (!report.unavailableContexts.empty())
+    {
+        std::map<ContextProgramId, std::set<ContextProgramId>> callers;
+        std::vector<ContextProgramId> unavailable;
+        for (const auto& [id, program] : candidate.contextPrograms_)
+        {
+            if (report.unavailableContexts.count(id))
+            {
+                unavailable.push_back(id);
+                continue;
+            }
+            std::vector<const AlgorithmSemanticEffectBlock*> pending;
+            std::set<const AlgorithmSemanticResolvedTemplate*> visited;
+            for (const auto& entry : program.entries) pending.push_back(&entry.transaction.effects.block);
+            while (!pending.empty())
+            {
+                const auto* block = pending.back();
+                pending.pop_back();
+                for (const auto& nested : block->blocks) pending.push_back(&nested);
+                const auto& call = block->templateCall;
+                if (call && call->program && visited.insert(call->program.get()).second)
+                    pending.push_back(&call->program->body);
+                for (const auto& effect : block->effects)
+                    if (effect.kind == AlgorithmSemanticEffectKind::CallContext)
+                        callers[effect.contextProgram].insert(id);
+            }
+        }
+        while (!unavailable.empty())
+        {
+            const auto target = unavailable.back();
+            unavailable.pop_back();
+            candidate.contextPrograms_.erase(target);
+            for (const auto caller : callers[target])
+            {
+                if (report.unavailableContexts.count(caller)) continue;
+                const auto& definition = *contextPrograms->Find(caller);
+                RuntimeCompileIssue issue{RuntimeCompileIssueCode::AlgorithmProgramOperandInvalid,
+                    definition.canonicalName, "unavailable context target: " + contextPrograms->Find(target)->canonicalName,
+                    definition.sourceSpan};
+                if (!canReport(caller))
+                {
+                    report.issues.push_back(std::move(issue));
+                    return false;
+                }
+                report.unavailableContexts.emplace(caller, std::move(issue));
+                unavailable.push_back(caller);
+            }
+        }
+        auto& selected = ruleset.requiredContextPrograms;
+        selected.erase(std::remove_if(selected.begin(), selected.end(),
+            [&](ContextProgramId id) { return report.unavailableContexts.count(id); }), selected.end());
+        candidate.fingerprint_ = ComputeRulesetFingerprint(ruleset, packageLock, sourceLock);
+        for (auto& [id, program] : candidate.contextPrograms_)
+            for (auto& entry : program.entries) entry.transaction.catalogFingerprint = candidate.Fingerprint();
     }
     ReleaseTemplateSources(candidate);
     output = std::move(candidate);

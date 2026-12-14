@@ -376,41 +376,70 @@ bool ReadScopeSubject(
     }
 }
 
+std::optional<QueryEvaluationResult> ResolveQueryRoot(
+    const kernel::CompiledQueryBinding& binding,
+    const WorldQuerySnapshot& query,
+    const kernel::FrozenRuntimeCatalog& catalog,
+    QuerySubject subject,
+    SemanticScopeSubject& root
+)
+{
+    root.id = subject.id;
+    switch (binding.subject)
+    {
+    case kernel::QuerySubjectKind::Entity:
+    {
+        const auto* entity = query.Entities().Find(kernel::EntityId{subject.id});
+        if (!entity) return HandleTerminalMissing(binding, "Entity Query subject does not exist");
+        if (binding.subjectEntityType && entity->type != *binding.subjectEntityType)
+            return Reject(QueryEvaluationStatus::Fault, "Entity Query subject has the wrong declared type", binding.declaration);
+        root.kind = kernel::AlgorithmSemanticScopeSubjectKind::Entity;
+        root.type = entity->type.value;
+        break;
+    }
+    case kernel::QuerySubjectKind::MechanismInstance:
+    {
+        const auto* instance = query.Mechanisms().Find(kernel::MechanismInstanceId{subject.id});
+        if (!instance) return HandleTerminalMissing(binding, "Mechanism Query subject does not exist");
+        root.kind = kernel::AlgorithmSemanticScopeSubjectKind::MechanismInstance;
+        root.type = instance->type.value;
+        break;
+    }
+    case kernel::QuerySubjectKind::StaticDefinition:
+    {
+        const auto* definition = catalog.FindStaticDefinition(kernel::StaticDefinitionId{subject.id});
+        if (!definition) return HandleTerminalMissing(binding, "Static Definition Query subject does not exist");
+        root.kind = kernel::AlgorithmSemanticScopeSubjectKind::StaticDefinition;
+        root.type = definition->type.value;
+        break;
+    }
+    case kernel::QuerySubjectKind::Relation:
+    {
+        const auto* relation = query.Relations().Find(kernel::RelationId{subject.id});
+        if (!relation) return HandleTerminalMissing(binding, "Relation Query subject does not exist");
+        if (relation->type != binding.relationType)
+            return Reject(QueryEvaluationStatus::Fault, "Relation Query subject has the wrong Relation type", binding.declaration);
+        root.kind = kernel::AlgorithmSemanticScopeSubjectKind::Relation;
+        root.type = relation->type.value;
+        break;
+    }
+    case kernel::QuerySubjectKind::World:
+        break;
+    }
+    return std::nullopt;
+}
+
 // The Scope path: N subjects, N reads, one cardinality contract.
 QueryEvaluationResult EvaluateScopedBinding(
     const kernel::CompiledQueryBinding& binding,
     const WorldQuerySnapshot& query,
     const kernel::FrozenRuntimeCatalog& catalog,
-    QuerySubject subject,
+    const SemanticScopeSubject& root,
     AlgorithmExecutionBudget& budget,
     const std::vector<std::optional<std::vector<kernel::MechanismReference>>>& roles,
     const kernel::MechanismValue::Object* inputs
 )
 {
-    SemanticScopeSubject root;
-    switch (binding.subject)
-    {
-    case kernel::QuerySubjectKind::Entity:
-        root.kind = kernel::AlgorithmSemanticScopeSubjectKind::Entity;
-        break;
-    case kernel::QuerySubjectKind::MechanismInstance:
-        root.kind =
-            kernel::AlgorithmSemanticScopeSubjectKind::MechanismInstance;
-        break;
-    case kernel::QuerySubjectKind::StaticDefinition:
-        root.kind =
-            kernel::AlgorithmSemanticScopeSubjectKind::StaticDefinition;
-        root.type = binding.staticDefinitionType.value;
-        break;
-    case kernel::QuerySubjectKind::Relation:
-        root.kind = kernel::AlgorithmSemanticScopeSubjectKind::Relation;
-        root.type = binding.relationType.value;
-        break;
-    case kernel::QuerySubjectKind::World:
-        break;
-    }
-    root.id = subject.id;
-
     SemanticQueryContext context{
         query,
         query.Mechanisms(),
@@ -423,6 +452,36 @@ QueryEvaluationResult EvaluateScopedBinding(
     }
     context.roles = roles;
     context.inputs = inputs;
+
+    if (binding.expression && !binding.scopes.empty())
+    {
+        auto projected = EvaluateSemanticScopeProjection(binding.scopes, *binding.expression, context);
+        if (projected.status == SemanticScopeStatus::BudgetExceeded)
+            return Reject(QueryEvaluationStatus::BudgetExceeded, projected.message, binding.declaration);
+        if (projected.status != SemanticScopeStatus::Ok && projected.status != SemanticScopeStatus::Empty)
+            return Reject(QueryEvaluationStatus::Fault, projected.message, binding.declaration);
+        QueryEvaluationResult output;
+        output.valueKind = binding.valueKind;
+        for (auto& item : projected.items)
+        {
+            auto& value = item.expression;
+            if (value.status == SemanticExpressionStatus::Missing)
+            {
+                QueryEvaluationResult failure;
+                if (!HandleScopedMissing(binding,
+                        value.message.empty() ? "Expression Query value is missing" : value.message, failure))
+                    return failure;
+                continue;
+            }
+            if (value.status == SemanticExpressionStatus::Empty)
+                return Reject(QueryEvaluationStatus::Empty, value.message, binding.declaration);
+            if (value.status != SemanticExpressionStatus::Ok)
+                return Reject(QueryEvaluationStatus::Fault, value.message, binding.declaration);
+            output.items.push_back({std::move(item.subject), std::move(value.value)});
+            ++output.visited;
+        }
+        return output;
+    }
 
     if (binding.expression)
     {
@@ -527,7 +586,11 @@ QueryEvaluationResult ApplyCardinality(
     case kernel::QueryCardinality::Many:
         break;
     }
-    if (count == 0) output.status = QueryEvaluationStatus::Empty;
+    if (count == 0)
+    {
+        output.status = QueryEvaluationStatus::Empty;
+        output.span = binding.declaration;
+    }
     return output;
 }
 
@@ -555,6 +618,13 @@ QueryEvaluationResult EvaluateQueryBinding(
     {
         return HandleTerminalMissing(binding, "Query subject is absent");
     }
+    SemanticScopeSubject root;
+    if (binding.subjectEntityType || !binding.scopes.empty() || binding.expression
+        || binding.terminal == kernel::QueryTerminalKind::ScopeValue)
+    {
+        if (auto failure = ResolveQueryRoot(binding, query, catalog, subject, root))
+            return std::move(*failure);
+    }
     if (binding.inputs.size() != (inputs ? inputs->size() : 0))
         return Reject(QueryEvaluationStatus::Fault, "Query input set differs from its declaration", binding.declaration);
     for (const auto& schema : binding.inputs)
@@ -578,7 +648,7 @@ QueryEvaluationResult EvaluateQueryBinding(
     if (!binding.scopes.empty() || binding.expression)
     {
         QueryEvaluationResult scoped = EvaluateScopedBinding(
-            binding, query, catalog, subject, budget, roles, inputs);
+            binding, query, catalog, root, budget, roles, inputs);
         if (!scoped && scoped.status != QueryEvaluationStatus::Empty)
         {
             return scoped;
@@ -600,84 +670,11 @@ QueryEvaluationResult EvaluateQueryBinding(
 
     if (binding.terminal == kernel::QueryTerminalKind::ScopeValue)
     {
-        SemanticScopeSubject value;
-        value.id = subject.id;
-        switch (binding.subject)
-        {
-        case kernel::QuerySubjectKind::Entity:
-        {
-            const world::EntityRecord* entity = query.Entities().Find(
-                kernel::EntityId{subject.id});
-            if (entity == nullptr)
-            {
-                return HandleTerminalMissing(
-                    binding, "Entity Query subject does not exist");
-            }
-            value.kind =
-                kernel::AlgorithmSemanticScopeSubjectKind::Entity;
-            value.type = entity->type.value;
-            break;
-        }
-        case kernel::QuerySubjectKind::Relation:
-        {
-            const world::RelationRecord* relation = query.Relations().Find(
-                kernel::RelationId{subject.id});
-            if (relation == nullptr)
-            {
-                return HandleTerminalMissing(
-                    binding, "Relation Query subject does not exist");
-            }
-            if (relation->type != binding.relationType)
-            {
-                return Reject(
-                    QueryEvaluationStatus::Fault,
-                    "Relation Query subject has the wrong Relation type",
-                    binding.declaration);
-            }
-            value.kind =
-                kernel::AlgorithmSemanticScopeSubjectKind::Relation;
-            value.type = relation->type.value;
-            break;
-        }
-        case kernel::QuerySubjectKind::MechanismInstance:
-        {
-            const kernel::MechanismInstance* instance =
-                query.Mechanisms().Find(
-                    kernel::MechanismInstanceId{subject.id});
-            if (instance == nullptr)
-            {
-                return HandleTerminalMissing(
-                    binding, "Mechanism Query subject does not exist");
-            }
-            value.kind = kernel::AlgorithmSemanticScopeSubjectKind
-                ::MechanismInstance;
-            value.type = instance->type.value;
-            break;
-        }
-        case kernel::QuerySubjectKind::StaticDefinition:
-        {
-            const kernel::CompiledStaticDefinition* definition =
-                catalog.FindStaticDefinition(
-                    kernel::StaticDefinitionId{subject.id});
-            if (definition == nullptr)
-            {
-                return HandleTerminalMissing(
-                    binding, "Static Definition Query subject does not exist");
-            }
-            value.kind = kernel::AlgorithmSemanticScopeSubjectKind
-                ::StaticDefinition;
-            value.type = definition->type.value;
-            break;
-        }
-        case kernel::QuerySubjectKind::World:
-            return Reject(
-                QueryEvaluationStatus::Fault,
-                "World Query requires a Scope",
-                binding.declaration);
-        }
+        if (binding.subject == kernel::QuerySubjectKind::World)
+            return Reject(QueryEvaluationStatus::Fault, "World Query requires a Scope", binding.declaration);
         QueryEvaluationResult output;
         output.valueKind = binding.valueKind;
-        output.items.push_back({value, ScopeSubjectValue(value)});
+        output.items.push_back({root, ScopeSubjectValue(root)});
         output.visited = 1;
         return ApplyCardinality(binding, std::move(output));
     }

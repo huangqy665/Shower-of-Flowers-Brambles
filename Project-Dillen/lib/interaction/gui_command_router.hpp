@@ -4,6 +4,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <tuple>
 #include <unordered_map>
 #include <vector>
 
@@ -20,21 +21,25 @@ struct GuiCommandResult
     bool succeeded = false;
     std::string message;
     std::optional<runtime::SemanticTransactionResult> transaction;
+    runtime::WorldQuerySnapshotHandle preview;
 };
 
 class GuiCommandRouter
 {
 public:
-    using Subjects = std::map<std::string, runtime::SemanticScopeSubject>;
+    using Subjects = GuiQueryPublisher::SubjectMap;
     using HostOperation = std::function<bool(const std::string&,
         const presentation::gui::GuiActionContext&, std::string&)>;
+    using CurrentRuntime = std::function<runtime::KernelRuntime*()>;
+    using ConditionEvaluator = std::function<bool(std::string_view, const presentation::gui::GuiDataRegistry&)>;
 
     bool Bind(const std::vector<presentation_contract::PresentationAsset>& assets,
         const kernel::FrozenRuntimeCatalog& catalog, std::string& message);
     GuiCommandResult Dispatch(const presentation::gui::GuiActionContext& action,
         const Subjects& subjects, presentation::gui::GuiDeclarativeDataStore& local,
         const GuiQueryPublisher& queries, runtime::KernelRuntime* runtime,
-        const kernel::AlgorithmExecutionPolicy& policy, const HostOperation& host = {}) const;
+        const kernel::AlgorithmExecutionPolicy& policy, const HostOperation& host = {},
+        const CurrentRuntime& current = {}, const ConditionEvaluator& evaluate = {}) const;
 
 private:
     struct Input
@@ -46,16 +51,22 @@ private:
     {
         std::string phase, subject, operation, predicate, list;
         std::string subjectQuery, subjectField;
+        std::string condition, sourceWidget, sourceWidgetSource, eventSource, contextSubject;
+        struct Step { std::string action, condition, list, rowSource; };
+        std::vector<Step> steps;
+        bool dispatch = false;
         bool subjectRow = false;
+        bool requiresCurrent = false;
         std::optional<kernel::ContextEntryId> entry;
         kernel::ContextProgramId program;
         bool local = false;
-        struct Role { std::string source, query, field; bool row = false; };
+        std::optional<GuiQueryPublisher> previewQueries;
+        struct Role { std::string source, query, field; bool row = false; std::string list; };
         std::map<std::string, Role> roles;
         std::vector<Input> inputs;
         std::unordered_map<std::string, std::string> parameters;
     };
-    std::map<std::string, Binding> bindings_;
+    std::map<std::tuple<std::string, std::string, std::string>, Binding> bindings_;
     kernel::RulesetFingerprint fingerprint_;
 };
 

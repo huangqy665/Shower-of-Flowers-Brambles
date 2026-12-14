@@ -100,6 +100,8 @@ bool NativeInteractionPanel::Open(
     });
     data_.Set(spec_.dataPrefix + ".open", true);
     data_.Set(spec_.dataPrefix + ".identity", interaction.identity);
+    if (!spec_.title.empty()) data_.Set(spec_.dataPrefix + ".title", std::move(spec_.title));
+    if (!spec_.description.empty()) data_.Set(spec_.dataPrefix + ".description", std::move(spec_.description));
     PublishChoices(false);
     return true;
 }
@@ -242,6 +244,7 @@ void NativeInteractionPanel::PublishChoices(bool enabled)
     if (!spec_.dataPrefix.empty())
     {
         data_.Set(spec_.dataPrefix + ".ready", enabled && open_);
+        data_.Set(spec_.dataPrefix + ".eligible", enabled && open_ && visible_);
         data_.Set(spec_.dataPrefix + ".visible", visible_ && open_);
         data_.Set(spec_.dataPrefix + ".interactive", interactive);
         data_.Set(spec_.dataPrefix + ".reason", message_);
@@ -433,9 +436,245 @@ const presentation::gui::GuiDataRegistry& NativeInteractionPanel::Data() const n
     return data_;
 }
 
+void NativeInteractionPanel::Project(presentation::gui::GuiDataRegistry& destination, bool remove) const
+{
+    const auto* interaction = Interaction();
+    if (!interaction) return;
+    const auto scalar = [&](const std::string& suffix) {
+        const auto key = spec_.dataPrefix + "." + suffix;
+        const auto* value = data_.Find(key);
+        if (value && !remove) destination.Set(key, *value);
+        else destination.Remove(key);
+    };
+    for (const auto* suffix : {"open", "identity", "title", "description", "ready", "eligible", "visible", "interactive", "reason"})
+        scalar(suffix);
+    ProjectData(interaction->fields, interaction->layout.caseInsensitive, [&](const auto& name, const auto&) {
+        scalar("fields." + name);
+    });
+    const auto* choices = data_.FindList(spec_.choiceListSource);
+    if (choices && !remove)
+    {
+        const auto* previous = destination.FindList(spec_.choiceListSource);
+        if (!previous || *previous != *choices)
+        {
+            auto next = *choices;
+            next.revision = previous ? previous->revision + 1 : 1;
+            destination.SetList(spec_.choiceListSource, std::move(next));
+        }
+    }
+    else destination.RemoveList(spec_.choiceListSource);
+}
+
 const std::string& NativeInteractionPanel::Message() const noexcept
 {
     return message_;
+}
+
+bool NativeInteractionBinding::Bind(const presentation_contract::PresentationAsset& asset,
+    const std::vector<std::shared_ptr<const parser::NativeSourceDocument>>& documents,
+    std::string& message)
+{
+    message.clear();
+    if (asset.kind != "gui_interaction_binding")
+    { message = "interaction binding requires an explicit declaration"; return false; }
+    NativeInteractionBinding candidate;
+    const auto property = [&](const char* key) {
+        const auto found = asset.properties.find(key);
+        return found == asset.properties.end() ? std::string{} : found->second;
+    };
+    const std::set<std::string> allowed{
+        "content_type", "namespace", "list", "subject_role", "data_prefix", "window",
+        "choice_list", "choice_source", "choice_action", "visibility_predicate",
+        "direct_submit_widget", "submit_without_choice", "title_field", "description_field",
+        "title_suffix", "description_suffix", "inspect_disabled"};
+    for (const auto& entry : asset.properties)
+    {
+        if (entry.first.rfind("role.", 0) == 0 && entry.first.size() > 5 && !entry.second.empty())
+            candidate.roles_.emplace(entry.first.substr(5), entry.second);
+        else if (!allowed.count(entry.first))
+        { message = "unknown interaction binding property: " + entry.first; return false; }
+    }
+    candidate.listName_ = property("list");
+    candidate.subject_ = property("subject_role");
+    const auto titleField = property("title_field"), descriptionField = property("description_field");
+    const auto titleSuffix = property("title_suffix"), descriptionSuffix = property("description_suffix");
+    candidate.spec_.dataPrefix = property("data_prefix");
+    candidate.spec_.windowName = property("window");
+    candidate.spec_.choiceListName = property("choice_list");
+    candidate.spec_.choiceListSource = property("choice_source");
+    candidate.spec_.choiceAction = property("choice_action");
+    candidate.spec_.visibilityPredicate = property("visibility_predicate");
+    candidate.spec_.directSubmitWidget = property("direct_submit_widget");
+    const auto direct = property("submit_without_choice");
+    if (!direct.empty() && direct != "yes" && direct != "no")
+    { message = "submit_without_choice must be yes or no"; return false; }
+    candidate.spec_.submitWithoutChoice = direct == "yes";
+    const auto inspect = property("inspect_disabled");
+    if (!inspect.empty() && inspect != "yes" && inspect != "no")
+    { message = "inspect_disabled must be yes or no"; return false; }
+    candidate.inspectDisabled_ = inspect == "yes";
+    const auto contentType = property("content_type"), identityNamespace = property("namespace");
+    if (contentType.empty() || identityNamespace.empty() || candidate.listName_.empty()
+        || candidate.subject_.empty() || candidate.spec_.dataPrefix.empty() || candidate.spec_.windowName.empty()
+        || candidate.spec_.choiceListName.empty() || candidate.spec_.choiceListSource.empty()
+        || candidate.spec_.choiceAction.empty())
+    { message = "interaction binding is missing required selectors"; return false; }
+    std::set<std::uint64_t> identities;
+    for (const auto& document : documents)
+    {
+        if (!document || document->contentType != contentType || !document->structured) continue;
+        for (std::size_t index = 0; index < document->interactions.size(); ++index)
+        {
+            const auto& interaction = document->interactions[index];
+            if (interaction.layout.identityNamespace != identityNamespace) continue;
+            const auto id = kernel::StableContextProgramId(identityNamespace + "::" + interaction.identity).value;
+            if (!interaction.unavailableReason.empty() && (interaction.identity.empty() || identities.count(id))) continue;
+            if (interaction.identity.empty() || !id || !identities.insert(id).second)
+            { message = "duplicate or invalid interaction identity: " + interaction.identity; return false; }
+            Row row{document, index, id, {}, {}};
+            if (titleField.empty()) row.titleKey = interaction.identity + titleSuffix;
+            if (descriptionField.empty()) row.descriptionKey = interaction.identity + descriptionSuffix;
+            if (!titleField.empty() || !descriptionField.empty())
+                ProjectData(interaction.fields, interaction.layout.caseInsensitive, [&](const std::string& name, const std::string& value) {
+                    if (name == titleField) row.titleKey = value;
+                    if (name == descriptionField) row.descriptionKey = value;
+                });
+            candidate.rows_.push_back(std::move(row));
+        }
+    }
+    std::sort(candidate.rows_.begin(), candidate.rows_.end(), [](const Row& first, const Row& second) {
+        return first.document->interactions[first.index].identity < second.document->interactions[second.index].identity;
+    });
+    for (std::size_t index = 0; index < candidate.rows_.size(); ++index)
+        candidate.rowIndex_.emplace(candidate.rows_[index].id, index);
+    *this = std::move(candidate);
+    return true;
+}
+
+NativeInteractionPanelSpec NativeInteractionBinding::SpecFor(const Row& row, const Localize& localize) const
+{
+    auto spec = spec_;
+    spec.title = localize && !row.titleKey.empty() ? localize(row.titleKey) : row.titleKey;
+    spec.description = localize && !row.descriptionKey.empty() ? localize(row.descriptionKey) : row.descriptionKey;
+    return spec;
+}
+
+bool NativeInteractionBinding::Open(std::uint64_t rowId, const Subjects& subjects, NativeInteractionPanel& panel,
+    std::string& message, std::uint64_t pendingSequence, const Localize& localize) const
+{
+    const auto found = rowIndex_.find(rowId);
+    if (found == rowIndex_.end()) { message = "interaction row or declared subject is unavailable"; return false; }
+    const auto& row = rows_[found->second];
+    auto spec = SpecFor(row, localize);
+    spec.contextCallSequence = pendingSequence;
+    return OpenRow(row, subjects, panel, std::move(spec), message);
+}
+
+bool NativeInteractionBinding::OpenRow(const Row& row, const Subjects& subjects, NativeInteractionPanel& panel,
+    NativeInteractionPanelSpec spec, std::string& message) const
+{
+    const auto subject = subjects.find(subject_);
+    if (subject == subjects.end())
+    { message = "interaction row or declared subject is unavailable"; return false; }
+    runtime::SemanticEffectArguments arguments;
+    arguments.subject = subject->second;
+    const auto& interaction = row.document->interactions[row.index];
+    if (!interaction.unavailableReason.empty())
+    { message = interaction.unavailableReason; return false; }
+    for (const auto& role : interaction.layout.contextRoles)
+    {
+        const auto binding = roles_.find(role.name);
+        const auto value = binding == roles_.end() ? subjects.end() : subjects.find(binding->second);
+        if (value == subjects.end()) arguments.roles.push_back(std::nullopt);
+        else
+        {
+            const auto& selected = value->second;
+            using Kind = kernel::AlgorithmSemanticScopeSubjectKind;
+            const auto kind = selected.kind == Kind::Entity ? kernel::MechanismReferenceKind::Entity
+                : selected.kind == Kind::Relation ? kernel::MechanismReferenceKind::Relation
+                : selected.kind == Kind::StaticDefinition ? kernel::MechanismReferenceKind::StaticDefinition
+                : selected.kind == Kind::MechanismInstance ? kernel::MechanismReferenceKind::MechanismInstance
+                : kernel::MechanismReferenceKind::Custom;
+            arguments.roles.push_back(std::vector<kernel::MechanismReference>{{kind, selected.type, selected.id}});
+        }
+    }
+    return panel.Open(row.document, row.index, std::move(spec), std::move(arguments), message);
+}
+
+std::uint64_t NativeInteractionBinding::FindIdentity(std::string_view identity) const
+{
+    const auto row = std::lower_bound(rows_.begin(), rows_.end(), identity, [](const Row& entry, std::string_view key) {
+        return entry.document->interactions[entry.index].identity < key;
+    });
+    return row != rows_.end() && row->document->interactions[row->index].identity == identity ? row->id : 0;
+}
+
+bool NativeInteractionBinding::Contains(std::uint64_t id) const
+{
+    return rowIndex_.count(id) != 0;
+}
+
+NativeInteractionBinding::Subjects NativeInteractionBinding::SelectSubjects(const Subjects& available,
+    const std::string& subjectAlias) const
+{
+    Subjects selected;
+    const auto copy = [&](const std::string& source, const std::string& target) {
+        const auto found = available.find(source);
+        if (found != available.end()) selected.emplace(target, found->second);
+    };
+    copy(subjectAlias.empty() ? subject_ : subjectAlias, subject_);
+    for (const auto& role : roles_)
+        if (role.second != subject_) copy(role.second, role.second);
+    return selected;
+}
+
+bool NativeInteractionBinding::OpenPending(const runtime::PendingContextCall& call, NativeInteractionPanel& panel,
+    const Localize& localize, std::string& message) const
+{
+    const auto found = rowIndex_.find(call.program.value);
+    if (found == rowIndex_.end() || !call.sequence)
+    { message = "pending call does not belong to this interaction binding"; return false; }
+    const auto& row = rows_[found->second];
+    auto spec = SpecFor(row, localize);
+    spec.contextCallSequence = call.sequence;
+    return panel.Open(row.document, row.index, std::move(spec), call.arguments, message);
+}
+
+bool NativeInteractionBinding::Publish(const runtime::KernelRuntime& runtime, const Subjects& subjects,
+    presentation::gui::GuiDataRegistry& data, const kernel::AlgorithmExecutionPolicy& policy,
+    const Localize& localize, std::string& message) const
+{
+    presentation::gui::GuiListModel model;
+    for (const auto& row : rows_)
+    {
+        if (model.items.size() >= policy.instructionBudget)
+        { data.RemoveList(listName_); message = "interaction publication exceeded its row budget"; return false; }
+        NativeInteractionPanel panel;
+        std::string issue;
+        const auto& interaction = row.document->interactions[row.index];
+        auto spec = SpecFor(row, localize);
+        presentation::gui::GuiListItem item;
+        item.id = row.id;
+        item.text = spec.title;
+        item.fields["identity"] = interaction.identity;
+        item.fields["title"] = item.text;
+        item.fields["description"] = spec.description;
+        const bool opened = OpenRow(row, subjects, panel, std::move(spec), issue);
+        const bool enabled = opened && panel.Refresh(runtime, policy);
+        const bool visible = opened && panel.Data().ResolveBool(spec_.dataPrefix + ".visible");
+        item.fields["visible"] = visible;
+        item.fields["enabled"] = enabled || (inspectDisabled_ && visible);
+        if (inspectDisabled_) item.fields["eligible"] = enabled;
+        item.fields["reason"] = opened ? panel.Message() : issue;
+        item.fields["source"] = std::string(row.document->source->VirtualPath()) + ":"
+            + std::to_string(interaction.entry ? interaction.entry->span.begin.line : 0);
+        model.items.push_back(std::move(item));
+    }
+    const auto* previous = data.FindList(listName_);
+    model.revision = previous ? previous->revision + (model.items != previous->items ? 1 : 0) : 1;
+    data.SetList(listName_, std::move(model));
+    message.clear();
+    return true;
 }
 
 }

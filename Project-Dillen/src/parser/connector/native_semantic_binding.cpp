@@ -179,9 +179,9 @@ bool ValidateDeclaration(
     const auto argumentPattern = Property(declaration, "argument_pattern");
     if (declaration.properties.count("argument_pattern"))
     {
-        if (role != "effect" || argumentPattern.empty() || !Property(declaration, "argument_field").empty())
+        if ((role != "effect" && role != "predicate") || argumentPattern.empty() || !Property(declaration, "argument_field").empty())
             return Error(diagnostics, "native_binding.effect_contract_invalid",
-                "argument_pattern requires a scalar Effect declaration", declaration.declarationSpan);
+                "argument_pattern requires a scalar predicate or Effect declaration", declaration.declarationSpan);
         try { const std::regex pattern(argumentPattern); }
         catch (const std::regex_error&)
         {
@@ -196,7 +196,7 @@ bool ValidateDeclaration(
             || (type != "string" && type != "integer" && type != "decimal" && type != "boolean")
             || std::any_of(declaration.properties.begin(), declaration.properties.end(), [](const auto& property) {
                 return property.first != "name" && property.first != "role" && property.first != "argument_type"
-                    && property.first != "argument_component" && property.first != "argument_identity_field";
+                    && property.first != "argument_pattern" && property.first != "argument_component" && property.first != "argument_identity_field";
             })) return Error(diagnostics, "native_binding.predicate_contract_invalid", "predicate body requires a typed argument without flat properties", declaration.declarationSpan);
         if (!parseBody) return true;
         if (cache && cache->predicates.count(declaration.predicateBody)) return true;
@@ -1197,25 +1197,35 @@ bool ScanNativeEffectCalls(const Node& node, bool& containsCall, parser::Diagnos
     return true;
 }
 
-const NativeOperatorDeclaration* FindOperator(
-    const parser::NativeSourceDocument& document,
-    std::string_view name,
-    std::string_view firstRole,
-    std::string_view secondRole,
-    bool insensitive
-)
+bool FindOperator(const parser::NativeSourceDocument& document, const Entry& entry, bool predicate,
+    bool insensitive, const NativeOperatorDeclaration*& declaration, parser::DiagnosticBag& diagnostics)
 {
-    for (const NativeOperatorDeclaration& declaration : document.Operators())
+    const std::string_view name = entry.key->text;
+    for (const auto& candidate : document.Operators())
     {
-        if ((declaration.role == firstRole
-                || declaration.role == secondRole)
-            && Property(declaration, "key_pattern").empty()
-            && KeyEquals(name, declaration.name, insensitive))
+        const bool matches = predicate ? (candidate.role == "predicate" || candidate.role == "predicate_scope")
+            : (candidate.role == "effect" || candidate.role == "effect_scope"
+                || candidate.role == "effect_filter" || candidate.role == "effect_choice");
+        if (!matches
+            || !Property(candidate, "key_pattern").empty()
+            || !KeyEquals(name, candidate.name, insensitive)) continue;
+        const auto pattern = Property(candidate, "argument_pattern");
+        if (!pattern.empty())
         {
-            return &declaration;
+            if (!entry.value || entry.value->kind != NodeKind::Scalar) continue;
+            const auto argument = entry.value->scalar.kind == syntax::TokenKind::QuotedString
+                ? syntax::DecodeQuotedString(entry.value->scalar.text) : std::string(entry.value->scalar.text);
+            const bool roleMatch = entry.value->scalar.kind != syntax::TokenKind::QuotedString
+                && std::any_of(candidate.argumentRoles.begin(), candidate.argumentRoles.end(), [&](const auto& mapping)
+                    { return KeyEquals(argument, mapping.first, insensitive); });
+            if (!roleMatch && !std::regex_match(argument, std::regex(pattern))) continue;
         }
+        if (declaration)
+            return Error(diagnostics, predicate ? "native_binding.predicate_contract_invalid" : "native_binding.effect_contract_invalid",
+                "more than one declaration matches this argument: " + std::string(name), entry.span);
+        declaration = &candidate;
     }
-    return nullptr;
+    return true;
 }
 
 bool FindKeyScope(
@@ -1983,9 +1993,8 @@ bool BindPredicate(
         );
     }
     const std::string_view name = source.entry->key->text;
-    const NativeOperatorDeclaration* declaration = FindOperator(
-        document, name, "predicate", "predicate_scope", layout.caseInsensitive
-    );
+    const NativeOperatorDeclaration* declaration = nullptr;
+    if (!FindOperator(document, *source.entry, true, layout.caseInsensitive, declaration, diagnostics)) return false;
     if (declaration == nullptr
         && !FindKeyScope(document, *source.entry, "predicate_scope", declaration, diagnostics, definitions)) return false;
     if (declaration == nullptr)
@@ -2512,31 +2521,9 @@ bool BindEffects(
             continue;
         }
         const NativeOperatorDeclaration* declaration = nullptr;
-        bool ambiguous = false;
-        for (const auto& candidate : document.Operators())
+        if (!FindOperator(document, entry, false, layout.caseInsensitive, declaration, diagnostics))
         {
-            if ((candidate.role != "effect" && candidate.role != "effect_scope"
-                    && candidate.role != "effect_filter" && candidate.role != "effect_choice")
-                || !Property(candidate, "key_pattern").empty()
-                || !KeyEquals(name, candidate.name, layout.caseInsensitive)) continue;
-            const auto pattern = Property(candidate, "argument_pattern");
-            if (!pattern.empty())
-            {
-                if (!entry.value || entry.value->kind != NodeKind::Scalar) continue;
-                const auto argument = entry.value->scalar.kind == syntax::TokenKind::QuotedString
-                    ? syntax::DecodeQuotedString(entry.value->scalar.text) : std::string(entry.value->scalar.text);
-                const bool roleMatch = entry.value->scalar.kind != syntax::TokenKind::QuotedString
-                    && std::any_of(candidate.argumentRoles.begin(), candidate.argumentRoles.end(), [&](const auto& mapping)
-                        { return KeyEquals(argument, mapping.first, layout.caseInsensitive); });
-                if (!roleMatch && !std::regex_match(argument, std::regex(pattern))) continue;
-            }
-            if (declaration) { ambiguous = true; break; }
-            declaration = &candidate;
-        }
-        if (ambiguous)
-        {
-            success = Error(diagnostics, "native_binding.effect_contract_invalid",
-                "more than one Effect declaration matches this argument: " + std::string(name), entry.span) && success;
+            success = false;
             continue;
         }
         if (declaration == nullptr && !FindKeyScope(document, entry, "effect_scope", declaration, diagnostics, definitions))
@@ -3010,7 +2997,8 @@ bool BindNativeSourceDocument(
     parser::DiagnosticBag& diagnostics,
     const kernel::StaticDefinitionRegistry* definitions,
     const NativeAssemblyBindingContext* assemblies,
-    NativeSemanticBindingCache* suppliedCache
+    NativeSemanticBindingCache* suppliedCache,
+    const parser::NativeInteraction* single
 )
 {
     output.clear();
@@ -3043,8 +3031,10 @@ bool BindNativeSourceDocument(
     }
     if (!success) return false;
     std::vector<BoundNativeInteraction> bound;
-    for (const parser::NativeInteraction& interaction : document.interactions)
+    const auto count = single ? std::size_t{1} : document.interactions.size();
+    for (std::size_t position = 0; position < count; ++position)
     {
+        const auto& interaction = single ? *single : document.interactions[position];
         BoundNativeInteraction item;
         item.identity = interaction.identity;
         item.identityNamespace = interaction.layout.identityNamespace;

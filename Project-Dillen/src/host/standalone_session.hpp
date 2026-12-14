@@ -118,9 +118,10 @@ public:
 
     using Prepared = std::shared_ptr<const StandaloneSessionPreparation>;
     static Prepared Prepare(const StandaloneSessionConfig& config, StandaloneSessionReport& report);
+    static const std::vector<presentation_contract::PresentationAsset>& PreparedPresentationAssets(const Prepared& prepared);
     bool StartPrepared(Prepared prepared, const StandaloneStartOptions& options, StandaloneSessionReport& report);
     bool HasDeferredInitialization() const noexcept;
-    bool FinishInitialization(StandaloneSessionReport& report);
+    bool FinishInitialization(StandaloneSessionReport& report, std::function<void(const std::string&)> progress = {});
     bool Start(
         const StandaloneSessionConfig& config,
         StandaloneSessionReport& report

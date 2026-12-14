@@ -72,8 +72,9 @@ bool DecodeSourceText(
         output.assign(bytes);
         return true;
     }
-    if (encoding != "GBK") return false;
+    if (encoding != "GBK" && encoding != "windows-1252") return false;
 #ifdef _WIN32
+    const unsigned codePage = encoding == "windows-1252" ? 1252 : 936;
     output.reserve(bytes.size());
     offsets.reserve(bytes.size() + 1);
     offsets.push_back(0);
@@ -86,11 +87,11 @@ bool DecodeSourceText(
             offsets.push_back(offset);
             continue;
         }
-        const std::size_t count = first >= 0x81 && first <= 0xfe ? 2 : 1;
+        const std::size_t count = codePage == 936 && first >= 0x81 && first <= 0xfe ? 2 : 1;
         if (bytes.size() - offset < count) return false;
         wchar_t wide[2]{};
         const int wideCount = MultiByteToWideChar(
-            936, MB_ERR_INVALID_CHARS, bytes.data() + offset,
+            codePage, MB_ERR_INVALID_CHARS, bytes.data() + offset,
             static_cast<int>(count), wide, 2);
         if (!wideCount) return false;
         char utf8[8]{};
@@ -848,7 +849,10 @@ bool ReadStateLayout(
             const auto recordDate = fieldProperties.find("record_date_member");
             const auto recordValue = fieldProperties.find("record_value_member");
             const bool recordOperation = operation == "append_record" || operation == "remove_first_record";
-            if ((operation != "assign" && operation != "set_member" && operation != "erase_member" && !recordOperation)
+            if ((operation != "assign" && operation != "set_member" && operation != "erase_member"
+                    && operation != "collect_by_key" && !recordOperation)
+                || (operation == "collect_by_key" && (member.empty() || memberKind.empty() || memberKind == "reference"
+                    || hasValue || fieldProperties.count("source_alias")))
                 || (recordDate != fieldProperties.end() && (operation != "append_record" || recordDate->second.empty()))
                 || (recordValue != fieldProperties.end() && (!recordOperation || recordValue->second.empty()
                     || (recordDate != fieldProperties.end() && recordDate->second == recordValue->second)))
@@ -1005,7 +1009,7 @@ bool ReadStateLayout(
     {
         const auto target = std::make_pair(field.componentName, field.targetName);
         auto& members = targets[target];
-        const bool dynamic = field.operation != "assign";
+        const bool dynamic = field.operation != "assign" && field.operation != "collect_by_key";
         if (!sourceNames.emplace(field.sourceName).second
             || (dynamic && !members.empty())
             || (!dynamic && (dynamicTargets.count(target)
@@ -1129,6 +1133,45 @@ bool ReadAssemblyLayout(const Entry& entry, NativeAssemblyLayout& layout, Diagno
             if (hasState || !ReadStateLayout(part, layout.state, diagnostics)) return reject();
             hasState = true;
         }
+        else if (key == "runtime_records")
+        {
+            if (part.value->kind != NodeKind::Block) return reject();
+            NativeAssemblyLayout::RuntimeRecords records;
+            std::map<std::string, std::string> values;
+            for (const auto& property : part.value->entries)
+            {
+                if (!property.key || !property.relation || *property.relation != syntax::RelationOperator::Assign
+                    || !property.value) return reject();
+                const std::string name(property.key->text);
+                if (name == "columns" || name == "item_columns")
+                {
+                    auto& columns = name == "columns" ? records.columns : records.itemColumns;
+                    if (!columns.empty() || property.value->kind != NodeKind::Block
+                        || property.value->entries.empty()) return reject();
+                    for (const auto& column : property.value->entries)
+                    {
+                        if (!column.key || column.key->text.empty() || !column.relation
+                            || *column.relation != syntax::RelationOperator::Assign
+                            || !column.value || column.value->kind != NodeKind::Scalar) return reject();
+                        const auto kind = ScalarText(*column.value);
+                        if ((kind != "integer" && kind != "decimal" && kind != "boolean" && kind != "string")
+                            || !columns.emplace(std::string(column.key->text), kind).second) return reject();
+                    }
+                }
+                else if (property.value->kind != NodeKind::Scalar
+                    || !values.emplace(name, ScalarText(*property.value)).second) return reject();
+            }
+            if (values.size() != 6 || values["source"].empty() || values["component"].empty()
+                || values["target"].empty() || values["member"].empty() || values["items"].empty()
+                || values["key_field"].empty() || records.columns.count(values["items"])
+                || records.itemColumns.count(values["key_field"])) return reject();
+            records.component = values["component"];
+            records.target = values["target"];
+            records.member = values["member"];
+            records.items = values["items"];
+            records.keyField = values["key_field"];
+            if (!layout.runtimeRecords.emplace(values["source"], std::move(records)).second) return reject();
+        }
         else if (key == "component")
         {
             if (part.value->kind != NodeKind::Block) return reject();
@@ -1181,6 +1224,20 @@ bool ReadAssemblyLayout(const Entry& entry, NativeAssemblyLayout& layout, Diagno
     layout.parentRelation = properties["parent_relation"];
     layout.subjectRelation = properties["subject_relation"];
     if (layout.kindField == layout.state.identityField) return reject();
+    for (const auto& [source, records] : layout.runtimeRecords)
+    {
+        if (!layout.components.count(records.component)
+            || std::find(layout.nodes.begin(), layout.nodes.end(), source) != layout.nodes.end()
+            || std::any_of(layout.state.relations.begin(), layout.state.relations.end(),
+                [&](const auto& relation) { return relation.sourceName == source; })
+            || std::any_of(layout.state.fields.begin(), layout.state.fields.end(),
+                [&](const auto& field) { return field.sourceName == source || (field.componentName == records.component
+                    && field.targetName == records.target && field.member == records.member); })
+            || std::none_of(layout.state.fields.begin(), layout.state.fields.end(),
+                [&](const auto& field) { return field.sourceName == records.keyField
+                    && field.memberKind == "reference" && field.referenceKind == "static_definition"; }))
+            return reject();
+    }
     for (const auto& field : layout.state.fields)
         if (field.componentName == layout.state.identityComponent
             && (field.targetName == layout.state.identityField || field.targetName == layout.kindField)) return reject();
@@ -1213,7 +1270,7 @@ bool ReadProperty(
     const std::string key(entry.key->text);
     if (key != "name" && key != "pattern"
         && key != "content_type" && key != "priority" && key != "mode"
-        && key != "text_encoding" && key != "unavailable_structure"
+        && key != "text_encoding" && key != "unavailable_structure" && key != "unavailable_interaction"
         && key != "operators_from" && key != "delimiter" && key != "end_row")
     {
         diagnostics.Error(
@@ -1542,10 +1599,11 @@ bool ReadBinding(
     if (encoding != properties.end())
     {
         binding.textEncoding = ScalarText(*encoding->second);
-        if (binding.textEncoding != "UTF-8" && binding.textEncoding != "GBK")
+        if (binding.textEncoding != "UTF-8" && binding.textEncoding != "GBK"
+            && binding.textEncoding != "UTF-8_or_GBK" && binding.textEncoding != "windows-1252")
         {
             diagnostics.Error("source_layout.invalid_text_encoding",
-                "text_encoding must be UTF-8 or GBK", binding.declarationSpan);
+                "text_encoding must be UTF-8, GBK, UTF-8_or_GBK or windows-1252", binding.declarationSpan);
             return false;
         }
     }
@@ -1672,6 +1730,20 @@ bool ReadBinding(
             return false;
         }
         binding.reportUnavailableStructure = policy == "report";
+    }
+    const auto unavailableInteraction = properties.find("unavailable_interaction");
+    if (unavailableInteraction != properties.end())
+    {
+        const auto policy = ScalarText(*unavailableInteraction->second);
+        if ((policy != "error" && policy != "report")
+            || (policy == "report" && (binding.mode != NativeSourceMode::DocumentOrTokens
+                || binding.interactions.empty() || binding.assembly || binding.state || !binding.definitions.empty())))
+        {
+            diagnostics.Error("source_layout.invalid_interaction_policy",
+                "interaction reporting requires a document_or_tokens interaction binding", binding.declarationSpan);
+            return false;
+        }
+        binding.reportUnavailableInteraction = policy == "report";
     }
     if (binding.assembly && (binding.state || !binding.interactions.empty() || !binding.definitions.empty()))
     {
@@ -2287,8 +2359,10 @@ bool ParseNativeSource(
     document->definitionLayouts = binding.definitions;
     document->SetOperators(binding.SharedOperators());
     std::vector<std::size_t> originalOffsets;
-    if (!DecodeSourceText(document->source->Bytes(), binding.textEncoding,
-            document->decodedBytes, originalOffsets))
+    const bool fallback = binding.textEncoding == "UTF-8_or_GBK";
+    if (!DecodeSourceText(document->source->Bytes(), fallback ? "UTF-8" : binding.textEncoding,
+            document->decodedBytes, originalOffsets)
+        && !(fallback && DecodeSourceText(document->source->Bytes(), "GBK", document->decodedBytes, originalOffsets)))
     {
         diagnostics.Error("native_source.text_decode_failed",
             "declared text encoding is invalid or unsupported on this platform",

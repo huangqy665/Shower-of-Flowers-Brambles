@@ -49,6 +49,20 @@ bool Assigned(const syntax::Entry& entry)
         && *entry.relation == syntax::RelationOperator::Assign && entry.value;
 }
 
+bool MatchesParent(const syntax::Node& node, const std::vector<std::string>& path, std::string_view parent)
+{
+    const auto* current = &node;
+    for (const auto& segment : path)
+    {
+        const auto child = std::find_if(current->entries.begin(), current->entries.end(), [&](const auto& entry) {
+            return Assigned(entry) && Text(*entry.key) == segment;
+        });
+        if (child == current->entries.end()) return false;
+        current = child->value.get();
+    }
+    return current->kind == syntax::NodeKind::Scalar && Text(current->scalar) == parent;
+}
+
 struct ValueReadOptions
 {
     bool lowerObjectKeys = false;
@@ -393,7 +407,8 @@ bool BindNativeDefinitions(
                     && property.first != "repeat" && property.first != "entry_key_field"
                     && property.first != "entry_value_field" && property.first != "value"
                     && property.first != "item_pattern" && property.first != "format" && property.first != "empty"
-                    && property.first != "key_case" && property.first != "nested_repeat")
+                    && property.first != "key_case" && property.first != "nested_repeat"
+                    && property.first != "match_parent_path")
                     return reject("layout_invalid", "unknown static field property: " + property.first,
                         layout.declarationSpan);
             const std::string target = Property(field, "target");
@@ -410,7 +425,8 @@ bool BindNativeDefinitions(
             if (declared == schema->fields.end() || !mappings.emplace(target, &field).second
                 || (source != "key" && source != "parent_key" && source != "ordinal"
                     && source != "value" && source != "field" && source != "document_field" && source != "constant"
-                    && source != "items")
+                    && source != "items" && source != "keys")
+                || (field.count("match_parent_path") && (source != "keys" || Property(field, "match_parent_path").empty()))
                 || (source == "constant") != field.count("value")
                 || (field.count("key_case") && keyCase != "preserve" && keyCase != "lower_ascii")
                 || (field.count("nested_repeat") && nestedRepeat != "collect")
@@ -419,17 +435,17 @@ bool BindNativeDefinitions(
                     && declared->value.kind != kernel::MechanismValueKind::List)
                 || (field.count("empty") && (empty != "omit" || declared->required
                     || (source != "field" && source != "document_field") || !repeat.empty()))
-                || (source == "field" || source == "document_field") != !Property(field, "source_field").empty()
+                || (source == "field" || source == "document_field" || source == "keys") != !Property(field, "source_field").empty()
                 || (source == "document_field" && documentFrom.empty())
-                || (source == "items") != field.count("item_pattern")
-                || (source == "items" && (Property(field, "item_pattern").empty()
+                || (source == "items" || source == "keys") != field.count("item_pattern")
+                || ((source == "items" || source == "keys") && (Property(field, "item_pattern").empty()
                     || declared->value.kind != kernel::MechanismValueKind::List
                     || !declared->value.listElement || !entryKey.empty() || !repeat.empty()))
                 || (!repeat.empty() && (repeat != "collect" || source != "field"
                     || declared->value.kind != kernel::MechanismValueKind::List
                     || !declared->value.listElement))
                 || (!format.empty() && (format != "ymd_dots" || !repeat.empty() || !entryKey.empty()
-                    || source == "items" || declared->value.kind != kernel::MechanismValueKind::List
+                    || source == "items" || source == "keys" || declared->value.kind != kernel::MechanismValueKind::List
                     || !declared->value.listElement
                     || declared->value.listElement->kind != kernel::MechanismValueKind::Integer))
                 || entryKey.empty() != entryValue.empty()
@@ -441,7 +457,7 @@ bool BindNativeDefinitions(
                     && declared->value.kind != kernel::MechanismValueKind::Reference))
                 return reject("layout_invalid", "invalid or duplicate static field mapping: " + target,
                     layout.declarationSpan);
-            if (source == "items")
+            if (source == "items" || source == "keys")
             {
                 try { itemPatterns.emplace(target, std::regex(Property(field, "item_pattern"))); }
                 catch (const std::regex_error&)
@@ -581,7 +597,7 @@ bool BindNativeDefinitions(
                     std::vector<const syntax::Node*> values;
                     syntax::Node synthetic;
                     std::string syntheticText;
-                    if (source == "field" || source == "document_field")
+                if (source == "field" || source == "document_field" || source == "keys")
                     {
                         const std::string name = mapping == mappings.end()
                             ? field.name : Property(properties, "source_field");
@@ -652,7 +668,31 @@ bool BindNativeDefinitions(
                             if (!kernel::ValidateAndCompleteStaticDefinitionValue(field.value, parsed))
                                 return reject("value_invalid", "date tuple violates its List Schema", parser::ConvertSyntaxSpan(value->span));
                         }
-                        else if (!Property(properties, "entry_key_field").empty())
+                    else if (source == "keys")
+                    {
+                        if (value->kind != syntax::NodeKind::Block)
+                            return reject("value_invalid", "key selection requires a block", parser::ConvertSyntaxSpan(value->span));
+                        const auto path = Split(Property(properties, "match_parent_path"), '.');
+                        kernel::MechanismValue::List selected;
+                        for (const auto& member : value->entries)
+                        {
+                            if (!Assigned(member))
+                                return reject("item_invalid", "key selection requires assigned members", parser::ConvertSyntaxSpan(member.span));
+                            if (!std::regex_match(Text(*member.key), itemPatterns.at(field.name))
+                                || (!path.empty() && !MatchesParent(*member.value, path, container.key))) continue;
+                            syntax::Node selectedKey;
+                            selectedKey.scalar = *member.key;
+                            selectedKey.span = member.key->span;
+                            kernel::MechanismValue itemValue;
+                            if (!ReadValue(selectedKey, *field.value.listElement, referencePrefix, duplicates == "last",
+                                itemValue, diagnostics, ReadOptions(properties))) return false;
+                            selected.push_back(std::move(itemValue));
+                        }
+                        parsed = kernel::MechanismValue(std::move(selected));
+                        if (!kernel::ValidateAndCompleteStaticDefinitionValue(field.value, parsed))
+                            return reject("value_invalid", "selected keys violate their List Schema", span);
+                    }
+                    else if (!Property(properties, "entry_key_field").empty())
                         {
                             if (!ReadEntries(*value, field.value, properties, duplicates == "last", parsed, diagnostics)) return false;
                         }

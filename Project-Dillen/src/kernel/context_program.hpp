@@ -31,6 +31,7 @@ struct ContextProgramDefinition
     };
     std::vector<Predicate> predicates;
     AlgorithmSourceSpan sourceSpan;
+    bool reportUnavailable = false;
 };
 
 enum class ContextProgramRegisterResult

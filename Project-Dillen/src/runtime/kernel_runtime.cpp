@@ -182,6 +182,23 @@ SemanticTransactionResult KernelRuntime::ApplyContextProgram(
     return result;
 }
 
+SemanticTransactionResult KernelRuntime::PreviewContextProgram(
+    kernel::ContextProgramId program,
+    std::optional<kernel::ContextEntryId> entry,
+    const SemanticEffectArguments& arguments,
+    const kernel::AlgorithmExecutionPolicy& policy,
+    WorldQuerySnapshotHandle& projection
+) const
+{
+    projection.reset();
+    auto candidate = world_;
+    KernelRuntime preview(candidate, catalog_, WorldEventRetention::DispatchOnly);
+    preview.SetWorkerPool(workers_);
+    auto result = preview.ApplyContextProgram(program, entry, arguments, world_.Tick(), policy);
+    if (result) projection = preview.AcquireQuerySnapshot();
+    return result;
+}
+
 SemanticPredicateResult KernelRuntime::CheckContextProgram(
     kernel::ContextProgramId program,
     const SemanticEffectArguments& arguments,

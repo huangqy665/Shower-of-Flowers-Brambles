@@ -617,6 +617,7 @@ static bool BindNativeComponentWrites(
         catalog.FindEntityDefinition(subject.entityDefinition);
     if (!entity) return false;
     std::map<std::string, ResolvedStateField> fields;
+    std::set<std::string> keyedFields;
     std::map<std::pair<kernel::ComponentTypeId, kernel::ComponentFieldSlotId>, kernel::MechanismValue> values;
     for (const parser::NativeStateLayout::Field& declared
         : subject.timeline->layout->fields)
@@ -701,7 +702,10 @@ static bool BindNativeComponentWrites(
             diagnostics.Error("native_state.record_schema_invalid", "append_record requires a List accepting Objects and no member binding", documentSpan);
             return false;
         }
-        if ((declared.operation != "assign" && !dynamicMember && !recordOperation)
+        const bool keyed = declared.operation == "collect_by_key";
+        if ((declared.operation != "assign" && !keyed && !dynamicMember && !recordOperation)
+            || (keyed && (declared.member.empty() || declared.memberKind.empty()
+                || declared.memberKind == "reference" || declared.memberValue))
             || (!recordOperation && !declared.recordValueMember.empty())
             || (declared.operation != "append_record" && !declared.recordDateMember.empty())
             || ((!declared.member.empty() || dynamicMember) && schema.kind != kernel::MechanismValueKind::Object)
@@ -756,6 +760,7 @@ static bool BindNativeComponentWrites(
             );
             return false;
         }
+        if (keyed) keyedFields.insert(declared.sourceName);
         bool present = true;
         if (!declared.member.empty() || dynamicMember)
         {
@@ -805,7 +810,65 @@ static bool BindNativeComponentWrites(
         const auto& aliases = subject.timeline->layout->fieldAliases;
         const auto alias = aliases.find(spelling);
         const auto mapping = fields.find(alias == aliases.end() ? spelling : alias->second);
-        if (mapping == fields.end()) return true;
+        if (mapping == fields.end())
+        {
+            if (keyedFields.empty() || !item->entry->value || item->entry->value->kind != syntax::NodeKind::Block)
+                return true;
+            std::set<std::string> collected;
+            for (const auto& nested : item->entry->value->entries)
+            {
+                if (!nested.key) continue;
+                const auto name = nested.key->kind == syntax::TokenKind::QuotedString
+                    ? syntax::DecodeQuotedString(nested.key->text) : std::string(nested.key->text);
+                if (!keyedFields.count(name)) continue;
+                const auto nestedSpan = parser::ConvertSyntaxSpan(nested.span);
+                if (spelling.empty() || item->entry->relation != syntax::RelationOperator::Assign
+                    || nested.relation != syntax::RelationOperator::Assign || !nested.value
+                    || !collected.emplace(name).second)
+                {
+                    diagnostics.Error("native_state.keyed_assignment_invalid", "expected a unique named assignment in a keyed block", nestedSpan);
+                    return false;
+                }
+                const auto& binding = fields.at(name);
+                const auto& declaration = *binding.declaration;
+                kernel::MechanismFieldSchema scalar;
+                scalar.kind = declaration.memberKind == "integer" ? kernel::MechanismValueKind::Integer
+                    : declaration.memberKind == "decimal" ? kernel::MechanismValueKind::Decimal
+                    : declaration.memberKind == "boolean" ? kernel::MechanismValueKind::Boolean : kernel::MechanismValueKind::String;
+                kernel::MechanismValue parsed;
+                if (!ParseStateValue(*nested.value, &scalar, parsed, diagnostics)) return false;
+                auto& members = std::get<kernel::MechanismValue::Object>(binding.value->data);
+                auto* values = members.Mutable(declaration.member);
+                if (!values)
+                {
+                    members.emplace(declaration.member, kernel::MechanismValue(kernel::MechanismValue::Object{}));
+                    values = members.Mutable(declaration.member);
+                }
+                auto* entries = std::get_if<kernel::MechanismValue::Object>(&values->data);
+                if (!entries)
+                {
+                    diagnostics.Error("native_state.keyed_baseline_invalid", "keyed field requires an Object member", nestedSpan);
+                    return false;
+                }
+                entries->insert_or_assign(spelling, std::move(parsed));
+                if (!kernel::MechanismValueMatchesSchema(*binding.schema, *binding.value))
+                {
+                    diagnostics.Error("native_state.field_value_invalid", "keyed state value does not match its Component Schema", nestedSpan);
+                    return false;
+                }
+                writes.push_back({kernel::WorldCommand::SetComponentField(kernel::StableEntityId(subject.entityDefinition),
+                    binding.component, binding.slot, *binding.value), nestedSpan});
+                SetOriginStatus(origins, name, "applied");
+            }
+            if (!collected.empty() && collected.size() == item->entry->value->entries.size())
+                SetOriginStatus(origins, spelling, "applied");
+            return true;
+        }
+        if (mapping->second.declaration->operation == "collect_by_key")
+        {
+            diagnostics.Error("native_state.keyed_parent_missing", "keyed field requires a parent key", parser::ConvertSyntaxSpan(item->entry->span));
+            return false;
+        }
         const parser::SourceSpan span = parser::ConvertSyntaxSpan(
             item->entry->span
         );

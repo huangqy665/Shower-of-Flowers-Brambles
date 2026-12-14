@@ -20,8 +20,13 @@ dillen_add_component(
 )
 
 add_library(dillen::host ALIAS project_dillen_host)
+if(WIN32 AND MSVC)
+    target_sources(project_dillen_host INTERFACE
+        "$<$<STREQUAL:$<TARGET_PROPERTY:TYPE>,EXECUTABLE>:${PROJECT_SOURCE_DIR}/cmake/windows_heap.manifest>"
+    )
+endif()
 
-add_executable(project_dillen_cli standalone_main.cpp)
+add_executable(project_dillen_cli standalone_main.cpp "${CMAKE_CURRENT_SOURCE_DIR}/../../Launcher/main.cpp")
 dillen_configure_target(project_dillen_cli)
 target_link_libraries(project_dillen_cli PRIVATE dillen::host)
 set_target_properties(

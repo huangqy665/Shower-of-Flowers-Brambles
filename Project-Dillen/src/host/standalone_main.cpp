@@ -23,6 +23,7 @@ void PrintUsage(std::ostream& output)
         << "usage: project-dillen --content-root <path> "
            "--root <name>@<version> [options]\n"
         << "options:\n"
+        << "  --window --session <path>     open the declared interactive desktop\n"
         << "  --session <path>              load a declarative session (instead of source/root flags)\n"
         << "  --date <year.month.day>        select the initial history date\n"
         << "  --source <name>@<priority>=<path> add a Source Layer\n"
@@ -100,7 +101,7 @@ bool ParseSourceLayer(
 
 }
 
-int main(int argumentCount, char** arguments)
+int RunStandaloneCli(int argumentCount, char** arguments)
 {
     dillen::host::StandaloneSessionConfig config;
     std::filesystem::path commandFile;

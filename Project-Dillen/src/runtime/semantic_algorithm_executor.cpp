@@ -1,6 +1,8 @@
 #include "semantic_algorithm_executor.hpp"
 
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <atomic>
 #include <charconv>
 #include <chrono>
@@ -20,6 +22,7 @@
 #include <set>
 #include <string>
 #include <tuple>
+#include <type_traits>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -46,6 +49,41 @@ using kernel::AlgorithmSemanticPredicateOutcome;
 using kernel::MechanismValue;
 using kernel::MechanismValueKind;
 using kernel::SharedMechanismValue;
+
+std::optional<std::int64_t> SeededStep(std::uint32_t seed, std::uint32_t index, double spread,
+    std::int64_t scale, bool rounded)
+{
+    if (!std::isfinite(spread) || spread < 0 || scale <= 0) return std::nullopt;
+    constexpr std::size_t count = 624;
+    std::array<std::uint32_t, count> words;
+    words[0] = seed;
+    const auto shifted = [](std::uint32_t value, unsigned bits) {
+        return static_cast<std::uint32_t>(static_cast<std::int32_t>(value) >> bits);
+    };
+    for (std::uint32_t offset = 1; offset < count; ++offset)
+    {
+        const auto previous = words[offset - 1];
+        words[offset] = 1812433253u * (previous ^ shifted(previous, 30)) + offset;
+    }
+    for (std::uint32_t draw = 0; draw <= index; ++draw)
+    {
+        const auto slot = draw % count;
+        const auto bits = (words[slot] & 0x80000000u) | (words[(slot + 1) % count] & 0x7fffffffu);
+        words[slot] = words[(slot + 397) % count] ^ shifted(bits, 1)
+            ^ ((bits & 0x80000001u) == 1 ? 0x9908b0dfu : 0u);
+    }
+    auto word = words[index % count];
+    word ^= shifted(word, 11);
+    word ^= (word & 0xff3a58adu) << 7;
+    word ^= (word & 0xffffdf8cu) << 15;
+    word ^= shifted(word, 18);
+    const float unit = static_cast<float>((word & 0x7fffffffu) * 0x1p-31);
+    const float centred = (unit - 0.5f) * static_cast<float>(spread);
+    const float factor = static_cast<float>(scale);
+    const float result = rounded ? std::floor((centred + 0.5f / factor) * factor) : std::trunc(centred * factor);
+    if (!std::isfinite(result) || result < -0x1p63 || result >= 0x1p63) return std::nullopt;
+    return static_cast<std::int64_t>(result);
+}
 
 // Which Effect Blocks are worth evaluating on worker threads, learnt as the
 // process runs. Only the choice of path depends on it, never a result.
@@ -75,10 +113,11 @@ struct ExpressionResult
     std::string message;
 };
 
-struct ScopeResult
+template<typename Value>
+struct ScopeChainResult
 {
     SemanticStatus status = SemanticStatus::Ok;
-    std::vector<ScopeValue> values;
+    std::vector<Value> values;
     std::string message;
     // A Fault whose cause is the CONTEXT rather than the Scope: a root that
     // needs an invoking Mechanism, evaluated where there is none.
@@ -91,6 +130,18 @@ struct ScopeResult
     bool unavailable = false;
     bool ordered = false;
 };
+
+using ScopeResult = ScopeChainResult<ScopeValue>;
+
+const ScopeValue& ScopeSubject(const ScopeValue& value) noexcept
+{
+    return value;
+}
+
+const ScopeValue& ScopeSubject(const SemanticProjectionItem& value) noexcept
+{
+    return value.subject;
+}
 
 struct PredicateResult
 {
@@ -240,6 +291,23 @@ bool AddValues(
     return true;
 }
 
+kernel::FixedPointValue IntegerBinary(kernel::AlgorithmBinaryOperator operation,
+    std::int64_t left, std::int64_t right)
+{
+    using Operator = kernel::AlgorithmBinaryOperator;
+    if (operation == Operator::Add) return kernel::FixedAdd(left, right);
+    if (operation == Operator::Subtract) return kernel::FixedSubtract(left, right);
+    if (operation == Operator::Minimum) return {std::min(left, right), kernel::FixedPointStatus::Ok};
+    if (operation == Operator::Maximum) return {std::max(left, right), kernel::FixedPointStatus::Ok};
+    const auto minimum = std::numeric_limits<std::int64_t>::min();
+    const auto maximum = std::numeric_limits<std::int64_t>::max();
+    if (operation != Operator::Multiply
+        || (left > 0 && ((right > 0 && left > maximum / right) || (right < 0 && right < minimum / left)))
+        || (left < 0 && ((right > 0 && left < minimum / right) || (right < 0 && left < maximum / right))))
+        return {0, kernel::FixedPointStatus::Overflow};
+    return {left * right, kernel::FixedPointStatus::Ok};
+}
+
 bool CompareValues(
     kernel::AlgorithmCompareOperator operation,
     const MechanismValue& left,
@@ -251,8 +319,12 @@ bool CompareValues(
     std::int64_t rightScaled = 0;
     MechanismValueKind leftKind = MechanismValueKind::Null;
     MechanismValueKind rightKind = MechanismValueKind::Null;
-    const bool leftNumeric = ToScaled(left, leftScaled, leftKind);
-    const bool rightNumeric = ToScaled(right, rightScaled, rightKind);
+    const auto* leftInteger = std::get_if<std::int64_t>(&left.data);
+    const auto* rightInteger = std::get_if<std::int64_t>(&right.data);
+    const bool integers = leftInteger && rightInteger;
+    const bool leftNumeric = integers || ToScaled(left, leftScaled, leftKind);
+    const bool rightNumeric = integers || ToScaled(right, rightScaled, rightKind);
+    if (integers) { leftScaled = *leftInteger; rightScaled = *rightInteger; }
     if (leftNumeric != rightNumeric)
     {
         return false;
@@ -782,6 +854,48 @@ inline void ScheduleSemanticContinuation(std::coroutine_handle<> next) noexcept
     semanticNextContinuation = next;
 }
 
+#if defined(_MSC_VER)
+class SemanticFrameCache
+{
+    struct Slot { void* pointer; std::size_t bytes; };
+    static constexpr std::size_t capacity = 32;
+    static constexpr std::size_t maximumBytes = 512 * 1024;
+    Slot slots_[capacity]{};
+    std::size_t count_ = 0;
+    std::size_t retained_ = 0;
+
+public:
+    ~SemanticFrameCache()
+    {
+        while (count_) ::operator delete(slots_[--count_].pointer);
+    }
+
+    void* Acquire(std::size_t bytes)
+    {
+        for (auto index = count_; index != 0; --index)
+        {
+            auto& slot = slots_[index - 1];
+            if (slot.bytes != bytes) continue;
+            auto* pointer = slot.pointer;
+            slot = slots_[--count_];
+            retained_ -= bytes;
+            return pointer;
+        }
+        return ::operator new(bytes);
+    }
+
+    void Release(void* pointer, std::size_t bytes) noexcept
+    {
+        if (count_ == capacity || bytes > maximumBytes - retained_)
+            return ::operator delete(pointer);
+        slots_[count_++] = {pointer, bytes};
+        retained_ += bytes;
+    }
+};
+
+thread_local SemanticFrameCache semanticFrames;
+#endif
+
 template <class T>
 class SemanticTask
 {
@@ -791,6 +905,10 @@ public:
 
     struct promise_type
     {
+#if defined(_MSC_VER)
+        static void* operator new(std::size_t bytes) { return semanticFrames.Acquire(bytes); }
+        static void operator delete(void* pointer, std::size_t bytes) noexcept { semanticFrames.Release(pointer, bytes); }
+#endif
         std::optional<T> result;
         std::exception_ptr error;
         std::coroutine_handle<> continuation;
@@ -1071,26 +1189,30 @@ public:
     }
 
     // C1: a Query's Scope chain no longer calls itself recursively.
-    SemanticScopeResult EvaluateScopesStandalone(
-        const std::vector<kernel::AlgorithmSemanticScope>& scopes)
+    template<typename Value, typename Project>
+    ScopeChainResult<Value> EvaluateScopeChain(
+        const std::vector<kernel::AlgorithmSemanticScope>& scopes,
+        Project project)
     {
-        SemanticScopeResult output;
-        if (scopes.empty())
+        using Result = ScopeChainResult<Value>;
+        const auto fault = [](std::string message)
         {
-            output.status = SemanticScopeStatus::Fault;
-            output.message = "Query Scope chain is empty";
+            Result output;
+            output.status = SemanticStatus::Fault;
+            output.message = std::move(message);
             return output;
-        }
+        };
+        if (scopes.empty()) return fault("Query Scope chain is empty");
         struct WorkFrame
         {
             std::size_t index = 0;
             bool entered = false;
             std::size_t next = 0;
             ScopeResult selected;
-            ScopeResult combined;
+            Result combined;
         };
         std::vector<WorkFrame> work{{0}};
-        std::optional<ScopeResult> completed;
+        std::optional<Result> completed;
         while (!work.empty())
         {
             WorkFrame& frame = work.back();
@@ -1099,7 +1221,7 @@ public:
             {
                 if (scope.contextSlot.value >= frames_.size())
                 {
-                    completed = ScopeFault("Scope binds a context slot outside the program's frame");
+                    completed = fault("Scope binds a context slot outside the program's frame");
                     work.pop_back();
                     continue;
                 }
@@ -1107,7 +1229,29 @@ public:
                 if (frame.selected.status != SemanticStatus::Ok
                     || frame.index + 1 == scopes.size())
                 {
-                    completed = std::move(frame.selected);
+                    if constexpr (std::is_same_v<Value, ScopeValue>)
+                        completed = std::move(frame.selected);
+                    else
+                    {
+                        completed.emplace();
+                        completed->status = frame.selected.status;
+                        completed->message = std::move(frame.selected.message);
+                        completed->unavailable = frame.selected.unavailable;
+                        completed->ordered = frame.selected.ordered;
+                        if (frame.selected.status == SemanticStatus::Ok)
+                        {
+                            completed->values.reserve(frame.selected.values.size());
+                            for (auto& value : frame.selected.values)
+                            {
+                                completed->values.push_back(project(std::move(value)));
+                                if (budgetExceeded_)
+                                {
+                                    completed = fault("Query Scope projection exceeded the instruction budget");
+                                    break;
+                                }
+                            }
+                        }
+                    }
                     work.pop_back();
                     continue;
                 }
@@ -1117,7 +1261,7 @@ public:
             }
             if (completed)
             {
-                ScopeResult nested = std::move(*completed);
+                Result nested = std::move(*completed);
                 completed.reset();
                 if (nested.status == SemanticStatus::Fault)
                 {
@@ -1128,12 +1272,13 @@ public:
                 frame.combined.ordered = frame.combined.ordered || nested.ordered;
                 if (!ConsumeWork(nested.values.size()))
                 {
-                    completed = ScopeFault("Query Scope chain exceeded the instruction budget");
+                    completed = fault("Query Scope chain exceeded the instruction budget");
                     work.pop_back();
                     continue;
                 }
                 frame.combined.values.insert(frame.combined.values.end(),
-                    nested.values.begin(), nested.values.end());
+                    std::make_move_iterator(nested.values.begin()),
+                    std::make_move_iterator(nested.values.end()));
             }
             if (frame.next < frame.selected.values.size())
             {
@@ -1143,34 +1288,42 @@ public:
             }
             if (std::none_of(frame.combined.values.begin(), frame.combined.values.end(),
                 [](const auto& value) {
-                    return value.kind == kernel::AlgorithmSemanticScopeSubjectKind::Value;
+                    return ScopeSubject(value).kind == kernel::AlgorithmSemanticScopeSubjectKind::Value;
                 }))
             {
                 if (frame.combined.ordered)
                 {
                     if (!ConsumeWork(frame.combined.values.size()))
                     {
-                        completed = ScopeFault("Ordered Query deduplication exceeded the instruction budget");
+                        completed = fault("Ordered Query deduplication exceeded the instruction budget");
                         work.pop_back();
                         continue;
                     }
                     std::set<std::tuple<kernel::AlgorithmSemanticScopeSubjectKind,
                         std::uint64_t, std::uint64_t>> seen;
                     frame.combined.values.erase(std::remove_if(frame.combined.values.begin(),
-                        frame.combined.values.end(), [&seen](const ScopeValue& value) {
+                        frame.combined.values.end(), [&seen](const Value& item) {
+                            const auto& value = ScopeSubject(item);
                             return !seen.emplace(value.kind, value.type, value.id).second;
                         }), frame.combined.values.end());
                 }
                 else
                 {
-                    std::sort(frame.combined.values.begin(), frame.combined.values.end(),
-                        [](const ScopeValue& first, const ScopeValue& second) {
+                    const auto less = [](const Value& firstItem, const Value& secondItem) {
+                            const auto& first = ScopeSubject(firstItem);
+                            const auto& second = ScopeSubject(secondItem);
                             if (first.kind != second.kind) return first.kind < second.kind;
                             if (first.type != second.type) return first.type < second.type;
                             return first.id < second.id;
-                        });
+                        };
+                    if constexpr (std::is_same_v<Value, ScopeValue>)
+                        std::sort(frame.combined.values.begin(), frame.combined.values.end(), less);
+                    else
+                        std::stable_sort(frame.combined.values.begin(), frame.combined.values.end(), less);
                     frame.combined.values.erase(std::unique(frame.combined.values.begin(),
-                        frame.combined.values.end(), [](const ScopeValue& first, const ScopeValue& second) {
+                        frame.combined.values.end(), [](const Value& firstItem, const Value& secondItem) {
+                            const auto& first = ScopeSubject(firstItem);
+                            const auto& second = ScopeSubject(secondItem);
                             return first.kind == second.kind && first.type == second.type && first.id == second.id;
                         }), frame.combined.values.end());
                 }
@@ -1180,20 +1333,74 @@ public:
             completed = std::move(frame.combined);
             work.pop_back();
         }
-        ScopeResult result = std::move(*completed);
-        output.message = std::move(result.message);
-        output.values = std::move(result.values);
+        return std::move(*completed);
+    }
+
+    template<typename Value>
+    SemanticScopeStatus ScopeChainStatus(const ScopeChainResult<Value>& result) const
+    {
         if (budgetExceeded_)
-            output.status = SemanticScopeStatus::BudgetExceeded;
-        else if (result.status == SemanticStatus::Ok)
-            output.status = SemanticScopeStatus::Ok;
-        else if (result.status == SemanticStatus::Empty
+            return SemanticScopeStatus::BudgetExceeded;
+        if (result.status == SemanticStatus::Ok)
+            return SemanticScopeStatus::Ok;
+        if (result.status == SemanticStatus::Empty
             || result.status == SemanticStatus::Missing)
-            output.status = SemanticScopeStatus::Empty;
-        else
-            output.status = result.unavailable
-                ? SemanticScopeStatus::Unavailable : SemanticScopeStatus::Fault;
+            return SemanticScopeStatus::Empty;
+        return result.unavailable
+            ? SemanticScopeStatus::Unavailable : SemanticScopeStatus::Fault;
+    }
+
+    SemanticScopeResult EvaluateScopesStandalone(
+        const std::vector<kernel::AlgorithmSemanticScope>& scopes)
+    {
+        auto result = EvaluateScopeChain<ScopeValue>(scopes,
+            [](ScopeValue value) { return value; });
+        return {ScopeChainStatus(result), std::move(result.values), std::move(result.message)};
+    }
+
+    SemanticExpressionResult EvaluateBoundExpression(
+        const kernel::AlgorithmSemanticExpression& expression)
+    {
+        SemanticExpressionResult output;
+        if (expression.root < expression.nodes.size())
+            currentSpan_ = expression.nodes[expression.root].sourceSpan;
+        auto result = EvaluateExpression(expression);
+        output.message = std::move(result.message);
+        if (result.status == SemanticStatus::Ok && result.values.size() == 1)
+        {
+            output.status = SemanticExpressionStatus::Ok;
+            output.value = result.values.front().Take();
+        }
+        else if (result.status == SemanticStatus::Missing) output.status = SemanticExpressionStatus::Missing;
+        else if (result.status == SemanticStatus::Empty) output.status = SemanticExpressionStatus::Empty;
+        output.budgetExceeded = budgetExceeded_;
+        output.sourceSpan = currentSpan_;
         return output;
+    }
+
+    SemanticProjectionResult EvaluateProjectionStandalone(
+        const std::vector<kernel::AlgorithmSemanticScope>& scopes,
+        const kernel::AlgorithmSemanticQueryExpression& expression)
+    {
+        SemanticProjectionResult output;
+        if (!expression.resolved)
+        {
+            output.status = SemanticScopeStatus::Fault;
+            output.message = "Query expression is unresolved";
+            return output;
+        }
+        if (!ValidateInputs(expression.inputs, output.message))
+        {
+            output.status = budgetExceeded_
+                ? SemanticScopeStatus::BudgetExceeded : SemanticScopeStatus::Fault;
+            return output;
+        }
+        auto result = EvaluateScopeChain<SemanticProjectionItem>(scopes,
+            [this, &scopes, &expression](ScopeValue value) {
+                frames_[scopes.back().contextSlot.value] = value;
+                return SemanticProjectionItem{std::move(value), EvaluateBoundExpression(expression.expression)};
+            });
+        return {ScopeChainStatus(result), std::move(result.values), std::move(result.message)};
     }
 
     SemanticExpressionResult EvaluateExpressionStandalone(const kernel::AlgorithmSemanticQueryExpression& expression)
@@ -1222,15 +1429,7 @@ public:
         else
         {
             frames_[expression.subject.contextSlot.value] = selected.values.front();
-            auto result = EvaluateExpression(expression.expression);
-            output.message = result.message;
-            if (result.status == SemanticStatus::Ok && result.values.size() == 1)
-            {
-                output.status = SemanticExpressionStatus::Ok;
-                output.value = result.values.front().Take();
-            }
-            else if (result.status == SemanticStatus::Missing) output.status = SemanticExpressionStatus::Missing;
-            else if (result.status == SemanticStatus::Empty) output.status = SemanticExpressionStatus::Empty;
+            return EvaluateBoundExpression(expression.expression);
         }
         output.budgetExceeded = budgetExceeded_;
         output.sourceSpan = currentSpan_;
@@ -2058,6 +2257,12 @@ private:
                 if (frame.next++ == 0) return node.left;
                 return std::nullopt;
 
+            case Kind::SeededStepRounded:
+            case Kind::SeededStepTruncated:
+                if (frame.next == 0) { ++frame.next; return node.target; }
+                if (frame.next == 1 && successful(node.target, true)) { ++frame.next; return node.left; }
+                if (frame.next == 2 && successful(node.left, true)) { ++frame.next; return node.right; }
+                return std::nullopt;
             case Kind::ObjectSet:
             case Kind::ObjectGet:
                 if (frame.next == 0) { ++frame.next; return node.target; }
@@ -2169,12 +2374,20 @@ private:
                 std::string message;
                 if (node.kind == kernel::AlgorithmSemanticExpressionKind::Calendar)
                 {
-                    const auto* initialized = std::get_if<bool>(&operands[3].data);
-                    std::uint64_t originUnits = 0, originTick = 0;
-                    if (!initialized || !*initialized) co_return ExpressionFault("calendar anchor is not initialized");
-                    if (!integer(4, originUnits) || !integer(5, originTick)
-                        || !calendar.AtTick(originUnits, originTick, query_.query.Tick(), units, date, message))
-                        co_return ExpressionFault("calendar anchor is invalid: " + message);
+                    if (operands.size() == 4)
+                    {
+                        if (!integer(3, units) || !calendar.Decode(units, date, message))
+                            co_return ExpressionFault("calendar value is invalid: " + message);
+                    }
+                    else
+                    {
+                        const auto* initialized = std::get_if<bool>(&operands[3].data);
+                        std::uint64_t originUnits = 0, originTick = 0;
+                        if (!initialized || !*initialized) co_return ExpressionFault("calendar anchor is not initialized");
+                        if (!integer(4, originUnits) || !integer(5, originTick)
+                            || !calendar.AtTick(originUnits, originTick, query_.query.Tick(), units, date, message))
+                            co_return ExpressionFault("calendar anchor is invalid: " + message);
+                    }
                     if (node.calendarPart == "year") units = date.year;
                     else if (node.calendarPart == "month") units = date.month;
                     else if (node.calendarPart == "day") units = date.day;
@@ -2468,6 +2681,15 @@ private:
                     );
                     break;
                 }
+                const auto* leftInteger = std::get_if<std::int64_t>(&left.values.front().Read().data);
+                const auto* rightInteger = std::get_if<std::int64_t>(&right.values.front().Read().data);
+                if (leftInteger && rightInteger && node.binaryOperator != kernel::AlgorithmBinaryOperator::Divide)
+                {
+                    const auto computed = IntegerBinary(node.binaryOperator, *leftInteger, *rightInteger);
+                    if (!computed) result = ExpressionFault("integer binary expression overflowed");
+                    else result.values.emplace_back(computed.scaled);
+                    break;
+                }
                 std::int64_t leftScaled = 0;
                 std::int64_t rightScaled = 0;
                 MechanismValueKind leftKind = MechanismValueKind::Null;
@@ -2517,6 +2739,30 @@ private:
                     break;
                 }
                 result.values.push_back(std::move(value));
+                break;
+            }
+            case kernel::AlgorithmSemanticExpressionKind::SeededStepRounded:
+            case kernel::AlgorithmSemanticExpressionKind::SeededStepTruncated:
+            {
+                auto seedValue = ready(node.target);
+                if (seedValue.status != SemanticStatus::Ok) co_return seedValue;
+                auto indexValue = ready(node.left);
+                if (indexValue.status != SemanticStatus::Ok) co_return indexValue;
+                auto spreadValue = ready(node.right);
+                if (spreadValue.status != SemanticStatus::Ok) co_return spreadValue;
+                if (seedValue.values.size() != 1 || indexValue.values.size() != 1 || spreadValue.values.size() != 1)
+                    co_return ExpressionFault("Seeded step requires single values");
+                const auto* seed = std::get_if<std::int64_t>(&seedValue.values.front().Read().data);
+                const auto* index = std::get_if<std::int64_t>(&indexValue.values.front().Read().data);
+                const auto* spread = std::get_if<double>(&spreadValue.values.front().Read().data);
+                const auto* scale = std::get_if<std::int64_t>(&node.constant.data);
+                if (!seed || !index || !spread || !scale || *index < 0
+                    || *index >= std::numeric_limits<std::uint32_t>::max() || !ConsumeWork(625 + static_cast<std::size_t>(*index)))
+                    co_return ExpressionFault("Invalid seed, index, spread or work budget");
+                auto step = SeededStep(static_cast<std::uint32_t>(*seed), static_cast<std::uint32_t>(*index), *spread,
+                    *scale, node.kind == kernel::AlgorithmSemanticExpressionKind::SeededStepRounded);
+                if (!step) co_return ExpressionFault("Seeded step is not representable");
+                result.values.emplace_back(*step);
                 break;
             }
             case kernel::AlgorithmSemanticExpressionKind::FifoPartitionFold:
@@ -2664,6 +2910,7 @@ private:
                 }
                 std::int64_t accumulated = 0;
                 std::size_t accepted = 0;
+                std::string stringExtremum;
                 MechanismValue::List collected;
                 for (const auto& member : selected.values)
                 {
@@ -2689,9 +2936,31 @@ private:
                         result = std::move(value);
                         continue;
                     }
+                    if (node.type.valueKind == MechanismValueKind::String)
+                    {
+                        if (aggregate.reducer != kernel::AlgorithmReduce::Minimum
+                            && aggregate.reducer != kernel::AlgorithmReduce::Maximum)
+                            co_return ExpressionFault("String aggregate requires min or max");
+                        const auto* text = std::get_if<std::string>(&value.values.front().Read().data);
+                        if (!text) co_return ExpressionFault("String aggregate requires String values");
+                        const auto less = [](const std::string& left, const std::string& right) {
+                            return std::lexicographical_compare(left.begin(), left.end(), right.begin(), right.end(),
+                                [](unsigned char first, unsigned char second) { return first < second; });
+                        };
+                        if (accepted == 0 || (aggregate.reducer == kernel::AlgorithmReduce::Minimum
+                            ? less(*text, stringExtremum) : less(stringExtremum, *text))) stringExtremum = *text;
+                        ++accepted;
+                        continue;
+                    }
                     std::int64_t scaled = 0;
                     MechanismValueKind kind;
-                    if (!ToScaled(value.values.front(), scaled, kind)) co_return ExpressionFault("Aggregate value is outside the numeric range");
+                    if (node.type.valueKind == MechanismValueKind::Integer)
+                    {
+                        const auto* integer = std::get_if<std::int64_t>(&value.values.front().Read().data);
+                        if (!integer) co_return ExpressionFault("Integer aggregate requires integer values");
+                        scaled = *integer;
+                    }
+                    else if (!ToScaled(value.values.front(), scaled, kind)) co_return ExpressionFault("Aggregate value is outside the numeric range");
                     if (aggregate.reducer == kernel::AlgorithmReduce::Sum)
                     {
                         const auto sum = kernel::FixedAdd(accumulated, scaled);
@@ -2709,10 +2978,14 @@ private:
                     result.values.emplace_back(std::move(collected));
                 else if (accepted == 0 && aggregate.reducer != kernel::AlgorithmReduce::Sum)
                     result = {SemanticStatus::Empty, {}, "Aggregate selected no values"};
+                else if (node.type.valueKind == MechanismValueKind::String
+                    && aggregate.reducer != kernel::AlgorithmReduce::RequireOne)
+                    result.values.emplace_back(std::move(stringExtremum));
                 else if (aggregate.reducer != kernel::AlgorithmReduce::RequireOne)
                 {
                     MechanismValue value;
-                    if (!NumericValue(accumulated, node.type.valueKind, value)) co_return ExpressionFault("Aggregate result overflowed");
+                    if (node.type.valueKind == MechanismValueKind::Integer) value = MechanismValue(accumulated);
+                    else if (!NumericValue(accumulated, node.type.valueKind, value)) co_return ExpressionFault("Aggregate result overflowed");
                     result.values.push_back(std::move(value));
                 }
                 break;
@@ -2784,6 +3057,13 @@ private:
                 }
                 if (node.kind == kernel::AlgorithmSemanticExpressionKind::ObjectGet)
                 {
+                    const auto memberFault = [&](const char* error) {
+                        std::string message = std::string(error) + name->substr(0, 128);
+                        const auto& span = node.sourceSpan.IsKnown() ? node.sourceSpan : currentSpan_;
+                        if (span.IsKnown()) message += " (source " + std::to_string(span.begin.source)
+                            + ":" + std::to_string(span.begin.line) + ":" + std::to_string(span.begin.column) + ")";
+                        return ExpressionFault(std::move(message));
+                    };
                     const auto member = members->find(*name);
                     if (member == members->end())
                     {
@@ -2794,11 +3074,11 @@ private:
                             result = ready(node.right);
                             if (result.status == SemanticStatus::Ok
                                 && (result.values.size() != 1 || result.values.front().Kind() != node.memberKind))
-                                result = ExpressionFault("Object member default does not satisfy its declared value kind");
+                                result = memberFault("Object member default does not satisfy its declared value kind: ");
                         }
                     }
                     else if (member->second.Kind() != node.memberKind)
-                        result = ExpressionFault("Object member does not satisfy its declared value kind");
+                        result = memberFault("Object member does not satisfy its declared value kind: ");
                     else result.values.push_back(SharedMechanismValue::Alias(object.values.front(), member->second));
                     if (node.memberKind == MechanismValueKind::Reference && result.status == SemanticStatus::Ok)
                     {
@@ -4417,6 +4697,7 @@ private:
             co_return co_await InvokeContextAsync(effect, *target, operand);
         case kernel::AlgorithmSemanticEffectKind::CallContext:
         {
+            if (effect.callIfDefined && !effect.contextProgram.value) break;
             if (staging_ && !staging_->FlushStaged()) co_return ExecutionFailure("staged component writes were rejected");
             if (tick > std::numeric_limits<std::uint64_t>::max() - effect.dueTickOffset)
                 co_return ExecutionFailure("context call due tick overflowed");
@@ -5078,9 +5359,8 @@ private:
     // takes the chunks in order as they become ready. A chunk's result is
     // used only if nothing it observed has been written by a chunk taken
     // after its copy was made, and its work can be replayed as it ran. A
-    // stale chunk at the head of the order runs again in place; one further
-    // on is evaluated again from a newer copy, so that it is ready when its
-    // turn comes. Commands, budget, faults and every later read are
+    // stale chunk runs again in place. Repeated conflicts stop speculation
+    // for the remaining iterations. Commands, budget, faults and every later read are
     // therefore those of serial execution whatever the thread count -- the
     // threads only decide how much is computed twice.
     BytecodeTransactionOutcome ExecuteParallelIterations(
@@ -5095,9 +5375,12 @@ private:
         struct ParallelNestingGuard
         {
             std::size_t& depth;
-            explicit ParallelNestingGuard(std::size_t& value) noexcept : depth(value) { ++depth; }
-            ~ParallelNestingGuard() { --depth; }
-        } parallelGuard(parallelDepth_);
+            const kernel::WorkerPool*& nestedWorkers;
+            const kernel::WorkerPool* pool;
+            ParallelNestingGuard(std::size_t& value, const kernel::WorkerPool*& workers) noexcept
+                : depth(value), nestedWorkers(workers), pool(std::exchange(workers, nullptr)) { ++depth; }
+            ~ParallelNestingGuard() { nestedWorkers = pool; --depth; }
+        } parallelGuard(parallelDepth_, workers_);
         // A state speculation starts from, taken here between chunks.
         // Immutable once published, and released only on this thread, so a
         // worker never drops the last reference to world state the staging
@@ -5128,7 +5411,6 @@ private:
             // Given up part way: a chunk taken meanwhile wrote what it read.
             bool abandoned = false;
             std::uint64_t work = 0;
-            std::int64_t microseconds = 0;
             kernel::AlgorithmSourceSpan currentSpan;
             kernel::AlgorithmSourceSpan predicateSpan;
         };
@@ -5148,21 +5430,48 @@ private:
             StagedSemanticWorld& staging;
             ~WriteLogGuard() { staging.LogWrites(nullptr); }
         };
-        const auto started = std::chrono::steady_clock::now();
-        const std::size_t threads = workers_->Threads();
-        const std::size_t chunkSize = std::max<std::size_t>(1, values.size() / (threads * 8));
-        const std::size_t chunkCount = (values.size() + chunkSize - 1) / chunkSize;
-        // How far past the chunk being taken a stale one is evaluated again
-        // straight away; further on it waits until the order comes closer,
-        // as more of what it reads may change before then.
-        const std::size_t lookahead = threads * 2;
-        // Evaluations per chunk before it is left to run in place.
-        constexpr std::uint8_t kMaximumEvaluations = 4;
+        using Clock = std::chrono::steady_clock;
+        using Micros = std::chrono::duration<double, std::micro>;
+        const auto runPlain = [&](std::size_t first, std::size_t end) -> BytecodeTransactionOutcome {
+            for (; first < end; ++first)
+                if (auto result = RunIteration(block, values[first]); !result) return result;
+            return {};
+        };
+        const std::size_t prefix = std::min(kMinimumParallelIterations, values.size() / 4);
+        const std::size_t warm = prefix / 2;
+        if (auto result = runPlain(0, warm); !result) return result;
+        std::optional<ExecutionProfileSpan> sample;
+        if (executionProfileSink) sample.emplace("parallel_serial_sample", prefix - warm);
+        const auto sampleStarted = Clock::now();
+        if (auto result = runPlain(warm, prefix); !result) return result;
+        const double serialMicrosPerItem = Micros(Clock::now() - sampleStarted).count() / (prefix - warm);
+        sample.reset();
+        const std::size_t remaining = values.size() - prefix;
+        const std::size_t threads = parallelGuard.pool->Threads();
+        std::size_t window = std::min<std::size_t>(4, threads);
+        constexpr std::size_t trialGrain = kMinimumParallelIterations / 2;
+        const std::size_t trialItems = std::min(remaining, window * trialGrain);
+        if (!ParallelBlockHistory::WorthStarting(serialMicrosPerItem, remaining, trialItems))
+        {
+            ExecutionProfileSpan skipped("parallel_admission_skip", remaining);
+            return runPlain(prefix, values.size());
+        }
+        std::optional<ExecutionProfileSpan> batchProfile;
+        if (executionProfileSink) batchProfile.emplace("parallel_batch", trialItems);
+        auto batchStarted = Clock::now();
+        const std::size_t chunkSize = std::max({trialGrain, remaining / threads / 8,
+            static_cast<std::size_t>(std::ceil(ParallelBlockHistory::MinimumTrialMicros / serialMicrosPerItem))});
+        const std::size_t trialChunks = 1 + (trialItems - 1) / trialGrain;
+        const std::size_t bulkItems = remaining - trialItems;
+        const std::size_t chunkCount = trialChunks + (bulkItems ? 1 + (bulkItems - 1) / chunkSize : 0);
+        std::size_t admitted = 0;
         std::unique_ptr<Slot[]> slots(new Slot[chunkCount]);
+        std::size_t cursor = prefix;
         for (std::size_t index = 0; index < chunkCount; ++index)
         {
-            slots[index].first = index * chunkSize;
-            slots[index].last = std::min(values.size(), slots[index].first + chunkSize);
+            slots[index].first = cursor;
+            cursor += std::min(values.size() - cursor, index < trialChunks ? trialGrain : chunkSize);
+            slots[index].last = cursor;
         }
         const ForkFrame frame = CaptureForkFrame();
 
@@ -5171,8 +5480,6 @@ private:
         std::condition_variable workReady;
         std::condition_variable resultReady;
         std::set<std::size_t> queue;
-        std::vector<std::size_t> arrived;
-        std::vector<std::unique_ptr<Speculation>> unwanted;
         std::shared_ptr<const Source> source;
         bool stop = false;
         // What each chunk taken so far wrote, in order, for evaluations
@@ -5187,18 +5494,19 @@ private:
         std::size_t taken = 0;
         std::size_t serialChunks = 0;
         std::size_t publishedAt = std::numeric_limits<std::size_t>::max();
-        bool speculating = true;
-        std::int64_t workMicroseconds = 0;
-        std::vector<std::unique_ptr<Speculation>> held(chunkCount);
-        std::vector<std::uint8_t> evaluations(chunkCount, 1);
-        std::vector<bool> inPlaceOnly(chunkCount, false);
-        std::vector<std::size_t> requeue;
+        std::size_t replayedChunks = 0;
+        std::size_t conflictChunks = 0;
+        std::size_t lastConflict = 0;
+        std::size_t lastWriteAt = 0;
+        bool conflictBackoff = false;
+        bool throughputBackoff = false;
         // For every key written so far, how many chunks had been taken once
         // its last writer was. An Everything write is a write of all.
         std::unordered_map<std::uint64_t, std::size_t> lastWriter;
         std::size_t everythingAt = 0;
         const auto record = [&](const std::vector<kernel::WorldAccess>& writes) {
             ++taken;
+            if (!writes.empty()) lastWriteAt = taken;
             bool everything = false;
             std::vector<std::uint64_t> digests;
             digests.reserve(writes.size());
@@ -5227,21 +5535,21 @@ private:
         // Still what serial execution computes, given what has been taken
         // since its copy was made. Component field writes need no check:
         // replay applies them in order.
-        const auto valid = [&](const Speculation& result) {
+        const auto stale = [&](const Speculation& result) {
             const std::size_t snapshot = result.from->taken;
-            if (!result.usable || result.writesEverything || everythingAt > snapshot) return false;
-            if (taken == snapshot) return true;
-            if (result.readsEverything) return false;
+            if (result.abandoned || everythingAt > snapshot) return true;
+            if (taken == snapshot) return false;
+            if (result.readsEverything) return true;
+            if (lastWriteAt <= snapshot) return false;
             for (const auto digest : result.reads)
-                if (writtenSince(digest, snapshot)) return false;
+                if (writtenSince(digest, snapshot)) return true;
             for (const auto digest : result.orderedWrites)
-                if (writtenSince(digest, snapshot)) return false;
-            return true;
+                if (writtenSince(digest, snapshot)) return true;
+            return false;
         };
         // A chunk on a copy of its source. Runs on a worker, and touches
         // nothing of this executor: what it needs is in `frame` and the source.
         const auto speculate = [&](const Slot& slot, Speculation& result) {
-            const auto chunkStarted = std::chrono::steady_clock::now();
             try
             {
                 const Source& from = *result.from;
@@ -5319,6 +5627,7 @@ private:
                     result.usable = !speculative.selfTouched_ && !speculative.budgetExceeded_
                         && !reads.overflowed;
                 }
+                if (result.abandoned || slot.cancel.load(std::memory_order_relaxed)) return;
                 result.readsEverything = reads.everything;
                 std::sort(reads.reads.begin(), reads.reads.end());
                 reads.reads.erase(std::unique(reads.reads.begin(), reads.reads.end()), reads.reads.end());
@@ -5347,8 +5656,6 @@ private:
             {
                 result.usable = false;
             }
-            result.microseconds = std::chrono::duration_cast<std::chrono::microseconds>(
-                std::chrono::steady_clock::now() - chunkStarted).count();
         };
         // A worker: evaluates queued chunks, lowest first, from the newest
         // source, until told to stop. Every result goes back to this thread.
@@ -5356,14 +5663,6 @@ private:
             for (;;)
             {
                 std::unique_ptr<Speculation> result;
-                try
-                {
-                    result = std::make_unique<Speculation>();
-                }
-                catch (...)
-                {
-                    return;
-                }
                 Slot* slot = nullptr;
                 std::size_t index = 0;
                 {
@@ -5376,24 +5675,18 @@ private:
                     slot->queued = false;
                     slot->running = true;
                     slot->cancel.store(false, std::memory_order_relaxed);
-                    result->from = source;
+                    try
+                    {
+                        result = std::make_unique<Speculation>();
+                        result->from = source;
+                    }
+                    catch (const std::bad_alloc&) {}
                 }
-                speculate(*slot, *result);
+                if (result) speculate(*slot, *result);
                 {
                     std::lock_guard<std::mutex> lock(mutex);
                     slot->running = false;
-                    try
-                    {
-                        if (slot->cancel.load(std::memory_order_relaxed)) unwanted.push_back(std::move(result));
-                        else
-                        {
-                            slot->done = std::move(result);
-                            arrived.push_back(index);
-                        }
-                    }
-                    catch (...)
-                    {
-                    }
+                    slot->done = std::move(result);
                 }
                 resultReady.notify_one();
             }
@@ -5404,7 +5697,11 @@ private:
         // execution meets it.
         const auto publish = [&]() -> bool {
             if (publishedAt == taken) return true;
-            if (!staging_->TryFlushPending()) return false;
+            {
+                ExecutionProfileSpan flush("parallel_flush_pending");
+                if (!staging_->TryFlushPending()) return false;
+            }
+            ExecutionProfileSpan fork("parallel_fork_source");
             auto state = staging_->Fork();
             if (!state) return false;
             auto fresh = std::make_shared<const Source>(
@@ -5417,149 +5714,7 @@ private:
             publishedAt = taken;
             return true;
         };
-        // Queues the chunks in `requeue` for evaluation from the staging as
-        // it is now.
-        const auto enqueue = [&]() {
-            if (requeue.empty()) return;
-            if (speculating) speculating = publish();
-            if (speculating)
-            {
-                std::lock_guard<std::mutex> lock(mutex);
-                for (const auto index : requeue)
-                {
-                    Slot& slot = slots[index];
-                    if (slot.queued || slot.running || slot.done) continue;
-                    slot.queued = true;
-                    queue.insert(index);
-                }
-            }
-            requeue.clear();
-            workReady.notify_all();
-        };
-        // A chunk further on whose evaluation went stale is evaluated again,
-        // up to a limit. One too far ahead waits until the order comes close.
-        std::vector<bool> deferred(chunkCount, false);
-        const auto retry = [&](std::size_t index) {
-            if (index <= next || evaluations[index] >= kMaximumEvaluations) return;
-            if (index > next + lookahead)
-            {
-                deferred[index] = true;
-                return;
-            }
-            ++evaluations[index];
-            requeue.push_back(index);
-        };
-        // Once chunk `next` is taken, the chunk the window now reaches.
-        const auto approach = [&]() {
-            const std::size_t index = next + 1 + lookahead;
-            if (index >= chunkCount || !deferred[index]) return;
-            deferred[index] = false;
-            ++evaluations[index];
-            requeue.push_back(index);
-        };
-        // Takes the evaluations that have finished. One already stale is
-        // evaluated again; one that cannot be used as it ran is left to run
-        // in place.
-        const auto collect = [&]() {
-            std::vector<std::pair<std::size_t, std::unique_ptr<Speculation>>> incoming;
-            std::vector<std::unique_ptr<Speculation>> released;
-            {
-                std::lock_guard<std::mutex> lock(mutex);
-                for (const auto index : arrived)
-                    if (slots[index].done) incoming.emplace_back(index, std::move(slots[index].done));
-                arrived.clear();
-                if (next < chunkCount && slots[next].done)
-                    incoming.emplace_back(next, std::move(slots[next].done));
-                for (auto& result : unwanted) released.push_back(std::move(result));
-                unwanted.clear();
-            }
-            for (auto& [index, result] : incoming)
-            {
-                if (index < next) released.push_back(std::move(result));
-                else if (result->abandoned)
-                {
-                    released.push_back(std::move(result));
-                    retry(index);
-                }
-                else if (!result->usable || result->writesEverything
-                    || (result->readsEverything && result->from->taken != taken))
-                {
-                    inPlaceOnly[index] = true;
-                    released.push_back(std::move(result));
-                }
-                else if (!valid(*result))
-                {
-                    released.push_back(std::move(result));
-                    retry(index);
-                }
-                else
-                {
-                    if (held[index]) released.push_back(std::move(held[index]));
-                    held[index] = std::move(result);
-                }
-            }
-            enqueue();
-        };
-        // After chunk `next` is taken: a held evaluation close behind it that
-        // read what it wrote is stale, and is evaluated again from the
-        // staging as it is now, ready by the time its turn comes. One the
-        // window reaches only now is checked in full.
-        const auto invalidate = [&](const std::vector<kernel::WorldAccess>& writes) {
-            bool everything = false;
-            std::vector<std::uint64_t> written;
-            written.reserve(writes.size());
-            for (const auto& access : writes)
-            {
-                if (access.kind == kernel::WorldAccessKind::Everything) everything = true;
-                else written.push_back(kernel::DigestWorldAccess(access));
-            }
-            std::sort(written.begin(), written.end());
-            written.erase(std::unique(written.begin(), written.end()), written.end());
-            std::vector<std::unique_ptr<Speculation>> released;
-            const std::size_t window = std::min(chunkCount, next + 1 + lookahead);
-            for (std::size_t index = next + 1; index < window; ++index)
-            {
-                auto& result = held[index];
-                if (!result) continue;
-                if (result->readsEverything)
-                {
-                    inPlaceOnly[index] = true;
-                    released.push_back(std::move(result));
-                    continue;
-                }
-                bool stale = everything;
-                for (std::size_t at = 0; !stale && at < written.size(); ++at)
-                    stale = std::binary_search(result->reads.begin(), result->reads.end(), written[at])
-                        || std::binary_search(result->orderedWrites.begin(), result->orderedWrites.end(),
-                            written[at]);
-                if (!stale) continue;
-                released.push_back(std::move(result));
-                retry(index);
-            }
-            if (window < chunkCount && held[window] && !valid(*held[window]))
-            {
-                released.push_back(std::move(held[window]));
-                deferred[window] = evaluations[window] < kMaximumEvaluations;
-            }
-            approach();
-            enqueue();
-        };
-        // Chunk `next` in order on the real staging. Fields it left as they
-        // were are not writes for later chunks: whatever they read is what
-        // serial execution shows them.
         const auto runInPlace = [&]() -> std::optional<BytecodeTransactionOutcome> {
-            {
-                std::lock_guard<std::mutex> lock(mutex);
-                Slot& slot = slots[next];
-                if (slot.running) slot.cancel.store(true, std::memory_order_relaxed);
-                if (slot.queued)
-                {
-                    queue.erase(next);
-                    slot.queued = false;
-                }
-            }
-            ++serialChunks;
-            const auto serialStarted = std::chrono::steady_clock::now();
             std::vector<kernel::WorldAccess> writes;
             {
                 staging_->LogWrites(&writes, true);
@@ -5571,25 +5726,37 @@ private:
                 }
                 staging_->DropUnchanged(writes);
             }
-            workMicroseconds += std::chrono::duration_cast<std::chrono::microseconds>(
-                std::chrono::steady_clock::now() - serialStarted).count();
             record(writes);
-            invalidate(writes);
             return std::nullopt;
         };
         // Takes chunk `next`: its evaluation if one is ready and still holds,
         // after waiting for one under way; otherwise it runs in place.
         const auto commitNext = [&]() -> std::optional<BytecodeTransactionOutcome> {
-            for (;;)
+            std::unique_ptr<Speculation> result;
             {
-                collect();
-                if (held[next])
+                std::unique_lock<std::mutex> lock(mutex);
+                Slot& slot = slots[next];
+                resultReady.wait(lock, [&] { return !slot.queued && !slot.running; });
+                result = std::move(slot.done);
+            }
+            if (result)
+            {
+                const bool outdated = stale(*result);
+                if (outdated && lastWriteAt > result->from->taken)
                 {
-                    std::unique_ptr<Speculation> result = std::move(held[next]);
+                    if (++conflictChunks > 1 && next - lastConflict <= 3)
+                    {
+                        conflictBackoff = true;
+                        return std::nullopt;
+                    }
+                    lastConflict = next;
+                }
+                if (!outdated && result->usable && !result->writesEverything)
+                {
                     // The chunk ran with the budget its source had; serial
                     // execution would have had what is left now.
                     auto available = query_.budget;
-                    if (valid(*result) && result->work <= std::numeric_limits<std::uint32_t>::max()
+                    if (result->work <= std::numeric_limits<std::uint32_t>::max()
                         && available.Consume(static_cast<std::uint32_t>(result->work)))
                     {
                         if (result->failure)
@@ -5622,65 +5789,23 @@ private:
                                 return ExecutionFailure("parallel Effect iteration exceeded the instruction budget");
                             currentSpan_ = result->currentSpan;
                             predicateSpan_ = result->predicateSpan;
-                            workMicroseconds += result->microseconds;
                             result.reset();
+                            ++replayedChunks;
                             record(writes);
-                            invalidate(writes);
                             return std::nullopt;
                         }
                         if (!saved)
                             return ExecutionFailure("parallel Effect iteration was rejected when replayed in order");
                         staging_->Restore(std::move(*saved));
                     }
-                    result.reset();
-                    return runInPlace();
                 }
-                if (inPlaceOnly[next]) return runInPlace();
-                {
-                    std::unique_lock<std::mutex> lock(mutex);
-                    Slot& slot = slots[next];
-                    if (slot.done) continue;
-                    if (slot.running)
-                    {
-                        resultReady.wait(lock, [&] { return !slot.running; });
-                        continue;
-                    }
-                }
-                return runInPlace();
             }
+            result.reset();
+            ++serialChunks;
+            return runInPlace();
         };
-        struct HistoryGuard
-        {
-            std::function<void()> done;
-            ~HistoryGuard() { done(); }
-        } history{[&] {
-            const auto wall = std::chrono::duration_cast<std::chrono::microseconds>(
-                std::chrono::steady_clock::now() - started).count();
-            BlockHistory().Record(&block, chunkCount, serialChunks, wall, workMicroseconds);
-        }};
-        // Pending writes go first, so that copies carry nothing. If they
-        // would be rejected, everything runs in order, where the rejection
-        // surfaces where it always has.
-        if (!publish())
-        {
-            serialChunks = chunkCount;
-            const auto serialStarted = std::chrono::steady_clock::now();
-            for (const ScopeValue& value : values)
-            {
-                BytecodeTransactionOutcome serial = RunIteration(block, value);
-                if (!serial) return serial;
-            }
-            workMicroseconds = std::chrono::duration_cast<std::chrono::microseconds>(
-                std::chrono::steady_clock::now() - serialStarted).count();
-            return {};
-        }
-        for (std::size_t index = 0; index < chunkCount; ++index)
-        {
-            slots[index].queued = true;
-            queue.insert(index);
-        }
         std::optional<BytecodeTransactionOutcome> failed;
-        workers_->RunAlongside(helper, [&] {
+        parallelGuard.pool->RunAlongside(helper, [&] {
             // However this ends, the workers stop: queued chunks are left
             // and running evaluations are told to give up.
             struct StopHelpers
@@ -5700,16 +5825,69 @@ private:
                     }
                     workReady.notify_all();
                 }
-            } stopHelpers{mutex, workReady, stop, slots.get(), chunkCount};
-            for (; next < chunkCount; ++next)
+            };
             {
-                if (auto failure = commitNext())
+                const StopHelpers stopHelpers{mutex, workReady, stop, slots.get(), chunkCount};
+                while (next < chunkCount && !conflictBackoff && !throughputBackoff)
                 {
-                    failed = std::move(failure);
-                    return;
+                    const std::size_t first = next;
+                    const std::size_t priorReplays = replayedChunks;
+                    admitted = first + std::min(window, chunkCount - first);
+                    const std::size_t items = slots[admitted - 1].last - slots[first].first;
+                    if (first != 0)
+                    {
+                        if (executionProfileSink) batchProfile.emplace("parallel_batch", items);
+                        batchStarted = Clock::now();
+                    }
+                    if (!publish()) { batchProfile.reset(); break; }
+                    {
+                        std::lock_guard<std::mutex> lock(mutex);
+                        for (std::size_t index = first + 1; index < admitted; ++index)
+                        {
+                            slots[index].queued = true;
+                            queue.insert(index);
+                        }
+                    }
+                    workReady.notify_all();
+                    for (; next < admitted && !conflictBackoff; next = taken)
+                    {
+                        if (auto failure = next == first ? runInPlace() : commitNext())
+                        {
+                            failed = std::move(failure);
+                            batchProfile.reset();
+                            return;
+                        }
+                    }
+                    const double batchMicros = Micros(Clock::now() - batchStarted).count();
+                    batchProfile.reset();
+                    if (!conflictBackoff)
+                        throughputBackoff = !ParallelBlockHistory::WorthContinuing(serialMicrosPerItem, items, batchMicros);
+                    if (replayedChunks - priorReplays == admitted - first - 1)
+                        window += std::min(window, threads - window);
                 }
             }
+            if (taken == chunkCount) return;
+            {
+                std::unique_lock<std::mutex> lock(mutex);
+                resultReady.wait(lock, [&] {
+                    for (std::size_t index = taken; index < admitted; ++index)
+                        if (slots[index].running) return false;
+                    return true;
+                });
+            }
+            const std::size_t first = slots[taken].first;
+            slots.reset();
+            source.reset();
+            std::optional<ExecutionProfileSpan> backoff;
+            if (executionProfileSink && (conflictBackoff || throughputBackoff))
+                backoff.emplace(conflictBackoff ? "parallel_conflict_backoff" : "parallel_throughput_backoff",
+                    values.size() - first);
+            if (auto result = runPlain(first, values.size()); !result) failed = std::move(result);
         });
+        if (!failed)
+            BlockHistory().Record(&block, taken < chunkCount || throughputBackoff || serialChunks > chunkCount / 4);
+        if (executionProfileSink && replayedChunks)
+            ExecutionProfileSpan{"parallel_chunks_replayed", replayedChunks};
         // Whatever the workers left is released here, on this thread, now
         // that none of them runs.
         return failed ? std::move(*failed) : BytecodeTransactionOutcome{};
@@ -5924,6 +6102,20 @@ SemanticExpressionResult EvaluateSemanticExpression(
     std::vector<kernel::MechanismValue> selfValues;
     kernel::MechanismLifecycleState lifecycle = kernel::MechanismLifecycleState::Active;
     return SemanticExecutor(program, context, selfValues, lifecycle).EvaluateExpressionStandalone(expression);
+}
+
+SemanticProjectionResult EvaluateSemanticScopeProjection(
+    const std::vector<kernel::AlgorithmSemanticScope>& scopes,
+    const kernel::AlgorithmSemanticQueryExpression& expression,
+    const SemanticQueryContext& context)
+{
+    kernel::AlgorithmSemanticProgram program;
+    program.resolved = true;
+    program.contextSlotCount = expression.contextSlotCount;
+    std::vector<kernel::MechanismValue> selfValues;
+    kernel::MechanismLifecycleState lifecycle = kernel::MechanismLifecycleState::Active;
+    return SemanticExecutor(program, context, selfValues, lifecycle)
+        .EvaluateProjectionStandalone(scopes, expression);
 }
 
 SemanticScopeResult EvaluateSemanticScopes(

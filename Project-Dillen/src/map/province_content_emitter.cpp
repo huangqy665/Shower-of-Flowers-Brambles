@@ -1855,7 +1855,7 @@ ProvinceContentReport EmitProvinceContent(
                 "assets/world_political_relief.dasset",
                 options.politicalReliefAssetName,
                 "map_political_relief",
-                std::string{},
+                "        raster_orientation = north_up\n",
                 report.politicalReliefDigest, report.politicalReliefBytes))
         {
             return Fail(ProvinceContentStatus::WriteFailed,

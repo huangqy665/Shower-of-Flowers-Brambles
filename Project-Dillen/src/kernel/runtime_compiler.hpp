@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -89,6 +90,7 @@ struct RuntimeCompileReport
     RulesetIntegrityReport integrity;
     std::vector<RuntimeCompileIssue> issues;
     RuntimeCompileStatistics statistics;
+    std::map<ContextProgramId, RuntimeCompileIssue> unavailableContexts;
 
     bool Success() const noexcept;
 };

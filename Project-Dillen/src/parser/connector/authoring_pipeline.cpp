@@ -1903,11 +1903,40 @@ bool AuthoringSession::ValidateAndCompile(
     }
     NativeAssemblyBindingContext assemblyContext;
     assemblyContext.schemas = &componentSchemas_;
+    std::map<InvocationKey, parser::NativeInteraction*> identities;
+    std::map<kernel::ContextProgramId, parser::NativeInteraction*> optionalInteractions;
+    const auto registerProgram = [&](const kernel::ContextProgramDefinition& definition) {
+        const auto* previous = contextPrograms_.Find(definition.id);
+        if (contextPrograms_.Register(definition) != kernel::ContextProgramRegisterResult::Added)
+        {
+            diagnostics.Error("native_binding.program_registration_failed",
+                "duplicate or invalid context program: " + definition.canonicalName, definition.sourceSpan);
+            if (previous)
+                diagnostics.Error("native_binding.program_previous_declaration",
+                    "previous declaration: " + previous->canonicalName, previous->sourceSpan);
+            return false;
+        }
+        return true;
+    };
     for (const auto& file : workspace.files)
     {
         if (!file.result.success || file.catalog.disposition != parser::CatalogDisposition::Active) continue;
         const auto* document = file.result.artifact.As<std::shared_ptr<parser::NativeSourceDocument>>();
-        if (document && *document && (*document)->assemblyLayout) assemblyContext.sources.push_back(document->get());
+        if (!document || !*document) continue;
+        if ((*document)->assemblyLayout) assemblyContext.sources.push_back(document->get());
+        const auto binding = nativeLayouts.find((*document)->bindingName);
+        if (binding == nativeLayouts.end() || !binding->second->reportUnavailableInteraction) continue;
+        for (auto& item : (*document)->interactions)
+        {
+            if (item.identity.empty()) continue;
+            const auto [previous, added] = identities.emplace(
+                InvocationKey{item.layout.identityNamespace, item.identity}, &item);
+            if (!added)
+            {
+                item.unavailableReason = "duplicate interaction identity: " + item.layout.identityNamespace + "::" + item.identity;
+                previous->second->unavailableReason = item.unavailableReason;
+            }
+        }
     }
     for (const auto& file : workspace.files)
     {
@@ -1929,6 +1958,34 @@ bool AuthoringSession::ValidateAndCompile(
             [](const auto& layout) { return !layout.identityNamespace.empty(); });
         if (!registered) continue;
         std::vector<BoundNativeInteraction> bound;
+        if (declared->second->reportUnavailableInteraction)
+        {
+            if (!document.structured) continue;
+            for (auto& item : document.interactions)
+            {
+                parser::DiagnosticBag issues;
+                kernel::ContextProgramDefinition definition;
+                if (item.unavailableReason.empty()
+                    && BindNativeSourceDocument(document, bound, issues, &runtimeData_->staticDefinitions,
+                        &assemblyContext, nativeSemanticCache_.get(), &item)
+                    && bound.size() == 1 && BuildNativeContextProgram(bound.front(), definition, issues)
+                    && !issues.HasErrors())
+                {
+                    definition.reportUnavailable = true;
+                    if (!registerProgram(definition)) return false;
+                    optionalInteractions.emplace(definition.id, &item);
+                    for (const auto& issue : issues.All()) diagnostics.Append(issue);
+                    continue;
+                }
+                if (item.unavailableReason.empty())
+                    item.unavailableReason = issues.All().empty() ? "incomplete interaction"
+                        : issues.All().front().code + ": " + issues.All().front().message;
+                diagnostics.Warning("native_binding.interaction_unavailable",
+                    file.catalog.virtualPath + " [" + item.identity + "]: " + item.unavailableReason,
+                    issues.All().empty() ? parser::ConvertSyntaxSpan(item.entry->span) : issues.All().front().span);
+            }
+            continue;
+        }
         if (!BindNativeSourceDocument(document, bound, diagnostics, &runtimeData_->staticDefinitions,
                 &assemblyContext, nativeSemanticCache_.get()))
         {
@@ -1955,16 +2012,7 @@ bool AuthoringSession::ValidateAndCompile(
                     diagnostics.Error("native_binding.program_failed", "Context construction failed: " + file.catalog.virtualPath);
                 return false;
             }
-            const auto* previous = contextPrograms_.Find(definition.id);
-            if (contextPrograms_.Register(definition) != kernel::ContextProgramRegisterResult::Added)
-            {
-                diagnostics.Error("native_binding.program_registration_failed",
-                    "duplicate or invalid context program: " + definition.canonicalName, definition.sourceSpan);
-                if (previous)
-                    diagnostics.Error("native_binding.program_previous_declaration",
-                        "previous declaration: " + previous->canonicalName, previous->sourceSpan);
-                return false;
-            }
+            if (!registerProgram(definition)) return false;
         }
     }
     std::set<const kernel::AlgorithmSemanticEffectTemplate*> lockedTemplates;
@@ -2070,6 +2118,13 @@ bool AuthoringSession::ValidateAndCompile(
             );
         }
         return false;
+    }
+    for (const auto& [id, issue] : compileReport_.unavailableContexts)
+    {
+        auto& item = *optionalInteractions.at(id);
+        item.unavailableReason = issue.message;
+        diagnostics.Warning("native_binding.interaction_unavailable",
+            issue.subject + ": " + issue.message, parser::ConvertSyntaxSpan(item.entry->span));
     }
     for (const auto& initializer : InitialWorldPrograms())
     {

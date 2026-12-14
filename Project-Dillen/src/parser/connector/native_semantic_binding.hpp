@@ -83,7 +83,8 @@ bool BindNativeSourceDocument(
     parser::DiagnosticBag& diagnostics,
     const kernel::StaticDefinitionRegistry* definitions = nullptr,
     const NativeAssemblyBindingContext* assemblies = nullptr,
-    NativeSemanticBindingCache* cache = nullptr
+    NativeSemanticBindingCache* cache = nullptr,
+    const parser::NativeInteraction* single = nullptr
 );
 
 bool ResolveHistoryRecordEffect(

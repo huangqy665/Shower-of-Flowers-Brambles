@@ -514,19 +514,34 @@ public:
         return nextContextSlot_;
     }
 
-    bool ResolveStandaloneExpression(AlgorithmSemanticQueryExpression& query)
+    bool ResolveStandaloneExpression(
+        AlgorithmSemanticQueryExpression& query,
+        std::vector<AlgorithmSemanticScope>& scopes)
     {
         nextContextSlot_ = 0;
         if (!ValidateContextRoles()) return false;
         if (subject_) query.inputs = subject_->inputs;
         ContextBindings bindings;
-        ContextBinding current;
-        query.subject.root = AlgorithmSemanticScopeRootKind::Subject;
-        query.subject.name = "subject";
+        std::optional<ContextBinding> current;
+        AlgorithmSourceSpan span;
         if (query.expression.root < query.expression.nodes.size())
-            query.subject.sourceSpan = query.expression.nodes[query.expression.root].sourceSpan;
-        if (!ResolveScope(query.subject, bindings, std::nullopt, current)
-            || !ResolveExpression(query.expression, bindings, current, query.subject.sourceSpan)) return false;
+            span = query.expression.nodes[query.expression.root].sourceSpan;
+        if (scopes.empty())
+        {
+            query.subject.root = AlgorithmSemanticScopeRootKind::Subject;
+            query.subject.name = "subject";
+            query.subject.sourceSpan = span;
+            ContextBinding binding;
+            if (!ResolveScope(query.subject, bindings, std::nullopt, binding)) return false;
+            current = binding;
+        }
+        for (auto& scope : scopes)
+        {
+            ContextBinding binding;
+            if (!ResolveScope(scope, bindings, current, binding)) return false;
+            current = binding;
+        }
+        if (!ResolveExpression(query.expression, bindings, current, span)) return false;
         query.contextSlotCount = nextContextSlot_;
         query.resolved = true;
         return true;
@@ -963,6 +978,12 @@ private:
                 if (index == 1) return node.right;
                 break;
 
+            case K::SeededStepRounded:
+            case K::SeededStepTruncated:
+                if (index == 0) return node.target;
+                if (index == 1) return node.left;
+                if (index == 2) return node.right;
+                break;
             case K::ObjectFilter:
             case K::ObjectContains:
             case K::ObjectSet:
@@ -1121,7 +1142,8 @@ private:
             case AlgorithmSemanticExpressionKind::CalendarDate:
             {
                 const bool reading = node.kind == AlgorithmSemanticExpressionKind::Calendar;
-                if (node.elements.size() != (reading ? 6 : 4)
+                const bool decoding = reading && node.elements.size() == 4;
+                if (node.elements.size() != (reading && !decoding ? 6 : 4)
                     || (reading && node.calendarPart != "year" && node.calendarPart != "month"
                         && node.calendarPart != "day" && node.calendarPart != "unit" && node.calendarPart != "units"
                         && node.calendarPart != "days_in_month"))
@@ -1131,7 +1153,8 @@ private:
                     if (!ready(node.elements[index])) return false;
                     const auto& type = expression.nodes[node.elements[index]].type;
                     const auto expected = index == 2 ? MechanismValueKind::List
-                        : index == 3 ? (reading ? MechanismValueKind::Boolean : MechanismValueKind::String) : MechanismValueKind::Integer;
+                        : index == 3 ? (decoding ? MechanismValueKind::Integer
+                            : reading ? MechanismValueKind::Boolean : MechanismValueKind::String) : MechanismValueKind::Integer;
                     if (type.valueKind != expected || type.cardinality != AlgorithmSemanticCardinality::ExactlyOne)
                         return Reject(AlgorithmSemanticBuildIssueCode::TypeMismatch, node.sourceSpan, "calendar operand has the wrong type or cardinality");
                 }
@@ -1450,6 +1473,24 @@ private:
                     AlgorithmSemanticCardinality::ExactlyOne;
                 node.resolved = true;
                 break;
+            case AlgorithmSemanticExpressionKind::SeededStepRounded:
+            case AlgorithmSemanticExpressionKind::SeededStepTruncated:
+            {
+                if (!ready(node.target) || !ready(node.left) || !ready(node.right)) return false;
+                const auto* scale = std::get_if<std::int64_t>(&node.constant.data);
+                const auto scalar = [&](auto operand, MechanismValueKind kind) {
+                    const auto& type = expression.nodes[operand].type;
+                    return type.cardinality == AlgorithmSemanticCardinality::ExactlyOne && type.valueKind == kind;
+                };
+                if (!scale || *scale <= 0 || *scale > std::numeric_limits<std::int32_t>::max()
+                    || !scalar(node.target, MechanismValueKind::Integer) || !scalar(node.left, MechanismValueKind::Integer)
+                    || !scalar(node.right, MechanismValueKind::Decimal))
+                    return Reject(AlgorithmSemanticBuildIssueCode::TypeMismatch, node.sourceSpan,
+                        "Seeded step requires an Integer seed and index, Decimal spread and a positive scale");
+                node.type = TypeForValue(MechanismValue(std::int64_t{0}));
+                node.resolved = true;
+                break;
+            }
             case AlgorithmSemanticExpressionKind::FifoPartitionFold:
             case AlgorithmSemanticExpressionKind::DecimalMember:
             case AlgorithmSemanticExpressionKind::IntegerQuotient:
@@ -1737,12 +1778,15 @@ private:
                             auto& node = ag->outer->expression->nodes[ag->id];
                             auto& aggregate = *ag->aggregate;
                             node.type = aggregate.value.nodes[aggregate.value.root].type;
+                            const bool stringExtremum = node.type.valueKind == MechanismValueKind::String
+                                && (aggregate.reducer == AlgorithmReduce::Minimum
+                                    || aggregate.reducer == AlgorithmReduce::Maximum);
                             if (node.type.cardinality != AlgorithmSemanticCardinality::ExactlyOne
                                 || (aggregate.reducer != AlgorithmReduce::RequireOne
                                     && aggregate.reducer != AlgorithmReduce::Collect
-                                    && !IsNumeric(node.type.valueKind)))
+                                    && !IsNumeric(node.type.valueKind) && !stringExtremum))
                                 return Reject(AlgorithmSemanticBuildIssueCode::TypeMismatch,
-                                    node.sourceSpan, "Aggregate requires single numeric values, or require_one");
+                                    node.sourceSpan, "Aggregate requires single numeric values, String min/max, require_one or collect");
                             if (aggregate.reducer != AlgorithmReduce::Sum
                                 && aggregate.reducer != AlgorithmReduce::Minimum
                                 && aggregate.reducer != AlgorithmReduce::Maximum
@@ -2841,6 +2885,11 @@ private:
                     "context call identity must be a nonempty constant string");
             effect.contextProgram = StableContextProgramId(effect.contextNamespace + "::" + *name);
             const auto* program = catalog_.FindContextProgram(effect.contextProgram);
+            if (!program && effect.callIfDefined)
+            {
+                effect.contextProgram = {};
+                return true;
+            }
             if (!program || program->entries.empty())
                 return Reject(AlgorithmSemanticBuildIssueCode::InvalidEffect, effect.sourceSpan,
                     "context call target is not in the frozen ruleset: " + effect.contextNamespace + "::" + *name);
@@ -3993,6 +4042,21 @@ bool ResolveQuerySemanticExpression(
     AlgorithmSemanticQueryExpression& output,
     AlgorithmSemanticBuildReport& report)
 {
+    std::vector<AlgorithmSemanticScope> resolvedScopes;
+    return ResolveQuerySemanticProjection({}, source, subject, catalog,
+        resolvedScopes, output, report);
+}
+
+bool ResolveQuerySemanticProjection(
+    const std::vector<AlgorithmSemanticScope>& scopes,
+    const AlgorithmSemanticExpression& source,
+    const AlgorithmSemanticQuerySubject& subject,
+    const FrozenRuntimeCatalog& catalog,
+    std::vector<AlgorithmSemanticScope>& resolvedScopes,
+    AlgorithmSemanticQueryExpression& output,
+    AlgorithmSemanticBuildReport& report)
+{
+    resolvedScopes.clear();
     output = {};
     output.expression = source;
     report = {};
@@ -4016,8 +4080,10 @@ bool ResolveQuerySemanticExpression(
         output = {};
         return false;
     }
-    if (!SemanticResolver(subject, catalog, report).ResolveStandaloneExpression(output))
+    resolvedScopes = scopes;
+    if (!SemanticResolver(subject, catalog, report).ResolveStandaloneExpression(output, resolvedScopes))
     {
+        resolvedScopes.clear();
         output = {};
         return false;
     }

@@ -7,7 +7,8 @@ namespace dillen::adapter {
 
 bool GuiSessionOperations::Dispatch(const std::string& operation,
     const presentation::gui::GuiActionContext& action, std::string& message,
-    const SaveWriter& writer, const SaveReader& reader)
+    const SaveWriter& writer, const SaveReader& reader, const SaveExists& exists,
+    const std::function<void(const std::string&)>& progress)
 {
     message.clear();
     const auto parameter = [&](const std::string& name) {
@@ -49,9 +50,9 @@ bool GuiSessionOperations::Dispatch(const std::string& operation,
             date.emplace();
             if (!parser::ParseNativeStateDate(text, *date)) { message = "Invalid selected date"; return false; }
         }
-        success = session_.Select(date, report);
+        success = session_.Select(date, report, progress);
     }
-    else if (operation == "begin") success = session_.Begin(report);
+    else if (operation == "begin") success = session_.Begin(report, progress);
     else if (operation == "return") { session_.ReturnToSelection(); success = true; }
     else if (operation == "pause")
     {
@@ -77,12 +78,47 @@ bool GuiSessionOperations::Dispatch(const std::string& operation,
         std::string slot;
         if (!value("slot", slot)) return false;
         if (slot.empty()) { message = "Save/load requires an explicit slot"; return false; }
+        const auto confirm = parameter("confirm_target"), confirmPath = parameter("confirm_path_target");
+        if (operation == "save" && (!confirm.empty() || !confirmPath.empty()))
+        {
+            if (confirm.empty() || confirmPath.empty() || !exists)
+            { message = "Guarded save requires confirmation targets and a storage existence query"; return false; }
+            bool present = false;
+            if (!exists(slot, present, message)) return false;
+            const auto overwrite = parameter("overwrite");
+            if (!overwrite.empty() && overwrite != "yes" && overwrite != "no")
+            { message = "Save overwrite must be yes or no"; return false; }
+            if (overwrite == "yes")
+            {
+                const auto* pending = local_.Registry()->Find(confirmPath);
+                const auto* pendingPath = pending ? std::get_if<std::string>(pending) : nullptr;
+                if (!local_.Registry()->ResolveBool(confirm) || !pendingPath || *pendingPath != slot)
+                { message = "Save confirmation does not match the current slot"; return false; }
+            }
+            else if (present)
+            {
+                local_.Registry()->Set(confirm, true);
+                local_.Registry()->Set(confirmPath, slot);
+                message = "Save requires explicit overwrite confirmation";
+                return false;
+            }
+        }
         std::vector<std::uint8_t> bytes;
         if (operation == "save") success = writer && session_.Save(bytes, message) && writer(slot, bytes, message);
         else success = reader && reader(slot, bytes, message) && session_.Load(bytes, message);
+        if (success && operation == "save" && !confirm.empty())
+        {
+            local_.Registry()->Set(confirm, false);
+            local_.Registry()->Set(confirmPath, std::string{});
+        }
     }
     else { message = "Unknown declared session operation: " + operation; return false; }
-    if (!success && message.empty()) message = report.message.empty() ? "Session operation unavailable" : report.message;
+    if (!success)
+    {
+        if (message.empty()) message = report.message.empty() ? "Session operation unavailable: " + operation : report.message;
+        if (!report.diagnostics.empty()) message += ": " + report.diagnostics.front();
+        if (!report.worldIssues.empty()) message += ": " + report.worldIssues.front().subject + ": " + report.worldIssues.front().message;
+    }
     if (success && !parameter("success_target").empty())
         success = local_.SetFromText(parameter("success_target"), parameter("success_value"), "string");
     return success;

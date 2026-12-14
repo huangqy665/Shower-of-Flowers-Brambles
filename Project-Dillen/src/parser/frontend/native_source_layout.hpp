@@ -169,6 +169,17 @@ bool ParseNativeStateDate(std::string_view text, NativeStateDate& output);
 
 struct NativeAssemblyLayout
 {
+    struct RuntimeRecords
+    {
+        std::string component;
+        std::string target;
+        std::string member;
+        std::string items;
+        std::string keyField;
+        std::map<std::string, std::string> columns;
+        std::map<std::string, std::string> itemColumns;
+    };
+    std::map<std::string, RuntimeRecords> runtimeRecords;
     std::string selectorBinding;
     std::string selectorField;
     std::string directory;
@@ -267,6 +278,7 @@ struct NativeSourceBinding
     std::string operatorsFrom;
     SourceSpan operatorsFromSpan;
     bool reportUnavailableStructure = false;
+    bool reportUnavailableInteraction = false;
     SourceSpan declarationSpan;
 
     void FreezeOperators();
@@ -302,6 +314,7 @@ struct NativeInteraction
     std::vector<NativeInteractionChoice> choices;
     std::vector<std::string> choiceDataFields;
     NativeInteractionLayout layout;
+    std::string unavailableReason;
 };
 
 struct NativeSourceDocument

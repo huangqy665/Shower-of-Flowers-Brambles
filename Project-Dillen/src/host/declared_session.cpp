@@ -80,6 +80,7 @@ bool DeclaredSession::Prepare(const std::filesystem::path& path, StandaloneSessi
     auto prepared = StandaloneSession::Prepare(config, report);
     if (!prepared) return false;
     session_.reset();
+    selectedDate_.reset();
     declaration_ = std::move(declaration);
     config_ = std::move(config);
     prepared_ = std::move(prepared);
@@ -88,12 +89,17 @@ bool DeclaredSession::Prepare(const std::filesystem::path& path, StandaloneSessi
     return true;
 }
 
-bool DeclaredSession::Select(std::optional<parser::NativeStateDate> date, StandaloneSessionReport& report)
+bool DeclaredSession::Select(std::optional<parser::NativeStateDate> date, StandaloneSessionReport& report,
+    std::function<void(const std::string&)> progress)
 {
     report = {};
     if (!prepared_) return Failure(report, "Session declaration is not prepared");
     if (config_.worldClock && !date) return Failure(report, "A declared clock requires an explicit start date");
+    if (session_ && !begun_ && ((!date && !selectedDate_) ||
+        (date && selectedDate_ && selectedDate_->year == date->year &&
+         selectedDate_->month == date->month && selectedDate_->day == date->day))) return true;
     StandaloneStartOptions options;
+    options.progress = std::move(progress);
     options.nativeStateDate = date;
     options.worldClock = config_.worldClock;
     options.eventRetention = config_.eventRetention;
@@ -102,16 +108,21 @@ bool DeclaredSession::Select(std::optional<parser::NativeStateDate> date, Standa
     auto candidate = std::make_unique<StandaloneSession>();
     if (!candidate->StartPrepared(prepared_, options, report)) return false;
     session_ = std::move(candidate);
+    selectedDate_ = date;
     paused_ = true;
     begun_ = false;
     return true;
 }
 
-bool DeclaredSession::Begin(StandaloneSessionReport& report)
+bool DeclaredSession::Begin(StandaloneSessionReport& report, std::function<void(const std::string&)> progress)
 {
     report = {};
     if (!session_) return Failure(report, "No world has been selected");
-    if (session_->HasDeferredInitialization() && !session_->FinishInitialization(report)) return false;
+    if (!session_->FinishInitialization(report, std::move(progress)))
+    {
+        if (!session_->IsReady()) ReturnToSelection();
+        return false;
+    }
     begun_ = true;
     return true;
 }
@@ -119,6 +130,7 @@ bool DeclaredSession::Begin(StandaloneSessionReport& report)
 void DeclaredSession::ReturnToSelection()
 {
     session_.reset();
+    selectedDate_.reset();
     begun_ = false;
     paused_ = true;
 }
@@ -127,6 +139,11 @@ void DeclaredSession::SetPaused(bool paused) noexcept { paused_ = paused; }
 bool DeclaredSession::IsPaused() const noexcept { return paused_; }
 StandaloneSession* DeclaredSession::Session() noexcept { return session_.get(); }
 const authoring::SessionDeclaration& DeclaredSession::Declaration() const noexcept { return declaration_; }
+
+const std::vector<presentation_contract::PresentationAsset>& DeclaredSession::PresentationAssets() const
+{
+    return StandaloneSession::PreparedPresentationAssets(prepared_);
+}
 
 bool DeclaredSession::Advance(std::uint64_t ticks, std::uint64_t& completed, std::string& message)
 {

@@ -254,6 +254,13 @@ struct StandaloneInitializationContinuation
     std::vector<std::string> priorDiagnostics;
 };
 
+const std::vector<presentation_contract::PresentationAsset>&
+StandaloneSession::PreparedPresentationAssets(const Prepared& prepared)
+{
+    if (!prepared) throw std::logic_error("Standalone session is not prepared");
+    return prepared->content->data->presentationAssets;
+}
+
 StandaloneSession::StandaloneSession() = default;
 StandaloneSession::~StandaloneSession() = default;
 
@@ -817,7 +824,7 @@ bool StandaloneSession::HasDeferredInitialization() const noexcept
     return IsReady() && initialization_ && initialization_->pausedAt.has_value();
 }
 
-bool StandaloneSession::FinishInitialization(StandaloneSessionReport& report)
+bool StandaloneSession::FinishInitialization(StandaloneSessionReport& report, std::function<void(const std::string&)> progress)
 {
     report = {};
     if (!IsReady())
@@ -846,7 +853,10 @@ bool StandaloneSession::FinishInitialization(StandaloneSessionReport& report)
         return false;
     }
     initialization_->pausedAt.reset();
-    return RunInitialPrograms(content_->initialWorldPrograms.size(), {}, report);
+    StandaloneStartOptions options;
+    options.progress = std::move(progress);
+    if (options.progress) options.progress("initialization_resumed: workers=" + std::to_string(workers_->Threads()));
+    return RunInitialPrograms(content_->initialWorldPrograms.size(), options, report);
 }
 
 bool StandaloneSession::RunInitialPrograms(std::size_t stop, const StandaloneStartOptions& options, StandaloneSessionReport& report)
@@ -905,6 +915,7 @@ bool StandaloneSession::RunInitialPrograms(std::size_t stop, const StandaloneSta
         const auto phase = recordEffects.find(initializer.programName);
         if (phase != recordEffects.end())
         {
+            if (options.progress) progress("replay_history: " + initializer.programName + " records=" + std::to_string(phase->second.size()));
             for (const auto& entry : phase->second)
             {
                 runtime::SemanticEffectArguments arguments;
@@ -915,6 +926,7 @@ bool StandaloneSession::RunInitialPrograms(std::size_t stop, const StandaloneSta
                     + std::to_string(entry.subject.value) + ": " + (result.effects.message.empty() ? result.precondition.message : result.effects.message));
             }
             recordEffects.erase(phase);
+            if (options.progress) progress("replay_history_complete: " + initializer.programName);
         }
         ++initialization_->nextProgram;
     }
@@ -932,6 +944,7 @@ bool StandaloneSession::RunInitialPrograms(std::size_t stop, const StandaloneSta
     initialization_.reset();
     report.status = StandaloneSessionStatus::Ready;
     report.message = "Standalone Dillen session is ready";
+    progress("initialization_complete");
     return true;
 }
 

@@ -1,4 +1,5 @@
 #include "cli_inspector.hpp"
+#include "console_words.hpp"
 
 #include <algorithm>
 #include <charconv>
@@ -385,6 +386,11 @@ CliCommandResult Failure(std::ostream& errors, std::string message)
     return {true, false, CliCommandDisposition::Continue};
 }
 
+}
+
+std::vector<std::string> TokenizeConsoleLine(std::string_view line, bool& valid)
+{
+    return Tokenize(line, valid);
 }
 
 CliRunReport::operator bool() const noexcept

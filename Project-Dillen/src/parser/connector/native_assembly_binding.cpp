@@ -266,6 +266,64 @@ bool BindNativeAssemblyEffect(
             if (IsNode(layout, item)) continue;
             if (!item.key) return reject("native_assembly.effect_field_invalid", "assembly fields require explicit names", item.span);
             const auto key = Text(*item.key);
+            const auto records = layout.runtimeRecords.find(key);
+            if (node.parent.empty() && records != layout.runtimeRecords.end())
+            {
+                if (!item.relation || *item.relation != syntax::RelationOperator::Assign
+                    || !item.value || item.value->kind != syntax::NodeKind::Block)
+                    return reject("native_assembly.record_expected", "record must be an assigned block: " + key, item.span);
+                const auto& schema = records->second;
+                const auto identity = std::find_if(layout.state.fields.begin(), layout.state.fields.end(),
+                    [&](const auto& field) { return field.sourceName == schema.keyField; });
+                if (identity == layout.state.fields.end())
+                    return reject("native_assembly.record_key_missing", "missing record key mapping: " + schema.keyField, item.span);
+                const auto type = kernel::StableStaticDefinitionTypeId(identity->referenceType);
+                Value::Object row;
+                Value::List items;
+                for (const auto& child : item.value->entries)
+                {
+                    if (!child.key || !child.relation || *child.relation != syntax::RelationOperator::Assign || !child.value)
+                        return reject("native_assembly.record_invalid", "record members require assignments", child.span);
+                    const auto name = Text(*child.key);
+                    const auto column = schema.columns.find(name);
+                    if (column != schema.columns.end())
+                    {
+                        Value value;
+                        if (!scalar(child, column->second, value) || !row.emplace(name, std::move(value)).second)
+                            return reject("native_assembly.record_invalid", "invalid or repeated record column: " + name, child.span);
+                        continue;
+                    }
+                    const auto* definition = definitions.Find(type, kernel::NormalizeMechanismSymbol(identity->referencePrefix + name));
+                    if (!definition || child.value->kind != syntax::NodeKind::Block)
+                        return reject("native_assembly.record_key_invalid", "undeclared record item: " + name, child.span);
+                    Value::Object fields;
+                    fields.emplace(schema.keyField, Value(kernel::MechanismReference{
+                        kernel::MechanismReferenceKind::StaticDefinition, type.value, definition->id.value}));
+                    for (const auto& field : child.value->entries)
+                    {
+                        if (!field.key) return reject("native_assembly.record_invalid", "unnamed record item field", field.span);
+                        const auto label = Text(*field.key);
+                        const auto kind = schema.itemColumns.find(label);
+                        Value value;
+                        if (kind == schema.itemColumns.end() || !scalar(field, kind->second, value)
+                            || !fields.emplace(label, std::move(value)).second)
+                            return reject("native_assembly.record_invalid", "invalid or repeated record item field: " + label, field.span);
+                    }
+                    items.emplace_back(std::move(fields));
+                }
+                if (items.empty()) return reject("native_assembly.record_empty", "record requires at least one typed item", item.span);
+                row.emplace(schema.items, Value(std::move(items)));
+                auto& members = objects[{schema.component, schema.target}];
+                members.try_emplace(schema.member, Value::List{});
+                auto* rows = std::get_if<Value::List>(&members.at(schema.member).data);
+                if (!rows) return reject("native_assembly.effect_target_duplicate", "conflicting record destination: " + key, item.span);
+                rows->emplace_back(std::move(row));
+                const auto recordSpan = parser::ConvertSyntaxSpan(item.span);
+                origins.emplace(key + ":" + std::to_string(rows->size()), Value(Value::Object{
+                    {"status", Value("applied")}, {"line", Value(std::int64_t(recordSpan.begin.line))},
+                    {"column", Value(std::int64_t(recordSpan.begin.column))}}));
+                continue;
+            }
             if (!assigned.insert(key).second)
                 return reject("native_assembly.effect_duplicate_field", "runtime assembly field assigned more than once: " + key, item.span);
             const auto itemSpan = parser::ConvertSyntaxSpan(item.span);
@@ -297,6 +355,28 @@ bool BindNativeAssemblyEffect(
             }
             const auto relation = std::find_if(layout.state.relations.begin(), layout.state.relations.end(),
                 [&](const auto& candidate) { return candidate.sourceName == key; });
+            if (relation == layout.state.relations.end() && !key.empty() && item.relation == syntax::RelationOperator::Assign
+                && item.value && item.value->kind == syntax::NodeKind::Block && !item.value->entries.empty())
+            {
+                for (const auto& nested : item.value->entries)
+                {
+                    const auto column = std::find_if(layout.state.fields.begin(), layout.state.fields.end(),
+                        [&](const auto& candidate) { return nested.key && candidate.operation == "collect_by_key"
+                            && candidate.sourceName == Text(*nested.key); });
+                    if (column == layout.state.fields.end())
+                        return reject("native_assembly.effect_field_undefined", "unknown keyed assembly field under " + key, nested.span);
+                    Value member;
+                    if (!scalar(nested, column->memberKind, member))
+                        return reject("native_assembly.effect_value_invalid", "invalid value for keyed assembly field: " + column->sourceName, nested.span);
+                    auto& members = objects[{column->componentName, column->targetName}];
+                    members.emplace(column->member, Value(Value::Object{}));
+                    auto* values = std::get_if<Value::Object>(&members.at(column->member).data);
+                    if (!values || !values->emplace(key, std::move(member)).second)
+                        return reject("native_assembly.effect_target_duplicate", "conflicting keyed assembly field: " + key, nested.span);
+                }
+                origins.emplace(key, Value(std::move(origin)));
+                continue;
+            }
             if (relation == layout.state.relations.end())
                 return reject("native_assembly.effect_field_undefined", "runtime assembly field has no declared binding: " + key, item.span);
             if (relation->operation != "set" || relation->caseInsensitive)

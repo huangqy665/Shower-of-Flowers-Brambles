@@ -89,6 +89,13 @@ public:
         std::uint64_t currentTick,
         const kernel::AlgorithmExecutionPolicy& policy
     );
+    SemanticTransactionResult PreviewContextProgram(
+        kernel::ContextProgramId program,
+        std::optional<kernel::ContextEntryId> entry,
+        const SemanticEffectArguments& arguments,
+        const kernel::AlgorithmExecutionPolicy& policy,
+        WorldQuerySnapshotHandle& projection
+    ) const;
     bool PrepareContextCall(
         kernel::ContextProgramId program,
         const SemanticEffectArguments& arguments,

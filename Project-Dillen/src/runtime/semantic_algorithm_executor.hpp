@@ -162,6 +162,25 @@ struct SemanticScopeResult
     }
 };
 
+struct SemanticProjectionItem
+{
+    SemanticScopeSubject subject;
+    SemanticExpressionResult expression;
+};
+
+struct SemanticProjectionResult
+{
+    SemanticScopeStatus status = SemanticScopeStatus::Ok;
+    std::vector<SemanticProjectionItem> items;
+    std::string message;
+};
+
+SemanticProjectionResult EvaluateSemanticScopeProjection(
+    const std::vector<kernel::AlgorithmSemanticScope>& scopes,
+    const kernel::AlgorithmSemanticQueryExpression& expression,
+    const SemanticQueryContext& context
+);
+
 // Evaluates one Scope with no Algorithm around it.
 //
 // This is the entry point that makes the Semantic IR's Scope machinery
