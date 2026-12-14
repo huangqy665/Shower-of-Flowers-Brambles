@@ -1,22 +1,9 @@
-# The GL backend, built only when DILLEN_BUILD_MAP_RENDERER is on.
-#
-# Kept as its own target rather than folded into dillen::presentation so that
-# the read model, the morph and the raster loader -- all of which are covered
-# by probes in the standard suite -- never acquire a dependency on SDL or on a
-# GPU being present. Deleting this directory leaves everything else building.
+# Independent GL helpers, built only with DILLEN_BUILD_LEGACY_GL_HELPERS.
+# lib/map registers the GPU picking sources after this target is created.
 dillen_add_component(
     project_dillen_presentation_gl
     SOURCES
-        map_renderer.cpp
-        map_renderer.hpp
-        map_renderer_impl.hpp
-        map_renderer_material.cpp
-        map_renderer_lines.cpp
-        # The GUI pass. It shares the window and context with the map renderer
-        # but no code: it declares its own GL entry points rather than
-        # including map_renderer_impl.hpp, so deleting it stays a
-        # one-directory operation and a file that draws rectangles does not
-        # carry MapRenderer::Impl around.
+        # The GUI backend remains independent of the map surface.
         gui_renderer.cpp
         gui_renderer.hpp
     PUBLIC_LINKS

@@ -1,6 +1,8 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -78,6 +80,11 @@ public:
         std::string_view name
     ) const;
 
+    const GuiListItem* FindStableListItem(
+        const std::string& source,
+        std::uint64_t identity
+    ) const;
+
     std::string ResolveText(
         std::string_view name
     ) const;
@@ -91,17 +98,18 @@ public:
     ) const;
 
     bool EvaluateCondition(
-        std::string_view expression
+        std::string_view expression,
+        const std::function<std::optional<bool>(std::string_view)>& resolveLeaf = {}
     ) const;
 
     gui::GuiLayoutContext MakeLayoutContext() const;
 
-private:
     std::string ResolveDataPath(
         std::string_view path,
         int depth = 0
     ) const;
 
+private:
     std::unordered_map<std::string, GuiDataValue> values_;
     std::unordered_map<std::string, GuiListModel> lists_;
 };

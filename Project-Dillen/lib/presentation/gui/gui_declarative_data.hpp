@@ -12,6 +12,9 @@
 namespace dillen::presentation::gui
 {
 
+struct GuiDocument;
+bool CompileGuiDataDefaults(const std::vector<GuiDocument>& documents, GuiDataRegistry& output, std::string& error);
+
 class GuiDeclarativeDataStore
 {
 public:
@@ -42,6 +45,7 @@ public:
 
 private:
     std::shared_ptr<GuiDataRegistry> registry_;
+    std::uint64_t nextLocalItemId_ = 1;
 };
 
 }

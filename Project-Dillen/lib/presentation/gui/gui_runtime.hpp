@@ -186,6 +186,7 @@ struct GuiListItemRuntimeLayout
 struct GuiListRuntimeLayout
 {
     gui::GuiRect viewport;
+    gui::GuiRect clipRect;
     std::vector<GuiListItemRuntimeLayout> items;
     gui::GuiRect scrollbar;
     std::string scrollbarTrackSprite;
@@ -204,7 +205,8 @@ GuiListRuntimeLayout BuildGuiListRuntimeLayout(
     const GuiListModel& model,
     const GuiListRuntimeState& runtime,
     const GuiRuntimeInputState& inputState,
-    const gui::GuiLayoutContext& context = {}
+    const gui::GuiLayoutContext& context = {},
+    const gui::WidgetDefinition* listSlot = nullptr
 );
 
 class GuiListRuntimeStore
@@ -282,7 +284,8 @@ public:
         std::string_view listName,
         std::size_t itemCount,
         int scrollOffset,
-        const gui::GuiLayoutContext& context = {}
+        const gui::GuiLayoutContext& context = {},
+        const gui::WidgetDefinition* listSlot = nullptr
     ) const;
 
     std::vector<gui::GuiTextCommand> BuildTextCommands(
@@ -291,13 +294,15 @@ public:
 
     std::vector<gui::GuiTextCommand> BuildListTextCommands(
         std::string_view listName,
-        const gui::GuiLayoutContext& context = {}
+        const gui::GuiLayoutContext& context = {},
+        const gui::WidgetDefinition* listSlot = nullptr
     ) const;
 
     bool ResolveListBinding(
         std::string_view listName,
         gui::GuiListBinding& output,
-        const gui::GuiLayoutContext& context = {}
+        const gui::GuiLayoutContext& context = {},
+        const gui::WidgetDefinition* listSlot = nullptr
     ) const;
 
     GuiListRuntimeLayout BuildListRuntimeLayout(
@@ -305,7 +310,8 @@ public:
         const GuiListModel& model,
         const GuiListRuntimeState& runtime,
         const GuiRuntimeInputState& inputState,
-        const gui::GuiLayoutContext& context = {}
+        const gui::GuiLayoutContext& context = {},
+        const gui::WidgetDefinition* listSlot = nullptr
     ) const;
 
 private:

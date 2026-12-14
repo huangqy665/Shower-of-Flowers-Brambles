@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "gui_behavior.hpp"
+#include "gui_data.hpp"
 #include "gui_runtime.hpp"
 
 namespace dillen::presentation::gui
@@ -29,6 +30,20 @@ struct GuiActionContext
     int mouseX = 0;
     int mouseY = 0;
     std::unordered_map<std::string, std::string> parameters;
+    std::string listDataSource;
+    std::string listDataBinding;
+
+    bool HasListData() const { return !listDataSource.empty() || !listDataBinding.empty(); }
+    const std::string& ListSource() const { return listDataSource.empty() ? listName : listDataSource; }
+
+    const GuiListItem* FindListItem(const GuiDataRegistry& data) const
+    {
+        if (!hasListItemId || listName.empty()) return nullptr;
+        if (HasListData() && (listDataSource.empty() || listDataBinding.empty()
+            || listDataSource.find_first_of("{}") != std::string::npos
+            || data.ResolveDataPath(listDataBinding) != listDataSource)) return nullptr;
+        return data.FindStableListItem(ListSource(), listItemId);
+    }
 };
 
 using GuiLuaActionInvoker = std::function<bool(

@@ -3,8 +3,12 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <cstdint>
 #include <iomanip>
+#include <limits>
+#include <optional>
 #include <sstream>
+#include <stdexcept>
 #include <unordered_set>
 #include <utility>
 
@@ -25,6 +29,7 @@ std::string WidgetKey(const GuiResolvedWidget* widget)
 
     if (!widget->listName.empty())
     {
+        if (widget->listSlot) return GuiInputWidgetKey(*widget);
         return widget->listName
             + "#"
             + (widget->listItemId != 0 ? std::to_string(widget->listItemId)
@@ -230,6 +235,7 @@ std::string GuiInputWidgetKey(const GuiResolvedWidget& widget)
     {
         key += std::to_string(part.size()) + ":" + part;
     }
+    if (widget.listSlot) key += "@" + std::to_string(reinterpret_cast<std::uintptr_t>(widget.listSlot));
     return key;
 }
 
@@ -270,13 +276,6 @@ std::vector<GuiTextEditVisual> BuildGuiTextEditVisuals(
         auto& command = visual.command;
         command.definition = &definition;
         command.rect = widget.rect;
-        command.text = definition.text;
-        if (!definition.textSource.empty() && context.textResolver)
-            command.text = context.textResolver(ReplaceItemId(definition.textSource, widget.listItemId));
-        if (!definition.localizationKey.empty() && context.localizationResolver)
-            command.text = context.localizationResolver(definition.localizationKey);
-        else if (definition.localized && context.localizationResolver)
-            command.text = context.localizationResolver(command.text);
         command.font = definition.font;
         command.fontSize = definition.fontSize > 0 ? definition.fontSize : std::max(12, widget.rect.height * 2 / 3);
         const auto alignment = Lower(definition.alignment);
@@ -324,6 +323,10 @@ std::vector<GuiTextEditVisual> BuildGuiTextEditVisuals(
                 }
             }
         }
+        else if (widget.initialEditText && (widget.listIndex >= 0 ||
+            (!context.textResolver && !context.localizationResolver && !context.localizeStaticText)))
+            command.text = *widget.initialEditText;
+        else command.text = context.ResolveCaption(definition, widget.listItemId);
         visuals.push_back(std::move(visual));
     }
     return visuals;
@@ -608,7 +611,7 @@ bool GuiWindowRuntime::BeginMove(const std::vector<GuiResolvedWidget>& widgets, 
         const auto& definition = *iterator->definition;
         const auto& actions = definition.actions;
         if (iterator->listIndex >= 0 || definition.draggable
-            || definition.type == WidgetType::ListBox || definition.type == WidgetType::ScrollBar
+            || (definition.type == WidgetType::ListBox && definition.HasListHitSurface()) || definition.type == WidgetType::ScrollBar
             || definition.type == WidgetType::Checkbox || definition.type == WidgetType::EditBox
             || definition.type == WidgetType::Custom || definition.type == WidgetType::IndexedMap
             || !actions.onClick.empty() || !actions.onRightClick.empty() || !actions.onPress.empty() || !actions.onRelease.empty()
@@ -656,7 +659,8 @@ GuiWindowRuntime::InstantiateListWidgets(
     std::string_view listName,
     std::size_t itemCount,
     int scrollOffset,
-    const gui::GuiLayoutContext& context
+    const gui::GuiLayoutContext& context,
+    const gui::WidgetDefinition* listSlot
 ) const
 {
     return IsBound()
@@ -665,7 +669,8 @@ GuiWindowRuntime::InstantiateListWidgets(
             std::string(listName),
             itemCount,
             scrollOffset,
-            WithPlacement(context)
+            WithPlacement(context),
+            listSlot
         )
         : std::vector<gui::GuiResolvedWidget>{};
 }
@@ -682,14 +687,16 @@ std::vector<gui::GuiTextCommand> GuiWindowRuntime::BuildTextCommands(
 std::vector<gui::GuiTextCommand>
 GuiWindowRuntime::BuildListTextCommands(
     std::string_view listName,
-    const gui::GuiLayoutContext& context
+    const gui::GuiLayoutContext& context,
+    const gui::WidgetDefinition* listSlot
 ) const
 {
     return IsBound()
         ? interpreter_->BuildListTextCommands(
             windowName_,
             std::string(listName),
-            WithPlacement(context)
+            WithPlacement(context),
+            listSlot
         )
         : std::vector<gui::GuiTextCommand>{};
 }
@@ -697,7 +704,8 @@ GuiWindowRuntime::BuildListTextCommands(
 bool GuiWindowRuntime::ResolveListBinding(
     std::string_view listName,
     gui::GuiListBinding& output,
-    const gui::GuiLayoutContext& context
+    const gui::GuiLayoutContext& context,
+    const gui::WidgetDefinition* listSlot
 ) const
 {
     return IsBound()
@@ -705,7 +713,8 @@ bool GuiWindowRuntime::ResolveListBinding(
             windowName_,
             std::string(listName),
             output,
-            WithPlacement(context)
+            WithPlacement(context),
+            listSlot
         );
 }
 
@@ -714,7 +723,8 @@ GuiListRuntimeLayout GuiWindowRuntime::BuildListRuntimeLayout(
     const GuiListModel& model,
     const GuiListRuntimeState& runtime,
     const GuiRuntimeInputState& inputState,
-    const gui::GuiLayoutContext& context
+    const gui::GuiLayoutContext& context,
+    const gui::WidgetDefinition* listSlot
 ) const
 {
     return IsBound()
@@ -725,7 +735,8 @@ GuiListRuntimeLayout GuiWindowRuntime::BuildListRuntimeLayout(
             model,
             runtime,
             inputState,
-            WithPlacement(context)
+            WithPlacement(context),
+            listSlot
         )
         : GuiListRuntimeLayout{};
 }
@@ -737,7 +748,8 @@ GuiListRuntimeLayout BuildGuiListRuntimeLayout(
     const GuiListModel& model,
     const GuiListRuntimeState& runtime,
     const GuiRuntimeInputState& inputState,
-    const gui::GuiLayoutContext& context
+    const gui::GuiLayoutContext& context,
+    const gui::WidgetDefinition* listSlot
 )
 {
     GuiListRuntimeLayout output;
@@ -748,30 +760,20 @@ GuiListRuntimeLayout BuildGuiListRuntimeLayout(
         window,
         list,
         binding,
-        context
+        context,
+        listSlot
     ))
     {
         return output;
     }
 
     output.viewport = binding.viewport;
+    output.clipRect = binding.clipRect;
     output.scrollbar = binding.scrollbar;
     output.scrollbarTrackSprite = binding.trackName;
     output.scrollbarThumbSprite = binding.sliderName;
     output.minimumScrollbarThumbSize = binding.minimumThumbSize;
 
-    const int itemWidth = std::max(0, binding.item.width);
-    const int itemHeight = std::max(0, binding.item.height);
-    const int columnGap = std::max(0, binding.columnSpacing);
-    const int rowGap = std::max(0, binding.spacing);
-    const int columnStep = itemWidth + columnGap;
-    const int rowStep = std::max(1, itemHeight + rowGap);
-    const int columns = std::max(
-        1,
-        columnStep > 0
-            ? (binding.viewport.width + columnGap) / columnStep
-            : 1
-    );
 	std::vector<std::size_t> visibleItemIndices;
 	visibleItemIndices.reserve(model.items.size());
 	const std::string itemFilterValue =
@@ -814,29 +816,33 @@ GuiListRuntimeLayout BuildGuiListRuntimeLayout(
         ? 0
         : static_cast<int>(
 			(visibleItemIndices.size()
-				+ static_cast<size_t>(columns) - 1)
-                / static_cast<size_t>(columns)
+				+ static_cast<size_t>(binding.columns) - 1)
+                / static_cast<size_t>(binding.columns)
         );
 
-    output.rowStep = rowStep;
+    output.rowStep = binding.rowStep;
 	const std::string layoutMode = Lower(binding.layoutMode);
 	const bool freeLayout = layoutMode == "polar"
 		|| layoutMode == "radial"
+		|| layoutMode == "overlap"
+		|| layoutMode == "markers"
 		|| layoutMode == "semicircle";
     output.contentHeight = freeLayout
 		? binding.viewport.height
 		: rowCount > 0
-			? rowCount * rowStep - rowGap
+			? binding.leadingSpacing + (rowCount - 1) * binding.rowStep + binding.item.height
 			: 0;
-    output.maximumScroll = std::max(
-        0,
-        output.contentHeight - binding.viewport.height
-    );
+    const int capacity = binding.wholeRows ? std::max(0, binding.viewport.height / binding.rowStep) : rowCount;
+    output.maximumScroll = binding.wholeRows
+        ? (capacity ? std::max(0, rowCount - capacity) * binding.rowStep : 0)
+        : std::max(0, output.contentHeight - binding.viewport.height);
     output.scrollOffset = std::clamp(
         runtime.scrollOffset,
         0,
         output.maximumScroll
     );
+    const int firstRow = binding.wholeRows ? output.scrollOffset / binding.rowStep : 0;
+    if (binding.wholeRows) output.scrollOffset = firstRow * binding.rowStep;
 
 	std::unordered_set<uint64_t> disabledItemIds;
 	const GuiListModel* disabledItems = nullptr;
@@ -852,13 +858,58 @@ GuiListRuntimeLayout BuildGuiListRuntimeLayout(
 		}
 	}
 
-    const std::vector<gui::GuiListItemLayout> items =
+    auto items =
         interpreter.InstantiateListItems(
             window,
             list,
 			visibleItemIndices.size(),
-            context
+            context,
+            listSlot
         );
+    if (binding.wrapRows && context.measureText && binding.columns == 1 && !binding.wholeRows && !freeLayout)
+    {
+        std::int64_t extra = 0;
+        for (auto& item : items)
+        {
+            if (!item.definition || item.index >= visibleItemIndices.size()) continue;
+            const auto& row = model.items[visibleItemIndices[item.index]];
+            auto scoped = context;
+            scoped.textResolver = [&](std::string_view key) {
+                if (key == "item.text") return row.text;
+                if (key == "item.id") return std::to_string(row.id);
+                if (key.substr(0, 5) != "item.") return context.textResolver ? context.textResolver(key) : std::string{};
+                const auto* field = row.Find(key.substr(5));
+                return field ? GuiDataValueToText(*field) : std::string{};
+            };
+            const auto top = item.rect.y + extra;
+            const auto minimum = item.rect.height;
+            for (const auto& child : item.definition->children)
+            {
+                if (!child.wrap || child.type != WidgetType::Text || child.rect.width <= 0) continue;
+                GuiTextCommand text;
+                text.definition = &child;
+                text.rect = child.rect;
+                if (listSlot && listSlot->scrollToEnd)
+                    text.rect.width = std::clamp(binding.viewport.width - child.rect.x, 1, child.rect.width);
+                text.text = scoped.ResolveCaption(child, row.id);
+                text.font = child.font;
+                text.fontSize = child.fontSize;
+                text.lineSpacing = child.lineSpacing;
+                text.wrap = true;
+                const auto height = std::int64_t(child.rect.y) + context.measureText(text).height;
+                if (height > std::numeric_limits<int>::max()) throw std::overflow_error("GUI list row exceeds layout bounds");
+                item.rect.height = std::max(item.rect.height, static_cast<int>(height));
+            }
+            extra += item.rect.height - minimum;
+            if (top + item.rect.height > std::numeric_limits<int>::max()
+                || output.contentHeight + extra > std::numeric_limits<int>::max())
+                throw std::overflow_error("GUI list exceeds layout bounds");
+            item.rect.y = static_cast<int>(top);
+        }
+        output.contentHeight += static_cast<int>(extra);
+        output.maximumScroll = std::max(0, output.contentHeight - binding.viewport.height);
+        output.scrollOffset = std::clamp(runtime.scrollOffset, 0, output.maximumScroll);
+    }
     output.items.reserve(items.size());
     for (const gui::GuiListItemLayout& item : items)
     {
@@ -974,18 +1025,56 @@ GuiListRuntimeLayout BuildGuiListRuntimeLayout(
 			pressedSprite = normalSprite;
 		}
 
+		auto position = item.rect;
+		if (layoutMode == "overlap")
+		{
+			const int available = std::max(0, binding.viewport.width - binding.item.width);
+			const int step = visibleItemIndices.size() < 2 ? 0
+				: std::min(binding.item.width + binding.spacing, available / static_cast<int>(visibleItemIndices.size() - 1));
+			position.x = binding.viewport.x + static_cast<int>(item.index) * step;
+			position.y = binding.viewport.y;
+		}
+		else if (layoutMode == "markers")
+		{
+			const auto coordinate = [](const GuiDataValue* value) -> std::optional<int64_t> {
+				if (const auto* integer = std::get_if<int64_t>(value))
+				{
+					if (*integer >= INT32_MIN && *integer <= INT32_MAX) return *integer;
+				}
+				if (const auto* number = std::get_if<double>(value))
+				{
+					if (std::isfinite(*number) && *number >= INT32_MIN && *number <= INT32_MAX)
+						return std::llround(*number);
+				}
+				return {};
+			};
+			const auto horizontal = coordinate(modelItem.Find(item.definition->markerXSource));
+			const auto vertical = coordinate(modelItem.Find(item.definition->markerYSource));
+			if (!horizontal || !vertical) continue;
+			const auto left = binding.viewport.x + *horizontal;
+			const auto top = binding.viewport.y + *vertical + binding.leadingSpacing;
+			if (left < INT32_MIN || left > INT32_MAX || top < INT32_MIN || top > INT32_MAX
+				|| left + position.width <= binding.clipRect.x || top + position.height <= binding.clipRect.y
+				|| left >= binding.clipRect.x + binding.clipRect.width || top >= binding.clipRect.y + binding.clipRect.height) continue;
+			position.x = static_cast<int>(left);
+			position.y = static_cast<int>(top);
+		}
+
         output.items.push_back({
             item.definition,
 			modelIndex,
             modelItem.id,
-            item.rect,
-            item.visible,
+            position,
+            item.visible && (!binding.wholeRows || (item.index >= static_cast<std::size_t>(firstRow)
+                && item.index < static_cast<std::size_t>(firstRow + capacity))),
             enabled,
             modelItem.id == runtime.selectedItemId
                 || (inputState.pressed != nullptr
                     && inputState.pressedSnapshot.listName == list
-                    && inputState.pressedSnapshot.listIndex
-						== static_cast<int>(modelIndex)),
+                    && (!listSlot || inputState.pressedSnapshot.listSlot == listSlot)
+                    && (inputState.pressedSnapshot.listItemId
+                        ? inputState.pressedSnapshot.listItemId == modelItem.id
+                        : inputState.pressedSnapshot.listIndex == static_cast<int>(modelIndex))),
 			item.zOrder,
 			normalSprite,
 			pressedSprite
@@ -1056,7 +1145,7 @@ bool AttachDragParameters(
 			return candidate.visible && candidate.definition && candidate.definition->name == definition.dragTrackName;
 		};
 		auto found = std::find_if(widgets.begin(), widgets.end(), [&](const auto& candidate) {
-			return named(candidate) && candidate.listName == widget.listName
+			return named(candidate) && candidate.listName == widget.listName && candidate.listSlot == widget.listSlot
 				&& (widget.listItemId ? candidate.listItemId == widget.listItemId : candidate.listIndex == widget.listIndex);
 		});
 		if (found == widgets.end() && !widget.listName.empty())
@@ -1210,7 +1299,8 @@ bool GuiEventRouter::SetFocus(
         if (key.empty()) return false;
         if (found->definition->type == WidgetType::EditBox && state.textEdits.find(key) == state.textEdits.end())
         {
-            if (!SetEditText(widgets, state, *found, found->definition->text)) return false;
+            const auto initial = found->initialEditText ? *found->initialEditText : GuiLayoutContext{}.ResolveCaption(*found->definition);
+            if (!SetEditText(widgets, state, *found, initial)) return false;
         }
     }
     if (state.focusedKey != key)
@@ -1595,7 +1685,7 @@ std::vector<GuiActionEvent> GuiEventRouter::ProcessPress(
             GuiActionPhase::Press,
             state.pressed->definition->actions.onPress
         );
-		if (state.pressed->definition->draggable)
+		if (state.pressed->definition->draggable && state.pressed->definition->actions.onDragStart.empty())
 		{
 			GuiActionEvent drag{
 				state.pressed,

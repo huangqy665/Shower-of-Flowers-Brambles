@@ -2,9 +2,12 @@
 
 #include <algorithm>
 #include <cctype>
+#include <charconv>
+#include <cmath>
 #include <cstdlib>
 #include <iomanip>
 #include <sstream>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -59,21 +62,46 @@ bool IsTruthy(std::string value)
         || value == "on";
 }
 
+std::size_t FindConditionOperator(std::string_view expression, std::string_view operation)
+{
+    std::size_t depth = 0;
+    char quote = 0;
+    for (std::size_t index = 0; index < expression.size(); ++index)
+    {
+        const char character = expression[index];
+        if (quote)
+        {
+            if (character == '\\' && index + 1 < expression.size()) ++index;
+            else if (character == quote) quote = 0;
+            continue;
+        }
+        if (character == '\'' || character == '"')
+        {
+            quote = character;
+            continue;
+        }
+        if (character == '(') ++depth;
+        else if (character == ')' && depth) --depth;
+        if (!depth && expression.substr(index, operation.size()) == operation) return index;
+    }
+    return std::string_view::npos;
+}
+
 std::vector<std::string> Split(
     const std::string& expression,
     const std::string& separator
 )
 {
     std::vector<std::string> parts;
-    size_t start = 0;
-    size_t position = expression.find(separator);
-    while (position != std::string::npos)
+    std::string_view remaining(expression);
+    auto position = FindConditionOperator(remaining, separator);
+    while (position != std::string_view::npos)
     {
-        parts.push_back(expression.substr(start, position - start));
-        start = position + separator.size();
-        position = expression.find(separator, start);
+        parts.emplace_back(remaining.substr(0, position));
+        remaining.remove_prefix(position + separator.size());
+        position = FindConditionOperator(remaining, separator);
     }
-    parts.push_back(expression.substr(start));
+    parts.emplace_back(remaining);
     return parts;
 }
 
@@ -109,6 +137,46 @@ double TextToNumber(const std::string& value)
     char* end = nullptr;
     const double number = std::strtod(value.c_str(), &end);
     return end == value.c_str() ? 0.0 : number;
+}
+
+std::optional<GuiDataValue> NumericLiteral(const std::string& text)
+{
+    std::string_view digits(text);
+    if (digits.size() > 1 && digits.front() == '+' && std::isdigit(static_cast<unsigned char>(digits[1]))) digits.remove_prefix(1);
+    std::int64_t integer = 0;
+    const auto parsed = std::from_chars(digits.data(), digits.data() + digits.size(), integer);
+    if (parsed.ec == std::errc{} && parsed.ptr == digits.data() + digits.size()) return integer;
+    char* end = nullptr;
+    const double decimal = std::strtod(text.c_str(), &end);
+    if (end != text.c_str() && end == text.c_str() + text.size() && std::isfinite(decimal)) return decimal;
+    return std::nullopt;
+}
+
+int CompareIntegerDecimal(std::int64_t integer, double decimal)
+{
+    constexpr double limit = 9223372036854775808.0;
+    if (decimal >= limit) return -1;
+    if (decimal < -limit) return 1;
+    const auto whole = std::trunc(decimal);
+    const auto truncated = static_cast<std::int64_t>(whole);
+    if (integer < truncated) return -1;
+    if (integer > truncated) return 1;
+    return whole < decimal ? -1 : whole > decimal ? 1 : 0;
+}
+
+std::optional<int> CompareNumbers(const GuiDataValue& left, const GuiDataValue& right)
+{
+    const auto* leftInteger = std::get_if<std::int64_t>(&left);
+    const auto* rightInteger = std::get_if<std::int64_t>(&right);
+    if (leftInteger && rightInteger)
+        return *leftInteger < *rightInteger ? -1 : *leftInteger > *rightInteger ? 1 : 0;
+    const auto* leftDecimal = std::get_if<double>(&left);
+    const auto* rightDecimal = std::get_if<double>(&right);
+    if ((!leftInteger && !leftDecimal) || (!rightInteger && !rightDecimal)) return std::nullopt;
+    if ((leftDecimal && !std::isfinite(*leftDecimal)) || (rightDecimal && !std::isfinite(*rightDecimal))) return std::nullopt;
+    if (leftInteger) return CompareIntegerDecimal(*leftInteger, *rightDecimal);
+    if (rightInteger) return -CompareIntegerDecimal(*rightInteger, *leftDecimal);
+    return *leftDecimal < *rightDecimal ? -1 : *leftDecimal > *rightDecimal ? 1 : 0;
 }
 
 }
@@ -250,6 +318,25 @@ const GuiListModel* GuiDataRegistry::FindList(
     return iterator == lists_.end() ? nullptr : &iterator->second;
 }
 
+const GuiListItem* GuiDataRegistry::FindStableListItem(
+    const std::string& source,
+    std::uint64_t identity
+) const
+{
+    if (!identity || source.empty()) return nullptr;
+    const auto* list = FindList(source);
+    const auto* available = Find(source + ".available");
+    if (!list || (available && !GuiDataValueToBool(*available))) return nullptr;
+    const GuiListItem* selected = nullptr;
+    for (const auto& item : list->items)
+    {
+        if (item.id != identity) continue;
+        if (selected) return nullptr;
+        selected = &item;
+    }
+    return selected;
+}
+
 std::string GuiDataRegistry::ResolveDataPath(
     std::string_view path,
     int depth
@@ -333,10 +420,14 @@ bool GuiDataRegistry::ResolveBool(
 }
 
 bool GuiDataRegistry::EvaluateCondition(
-    std::string_view expression
+    std::string_view expression,
+    const std::function<std::optional<bool>(std::string_view)>& resolveLeaf
 ) const
 {
     std::string value = Trim(std::string(expression));
+    while (value.size() >= 2 && value.front() == '(' && value.back() == ')'
+        && FindConditionOperator(value, ")") == value.size() - 1)
+        value = Trim(value.substr(1, value.size() - 2));
     if (value.empty())
     {
         return true;
@@ -347,7 +438,7 @@ bool GuiDataRegistry::EvaluateCondition(
     {
         for (const std::string& part : orParts)
         {
-            if (EvaluateCondition(part))
+            if (EvaluateCondition(part, resolveLeaf))
             {
                 return true;
             }
@@ -360,7 +451,7 @@ bool GuiDataRegistry::EvaluateCondition(
     {
         for (const std::string& part : andParts)
         {
-            if (!EvaluateCondition(part))
+            if (!EvaluateCondition(part, resolveLeaf))
             {
                 return false;
             }
@@ -370,11 +461,14 @@ bool GuiDataRegistry::EvaluateCondition(
 
     if (!value.empty() && value.front() == '!')
     {
-        return !EvaluateCondition(value.substr(1));
+        return !EvaluateCondition(value.substr(1), resolveLeaf);
     }
 
-    const size_t equalPosition = value.find("==");
-    const size_t notEqualPosition = value.find("!=");
+    if (resolveLeaf)
+        if (const auto delegated = resolveLeaf(value)) return *delegated;
+
+    const size_t equalPosition = FindConditionOperator(value, "==");
+    const size_t notEqualPosition = FindConditionOperator(value, "!=");
     const size_t operatorPosition = equalPosition != std::string::npos
         ? equalPosition
         : notEqualPosition;
@@ -403,14 +497,25 @@ bool GuiDataRegistry::EvaluateCondition(
         return notEqual ? !equal : equal;
     }
 
-    std::string key = Normalize(std::move(value));
-    if (key.size() >= 2
-        && key.front() == '('
-        && key.back() == ')')
+    for (const std::string_view operation : {">=", "<=", ">", "<"})
     {
-        return EvaluateCondition(key.substr(1, key.size() - 2));
+        const auto position = FindConditionOperator(value, operation);
+        if (position == std::string::npos) continue;
+        const auto left = Trim(value.substr(0, position));
+        const auto right = Trim(value.substr(position + operation.size()));
+        const auto* actual = Find(ResolveDataPath(left));
+        const auto literal = NumericLiteral(right);
+        const auto* expected = literal ? &*literal : Find(ResolveDataPath(right));
+        if (!actual || !expected) return false;
+        const auto comparison = CompareNumbers(*actual, *expected);
+        if (!comparison) return false;
+        if (operation == ">=") return *comparison >= 0;
+        if (operation == "<=") return *comparison <= 0;
+        if (operation == ">") return *comparison > 0;
+        return *comparison < 0;
     }
 
+    std::string key = Normalize(std::move(value));
     const GuiDataValue* actualValue = Find(ResolveDataPath(key));
     return actualValue
         ? IsTruthy(ValueToText(*actualValue))
@@ -419,7 +524,7 @@ bool GuiDataRegistry::EvaluateCondition(
 
 gui::GuiLayoutContext GuiDataRegistry::MakeLayoutContext() const
 {
-    return {
+    gui::GuiLayoutContext context{
         [this](std::string_view expression)
         {
             return EvaluateCondition(expression);
@@ -438,6 +543,8 @@ gui::GuiLayoutContext GuiDataRegistry::MakeLayoutContext() const
             return ResolveNumber(name);
         }
     };
+    context.dataPathResolver = [this](std::string_view path) { return ResolveDataPath(path); };
+    return context;
 }
 
 }

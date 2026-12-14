@@ -364,14 +364,21 @@ static std::vector<GuiDrawQuad> LayoutGuiText(
 				command.rect.height - 2 * command.definition->textBorderY)
 		};
 
+		const auto defaultColour = colour;
+		const auto* palette = bitmapDeclaration;
+		if (!metrics.colorCodesFrom.empty())
+		{
+			palette = interpreter.FindBitmapFont(metrics.colorCodesFrom);
+			if (!palette) throw std::runtime_error("unknown font colour table: " + metrics.colorCodesFrom);
+		}
 		std::vector<TextGlyph> glyphs;
 		std::size_t cursor = 0;
 		while (cursor < command.text.size())
 		{
 			char code = 0;
-			if (bitmapDeclaration && ConsumeColorControl(command.text, cursor, bitmapDeclaration->colorOverrides, code))
+			if (palette && ConsumeColorControl(command.text, cursor, palette->colorOverrides, code))
 			{
-				colour = code == '!' ? bitmapDeclaration->color : bitmapDeclaration->colorOverrides.at(code);
+				colour = code == '!' ? defaultColour : palette->colorOverrides.at(code);
 				continue;
 			}
 			const char32_t codepoint = DecodeGuiUtf8(command.text, cursor);
@@ -513,6 +520,15 @@ static std::vector<GuiDrawQuad> LayoutGuiText(
 					static_cast<int>(glyph->width),
 					static_cast<int>(glyph->height)
 				};
+				if (command.definition->truncateText)
+				{
+					if (quad.destination.x + quad.destination.width > area.x + area.width) break;
+					if (quad.destination.x < area.x)
+					{
+						penX += placed.advance;
+						continue;
+					}
+				}
 				quad.source = {
 					static_cast<int>(glyph->atlasX),
 					static_cast<int>(glyph->atlasY),

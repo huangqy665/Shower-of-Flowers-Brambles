@@ -18,9 +18,16 @@ option(
 )
 option(
     DILLEN_BUILD_MAP_RENDERER
-    "Build the SDL/OpenGL map renderer and its vendored dependencies"
+    "Build the OpenHOI3-derived Godot map host and Dillen native bridge"
     OFF
 )
+option(DILLEN_BUILD_LEGACY_GL_HELPERS "Build the independent SDL/OpenGL GUI and picking helpers" OFF)
+option(DILLEN_BUILD_MANAGED_MAP "Build the Godot C# map project with the native bridge" ON)
+
+if(DILLEN_BUILD_MAP_RENDERER)
+    # The C++ runtime is linked into the native library loaded by Godot.
+    set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+endif()
 
 # The renderer is a backend for the presentation layer; it cannot exist
 # without it.
@@ -37,14 +44,14 @@ dillen_define_project_options()
 # Third-party sources exist for the presentation layer and nothing else, so a
 # build without it configures none of them.
 #
-# Within that, FreeType is not behind DILLEN_BUILD_MAP_RENDERER and SDL is, and
-# the split is not arbitrary. SDL is a PLATFORM backend: it needs a window and
-# a display server, so a build that does not want one must not carry it.
-# FreeType turns font bytes into coverage bitmaps and touches no display at
-# all, which means the text layer it feeds is testable headless -- and a gate
-# that only runs on a machine with a GPU is one the Linux cells never run.
-    add_subdirectory(lib)   
-    add_subdirectory(src)
+# FreeType turns font bytes into CPU coverage bitmaps. The Godot host consumes
+# those bitmaps through the native GUI bridge; SDL is only an optional legacy
+# helper and is not required by the map renderer.
+add_subdirectory(lib)
+add_subdirectory(src)
+if(DILLEN_BUILD_MAP_RENDERER)
+    add_subdirectory(lib/map/native)
+endif()
 # Applications guard themselves.
 #
 # This used to be behind DILLEN_BUILD_MAP_RENDERER, because the only

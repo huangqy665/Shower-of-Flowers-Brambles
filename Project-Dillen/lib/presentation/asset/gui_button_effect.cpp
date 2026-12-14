@@ -15,8 +15,7 @@ gui::GuiColourEffect GuiButtonStateEffect::Sample(gui::GuiVisualState state) con
     if (state == gui::GuiVisualState::Down) result.additive = {-0.1f, -0.1f, -0.1f, 0.0f};
     if (state == gui::GuiVisualState::Disabled)
     {
-        result.grayscale = true;
-        result.grayscaleWeights = {0.212671f, 0.715160f, 0.072169f};
+        result.ApplyGrayscale();
     }
     return result;
 }

@@ -4,6 +4,9 @@
 #include <cctype>
 #include <cmath>
 #include <cstdint>
+#include <charconv>
+#include <set>
+#include <optional>
 #include <limits>
 #include <utility>
 #include <vector>
@@ -129,8 +132,13 @@ void CollectDataBlocks(
     std::vector<const gui::GuiObject*>& output
 )
 {
-    for (const gui::GuiField& field : object.fields)
+    struct Cursor { const gui::GuiObject* object; std::size_t next; };
+    std::vector<Cursor> stack{{&object, 0}};
+    while (!stack.empty())
     {
+        auto& current = stack.back();
+        if (current.next == current.object->fields.size()) { stack.pop_back(); continue; }
+        const auto& field = current.object->fields[current.next++];
         if (field.value.kind != gui::ValueKind::Block
             || !field.value.block)
         {
@@ -142,7 +150,7 @@ void CollectDataBlocks(
         }
         else
         {
-            CollectDataBlocks(*field.value.block, output);
+            stack.push_back({field.value.block.get(), 0});
         }
     }
 }
@@ -455,10 +463,18 @@ std::string FindParameter(
         : found->second;
 }
 
+bool ValidListMatchValue(const GuiDataValue* value)
+{
+    if (!value || std::holds_alternative<std::monostate>(*value)) return false;
+    const auto* decimal = std::get_if<double>(value);
+    return !decimal || std::isfinite(*decimal);
+}
+
 std::string ResolveActionValue(
     const GuiActionContext& context,
     std::string value,
-    const GuiDataRegistry* registry = nullptr
+    const GuiDataRegistry& registry,
+    const GuiListItem* row
 )
 {
     const std::string token = Lower(value);
@@ -517,11 +533,17 @@ std::string ResolveActionValue(
         );
     }
     constexpr std::string_view dataPrefix = "$data:";
-    if (registry && token.rfind(dataPrefix, 0) == 0)
+    if (token.rfind(dataPrefix, 0) == 0)
     {
-        return registry->ResolveText(
+        return registry.ResolveText(
             value.substr(dataPrefix.size())
         );
+    }
+    constexpr std::string_view itemPrefix = "$item:";
+    if (token.rfind(itemPrefix, 0) == 0)
+    {
+        const auto* field = row ? row->Find(value.substr(itemPrefix.size())) : nullptr;
+        return field ? GuiDataValueToText(*field) : std::string{};
     }
     return value;
 }
@@ -550,6 +572,40 @@ bool SetListItemField(
     return true;
 }
 
+}
+
+namespace {
+
+bool AppendGuiData(const std::vector<GuiDocument>& documents, GuiDataRegistry& registry,
+    std::size_t& count, std::string& error)
+{
+    for (const auto& document : documents)
+    {
+        std::vector<const GuiObject*> blocks;
+        CollectDataBlocks(document.root, blocks);
+        for (const auto* block : blocks)
+        {
+            if (!ParseDataBlock(*block, registry, error))
+            {
+                error = document.path.string() + ": " + error;
+                return false;
+            }
+        }
+        count += blocks.size();
+    }
+    return true;
+}
+
+}
+
+bool CompileGuiDataDefaults(const std::vector<GuiDocument>& documents, GuiDataRegistry& output, std::string& error)
+{
+    GuiDataRegistry candidate;
+    std::size_t count = 0;
+    if (!AppendGuiData(documents, candidate, count, error)) return false;
+    output = std::move(candidate);
+    error.clear();
+    return true;
 }
 
 GuiDeclarativeDataStore::GuiDeclarativeDataStore()
@@ -587,20 +643,7 @@ bool GuiDeclarativeDataStore::LoadFiles(
             return false;
         }
 
-        for (const gui::GuiDocument& document : parser.Documents())
-        {
-            std::vector<const gui::GuiObject*> blocks;
-            CollectDataBlocks(document.root, blocks);
-            blockCount += blocks.size();
-            for (const gui::GuiObject* block : blocks)
-            {
-                if (!ParseDataBlock(*block, *nextRegistry, error))
-                {
-                    error = path.string() + ": " + error;
-                    return false;
-                }
-            }
-        }
+        if (!AppendGuiData(parser.Documents(), *nextRegistry, blockCount, error)) return false;
     }
     if (blockCount == 0)
     {
@@ -681,7 +724,37 @@ bool GuiDeclarativeDataStore::ApplyAction(
     const GuiActionContext& context
 )
 {
+    const auto* eventRow = context.FindListItem(*registry_);
+    const bool readsItem = std::any_of(context.parameters.begin(), context.parameters.end(), [](const auto& parameter) {
+        const auto token = Lower(parameter.second);
+        return token.rfind("$item:", 0) == 0 || token == "$list_item_id" || token == "$listitemid";
+    });
+    if (!eventRow && (readsItem || context.HasListData()
+        || (context.hasListItemId && !context.listName.empty() && registry_->FindList(context.listName)))) return false;
+    const auto resolve = [&](const std::string& value) {
+        return ResolveActionValue(context, value, *registry_, eventRow);
+    };
     const std::string operation = Lower(context.fallbackOperation);
+    const bool assignments = std::any_of(context.parameters.begin(), context.parameters.end(),
+        [](const auto& parameter) { return parameter.first.rfind("set.", 0) == 0; });
+    if (assignments)
+    {
+        GuiDeclarativeDataStore staged;
+        staged.registry_ = std::make_shared<GuiDataRegistry>(*registry_);
+        staged.nextLocalItemId_ = nextLocalItemId_;
+        auto primary = context;
+        for (const auto& parameter : context.parameters)
+        {
+            if (parameter.first.rfind("set.", 0) != 0) continue;
+            primary.parameters.erase(parameter.first);
+            if (!staged.SetFromText(parameter.first.substr(4), resolve(parameter.second)))
+                return false;
+        }
+        if (operation != "set_values" && !staged.ApplyAction(primary)) return false;
+        *registry_ = std::move(*staged.registry_);
+        nextLocalItemId_ = staged.nextLocalItemId_;
+        return true;
+    }
     const std::string target = FindParameter(context, "target");
     if (target.empty())
     {
@@ -692,35 +765,7 @@ bool GuiDeclarativeDataStore::ApplyAction(
         || operation == "select_indexed_item"
         || operation == "select_indexed_map_item")
     {
-        if (!context.hasListItemId
-            || !SetFromText(
-                target,
-                std::to_string(context.listItemId),
-                "integer"
-            ))
-        {
-            return false;
-        }
-        for (const auto& parameter : context.parameters)
-        {
-            constexpr std::string_view prefix = "set.";
-            if (parameter.first.rfind(prefix, 0) != 0)
-            {
-                continue;
-            }
-            if (!SetFromText(
-                    parameter.first.substr(prefix.size()),
-                    ResolveActionValue(
-                        context,
-                        parameter.second,
-                        registry_.get()
-                    )
-                ))
-            {
-                return false;
-            }
-        }
-        return true;
+        return eventRow && SetFromText(target, std::to_string(eventRow->id), "integer");
     }
 
 	if (operation == "set_value"
@@ -729,11 +774,7 @@ bool GuiDeclarativeDataStore::ApplyAction(
     {
         return SetFromText(
             target,
-            ResolveActionValue(
-                context,
-                FindParameter(context, "value"),
-                registry_.get()
-            ),
+            resolve(FindParameter(context, "value")),
             FindParameter(context, "type")
         );
     }
@@ -777,11 +818,7 @@ bool GuiDeclarativeDataStore::ApplyAction(
     {
         return SetFromText(
             target,
-            ResolveActionValue(
-                context,
-                FindParameter(context, "value"),
-                registry_.get()
-            ),
+            resolve(FindParameter(context, "value")),
             "string"
         );
     }
@@ -825,25 +862,108 @@ bool GuiDeclarativeDataStore::ApplyAction(
         }
         return true;
     }
-    if (operation == "copy_list_item"
-        || operation == "upsert_list_item")
+    if (operation == "clear_list" || operation == "replace_list" || operation == "append_list_item")
     {
-        const GuiListModel* source = registry_->FindList(
-            context.listName
-        );
-        if (!source
-            || context.listIndex < 0
-            || context.listIndex >= static_cast<int>(source->items.size()))
+        const auto* existing = registry_->FindList(target);
+        GuiListModel output;
+        output.revision = existing ? existing->revision + 1 : 1;
+        if (operation == "clear_list")
         {
-            return false;
+            registry_->SetList(target, std::move(output));
+            return true;
         }
+        const auto limitText = resolve(FindParameter(context, "max_items"));
+        std::uint64_t maximum = 0;
+        const auto parsed = std::from_chars(limitText.data(), limitText.data() + limitText.size(), maximum);
+        if (parsed.ec != std::errc{} || parsed.ptr != limitText.data() + limitText.size() || !maximum)
+            return false;
+        const auto sourceParameter = FindParameter(context, "source");
+        const auto sourceName = sourceParameter.empty() ? context.ListSource() : resolve(sourceParameter);
+        if (sourceName.empty()) return false;
+        const auto* source = registry_->FindList(sourceName);
+        if (!source) return false;
+        auto next = nextLocalItemId_;
+        std::vector<GuiListItem> selected;
+        if (operation == "replace_list")
+        {
+            if (context.hasListItemId)
+            {
+                if (!eventRow) return false;
+                if (const auto* enabled = eventRow->Find("enabled"); enabled && !GuiDataValueToBool(*enabled))
+                    return false;
+            }
+            selected = source->items;
+        }
+        else
+        {
+            if (!context.hasListItemId) return false;
+            const auto* found = sourceName == context.ListSource() ? eventRow
+                : registry_->FindStableListItem(sourceName, context.listItemId);
+            if (!found) return false;
+            if (const auto* enabled = found->Find("enabled"); enabled && !GuiDataValueToBool(*enabled))
+                return false;
+            if (existing) output.items = existing->items;
+            selected.push_back(*found);
+        }
+        if (output.items.size() > maximum || selected.size() > maximum - output.items.size()) return false;
+        std::set<std::uint64_t> occupied;
+        for (const auto& item : output.items) occupied.insert(item.id);
+        for (const auto& item : selected) occupied.insert(item.id);
+        for (auto& item : selected)
+        {
+            while (occupied.count(next) && next < static_cast<std::uint64_t>(INT64_MAX)) ++next;
+            if (!next || next >= static_cast<std::uint64_t>(INT64_MAX)) return false;
+            item.id = next++;
+            item.fields["id"] = static_cast<std::int64_t>(item.id);
+            occupied.insert(item.id);
+            output.items.push_back(std::move(item));
+        }
+        const auto sortField = FindParameter(context, "sort_field");
+        if (!sortField.empty())
+        {
+            std::optional<bool> numeric;
+            for (const auto& item : output.items)
+            {
+                const auto* value = item.Find(sortField);
+                if (!value) return false;
+                const bool number = std::holds_alternative<std::int64_t>(*value) || std::holds_alternative<double>(*value);
+                if ((!number && !std::holds_alternative<std::string>(*value)) || (numeric && *numeric != number))
+                    return false;
+                if (number && !std::isfinite(GuiDataValueToNumber(*value))) return false;
+                numeric = number;
+            }
+            std::stable_sort(output.items.begin(), output.items.end(), [&](const GuiListItem& first, const GuiListItem& second) {
+                const auto* firstInteger = std::get_if<std::int64_t>(first.Find(sortField));
+                const auto* secondInteger = std::get_if<std::int64_t>(second.Find(sortField));
+                if (firstInteger && secondInteger) return *firstInteger < *secondInteger;
+                if (numeric.value_or(false))
+                    return GuiDataValueToNumber(*first.Find(sortField)) < GuiDataValueToNumber(*second.Find(sortField));
+                return GuiDataValueToText(*first.Find(sortField)) < GuiDataValueToText(*second.Find(sortField));
+            });
+        }
+        registry_->SetList(target, std::move(output));
+        nextLocalItemId_ = next;
+        return true;
+    }
+    if (operation == "copy_list_item"
+        || operation == "upsert_list_item"
+        || operation == "toggle_list_item")
+    {
+        if (!context.hasListItemId && !context.HasListData() && context.phase.empty() && context.listIndex >= 0)
+        {
+            const auto* source = registry_->FindList(context.listName);
+            const auto index = static_cast<std::size_t>(context.listIndex);
+            if (!source || index >= source->items.size()) return false;
+            eventRow = registry_->FindStableListItem(context.listName, source->items[index].id);
+        }
+        if (!eventRow) return false;
 
         GuiListModel output;
         if (const GuiListModel* existing = registry_->FindList(target))
         {
             output = *existing;
         }
-        GuiListItem item = source->items[context.listIndex];
+        GuiListItem item = *eventRow;
 		if (const GuiDataValue* enabled = item.Find("enabled"))
 		{
 			if (!GuiDataValueToBool(*enabled))
@@ -870,11 +990,7 @@ bool GuiDeclarativeDataStore::ApplyAction(
             if (!SetListItemField(
                     item,
                     parameter.first.substr(prefix.size()),
-                    ResolveActionValue(
-                        context,
-                        parameter.second,
-                        registry_.get()
-                    )
+                    resolve(parameter.second)
                 ))
             {
                 return false;
@@ -907,6 +1023,31 @@ bool GuiDeclarativeDataStore::ApplyAction(
 				return false;
 			}
 		}
+        const auto matchField = Lower(FindParameter(context, "match_field"));
+        const auto* expected = matchField.empty() ? nullptr : item.Find(matchField);
+        if (!matchField.empty() && !ValidListMatchValue(expected)) return false;
+        const auto matches = [&](const GuiListItem& candidate) {
+            if (matchField.empty()) return candidate.id == item.id;
+            const auto* actual = candidate.Find(matchField);
+            return ValidListMatchValue(actual) && *actual == *expected;
+        };
+        const auto found = std::find_if(output.items.begin(), output.items.end(), matches);
+        if (found != output.items.end()
+            && std::find_if(found + 1, output.items.end(), matches) != output.items.end())
+            return false;
+        if (operation == "toggle_list_item" && found != output.items.end())
+        {
+            output.items.erase(found);
+            ++output.revision;
+            registry_->SetList(target, std::move(output));
+            return true;
+        }
+        if (!matchField.empty() && std::any_of(output.items.begin(), output.items.end(),
+                [&](const GuiListItem& candidate) {
+                    return candidate.id == item.id
+                        && (found == output.items.end() || &candidate != &*found);
+                }))
+            return false;
 		const std::vector<std::string> rejectFields = SplitFieldNames(
 			FindParameter(context, "reject_matching_fields")
 		);
@@ -934,14 +1075,6 @@ bool GuiDeclarativeDataStore::ApplyAction(
 				}
 			}
 		}
-        const auto found = std::find_if(
-            output.items.begin(),
-            output.items.end(),
-            [&item](const GuiListItem& candidate)
-            {
-                return candidate.id == item.id;
-            }
-        );
         if (found == output.items.end())
         {
             output.items.push_back(std::move(item));
@@ -966,7 +1099,27 @@ bool GuiDeclarativeDataStore::ApplyAction(
 	if (operation == "remove_list_item"
 		|| operation == "erase_list_item")
 	{
-		if (!context.hasListItemId)
+        const auto matchField = Lower(FindParameter(context, "match_field"));
+        if (!matchField.empty())
+        {
+            const auto* expected = eventRow ? eventRow->Find(matchField) : nullptr;
+            const auto* existing = registry_->FindList(target);
+            if (!ValidListMatchValue(expected) || !existing) return false;
+            GuiListModel output = *existing;
+            const auto matches = [&](const GuiListItem& candidate) {
+                const auto* actual = candidate.Find(matchField);
+                return ValidListMatchValue(actual) && *actual == *expected;
+            };
+            const auto found = std::find_if(output.items.begin(), output.items.end(), matches);
+            if (found == output.items.end()
+                || std::find_if(found + 1, output.items.end(), matches) != output.items.end())
+                return false;
+            output.items.erase(found);
+            ++output.revision;
+            registry_->SetList(target, std::move(output));
+            return true;
+        }
+		if (!context.hasListItemId || !context.listItemId)
 		{
 			return false;
 		}
@@ -984,7 +1137,7 @@ bool GuiDeclarativeDataStore::ApplyAction(
 				return item.id == context.listItemId;
 			}
 		);
-		if (found == output.items.end())
+		if (output.items.end() - found != 1)
 		{
 			return false;
 		}
@@ -995,7 +1148,7 @@ bool GuiDeclarativeDataStore::ApplyAction(
 	}
     if (operation == "update_list_item")
     {
-        if (!context.hasListItemId)
+        if (!context.hasListItemId || !context.listItemId)
         {
             return false;
         }
@@ -1025,6 +1178,7 @@ bool GuiDeclarativeDataStore::ApplyAction(
 			{
 				continue;
 			}
+			if (matchingField.empty() && changed) return false;
 			for (const auto& parameter : context.parameters)
 			{
 				constexpr std::string_view prefix = "field.";
@@ -1035,11 +1189,7 @@ bool GuiDeclarativeDataStore::ApplyAction(
 				if (!SetListItemField(
 						item,
 						parameter.first.substr(prefix.size()),
-						ResolveActionValue(
-							context,
-							parameter.second,
-							registry_.get()
-						)
+						resolve(parameter.second)
 					))
 				{
 					return false;

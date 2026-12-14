@@ -6,7 +6,7 @@
 #include <string_view>
 #include <vector>
 
-#include "gui_vertex_builder.hpp"
+#include "gui_backend.hpp"
 
 namespace dillen::presentation::gl {
 
@@ -33,11 +33,11 @@ namespace dillen::presentation::gl {
 // when Open is called, which is what lets the interface be drawn over the map
 // in one frame rather than in a second window.
 
-class GuiRenderer
+class GuiRenderer : public gui::GuiBackend
 {
 public:
     GuiRenderer();
-    ~GuiRenderer();
+    ~GuiRenderer() override;
     GuiRenderer(const GuiRenderer&) = delete;
     GuiRenderer& operator=(const GuiRenderer&) = delete;
 
@@ -62,7 +62,7 @@ public:
         const std::vector<std::uint8_t>& rgba,
         std::string& message,
         bool linearFilter = false
-    );
+    ) override;
 
     bool HasTexture(std::string_view name) const;
     std::size_t TextureCount() const noexcept;
@@ -72,19 +72,14 @@ public:
     // are SKIPPED, and counted in `skippedBatches` -- drawing them with
     // whatever happened to be bound would paint one sprite with another's
     // page, which reads as an art bug rather than a missing upload.
-    struct DrawReport
-    {
-        std::size_t batches = 0;
-        std::size_t skippedBatches = 0;
-        std::size_t vertices = 0;
-    };
+    using DrawReport = gui::GuiBackend::DrawReport;
 
     void Draw(
         const gui::GuiVertexBuffer& buffer,
         int viewportWidth,
         int viewportHeight,
         DrawReport& report
-    );
+    ) override;
 
 private:
     struct Impl;

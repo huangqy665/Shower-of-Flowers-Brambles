@@ -1,9 +1,13 @@
 #include "localisation_csv.hpp"
 
+#include <algorithm>
+#include <charconv>
 #include <fstream>
 #include <iterator>
 #include <limits>
 #include <set>
+
+#include "presentation_asset.hpp"
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -91,7 +95,36 @@ std::vector<Row> Rows(std::string_view bytes, char delimiter, bool utf8Bom = tru
 bool SourceName(std::string_view name)
 {
     return !name.empty() && name != "." && name != ".."
-        && name.find_first_of("/\\:") == std::string_view::npos;
+        && name.find_first_of("/\\:") == std::string_view::npos && name.find('\0') == name.npos;
+}
+
+bool ResolveInside(const std::filesystem::path& base, std::filesystem::path& path,
+    bool directory, std::string& message)
+{
+    namespace fs = std::filesystem;
+    std::error_code error;
+    const auto target = fs::canonical(path, error);
+    if (error) { message = "cannot resolve localisation path: " + path.string() + ": " + error.message(); return false; }
+    const auto relative = target.lexically_relative(base);
+    if (relative.empty() || relative.has_root_path() || *relative.begin() == "..")
+    { message = "localisation path escapes content base: " + path.string(); return false; }
+    if (directory ? !fs::is_directory(target, error) : !fs::is_regular_file(target, error))
+    { message = "wrong localisation path type: " + path.string(); return false; }
+    path = target;
+    return true;
+}
+
+bool DeclaredPath(const std::filesystem::path& base, std::string name, bool directory,
+    std::filesystem::path& path, std::string& message)
+{
+    std::replace(name.begin(), name.end(), '\\', '/');
+    if (name.empty() || name.find(':') != name.npos || name.find('\0') != name.npos)
+    { message = "expected a relative localisation path: " + name; return false; }
+    const auto relative = std::filesystem::u8path(name);
+    if (relative.has_root_path() || std::find(relative.begin(), relative.end(), "..") != relative.end())
+    { message = "expected a relative localisation path without parent traversal: " + name; return false; }
+    path = base / relative;
+    return ResolveInside(base, path, directory, message);
 }
 
 }
@@ -171,8 +204,53 @@ std::string ExpandLocalisationNewlines(std::string_view text)
     return result;
 }
 
+bool LocalisationCsvCatalog::LoadDeclared(const std::vector<presentation_contract::PresentationAsset>& assets,
+    const std::filesystem::path& contentBase, std::string& message)
+{
+    const presentation_contract::PresentationAsset* declaration = nullptr;
+    for (const auto& asset : assets)
+    {
+        if (asset.kind != "localisation_csv") continue;
+        if (declaration) { message = "multiple localisation_csv declarations"; return false; }
+        declaration = &asset;
+    }
+    if (!declaration) { message = "missing localisation_csv declaration"; return false; }
+    const auto& properties = declaration->properties;
+    if (!declaration->content.empty() || !declaration->queries.empty() || !declaration->assetPath.empty()
+        || !declaration->assetDigest.empty() || properties.size() != 4 || !properties.count("directory")
+        || !properties.count("load_order") || !properties.count("exclusions") || !properties.count("text_column_one_based"))
+    { message = "localisation_csv requires only directory, load_order, exclusions and text_column_one_based properties"; return false; }
+    const auto& text = properties.at("text_column_one_based");
+    std::size_t column = 0;
+    const auto parsed = std::from_chars(text.data(), text.data() + text.size(), column);
+    if (parsed.ec != std::errc{} || parsed.ptr != text.data() + text.size() || column == 0)
+    { message = "localisation_csv text_column_one_based must be a positive decimal integer"; return false; }
+
+    namespace fs = std::filesystem;
+    if (contentBase.empty()) { message = "missing localisation content base"; return false; }
+    std::error_code error;
+    const auto base = fs::canonical(contentBase, error);
+    if (error || !fs::is_directory(base, error)) { message = "invalid localisation content base"; return false; }
+    try
+    {
+        fs::path directory, order, exclusions;
+        if (!DeclaredPath(base, properties.at("directory"), true, directory, message)
+            || !DeclaredPath(base, properties.at("load_order"), false, order, message)
+            || !DeclaredPath(base, properties.at("exclusions"), false, exclusions, message)) return false;
+        return LoadFiles(directory, order, exclusions, message, column - 1, base);
+    }
+    catch (const fs::filesystem_error& failure) { message = failure.what(); return false; }
+}
+
 bool LocalisationCsvCatalog::Load(const std::filesystem::path& directory, const std::filesystem::path& order,
     const std::filesystem::path& exclusions, std::string& message, std::size_t textColumn)
+{
+    return LoadFiles(directory, order, exclusions, message, textColumn, {});
+}
+
+bool LocalisationCsvCatalog::LoadFiles(const std::filesystem::path& directory, const std::filesystem::path& order,
+    const std::filesystem::path& exclusions, std::string& message, std::size_t textColumn,
+    const std::filesystem::path& contentBase)
 {
     message.clear();
     LocalisationCsvCatalog staged;
@@ -206,8 +284,10 @@ bool LocalisationCsvCatalog::Load(const std::filesystem::path& directory, const 
         if (!file.valid || file.cells.size() != 2 || !SourceName(file.cells[0]) || !loaded.insert(file.cells[0]).second
             || (file.cells[1] != "UTF-8" && file.cells[1] != "GBK"))
         { message = "invalid localisation file or encoding declaration at line " + std::to_string(file.line); return false; }
-        const auto path = directory / file.cells[0];
-        if (!Read(path, bytes)) { message = "cannot read declared localisation CSV: " + path.string(); return false; }
+        const auto path = directory / (contentBase.empty() ? std::filesystem::path(file.cells[0]) : std::filesystem::u8path(file.cells[0]));
+        auto source = path;
+        if (!contentBase.empty() && !ResolveInside(contentBase, source, false, message)) return false;
+        if (!Read(source, bytes)) { message = "cannot read declared localisation CSV: " + path.string(); return false; }
         ++staged.fileCount_;
         for (const auto& row : Rows(bytes, ';', file.cells[1] == "UTF-8"))
         {

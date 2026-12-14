@@ -81,8 +81,12 @@ bool ResolveCommandType(
     // Containers draw nothing themselves. Recognising them is still what lets
     // their children exist -- an unrecognised tag takes its whole subtree.
     case gui::WidgetType::OverlappingBox:
-    case gui::WidgetType::ListBox:
         return false;
+    case gui::WidgetType::ListBox:
+        if (!widget.definition->listBoxFrame || !widget.definition->drawBackground
+            || widget.definition->spriteName.empty()) return false;
+        type = GuiRenderCommandType::Image;
+        return true;
     case gui::WidgetType::ProgressBar:
         type = GuiRenderCommandType::ProgressBar;
         return true;

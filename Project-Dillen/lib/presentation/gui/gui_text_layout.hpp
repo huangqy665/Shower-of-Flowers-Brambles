@@ -55,6 +55,7 @@ struct GuiFontFace
 	// a line box. Both come from the face, not from the widget.
 	std::int32_t lineHeight = 0;
 	std::int32_t ascender = 0;
+	std::string colorCodesFrom;
 };
 
 struct GuiFontSource

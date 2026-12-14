@@ -24,6 +24,12 @@ struct GuiColourEffect
     bool grayscale = false;
     GuiSampler sampler = GuiSampler::TextureDefault;
 
+    void ApplyGrayscale()
+    {
+        grayscale = true;
+        grayscaleWeights = {0.212671f, 0.715160f, 0.072169f};
+    }
+
     bool operator==(const GuiColourEffect& other) const
     {
         return additive == other.additive && grayscaleWeights == other.grayscaleWeights

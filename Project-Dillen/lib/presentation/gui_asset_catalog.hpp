@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "gui_interpreter.hpp"
+#include "gui_declarative_data.hpp"
 #include "presentation_asset.hpp"
 
 namespace dillen::presentation {
@@ -39,6 +40,8 @@ public:
         return interpreter_;
     }
 
+    gui::GuiDeclarativeDataStore CreateDataStore() const;
+
     const std::vector<std::string>& EntryWindows() const noexcept
     {
         return entryWindows_;
@@ -58,6 +61,7 @@ public:
 
 private:
     gui::GuiInterpreter interpreter_;
+    gui::GuiDataRegistry defaults_;
     std::vector<std::string> entryWindows_;
     std::vector<std::string> loadedSources_;
 };

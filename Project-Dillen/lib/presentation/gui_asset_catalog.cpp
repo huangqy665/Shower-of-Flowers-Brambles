@@ -166,11 +166,22 @@ GuiAssetCatalogStatus GuiAssetCatalog::Load(
         }
     }
 
+    gui::GuiDataRegistry defaults;
+    if (!gui::CompileGuiDataDefaults(candidate.Documents(), defaults, message))
+        return GuiAssetCatalogStatus::ParseFailed;
+    defaults_ = std::move(defaults);
     interpreter_ = std::move(candidate);
     entryWindows_ = std::move(candidateEntries);
     loadedSources_ = std::move(candidateSources);
     message.clear();
     return GuiAssetCatalogStatus::Ok;
+}
+
+gui::GuiDeclarativeDataStore GuiAssetCatalog::CreateDataStore() const
+{
+    gui::GuiDeclarativeDataStore local;
+    *local.Registry() = defaults_;
+    return local;
 }
 
 }

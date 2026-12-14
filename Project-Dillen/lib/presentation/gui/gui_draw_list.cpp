@@ -355,12 +355,15 @@ void EmitTexturedProgress(const ProgressBarResource& bar, const GuiRenderCommand
     if (target.height <= 0) target.height = bar.height;
     const int extent = bar.horizontal ? target.width : target.height;
     const int filled = static_cast<int>(std::lround(value * extent));
+    const auto& transform = widget.transform;
+    const bool transformed = transform.rotationDegrees != 0 || transform.scaleX != 1
+        || transform.scaleY != 1 || transform.flipX || transform.flipY;
     const auto emit = [&](const std::string& texture, const GuiRect& source, int offset, int length) {
         if (length <= 0) return;
         auto clip = target;
         if (bar.horizontal) { clip.x += offset; clip.width = length; }
         else { clip.y += offset; clip.height = length; }
-        if (widget.hasClipRect)
+        if (widget.hasClipRect && !transformed)
         {
             const auto& parent = widget.clipRect;
             const int right = std::min(clip.x + clip.width, parent.x + parent.width);
@@ -377,6 +380,20 @@ void EmitTexturedProgress(const ProgressBarResource& bar, const GuiRenderCommand
         quad.destination = target;
         quad.hasClip = true;
         quad.clip = clip;
+        if (transformed)
+        {
+            const int pixels = bar.horizontal ? source.width : source.height;
+            const auto texel = [&](int position) {
+                return static_cast<int>(std::lround(static_cast<double>(position) * pixels / extent));
+            };
+            const int begin = std::min(pixels - 1, texel(offset));
+            const int span = std::max(1, texel(offset + length) - begin);
+            if (bar.horizontal) { quad.source.x += begin; quad.source.width = span; }
+            else { quad.source.y += begin; quad.source.height = span; }
+            quad.destination = clip;
+            quad.hasClip = widget.hasClipRect;
+            quad.clip = widget.clipRect;
+        }
         quad.colour = Colour(1.0f, 1.0f, 1.0f, widget.opacity);
         quad.zOrder = command.zOrder;
         quad.order = command.order;
@@ -444,6 +461,8 @@ void EmitSprite(
             ++report.unresolvedEffect;
         }
     }
+    if (!widget.enabled && definition.disabledGrayscale && !effect.grayscale)
+        effect.ApplyGrayscale();
     int textureWidth = 0;
     int textureHeight = 0;
     if (!context.textureSize

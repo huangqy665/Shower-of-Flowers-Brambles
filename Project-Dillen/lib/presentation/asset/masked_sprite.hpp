@@ -95,9 +95,9 @@ inline bool LoadMaskedSpriteEffect(const std::filesystem::path& path, MaskedSpri
     return true;
 }
 
-using SpriteJpegDecoder = MaskedSpriteImage (*)(std::istream&);
+using SpriteImageDecoder = MaskedSpriteImage (*)(std::istream&);
 
-inline MaskedSpriteImage LoadMaskedSpriteImage(const std::filesystem::path& path, SpriteJpegDecoder decodeJpeg = nullptr)
+inline MaskedSpriteImage LoadMaskedSpriteImage(const std::filesystem::path& path, SpriteImageDecoder decodeImage = nullptr)
 {
     const auto reject = [&](const std::string& reason) {
         MaskedSpriteImage result;
@@ -116,17 +116,23 @@ inline MaskedSpriteImage LoadMaskedSpriteImage(const std::filesystem::path& path
     auto extension = path.extension().string();
     std::transform(extension.begin(), extension.end(), extension.begin(),
         [](unsigned char character) { return static_cast<char>(std::tolower(character)); });
-    if (extension == ".dds") return accept(presentation::LoadDds(path.string()));
-    if (extension == ".tga")
+    if (extension == ".dds")
+    {
+        auto decoded = presentation::LoadDds(path.string());
+        if (decoded.status != DdsStatus::NotDds || !decodeImage) return accept(std::move(decoded));
+    }
+    if (extension == ".tga" || extension == ".dds" || extension == ".png")
     {
         std::ifstream input(path, std::ios::binary);
         if (!input) return reject("could not open image");
-        std::array<std::uint8_t, 3> signature{};
+        std::array<std::uint8_t, 8> signature{};
         input.read(reinterpret_cast<char*>(signature.data()), signature.size());
-        const bool jpeg = input.gcount() == 3 && signature == std::array<std::uint8_t, 3>{0xff, 0xd8, 0xff};
+        const bool jpeg = input.gcount() >= 3 && signature[0] == 0xff && signature[1] == 0xd8 && signature[2] == 0xff;
+        const bool png = signature == std::array<std::uint8_t, 8>{137, 80, 78, 71, 13, 10, 26, 10};
         input.clear();
         input.seekg(0);
-        if (jpeg) return decodeJpeg ? accept(decodeJpeg(input)) : reject("JPEG decoding is unavailable");
+        if (jpeg || png) return decodeImage ? accept(decodeImage(input)) : reject("compressed image decoding is unavailable");
+        if (extension != ".tga") return reject("unrecognized image signature");
         const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()};
         return accept(presentation::DecodeTga(bytes));
     }

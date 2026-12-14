@@ -170,6 +170,7 @@ struct BitmapFontResource
 	// Single-character escape codes that recolour the rest of a run. Kept as
 	// declared; applying them is the text layer's business, not the table's.
 	std::unordered_map<char, GuiRgbaColor> colorOverrides;
+	bool effect = true;
 };
 
 // A `font` declaration: the OTHER font table.
@@ -297,6 +298,13 @@ enum class GuiTextPlacement
 	ContentBox
 };
 
+struct GuiListBoxFrame
+{
+	int inset = 0;
+	int scrollbarOffsetX = 0;
+	int scrollbarOffsetY = 0;
+};
+
 struct WidgetDefinition
 {
 	WidgetType type = WidgetType::Unknown;
@@ -314,6 +322,7 @@ struct WidgetDefinition
 	std::string animationMode;
 	std::string animationTimeSource;
 	std::string frameSpriteName;
+	std::string backgroundWidgetName;
 	std::string pressedSpriteName;
 	std::string pressedSpriteSource;
 	std::string text;
@@ -323,6 +332,9 @@ struct WidgetDefinition
 	std::string customType;
 	std::string templateName;
 	std::string rowStepPosition;
+	std::string rowStartPosition;
+	std::string rowEndPosition;
+	std::optional<GuiListBoxFrame> listBoxFrame;
 	std::string scrollBarName;
 	std::string disabledByListName;
 	std::string disabledMatchField;
@@ -332,6 +344,9 @@ struct WidgetDefinition
 	std::string itemFilterValueSource;
     std::string sliderName;
 	std::string trackName;
+	std::string leftButtonName;
+	std::string rightButtonName;
+	bool horizontalScroll = false;
 	std::string progressResourceName;
 	std::string indexedMapResourceName;
 	std::string effectResourceName;
@@ -341,6 +356,7 @@ struct WidgetDefinition
 	std::string catalogSource;
 	std::string mapWidgetName;
 	std::string portraitSource;
+	std::string tintSource;
 	std::string regionSource;
 	std::string markerXSource;
 	std::string markerYSource;
@@ -357,6 +373,7 @@ struct WidgetDefinition
     std::string positionType;
     std::string scaleMode;
 	GuiTextPlacement textPlacement = GuiTextPlacement::Control;
+	bool truncateText = false;
 	int textBorderX = 0;
 	int textBorderY = 0;
 	// A numeric `scale`: the sprite is drawn at this multiple of its own
@@ -387,6 +404,7 @@ struct WidgetDefinition
 	std::string dragValueSource;
     std::string visibleWhen;
     std::string enabledWhen;
+    std::string yOffsetSource;
     GuiActionBinding actions;
     GuiRect rect;
 	GuiRect markerRect;
@@ -434,6 +452,7 @@ struct WidgetDefinition
 	float dragMaximum = 1.0f;
 	float dragStep = 0.0f;
 	float disabledBrightness = 1.0f;
+	bool disabledGrayscale = false;
 	float disabledOpacity = 1.0f;
 	float textColor[3] = {1.0f, 1.0f, 1.0f};
 	float tooltipTextColor[3] = {1.0f, 1.0f, 1.0f};
@@ -451,11 +470,20 @@ struct WidgetDefinition
 	bool avoidTooltipOverlap = false;
 	bool dragInverted = false;
     bool clipChildren = false;
+    bool clipHorizontal = true;
+    bool wholeRows = false;
+    bool scrollToEnd = false;
     bool moveable = false;
 	bool fullScreen = false;
 	bool fullScreenSpecified = false;
     int dragHeight = 0;
 	std::vector<WidgetDefinition> children;
+
+	bool HasListHitSurface() const
+	{
+		return rowStepPosition.empty() && rowStartPosition.empty() && layoutMode != "overlap"
+			&& (!listBoxFrame || (drawBackground && !spriteName.empty()));
+	}
 };
 
 int ResolveSpriteFrameIndex(
@@ -516,6 +544,10 @@ struct GuiLayoutContext
     bool orientationUsesParentOrigin = false;
     bool localizeStaticText = false;
     std::function<GuiTextExtent(const GuiTextCommand&)> measureText;
+    std::function<std::string(std::string_view)> dataPathResolver;
+
+    std::string ResolveCaption(const WidgetDefinition& definition, uint64_t itemId = 0,
+        std::optional<std::string> rowValue = {}) const;
 };
 
 struct GuiResolvedWidget
@@ -545,7 +577,20 @@ struct GuiResolvedWidget
     int sourcedFrame = 0;
     std::optional<double> progressValue;
     std::shared_ptr<const GuiListModel> chartData;
+    const WidgetDefinition* listSlot = nullptr;
+    std::optional<std::string> initialEditText;
+    std::uint32_t imageTint = 0xffffffffu;
 };
+
+struct GuiListDefinitionParts
+{
+    const WidgetDefinition* slot = nullptr;
+    const WidgetDefinition* localTemplate = nullptr;
+    const WidgetDefinition* scrollbar = nullptr;
+};
+
+GuiListDefinitionParts ResolveGuiListDefinition(const WidgetDefinition& owner,
+    std::string_view listName, const WidgetDefinition* listSlot = nullptr);
 
 struct GuiListItemLayout
 {
@@ -573,11 +618,17 @@ struct GuiListBinding
 	std::string itemFilterValueSource;
 	std::string layoutMode;
     GuiRect viewport;
+	GuiRect clipRect;
     GuiRect scrollbar;
     GuiRect item;
     int spacing = 0;
     int columnSpacing = 0;
+	int leadingSpacing = 0;
+	int columns = 1;
+	int rowStep = 1;
 	int minimumThumbSize = 0;
+	bool wholeRows = false;
+	bool wrapRows = false;
 };
 
 enum class GuiTextAlignment
@@ -781,7 +832,8 @@ public:
 		const std::string& windowName,
 		const std::string& listName,
 		std::size_t itemCount,
-		const GuiLayoutContext& context = {}
+		const GuiLayoutContext& context = {},
+		const WidgetDefinition* listSlot = nullptr
 	) const;
 
 	std::vector<GuiResolvedWidget> InstantiateListWidgets(
@@ -789,14 +841,16 @@ public:
 		const std::string& listName,
 		std::size_t itemCount,
 		int scrollOffset = 0,
-		const GuiLayoutContext& context = {}
+		const GuiLayoutContext& context = {},
+		const WidgetDefinition* listSlot = nullptr
 	) const;
 
 	bool ResolveListBinding(
 		const std::string& windowName,
 		const std::string& listName,
 		GuiListBinding& output,
-		const GuiLayoutContext& context = {}
+		const GuiLayoutContext& context = {},
+		const WidgetDefinition* listSlot = nullptr
 	) const;
 
 	std::vector<GuiTextCommand> BuildTextCommands(
@@ -808,13 +862,15 @@ public:
 		const std::string& windowName,
 		const std::string& listName,
 		const std::vector<std::string>& texts,
-		const GuiLayoutContext& context = {}
+		const GuiLayoutContext& context = {},
+		const WidgetDefinition* listSlot = nullptr
 	) const;
 
 	std::vector<GuiTextCommand> BuildListTextCommands(
 		const std::string& windowName,
 		const std::string& listName,
-		const GuiLayoutContext& context
+		const GuiLayoutContext& context,
+		const WidgetDefinition* listSlot = nullptr
 	) const;
 
 private:
