@@ -305,6 +305,25 @@ int main()
     );
     Check(cjk.CharacterSet() == "GB2312" && !cjk.UsesUnicodeGlyphIds(), "encoded atlas metadata was lost");
 
+    presentation::TextAtlas colored;
+    std::vector<std::uint8_t> pixels;
+    const auto status = colored.Load(MakeAsset(fonts, "Arial30chir.fnt", "Arial30chir.dds"), message, &pixels);
+    Check(status == presentation::TextAtlasStatus::Ok, "colored bitmap page: " + message);
+    const auto& coverage = colored.Bitmap();
+    Check(pixels.size() == coverage.size() * 4, "bitmap RGBA dimensions do not match coverage");
+    bool redGlyph = false;
+    for (std::size_t pixel = 0; pixel < coverage.size() && pixel * 4 + 3 < pixels.size(); ++pixel)
+    {
+        const auto* rgba = pixels.data() + pixel * 4;
+        if (rgba[3] != coverage[pixel])
+        {
+            Check(false, "bitmap color changed glyph coverage");
+            break;
+        }
+        if (rgba[3] == 255 && rgba[0] > rgba[1] && rgba[0] > rgba[2]) redGlyph = true;
+    }
+    Check(redGlyph, "baked red glyphs were reduced to a white mask");
+
     if (failures != 0)
     {
         std::cerr << "bitmap font: " << failures << " check(s) failed\n";

@@ -686,7 +686,7 @@ DesktopGlyphRun DesktopGui::BitmapRun(const std::string& style, const std::strin
     DesktopGlyphRun run;
     if (!impl_ || text.empty()) return run;
     const auto* declaration = impl_->interpreter.FindBitmapFont(style);
-    const auto source = impl_->fonts.Source(true);
+    const auto source = impl_->fonts.Source(true, detail::GuiFonts::BitmapInk::Native);
     if (!declaration || !source.face(declaration->fontName, run.texture, run.metrics))
         throw std::runtime_error("missing native bitmap font: " + style);
     if (const auto* space = source.glyph(run.texture, U' ')) run.space = space->advance;

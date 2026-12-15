@@ -183,10 +183,12 @@ void TextAtlas::Release()
 
 TextAtlasStatus TextAtlas::Load(
     const presentation_contract::PresentationAsset& asset,
-    std::string& message
+    std::string& message,
+    std::vector<std::uint8_t>* bitmapRgba
 )
 {
     Release();
+    if (bitmapRgba) bitmapRgba->clear();
     if (asset.kind != "font")
     {
         message = "asset '" + asset.canonicalName + "' is a " + asset.kind;
@@ -208,7 +210,7 @@ TextAtlasStatus TextAtlas::Load(
     // tolerable.
     if (format->second == "bitmap")
     {
-        return LoadBitmap(asset, message);
+        return LoadBitmap(asset, message, bitmapRgba);
     }
     if (format->second != "truetype")
     {
@@ -507,7 +509,8 @@ TextAtlasStatus TextAtlas::Load(
 
 TextAtlasStatus TextAtlas::LoadBitmap(
     const presentation_contract::PresentationAsset& asset,
-    std::string& message
+    std::string& message,
+    std::vector<std::uint8_t>* bitmapRgba
 )
 {
     // The codepoint set of a baked atlas is whatever was baked. An asset that
@@ -667,27 +670,27 @@ TextAtlasStatus TextAtlas::LoadBitmap(
         );
         if (isDds)
         {
-            const DdsImage image = DecodeDds(pageImage);
+            DdsImage image = DecodeDds(pageImage);
             if (image.status != DdsStatus::Ok)
             {
                 message = "the font page is not a DDS this reader accepts: "
                     + image.message;
                 return TextAtlasStatus::FontRejected;
             }
-            rgba = image.rgba;
+            rgba = std::move(image.rgba);
             pageWidth = image.width;
             pageHeight = image.height;
         }
         else
         {
-            const TgaImage image = DecodeTga(pageImage);
+            TgaImage image = DecodeTga(pageImage);
             if (image.status != TgaStatus::Ok)
             {
                 message = "the font page is not a TGA this reader accepts: "
                     + image.message;
                 return TextAtlasStatus::FontRejected;
             }
-            rgba = image.rgba;
+            rgba = std::move(image.rgba);
             pageWidth = image.width;
             pageHeight = image.height;
         }
@@ -724,9 +727,7 @@ TextAtlasStatus TextAtlas::LoadBitmap(
 
     // The page is adopted as the atlas rather than repacked: the descriptor's
     // coordinates already address it, and repacking would mean rewriting every
-    // box to save nothing. Coverage comes from alpha -- the corpus pages carry
-    // the glyph identically in all four channels, and alpha is the one BC2
-    // encodes explicitly rather than through the colour endpoints.
+    // box to save nothing.
     width_ = static_cast<std::uint16_t>(pageWidth);
     height_ = static_cast<std::uint16_t>(pageHeight);
     bitmap_.resize(static_cast<std::size_t>(width_) * height_);
@@ -779,6 +780,7 @@ TextAtlasStatus TextAtlas::LoadBitmap(
         glyphs_.push_back(metrics);
     }
 
+    if (bitmapRgba) *bitmapRgba = std::move(rgba);
     loaded_ = true;
     return TextAtlasStatus::Ok;
 }

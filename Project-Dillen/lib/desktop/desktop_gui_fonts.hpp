@@ -195,6 +195,8 @@ private:
 class GuiFonts
 {
 public:
+    enum class BitmapInk { Coverage, Native };
+
     GuiFonts(GuiTextures& textures, const std::vector<FontAsset>& assets) : textures_(textures)
     {
         for (const auto& asset : assets)
@@ -208,11 +210,11 @@ public:
         }
     }
 
-    gui::GuiFontSource Source(bool linear = false)
+    gui::GuiFontSource Source(bool linear = false, BitmapInk ink = BitmapInk::Coverage)
     {
         gui::GuiFontSource source;
-        source.face = [this, linear](std::string_view style, std::string& face, gui::GuiFontFace& metrics) {
-            return Resolve("font:" + std::string(style), nullptr, face, metrics, linear);
+        source.face = [this, linear, ink](std::string_view style, std::string& face, gui::GuiFontFace& metrics) {
+            return Resolve("font:" + std::string(style), nullptr, face, metrics, linear, ink);
         };
         source.outlineFace = [this, linear](const gui::OutlineFontResource& style, std::string& face, gui::GuiFontFace& metrics) {
             return Resolve(OutlineKey(style.fontName, std::to_string(style.height), style.charset), &style, face, metrics, linear);
@@ -269,9 +271,10 @@ private:
         return "outline:" + family + ":" + height + ":" + charset;
     }
     bool Resolve(const std::string& providerKey, const gui::OutlineFontResource* style, std::string& face,
-        gui::GuiFontFace& metrics, bool linear)
+        gui::GuiFontFace& metrics, bool linear, BitmapInk ink = BitmapInk::Coverage)
     {
-        const auto key = linear ? "linear:" + providerKey : providerKey;
+        const auto pageKey = ink == BitmapInk::Native ? "rgba:" + providerKey : providerKey;
+        const auto key = linear ? "linear:" + pageKey : pageKey;
         auto found = pages_.find(key);
         if (found == pages_.end())
         {
@@ -294,11 +297,16 @@ private:
             {
                 page.bitmap = std::make_unique<presentation::TextAtlas>();
                 std::string message;
-                if (page.bitmap->Load(asset, message) != presentation::TextAtlasStatus::Ok) throw std::runtime_error(message);
+                std::vector<std::uint8_t> rgba;
+                if (page.bitmap->Load(asset, message, ink == BitmapInk::Native ? &rgba : nullptr) != presentation::TextAtlasStatus::Ok)
+                    throw std::runtime_error(message);
                 page.metrics = {page.bitmap->LineHeight(), page.bitmap->Ascender()};
-                const auto& mask = page.bitmap->Bitmap();
-                std::vector<std::uint8_t> rgba(mask.size() * 4, 255);
-                for (std::size_t pixel = 0; pixel < mask.size(); ++pixel) rgba[pixel * 4 + 3] = mask[pixel];
+                if (rgba.empty())
+                {
+                    const auto& mask = page.bitmap->Bitmap();
+                    rgba.resize(mask.size() * 4, 255);
+                    for (std::size_t pixel = 0; pixel < mask.size(); ++pixel) rgba[pixel * 4 + 3] = mask[pixel];
+                }
                 textures_.Upload(key, page.bitmap->Width(), page.bitmap->Height(), rgba, linear);
             }
             found = pages_.emplace(key, std::move(page)).first;

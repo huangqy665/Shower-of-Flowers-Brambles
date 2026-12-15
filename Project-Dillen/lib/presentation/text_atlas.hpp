@@ -79,7 +79,8 @@ public:
     // rasterises the codepoint range the asset declares.
     TextAtlasStatus Load(
         const presentation_contract::PresentationAsset& asset,
-        std::string& message
+        std::string& message,
+        std::vector<std::uint8_t>* bitmapRgba = nullptr
     );
 
     bool IsLoaded() const noexcept { return loaded_; }
@@ -131,7 +132,8 @@ private:
     // descriptor, adopted into exactly the fields the TTF path fills.
     TextAtlasStatus LoadBitmap(
         const presentation_contract::PresentationAsset& asset,
-        std::string& message
+        std::string& message,
+        std::vector<std::uint8_t>* bitmapRgba
     );
 
     bool loaded_ = false;
